@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace Core.PixelWorld
 {
-    /// <summary>Texture rectangles (normalized UVs) the terrain mesh draws its tiles with.</summary>
+    /// <summary>Atlas rectangles (normalized UVs) the terrain mesh draws its tiles with.</summary>
     public sealed class TerrainTileUvs
     {
         public Rect[] Grass { get; }
@@ -26,8 +26,8 @@ namespace Core.PixelWorld
 
     /// <summary>
     /// Builds stepped terrain from world maps. The ground lies on XY with one unit per tile; a level raises it by one
-    /// unit towards the camera (-Z). Submesh 0 holds the tile tops, submesh 1 the south-facing cliff faces, one
-    /// cliff tile per level. Other faces are never visible from the fixed oblique camera.
+    /// unit towards the camera (-Z). The mesh holds the tile tops and the south-facing cliff faces, one cliff tile per
+    /// level. Other faces are never visible from the fixed oblique camera.
     /// </summary>
     public static class TerrainMeshBuilder
     {
@@ -36,8 +36,7 @@ namespace Core.PixelWorld
             var vertices = new List<Vector3>();
             var normals = new List<Vector3>();
             var texcoords = new List<Vector2>();
-            var tops = new List<int>();
-            var cliffs = new List<int>();
+            var triangles = new List<int>();
 
             for (var y = 0; y < maps.Height; y++)
             for (var x = 0; x < maps.Width; x++)
@@ -45,30 +44,29 @@ namespace Core.PixelWorld
                 var level = maps.LevelAt(x, y);
                 var variants = maps.Ground[maps.Index(x, y)] == WorldGround.Dirt ? uvs.Dirt : uvs.Grass;
                 var uv = variants[Hash(x, y) % variants.Length];
-                AddQuad(tops,
+                AddQuad(
                     new Vector3(x, y, -level), new Vector3(x, y + 1, -level),
                     new Vector3(x + 1, y + 1, -level), new Vector3(x + 1, y, -level),
                     Vector3.back, uv);
 
                 var southLevel = y > 0 ? maps.LevelAt(x, y - 1) : 0;
                 for (var step = southLevel; step < level; step++)
-                    AddQuad(cliffs,
+                    AddQuad(
                         new Vector3(x, y, -step), new Vector3(x, y, -step - 1),
                         new Vector3(x + 1, y, -step - 1), new Vector3(x + 1, y, -step),
                         Vector3.down, step == level - 1 ? uvs.CliffTop : uvs.CliffBody);
             }
 
-            var mesh = new Mesh { name = "Generated terrain", indexFormat = IndexFormat.UInt32, subMeshCount = 2 };
+            var mesh = new Mesh { name = "Generated terrain", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetUVs(0, texcoords);
-            mesh.SetTriangles(tops, 0);
-            mesh.SetTriangles(cliffs, 1);
+            mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
             return mesh;
 
             // Corners are given bottom-left, top-left, top-right, bottom-right as they appear on screen.
-            void AddQuad(List<int> triangles, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Rect uv)
+            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Rect uv)
             {
                 var first = vertices.Count;
                 vertices.Add(a);
