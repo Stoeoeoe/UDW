@@ -7,6 +7,7 @@ using Core.Divinity;
 using Core.Game;
 using Core.Items;
 using Core.Location;
+using Core.PixelWorld;
 using Core.Quests;
 using Core.SocialStanding;
 using Core.Scripting;
@@ -49,6 +50,7 @@ namespace Core
             builder.Register<ItemManager>(Lifetime.Singleton);
             builder.Register<PlantManager>(Lifetime.Singleton);
             builder.Register<WorldObjectSpawner>(Lifetime.Singleton);
+            builder.Register<WorldMapGenerator>(Lifetime.Singleton);
             builder.Register<RoutineNpcService>(Lifetime.Singleton).AsSelf().As<ITickable>();
             builder.Register<ShopService>(Lifetime.Singleton);
             builder.Register<QuestService>(Lifetime.Singleton).AsSelf().As<ITickable>();
