@@ -163,9 +163,10 @@ MonoBehaviour:
   grassTiles: 320000007000000090000000i
   dirtTiles: 10000000i
   cliffTiles: {fileID: 2800000, guid: 707912a96d137004991ac79e69864732, type: 3}
-  palette: {fileID: 2800000, guid: 9cd6e70e864db5c4c9ccd4bdf6b9bb77, type: 3}
   terrainMaterial: {fileID: 2100000, guid: 973ddae9903b8a549a5f7c32a948bc53, type: 2}
   shadowPerLevel: {x: 0.5, y: -0.5}
+  awayTint: {r: 0.72, g: 0.72, b: 0.9, a: 1}
+  shadowTint: {r: 0.52, g: 0.55, b: 0.8, a: 1}
   spriteMaterial: {fileID: 2100000, guid: c684f511939120d468997b248490943e, type: 2}
   walkerAnimations: {fileID: 11400000, guid: cf4542130557d7d4ca2059be98e024d3, type: 2}
   walkerSpeed: 4

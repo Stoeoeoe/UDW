@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: RampSprite
-  m_Shader: {fileID: 4800000, guid: a2a391c76f4f8be408ebaaadc675d491, type: 3}
+  m_Name: TerrainRamp
+  m_Shader: {fileID: 4800000, guid: e9ab29e434e4acb488e52ce28bb8555f, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,16 +23,11 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _IndexMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    m_Ints:
-    - _ShadowShades: 2
+    m_Ints: []
     m_Floats: []
     m_Colors: []
   m_BuildTextureStacks: []

@@ -29,19 +29,21 @@ namespace Core.PixelWorld
         [SerializeField] private VulcanusTilesetAsset tileset;
         [SerializeField] private int[] grassTiles = { 50, 112, 144 };
         [SerializeField] private int[] dirtTiles = { 16 };
-        [Tooltip("Readable cliff tiles in palette colors: the top tile on the left, the body tile on the right.")]
+        [Tooltip("Readable cliff tiles: the top tile on the left, the body tile on the right.")]
         [SerializeField] private Texture2D cliffTiles;
 
         [Header("Look")]
-        [Tooltip("Readable palette: one ramp per row, shades from dark to light.")]
-        [SerializeField] private Texture2D palette;
-        [Tooltip("Material with the PixelWorld/RampTerrain shader; textures are assigned at runtime.")]
+        [Tooltip("Material with the PixelWorld/Terrain shader; the atlas is assigned at runtime.")]
         [SerializeField] private Material terrainMaterial;
         [Tooltip("How far, in tiles, a shadow reaches per level of height. South-east by default, from a north-west sun.")]
         [SerializeField] private Vector2 shadowPerLevel = new(0.5f, -0.5f);
+        [Tooltip("Color multiplier for faces turned away from the sun.")]
+        [SerializeField] private Color awayTint = new(0.72f, 0.72f, 0.9f);
+        [Tooltip("Color multiplier for anything inside a cast shadow.")]
+        [SerializeField] private Color shadowTint = new(0.52f, 0.55f, 0.8f);
 
         [Header("Sprites")]
-        [Tooltip("Material with the PixelWorld/RampSprite shader.")]
+        [Tooltip("Material with the PixelWorld/Sprite shader.")]
         [SerializeField] private Material spriteMaterial;
         [SerializeField] private MemaoAnimationLibrary walkerAnimations;
         [Tooltip("Walker speed in tiles per second.")]
@@ -51,7 +53,6 @@ namespace Core.PixelWorld
         [SerializeField, Min(0)] private int propCount = 24;
 
         private Transform _walker;
-        private PixelWorldLook _look;
         private readonly List<UnityEngine.Object> _owned = new();
         private Material _material;
         private Texture2D _atlas;
@@ -59,26 +60,25 @@ namespace Core.PixelWorld
 
         private void Start()
         {
-            if (!pixelCamera || !tileset || !cliffTiles || !palette || !terrainMaterial || !spriteMaterial || !walkerAnimations
+            if (!pixelCamera || !tileset || !cliffTiles || !terrainMaterial || !spriteMaterial || !walkerAnimations
                 || props.Any(prop => !prop))
-                throw new InvalidOperationException("The pixel world proof of concept needs its camera, tiles, palette, materials, animations and props.");
+                throw new InvalidOperationException("The pixel world proof of concept needs its camera, tiles, materials, animations and props.");
 
             var maps = _generator.Generate(generation);
-            var colors = new PixelPalette(palette);
             var sources = grassTiles.Concat(dirtTiles).Select(TileSource)
                 .Append(new TileSource(cliffTiles, new RectInt(0, 0, 16, 16)))
                 .Append(new TileSource(cliffTiles, new RectInt(16, 0, 16, 16)))
                 .ToArray();
-            _atlas = TerrainAtlasBuilder.Build(colors, sources, out var rects);
+            _atlas = TerrainAtlasBuilder.Build(sources, out var rects);
             var uvs = new TerrainTileUvs(
                 rects[..grassTiles.Length],
                 rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
                 rects[^2], rects[^1]);
             _shadows = TerrainShadowBaker.Bake(maps, shadowPerLevel);
-            _look = new PixelWorldLook(colors, _shadows, shadowPerLevel);
+            new PixelWorldLook(_shadows, shadowPerLevel, awayTint, shadowTint);
 
             _material = new Material(terrainMaterial);
-            _material.SetTexture("_IndexMap", _atlas);
+            _material.mainTexture = _atlas;
 
             var terrain = new GameObject("Generated terrain", typeof(MeshFilter), typeof(MeshRenderer));
             terrain.GetComponent<MeshFilter>().sharedMesh = TerrainMeshBuilder.Build(maps, uvs);
@@ -99,7 +99,6 @@ namespace Core.PixelWorld
 
         private void OnDestroy()
         {
-            _look?.Dispose();
             Destroy(_material);
             Destroy(_atlas);
             Destroy(_shadows);
@@ -115,7 +114,7 @@ namespace Core.PixelWorld
             var animancer = visual.GetComponent<AnimancerComponent>();
             root.GetComponent<PocWalker>().Bind(animancer, walkerAnimations, walkerSpeed);
             animancer.Evaluate(); // shows the first idle frame before the sprite is bound
-            visual.GetComponent<UprightSprite>().Bind(maps, _look, spriteMaterial);
+            visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
             return root.transform;
         }
 
@@ -142,7 +141,7 @@ namespace Core.PixelWorld
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
                 visual.transform.SetParent(root.transform, false);
                 visual.GetComponent<SpriteRenderer>().sprite = sprites[random.Next(sprites.Length)];
-                visual.GetComponent<UprightSprite>().Bind(maps, _look, spriteMaterial);
+                visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
             }
         }
 

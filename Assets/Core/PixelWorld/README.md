@@ -24,18 +24,16 @@ screen pixels, so scrolling is smooth without mixels. It uses the 3D `PixelWorld
 noise and a ground map with dirt along Voronoi cell borders and in simplex patches. `TerrainMeshBuilder` turns the
 maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
 
-## Palette and lighting
+## Lighting
 
-`Art/Palette.png` holds the colors: one ramp per row (grass, dirt, rock from the top), 2–8 shades from dark to light.
-Textures are not drawn in color at runtime. `TerrainAtlasBuilder` converts each source tile into an index atlas that
-stores the nearest palette ramp and shade per texel. Art drawn in palette colors (like `Art/CliffTiles.png`) maps
-exactly; the tileset tiles are snapped to their nearest shades.
+Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of
+three steps. Lit texels keep their texture color, faces turned away from the sun are multiplied by the away tint, and
+anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purple), set on `PixelWorldPoc`.
 
-The `PixelWorld/RampTerrain` shader moves whole shades along a ramp, so every drawn color is a palette color. Faces
-turned away from the sun are `_AwayShades` darker. Tops inside a cast shadow are `_ShadowShades` darker.
 `TerrainShadowBaker` computes cast shadows from the level map, not from Unity shadow maps: one texel per world texel,
 so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows reach per level and in which direction
-(south-east from a north-west sun by default). Cast shadows only land on tile tops.
+(south-east from a north-west sun by default). Cast shadows only land on tile tops. `PixelWorldLook` publishes the sun,
+tints and shadow map as shader globals for the `PixelWorld/Terrain` and `PixelWorld/Sprite` shaders.
 
 ## Upright sprites
 
@@ -44,21 +42,16 @@ facing south, with the sprite's pivot on the terrain under the parent's ground p
 world texels, so it draws one texel per pixel. Characters keep their foot pivot; the POC props are given a
 bottom-edge pivot. The camera follows the walker's snapped ground point, so the walker stays still on screen.
 
-`PixelWorldLook` publishes the palette, sun direction and shadow map as shader globals, and converts sprite sheets
-once into index sheets (red shade, green ramp, alpha kept). The `PixelWorld/RampSprite` shader draws a renderer's
-sheet through those ramps. It cuts out transparent texels and writes depth instead of blending, so terrain and other
-sprites hide it correctly. A sprite whose ground point lies in a baked terrain shadow is darker by whole shades.
-Animated `SpriteRenderer`s keep working unchanged; their sheet only has to be readable.
-
-Palette rows 3 and up are sprite ramps grouped by hue from the player sheet and two market stalls. They are rough:
-some ramps mix hues, and lighting may shift a shade into a neighboring hue.
+The `PixelWorld/Sprite` shader draws a renderer's sprite in its own colors. It cuts out transparent texels and writes
+depth instead of blending, so terrain and other sprites hide it correctly. A sprite whose ground point lies in a baked
+terrain shadow takes the shadow tint. Animated `SpriteRenderer`s keep working unchanged.
 
 ## Known limits
 
 - The scene has no imported map or spawn point, so `LevelManager` logs that it found no spawn target.
 - Ground has no grass/dirt transition tiles yet. East and west plateau edges have no edge tiles; only their shadow
   shows them.
-- `Art/CliffTiles.png` is a placeholder cliff in the rock ramp: top tile on the left, body tile on the right.
+- `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Sprites cast no shadows yet; they are lit only by the terrain shadow at their ground point.
 - The walker moves freely and steps straight onto any level; there is no collision.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

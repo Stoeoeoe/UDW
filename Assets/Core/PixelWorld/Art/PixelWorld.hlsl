@@ -1,32 +1,20 @@
-// Shared palette lighting for the pixel world. PixelWorldLook sets these globals.
+// Shared stepped lighting for the pixel world. PixelWorldLook sets these globals.
+// Light never varies smoothly: a texel is lit, turned away from the sun, or in a cast shadow, and the two darker
+// steps multiply its color by a fixed cool tint.
 #ifndef PIXEL_WORLD_INCLUDED
 #define PIXEL_WORLD_INCLUDED
 
-TEXTURE2D(_PixelPalette);      // rows are ramps from the top, shades dark to light
 TEXTURE2D(_PixelShadowMap);    // baked terrain shadows, 16 texels per tile
 float4 _PixelSunDirection;     // direction towards the sun
-
-// Reads a ramp and shade stored as bytes in the red and green channels.
-int2 PixelRampShade(float4 indexTexel)
-{
-    float2 index = indexTexel.rg * 255 + 0.5;
-    return int2((int)index.y, (int)index.x);
-}
+half4 _PixelAwayTint;          // faces turned away from the sun
+half4 _PixelShadowTint;        // tops inside a cast shadow
 
 bool PixelInCastShadow(float2 positionWS)
 {
     return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(positionWS * 16))).r > 0.5;
 }
 
-half4 PixelPaletteColor(int ramp, int shade)
-{
-    uint width, height;
-    _PixelPalette.GetDimensions(width, height);
-    shade = clamp(shade, 0, (int)width - 1);
-    return LOAD_TEXTURE2D(_PixelPalette, int2(shade, (int)height - 1 - ramp));
-}
-
-// Loads the texel of a point-sampled texture at a UV without filtering.
+// Loads the texel of a texture at a UV without filtering.
 float4 PixelLoad(Texture2D source, float2 uv)
 {
     uint width, height;

@@ -1,13 +1,10 @@
-// Draws upright sprites through palette ramps. _IndexMap is the sprite sheet converted to ramp and shade (alpha kept);
-// transparent texels are cut out and the rest write depth, so terrain and other sprites hide them correctly.
-// A sprite standing in a baked terrain shadow, judged at its ground point, is darker by whole shades.
-Shader "PixelWorld/RampSprite"
+// Draws upright sprites in their own colors. Transparent texels are cut out and the rest write depth, so terrain and
+// other sprites hide them correctly. A sprite whose ground point lies in a baked terrain shadow takes the shadow tint.
+Shader "PixelWorld/Sprite"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Sprite sheet", 2D) = "white" {}
-        [PerRendererData] _IndexMap ("Index sheet (R shade, G ramp, A alpha)", 2D) = "black" {}
-        _ShadowShades ("Shades darker in cast shadow", Integer) = 2
     }
 
     SubShader
@@ -17,7 +14,7 @@ Shader "PixelWorld/RampSprite"
 
         Pass
         {
-            Name "RampSprite"
+            Name "PixelSprite"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
@@ -26,11 +23,7 @@ Shader "PixelWorld/RampSprite"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "PixelWorld.hlsl"
 
-            TEXTURE2D(_IndexMap);
-
-            CBUFFER_START(UnityPerMaterial)
-                int _ShadowShades;
-            CBUFFER_END
+            TEXTURE2D(_MainTex);
 
             struct Attributes
             {
@@ -56,13 +49,11 @@ Shader "PixelWorld/RampSprite"
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                float4 texel = PixelLoad(_IndexMap, input.uv);
-                clip(texel.a - 0.5);
-                int2 rampShade = PixelRampShade(texel);
-                int shade = rampShade.y;
+                half4 color = PixelLoad(_MainTex, input.uv);
+                clip(color.a - 0.5);
                 if (PixelInCastShadow(input.groundWS))
-                    shade -= _ShadowShades;
-                return PixelPaletteColor(rampShade.x, shade);
+                    color.rgb *= _PixelShadowTint.rgb;
+                return half4(color.rgb, 1);
             }
             ENDHLSL
         }

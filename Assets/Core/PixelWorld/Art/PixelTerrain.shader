@@ -1,12 +1,10 @@
-// Draws the terrain index atlas through palette ramps. Lighting moves whole shades: faces turned away from the sun and
-// tile tops inside the baked terrain shadows are darker by a fixed number of shades. Every output color is a palette color.
-Shader "PixelWorld/RampTerrain"
+// Draws the terrain atlas with stepped light: faces turned away from the sun take the away tint, tile tops inside
+// the baked terrain shadows take the shadow tint, everything else keeps its texture color.
+Shader "PixelWorld/Terrain"
 {
     Properties
     {
-        [NoScaleOffset] _IndexMap ("Index atlas (R shade, G ramp)", 2D) = "black" {}
-        _ShadowShades ("Shades darker in cast shadow", Integer) = 2
-        _AwayShades ("Shades darker facing away from the sun", Integer) = 1
+        [NoScaleOffset] _MainTex ("Terrain atlas", 2D) = "white" {}
     }
 
     SubShader
@@ -15,7 +13,7 @@ Shader "PixelWorld/RampTerrain"
 
         Pass
         {
-            Name "RampTerrain"
+            Name "PixelTerrain"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
@@ -24,12 +22,7 @@ Shader "PixelWorld/RampTerrain"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "PixelWorld.hlsl"
 
-            TEXTURE2D(_IndexMap);
-
-            CBUFFER_START(UnityPerMaterial)
-                int _ShadowShades;
-                int _AwayShades;
-            CBUFFER_END
+            TEXTURE2D(_MainTex);
 
             struct Attributes
             {
@@ -58,13 +51,12 @@ Shader "PixelWorld/RampTerrain"
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                int2 rampShade = PixelRampShade(PixelLoad(_IndexMap, input.uv));
-                int shade = rampShade.y;
+                half4 color = PixelLoad(_MainTex, input.uv);
                 if (dot(input.normalWS, _PixelSunDirection.xyz) <= 0)
-                    shade -= _AwayShades;
+                    color.rgb *= _PixelAwayTint.rgb;
                 else if (PixelInCastShadow(input.positionWS.xy))
-                    shade -= _ShadowShades;
-                return PixelPaletteColor(rampShade.x, shade);
+                    color.rgb *= _PixelShadowTint.rgb;
+                return half4(color.rgb, 1);
             }
             ENDHLSL
         }

@@ -11,23 +11,16 @@ namespace Core.PixelWorld
     [RequireComponent(typeof(SpriteRenderer))]
     public sealed class UprightSprite : MonoBehaviour
     {
-        private static readonly int IndexMapId = Shader.PropertyToID("_IndexMap");
-
         private SpriteRenderer _renderer;
         private WorldMaps _maps;
-        private PixelWorldLook _look;
-        private MaterialPropertyBlock _properties;
-        private Texture2D _boundSheet;
 
-        public void Bind(WorldMaps maps, PixelWorldLook look, Material spriteMaterial)
+        public void Bind(WorldMaps maps, Material spriteMaterial)
         {
-            if (maps == null || look == null || !spriteMaterial || !transform.parent)
-                throw new InvalidOperationException("An upright sprite needs maps, the look, its material and a parent ground point.");
+            if (maps == null || !spriteMaterial || !transform.parent)
+                throw new InvalidOperationException("An upright sprite needs maps, its material and a parent ground point.");
             _renderer = GetComponent<SpriteRenderer>();
             _renderer.sharedMaterial = spriteMaterial;
             _maps = maps;
-            _look = look;
-            _properties = new MaterialPropertyBlock();
             transform.localRotation = Quaternion.identity;
             transform.rotation = Quaternion.Euler(-90, 0, 0); // sprite up becomes height (-Z), facing south
             LateUpdate();
@@ -38,14 +31,6 @@ namespace Core.PixelWorld
             if (_maps == null) return;
             var sprite = _renderer.sprite;
             if (!sprite) return;
-
-            if (sprite.texture != _boundSheet)
-            {
-                _boundSheet = sprite.texture;
-                _renderer.GetPropertyBlock(_properties);
-                _properties.SetTexture(IndexMapId, _look.IndexSheet(_boundSheet));
-                _renderer.SetPropertyBlock(_properties);
-            }
 
             var ground = (Vector2)transform.parent.position;
             var tile = Vector2Int.FloorToInt(ground);
