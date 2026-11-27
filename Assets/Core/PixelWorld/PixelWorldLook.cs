@@ -18,13 +18,17 @@ namespace Core.PixelWorld
         private static readonly int SunDirectionId = Shader.PropertyToID("_PixelSunDirection");
         private static readonly int AwayTintId = Shader.PropertyToID("_PixelAwayTint");
         private static readonly int ShadowTintId = Shader.PropertyToID("_PixelShadowTint");
+        private static readonly int WorldOriginId = Shader.PropertyToID("_PixelWorldOrigin");
 
         private readonly Texture2D _shadowMap;
         private readonly Texture2D _levelMap;
         private readonly Texture2D _occluderMap;
 
-        public PixelWorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Color awayTint, Color shadowTint)
+        /// <param name="origin">World position of the maps' south-west corner; everything built from them sits there.</param>
+        public PixelWorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Color awayTint, Color shadowTint,
+            Vector2 origin = default)
         {
+            Shader.SetGlobalVector(WorldOriginId, origin);
             _shadowMap = TerrainShadowBaker.Bake(maps, occluders, shadowPerLevel);
             _levelMap = LevelTexture(maps);
             _occluderMap = occluders.CreateTexture();

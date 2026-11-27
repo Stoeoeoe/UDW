@@ -7,6 +7,7 @@ using Core.Events;
 using Core.Game;
 using Core.Items;
 using Core.Location;
+using Core.PixelWorld;
 using Core.Tile.Vulcanus;
 using JetBrains.Annotations;
 using MoreMountains.Tools;
@@ -42,6 +43,9 @@ namespace Core.Tile
         private Tilemap _plowedTilemap;
         private Tilemap _irrigatedTilemap;
 
+        // A generated location supplies its tiles as maps instead of an imported map's tilemaps.
+        private WorldMaps _generatedMaps;
+
         private GameObject _plantParentGameObject;
         private Dictionary<TerrainType, TerrainData> _terrainDataByType;
         private Dictionary<Vector2Int, TileData> _tileDataCache;
@@ -51,6 +55,10 @@ namespace Core.Tile
         {
             get
             {
+                if (_generatedMaps != null)
+                    return new Bounds(new Vector3(_generatedMaps.Width, _generatedMaps.Height) * 0.5f,
+                        new Vector3(_generatedMaps.Width, _generatedMaps.Height));
+
                 // Tilemap.cellBounds max is already exclusive, so CellToWorld(max) gives us the
                 // outer map edge directly.
                 if (_terrainTilemap != null && _terrainTilemap.cellBounds.size.x > 0 && _terrainTilemap.cellBounds.size.y > 0)
@@ -147,14 +155,8 @@ namespace Core.Tile
 
         public TileData GetTileDataAtWorldPosition(Vector2 worldPosition)
         {
-            if (_terrainTilemap == null) return null;
-            var cellPosition = TerrainTilemap().WorldToCell(worldPosition);
-            return GetTileDataAtCoordinates(new Vector2Int(cellPosition.x, cellPosition.y));
-        }
-
-        private Tilemap TerrainTilemap()
-        {
-            return _terrainTilemap;
+            if (_terrainTilemap == null && _generatedMaps == null) return null;
+            return GetTileDataAtCoordinates(WorldToTileCoordinates(worldPosition));
         }
 
         public List<TileData> GetTileDataAround(GameCharacter character, Vector2Int[] relativeTiles)
@@ -214,6 +216,8 @@ namespace Core.Tile
 
         public Vector2Int WorldToTileCoordinates(Vector2 worldPosition)
         {
+            // Generated cells use the same unit grid as imported maps, anchored at the world origin.
+            if (_generatedMaps != null) return Vector2Int.FloorToInt(worldPosition);
             if (!_terrainTilemap) throw new InvalidOperationException("Tile queries require an initialized location map.");
             var cell = _terrainTilemap.WorldToCell(worldPosition);
             return new Vector2Int(cell.x, cell.y);
@@ -252,6 +256,7 @@ namespace Core.Tile
 
         private Vector3 GetWorldPositionFromTileCoordinates(Vector2Int coordinates)
         {
+            if (_generatedMaps != null) return new Vector3(coordinates.x + 0.5f, coordinates.y + 0.5f, 0f);
             var cellPosition = new Vector3Int(coordinates.x, coordinates.y, 0);
             return _terrainTilemap.GetCellCenterWorld(cellPosition);
         }
@@ -452,6 +457,8 @@ namespace Core.Tile
 
         private bool LoadTilemapReferences()
         {
+            var generated = FindFirstObjectByType<PixelWorldLocation>();
+            _generatedMaps = generated ? generated.Maps : null;
             _currentMap = FindFirstObjectByType<VulcanusImportedMap>();
             if (_currentMap != null)
             {
@@ -481,7 +488,7 @@ namespace Core.Tile
             OverlayTilemap = EnsureTilemap(OverlayTilemap, "Overlay", 999, 0.5f);
             OverlayTilemap.GetComponent<TilemapRenderer>().sortingLayerName = "Above";
 
-            if (_terrainTilemap == null)
+            if (_terrainTilemap == null && _generatedMaps == null)
             {
                 Debug.LogWarning("[MapManager] Missing Terrain tilemap in imported map.");
                 return false;
@@ -526,6 +533,12 @@ namespace Core.Tile
         private void BuildTileDataCache()
         {
             _tileDataCache = new Dictionary<Vector2Int, TileData>();
+            if (_generatedMaps != null)
+            {
+                BuildGeneratedTileDataCache();
+                return;
+            }
+
             var tiles = new Dictionary<Vector2Int, VulcanusTile>();
             var farmableCells = new HashSet<Vector2Int>();
             var freshwaterCells = new HashSet<Vector2Int>();
@@ -565,6 +578,27 @@ namespace Core.Tile
             }
         }
 
+        /// <summary>One cell per map tile; generated ground has no farmland or freshwater yet.</summary>
+        private void BuildGeneratedTileDataCache()
+        {
+            for (var y = 0; y < _generatedMaps.Height; y++)
+            for (var x = 0; x < _generatedMaps.Width; x++)
+            {
+                var terrainType = _generatedMaps.Ground[_generatedMaps.Index(x, y)] switch
+                {
+                    WorldGround.Grass => TerrainType.Grass,
+                    WorldGround.Dirt => TerrainType.Dirt,
+                    WorldGround.Sand => TerrainType.Sand,
+                    WorldGround.Water => TerrainType.Water,
+                    var ground => throw new InvalidOperationException($"Generated ground {ground} has no terrain type."),
+                };
+                if (!_terrainDataByType.TryGetValue(terrainType, out var terrainData))
+                    throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
+                var coords = new Vector2Int(x, y);
+                _tileDataCache.Add(coords, new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords)));
+            }
+        }
+
         private TerrainType ResolveTerrainType(Vector2Int coordinates, TileBase tileBase)
         {
             if (_currentMap != null && _currentMap.TryGetTerrainType(coordinates, out var terrainFromMap))
@@ -579,7 +613,7 @@ namespace Core.Tile
         private void EnsureLocationMapInstance(LocationData location)
         {
             // Scene was generated with the map prefab already placed inside it — no need to spawn.
-            if (FindFirstObjectByType<VulcanusImportedMap>() != null)
+            if (FindFirstObjectByType<VulcanusImportedMap>() != null || FindFirstObjectByType<PixelWorldLocation>() != null)
                 return;
 
             Debug.LogWarning($"[MapManager] No VulcanusImportedMap found in scene for location '{location?.Id}'. Scene may be missing its map prefab.");

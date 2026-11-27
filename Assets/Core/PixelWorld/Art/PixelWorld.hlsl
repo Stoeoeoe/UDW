@@ -11,17 +11,20 @@ float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, 
 float4 _PixelSunDirection;     // direction towards the sun
 half4 _PixelAwayTint;          // faces turned away from the sun
 half4 _PixelShadowTint;        // tops inside a cast shadow
+float4 _PixelWorldOrigin;      // xy: world position of the maps' south-west corner
 
 bool PixelInCastShadow(float2 positionWS)
 {
-    return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(positionWS * 16))).r > 0.5;
+    float2 map = positionWS - _PixelWorldOrigin.xy;
+    return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(map * 16))).r > 0.5;
 }
 
-// Whether terrain or a proxy fills the given height at a ground point.
+// Whether terrain or a proxy fills the given height at a ground point (in world space).
 bool PixelBlocked(float2 ground, float height)
 {
-    if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(ground))).r * 255 > height + 0.001) return true;
-    float2 occluder = LOAD_TEXTURE2D(_PixelOccluderMap, int2(floor(ground * 16))).rg;
+    float2 map = ground - _PixelWorldOrigin.xy;
+    if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(map))).r * 255 > height + 0.001) return true;
+    float2 occluder = LOAD_TEXTURE2D(_PixelOccluderMap, int2(floor(map * 16))).rg;
     return height > occluder.x && height < occluder.y;
 }
 

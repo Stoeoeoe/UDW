@@ -100,6 +100,23 @@ The house is drawn with `PixelWorld/Lit` (stepped light, per-texel shadow test s
 its volume (walls up to the eave, then the roof) to the occluder field, so it casts and receives shadows like
 everything else. The POC levels the footprint and a one-tile margin before building the terrain.
 
+## Generated location (integration)
+
+`Assets/Scenes/PixelWorldLocation.unity` runs the real game on a generated world: press Play and the level manager
+spawns the main character in front of the house; the game systems and HUD load as on any map.
+
+`PixelWorldLocation` generates the maps in `Awake`, before the level manager enters the location, and builds the
+scenery through `PixelWorldScenery` (terrain, trees, house). `MapManager` finds the location and reads its tiles from the
+maps instead of an imported map's tilemaps: one cell per map tile, ground converted to `TerrainType`, the same unit grid
+anchored at the world origin. The location also adds a `VulcanusImportedMap` with only its map ID, so routines and Lua
+see a current map, and a `Grid` under which the map manager creates its farmland and overlay tilemaps.
+
+The scenery sits half a tile below the logical cells, exactly like imported maps (`MapManager.TileVisualOffset`): the
+pixel world takes that offset as its origin (`_PixelWorldOrigin` in the shaders), so navigation, interaction and Lua
+positions keep their existing rules. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
+sit about a tile below it), so the tile drawn under the feet is the tile the game queries. The pixel world camera follows
+the main character.
+
 ## Known limits
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error. The island preview starts its walker at the exported arrival point.
@@ -108,5 +125,8 @@ everything else. The POC levels the footprint and a one-tile margin before build
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
+- In the generated location the character walks through cliffs, trees and the house and has no farmland yet. The tile
+  highlight, held items and emotes still draw flat on the ground. Camera shake and mouse picking still use the
+  Cinemachine camera.
 - In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).
