@@ -44,6 +44,62 @@ bool PixelInShadowAt(float3 positionWS)
     return false;
 }
 
+// Marks on a tile top where the terrain changes level next to it, so every border of a plateau reads as a step: west
+// and east drops get a narrow side face inside the top with an outline on the border (the projection shows those faces
+// edge-on), a north drop an outline, a south drop a light lip over its cliff face, and the foot of a cliff a dark line.
+#define PIXEL_EDGE_NONE 0
+#define PIXEL_EDGE_AWAY 1
+#define PIXEL_EDGE_SHADOW 2
+#define PIXEL_EDGE_LIP 3
+#define PIXEL_EDGE_OUTLINE 4
+
+// Widths in texels of the marks along level changes.
+#define PIXEL_SIDE_TEXELS 3
+#define PIXEL_LINE_TEXELS 1
+#define PIXEL_LIP_TEXELS 1
+#define PIXEL_FOOT_TEXELS 2
+
+// The level of a tile; outside the maps counts as the given fallback.
+float PixelLevelOr(int2 tile, float fallback)
+{
+    uint width, height;
+    _PixelLevelMap.GetDimensions(width, height);
+    if (tile.x < 0 || tile.y < 0 || tile.x >= (int)width || tile.y >= (int)height) return fallback;
+    return LOAD_TEXTURE2D(_PixelLevelMap, tile).r * 255;
+}
+
+// Which mark a top texel at a world position takes. Outside the maps counts as the same level.
+int PixelLevelEdge(float2 positionWS)
+{
+    float2 map = positionWS - _PixelWorldOrigin.xy;
+    int2 tile = int2(floor(map));
+    int2 texel = int2(floor(frac(map) * 16));
+    float own = PixelLevelOr(tile, 0);
+    float west = PixelLevelOr(tile + int2(-1, 0), own);
+    float east = PixelLevelOr(tile + int2(1, 0), own);
+    float north = PixelLevelOr(tile + int2(0, 1), own);
+    float south = PixelLevelOr(tile + int2(0, -1), own);
+
+    // The texel on the very border is the outline, the texels inside it the face or shadow.
+    if (west < own && texel.x < PIXEL_SIDE_TEXELS) return texel.x == 0 ? PIXEL_EDGE_OUTLINE : PIXEL_EDGE_AWAY;
+    if (east < own && texel.x >= 16 - PIXEL_SIDE_TEXELS) return texel.x == 15 ? PIXEL_EDGE_OUTLINE : PIXEL_EDGE_AWAY;
+    if (north < own && texel.y >= 16 - PIXEL_LINE_TEXELS) return PIXEL_EDGE_OUTLINE;
+    if (north > own && texel.y >= 16 - PIXEL_FOOT_TEXELS) return texel.y == 15 ? PIXEL_EDGE_OUTLINE : PIXEL_EDGE_SHADOW;
+    if (south < own && texel.y < PIXEL_LIP_TEXELS) return PIXEL_EDGE_LIP;
+    return PIXEL_EDGE_NONE;
+}
+
+// Lights a top texel: its level mark if it has one, otherwise the baked cast shadow.
+half3 PixelLightTop(half3 color, float2 positionWS, half3 lipTint, half3 outlineTint)
+{
+    int edge = PixelLevelEdge(positionWS);
+    if (edge == PIXEL_EDGE_AWAY) return color * _PixelAwayTint.rgb;
+    if (edge == PIXEL_EDGE_SHADOW) return color * _PixelShadowTint.rgb;
+    if (edge == PIXEL_EDGE_OUTLINE) return color * outlineTint;
+    if (edge == PIXEL_EDGE_LIP) return saturate(color * lipTint);
+    return PixelInCastShadow(positionWS) ? color * _PixelShadowTint.rgb : color;
+}
+
 // Loads the texel of a texture at a UV without filtering.
 float4 PixelLoad(Texture2D source, float2 uv)
 {

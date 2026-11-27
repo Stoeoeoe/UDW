@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Core.PixelWorld
 {
     /// <summary>
-    /// Builds the scenery of a pixel world from its maps: terrain, trees and a house, with their collision. Everything is
+    /// Builds the scenery of a pixel world from its maps: ground, cliffs, trees and a house, with their collision. Everything is
     /// placed at <see cref="Origin"/>, the world position of the maps' south-west corner, so collision covers the tiles
     /// where they are drawn, like imported maps' tile colliders. Created objects and assets are owned and destroyed with
     /// <see cref="Dispose"/>.
@@ -32,29 +32,52 @@ namespace Core.PixelWorld
             _owned.Clear();
         }
 
-        public void CreateTerrain(VulcanusTilesetAsset tileset, int[] grassTiles, int[] dirtTiles, Texture2D cliffTiles,
-            Material terrainMaterial)
+        /// <summary>The tile tops, colored by the ground shader from the material map.</summary>
+        public void CreateGround(GroundMaterialMap materials, IReadOnlyList<GroundMaterialColors> colors, Material groundMaterial)
         {
-            var sources = new List<TileSource>();
-            foreach (var index in grassTiles) sources.Add(TileSource(tileset, index));
-            foreach (var index in dirtTiles) sources.Add(TileSource(tileset, index));
-            sources.Add(new TileSource(cliffTiles, new RectInt(0, 0, 16, 16)));
-            sources.Add(new TileSource(cliffTiles, new RectInt(16, 0, 16, 16)));
-            var atlas = TerrainAtlasBuilder.Build(sources, out var rects);
-            var uvs = new TerrainTileUvs(
-                new Dictionary<WorldGround, Rect[]>
-                {
-                    [WorldGround.Grass] = rects[..grassTiles.Length],
-                    [WorldGround.Dirt] = rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
-                },
-                rects[^2], rects[^1]);
-            var material = new Material(terrainMaterial) { mainTexture = atlas };
-            var mesh = TerrainMeshBuilder.Build(_maps, uvs);
-            _owned.Add(atlas);
+            if (materials.Width != _maps.Width * GroundMaterialMap.CellsPerTile
+                || materials.Height != _maps.Height * GroundMaterialMap.CellsPerTile)
+                throw new ArgumentException("The material map must cover the world maps.", nameof(materials));
+
+            var fills = new Vector4[GroundMaterialMap.MaterialCount];
+            var rims = new Vector4[GroundMaterialMap.MaterialCount];
+            var defined = new bool[GroundMaterialMap.MaterialCount];
+            foreach (var entry in colors)
+            {
+                var index = (int)entry.material;
+                if (defined[index]) throw new ArgumentException($"Ground material {entry.material} has two colors.", nameof(colors));
+                defined[index] = true;
+                fills[index] = ShaderColor(entry.color);
+                rims[index] = ShaderColor(entry.rim);
+            }
+
+            var missing = Array.IndexOf(defined, false);
+            if (missing >= 0) throw new ArgumentException($"Ground material {(GroundMaterial)missing} has no color.", nameof(colors));
+
+            var map = materials.CreateTexture();
+            var material = new Material(groundMaterial);
+            material.SetTexture("_MaterialMap", map);
+            material.SetVectorArray("_MaterialColors", fills);
+            material.SetVectorArray("_MaterialRims", rims);
+            var mesh = TerrainMeshBuilder.BuildGround(_maps);
+            _owned.Add(map);
             _owned.Add(material);
             _owned.Add(mesh);
-            var terrain = Create("Terrain", mesh, material, null);
-            AddCliffEdges(terrain);
+            Create("Ground", mesh, material, null);
+        }
+
+        /// <summary>
+        /// The south-facing cliff faces, drawn with a cliff sheet (top face on the left half, body face on the right),
+        /// and the collision along every level change.
+        /// </summary>
+        public void CreateCliffs(Texture2D cliffTiles, Material terrainMaterial)
+        {
+            var material = new Material(terrainMaterial) { mainTexture = cliffTiles };
+            var mesh = TerrainMeshBuilder.BuildCliffs(_maps, new Rect(0, 0, 0.5f, 1), new Rect(0.5f, 0, 0.5f, 1));
+            _owned.Add(material);
+            _owned.Add(mesh);
+            var cliffs = Create("Cliffs", mesh, material, null);
+            AddCliffEdges(cliffs);
         }
 
         public void CreateTrees(IEnumerable<Vector2Int> tiles, VulcanusObjectAsset tree, Vector2Int groundPixel, TreeProxy proxy,
@@ -193,6 +216,10 @@ namespace Core.PixelWorld
             _owned.Add(sprite);
             return sprite;
         }
+
+        /// <summary>Colors in vector arrays are not converted to the project's color space like color properties are.</summary>
+        private static Vector4 ShaderColor(Color color) =>
+            QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
 
         private static TileSource TileSource(VulcanusTilesetAsset tileset, int index)
         {

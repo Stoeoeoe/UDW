@@ -25,65 +25,64 @@ namespace Core.PixelWorld
 
     /// <summary>
     /// Builds stepped terrain from world maps. The ground lies on XY with one unit per tile; a level raises it by one
-    /// unit towards the camera (-Z). The mesh holds the tile tops and the south-facing cliff faces, one cliff tile per
-    /// level. Other faces are never visible from the fixed oblique camera.
+    /// unit towards the camera (-Z). Tile tops and the south-facing cliff faces, one cliff tile per level, are the only
+    /// surfaces the fixed oblique camera sees.
     /// </summary>
     public static class TerrainMeshBuilder
     {
+        /// <summary>Tops and cliffs in one mesh, each tile drawn with an atlas tile of its ground.</summary>
         public static Mesh Build(WorldMaps maps, TerrainTileUvs uvs)
         {
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var texcoords = new List<Vector2>();
-            var triangles = new List<int>();
-
+            var parts = new MeshParts();
             for (var y = 0; y < maps.Height; y++)
             for (var x = 0; x < maps.Width; x++)
             {
-                var level = maps.LevelAt(x, y);
                 var variants = uvs.Ground[maps.Ground[maps.Index(x, y)]];
-                var uv = variants[Hash(x, y) % variants.Length];
-                AddQuad(
-                    new Vector3(x, y, -level), new Vector3(x, y + 1, -level),
-                    new Vector3(x + 1, y + 1, -level), new Vector3(x + 1, y, -level),
-                    Vector3.back, uv);
-
-                var southLevel = y > 0 ? maps.LevelAt(x, y - 1) : 0;
-                for (var step = southLevel; step < level; step++)
-                    AddQuad(
-                        new Vector3(x, y, -step), new Vector3(x, y, -step - 1),
-                        new Vector3(x + 1, y, -step - 1), new Vector3(x + 1, y, -step),
-                        Vector3.down, step == level - 1 ? uvs.CliffTop : uvs.CliffBody);
+                AddTop(parts, maps, x, y, variants[Hash(x, y) % variants.Length]);
+                AddCliffs(parts, maps, x, y, uvs.CliffTop, uvs.CliffBody);
             }
 
-            var mesh = new Mesh { name = "Generated terrain", indexFormat = IndexFormat.UInt32 };
-            mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
-            mesh.SetUVs(0, texcoords);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateBounds();
-            return mesh;
+            return parts.ToMesh("Generated terrain");
+        }
 
-            // Corners are given bottom-left, top-left, top-right, bottom-right as they appear on screen.
-            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Rect uv)
-            {
-                var first = vertices.Count;
-                vertices.Add(a);
-                vertices.Add(b);
-                vertices.Add(c);
-                vertices.Add(d);
-                for (var i = 0; i < 4; i++) normals.Add(normal);
-                texcoords.Add(new Vector2(uv.xMin, uv.yMin));
-                texcoords.Add(new Vector2(uv.xMin, uv.yMax));
-                texcoords.Add(new Vector2(uv.xMax, uv.yMax));
-                texcoords.Add(new Vector2(uv.xMax, uv.yMin));
-                triangles.Add(first);
-                triangles.Add(first + 1);
-                triangles.Add(first + 2);
-                triangles.Add(first);
-                triangles.Add(first + 2);
-                triangles.Add(first + 3);
-            }
+        /// <summary>Only the tile tops; their UVs are unused, the ground shader colors them from world position.</summary>
+        public static Mesh BuildGround(WorldMaps maps)
+        {
+            var parts = new MeshParts();
+            for (var y = 0; y < maps.Height; y++)
+            for (var x = 0; x < maps.Width; x++)
+                AddTop(parts, maps, x, y, default);
+            return parts.ToMesh("Generated ground");
+        }
+
+        /// <summary>Only the south-facing cliff faces.</summary>
+        public static Mesh BuildCliffs(WorldMaps maps, Rect cliffTop, Rect cliffBody)
+        {
+            var parts = new MeshParts();
+            for (var y = 0; y < maps.Height; y++)
+            for (var x = 0; x < maps.Width; x++)
+                AddCliffs(parts, maps, x, y, cliffTop, cliffBody);
+            return parts.ToMesh("Generated cliffs");
+        }
+
+        private static void AddTop(MeshParts parts, WorldMaps maps, int x, int y, Rect uv)
+        {
+            var level = maps.LevelAt(x, y);
+            parts.AddQuad(
+                new Vector3(x, y, -level), new Vector3(x, y + 1, -level),
+                new Vector3(x + 1, y + 1, -level), new Vector3(x + 1, y, -level),
+                Vector3.back, uv);
+        }
+
+        private static void AddCliffs(MeshParts parts, WorldMaps maps, int x, int y, Rect cliffTop, Rect cliffBody)
+        {
+            var level = maps.LevelAt(x, y);
+            var southLevel = y > 0 ? maps.LevelAt(x, y - 1) : 0;
+            for (var step = southLevel; step < level; step++)
+                parts.AddQuad(
+                    new Vector3(x, y, -step), new Vector3(x, y, -step - 1),
+                    new Vector3(x + 1, y, -step - 1), new Vector3(x + 1, y, -step),
+                    Vector3.down, step == level - 1 ? cliffTop : cliffBody);
         }
 
         private static int Hash(int x, int y)
@@ -95,6 +94,46 @@ namespace Core.PixelWorld
                 h *= 0x5bd1e995;
                 h ^= h >> 15;
                 return (int)(h & 0x7fffffff);
+            }
+        }
+
+        private sealed class MeshParts
+        {
+            private readonly List<Vector3> _vertices = new();
+            private readonly List<Vector3> _normals = new();
+            private readonly List<Vector2> _texcoords = new();
+            private readonly List<int> _triangles = new();
+
+            // Corners are given bottom-left, top-left, top-right, bottom-right as they appear on screen.
+            public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Rect uv)
+            {
+                var first = _vertices.Count;
+                _vertices.Add(a);
+                _vertices.Add(b);
+                _vertices.Add(c);
+                _vertices.Add(d);
+                for (var i = 0; i < 4; i++) _normals.Add(normal);
+                _texcoords.Add(new Vector2(uv.xMin, uv.yMin));
+                _texcoords.Add(new Vector2(uv.xMin, uv.yMax));
+                _texcoords.Add(new Vector2(uv.xMax, uv.yMax));
+                _texcoords.Add(new Vector2(uv.xMax, uv.yMin));
+                _triangles.Add(first);
+                _triangles.Add(first + 1);
+                _triangles.Add(first + 2);
+                _triangles.Add(first);
+                _triangles.Add(first + 2);
+                _triangles.Add(first + 3);
+            }
+
+            public Mesh ToMesh(string name)
+            {
+                var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+                mesh.SetVertices(_vertices);
+                mesh.SetNormals(_normals);
+                mesh.SetUVs(0, _texcoords);
+                mesh.SetTriangles(_triangles, 0);
+                mesh.RecalculateBounds();
+                return mesh;
             }
         }
     }

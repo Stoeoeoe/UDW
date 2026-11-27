@@ -63,6 +63,51 @@ namespace Core.PixelWorld
             return maps;
         }
 
+        /// <summary>
+        /// Ground materials at <see cref="GroundMaterialMap.CellsPerTile"/> cells per tile, from the same paths and patches
+        /// as the ground map plus noise for wetness, rock and woods: paths are dirt, mud where wet and gravel where rocky;
+        /// rocky ground on the top level is stone; dry ground on the lowest level is sand; woods have forest floor; the
+        /// rest is grass.
+        /// </summary>
+        public GroundMaterialMap GenerateMaterials(WorldMaps maps, WorldGenerationSettings settings)
+        {
+            var materials = new GroundMaterialMap(maps.Width, maps.Height);
+            var random = new Unity.Mathematics.Random((uint)settings.seed * 2654435761u | 1u);
+            // The same first offsets as Generate, so paths and patches line up with the ground map.
+            random.NextFloat2(-10000, 10000);
+            var pathOffset = random.NextFloat2(-10000, 10000);
+            var patchOffset = random.NextFloat2(-10000, 10000);
+            var wetOffset = random.NextFloat2(-10000, 10000);
+            var rockOffset = random.NextFloat2(-10000, 10000);
+            var woodsOffset = random.NextFloat2(-10000, 10000);
+            var top = settings.levels - 1;
+
+            for (var y = 0; y < materials.Height; y++)
+            for (var x = 0; x < materials.Width; x++)
+            {
+                var point = new float2(x + 0.5f, y + 0.5f) / GroundMaterialMap.CellsPerTile;
+                var level = maps.LevelAt(x / GroundMaterialMap.CellsPerTile, y / GroundMaterialMap.CellsPerTile);
+
+                var cell = noise.cellular(point / settings.pathCellSize + pathOffset);
+                var onPath = cell.y - cell.x < settings.pathWidth;
+                var inPatch = noise.snoise(point / settings.patchSize + patchOffset) * 0.5f + 0.5f > 1 - settings.patchAmount;
+                var wet = noise.snoise(point / settings.patchSize + wetOffset);
+                var rock = noise.snoise(point / settings.hillSize * 2 + rockOffset);
+                var woods = noise.snoise(point / settings.hillSize * 1.5f + woodsOffset);
+
+                GroundMaterial material;
+                if (onPath) material = wet > 0.45f ? GroundMaterial.Mud : rock > 0.3f ? GroundMaterial.Gravel : GroundMaterial.Dirt;
+                else if (rock > 0.35f && (level == top || rock > 0.7f)) material = GroundMaterial.Stone;
+                else if (level == 0 && wet < -0.4f) material = GroundMaterial.Sand;
+                else if (inPatch) material = GroundMaterial.Dirt;
+                else if (woods > 0.3f) material = GroundMaterial.ForestFloor;
+                else material = GroundMaterial.Grass;
+                materials.Set(x, y, material);
+            }
+
+            return materials;
+        }
+
         /// <summary>Two octaves of simplex noise, mapped to [0, 1].</summary>
         private static float Fractal(float2 p)
         {

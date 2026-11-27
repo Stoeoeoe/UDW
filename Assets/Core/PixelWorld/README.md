@@ -24,10 +24,24 @@ screen pixels, so scrolling is smooth without mixels. It uses the 3D `PixelWorld
 noise and a ground map with dirt along Voronoi cell borders and in simplex patches. `TerrainMeshBuilder` turns the
 maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
 
-The `PixelWorld/Terrain` shader marks every level change on the tops next to it, from the level map: west and east
+Tops mark every level change next to them, from the level map (`PixelLightTop` in `PixelWorld.hlsl`): west and east
 drops get a three-texel side face inside the top with an outline on the border (the projection shows those faces
 edge-on), a north drop a one-texel outline, a south drop a light lip over its cliff face, and the foot of a cliff a dark
 line along it.
+
+### Ground materials
+
+The generated location draws its ground from a `GroundMaterialMap`: one `GroundMaterial` per cell at 4×4 cells per
+tile, filled by `WorldMapGenerator.GenerateMaterials` (dirt, mud and gravel paths, stone on rocky high ground, sand on
+dry low ground, forest floor in woods, grass elsewhere). The location adds forest floor under its trees and a cobbled yard
+in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one).
+
+`TerrainMeshBuilder.BuildGround` builds only the tops, drawn by `PixelWorld/Ground`; `BuildCliffs` builds only the faces,
+drawn by `PixelWorld/Terrain` with the cliff sheet. The ground shader colors each texel from the material map. Materials
+are stacked in the enum's order: next to a cell stacked higher, a texel is taken over by that material within a ragged
+reach of up to 2.5 texels, so borders are crisp texel steps that do not follow the cell grid. Texels that border a
+material stacked lower take that material's rim color. Materials are flat colors for now (`groundColors` on the
+location).
 
 ### Sandbank preview
 
@@ -139,7 +153,9 @@ are no ramps yet, so a character stays on the level it starts on.
 ## Known limits
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error. The island preview starts its walker at the exported arrival point.
-- Ground has no grass/dirt transition tiles yet. Plateau edges are shader marks, not edge art.
+- The noise demo's ground has no grass/dirt transition tiles. Plateau edges are shader marks, not edge art.
+- Ground materials are flat colors. The grass overhang of the cliff top face ignores the material above it.
+  `TerrainType` has no stone or paving, so gravel, stone and cobblestone count as dirt for gameplay.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.

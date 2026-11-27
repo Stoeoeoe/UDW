@@ -45,6 +45,7 @@ namespace Core.Tile
 
         // A generated location supplies its tiles as maps instead of an imported map's tilemaps.
         private WorldMaps _generatedMaps;
+        private GroundMaterialMap _generatedMaterials;
 
         private GameObject _plantParentGameObject;
         private Dictionary<TerrainType, TerrainData> _terrainDataByType;
@@ -459,6 +460,7 @@ namespace Core.Tile
         {
             var generated = FindFirstObjectByType<PixelWorldLocation>();
             _generatedMaps = generated ? generated.Maps : null;
+            _generatedMaterials = generated ? generated.Materials : null;
             _currentMap = FindFirstObjectByType<VulcanusImportedMap>();
             if (_currentMap != null)
             {
@@ -584,13 +586,14 @@ namespace Core.Tile
             for (var y = 0; y < _generatedMaps.Height; y++)
             for (var x = 0; x < _generatedMaps.Width; x++)
             {
-                var terrainType = _generatedMaps.Ground[_generatedMaps.Index(x, y)] switch
+                // TerrainType has no stone or paving yet; hard ground counts as dirt.
+                var terrainType = _generatedMaterials.MainAt(x, y) switch
                 {
-                    WorldGround.Grass => TerrainType.Grass,
-                    WorldGround.Dirt => TerrainType.Dirt,
-                    WorldGround.Sand => TerrainType.Sand,
-                    WorldGround.Water => TerrainType.Water,
-                    var ground => throw new InvalidOperationException($"Generated ground {ground} has no terrain type."),
+                    GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
+                    GroundMaterial.Sand => TerrainType.Sand,
+                    GroundMaterial.Dirt or GroundMaterial.Mud or GroundMaterial.Gravel or GroundMaterial.Stone
+                        or GroundMaterial.Cobblestone => TerrainType.Dirt,
+                    var ground => throw new InvalidOperationException($"Ground material {ground} has no terrain type."),
                 };
                 if (!_terrainDataByType.TryGetValue(terrainType, out var terrainData))
                     throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
