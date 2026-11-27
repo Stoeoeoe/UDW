@@ -1,6 +1,7 @@
 using Core;
 using Core.Context;
 using Core.Location;
+using Core.PixelWorld;
 using Core.Tile;
 using Interaction.Dialogue;
 using UnityEngine;
@@ -146,8 +147,13 @@ namespace Interaction.Pointer
                 texture.width * scale, texture.height * scale), texture);
         }
 
-        // Screen pixels per art pixel; SystemRoot's main camera is pixel perfect.
-        private static int PixelScale() => Camera.main.GetComponent<PixelPerfectCamera>().pixelRatio;
+        private static int PixelScale()
+        {
+            var camera = Camera.main;
+            return camera.TryGetComponent<PixelWorldCamera>(out var pixelWorldCamera)
+                ? pixelWorldCamera.PixelRatio
+                : camera.GetComponent<PixelPerfectCamera>().pixelRatio;
+        }
 
         private void Update()
         {

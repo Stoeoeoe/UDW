@@ -24,6 +24,21 @@ screen pixels, so scrolling is smooth without mixels. It uses the 3D `PixelWorld
 noise and a ground map with dirt along Voronoi cell borders and in simplex patches. `TerrainMeshBuilder` turns the
 maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
 
+### Sandbank preview
+
+1. Open a project in Vulcanus. Use **Choose editor** in the left explorer to select **Islands**, then click **+** to create a named island or select an existing island to open it.
+2. Set the seed and shape controls on the left, then choose **Generate Terrain**. Use `-1` to roll a fresh seed each time. The editor shows and saves the actual seed. Paint sand or water and move the pink arrival marker in the **Terrain** preview. Every piece of sand needs an edge-connected route to the arrival, and the outer row and column must stay water. Switch to **Height Map** to inspect the grayscale image.
+3. Use the workspace **Save** action to write the `.visland` resource inside the project's `islands` folder. **Import Island** brings a previous `.visland` export into the open resource. **Export Island** writes a copy for Unity when the project lives outside `Assets`.
+4. In `Assets/Scenes/PixelWorldPoc.unity`, select the object with the `PixelWorldPoc` component and assign the imported asset to **Island**. Enter Play Mode and use WASD to walk from the arrival. Water blocks walking.
+
+The `.visland` file is [JSON](../../../Schemas/island.schema.json) with an embedded lossless PNG. Its recipe records the seed and original generation parameters. The baked image and arrival contain the current edits. **Export PNG** saves the height map separately. The sandbank uses elevation 0 for water and 1 for sand. Clearing **Island** in the scene selects the noise and tree demo.
+
+[Sandbank.visland](Examples/Sandbank.visland) is a ready-to-preview example from seed 42 with a hand-widened shore and a moved arrival point.
+
+Choose **Fly-in Island** as the archetype and generate again to make a cliff coast. It has water at elevation 0, a walkable landing shelf at elevation 2, and a ridge at elevation 3. The authoring tools let you paint the shelf or ridge and move the flight arrival. **Camera Preview** shows the same terrain projection as PixelWorld. The editor and Unity importer require the shelf to stay visible from the fixed camera and connected to the arrival. The preview walker stays on the shelf. The export provides a flight arrival point for the preview.
+
+[FlyIn.visland](Examples/FlyIn.visland) is the seed 42 fly-in preview.
+
 ## Lighting
 
 Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of
@@ -83,11 +98,11 @@ everything else. The POC levels the footprint and a one-tile margin before build
 
 ## Known limits
 
-- The scene has no imported map or spawn point, so `LevelManager` logs that it found no spawn target.
+- The preview scene has no production location spawn target, so `LevelManager` logs an error. The island preview starts its walker at the exported arrival point.
 - Ground has no grass/dirt transition tiles yet. East and west plateau edges have no edge tiles; only their shadow
   shows them.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
-- The walker moves freely and steps straight onto any level; there is no collision.
+- In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

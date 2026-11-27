@@ -21,6 +21,7 @@ export type WorkspaceScreenKind =
   | 'data';
 
 export type WorkspaceDocument =
+  | { kind: 'island'; islandId: string; label: string; saveUnitId: string }
   | { kind: 'quest'; questId: string; label: string; saveUnitId: string }
   | { kind: 'object'; objectId: string; label: string; saveUnitId: string }
   | { kind: 'data'; label: string; saveUnitId: 'configuration' }
@@ -198,6 +199,7 @@ export interface WorkspaceProjectSnapshot {
   entityTypes?: EntityType[];
   items?: Item[];
   shops?: Shop[];
+  islands?: import('../lib/sandbankFile').IslandResource[];
   quests?: import('./quest').Quest[];
   objects?: import('./object').ObjectDefinition[];
   routines?: import('./routine').Routine[];

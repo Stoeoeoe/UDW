@@ -31,6 +31,7 @@ import { createCutsceneSlice, CutsceneSlice } from './slices/cutsceneSlice';
 import { createCharacterSlice, CharacterSlice } from './slices/characterSlice';
 import { createItemSlice, ItemSlice } from './slices/itemSlice';
 import { createShopSlice, ShopSlice } from './slices/shopSlice';
+import { createIslandSlice, IslandSlice } from './slices/islandSlice';
 import { createQuestSlice, QuestSlice } from './slices/questSlice';
 import { createObjectSlice, ObjectSlice } from './slices/objectSlice';
 import { createRoutineSlice, RoutineSlice } from './slices/routineSlice';
@@ -64,6 +65,7 @@ export interface EditorStore
     CharacterSlice,
     ItemSlice,
     ShopSlice,
+    IslandSlice,
     RoutineSlice,
     QuestSlice,
     ObjectSlice,
@@ -334,6 +336,7 @@ export const useEditorStore = create<EditorStore>()(
           ...createCharacterSlice(set, get, {} as never),
           ...createItemSlice(set, get, {} as never),
           ...createShopSlice(set, get, {} as never),
+          ...createIslandSlice(set, get, {} as never),
           ...createRoutineSlice(set, get, {} as never),
           ...createQuestSlice(set, get, {} as never),
           ...createObjectSlice(set, get, {} as never),
@@ -378,6 +381,7 @@ export const useEditorStore = create<EditorStore>()(
           loadProject: async (path, project) => {
             get().resetCutscenes();
             get().resetShops();
+            get().resetIslands();
             get().resetRoutines();
             get().resetQuests();
             get().resetObjects();
@@ -415,6 +419,7 @@ export const useEditorStore = create<EditorStore>()(
           closeProject: () => {
             get().resetCutscenes();
             get().resetShops();
+            get().resetIslands();
             get().resetRoutines();
             get().resetQuests();
             get().resetObjects();

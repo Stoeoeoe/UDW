@@ -129,6 +129,10 @@ export function useWorkspaceTabs() {
       markRecentResource(`shop:${doc.shopId}`);
       return;
     }
+    if (doc.kind === 'island') {
+      markRecentResource(`island:${doc.islandId}`);
+      return;
+    }
     if (doc.kind === 'quest') {
       markRecentResource(`quest:${doc.questId}`);
     }

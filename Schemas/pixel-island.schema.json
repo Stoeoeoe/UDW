@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Vulcanus PixelWorld island (.visland)",
+  "description": "A baked island. PNG row zero is north and the arrival cell uses a southwest origin. For sandbanks black is water and white is elevation one. For fly-in islands, black is water, gray 170 is the elevation-two shelf and white is the elevation-three ridge.",
+  "type": "object",
+  "required": ["format", "archetype", "generatorRevision", "width", "height", "recipe", "arrival", "heightMapPng"],
+  "properties": {
+    "format": { "const": "vulcanus:pixel-island/1" },
+    "archetype": { "enum": ["base:sandbank", "base:fly_in"] },
+    "generatorRevision": { "const": 1 },
+    "width": { "const": 48 },
+    "height": { "const": 36 },
+    "recipe": {
+      "type": "object",
+      "required": ["seed", "radius", "elongation", "irregularity"],
+      "properties": {
+        "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "radius": { "type": "integer", "minimum": 6, "maximum": 17 },
+        "elongation": { "type": "number", "minimum": 1, "maximum": 2.5 },
+        "irregularity": { "type": "number", "minimum": 0, "maximum": 0.25 }
+      }
+    },
+    "arrival": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 1, "maximum": 46 },
+        "y": { "type": "integer", "minimum": 1, "maximum": 34 }
+      }
+    },
+    "heightMapPng": { "type": "string", "contentEncoding": "base64", "contentMediaType": "image/png" }
+  }
+}

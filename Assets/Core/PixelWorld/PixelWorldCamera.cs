@@ -27,10 +27,12 @@ namespace Core.PixelWorld
         /// <summary>World XY position shown at the screen center.</summary>
         public Vector2 Focus { get; set; }
 
+        /// <summary>Screen pixels per rendered pixel.</summary>
+        public int PixelRatio { get; private set; } = 1;
+
         private UnityEngine.Camera _camera;
         private RenderTexture _target;
         private RawImage _output;
-        private int _scale;
 
         private void Awake()
         {
@@ -50,10 +52,10 @@ namespace Core.PixelWorld
 
         private void LateUpdate()
         {
-            _scale = Mathf.Max(1, Mathf.Min(Screen.width / referenceResolution.x, Screen.height / referenceResolution.y));
+            PixelRatio = Mathf.Max(1, Mathf.Min(Screen.width / referenceResolution.x, Screen.height / referenceResolution.y));
             // Even sizes put texel edges on whole world texels; the extra texels cover the sub-texel shift.
-            var width = Even(Mathf.CeilToInt((float)Screen.width / _scale) + 2);
-            var height = Even(Mathf.CeilToInt((float)Screen.height / _scale) + 2);
+            var width = Even(Mathf.CeilToInt((float)Screen.width / PixelRatio) + 2);
+            var height = Even(Mathf.CeilToInt((float)Screen.height / PixelRatio) + 2);
             EnsureTarget(width, height);
 
             var snapped = new Vector2(Snap(Focus.x), Snap(Focus.y));
@@ -72,12 +74,12 @@ namespace Core.PixelWorld
             _camera.projectionMatrix = Matrix4x4.Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, 0, depthRange * 2);
 
             // Place the image by its corner on whole screen pixels, moved against the sub-texel remainder.
-            var shift = (Focus - snapped) * (PixelsPerUnit * _scale);
+            var shift = (Focus - snapped) * (PixelsPerUnit * PixelRatio);
             var rect = _output.rectTransform;
-            rect.sizeDelta = new Vector2(width * _scale, height * _scale);
+            rect.sizeDelta = new Vector2(width * PixelRatio, height * PixelRatio);
             rect.anchoredPosition = new Vector2(
-                Mathf.Round((Screen.width - width * _scale) * 0.5f - shift.x),
-                Mathf.Round((Screen.height - height * _scale) * 0.5f - shift.y));
+                Mathf.Round((Screen.width - width * PixelRatio) * 0.5f - shift.x),
+                Mathf.Round((Screen.height - height * PixelRatio) * 0.5f - shift.y));
         }
 
         private static float Snap(float value) => Mathf.Round(value * PixelsPerUnit) / PixelsPerUnit;

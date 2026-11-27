@@ -32,6 +32,7 @@ import {
   FiChevronsDown,
   FiSearch,
   FiStar,
+  FiSun,
   FiClock,
   FiX,
   FiFolder,
@@ -83,6 +84,8 @@ interface WorkspaceExplorerProps {
 
 function getNodeIcon(node: WorkspaceTreeNode) {
   switch (node.icon) {
+    case 'islands':
+      return FiSun;
     case 'locations':
     case 'location':
       return FiMapPin;

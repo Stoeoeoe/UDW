@@ -19,6 +19,9 @@ namespace Core.PixelWorld
 
         [SerializeField] private PixelWorldCamera pixelCamera;
 
+        [Tooltip("An imported Vulcanus island to preview. With no island selected, runs the noise and tree demo.")]
+        [SerializeField] private PixelIsland island;
+
         [SerializeField] private WorldGenerationSettings generation = new()
         {
             seed = 1, width = 96, height = 96, levels = 4, hillSize = 28,
@@ -83,9 +86,17 @@ namespace Core.PixelWorld
 
         private void Start()
         {
-            if (!pixelCamera || !tileset || !cliffTiles || !terrainMaterial || !spriteMaterial || !hybridMaterial || !tree
-                || !houseKit || !houseMaterial || !walkerAnimations || props.Any(prop => !prop))
-                throw new InvalidOperationException("The pixel world proof of concept needs its camera, tiles, materials, tree, animations and props.");
+            if (!pixelCamera || !terrainMaterial || !spriteMaterial || !walkerAnimations)
+                throw new InvalidOperationException("The pixel world preview needs its camera, terrain and sprite materials, and walker animations.");
+
+            if (island)
+            {
+                PreviewIsland();
+                return;
+            }
+
+            if (!tileset || !cliffTiles || !hybridMaterial || !tree || !houseKit || !houseMaterial || props.Any(prop => !prop))
+                throw new InvalidOperationException("The noise and tree demo needs its tiles, hybrid material, tree and props.");
 
             var maps = _generator.Generate(generation);
             var sources = grassTiles.Concat(dirtTiles).Select(TileSource)
@@ -94,8 +105,11 @@ namespace Core.PixelWorld
                 .ToArray();
             _atlas = TerrainAtlasBuilder.Build(sources, out var rects);
             var uvs = new TerrainTileUvs(
-                rects[..grassTiles.Length],
-                rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
+                new Dictionary<WorldGround, Rect[]>
+                {
+                    [WorldGround.Grass] = rects[..grassTiles.Length],
+                    [WorldGround.Dirt] = rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
+                },
                 rects[^2], rects[^1]);
 
             // Trees go into the occluder field before the shadows are baked.
@@ -109,18 +123,66 @@ namespace Core.PixelWorld
             foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
             occluders.AddHouse(house, houseLevel);
             _look = new PixelWorldLook(maps, occluders, shadowPerLevel, awayTint, shadowTint);
-
-            _material = new Material(terrainMaterial);
-            _material.mainTexture = _atlas;
-
-            var terrain = new GameObject("Generated terrain", typeof(MeshFilter), typeof(MeshRenderer));
-            terrain.GetComponent<MeshFilter>().sharedMesh = TerrainMeshBuilder.Build(maps, uvs);
-            terrain.GetComponent<MeshRenderer>().sharedMaterial = _material;
+            CreateTerrain(maps, uvs);
 
             PlaceProps(maps, propTiles, random);
             PlaceTrees(maps, treeTiles);
             CreateHouse(houseLevel);
             _walker = CreateWalker(maps, center);
+        }
+
+        private void PreviewIsland()
+        {
+            var maps = island.CreateMaps();
+            var swatchColors = new Color32[]
+            {
+                new(222, 197, 137, 255), // Sand
+                new(54, 111, 133, 255),  // Water
+                new(106, 166, 119, 255), // Grass
+                new(135, 140, 143, 255), // Rock
+            };
+            const int size = PixelWorldCamera.PixelsPerUnit;
+            var stripWidth = size * swatchColors.Length;
+            var swatches = new Texture2D(stripWidth, size, TextureFormat.RGBA32, false);
+            _owned.Add(swatches);
+            var colors = new Color32[stripWidth * size];
+            for (var i = 0; i < colors.Length; i++) colors[i] = swatchColors[i % stripWidth / size];
+            swatches.SetPixels32(colors);
+            swatches.Apply();
+
+            var sources = Enumerable.Range(0, swatchColors.Length)
+                .Select(i => new TileSource(swatches, new RectInt(i * size, 0, size, size))).ToList();
+            var raisedCoast = island.ArrivalElevation > 1;
+            if (raisedCoast)
+            {
+                if (!cliffTiles) throw new InvalidOperationException("The raised island preview needs its cliff tiles.");
+                sources.Add(new TileSource(cliffTiles, new RectInt(0, 0, size, size)));
+                sources.Add(new TileSource(cliffTiles, new RectInt(size, 0, size, size)));
+            }
+            _atlas = TerrainAtlasBuilder.Build(sources, out var rects);
+            var uvs = new TerrainTileUvs(new Dictionary<WorldGround, Rect[]>
+            {
+                [WorldGround.Sand] = new[] { rects[0] },
+                [WorldGround.Water] = new[] { rects[1] },
+                [WorldGround.Grass] = new[] { rects[2] },
+                [WorldGround.Rock] = new[] { rects[3] },
+            }, raisedCoast ? rects[^2] : rects[0], raisedCoast ? rects[^1] : rects[0]);
+            var camera = pixelCamera.GetComponent<UnityEngine.Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = swatchColors[1];
+            _look = new PixelWorldLook(maps, new OccluderField(maps), shadowPerLevel, awayTint, shadowTint);
+            CreateTerrain(maps, uvs);
+            _walker = CreateWalker(maps, island.ArrivalCenter, stayOnLand: true);
+        }
+
+        private void CreateTerrain(WorldMaps maps, TerrainTileUvs uvs)
+        {
+            _material = new Material(terrainMaterial) { mainTexture = _atlas };
+            var terrain = new GameObject("Generated terrain", typeof(MeshFilter), typeof(MeshRenderer));
+            var mesh = TerrainMeshBuilder.Build(maps, uvs);
+            _owned.Add(mesh);
+            terrain.GetComponent<MeshFilter>().sharedMesh = mesh;
+            terrain.GetComponent<MeshRenderer>().sharedMaterial = _material;
         }
 
         private void LateUpdate()
@@ -139,14 +201,14 @@ namespace Core.PixelWorld
             foreach (var owned in _owned) Destroy(owned);
         }
 
-        private Transform CreateWalker(WorldMaps maps, Vector2 position)
+        private Transform CreateWalker(WorldMaps maps, Vector2 position, bool stayOnLand = false)
         {
             var root = new GameObject("Walker", typeof(PocWalker));
             root.transform.position = position;
             var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(Animator), typeof(AnimancerComponent), typeof(UprightSprite));
             visual.transform.SetParent(root.transform, false);
             var animancer = visual.GetComponent<AnimancerComponent>();
-            root.GetComponent<PocWalker>().Bind(animancer, walkerAnimations, walkerSpeed);
+            root.GetComponent<PocWalker>().Bind(animancer, walkerAnimations, walkerSpeed, stayOnLand ? maps : null);
             animancer.Evaluate(); // shows the first idle frame before the sprite is bound
             visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
             return root.transform;

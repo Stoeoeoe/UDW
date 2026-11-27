@@ -149,6 +149,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.PixelWorld.PixelWorldPoc
   pixelCamera: {fileID: 1844886296}
+  island: {fileID: 0}
   generation:
     seed: 1
     width: 96

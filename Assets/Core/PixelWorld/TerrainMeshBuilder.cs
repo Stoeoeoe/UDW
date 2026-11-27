@@ -8,17 +8,16 @@ namespace Core.PixelWorld
     /// <summary>Atlas rectangles (normalized UVs) the terrain mesh draws its tiles with.</summary>
     public sealed class TerrainTileUvs
     {
-        public Rect[] Grass { get; }
-        public Rect[] Dirt { get; }
+        public IReadOnlyDictionary<WorldGround, Rect[]> Ground { get; }
         public Rect CliffTop { get; }
         public Rect CliffBody { get; }
 
-        public TerrainTileUvs(Rect[] grass, Rect[] dirt, Rect cliffTop, Rect cliffBody)
+        public TerrainTileUvs(IReadOnlyDictionary<WorldGround, Rect[]> ground, Rect cliffTop, Rect cliffBody)
         {
-            if (grass is not { Length: > 0 } || dirt is not { Length: > 0 })
-                throw new ArgumentException("Terrain needs at least one grass and one dirt tile.");
-            Grass = grass;
-            Dirt = dirt;
+            foreach (var variants in ground.Values)
+                if (variants.Length == 0)
+                    throw new ArgumentException("Each ground material needs at least one tile.", nameof(ground));
+            Ground = ground;
             CliffTop = cliffTop;
             CliffBody = cliffBody;
         }
@@ -42,7 +41,7 @@ namespace Core.PixelWorld
             for (var x = 0; x < maps.Width; x++)
             {
                 var level = maps.LevelAt(x, y);
-                var variants = maps.Ground[maps.Index(x, y)] == WorldGround.Dirt ? uvs.Dirt : uvs.Grass;
+                var variants = uvs.Ground[maps.Ground[maps.Index(x, y)]];
                 var uv = variants[Hash(x, y) % variants.Length];
                 AddQuad(
                     new Vector3(x, y, -level), new Vector3(x, y + 1, -level),

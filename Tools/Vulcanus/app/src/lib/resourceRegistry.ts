@@ -35,6 +35,7 @@ export interface ResourceDocuments {
   character: Character;
   item: Item;
   shop: Shop;
+  island: import('./sandbankFile').IslandFile;
   quest: import('../types/quest').Quest;
   'quest-i18n': import('../types/quest').QuestI18n;
   routine: Routine;
@@ -53,6 +54,7 @@ export type ResourceFolder =
   | 'npcs'
   | 'items'
   | 'shops'
+  | 'islands'
   | 'quests'
   | 'routines'
   | 'entities'
@@ -358,6 +360,14 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     schemaFile: 'shop.schema.json',
     idScope: 'resource',
     normalize: (shop, prefix) => ({ ...shop, id: qualifyResourceId(shop.id, prefix) }),
+  },
+  island: {
+    kind: 'island',
+    folder: 'islands',
+    extension: '.visland',
+    schemaFile: 'island.schema.json',
+    idScope: 'resource',
+    normalize: (island, prefix) => ({ ...island, id: qualifyResourceId(island.id, prefix) }),
   },
   quest: {
     kind: 'quest',

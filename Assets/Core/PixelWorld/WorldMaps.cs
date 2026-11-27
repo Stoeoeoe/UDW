@@ -7,6 +7,9 @@ namespace Core.PixelWorld
     {
         Grass,
         Dirt,
+        Sand,
+        Water,
+        Rock,
     }
 
     /// <summary>The 2D maps a generated world is built from, one value per tile, row-major from the south-west corner.</summary>

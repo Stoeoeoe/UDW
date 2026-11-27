@@ -265,6 +265,11 @@ export class FileSystemManager {
     );
   }
 
+  async loadAllIslands(): Promise<import('./sandbankFile').IslandFile[]> {
+    const { folder, extension } = resourceRegistry.island;
+    return this.readDirectory(folder, extension, true);
+  }
+
   async loadAllObjects(): Promise<import('../types/object').ObjectDefinition[]> {
     return this.readDirectory<import('../types/object').ObjectDefinition>(
       resourceRegistry.object.folder,
@@ -422,6 +427,21 @@ export class FileSystemManager {
       return await window.ipcRenderer.invoke('app:select-asset');
     }
     return null; // Browser should use standard <input type="file">
+  }
+
+  async exportFile(filename: string, blob: Blob): Promise<void> {
+    if (this.isElectron()) {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      await window.ipcRenderer.invoke('app:export-file', { filename, bytes });
+      return;
+    }
+
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.download = filename;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   /**
