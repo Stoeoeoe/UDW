@@ -39,6 +39,10 @@ Choose **Fly-in Island** as the archetype and generate again to make a cliff coa
 
 [FlyIn.visland](Examples/FlyIn.visland) is the seed 42 fly-in preview.
 
+**Small Forested Island** generates a pine grove along the north side and a clear approach from the southern shore. **Plant tree** and **Remove tree** edit the stored tree layer. Camera Preview shows the trees above the land. Trees need separate land cells and cannot cover the arrival, split the walking route, or obscure clear ground to their north. Unity places the preview pines at the exported cells, casts their shadows, and keeps the walker out of their footprints.
+
+[Forested.visland](Examples/Forested.visland) is the seed 42 forested preview.
+
 ## Lighting
 
 Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of

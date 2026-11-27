@@ -134,6 +134,10 @@ namespace Core.PixelWorld
         private void PreviewIsland()
         {
             var maps = island.CreateMaps();
+            var trees = island.Trees;
+            if (trees.Count > 0 && (!tileset || !tree || !hybridMaterial || tree.WidthTiles > 2 || tree.HeightTiles > 6 ||
+                treeGroundPixel != new Vector2Int(16, 16)))
+                throw new InvalidOperationException("Island trees need the preview pine layout and its tileset and material.");
             var swatchColors = new Color32[]
             {
                 new(222, 197, 137, 255), // Sand
@@ -170,9 +174,12 @@ namespace Core.PixelWorld
             var camera = pixelCamera.GetComponent<UnityEngine.Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = swatchColors[1];
-            _look = new PixelWorldLook(maps, new OccluderField(maps), shadowPerLevel, awayTint, shadowTint);
+            var occluders = new OccluderField(maps);
+            foreach (var tile in trees) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
+            _look = new PixelWorldLook(maps, occluders, shadowPerLevel, awayTint, shadowTint);
             CreateTerrain(maps, uvs);
-            _walker = CreateWalker(maps, island.ArrivalCenter, stayOnLand: true);
+            if (trees.Count > 0) PlaceTrees(maps, trees);
+            _walker = CreateWalker(maps, island.ArrivalCenter, island);
         }
 
         private void CreateTerrain(WorldMaps maps, TerrainTileUvs uvs)
@@ -201,14 +208,14 @@ namespace Core.PixelWorld
             foreach (var owned in _owned) Destroy(owned);
         }
 
-        private Transform CreateWalker(WorldMaps maps, Vector2 position, bool stayOnLand = false)
+        private Transform CreateWalker(WorldMaps maps, Vector2 position, PixelIsland source = null)
         {
             var root = new GameObject("Walker", typeof(PocWalker));
             root.transform.position = position;
             var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(Animator), typeof(AnimancerComponent), typeof(UprightSprite));
             visual.transform.SetParent(root.transform, false);
             var animancer = visual.GetComponent<AnimancerComponent>();
-            root.GetComponent<PocWalker>().Bind(animancer, walkerAnimations, walkerSpeed, stayOnLand ? maps : null);
+            root.GetComponent<PocWalker>().Bind(animancer, walkerAnimations, walkerSpeed, source ? maps : null, source ? source.Trees : null);
             animancer.Evaluate(); // shows the first idle frame before the sprite is bound
             visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
             return root.transform;
@@ -287,7 +294,7 @@ namespace Core.PixelWorld
         }
 
         /// <summary>Trees: an upright sprite composed from the Vulcanus object, shaded from the volume of its proxy.</summary>
-        private void PlaceTrees(WorldMaps maps, List<Vector2Int> tiles)
+        private void PlaceTrees(WorldMaps maps, IReadOnlyList<Vector2Int> tiles)
         {
             var sprite = ComposeObjectSprite(tree, treeGroundPixel);
             var properties = new MaterialPropertyBlock();

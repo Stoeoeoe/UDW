@@ -59,6 +59,7 @@ export function packIsland(island: IslandTerrain) {
     height: sandbankHeight,
     recipe: island.recipe,
     arrival: island.arrival,
+    ...(island.archetype === 'base:forested_island' ? { trees: island.trees } : {}),
     heightMapPng: heightMapImage(island).slice(pngPrefix.length),
   };
 }
@@ -73,6 +74,9 @@ export async function decodeIsland(input: unknown): Promise<IslandTerrain> {
     data.height !== sandbankHeight ||
     !isSandbankRecipe(data.recipe) ||
     !data.arrival ||
+    (data.archetype === 'base:forested_island'
+      ? !Array.isArray(data.trees)
+      : data.trees !== undefined) ||
     typeof data.heightMapPng !== 'string'
   ) {
     throw new Error('This file is not a supported island.');
@@ -119,7 +123,13 @@ export async function decodeIsland(input: unknown): Promise<IslandTerrain> {
       levels[sandbankIndex(x, y)] = red / shade;
     }
   }
-  const island = { archetype: data.archetype, recipe: data.recipe, levels, arrival: data.arrival };
+  const island = {
+    archetype: data.archetype,
+    recipe: data.recipe,
+    levels,
+    arrival: data.arrival,
+    trees: data.trees ?? [],
+  };
   const error = islandValidationError(island);
   if (error) throw new Error(error);
   return island;

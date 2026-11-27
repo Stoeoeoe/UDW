@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchApp } from './helpers.js';
 
-test('saves edited sandbanks and previews and exports a fly-in island', async ({}, testInfo) => {
+test('edits sandbanks, previews cliff coasts, and exports a forested island', async ({}, testInfo) => {
   const projectDir = await mkdtemp(path.join(tmpdir(), 'vulcan-sandbank-'));
   const exportPath = testInfo.outputPath('Sandbank.visland');
   await mkdir(path.dirname(exportPath), { recursive: true });
@@ -172,6 +172,39 @@ test('saves edited sandbanks and previews and exports a fly-in island', async ({
       }),
     ).toBeVisible();
     await expect(exportButton).toBeDisabled();
+    await window.getByLabel('Archetype', { exact: true }).selectOption('base:forested_island');
+    await generateButton.click();
+    await expect(window.getByRole('button', { name: 'Plant tree', exact: true })).toBeVisible();
+    await window.getByRole('button', { name: 'Camera Preview', exact: true }).click();
+    await expect
+      .poll(() => cameraPreview.evaluate((canvas: HTMLCanvasElement) => canvas.height))
+      .toBe(42);
+    const forestPath = testInfo.outputPath('Forested.visland');
+    await app.evaluate(({ dialog }, filename) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: filename });
+    }, forestPath);
+    await exportButton.click();
+    await expect(exportButton).toBeEnabled();
+    const forest = JSON.parse(await readFile(forestPath, 'utf8'));
+    expect(forest.archetype).toBe('base:forested_island');
+    expect(forest.recipe.seed).toBe(42);
+    expect(forest.trees.length).toBeGreaterThan(0);
+
+    await window.getByRole('button', { name: 'Terrain', exact: true }).click();
+    const forestBounds = (await flyInMap.boundingBox())!;
+    const landing = {
+      x: ((forest.arrival.x + 0.5) * forestBounds.width) / 48,
+      y: ((35 - forest.arrival.y + 0.5) * forestBounds.height) / 36,
+    };
+    await window.getByRole('button', { name: 'Plant tree', exact: true }).click();
+    await flyInMap.click({ position: landing });
+    await expect(
+      window.getByText('Keep the arrival cell clear of trees.', { exact: true }),
+    ).toBeVisible();
+    await expect(exportButton).toBeDisabled();
+    await window.getByRole('button', { name: 'Remove tree', exact: true }).click();
+    await flyInMap.click({ position: landing });
+    await expect(exportButton).toBeEnabled();
     window.once('dialog', (dialog) => void dialog.accept());
     await window.getByRole('button', { name: 'File', exact: true }).click();
     await window.getByRole('menuitem', { name: 'Close Project', exact: true }).click();

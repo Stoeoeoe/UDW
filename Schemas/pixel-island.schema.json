@@ -6,7 +6,7 @@
   "required": ["format", "archetype", "generatorRevision", "width", "height", "recipe", "arrival", "heightMapPng"],
   "properties": {
     "format": { "const": "vulcanus:pixel-island/1" },
-    "archetype": { "enum": ["base:sandbank", "base:fly_in"] },
+    "archetype": { "enum": ["base:sandbank", "base:fly_in", "base:forested_island"] },
     "generatorRevision": { "const": 1 },
     "width": { "const": 48 },
     "height": { "const": 36 },
@@ -28,6 +28,10 @@
         "y": { "type": "integer", "minimum": 1, "maximum": 34 }
       }
     },
-    "heightMapPng": { "type": "string", "contentEncoding": "base64", "contentMediaType": "image/png" }
-  }
+    "heightMapPng": { "type": "string", "contentEncoding": "base64", "contentMediaType": "image/png" },
+    "trees": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/properties/arrival" } }
+  },
+  "if": { "properties": { "archetype": { "const": "base:forested_island" } } },
+  "then": { "required": ["trees"] },
+  "else": { "not": { "required": ["trees"] } }
 }

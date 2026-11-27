@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Animancer;
 using Character.Animations;
 using UnityEngine;
@@ -17,9 +18,11 @@ namespace Core.PixelWorld
         private Vector2 _facing = Vector2.down;
         private AnimationClip _playing;
         private WorldMaps _island;
+        private HashSet<Vector2Int> _trees;
         private int _walkingLevel;
 
-        public void Bind(AnimancerComponent animancer, MemaoAnimationLibrary animations, float speed, WorldMaps island)
+        public void Bind(AnimancerComponent animancer, MemaoAnimationLibrary animations, float speed,
+            WorldMaps island, IReadOnlyList<Vector2Int> trees)
         {
             if (!animancer || !animations || speed <= 0)
                 throw new InvalidOperationException("The walker needs its Animancer component, animations and a positive speed.");
@@ -31,6 +34,7 @@ namespace Core.PixelWorld
             _island = island;
             if (island != null)
             {
+                _trees = new HashSet<Vector2Int>(trees);
                 var arrival = Vector2Int.FloorToInt(transform.position);
                 _walkingLevel = island.LevelAt(arrival.x, arrival.y);
             }
@@ -79,7 +83,7 @@ namespace Core.PixelWorld
         {
             var cell = Vector2Int.FloorToInt(position);
             // Imported islands have a water border and movement cannot advance more than one cell per step.
-            return _island.LevelAt(cell.x, cell.y) == _walkingLevel;
+            return _island.LevelAt(cell.x, cell.y) == _walkingLevel && !_trees.Contains(cell);
         }
 
         private void Play(string action)
