@@ -24,6 +24,11 @@ screen pixels, so scrolling is smooth without mixels. It uses the 3D `PixelWorld
 noise and a ground map with dirt along Voronoi cell borders and in simplex patches. `TerrainMeshBuilder` turns the
 maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
 
+The `PixelWorld/Terrain` shader marks every level change on the tops next to it, from the level map: west and east
+drops get a three-texel side face inside the top with an outline on the border (the projection shows those faces
+edge-on), a north drop a one-texel outline, a south drop a light lip over its cliff face, and the foot of a cliff a dark
+line along it.
+
 ### Sandbank preview
 
 1. Open a project in Vulcanus. Use **Choose editor** in the left explorer to select **Islands**, then click **+** to create a named island or select an existing island to open it.
@@ -31,7 +36,13 @@ maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
 3. Use the workspace **Save** action to write the `.visland` resource inside the project's `islands` folder. **Import Island** brings a previous `.visland` export into the open resource. **Export Island** writes a copy for Unity when the project lives outside `Assets`.
 4. In `Assets/Scenes/PixelWorldPoc.unity`, select the object with the `PixelWorldPoc` component and assign the imported asset to **Island**. Enter Play Mode and use WASD to walk from the arrival. Water blocks walking.
 
-The `.visland` file is [JSON](../../../Schemas/island.schema.json) with an embedded lossless PNG. Its recipe records the seed and original generation parameters. The baked image and arrival contain the current edits. **Export PNG** saves the height map separately. The sandbank uses elevation 0 for water and 1 for sand. Clearing **Island** in the scene selects the noise and tree demo.
+The `.visland` file is [JSON](../../../Schemas/island.schema.json) with an embedded lossless PNG. Its recipe records the seed and original generation parameters. The baked image and arrival contain the current edits. **Export Height PNG** saves the height map separately. The sandbank uses elevation 0 for water and 1 for sand. Clearing **Island** in the scene selects the noise and tree demo.
+
+**Generated Elevation** shows the continuous surface from the applied recipe before it is converted to playable height levels. Zero is sea level. The surface feeds the starting coastline for each archetype. Use **Height Map** to inspect the baked terrain after archetype rules and brush edits.
+
+**Drainage** shows where runoff gathers on the generated surface. Brighter cells collect runoff from more land and amber marks inland sinks. Click a land cell to trace its route to a sink or the sea.
+
+**Erosion Preview** shows the cuts and newly submerged coastline for the applied seed and shape. To bake it in, check **Erode terrain** and choose **Generate Terrain** before making brush edits. Drainage then follows the eroded surface. The `.visland` recipe records the erosion setting alongside the seed.
 
 [Sandbank.visland](Examples/Sandbank.visland) is a ready-to-preview example from seed 42 with a hand-widened shore and a moved arrival point.
 
@@ -39,9 +50,13 @@ Choose **Fly-in Island** as the archetype and generate again to make a cliff coa
 
 [FlyIn.visland](Examples/FlyIn.visland) is the seed 42 fly-in preview.
 
-**Small Forested Island** generates a pine grove along the north side and a clear approach from the southern shore. **Plant tree** and **Remove tree** edit the stored tree layer. Camera Preview shows the trees above the land. Trees need separate land cells and cannot cover the arrival, split the walking route, or obscure clear ground to their north. Unity places the preview pines at the exported cells, casts their shadows, and keeps the walker out of their footprints.
+**Small Forested Island** generates a pine grove using moisture and the fixed-camera projection, with a clear approach from the southern shore. **Plant tree** and **Remove tree** edit the stored tree layer. Camera Preview shows the trees above the land. Trees need separate land cells and cannot cover the arrival, split the walking route, or obscure clear ground to their north. Unity places the preview pines at the exported cells, casts their shadows, and keeps the walker out of their footprints.
 
 [Forested.visland](Examples/Forested.visland) is the seed 42 forested preview.
+
+In Vulcanus, **Moisture Map** combines seeded patches, distance from the current shore, and runoff from the generated surface. Land cells that collect runoff also moisten neighboring land. Runoff follows the applied erosion setting, and shore exposure updates as you paint terrain. On **Small Forested Island**, **Generate Terrain** also generates the grove, favoring wetter cells wherever the trees leave open ground visible and connected. After brush edits, use **Regenerate Grove** to replace the trees in one step before placing individual trees by hand. Island files save the resulting tree placements.
+
+**Surface Map** shows sand along the forested island's shore, with grass and damp ground inland. Sandbanks show sand, and fly-in islands show rock. The forested island's **Camera Preview** uses these same colors under the trees. **Export Surface PNG** saves the color map as a separate image.
 
 ## Lighting
 
@@ -117,16 +132,18 @@ positions keep their existing rules. `UprightSprite` keeps the offset a characte
 sit about a tile below it), so the tile drawn under the feet is the tile the game queries. The pixel world camera follows
 the main character.
 
+Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
+neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint. There
+are no ramps yet, so a character stays on the level it starts on.
+
 ## Known limits
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error. The island preview starts its walker at the exported arrival point.
-- Ground has no grass/dirt transition tiles yet. East and west plateau edges have no edge tiles; only their shadow
-  shows them.
+- Ground has no grass/dirt transition tiles yet. Plateau edges are shader marks, not edge art.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
-- In the generated location the character walks through cliffs, trees and the house and has no farmland yet. The tile
-  highlight, held items and emotes still draw flat on the ground. Camera shake and mouse picking still use the
+- In the generated location the character has no ramps between levels and no farmland yet. The tile highlight, held items and emotes still draw flat on the ground. Camera shake and mouse picking still use the
   Cinemachine camera.
 - In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

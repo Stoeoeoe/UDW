@@ -6,9 +6,10 @@ using UnityEngine;
 namespace Core.PixelWorld
 {
     /// <summary>
-    /// Builds the visible scenery of a pixel world from its maps: terrain, trees and a house. Everything is placed at
-    /// <see cref="Origin"/>, the world position of the maps' south-west corner. Created objects and assets are owned and
-    /// destroyed with <see cref="Dispose"/>.
+    /// Builds the scenery of a pixel world from its maps: terrain, trees and a house, with their collision. Everything is
+    /// placed at <see cref="Origin"/>, the world position of the maps' south-west corner, so collision covers the tiles
+    /// where they are drawn, like imported maps' tile colliders. Created objects and assets are owned and destroyed with
+    /// <see cref="Dispose"/>.
     /// </summary>
     public sealed class PixelWorldScenery : IDisposable
     {
@@ -52,7 +53,8 @@ namespace Core.PixelWorld
             _owned.Add(atlas);
             _owned.Add(material);
             _owned.Add(mesh);
-            Create("Terrain", mesh, material, null);
+            var terrain = Create("Terrain", mesh, material, null);
+            AddCliffEdges(terrain);
         }
 
         public void CreateTrees(IEnumerable<Vector2Int> tiles, VulcanusObjectAsset tree, Vector2Int groundPixel, TreeProxy proxy,
@@ -66,6 +68,8 @@ namespace Core.PixelWorld
                 var root = new GameObject("Tree");
                 root.transform.SetParent(_parent, false);
                 root.transform.position = ground;
+                // A tree blocks its whole tile.
+                root.AddComponent<BoxCollider2D>().size = Vector2.one;
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
                 visual.transform.SetParent(root.transform, false);
                 var renderer = visual.GetComponent<SpriteRenderer>();
@@ -86,7 +90,11 @@ namespace Core.PixelWorld
             _owned.Add(mesh);
             var properties = new MaterialPropertyBlock();
             properties.SetTexture("_MainTex", texture);
-            Create("House", mesh, houseMaterial, properties);
+            var house = Create("House", mesh, houseMaterial, properties);
+            var footprint = spec.Footprint;
+            var collider = house.AddComponent<BoxCollider2D>();
+            collider.offset = footprint.center;
+            collider.size = footprint.size;
         }
 
         /// <summary>Levels a house footprint and a one-tile margin to the level under its center.</summary>
@@ -106,7 +114,48 @@ namespace Core.PixelWorld
             return level;
         }
 
-        private void Create(string name, Mesh mesh, Material material, MaterialPropertyBlock properties)
+        /// <summary>
+        /// Edges between neighbouring tiles at different levels and around the map. Without ramps a character stays on
+        /// the level it stands on and inside the world.
+        /// </summary>
+        private void AddCliffEdges(GameObject terrain)
+        {
+            int LevelOrOutside(int x, int y) =>
+                x < 0 || y < 0 || x >= _maps.Width || y >= _maps.Height ? int.MinValue : _maps.LevelAt(x, y);
+
+            void AddRun(Vector2 start, Vector2 end) =>
+                terrain.AddComponent<EdgeCollider2D>().points = new[] { start, end };
+
+            // Horizontal edges below row y, merged along x.
+            for (var y = 0; y <= _maps.Height; y++)
+            {
+                var runStart = -1;
+                for (var x = 0; x <= _maps.Width; x++)
+                {
+                    var edge = x < _maps.Width && LevelOrOutside(x, y - 1) != LevelOrOutside(x, y);
+                    if (edge && runStart < 0) runStart = x;
+                    if (edge || runStart < 0) continue;
+                    AddRun(new Vector2(runStart, y), new Vector2(x, y));
+                    runStart = -1;
+                }
+            }
+
+            // Vertical edges left of column x, merged along y.
+            for (var x = 0; x <= _maps.Width; x++)
+            {
+                var runStart = -1;
+                for (var y = 0; y <= _maps.Height; y++)
+                {
+                    var edge = y < _maps.Height && LevelOrOutside(x - 1, y) != LevelOrOutside(x, y);
+                    if (edge && runStart < 0) runStart = y;
+                    if (edge || runStart < 0) continue;
+                    AddRun(new Vector2(x, runStart), new Vector2(x, y));
+                    runStart = -1;
+                }
+            }
+        }
+
+        private GameObject Create(string name, Mesh mesh, Material material, MaterialPropertyBlock properties)
         {
             var created = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             created.transform.SetParent(_parent, false);
@@ -115,6 +164,7 @@ namespace Core.PixelWorld
             var renderer = created.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             if (properties != null) renderer.SetPropertyBlock(properties);
+            return created;
         }
 
         /// <summary>One sprite from the tiles of a Vulcanus object (row 0 at the top), pivoted on its ground pixel.</summary>

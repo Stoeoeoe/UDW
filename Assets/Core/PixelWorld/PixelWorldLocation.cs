@@ -96,11 +96,11 @@ namespace Core.PixelWorld
             // Farmland and overlay tilemaps are created by the map manager under this grid.
             new GameObject("Grid", typeof(Grid)).transform.SetParent(transform, false);
 
-            // Spawn in front of the house door. Characters stand about a tile below their root (their feet and tool
-            // anchor), so the root goes on the front row of the footprint and the feet on the levelled margin.
+            // Spawn in front of the house door. Characters stand about a tile below their root (their feet and collider),
+            // so the root goes on the house's front edge and the feet on the levelled margin, clear of the house collider.
             var spawn = new GameObject("Spawn point", typeof(SpawnPoint));
             spawn.transform.SetParent(transform, false);
-            spawn.transform.position = new Vector3(house.origin.x + house.doorColumn + 0.5f, house.origin.y + 0.5f, 0);
+            spawn.transform.position = new Vector3(house.origin.x + house.doorColumn + 0.5f, house.origin.y, 0);
         }
 
         private void OnEnable() => this.Subscribe();
