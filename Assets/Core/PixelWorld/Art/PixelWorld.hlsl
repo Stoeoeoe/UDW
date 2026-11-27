@@ -4,7 +4,9 @@
 #ifndef PIXEL_WORLD_INCLUDED
 #define PIXEL_WORLD_INCLUDED
 
-TEXTURE2D(_PixelShadowMap);    // baked terrain shadows, 16 texels per tile
+TEXTURE2D(_PixelShadowMap);    // baked terrain shadows on tile tops, 16 texels per tile
+TEXTURE2D(_PixelLevelMap);     // terrain level per tile
+float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest level, w: march step in levels
 float4 _PixelSunDirection;     // direction towards the sun
 half4 _PixelAwayTint;          // faces turned away from the sun
 half4 _PixelShadowTint;        // tops inside a cast shadow
@@ -12,6 +14,23 @@ half4 _PixelShadowTint;        // tops inside a cast shadow
 bool PixelInCastShadow(float2 positionWS)
 {
     return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(positionWS * 16))).r > 0.5;
+}
+
+// Whether a point anywhere above the terrain is shadowed: marches towards the sun over the level map until the ray
+// rises above the highest level. Used for upright sprites, whose texels stand at different heights.
+bool PixelInShadowAt(float3 positionWS)
+{
+    float height = -positionWS.z;
+    float step = _PixelShadowMarch.w;
+    if (step <= 0) return false;
+    [loop]
+    for (float rise = step; rise < _PixelShadowMarch.z - height; rise += step)
+    {
+        float2 ray = positionWS.xy - _PixelShadowMarch.xy * rise;
+        if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(ray))).r * 255 > height + rise + 0.001)
+            return true;
+    }
+    return false;
 }
 
 // Loads the texel of a texture at a UV without filtering.

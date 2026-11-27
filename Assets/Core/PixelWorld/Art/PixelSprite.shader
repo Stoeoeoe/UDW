@@ -1,5 +1,6 @@
 // Draws upright sprites in their own colors. Transparent texels are cut out and the rest write depth, so terrain and
-// other sprites hide them correctly. A sprite whose ground point lies in a baked terrain shadow takes the shadow tint.
+// other sprites hide them correctly. Each texel is tested for terrain shadow at its own height, so a shadow edge
+// crosses the sprite row by row instead of darkening it all at once.
 Shader "PixelWorld/Sprite"
 {
     Properties
@@ -35,15 +36,15 @@ Shader "PixelWorld/Sprite"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                nointerpolation float2 groundWS : TEXCOORD1;
+                float3 positionWS : TEXCOORD1;
             };
 
             Varyings Vertex(Attributes input)
             {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = input.uv;
-                output.groundWS = TransformObjectToWorld(float3(0, 0, 0)).xy;
                 return output;
             }
 
@@ -51,7 +52,7 @@ Shader "PixelWorld/Sprite"
             {
                 half4 color = PixelLoad(_MainTex, input.uv);
                 clip(color.a - 0.5);
-                if (PixelInCastShadow(input.groundWS))
+                if (PixelInShadowAt(input.positionWS))
                     color.rgb *= _PixelShadowTint.rgb;
                 return half4(color.rgb, 1);
             }

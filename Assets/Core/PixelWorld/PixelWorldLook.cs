@@ -1,24 +1,70 @@
+using System;
 using UnityEngine;
 
 namespace Core.PixelWorld
 {
     /// <summary>
-    /// The sun, light steps and baked terrain shadows every pixel world shader draws with, published as shader globals.
+    /// The sun, light steps and terrain data every pixel world shader draws with, published as shader globals.
     /// Light has three fixed steps: lit (texture color), turned away from the sun and in cast shadow, each a cool tint.
+    /// Tile tops read the baked shadow map; upright sprites test each texel against the level map instead, so a shadow
+    /// edge climbs over a sprite row by row.
     /// </summary>
-    public sealed class PixelWorldLook
+    public sealed class PixelWorldLook : IDisposable
     {
         private static readonly int ShadowMapId = Shader.PropertyToID("_PixelShadowMap");
+        private static readonly int LevelMapId = Shader.PropertyToID("_PixelLevelMap");
+        private static readonly int ShadowMarchId = Shader.PropertyToID("_PixelShadowMarch");
         private static readonly int SunDirectionId = Shader.PropertyToID("_PixelSunDirection");
         private static readonly int AwayTintId = Shader.PropertyToID("_PixelAwayTint");
         private static readonly int ShadowTintId = Shader.PropertyToID("_PixelShadowTint");
 
-        public PixelWorldLook(Texture2D shadowMap, Vector2 shadowPerLevel, Color awayTint, Color shadowTint)
+        private readonly Texture2D _shadowMap;
+        private readonly Texture2D _levelMap;
+
+        public PixelWorldLook(WorldMaps maps, Vector2 shadowPerLevel, Color awayTint, Color shadowTint)
         {
-            Shader.SetGlobalTexture(ShadowMapId, shadowMap);
+            _shadowMap = TerrainShadowBaker.Bake(maps, shadowPerLevel);
+            _levelMap = LevelTexture(maps);
+
+            var highest = 0;
+            foreach (var level in maps.Levels) highest = Mathf.Max(highest, level);
+            var reach = Mathf.Max(Mathf.Abs(shadowPerLevel.x), Mathf.Abs(shadowPerLevel.y));
+            var step = reach > 0 ? 1f / (PixelWorldCamera.PixelsPerUnit * reach) : 0;
+
+            Shader.SetGlobalTexture(ShadowMapId, _shadowMap);
+            Shader.SetGlobalTexture(LevelMapId, _levelMap);
+            Shader.SetGlobalVector(ShadowMarchId, new Vector4(shadowPerLevel.x, shadowPerLevel.y, highest, step));
             Shader.SetGlobalVector(SunDirectionId, -new Vector3(shadowPerLevel.x, shadowPerLevel.y, 1).normalized);
             Shader.SetGlobalColor(AwayTintId, awayTint);
             Shader.SetGlobalColor(ShadowTintId, shadowTint);
+        }
+
+        public void Dispose()
+        {
+            UnityEngine.Object.Destroy(_shadowMap);
+            UnityEngine.Object.Destroy(_levelMap);
+        }
+
+        /// <summary>One texel per tile holding its level.</summary>
+        private static Texture2D LevelTexture(WorldMaps maps)
+        {
+            var levels = new byte[maps.Levels.Length];
+            for (var i = 0; i < levels.Length; i++)
+            {
+                if (maps.Levels[i] is < 0 or > byte.MaxValue)
+                    throw new InvalidOperationException($"Level {maps.Levels[i]} does not fit the level map.");
+                levels[i] = (byte)maps.Levels[i];
+            }
+
+            var texture = new Texture2D(maps.Width, maps.Height, TextureFormat.R8, false, true)
+            {
+                name = "Terrain levels",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixelData(levels, 0);
+            texture.Apply(false, true);
+            return texture;
         }
     }
 }

@@ -32,8 +32,9 @@ anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purp
 
 `TerrainShadowBaker` computes cast shadows from the level map, not from Unity shadow maps: one texel per world texel,
 so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows reach per level and in which direction
-(south-east from a north-west sun by default). Cast shadows only land on tile tops. `PixelWorldLook` publishes the sun,
-tints and shadow map as shader globals for the `PixelWorld/Terrain` and `PixelWorld/Sprite` shaders.
+(south-east from a north-west sun by default). The baked map covers tile tops. `PixelWorldLook` bakes it, uploads the
+level map (one texel per tile) and publishes both with the sun and tints as shader globals for the `PixelWorld/Terrain`
+and `PixelWorld/Sprite` shaders.
 
 ## Upright sprites
 
@@ -43,8 +44,9 @@ world texels, so it draws one texel per pixel. Characters keep their foot pivot;
 bottom-edge pivot. The camera follows the walker's snapped ground point, so the walker stays still on screen.
 
 The `PixelWorld/Sprite` shader draws a renderer's sprite in its own colors. It cuts out transparent texels and writes
-depth instead of blending, so terrain and other sprites hide it correctly. A sprite whose ground point lies in a baked
-terrain shadow takes the shadow tint. Animated `SpriteRenderer`s keep working unchanged.
+depth instead of blending, so terrain and other sprites hide it correctly. Each sprite texel is tested for terrain
+shadow at its own height by marching the level map towards the sun, so walking into a shadow moves the shadow edge up
+the sprite row by row. Animated `SpriteRenderer`s keep working unchanged.
 
 ## Known limits
 
@@ -52,6 +54,6 @@ terrain shadow takes the shadow tint. Animated `SpriteRenderer`s keep working un
 - Ground has no grass/dirt transition tiles yet. East and west plateau edges have no edge tiles; only their shadow
   shows them.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
-- Sprites cast no shadows yet; they are lit only by the terrain shadow at their ground point.
+- Sprites cast no shadows yet; they only receive terrain shadows.
 - The walker moves freely and steps straight onto any level; there is no collision.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

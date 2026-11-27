@@ -56,7 +56,7 @@ namespace Core.PixelWorld
         private readonly List<UnityEngine.Object> _owned = new();
         private Material _material;
         private Texture2D _atlas;
-        private Texture2D _shadows;
+        private PixelWorldLook _look;
 
         private void Start()
         {
@@ -74,8 +74,7 @@ namespace Core.PixelWorld
                 rects[..grassTiles.Length],
                 rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
                 rects[^2], rects[^1]);
-            _shadows = TerrainShadowBaker.Bake(maps, shadowPerLevel);
-            new PixelWorldLook(_shadows, shadowPerLevel, awayTint, shadowTint);
+            _look = new PixelWorldLook(maps, shadowPerLevel, awayTint, shadowTint);
 
             _material = new Material(terrainMaterial);
             _material.mainTexture = _atlas;
@@ -101,7 +100,7 @@ namespace Core.PixelWorld
         {
             Destroy(_material);
             Destroy(_atlas);
-            Destroy(_shadows);
+            _look?.Dispose();
             foreach (var owned in _owned) Destroy(owned);
         }
 
