@@ -6,13 +6,14 @@ namespace Core.PixelWorld
     /// <summary>
     /// The sun, light steps and terrain data every pixel world shader draws with, published as shader globals.
     /// Light has three fixed steps: lit (texture color), turned away from the sun and in cast shadow, each a cool tint.
-    /// Tile tops read the baked shadow map; upright sprites test each texel against the level map instead, so a shadow
-    /// edge climbs over a sprite row by row.
+    /// Tile tops read the baked shadow map; upright sprites test each texel against the level map and the occluder field
+    /// instead, so a shadow edge climbs over a sprite row by row.
     /// </summary>
     public sealed class PixelWorldLook : IDisposable
     {
         private static readonly int ShadowMapId = Shader.PropertyToID("_PixelShadowMap");
         private static readonly int LevelMapId = Shader.PropertyToID("_PixelLevelMap");
+        private static readonly int OccluderMapId = Shader.PropertyToID("_PixelOccluderMap");
         private static readonly int ShadowMarchId = Shader.PropertyToID("_PixelShadowMarch");
         private static readonly int SunDirectionId = Shader.PropertyToID("_PixelSunDirection");
         private static readonly int AwayTintId = Shader.PropertyToID("_PixelAwayTint");
@@ -20,19 +21,22 @@ namespace Core.PixelWorld
 
         private readonly Texture2D _shadowMap;
         private readonly Texture2D _levelMap;
+        private readonly Texture2D _occluderMap;
 
-        public PixelWorldLook(WorldMaps maps, Vector2 shadowPerLevel, Color awayTint, Color shadowTint)
+        public PixelWorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Color awayTint, Color shadowTint)
         {
-            _shadowMap = TerrainShadowBaker.Bake(maps, shadowPerLevel);
+            _shadowMap = TerrainShadowBaker.Bake(maps, occluders, shadowPerLevel);
             _levelMap = LevelTexture(maps);
+            _occluderMap = occluders.CreateTexture();
 
-            var highest = 0;
+            var highest = occluders.Highest;
             foreach (var level in maps.Levels) highest = Mathf.Max(highest, level);
             var reach = Mathf.Max(Mathf.Abs(shadowPerLevel.x), Mathf.Abs(shadowPerLevel.y));
             var step = reach > 0 ? 1f / (PixelWorldCamera.PixelsPerUnit * reach) : 0;
 
             Shader.SetGlobalTexture(ShadowMapId, _shadowMap);
             Shader.SetGlobalTexture(LevelMapId, _levelMap);
+            Shader.SetGlobalTexture(OccluderMapId, _occluderMap);
             Shader.SetGlobalVector(ShadowMarchId, new Vector4(shadowPerLevel.x, shadowPerLevel.y, highest, step));
             Shader.SetGlobalVector(SunDirectionId, -new Vector3(shadowPerLevel.x, shadowPerLevel.y, 1).normalized);
             Shader.SetGlobalColor(AwayTintId, awayTint);
@@ -43,6 +47,7 @@ namespace Core.PixelWorld
         {
             UnityEngine.Object.Destroy(_shadowMap);
             UnityEngine.Object.Destroy(_levelMap);
+            UnityEngine.Object.Destroy(_occluderMap);
         }
 
         /// <summary>One texel per tile holding its level.</summary>

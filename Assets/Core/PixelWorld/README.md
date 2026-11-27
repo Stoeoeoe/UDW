@@ -1,7 +1,7 @@
 # Pixel world (proof of concept)
 
 A 3D world drawn as 16 px pixel art, built at runtime from 2D maps. Open `Assets/Scenes/PixelWorldPoc.unity` and
-press Play; WASD moves a walker among scattered market stalls and the camera follows it.
+press Play; WASD moves a walker among scattered market stalls and trees, and the camera follows it.
 
 ## Coordinates
 
@@ -32,8 +32,8 @@ anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purp
 
 `TerrainShadowBaker` computes cast shadows from the level map, not from Unity shadow maps: one texel per world texel,
 so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows reach per level and in which direction
-(south-east from a north-west sun by default). The baked map covers tile tops. `PixelWorldLook` bakes it, uploads the
-level map (one texel per tile) and publishes both with the sun and tints as shader globals for the `PixelWorld/Terrain`
+(slightly north by default, from a sun almost overhead, as in classic top-down games). The baked map covers tile tops. `PixelWorldLook` bakes it, uploads the
+level map (one texel per tile) and the occluder field and publishes them with the sun and tints as shader globals for the `PixelWorld/Terrain`
 and `PixelWorld/Sprite` shaders.
 
 ## Upright sprites
@@ -48,12 +48,30 @@ depth instead of blending, so terrain and other sprites hide it correctly. Each 
 shadow at its own height by marching the level map towards the sun, so walking into a shadow moves the shadow edge up
 the sprite row by row. Animated `SpriteRenderer`s keep working unchanged.
 
+## Hybrid sprites (trees)
+
+A tree is an upright sprite plus a `TreeProxy`: a trunk cylinder and an ellipsoid canopy, sized in tiles above its
+ground point. The POC composes the sprite from the Vulcanus object `base:tree` and pivots it on the trunk base, so
+the drop shadow painted into the art ends up below ground and is hidden by the terrain.
+
+`OccluderField` is a 2D map of what stands on the terrain, one texel per world texel. Each texel holds the bottom and
+top height of the proxies there. The shadow baker and the per-texel sprite test trace through it as well as the level
+map, so trees cast stepped shadows on the ground, cliffs, sprites and each other. Lit cliff faces use the same per-texel
+test.
+
+The `PixelWorld/HybridSprite` shader finds where each texel's view ray meets the canopy ellipsoid and shades by that
+surface's normal: below `_AwayBelow` sun facing it takes the away tint, otherwise it is traced for cast shadows from
+just off the surface. `_AwayBelow` is a stylized terminator: with a high sun almost all of the canopy faces the light,
+so the threshold keeps the shaded side visible and the tree reads as round. Texels outside the canopy (the trunk) are
+traced from the sprite plane.
+
 ## Known limits
 
 - The scene has no imported map or spawn point, so `LevelManager` logs that it found no spawn target.
 - Ground has no grass/dirt transition tiles yet. East and west plateau edges have no edge tiles; only their shadow
   shows them.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
-- Sprites cast no shadows yet; they only receive terrain shadows.
+- Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees do not block walking.
+- Proxy sizes and the tree ground pixel are POC settings, not authored content.
 - The walker moves freely and steps straight onto any level; there is no collision.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

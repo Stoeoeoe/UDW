@@ -6,7 +6,8 @@
 
 TEXTURE2D(_PixelShadowMap);    // baked terrain shadows on tile tops, 16 texels per tile
 TEXTURE2D(_PixelLevelMap);     // terrain level per tile
-float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest level, w: march step in levels
+TEXTURE2D(_PixelOccluderMap);  // proxy bottom (r) and top (g) height, 16 texels per tile
+float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, w: march step in levels
 float4 _PixelSunDirection;     // direction towards the sun
 half4 _PixelAwayTint;          // faces turned away from the sun
 half4 _PixelShadowTint;        // tops inside a cast shadow
@@ -16,8 +17,16 @@ bool PixelInCastShadow(float2 positionWS)
     return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(positionWS * 16))).r > 0.5;
 }
 
-// Whether a point anywhere above the terrain is shadowed: marches towards the sun over the level map until the ray
-// rises above the highest level. Used for upright sprites, whose texels stand at different heights.
+// Whether terrain or a proxy fills the given height at a ground point.
+bool PixelBlocked(float2 ground, float height)
+{
+    if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(ground))).r * 255 > height + 0.001) return true;
+    float2 occluder = LOAD_TEXTURE2D(_PixelOccluderMap, int2(floor(ground * 16))).rg;
+    return height > occluder.x && height < occluder.y;
+}
+
+// Whether a point anywhere above the terrain is shadowed: marches towards the sun over the level map and the occluder
+// field until the ray rises above everything. Used for upright sprites, whose texels stand at different heights.
 bool PixelInShadowAt(float3 positionWS)
 {
     float height = -positionWS.z;
@@ -26,8 +35,7 @@ bool PixelInShadowAt(float3 positionWS)
     [loop]
     for (float rise = step; rise < _PixelShadowMarch.z - height; rise += step)
     {
-        float2 ray = positionWS.xy - _PixelShadowMarch.xy * rise;
-        if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(ray))).r * 255 > height + rise + 0.001)
+        if (PixelBlocked(positionWS.xy - _PixelShadowMarch.xy * rise, height + rise))
             return true;
     }
     return false;

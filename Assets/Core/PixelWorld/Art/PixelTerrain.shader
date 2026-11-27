@@ -52,9 +52,12 @@ Shader "PixelWorld/Terrain"
             half4 Fragment(Varyings input) : SV_Target
             {
                 half4 color = PixelLoad(_MainTex, input.uv);
+                // Tops read the baked map; lit cliff faces trace towards the sun from just in front of the face.
+                bool isTop = input.normalWS.z < -0.5;
                 if (dot(input.normalWS, _PixelSunDirection.xyz) <= 0)
                     color.rgb *= _PixelAwayTint.rgb;
-                else if (PixelInCastShadow(input.positionWS.xy))
+                else if (isTop ? PixelInCastShadow(input.positionWS.xy)
+                               : PixelInShadowAt(input.positionWS + input.normalWS * 0.01))
                     color.rgb *= _PixelShadowTint.rgb;
                 return half4(color.rgb, 1);
             }

@@ -10,8 +10,8 @@ using VContainer;
 namespace Core.PixelWorld
 {
     /// <summary>
-    /// Proof of concept: generates a world from noise maps, builds its terrain, places upright props and a walker
-    /// moved with WASD, and keeps the camera on the walker.
+    /// Proof of concept: generates a world from noise maps, builds its terrain, places upright props, hybrid trees and a
+    /// walker moved with WASD, and keeps the camera on the walker.
     /// </summary>
     public sealed class PixelWorldPoc : MonoBehaviour
     {
@@ -35,8 +35,8 @@ namespace Core.PixelWorld
         [Header("Look")]
         [Tooltip("Material with the PixelWorld/Terrain shader; the atlas is assigned at runtime.")]
         [SerializeField] private Material terrainMaterial;
-        [Tooltip("How far, in tiles, a shadow reaches per level of height. South-east by default, from a north-west sun.")]
-        [SerializeField] private Vector2 shadowPerLevel = new(0.5f, -0.5f);
+        [Tooltip("How far, in tiles, a shadow reaches per level of height. Slightly north by default, from a sun almost overhead and a little in front.")]
+        [SerializeField] private Vector2 shadowPerLevel = new(0f, 0.3f);
         [Tooltip("Color multiplier for faces turned away from the sun.")]
         [SerializeField] private Color awayTint = new(0.72f, 0.72f, 0.9f);
         [Tooltip("Color multiplier for anything inside a cast shadow.")]
@@ -50,7 +50,20 @@ namespace Core.PixelWorld
         [SerializeField, Min(0.1f)] private float walkerSpeed = 4;
         [Tooltip("Readable 16 PPU prop textures; each stands on its bottom edge.")]
         [SerializeField] private Texture2D[] props = Array.Empty<Texture2D>();
-        [SerializeField, Min(0)] private int propCount = 24;
+        [SerializeField, Min(0)] private int propCount = 12;
+
+        [Header("Trees")]
+        [Tooltip("Material with the PixelWorld/HybridSprite shader.")]
+        [SerializeField] private Material hybridMaterial;
+        [Tooltip("Vulcanus object whose tiles form the tree sprite.")]
+        [SerializeField] private VulcanusObjectAsset tree;
+        [Tooltip("Pixel of the tree sprite, from its lower-left corner, that stands on the ground (the trunk base).")]
+        [SerializeField] private Vector2Int treeGroundPixel = new(16, 16);
+        [SerializeField] private TreeProxy treeProxy = new()
+        {
+            trunkRadius = 0.15f, trunkHeight = 1, canopyRadius = 0.75f, canopyCenter = 2.9f, canopyHalfHeight = 2.15f,
+        };
+        [SerializeField, Min(0)] private int treeCount = 30;
 
         private Transform _walker;
         private readonly List<UnityEngine.Object> _owned = new();
@@ -60,9 +73,9 @@ namespace Core.PixelWorld
 
         private void Start()
         {
-            if (!pixelCamera || !tileset || !cliffTiles || !terrainMaterial || !spriteMaterial || !walkerAnimations
-                || props.Any(prop => !prop))
-                throw new InvalidOperationException("The pixel world proof of concept needs its camera, tiles, materials, animations and props.");
+            if (!pixelCamera || !tileset || !cliffTiles || !terrainMaterial || !spriteMaterial || !hybridMaterial || !tree
+                || !walkerAnimations || props.Any(prop => !prop))
+                throw new InvalidOperationException("The pixel world proof of concept needs its camera, tiles, materials, tree, animations and props.");
 
             var maps = _generator.Generate(generation);
             var sources = grassTiles.Concat(dirtTiles).Select(TileSource)
@@ -74,7 +87,16 @@ namespace Core.PixelWorld
                 rects[..grassTiles.Length],
                 rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
                 rects[^2], rects[^1]);
-            _look = new PixelWorldLook(maps, shadowPerLevel, awayTint, shadowTint);
+
+            // Trees go into the occluder field before the shadows are baked.
+            var center = new Vector2(maps.Width, maps.Height) * 0.5f;
+            var random = new System.Random(generation.seed);
+            var used = new HashSet<Vector2Int>();
+            var treeTiles = PickTiles(maps, center, random, used, treeCount);
+            var propTiles = PickTiles(maps, center, random, used, propCount);
+            var occluders = new OccluderField(maps);
+            foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
+            _look = new PixelWorldLook(maps, occluders, shadowPerLevel, awayTint, shadowTint);
 
             _material = new Material(terrainMaterial);
             _material.mainTexture = _atlas;
@@ -83,8 +105,8 @@ namespace Core.PixelWorld
             terrain.GetComponent<MeshFilter>().sharedMesh = TerrainMeshBuilder.Build(maps, uvs);
             terrain.GetComponent<MeshRenderer>().sharedMaterial = _material;
 
-            var center = new Vector2(maps.Width, maps.Height) * 0.5f;
-            PlaceProps(maps, center);
+            PlaceProps(maps, propTiles, random);
+            PlaceTrees(maps, treeTiles);
             _walker = CreateWalker(maps, center);
         }
 
@@ -117,8 +139,22 @@ namespace Core.PixelWorld
             return root.transform;
         }
 
-        /// <summary>Scatters props around the center, each on its own tile.</summary>
-        private void PlaceProps(WorldMaps maps, Vector2 center)
+        /// <summary>Picks up to <paramref name="count"/> unused tiles around the center.</summary>
+        private static List<Vector2Int> PickTiles(WorldMaps maps, Vector2 center, System.Random random,
+            HashSet<Vector2Int> used, int count)
+        {
+            var tiles = new List<Vector2Int>();
+            for (var i = 0; i < count; i++)
+            {
+                var tile = Vector2Int.FloorToInt(center + new Vector2(random.Next(-20, 21), random.Next(-12, 13)));
+                if (tile.x < 0 || tile.y < 0 || tile.x >= maps.Width || tile.y >= maps.Height || !used.Add(tile)) continue;
+                tiles.Add(tile);
+            }
+
+            return tiles;
+        }
+
+        private void PlaceProps(WorldMaps maps, List<Vector2Int> tiles, System.Random random)
         {
             if (props.Length == 0) return;
             var sprites = props.Select(texture =>
@@ -129,12 +165,8 @@ namespace Core.PixelWorld
                 return sprite;
             }).ToArray();
 
-            var random = new System.Random(generation.seed);
-            var used = new HashSet<Vector2Int>();
-            for (var i = 0; i < propCount; i++)
+            foreach (var tile in tiles)
             {
-                var tile = Vector2Int.FloorToInt(center + new Vector2(random.Next(-20, 21), random.Next(-12, 13)));
-                if (tile.x < 0 || tile.y < 0 || tile.x >= maps.Width || tile.y >= maps.Height || !used.Add(tile)) continue;
                 var root = new GameObject("Prop");
                 root.transform.position = new Vector3(tile.x + 0.5f, tile.y + 0.5f, 0);
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
@@ -142,6 +174,55 @@ namespace Core.PixelWorld
                 visual.GetComponent<SpriteRenderer>().sprite = sprites[random.Next(sprites.Length)];
                 visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
             }
+        }
+
+        /// <summary>Trees: an upright sprite composed from the Vulcanus object, shaded from the volume of its proxy.</summary>
+        private void PlaceTrees(WorldMaps maps, List<Vector2Int> tiles)
+        {
+            var sprite = ComposeObjectSprite(tree, treeGroundPixel);
+            var properties = new MaterialPropertyBlock();
+            foreach (var tile in tiles)
+            {
+                var ground = tile + new Vector2(0.5f, 0.5f);
+                var root = new GameObject("Tree");
+                root.transform.position = ground;
+                var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
+                visual.transform.SetParent(root.transform, false);
+                var renderer = visual.GetComponent<SpriteRenderer>();
+                renderer.sprite = sprite;
+                visual.GetComponent<UprightSprite>().Bind(maps, hybridMaterial);
+                renderer.GetPropertyBlock(properties);
+                properties.SetVector("_ProxyCenter", new Vector4(ground.x, ground.y, maps.LevelAt(tile.x, tile.y) + treeProxy.canopyCenter));
+                properties.SetVector("_ProxyRadii", new Vector4(treeProxy.canopyRadius, treeProxy.canopyHalfHeight));
+                renderer.SetPropertyBlock(properties);
+            }
+        }
+
+        /// <summary>One sprite from the tiles of a Vulcanus object (row 0 at the top), pivoted on its ground pixel.</summary>
+        private Sprite ComposeObjectSprite(VulcanusObjectAsset source, Vector2Int groundPixel)
+        {
+            const int size = PixelWorldCamera.PixelsPerUnit;
+            var texture = new Texture2D(source.WidthTiles * size, source.HeightTiles * size, TextureFormat.RGBA32, false)
+            {
+                name = source.ObjectId,
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixels32(new Color32[texture.width * texture.height]);
+            foreach (var part in source.Tiles)
+            {
+                var tile = TileSource(part.tileIndex);
+                texture.SetPixels(part.x * size, (source.HeightTiles - 1 - part.y) * size, size, size,
+                    tile.Texture.GetPixels(tile.Rect.x, tile.Rect.y, size, size));
+            }
+
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2((float)groundPixel.x / texture.width, (float)groundPixel.y / texture.height), size, 0,
+                SpriteMeshType.FullRect);
+            _owned.Add(texture);
+            _owned.Add(sprite);
+            return sprite;
         }
 
         private TileSource TileSource(int index)
