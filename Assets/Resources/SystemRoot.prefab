@@ -10778,6 +10778,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6f225473c77c6fa4aafe03df4d8d5c18, type: 2}
   - {fileID: 11400000, guid: b915dd9cab86e61479316c11256a753c, type: 2}
   - {fileID: 11400000, guid: 15622e989c75a8e47a6ea16a5606e697, type: 2}
+  - {fileID: 11400000, guid: 0bd05d5b1ef1f994b870923587c664f9, type: 2}
+  - {fileID: 11400000, guid: 5626b88e85d45a943b2b59eba27c4595, type: 2}
+  - {fileID: 11400000, guid: 0117f828e2cd4e74f8b16884efe79e82, type: 2}
   plowedFarmlandTile: {fileID: 11400000, guid: 26fceecf3d17f35982a216a6f0e9fdf2, type: 2}
   irrigatedFarmlandTile: {fileID: 11400000, guid: 0bca871507be83fc0a3c5d6a1165ac20, type: 2}
 --- !u!114 &3242148923320512873

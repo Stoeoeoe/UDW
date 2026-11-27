@@ -1,13 +1,16 @@
-// Draws the ground of a pixel world from its material map (GroundMaterialMap): each texel takes the flat color of the
-// material covering it. Materials are stacked: next to a cell of a material stacked higher, a texel is taken over by
+// Draws the ground of a pixel world from its material map (GroundMaterialMap): each texel takes the color of the
+// material covering it, from that material's sample tile in the ground sheet (one row per material, VARIATIONS tiles per
+// row); every world tile picks one variation. Materials are stacked: next to a cell of a material stacked higher, a texel is taken over by
 // that material within a ragged reach, so borders are crisp texel steps that bulge and recede instead of following the
-// cell grid. The texels of a material that border a material stacked lower take its rim color. Light is stepped like
+// cell grid. The texels of a material that border a material stacked lower are darkened by the rim tint. Light is stepped like
 // the terrain: level marks and baked cast shadows (PixelLightTop).
 Shader "PixelWorld/Ground"
 {
     Properties
     {
         [NoScaleOffset] _MaterialMap ("Material map (set at runtime)", 2D) = "black" {}
+        [NoScaleOffset] _GroundTiles ("Ground sheet (set at runtime)", 2D) = "white" {}
+        _RimTint ("Rim tint (borders over lower materials)", Color) = (0.72, 0.74, 0.86, 1)
         _LipTint ("Lip tint (south drops)", Color) = (1.35, 1.35, 1.2, 1)
         _OutlineTint ("Outline tint (outer edge of level changes)", Color) = (0.32, 0.34, 0.5, 1)
     }
@@ -31,14 +34,16 @@ Shader "PixelWorld/Ground"
             #define CELLS_PER_TILE 4
             #define TEXELS_PER_CELL (16 / CELLS_PER_TILE)
             #define MATERIAL_COUNT 8
+            // Must match PixelWorldScenery.GroundTileVariations.
+            #define VARIATIONS 4
             // Texels a material reaches into a neighbouring cell stacked lower, at most.
             #define REACH 2.5
 
             TEXTURE2D(_MaterialMap);
+            TEXTURE2D(_GroundTiles);
+            half4 _RimTint;
             half4 _LipTint;
             half4 _OutlineTint;
-            float4 _MaterialColors[MATERIAL_COUNT];
-            float4 _MaterialRims[MATERIAL_COUNT];
 
             struct Attributes
             {
@@ -105,7 +110,11 @@ Shader "PixelWorld/Ground"
                 int material = MaterialAtTexel(texel);
                 bool rim = MaterialAtTexel(texel + int2(1, 0)) < material || MaterialAtTexel(texel - int2(1, 0)) < material
                     || MaterialAtTexel(texel + int2(0, 1)) < material || MaterialAtTexel(texel - int2(0, 1)) < material;
-                half3 color = rim ? _MaterialRims[material].rgb : _MaterialColors[material].rgb;
+                int2 tile = texel >> 4;
+                int variation = (int)(Hash(tile * 7 + material) * VARIATIONS) % VARIATIONS;
+                int2 atlas = int2(variation * 16, (MATERIAL_COUNT - 1 - material) * 16) + (texel & 15);
+                half3 color = LOAD_TEXTURE2D(_GroundTiles, atlas).rgb;
+                if (rim) color *= _RimTint.rgb;
                 return half4(PixelLightTop(color, input.positionWS.xy, _LipTint.rgb, _OutlineTint.rgb), 1);
             }
             ENDHLSL

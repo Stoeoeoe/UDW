@@ -32,33 +32,29 @@ namespace Core.PixelWorld
             _owned.Clear();
         }
 
-        /// <summary>The tile tops, colored by the ground shader from the material map.</summary>
-        public void CreateGround(GroundMaterialMap materials, IReadOnlyList<GroundMaterialColors> colors, Material groundMaterial)
+        /// <summary>Sample tiles per ground material in the ground sheet.</summary>
+        public const int GroundTileVariations = 4;
+
+        /// <summary>
+        /// The tile tops, colored by the ground shader from the material map and a ground sheet: one row of
+        /// <see cref="GroundTileVariations"/> 16 px sample tiles per material, in <see cref="GroundMaterial"/> order from the top.
+        /// </summary>
+        public void CreateGround(GroundMaterialMap materials, Texture2D groundTiles, Material groundMaterial)
         {
             if (materials.Width != _maps.Width * GroundMaterialMap.CellsPerTile
                 || materials.Height != _maps.Height * GroundMaterialMap.CellsPerTile)
                 throw new ArgumentException("The material map must cover the world maps.", nameof(materials));
 
-            var fills = new Vector4[GroundMaterialMap.MaterialCount];
-            var rims = new Vector4[GroundMaterialMap.MaterialCount];
-            var defined = new bool[GroundMaterialMap.MaterialCount];
-            foreach (var entry in colors)
-            {
-                var index = (int)entry.material;
-                if (defined[index]) throw new ArgumentException($"Ground material {entry.material} has two colors.", nameof(colors));
-                defined[index] = true;
-                fills[index] = ShaderColor(entry.color);
-                rims[index] = ShaderColor(entry.rim);
-            }
-
-            var missing = Array.IndexOf(defined, false);
-            if (missing >= 0) throw new ArgumentException($"Ground material {(GroundMaterial)missing} has no color.", nameof(colors));
+            const int size = PixelWorldCamera.PixelsPerUnit;
+            if (groundTiles.width != GroundTileVariations * size || groundTiles.height != GroundMaterialMap.MaterialCount * size)
+                throw new ArgumentException(
+                    $"The ground sheet must hold {GroundTileVariations} tiles for each of the {GroundMaterialMap.MaterialCount} materials.",
+                    nameof(groundTiles));
 
             var map = materials.CreateTexture();
             var material = new Material(groundMaterial);
             material.SetTexture("_MaterialMap", map);
-            material.SetVectorArray("_MaterialColors", fills);
-            material.SetVectorArray("_MaterialRims", rims);
+            material.SetTexture("_GroundTiles", groundTiles);
             var mesh = TerrainMeshBuilder.BuildGround(_maps);
             _owned.Add(map);
             _owned.Add(material);
@@ -216,10 +212,6 @@ namespace Core.PixelWorld
             _owned.Add(sprite);
             return sprite;
         }
-
-        /// <summary>Colors in vector arrays are not converted to the project's color space like color properties are.</summary>
-        private static Vector4 ShaderColor(Color color) =>
-            QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
 
         private static TileSource TileSource(VulcanusTilesetAsset tileset, int index)
         {

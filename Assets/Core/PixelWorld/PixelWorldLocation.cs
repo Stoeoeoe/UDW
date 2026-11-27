@@ -35,17 +35,8 @@ namespace Core.PixelWorld
         [Header("Terrain")]
         [Tooltip("Material with the PixelWorld/Ground shader.")]
         [SerializeField] private Material groundMaterial;
-        [SerializeField] private GroundMaterialColors[] groundColors =
-        {
-            new(GroundMaterial.Sand, new Color32(214, 190, 130, 255), new Color32(184, 156, 100, 255)),
-            new(GroundMaterial.Dirt, new Color32(176, 124, 78, 255), new Color32(142, 96, 60, 255)),
-            new(GroundMaterial.Mud, new Color32(112, 82, 62, 255), new Color32(84, 60, 48, 255)),
-            new(GroundMaterial.Gravel, new Color32(152, 146, 134, 255), new Color32(114, 108, 102, 255)),
-            new(GroundMaterial.Stone, new Color32(128, 124, 124, 255), new Color32(92, 88, 94, 255)),
-            new(GroundMaterial.ForestFloor, new Color32(98, 92, 50, 255), new Color32(72, 68, 38, 255)),
-            new(GroundMaterial.Grass, new Color32(92, 140, 60, 255), new Color32(64, 106, 44, 255)),
-            new(GroundMaterial.Cobblestone, new Color32(172, 162, 150, 255), new Color32(110, 100, 98, 255)),
-        };
+        [Tooltip("Ground sheet: one row of sample tiles per ground material, in material order from the top.")]
+        [SerializeField] private Texture2D groundTiles;
         [Tooltip("Cliff sheet: top face on the left half, body face on the right.")]
         [SerializeField] private Texture2D cliffTiles;
         [Tooltip("Material with the PixelWorld/Terrain shader, used for the cliff faces.")]
@@ -85,9 +76,9 @@ namespace Core.PixelWorld
 
         private void Awake()
         {
-            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !groundMaterial || !cliffTiles || !terrainMaterial || !spriteMaterial
+            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !groundMaterial || !groundTiles || !cliffTiles || !terrainMaterial || !spriteMaterial
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial)
-                throw new InvalidOperationException("The pixel world location needs its map ID, camera, cliff tiles, materials, tree and house kit.");
+                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree and house kit.");
 
             Maps = _generator.Generate(generation);
             var houseLevel = PixelWorldScenery.FlattenHouseGround(Maps, house);
@@ -105,7 +96,7 @@ namespace Core.PixelWorld
             _look = new PixelWorldLook(Maps, occluders, shadowPerLevel, awayTint, shadowTint, origin);
 
             _scenery = new PixelWorldScenery(Maps, origin, transform);
-            _scenery.CreateGround(Materials, groundColors, groundMaterial);
+            _scenery.CreateGround(Materials, groundTiles, groundMaterial);
             _scenery.CreateCliffs(cliffTiles, terrainMaterial);
             _scenery.CreateTrees(treeTiles, tree, treeGroundPixel, treeProxy, hybridMaterial);
             _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);

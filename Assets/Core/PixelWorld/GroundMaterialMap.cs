@@ -16,22 +16,6 @@ namespace Core.PixelWorld
         Cobblestone,
     }
 
-    /// <summary>The flat color a ground material is drawn with, and the color of its texels that border lower materials.</summary>
-    [Serializable]
-    public struct GroundMaterialColors
-    {
-        public GroundMaterial material;
-        public Color color;
-        public Color rim;
-
-        public GroundMaterialColors(GroundMaterial material, Color32 color, Color32 rim)
-        {
-            this.material = material;
-            this.color = color;
-            this.rim = rim;
-        }
-    }
-
     /// <summary>
     /// The ground material of a world at <see cref="CellsPerTile"/> × <see cref="CellsPerTile"/> cells per tile,
     /// row-major from the south-west corner. Gameplay reads one material per tile through <see cref="MainAt"/>.

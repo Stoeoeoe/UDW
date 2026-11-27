@@ -34,14 +34,18 @@ line along it.
 The generated location draws its ground from a `GroundMaterialMap`: one `GroundMaterial` per cell at 4×4 cells per
 tile, filled by `WorldMapGenerator.GenerateMaterials` (dirt, mud and gravel paths, stone on rocky high ground, sand on
 dry low ground, forest floor in woods, grass elsewhere). The location adds forest floor under its trees and a cobbled yard
-in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one).
+in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
+gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
 
 `TerrainMeshBuilder.BuildGround` builds only the tops, drawn by `PixelWorld/Ground`; `BuildCliffs` builds only the faces,
-drawn by `PixelWorld/Terrain` with the cliff sheet. The ground shader colors each texel from the material map. Materials
-are stacked in the enum's order: next to a cell stacked higher, a texel is taken over by that material within a ragged
-reach of up to 2.5 texels, so borders are crisp texel steps that do not follow the cell grid. Texels that border a
-material stacked lower take that material's rim color. Materials are flat colors for now (`groundColors` on the
-location).
+drawn by `PixelWorld/Terrain` with the cliff sheet. The ground shader decides per texel which material covers it, then
+takes that texel from the material's sample tile. Materials are stacked in the enum's order: next to a cell stacked
+higher, a texel is taken over by that material within a ragged reach of up to 2.5 texels, so borders are crisp texel
+steps that do not follow the cell grid. Texels that border a material stacked lower are darkened by the rim tint.
+
+`Art/GroundTiles.png` is the ground sheet: one row per material in enum order from the top, four 16 px sample tiles per
+row. Every world tile picks one of the four by hash. Borders and rims stay procedural, so a sample tile only needs to
+repeat with itself. The current tiles are generated placeholders.
 
 ### Sandbank preview
 
@@ -63,6 +67,8 @@ The `.visland` file is [JSON](../../../Schemas/island.schema.json) with an embed
 Choose **Fly-in Island** as the archetype and generate again to make a cliff coast. It has water at elevation 0, a walkable landing shelf at elevation 2, and a ridge at elevation 3. The authoring tools let you paint the shelf or ridge and move the flight arrival. **Camera Preview** shows the same terrain projection as PixelWorld. The editor and Unity importer require the shelf to stay visible from the fixed camera and connected to the arrival. The preview walker stays on the shelf. The export provides a flight arrival point for the preview.
 
 [FlyIn.visland](Examples/FlyIn.visland) is the seed 42 fly-in preview.
+
+In the Islands editor, choose **Fly-in Island** and tune **Coastal relief**, **Inland ridge relief**, and **Landing shelf width**. Coastal relief changes the continuous rise at the shore, which affects drainage and erosion. Inland ridge relief raises the generated ridge and extends its shoulders into the baked terrain. The bake uses levels 0, 2, and 3. The landing shelf width reserves a square of flat land around the flight arrival. Choose **Save as New Archetype** to store those settings under `island-archetypes/` and reuse them with different seeds. Choose a saved archetype to edit or make a copy. Each generated island saves its applied settings alongside the seed.
 
 **Small Forested Island** generates a pine grove using moisture and the fixed-camera projection, with a clear approach from the southern shore. **Plant tree** and **Remove tree** edit the stored tree layer. Camera Preview shows the trees above the land. Trees need separate land cells and cannot cover the arrival, split the walking route, or obscure clear ground to their north. Unity places the preview pines at the exported cells, casts their shadows, and keeps the walker out of their footprints.
 
@@ -154,8 +160,8 @@ are no ramps yet, so a character stays on the level it starts on.
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error. The island preview starts its walker at the exported arrival point.
 - The noise demo's ground has no grass/dirt transition tiles. Plateau edges are shader marks, not edge art.
-- Ground materials are flat colors. The grass overhang of the cliff top face ignores the material above it.
-  `TerrainType` has no stone or paving, so gravel, stone and cobblestone count as dirt for gameplay.
+- The ground tiles are placeholders. The grass overhang of the cliff top face ignores the material above it. Stone,
+  gravel and cobblestone use the dirt footstep sound.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.

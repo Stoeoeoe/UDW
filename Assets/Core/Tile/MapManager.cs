@@ -586,13 +586,14 @@ namespace Core.Tile
             for (var y = 0; y < _generatedMaps.Height; y++)
             for (var x = 0; x < _generatedMaps.Width; x++)
             {
-                // TerrainType has no stone or paving yet; hard ground counts as dirt.
                 var terrainType = _generatedMaterials.MainAt(x, y) switch
                 {
                     GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
                     GroundMaterial.Sand => TerrainType.Sand,
-                    GroundMaterial.Dirt or GroundMaterial.Mud or GroundMaterial.Gravel or GroundMaterial.Stone
-                        or GroundMaterial.Cobblestone => TerrainType.Dirt,
+                    GroundMaterial.Dirt or GroundMaterial.Mud => TerrainType.Dirt,
+                    GroundMaterial.Stone => TerrainType.Stone,
+                    GroundMaterial.Gravel => TerrainType.Gravel,
+                    GroundMaterial.Cobblestone => TerrainType.Cobblestone,
                     var ground => throw new InvalidOperationException($"Ground material {ground} has no terrain type."),
                 };
                 if (!_terrainDataByType.TryGetValue(terrainType, out var terrainData))
