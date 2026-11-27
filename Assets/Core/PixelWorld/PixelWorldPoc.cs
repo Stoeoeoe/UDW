@@ -65,6 +65,16 @@ namespace Core.PixelWorld
         };
         [SerializeField, Min(0)] private int treeCount = 30;
 
+        [Header("House")]
+        [Tooltip("Readable building kit sheet in the standard 16 px kit layout.")]
+        [SerializeField] private Texture2D houseKit;
+        [Tooltip("Material with the PixelWorld/Lit shader.")]
+        [SerializeField] private Material houseMaterial;
+        [SerializeField] private HouseSpec house = new()
+        {
+            origin = new Vector2Int(45, 50), width = 6, depth = 5, wallRows = 3, doorColumn = 3, windowColumns = new[] { 1, 4 },
+        };
+
         private Transform _walker;
         private readonly List<UnityEngine.Object> _owned = new();
         private Material _material;
@@ -74,7 +84,7 @@ namespace Core.PixelWorld
         private void Start()
         {
             if (!pixelCamera || !tileset || !cliffTiles || !terrainMaterial || !spriteMaterial || !hybridMaterial || !tree
-                || !walkerAnimations || props.Any(prop => !prop))
+                || !houseKit || !houseMaterial || !walkerAnimations || props.Any(prop => !prop))
                 throw new InvalidOperationException("The pixel world proof of concept needs its camera, tiles, materials, tree, animations and props.");
 
             var maps = _generator.Generate(generation);
@@ -92,10 +102,12 @@ namespace Core.PixelWorld
             var center = new Vector2(maps.Width, maps.Height) * 0.5f;
             var random = new System.Random(generation.seed);
             var used = new HashSet<Vector2Int>();
+            var houseLevel = FlattenHouseGround(maps, used);
             var treeTiles = PickTiles(maps, center, random, used, treeCount);
             var propTiles = PickTiles(maps, center, random, used, propCount);
             var occluders = new OccluderField(maps);
             foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
+            occluders.AddHouse(house, houseLevel);
             _look = new PixelWorldLook(maps, occluders, shadowPerLevel, awayTint, shadowTint);
 
             _material = new Material(terrainMaterial);
@@ -107,6 +119,7 @@ namespace Core.PixelWorld
 
             PlaceProps(maps, propTiles, random);
             PlaceTrees(maps, treeTiles);
+            CreateHouse(houseLevel);
             _walker = CreateWalker(maps, center);
         }
 
@@ -137,6 +150,41 @@ namespace Core.PixelWorld
             animancer.Evaluate(); // shows the first idle frame before the sprite is bound
             visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
             return root.transform;
+        }
+
+        /// <summary>
+        /// Levels the house footprint and a one-tile margin to the level under its center and reserves those tiles.
+        /// </summary>
+        private int FlattenHouseGround(WorldMaps maps, HashSet<Vector2Int> used)
+        {
+            house.Validate();
+            var footprint = house.Footprint;
+            var level = maps.LevelAt(footprint.x + footprint.width / 2, footprint.y + footprint.height / 2);
+            for (var y = footprint.yMin - 1; y <= footprint.yMax; y++)
+            for (var x = footprint.xMin - 1; x <= footprint.xMax; x++)
+            {
+                if (x < 0 || y < 0 || x >= maps.Width || y >= maps.Height)
+                    throw new InvalidOperationException("The house must stand inside the world with a margin.");
+                maps.Levels[maps.Index(x, y)] = level;
+                used.Add(new Vector2Int(x, y));
+            }
+
+            return level;
+        }
+
+        private void CreateHouse(int level)
+        {
+            var texture = HouseBuilder.ComposeTexture(houseKit, house);
+            var mesh = HouseBuilder.BuildMesh(house, level, texture);
+            _owned.Add(texture);
+            _owned.Add(mesh);
+            var houseObject = new GameObject("House", typeof(MeshFilter), typeof(MeshRenderer));
+            houseObject.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = houseObject.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = houseMaterial;
+            var properties = new MaterialPropertyBlock();
+            properties.SetTexture("_MainTex", texture);
+            renderer.SetPropertyBlock(properties);
         }
 
         /// <summary>Picks up to <paramref name="count"/> unused tiles around the center.</summary>

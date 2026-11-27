@@ -184,6 +184,15 @@ MonoBehaviour:
     canopyCenter: 2.9
     canopyHalfHeight: 2.15
   treeCount: 30
+  houseKit: {fileID: 2800000, guid: bf1a4fcd39ccd2a4b92aa2d69f403822, type: 3}
+  houseMaterial: {fileID: 2100000, guid: dade99d1191e46841a81b6ef738a2fc8, type: 2}
+  house:
+    origin: {x: 45, y: 50}
+    width: 6
+    depth: 5
+    wallRows: 3
+    doorColumn: 3
+    windowColumns: 0100000004000000i
 --- !u!4 &1756542889
 Transform:
   m_ObjectHideFlags: 0

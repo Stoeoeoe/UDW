@@ -76,6 +76,20 @@ namespace Core.PixelWorld
             }
         }
 
+        /// <summary>A house: its walls up to the eave, then the gable roof rising to the ridge over the footprint center.</summary>
+        public void AddHouse(HouseSpec spec, int baseLevel)
+        {
+            var footprint = spec.Footprint;
+            var ridgeX = footprint.x + spec.width / 2f;
+            float eave = baseLevel + spec.wallRows;
+            for (var y = footprint.yMin * TexelsPerTile; y < footprint.yMax * TexelsPerTile; y++)
+            for (var x = footprint.xMin * TexelsPerTile; x < footprint.xMax * TexelsPerTile; x++)
+            {
+                var distance = Mathf.Abs((x + 0.5f) / TexelsPerTile - ridgeX);
+                Add(x, y, baseLevel, eave + spec.width / 2f - distance);
+            }
+        }
+
         private void Add(int x, int y, float bottom, float top)
         {
             var i = y * Width + x;

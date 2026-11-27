@@ -65,13 +65,29 @@ just off the surface. `_AwayBelow` is a stylized terminator: with a high sun alm
 so the threshold keeps the shaded side visible and the tree reads as round. Texels outside the canopy (the trunk) are
 traced from the sprite plane.
 
+## Live 3D houses
+
+`HouseBuilder` builds a house as a real mesh from a `HouseSpec` (footprint, wall rows, door and window columns) and a
+building kit sheet in the standard 16 px layout of the Vulcanus building editor (`Art/KitRomanBasic.png`, copied from
+the `building-editor` branch). It composes one texture per house from the kit pieces: the front wall with the door and
+windows as overlays, the gable above it, and the roof slope.
+
+Only surfaces that the projection shows one texel per pixel are built. The front wall and gable face south. The roof
+is a front gable: its ridge runs north–south and both slopes rise at 45°, so the projection only shears them into
+1 px diagonal steps. A ridge running east–west would stretch its south slope to twice its height, so houses avoid it.
+East, west and north faces are never visible and are not built.
+
+The house is drawn with `PixelWorld/Lit` (stepped light, per-texel shadow test started just off the surface) and adds
+its volume (walls up to the eave, then the roof) to the occluder field, so it casts and receives shadows like
+everything else. The POC levels the footprint and a one-tile margin before building the terrain.
+
 ## Known limits
 
 - The scene has no imported map or spawn point, so `LevelManager` logs that it found no spawn target.
 - Ground has no grass/dirt transition tiles yet. East and west plateau edges have no edge tiles; only their shadow
   shows them.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
-- Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees do not block walking.
+- Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
 - The walker moves freely and steps straight onto any level; there is no collision.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).
