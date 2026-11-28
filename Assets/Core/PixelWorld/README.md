@@ -68,16 +68,6 @@ Choose **Fly-in Island** as the archetype and generate again to make a cliff coa
 
 [FlyIn.visland](Examples/FlyIn.visland) is the seed 42 fly-in preview.
 
-In the Islands editor, choose **Fly-in Island** and tune **Coastal relief**, **Inland ridge relief**, and **Landing shelf width**. Coastal relief changes the continuous rise at the shore, which affects drainage and erosion. Inland ridge relief raises the generated ridge and extends its shoulders into the baked terrain. The bake uses levels 0, 2, and 3. The landing shelf width reserves a square of flat land around the flight arrival. Choose **Save as New Archetype** to store those settings under `island-archetypes/` and reuse them with different seeds. Choose a saved archetype to edit or make a copy. Each generated island saves its applied settings alongside the seed.
-
-**Small Forested Island** generates a pine grove using moisture and the fixed-camera projection, with a clear approach from the southern shore. **Plant tree** and **Remove tree** edit the stored tree layer. Camera Preview shows the trees above the land. Trees need separate land cells and cannot cover the arrival, split the walking route, or obscure clear ground to their north. Unity places the preview pines at the exported cells, casts their shadows, and keeps the walker out of their footprints.
-
-[Forested.visland](Examples/Forested.visland) is the seed 42 forested preview.
-
-In Vulcanus, **Moisture Map** combines seeded patches, distance from the current shore, and runoff from the generated surface. Land cells that collect runoff also moisten neighboring land. Runoff follows the applied erosion setting, and shore exposure updates as you paint terrain. On **Small Forested Island**, **Generate Terrain** also generates the grove, favoring wetter cells wherever the trees leave open ground visible and connected. After brush edits, use **Regenerate Grove** to replace the trees in one step before placing individual trees by hand. Island files save the resulting tree placements.
-
-**Surface Map** shows sand along the forested island's shore, with grass and damp ground inland. Sandbanks show sand, and fly-in islands show rock. The forested island's **Camera Preview** uses these same colors under the trees. **Export Surface PNG** saves the color map as a separate image.
-
 ## Lighting
 
 Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of

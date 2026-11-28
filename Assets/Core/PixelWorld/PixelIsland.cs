@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Core.PixelWorld
@@ -10,21 +9,16 @@ namespace Core.PixelWorld
         [SerializeField] private int height;
         [SerializeField] private byte[] levels;
         [SerializeField] private Vector2Int arrival;
-        [SerializeField] private bool forested;
-        [SerializeField] private Vector2Int[] trees;
 
         public Vector2 ArrivalCenter => (Vector2)arrival + new Vector2(0.5f, 0.5f);
         public int ArrivalElevation => levels[arrival.y * width + arrival.x];
-        public IReadOnlyList<Vector2Int> Trees => trees;
 
-        public void Initialize(int mapWidth, int mapHeight, byte[] mapLevels, Vector2Int arrivalCell, bool isForested, Vector2Int[] treeCells)
+        public void Initialize(int mapWidth, int mapHeight, byte[] mapLevels, Vector2Int arrivalCell)
         {
             width = mapWidth;
             height = mapHeight;
             levels = mapLevels;
             arrival = arrivalCell;
-            forested = isForested;
-            trees = treeCells;
         }
 
         public WorldMaps CreateMaps()
@@ -36,7 +30,7 @@ namespace Core.PixelWorld
                 maps.Ground[i] = levels[i] switch
                 {
                     0 => WorldGround.Water,
-                    1 => forested ? WorldGround.Grass : WorldGround.Sand,
+                    1 => WorldGround.Sand,
                     2 => WorldGround.Grass,
                     3 => WorldGround.Rock,
                     _ => throw new System.InvalidOperationException("Unexpected imported island elevation."),

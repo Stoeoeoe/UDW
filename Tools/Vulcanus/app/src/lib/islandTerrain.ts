@@ -8,25 +8,22 @@ import {
   type Sandbank,
   type SandbankRecipe,
 } from './sandbank';
-import { forestValidationError, generateIslandTrees } from './islandForest';
 
 export const islandArchetypes = {
   'base:sandbank': { label: 'Sandbank', walkingLevel: 1, heightShade: 255 },
   'base:fly_in': { label: 'Fly-in Island', walkingLevel: 2, heightShade: 85 },
-  'base:forested_island': { label: 'Small Forested Island', walkingLevel: 1, heightShade: 255 },
 } as const;
 
 export type IslandArchetype = keyof typeof islandArchetypes;
-export type IslandTerrain = Sandbank & { archetype: IslandArchetype; trees: Sandbank['arrival'][] };
+export type IslandTerrain = Sandbank & { archetype: IslandArchetype };
 
 export function isIslandArchetype(value: unknown): value is IslandArchetype {
   return typeof value === 'string' && Object.hasOwn(islandArchetypes, value);
 }
 
 export function generateIsland(archetype: IslandArchetype, recipe: SandbankRecipe): IslandTerrain {
-  const island: IslandTerrain = { ...generateSandbank(recipe), archetype, trees: [] };
-  if (archetype === 'base:forested_island') island.trees = generateIslandTrees(island);
-  if (archetype !== 'base:fly_in') return island;
+  const island = { ...generateSandbank(recipe), archetype };
+  if (archetype === 'base:sandbank') return island;
 
   // Land starts two levels above water all along the coast. The south-facing shelf is the landing area.
   const { levels, arrival } = island;
@@ -55,13 +52,7 @@ export function generateIsland(archetype: IslandArchetype, recipe: SandbankRecip
 }
 
 export function islandValidationError(island: IslandTerrain): string | undefined {
-  if (island.archetype !== 'base:forested_island' && island.trees.length) {
-    return 'Tree placement is available on forested islands.';
-  }
   if (island.archetype === 'base:sandbank') return sandbankValidationError(island);
-  if (island.archetype === 'base:forested_island') {
-    return sandbankValidationError(island) ?? forestValidationError(island, island.trees);
-  }
 
   const { levels, arrival } = island;
   const walkingLevel = islandArchetypes[island.archetype].walkingLevel;

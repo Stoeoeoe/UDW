@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Core.PixelWorld.Editor
 {
-    [ScriptedImporter(3, "visland")]
+    [ScriptedImporter(2, "visland")]
     public sealed class PixelIslandImporter : ScriptedImporter
     {
         private const int Width = 48;
@@ -27,7 +27,6 @@ namespace Core.PixelWorld.Editor
             [JsonProperty(Required = Required.Always)] public int Height { get; set; }
             [JsonProperty(Required = Required.Always)] public Recipe Recipe { get; set; }
             [JsonProperty(Required = Required.Always)] public Position Arrival { get; set; }
-            [JsonProperty(Required = Required.DisallowNull)] public Position[] Trees { get; set; }
             [JsonProperty(Required = Required.Always)] public string HeightMapPng { get; set; }
         }
 
@@ -58,7 +57,6 @@ namespace Core.PixelWorld.Editor
                 {
                     "base:sandbank" => 1,
                     "base:fly_in" => 2,
-                    "base:forested_island" => 1,
                     _ => throw new InvalidDataException($"Unknown island archetype '{source.Archetype}'."),
                 };
 
@@ -70,14 +68,10 @@ namespace Core.PixelWorld.Editor
                 var levels = ReadLevels(Convert.FromBase64String(source.HeightMapPng), walkingLevel == 1 ? 255 : 85);
                 var arrival = new Vector2Int(source.Arrival.X, source.Arrival.Y);
                 ValidateLand(levels, arrival, walkingLevel);
-                var forested = source.Archetype == "base:forested_island";
-                if (forested != (source.Trees != null))
-                    throw new InvalidDataException("A tree layer is required for forested islands and only supported on that archetype.");
-                var trees = forested ? ValidateTrees(levels, arrival, source.Trees) : Array.Empty<Vector2Int>();
 
                 var island = ScriptableObject.CreateInstance<PixelIsland>();
                 island.name = Path.GetFileNameWithoutExtension(ctx.assetPath);
-                island.Initialize(Width, Height, levels, arrival, forested, trees);
+                island.Initialize(Width, Height, levels, arrival);
                 ctx.AddObjectToAsset("island", island);
                 ctx.SetMainObject(island);
             }
@@ -148,43 +142,6 @@ namespace Core.PixelWorld.Editor
                 levels[arrival.y * Width + arrival.x] != walkingLevel)
                 throw new InvalidDataException("The island arrival must be on walkable terrain.");
 
-            if (CountConnected(levels, arrival, walkingLevel) != landCount)
-                throw new InvalidDataException("All walkable terrain must connect to the arrival by shared edges.");
-        }
-
-        private static Vector2Int[] ValidateTrees(byte[] levels, Vector2Int arrival, Position[] positions)
-        {
-            var open = (byte[])levels.Clone();
-            var trees = new Vector2Int[positions.Length];
-            for (var i = 0; i < positions.Length; i++)
-            {
-                var tree = positions[i];
-                if (tree == null || tree.X < 1 || tree.X >= Width - 1 || tree.Y < 1 || tree.Y >= Height - 1 ||
-                    open[tree.Y * Width + tree.X] != 1)
-                    throw new InvalidDataException("Each tree needs its own land cell.");
-                trees[i] = new Vector2Int(tree.X, tree.Y);
-                open[tree.Y * Width + tree.X] = 0;
-            }
-
-            if (open[arrival.y * Width + arrival.x] != 1)
-                throw new InvalidDataException("Keep the arrival cell clear of trees.");
-            foreach (var tree in trees)
-            {
-                // The preview pine is two tiles wide and rises five tiles above its pivot.
-                for (var north = tree.y + 1; north <= Math.Min(tree.y + 5, Height - 1); north++)
-                for (var column = tree.x - 1; column <= tree.x + 1; column++)
-                    if (open[north * Width + column] != 0)
-                        throw new InvalidDataException("A tree hides open ground from the PixelWorld camera.");
-            }
-            var openCount = 0;
-            foreach (var level in open) openCount += level;
-            if (CountConnected(open, arrival, 1) != openCount)
-                throw new InvalidDataException("Keep the open ground connected to the arrival by shared edges.");
-            return trees;
-        }
-
-        private static int CountConnected(byte[] levels, Vector2Int arrival, int walkingLevel)
-        {
             var seen = new HashSet<Vector2Int> { arrival };
             var pending = new Queue<Vector2Int>();
             pending.Enqueue(arrival);
@@ -198,7 +155,8 @@ namespace Core.PixelWorld.Editor
                 }
             }
 
-            return seen.Count;
+            if (seen.Count != landCount)
+                throw new InvalidDataException("All walkable terrain must connect to the arrival by shared edges.");
         }
     }
 }

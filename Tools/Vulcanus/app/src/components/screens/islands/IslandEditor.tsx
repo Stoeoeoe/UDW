@@ -41,9 +41,8 @@ import {
   type IslandArchetype,
 } from '../../../lib/islandTerrain';
 import { useEditorStore } from '../../../store/useEditorStore';
-import { islandTreeHeight } from '../../../lib/islandForest';
 
-type TerrainTool = 'land' | 'water' | 'ridge' | 'arrival' | 'tree' | 'clear_tree';
+type TerrainTool = 'land' | 'water' | 'ridge' | 'arrival';
 
 export function IslandEditor({ islandId }: { islandId: string }) {
   const island = useEditorStore((state) => state.islands.find((entry) => entry.id === islandId));
@@ -78,15 +77,11 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
     'gray.700',
   ]);
   const isFlyIn = terrain.archetype === 'base:fly_in';
-  const isForested = terrain.archetype === 'base:forested_island';
-  const [grass, canopy] = useToken('colors', ['green.300', 'green.800']);
   const walkingLevel = islandArchetypes[terrain.archetype].walkingLevel;
   const tools = [
-    ['land', isFlyIn ? 'Paint shelf' : isForested ? 'Paint grass' : 'Paint sand'],
+    ['land', isFlyIn ? 'Paint shelf' : 'Paint sand'],
     ['water', 'Paint water'],
     ['ridge', 'Paint ridge'],
-    ['tree', 'Plant tree'],
-    ['clear_tree', 'Remove tree'],
     ['arrival', 'Move arrival'],
   ] as const;
   const validityError = islandValidationError(terrain);
@@ -101,11 +96,9 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
     if (view === 'height' || !target) return;
     const projected = view === 'camera';
     target.width = sandbankWidth;
-    target.height =
-      sandbankHeight + (projected ? walkingLevel + (isForested ? islandTreeHeight : 1) : 0);
+    target.height = sandbankHeight + (projected ? walkingLevel + 1 : 0);
     const context = target.getContext('2d')!;
-    const colors = [water, isForested ? grass : sand, shelf, ridge];
-    const trees = new Set(terrain.trees.map(({ x, y }) => sandbankIndex(x, y)));
+    const colors = [water, sand, shelf, ridge];
     context.fillStyle = water;
     context.fillRect(0, 0, target.width, target.height);
     for (let y = sandbankHeight - 1; y >= 0; y--) {
@@ -121,15 +114,6 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
         }
         context.fillStyle = colors[level];
         context.fillRect(x, row, 1, 1);
-        if (trees.has(sandbankIndex(x, y))) {
-          context.fillStyle = canopy;
-          if (projected) {
-            context.fillRect(x, row - islandTreeHeight, 1, islandTreeHeight + 1);
-            context.fillRect(x - 1, row - islandTreeHeight + 2, 3, 2);
-          } else {
-            context.fillRect(x, row, 1, 1);
-          }
-        }
       }
     }
     context.fillStyle = marker;
@@ -140,20 +124,7 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
       1,
       1,
     );
-  }, [
-    view,
-    terrain,
-    walkingLevel,
-    water,
-    sand,
-    marker,
-    shelf,
-    ridge,
-    cliff,
-    isForested,
-    grass,
-    canopy,
-  ]);
+  }, [view, terrain, walkingLevel, water, sand, marker, shelf, ridge, cliff]);
 
   const edit = (event: PointerEvent<HTMLCanvasElement>) => {
     if (busy || view !== 'terrain') return;
@@ -171,20 +142,11 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
       return;
     }
     const index = sandbankIndex(x, y);
-    if (tool === 'tree' || tool === 'clear_tree') {
-      const trees = current.trees.filter((cell) => cell.x !== x || cell.y !== y);
-      if (tool === 'tree') trees.push({ x, y });
-      if (trees.length !== current.trees.length)
-        updateIsland(id, { terrain: { ...current, trees } });
-      return;
-    }
     const value = tool === 'water' ? 0 : walkingLevel + Number(tool === 'ridge');
     if (current.levels[index] === value) return;
     const levels = current.levels.slice();
     levels[index] = value;
-    const trees =
-      value === 0 ? current.trees.filter((cell) => cell.x !== x || cell.y !== y) : current.trees;
-    updateIsland(id, { terrain: { ...current, levels, trees } });
+    updateIsland(id, { terrain: { ...current, levels } });
   };
 
   const runFileAction = async (action: () => Promise<void>) => {
@@ -343,7 +305,7 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
                 aria-label={
                   view === 'camera'
                     ? 'Fixed-camera island preview'
-                    : `${isFlyIn || isForested ? 'Island' : 'Sandbank'} map. Pink marks the arrival point.`
+                    : `${isFlyIn ? 'Island' : 'Sandbank'} map. Pink marks the arrival point.`
                 }
                 onPointerDown={(event) => {
                   if (event.button === 0) edit(event);
@@ -366,11 +328,7 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
             {view === 'terrain' ? (
               <ButtonGroup size="sm" isAttached>
                 {tools
-                  .filter(([value]) => {
-                    if (value === 'ridge') return isFlyIn;
-                    if (value === 'tree' || value === 'clear_tree') return isForested;
-                    return true;
-                  })
+                  .filter(([value]) => value !== 'ridge' || isFlyIn)
                   .map(([value, label]) => (
                     <Button
                       key={value}
@@ -384,12 +342,8 @@ function IslandWorkspace({ island }: { island: IslandResource }) {
               </ButtonGroup>
             ) : view === 'height' ? (
               <Text fontSize="xs" color="editorMutedText">
-                {isFlyIn
-                  ? 'Black water · Gray shelf · White ridge'
-                  : isForested
-                    ? 'Black water · White grass'
-                    : 'Black water · White sand'}{' '}
-                · {sandbankWidth} × {sandbankHeight}
+                {isFlyIn ? 'Black water · Gray shelf · White ridge' : 'Black water · White sand'} ·{' '}
+                {sandbankWidth} × {sandbankHeight}
               </Text>
             ) : null}
           </VStack>
