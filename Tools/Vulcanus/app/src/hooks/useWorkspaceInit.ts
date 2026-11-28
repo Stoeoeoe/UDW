@@ -41,7 +41,6 @@ export function useWorkspaceInit() {
   const characters = useEditorStore((state) => state.characters);
   const items = useEditorStore((state) => state.items);
   const shops = useEditorStore((state) => state.shops);
-  const islands = useEditorStore((state) => state.islands);
   const quests = useEditorStore((state) => state.quests);
   const objects = useEditorStore((state) => state.objects);
   const routines = useEditorStore((state) => state.routines);
@@ -72,7 +71,6 @@ export function useWorkspaceInit() {
         entityTypes,
         items,
         shops,
-        islands,
         quests,
         objects,
         routines,
@@ -89,7 +87,6 @@ export function useWorkspaceInit() {
       entityTypes,
       items,
       shops,
-      islands,
       quests,
       objects,
       routines,
@@ -144,7 +141,6 @@ export function useWorkspaceInit() {
     if (initializedProjectPathRef.current === projectPath) return;
 
     const snapshot = {
-      islands,
       maps,
       tilesets,
       characters,
@@ -193,7 +189,6 @@ export function useWorkspaceInit() {
     entityTypes,
     items,
     shops,
-    islands,
     quests,
     objects,
     routines,
@@ -214,7 +209,6 @@ export function useWorkspaceInit() {
 
     const syncFromHash = () => {
       const document = documentFromHash(window.location.hash, {
-        islands,
         maps,
         tilesets,
         characters,
@@ -248,7 +242,6 @@ export function useWorkspaceInit() {
     entityTypes,
     items,
     shops,
-    islands,
     quests,
     objects,
     routines,

@@ -100,7 +100,6 @@ function normalizeDocument(document: WorkspaceDocument): WorkspaceDocument {
 function defaultExpandedNodeIds(): string[] {
   return [
     'group:locations',
-    'group:islands',
     'group:tilesets',
     'group:characters',
     'group:entities',

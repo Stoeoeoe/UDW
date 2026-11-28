@@ -7,7 +7,8 @@ using UnityEngine.InputSystem;
 namespace Core.PixelWorld
 {
     /// <summary>
-    /// WASD preview walker. Island movement stays on the elevation of the arrival shelf.
+    /// Proof-of-concept walker: WASD moves its XY ground point freely and it plays the Memao walk and idle clips.
+    /// It steps onto whatever level the terrain has under its feet.
     /// </summary>
     public sealed class PocWalker : MonoBehaviour
     {
@@ -16,10 +17,8 @@ namespace Core.PixelWorld
         private float _speed;
         private Vector2 _facing = Vector2.down;
         private AnimationClip _playing;
-        private WorldMaps _island;
-        private int _walkingLevel;
 
-        public void Bind(AnimancerComponent animancer, MemaoAnimationLibrary animations, float speed, WorldMaps island)
+        public void Bind(AnimancerComponent animancer, MemaoAnimationLibrary animations, float speed)
         {
             if (!animancer || !animations || speed <= 0)
                 throw new InvalidOperationException("The walker needs its Animancer component, animations and a positive speed.");
@@ -28,12 +27,6 @@ namespace Core.PixelWorld
             _animancer = animancer;
             _animations = animations;
             _speed = speed;
-            _island = island;
-            if (island != null)
-            {
-                var arrival = Vector2Int.FloorToInt(transform.position);
-                _walkingLevel = island.LevelAt(arrival.x, arrival.y);
-            }
             Play("Idle");
         }
 
@@ -52,34 +45,8 @@ namespace Core.PixelWorld
             }
 
             _facing = direction;
-            var start = (Vector2)transform.position;
-            var delta = direction.normalized * (_speed * Time.deltaTime);
-            var end = _island == null ? start + delta : MoveOnLand(start, delta);
-            transform.position = end;
-            Play(start != end ? "Walk" : "Idle");
-        }
-
-        private Vector2 MoveOnLand(Vector2 position, Vector2 delta)
-        {
-            // Resolve each axis separately so a diagonal step still needs an edge-connected route.
-            var steps = Mathf.Max(1, Mathf.CeilToInt(delta.magnitude * 4));
-            var step = delta / steps;
-            for (var i = 0; i < steps; i++)
-            {
-                var horizontal = position + new Vector2(step.x, 0);
-                if (IsWalkable(horizontal)) position = horizontal;
-                var vertical = position + new Vector2(0, step.y);
-                if (IsWalkable(vertical)) position = vertical;
-            }
-
-            return position;
-        }
-
-        private bool IsWalkable(Vector2 position)
-        {
-            var cell = Vector2Int.FloorToInt(position);
-            // Imported islands have a water border and movement cannot advance more than one cell per step.
-            return _island.LevelAt(cell.x, cell.y) == _walkingLevel;
+            transform.position += (Vector3)(direction.normalized * (_speed * Time.deltaTime));
+            Play("Walk");
         }
 
         private void Play(string action)

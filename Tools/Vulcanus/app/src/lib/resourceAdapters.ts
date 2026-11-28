@@ -16,7 +16,6 @@ import {
 } from '../types/schema';
 import type { Routine } from '../types/routine';
 import { routineLabel } from './routines';
-import type { IslandResource } from './sandbankFile';
 
 export interface ResourceDescriptor extends EditorResourceDescriptor {
   kind: ResourceKind;
@@ -53,18 +52,6 @@ export function shopDocument(shop: Shop): WorkspaceDocument {
     id: getSchemaResourceId(shop),
     name: getSchemaResourceName(shop),
   });
-}
-
-export function listIslandDescriptors(islands: IslandResource[]): ResourceDescriptor[] {
-  return islands.map(({ id, name, folderPath }) => ({
-    type: 'island',
-    kind: 'island',
-    id,
-    name,
-    folderPath: normalizeFolderPath(folderPath),
-    document: createEditorResourceDocument({ type: 'island', id, name }),
-    saveUnitId: getEditorResourceSaveUnitId('island', id),
-  }));
 }
 
 export function listRoutineDescriptors(
@@ -323,7 +310,6 @@ export function canCreateResourceKind(
   kind: ResourceKind,
 ): kind is
   | 'location'
-  | 'island'
   | 'tileset'
   | 'character'
   | 'entity'
@@ -337,7 +323,6 @@ export function canCreateResourceKind(
   | 'music' {
   return (
     kind === 'location' ||
-    kind === 'island' ||
     kind === 'tileset' ||
     kind === 'character' ||
     kind === 'entity' ||
@@ -374,9 +359,6 @@ export async function setResourceFolderPath(
       break;
     case 'shop':
       await store.updateShop(id, { folderPath: normalizedFolderPath });
-      break;
-    case 'island':
-      store.updateIsland(id, { folderPath: normalizedFolderPath });
       break;
     case 'quest':
       store.updateQuest(id, { folderPath: normalizedFolderPath });
@@ -445,8 +427,6 @@ function listDescriptorsForKind(
       return listItemDescriptors(state.items);
     case 'shop':
       return listShopDescriptors(state.shops);
-    case 'island':
-      return listIslandDescriptors(state.islands);
     case 'quest':
       return listQuestDescriptors(state.quests);
     case 'object':

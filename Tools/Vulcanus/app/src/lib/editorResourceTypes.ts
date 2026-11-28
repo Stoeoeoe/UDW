@@ -13,31 +13,6 @@ import {
 } from '../types/editorResource';
 
 export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTypeDefinition> = {
-  island: {
-    id: 'island',
-    documentDefinition: resourceRegistry.island,
-    label: 'Island',
-    collectionLabel: 'Islands',
-    editorIcon: 'islands',
-    createFlow: 'simple',
-    metadataFlow: 'none',
-    saveUnitPrefix: 'island:',
-    accentColor: 'teal.300',
-    tint: 'rgba(45,212,191,0.12)',
-    hoverTint: 'rgba(45,212,191,0.18)',
-    rowGradient: 'linear(to-r, rgba(45,212,191,0.16), rgba(45,212,191,0.03) 72%, transparent)',
-    headerGradient: 'linear(to-r, rgba(45,212,191,0.12), rgba(45,212,191,0.035) 68%, transparent)',
-    canCreate: true,
-    canRename: true,
-    canEditMetadata: false,
-    canDelete: true,
-    canRevealInFileExplorer: true,
-    fileExplorerPath: (id) =>
-      `${resourceRegistry.island.folder}/${fileSystem.resolveFilename(resourceRegistry.island.folder, resourceFileKey('island', id))}`,
-    renameResource: async (id, name) => useEditorStore.getState().updateIsland(id, { name }),
-    deleteResource: (id) => useEditorStore.getState().deleteIsland(id),
-    getFolderPath: (id) => useEditorStore.getState().islands.find((entry) => entry.id === id)?.folderPath ?? '',
-  },
   location: {
     id: 'location',
     documentDefinition: resourceRegistry.location,
@@ -636,8 +611,6 @@ export function getEditorResourceDocumentId(
       return document.itemId;
     case 'shop':
       return document.shopId;
-    case 'island':
-      return document.islandId;
     case 'music':
       return document.cueId;
     case 'quest':
@@ -736,8 +709,6 @@ export function createEditorResourceDocument(
 ): WorkspaceDocument {
   const saveUnitId = getEditorResourceSaveUnitId(resource.type, resource.id);
   switch (resource.type) {
-    case 'island':
-      return { kind: 'island', islandId: resource.id, label: resource.name, saveUnitId };
     case 'location':
       return {
         kind: 'location',
@@ -812,7 +783,6 @@ export function getEditorResourceTypeFromDocument(
     case 'item':
     case 'shop':
     case 'routine':
-    case 'island':
     case 'quest':
     case 'object':
     case 'dialogue':

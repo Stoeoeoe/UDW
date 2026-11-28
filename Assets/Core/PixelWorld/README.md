@@ -47,27 +47,6 @@ steps that do not follow the cell grid. Texels that border a material stacked lo
 row. Every world tile picks one of the four by hash. Borders and rims stay procedural, so a sample tile only needs to
 repeat with itself. The current tiles are generated placeholders.
 
-### Sandbank preview
-
-1. Open a project in Vulcanus. Use **Choose editor** in the left explorer to select **Islands**, then click **+** to create a named island or select an existing island to open it.
-2. Set the seed and shape controls on the left, then choose **Generate Terrain**. Use `-1` to roll a fresh seed each time. The editor shows and saves the actual seed. Paint sand or water and move the pink arrival marker in the **Terrain** preview. Every piece of sand needs an edge-connected route to the arrival, and the outer row and column must stay water. Switch to **Height Map** to inspect the grayscale image.
-3. Use the workspace **Save** action to write the `.visland` resource inside the project's `islands` folder. **Import Island** brings a previous `.visland` export into the open resource. **Export Island** writes a copy for Unity when the project lives outside `Assets`.
-4. In `Assets/Scenes/PixelWorldPoc.unity`, select the object with the `PixelWorldPoc` component and assign the imported asset to **Island**. Enter Play Mode and use WASD to walk from the arrival. Water blocks walking.
-
-The `.visland` file is [JSON](../../../Schemas/island.schema.json) with an embedded lossless PNG. Its recipe records the seed and original generation parameters. The baked image and arrival contain the current edits. **Export Height PNG** saves the height map separately. The sandbank uses elevation 0 for water and 1 for sand. Clearing **Island** in the scene selects the noise and tree demo.
-
-**Generated Elevation** shows the continuous surface from the applied recipe before it is converted to playable height levels. Zero is sea level. The surface feeds the starting coastline for each archetype. Use **Height Map** to inspect the baked terrain after archetype rules and brush edits.
-
-**Drainage** shows where runoff gathers on the generated surface. Brighter cells collect runoff from more land and amber marks inland sinks. Click a land cell to trace its route to a sink or the sea.
-
-**Erosion Preview** shows the cuts and newly submerged coastline for the applied seed and shape. To bake it in, check **Erode terrain** and choose **Generate Terrain** before making brush edits. Drainage then follows the eroded surface. The `.visland` recipe records the erosion setting alongside the seed.
-
-[Sandbank.visland](Examples/Sandbank.visland) is a ready-to-preview example from seed 42 with a hand-widened shore and a moved arrival point.
-
-Choose **Fly-in Island** as the archetype and generate again to make a cliff coast. It has water at elevation 0, a walkable landing shelf at elevation 2, and a ridge at elevation 3. The authoring tools let you paint the shelf or ridge and move the flight arrival. **Camera Preview** shows the same terrain projection as PixelWorld. The editor and Unity importer require the shelf to stay visible from the fixed camera and connected to the arrival. The preview walker stays on the shelf. The export provides a flight arrival point for the preview.
-
-[FlyIn.visland](Examples/FlyIn.visland) is the seed 42 fly-in preview.
-
 ## Lighting
 
 Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of
@@ -148,7 +127,7 @@ are no ramps yet, so a character stays on the level it starts on.
 
 ## Known limits
 
-- The preview scene has no production location spawn target, so `LevelManager` logs an error. The island preview starts its walker at the exported arrival point.
+- The preview scene has no production location spawn target, so `LevelManager` logs an error.
 - The noise demo's ground has no grass/dirt transition tiles. Plateau edges are shader marks, not edge art.
 - The ground tiles are placeholders. The grass overhang of the cliff top face ignores the material above it. Stone,
   gravel and cobblestone use the dirt footstep sound.

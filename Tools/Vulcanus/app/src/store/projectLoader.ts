@@ -8,7 +8,6 @@ import { castDraft } from 'immer';
 import type { EditorStore } from './useEditorStore';
 import type { StateCreator } from 'zustand';
 import { fileSystem } from '../lib/fileSystem';
-import { decodeIsland } from '../lib/sandbankFile';
 import { resolveSpriteAsset } from '../lib/asepriteUtils';
 import { migrateTilesetOnLoad } from '../lib/tilesetMigration';
 import {
@@ -142,15 +141,6 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.shopPast = {};
       state.shopFuture = {};
     });
-
-    const islands = await Promise.all((await fileSystem.loadAllIslands()).map(async (source) => {
-      const { id, name, folderPath } = source;
-      if (typeof name !== 'string' || !name.trim() || (folderPath !== undefined && typeof folderPath !== 'string')) {
-        throw new Error(`Island ${id} needs a name and a valid folder path.`);
-      }
-      return { id, name, folderPath, terrain: await decodeIsland(source) };
-    }));
-    set({ islands, savedIslands: Object.fromEntries(islands.map((island) => [island.id, island])) });
 
     const quests = await fileSystem.loadAllQuests();
     set((state) => {

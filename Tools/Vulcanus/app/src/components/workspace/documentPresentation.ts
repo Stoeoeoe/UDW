@@ -8,7 +8,6 @@ import {
   FiGrid,
   FiHexagon,
   FiMap,
-  FiSun,
   FiMessageSquare,
   FiPackage,
   FiSettings,
@@ -28,7 +27,6 @@ export const documentPresentation: Record<
   { layout: EditorLayout; icon: IconType }
 > = {
   location: { layout: 'canvas', icon: FiMap },
-  island: { layout: 'canvas', icon: FiSun },
   tileset: { layout: 'canvas', icon: FiGrid },
   character: { layout: 'sequence', icon: FiUsers },
   characters: { layout: 'sequence', icon: FiUsers },
@@ -56,8 +54,6 @@ export function documentTitle(document: WorkspaceDocument, state: EditorStore): 
   switch (document.kind) {
     case 'location':
       return state.maps.find((m) => m.id === document.mapId)?.name ?? document.label;
-    case 'island':
-      return state.islands.find((island) => island.id === document.islandId)?.name ?? document.label;
     case 'tileset':
       return state.tilesets.get(document.tilesetId)?.name ?? document.label;
     case 'character':

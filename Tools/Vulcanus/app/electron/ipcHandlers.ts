@@ -116,19 +116,6 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     if (watchers.length > 0) activeWatchers.set(projectPath, watchers);
   }
   // IPC Handlers for Native File System
-  ipcMain.handle(
-    'app:export-file',
-    async (_event, { filename, bytes }: { filename: string; bytes: Uint8Array }) => {
-      if (!win) return;
-      const extension = path.extname(filename).slice(1);
-      const { canceled, filePath } = await dialog.showSaveDialog(win, {
-        defaultPath: path.basename(filename),
-        filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
-      });
-      if (!canceled && filePath) await fs.writeFile(filePath, bytes);
-    },
-  );
-
   ipcMain.handle('app:reveal-in-explorer', async (_event, { projectPath, relativePath }) => {
     const projectRoot = path.resolve(projectPath);
     const filePath = path.resolve(projectRoot, relativePath);

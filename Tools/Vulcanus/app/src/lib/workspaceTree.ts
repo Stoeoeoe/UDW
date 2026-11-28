@@ -11,7 +11,6 @@ import { ResourceKind, WorkspaceTreeNode } from '../types/workspace';
 import type { MusicCueSummary } from './musicApi';
 import {
   listLocationDescriptors,
-  listIslandDescriptors,
   listTilesetDescriptors,
   listCharacterDescriptors,
   listEntityDescriptors,
@@ -36,7 +35,6 @@ export interface WorkspaceTreeInput {
   entityTypes: EntityType[];
   items: Item[];
   shops: Shop[];
-  islands?: import('./sandbankFile').IslandResource[];
   quests?: import('../types/quest').Quest[];
   objects?: import('../types/object').ObjectDefinition[];
   routines: import('../types/routine').Routine[];
@@ -116,7 +114,6 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
 
   return [
     locationNodes,
-    buildResourceSection('island', 'Islands', 'islands', listIslandDescriptors(input.islands ?? []), 'islands'),
     tilesetNodes,
     buildResourceSection(
       'object',
@@ -289,8 +286,6 @@ export function getLeafNodeId(descriptor: ResourceDescriptor): string {
 
 function getResourceGroupIdSuffix(resourceKind: ResourceKind): string {
   switch (resourceKind) {
-    case 'island':
-      return 'islands';
     case 'location':
       return 'locations';
     case 'tileset':

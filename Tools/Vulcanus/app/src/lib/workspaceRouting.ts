@@ -76,10 +76,6 @@ export function documentToHash(document: WorkspaceDocument): string {
   const params = new URLSearchParams();
 
   switch (document.kind) {
-    case 'island':
-      params.set('doc', 'island');
-      params.set('id', document.islandId);
-      break;
     case 'location':
       params.set('doc', 'location');
       params.set('id', document.mapId);
@@ -240,11 +236,6 @@ export function documentFromHash(
       id: item.id,
       name: item.name,
     });
-  }
-
-  if (doc === 'island') {
-    const island = snapshot.islands?.find((entry) => entry.id === params.get('id'));
-    return island ? createEditorResourceDocument({ type: 'island', id: island.id, name: island.name }) : null;
   }
 
   if (doc === 'shop') {

@@ -58,7 +58,6 @@ export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
     tab.document.kind === 'item' ||
     tab.document.kind === 'dialogue' ||
     tab.document.kind === 'shop' ||
-    tab.document.kind === 'island' ||
     tab.document.kind === 'routine' ||
     tab.document.kind === 'quest' ||
     tab.document.kind === 'object' ||
@@ -77,10 +76,6 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
 
   const editor = useEditorStore.getState();
   const document = tab.document;
-  if (document.kind === 'island') {
-    await editor.saveIsland(document.islandId);
-    return;
-  }
   if (document.kind === 'cutscene') {
     await editor.saveCutscene(document.cutsceneId);
     return;
@@ -159,10 +154,6 @@ export async function saveAllDirtyWorkspaceUnits(): Promise<void> {
   const dirtySaveUnits = getDirtySaveUnitIds();
 
   for (const saveUnitId of dirtySaveUnits) {
-    if (saveUnitId.startsWith('island:')) {
-      await editor.saveIsland(saveUnitId.slice('island:'.length));
-      continue;
-    }
     if (saveUnitId.startsWith('cutscene:')) {
       await editor.saveCutscene(saveUnitId.slice('cutscene:'.length));
       continue;
@@ -267,10 +258,6 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
   }
 
   const { document } = tab;
-  if (document.kind === 'island') {
-    await useEditorStore.getState().discardIsland(document.islandId);
-    return;
-  }
   if (document.kind === 'cutscene') {
     useEditorStore.getState().discardCutscene(document.cutsceneId);
     return;

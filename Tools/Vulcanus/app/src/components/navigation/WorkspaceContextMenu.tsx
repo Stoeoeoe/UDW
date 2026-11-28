@@ -44,7 +44,6 @@ interface WorkspaceContextMenuProps {
       | 'routine'
       | 'quest'
       | 'object'
-      | 'island'
       | 'dialogue'
       | 'cutscene',
     folderPath: string,
@@ -136,7 +135,7 @@ export const WorkspaceContextMenu: React.FC<WorkspaceContextMenuProps> = ({
 };
 
 export const CreateNewResourceDialog: React.FC<{
-  kind: 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object' | 'island';
+  kind: 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object';
   folderPath: string;
   onClose: () => void;
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
@@ -155,8 +154,6 @@ export const CreateNewResourceDialog: React.FC<{
         return useEditorStore.getState().items.map((item) => item.id);
       case 'shop':
         return useEditorStore.getState().shops.map((shop) => shop.id);
-      case 'island':
-        return useEditorStore.getState().islands.map((island) => island.id);
       case 'object':
         return useEditorStore.getState().objects.map((object) => object.id);
     }
@@ -209,10 +206,6 @@ export const CreateNewResourceDialog: React.FC<{
           onOpenDocument(createEditorResourceDocument({ type: 'shop', id, name }), {
             pin: true,
           });
-          break;
-        case 'island':
-          await store.addIsland({ id, name, folderPath });
-          onOpenDocument(createEditorResourceDocument({ type: 'island', id, name }), { pin: true });
           break;
         case 'object': {
           // The tiles are picked in the object editor.
@@ -279,7 +272,6 @@ function buildMenuItems(
       | 'routine'
       | 'quest'
       | 'object'
-      | 'island'
       | 'dialogue'
       | 'cutscene',
     folderPath: string,
@@ -312,7 +304,6 @@ function buildMenuItems(
             | 'routine'
             | 'quest'
             | 'object'
-            | 'island'
             | 'dialogue'
             | 'cutscene',
           folderPathForNode,
