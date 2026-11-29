@@ -33,13 +33,16 @@ namespace Core.PixelWorld
             LateUpdate();
         }
 
+        /// <summary>The point on the ground the sprite stands on, in world space.</summary>
+        public Vector2 GroundPoint => (Vector2)transform.parent.position + _offset;
+
         private void LateUpdate()
         {
             if (_ground == null) return;
             var sprite = _renderer.sprite;
             if (!sprite) return;
 
-            var ground = (Vector2)transform.parent.position + _offset;
+            var ground = GroundPoint;
             var level = _ground.GroundHeight(ground - _origin);
 
             // Snap the sprite's lower-left corner to world texels, then offset back to the pivot.

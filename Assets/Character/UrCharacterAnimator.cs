@@ -37,6 +37,7 @@ namespace Character
         private bool _interactionAnimationActive;
         private CharacterAnimationSet _interactionSet;
         private AnimancerState _interactionState;
+        private AnimancerState _locomotionState;
         private bool _playingVariation;
         private float _variationDelay;
         private Vector2 _interactionFacing;
@@ -78,6 +79,8 @@ namespace Character
         }
         private void Update()
         {
+            // The walk and run cycles keep pace with the controller's speed factor, e.g. slowed strides on a ramp.
+            if (_locomotionState != null && _locomotionState.IsPlaying) _locomotionState.Speed = character.Controller.SpeedFactor;
             if (_namedAnimationActive && _namedState.NormalizedTime >= 1f)
             {
                 _namedAnimationActive = false;
@@ -154,10 +157,13 @@ namespace Character
             }
             switch (character.MovementState)
             {
-                case MovementState.Walking: PlayNamedClip(walkPrefix, facing); break;
-                case MovementState.Running: PlayNamedClip(runPrefix, facing); break;
+                case MovementState.Walking: _locomotionState = PlayNamedClip(walkPrefix, facing); break;
+                case MovementState.Running: _locomotionState = PlayNamedClip(runPrefix, facing); break;
                 case MovementState.Invalid: // Entry binds presentation before publishing the initial idle state.
-                case MovementState.Idle: PlayIdleAnimation(facing); break;
+                case MovementState.Idle:
+                    _locomotionState = null;
+                    PlayIdleAnimation(facing);
+                    break;
                 default: throw new ArgumentOutOfRangeException();
             }
         }
@@ -427,10 +433,8 @@ namespace Character
             _namedState = null;
             if (isActiveAndEnabled && _isBound) RefreshAnimation();
         }
-        private void PlayNamedClip(string prefix, Vector2 facing)
-        {
+        private AnimancerState PlayNamedClip(string prefix, Vector2 facing) =>
             PlayClip(animationLibrary.GetDirectional(prefix, facing));
-        }
 
         // NamedAnimancerComponent normally keys states by clip.name. Imported libraries and fixed
         // overrides can share names, so every playback path uses the actual clip reference as its key.

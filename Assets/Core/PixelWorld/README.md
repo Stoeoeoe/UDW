@@ -55,7 +55,12 @@ Collision comes from the height field too (`CreateCliffCollision`): an edge wher
 four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Ramps
 climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
 steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
-characters and trees rise along ramps texel by texel; in the noise demo the tile levels.
+characters and trees rise along ramps texel by texel; in the noise demo the tile levels. The location also gives the bound character's
+`Controller2D` a `SpeedScale` that keeps its on-screen speed constant on ramps: climbing m levels per tile along a
+direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided by that length (two thirds up or down a
+north ramp, about 0.71 along an east or west ramp). The character animator plays the walk and run cycles at the controller's
+`SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on, so the
+character stays still on screen on ramps as on flat ground.
 
 ### Ramps
 
@@ -80,8 +85,8 @@ channel.
 
 The generated location draws its ground from a `GroundMaterialMap`: one `GroundMaterial` per cell at 4×4 cells per
 tile, filled by `WorldMapGenerator.GenerateMaterials` (dirt, mud and gravel paths, stone on rocky high ground, sand on
-dry low ground, forest floor in woods, grass elsewhere). The location adds forest floor under its trees and a cobbled yard
-in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
+dry low ground, forest floor in woods, grass elsewhere). Grass dominates; the other materials only show where their
+noise peaks. The location adds a cobbled yard in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
 gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
 
 The land shader decides per top texel which material covers it, then takes that texel from the material's sample

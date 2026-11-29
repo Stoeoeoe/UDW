@@ -27,6 +27,15 @@ namespace Character
 
         public bool IsMovementOwned => _movementOwner != null;
 
+        /// <summary>
+        /// Optional factor on the speed for a direction of travel at the current position, set by the world the actor
+        /// walks in (the pixel world keeps on-screen speed constant on ramps). Null leaves the speed as it is.
+        /// </summary>
+        public Func<Vector2, float> SpeedScale { get; set; }
+
+        /// <summary>The factor <see cref="SpeedScale"/> last applied (1 without one), so the walk cycle can keep pace.</summary>
+        public float SpeedFactor { get; private set; } = 1;
+
         void Awake() => _rb = GetComponent<Rigidbody2D>();
 
         /// <summary>Called by the MovementAbility each Update to set desired direction and speed.</summary>
@@ -73,7 +82,9 @@ namespace Character
 
         void FixedUpdate()
         {
-            Vector2 target = _movementInput.normalized * _maxSpeed;
+            Vector2 direction = _movementInput.normalized;
+            SpeedFactor = SpeedScale != null && direction != Vector2.zero ? SpeedScale(direction) : 1;
+            Vector2 target = direction * (_maxSpeed * SpeedFactor);
             float rate = _movementInput.sqrMagnitude > 0.01f ? _acceleration : _deceleration;
             _rb.linearVelocity = _immediateAcceleration
                 ? target : Vector2.MoveTowards(_rb.linearVelocity, target, rate * Time.fixedDeltaTime);

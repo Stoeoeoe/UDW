@@ -32,7 +32,7 @@ namespace Core.PixelWorld
         [SerializeField] private WorldGenerationSettings generation = new()
         {
             seed = 1, width = 96, height = 96, levels = 4, hillSize = 28,
-            pathCellSize = 14, pathWidth = 0.08f, patchSize = 6, patchAmount = 0.15f, minimumPlateau = 40, rampSpacing = 10, rampWidth = 3, northRise = 1.5f,
+            pathCellSize = 14, pathWidth = 0.08f, patchSize = 6, patchAmount = 0.05f, minimumPlateau = 40, rampSpacing = 10, rampWidth = 3, northRise = 1.5f,
         };
 
         [Header("Terrain")]
@@ -75,6 +75,7 @@ namespace Core.PixelWorld
         private PixelWorldLook _look;
         private PixelWorldScenery _scenery;
         private GameCharacter _bound;
+        private UprightSprite _boundUpright;
 
         private void Awake()
         {
@@ -90,8 +91,7 @@ namespace Core.PixelWorld
                     new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, footprint.height + 2));
             var treeTiles = slopeShowcase ? new List<Vector2Int>() : PickTreeTiles();
             Materials = slopeShowcase ? SlopeShowcase.CreateMaterials(Maps) : _generator.GenerateMaterials(Maps, generation);
-            // Forest floor under the trees and a cobbled yard along the front of the house.
-            foreach (var tile in treeTiles) Materials.FillTiles(new RectInt(tile, Vector2Int.one), GroundMaterial.ForestFloor);
+            // A cobbled yard along the front of the house.
             Materials.FillTiles(new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, 1), GroundMaterial.Cobblestone);
 
             var origin = MapManager.TileVisualOffset;
@@ -141,8 +141,12 @@ namespace Core.PixelWorld
 
         private void LateUpdate()
         {
-            // Follow the character's snapped ground point so it stays still while the world moves in whole texels.
-            var focus = _bound ? (Vector2)_bound.transform.position : new Vector2(Maps.Width, Maps.Height) * 0.5f;
+            // Follow the character where it is drawn, raised by the height it stands on, so it stays still on screen
+            // on ramps too while the world moves in whole texels.
+            var focus = _bound
+                ? (Vector2)_bound.transform.position
+                  + Vector2.up * Heights.GroundHeight(_boundUpright.GroundPoint - MapManager.TileVisualOffset)
+                : new Vector2(Maps.Width, Maps.Height) * 0.5f;
             pixelCamera.Focus = (Vector2)Vector2Int.RoundToInt(focus * PixelWorldCamera.PixelsPerUnit) / PixelWorldCamera.PixelsPerUnit;
         }
 
@@ -157,7 +161,28 @@ namespace Core.PixelWorld
             var upright = graphics.GetComponent<UprightSprite>();
             if (!upright) upright = graphics.gameObject.AddComponent<UprightSprite>();
             upright.Bind(Heights, spriteMaterial, MapManager.TileVisualOffset);
+            character.Controller.SpeedScale = direction => SlopeSpeedScale(upright.GroundPoint, direction);
             _bound = character;
+            _boundUpright = upright;
+        }
+
+        /// <summary>How far ahead the ground is sampled to find the slope under a walking character, in tiles.</summary>
+        private const float SlopeProbe = 0.25f;
+
+        /// <summary>
+        /// Keeps a character's on-screen speed constant on ramps. Height h shows h higher on screen, so walking along a
+        /// direction that climbs or descends m levels per tile moves the sprite by (d.x, d.y + m) on screen per tile;
+        /// the speed is divided by that length. Height changes too steep for a ramp are cliffs the character cannot cross
+        /// and count as flat.
+        /// </summary>
+        private float SlopeSpeedScale(Vector2 ground, Vector2 direction)
+        {
+            var origin = MapManager.TileVisualOffset;
+            var here = Heights.GroundHeight(ground - origin);
+            var ahead = Heights.GroundHeight(ground + direction * SlopeProbe - origin);
+            var climb = (ahead - here) / SlopeProbe;
+            if (Mathf.Abs(climb) > 1.01f) return 1;
+            return 1 / new Vector2(direction.x, direction.y + climb).magnitude;
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>

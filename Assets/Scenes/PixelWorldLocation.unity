@@ -209,7 +209,7 @@ MonoBehaviour:
     pathCellSize: 14
     pathWidth: 0.08
     patchSize: 6
-    patchAmount: 0.15
+    patchAmount: 0.05
     minimumPlateau: 40
     rampSpacing: 10
     rampWidth: 3

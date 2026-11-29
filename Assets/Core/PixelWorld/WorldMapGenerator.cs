@@ -187,11 +187,12 @@ namespace Core.PixelWorld
                 var woods = noise.snoise(point / settings.hillSize * 1.5f + woodsOffset);
 
                 GroundMaterial material;
-                if (onPath) material = wet > 0.45f ? GroundMaterial.Mud : rock > 0.3f ? GroundMaterial.Gravel : GroundMaterial.Dirt;
-                else if (rock > 0.35f && (level == top || rock > 0.7f)) material = GroundMaterial.Stone;
-                else if (level == 0 && wet < -0.4f) material = GroundMaterial.Sand;
+                // Grass dominates; the other materials only show where their noise peaks, so the ground stays calm.
+                if (onPath) material = wet > 0.65f ? GroundMaterial.Mud : rock > 0.55f ? GroundMaterial.Gravel : GroundMaterial.Dirt;
+                else if (rock > 0.6f && (level == top || rock > 0.85f)) material = GroundMaterial.Stone;
+                else if (level == 0 && wet < -0.6f) material = GroundMaterial.Sand;
                 else if (inPatch) material = GroundMaterial.Dirt;
-                else if (woods > 0.3f) material = GroundMaterial.ForestFloor;
+                else if (woods > 0.55f) material = GroundMaterial.ForestFloor;
                 else material = GroundMaterial.Grass;
                 materials.Set(x, y, material);
             }
