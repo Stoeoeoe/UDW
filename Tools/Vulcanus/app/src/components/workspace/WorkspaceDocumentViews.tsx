@@ -1,5 +1,6 @@
 import { QuestEditor } from '../screens/quest/QuestEditor';
 import { ObjectEditor } from '../screens/object/ObjectEditor';
+import { IslandConceptEditor, IslandPlanningEditor } from '../screens/island-planning/IslandPlanningEditor';
 import React from 'react';
 import { EditorDocumentFrame } from '../common/EditorDocumentFrame';
 import { documentPresentation, documentTitle } from './documentPresentation';
@@ -120,6 +121,12 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <ItemResourceDocument itemId={tab.document.itemId} />;
     case 'shop':
       return <ShopResourceDocument shopId={tab.document.shopId} />;
+    case 'island-planning':
+      return <IslandPlanningEditor />;
+    case 'island-element':
+      return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.elementId} />;
+    case 'island-specification':
+      return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.specificationId} />;
     case 'quest':
       return <QuestEditor questId={tab.document.questId} />;
     case 'object':

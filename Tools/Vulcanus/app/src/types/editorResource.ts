@@ -11,6 +11,8 @@ export const editorResourceTypeIds = [
   'routine',
   'quest',
   'object',
+  'island-element',
+  'island-specification',
   'dialogue',
   'cutscene',
   'music',

@@ -1,0 +1,11 @@
+{
+  "id": "base:wilderness-beach",
+  "name": "Beach landing",
+  "tags": [
+    "landing"
+  ],
+  "placement": {
+    "kind": "beach"
+  },
+  "$schema": "../../../../Schemas/island-element.schema.json"
+}

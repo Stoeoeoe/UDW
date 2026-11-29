@@ -19,6 +19,8 @@ import {
   listRoutineDescriptors,
   listQuestDescriptors,
   listObjectDescriptors,
+  listIslandElementDescriptors,
+  listIslandArchetypeDescriptors,
   listDialogueDescriptors,
   listMusicDescriptors,
   listCutsceneDescriptors,
@@ -37,6 +39,8 @@ export interface WorkspaceTreeInput {
   shops: Shop[];
   quests?: import('../types/quest').Quest[];
   objects?: import('../types/object').ObjectDefinition[];
+  islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
+  islandSpecifications?: import('./islandPlanningModel').IslandSpecification[];
   routines: import('../types/routine').Routine[];
   dialogues: DialogueDocument[];
   cutscenes?: import('../types/cutscene').Cutscene[];
@@ -114,6 +118,24 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
 
   return [
     locationNodes,
+    buildResourceSection(
+      'island-specification',
+      'Island Archetypes',
+      'island-planning',
+      listIslandArchetypeDescriptors(input.islandSpecifications ?? []),
+      'island-planning',
+    ),
+    {
+      id: 'island-planning',
+      kind: 'leaf',
+      label: 'Island Planning',
+      icon: 'island-planning',
+      document: createWorkspaceScreenDocument('island-planning'),
+    },
+    buildResourceSection(
+      'island-element', 'Island Elements', 'island-elements',
+      listIslandElementDescriptors(input.islandElements ?? []), 'island-elements',
+    ),
     tilesetNodes,
     buildResourceSection(
       'object',
@@ -302,6 +324,10 @@ function getResourceGroupIdSuffix(resourceKind: ResourceKind): string {
       return 'quests';
     case 'object':
       return 'objects';
+    case 'island-element':
+      return 'island-elements';
+    case 'island-specification':
+      return 'island-specifications';
     case 'routine':
       return 'routines';
     case 'cutscene':

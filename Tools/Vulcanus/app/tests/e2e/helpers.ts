@@ -15,10 +15,10 @@ function getElectronEnvironment(): NodeJS.ProcessEnv {
  * Launch the Electron app against the production build (dist/).
  * DevTools are NOT opened (production mode has no VITE_DEV_SERVER_URL).
  */
-export async function launchApp(): Promise<{ app: ElectronApplication; window: Page }> {
+export async function launchApp(extraArgs: string[] = []): Promise<{ app: ElectronApplication; window: Page }> {
   const app = await electron.launch({
     // Pass the compiled main entry directly so we don't depend on package.json lookup.
-    args: [path.join(appDir, 'dist-electron', 'main.js')],
+    args: [...extraArgs, path.join(appDir, 'dist-electron', 'main.js')],
     cwd: appDir,
     env: {
       ...getElectronEnvironment(),

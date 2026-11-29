@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "island-element.schema.json",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tags": {
+      "$ref": "island-planning-common.schema.json#/definitions/tags"
+    },
+    "placement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "population"
+            },
+            "footprint": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "clearance": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "blocksWalking": {
+              "type": "boolean"
+            },
+            "asset": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "object",
+                    "entity"
+                  ]
+                },
+                "id": {
+                  "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "footprint",
+            "clearance",
+            "blocksWalking"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "beach"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "trail"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "island-planning-common.schema.json#/definitions/constraint"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "tags",
+    "placement"
+  ],
+  "additionalProperties": false
+}

@@ -18,9 +18,13 @@ export type WorkspaceScreenKind =
   | 'items'
   | 'dialogues'
   | 'scripting'
+  | 'island-planning'
   | 'data';
 
 export type WorkspaceDocument =
+  | { kind: 'island-planning'; label: string; saveUnitId: 'island-planning' }
+  | { kind: 'island-element'; elementId: string; label: string; saveUnitId: string }
+  | { kind: 'island-specification'; specificationId: string; label: string; saveUnitId: string }
   | { kind: 'quest'; questId: string; label: string; saveUnitId: string }
   | { kind: 'object'; objectId: string; label: string; saveUnitId: string }
   | { kind: 'data'; label: string; saveUnitId: 'configuration' }
@@ -200,6 +204,8 @@ export interface WorkspaceProjectSnapshot {
   shops?: Shop[];
   quests?: import('./quest').Quest[];
   objects?: import('./object').ObjectDefinition[];
+  islandElements?: import('../lib/islandPlanningModel').IslandElementDefinition[];
+  islandSpecifications?: import('../lib/islandPlanningModel').IslandSpecification[];
   routines?: import('./routine').Routine[];
   dialogues?: DialogueDocument[];
   cutscenes?: import('./cutscene').Cutscene[];

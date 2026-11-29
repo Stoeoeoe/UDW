@@ -245,6 +245,34 @@ export function listObjectDescriptors(
   }));
 }
 
+export function listIslandElementDescriptors(
+  elements: import('./islandPlanningModel').IslandElementDefinition[],
+): ResourceDescriptor[] {
+  return elements.map(({ id, name }) => ({
+    type: 'island-element',
+    kind: 'island-element',
+    id,
+    name,
+    folderPath: '',
+    document: createEditorResourceDocument({ type: 'island-element', id, name }),
+    saveUnitId: getEditorResourceSaveUnitId('island-element', id),
+  }));
+}
+
+export function listIslandArchetypeDescriptors(
+  specifications: import('./islandPlanningModel').IslandSpecification[],
+): ResourceDescriptor[] {
+  return specifications.map(({ id, name }) => ({
+    type: 'island-specification',
+    kind: 'island-specification',
+    id,
+    name,
+    folderPath: '',
+    document: createEditorResourceDocument({ type: 'island-specification', id, name }),
+    saveUnitId: getEditorResourceSaveUnitId('island-specification', id),
+  }));
+}
+
 export interface AllResourceDescriptors {
   locations: ResourceDescriptor[];
   tilesets: ResourceDescriptor[];
@@ -254,6 +282,7 @@ export interface AllResourceDescriptors {
   shops: ResourceDescriptor[];
   quests: ResourceDescriptor[];
   objects: ResourceDescriptor[];
+  islandElements: ResourceDescriptor[];
   routines: ResourceDescriptor[];
   dialogues: ResourceDescriptor[];
   cutscenes: ResourceDescriptor[];
@@ -269,6 +298,7 @@ export function buildAllResourceDescriptors(state: {
   shops: Shop[];
   quests?: import('../types/quest').Quest[];
   objects?: import('../types/object').ObjectDefinition[];
+  islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
   routines: Routine[];
   dialogues: Map<string, DialogueDocument>;
   cutscenes?: import('../types/cutscene').Cutscene[];
@@ -285,6 +315,7 @@ export function buildAllResourceDescriptors(state: {
     shops: listShopDescriptors(state.shops),
     quests: listQuestDescriptors(state.quests ?? []),
     objects: listObjectDescriptors(state.objects ?? []),
+    islandElements: listIslandElementDescriptors(state.islandElements ?? []),
     routines: listRoutineDescriptors(state.routines, state.characters),
     dialogues: listDialogueDescriptors(Array.from(state.dialogues.values())),
     cutscenes: listCutsceneDescriptors(
@@ -318,6 +349,7 @@ export function canCreateResourceKind(
   | 'routine'
   | 'quest'
   | 'object'
+  | 'island-element'
   | 'dialogue'
   | 'cutscene'
   | 'music' {
@@ -331,6 +363,7 @@ export function canCreateResourceKind(
     kind === 'routine' ||
     kind === 'quest' ||
     kind === 'object' ||
+    kind === 'island-element' ||
     kind === 'dialogue' ||
     kind === 'cutscene' ||
     kind === 'music'
@@ -431,6 +464,10 @@ function listDescriptorsForKind(
       return listQuestDescriptors(state.quests);
     case 'object':
       return listObjectDescriptors(state.objects);
+    case 'island-element':
+      return listIslandElementDescriptors(state.islandElements);
+    case 'island-specification':
+      return listIslandArchetypeDescriptors(state.islandSpecifications);
     case 'routine':
       return listRoutineDescriptors(state.routines, state.characters);
     case 'dialogue':

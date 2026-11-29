@@ -9,8 +9,15 @@ import fs from 'node:fs/promises';
 import chokidar from 'chokidar';
 import type { FSWatcher } from 'chokidar';
 import { ScriptingManifestWatcher } from './scriptingManifestWatcher';
+import { generateIslandCandidates, type IslandPlanningResources } from '../src/lib/islandPlanner';
+import type { IslandSpecification } from '../src/lib/islandPlanningModel';
 
 export function setupIpcHandlers(win: BrowserWindow | null) {
+  ipcMain.handle('app:island-planning-generate', (_event, request: {
+    specification: IslandSpecification;
+    resources: IslandPlanningResources;
+    seeds: number[];
+  }) => generateIslandCandidates(request.specification, request.resources, request.seeds));
   const manifestWatcher = new ScriptingManifestWatcher((update) => {
     win?.webContents.send('app:scripting-manifest-changed', update);
   });

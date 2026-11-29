@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "island-candidate.schema.json",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "$ref": "island-planning-common.schema.json#/definitions/schemaPath"
+    },
+    "id": {
+      "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+    },
+    "name": {
+      "$ref": "island-planning-common.schema.json#/definitions/name"
+    },
+    "candidate": {
+      "type": "object",
+      "properties": {
+        "provenance": {
+          "$ref": "island-planning-common.schema.json#/definitions/provenance"
+        },
+        "attempt": {
+          "$ref": "island-planning-common.schema.json#/definitions/attempt"
+        },
+        "width": {
+          "$ref": "island-planning-common.schema.json#/definitions/width"
+        },
+        "height": {
+          "$ref": "island-planning-common.schema.json#/definitions/height"
+        },
+        "terrain": {
+          "$ref": "island-planning-common.schema.json#/definitions/terrain"
+        },
+        "requirements": {
+          "$ref": "island-planning-common.schema.json#/definitions/requirements"
+        },
+        "instances": {
+          "$ref": "island-planning-common.schema.json#/definitions/instances"
+        },
+        "diagnostics": {
+          "$ref": "island-planning-common.schema.json#/definitions/diagnostics"
+        },
+        "status": {
+          "$ref": "island-planning-common.schema.json#/definitions/status"
+        },
+        "penalty": {
+          "$ref": "island-planning-common.schema.json#/definitions/penalty"
+        },
+        "curated": {
+          "$ref": "island-planning-common.schema.json#/definitions/curated"
+        }
+      },
+      "required": [
+        "provenance",
+        "attempt",
+        "width",
+        "height",
+        "terrain",
+        "requirements",
+        "instances",
+        "diagnostics",
+        "status",
+        "penalty",
+        "curated"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "candidate"
+  ],
+  "additionalProperties": false
+}

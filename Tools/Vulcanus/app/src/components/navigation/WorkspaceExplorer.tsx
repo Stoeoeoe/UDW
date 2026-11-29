@@ -32,6 +32,7 @@ import {
   FiChevronsDown,
   FiSearch,
   FiStar,
+  FiSun,
   FiClock,
   FiX,
   FiFolder,
@@ -83,6 +84,10 @@ interface WorkspaceExplorerProps {
 
 function getNodeIcon(node: WorkspaceTreeNode) {
   switch (node.icon) {
+    case 'island-planning':
+      return FiSun;
+    case 'island-elements':
+      return FiHexagon;
     case 'locations':
     case 'location':
       return FiMapPin;
@@ -999,6 +1004,7 @@ function getFallbackTabId(document: WorkspaceDocument): string | null {
     case 'cutscenes':
     case 'scripting':
     case 'data':
+    case 'island-planning':
       return document.kind;
     default:
       return null;

@@ -35,6 +35,8 @@ export function createLocationDocument(
 
 export function createWorkspaceScreenDocument(kind: WorkspaceScreenKind): WorkspaceDocument {
   switch (kind) {
+    case 'island-planning':
+      return { kind, label: 'Island Planning', saveUnitId: kind };
     case 'data':
       return { kind, label: 'Data', saveUnitId: 'configuration' };
     case 'cutscenes':
@@ -115,6 +117,14 @@ export function documentToHash(document: WorkspaceDocument): string {
       params.set('doc', 'object');
       params.set('id', document.objectId);
       break;
+    case 'island-element':
+      params.set('doc', 'island-element');
+      params.set('id', document.elementId);
+      break;
+    case 'island-specification':
+      params.set('doc', 'island-specification');
+      params.set('id', document.specificationId);
+      break;
     case 'routine':
       params.set('doc', 'routine');
       params.set('id', document.routineId);
@@ -138,6 +148,7 @@ export function documentToHash(document: WorkspaceDocument): string {
     case 'cutscenes':
     case 'scripting':
     case 'data':
+    case 'island-planning':
       params.set('doc', document.kind);
       break;
   }
@@ -259,6 +270,16 @@ export function documentFromHash(
       ? createEditorResourceDocument({ type: 'object', id: object.id, name: object.name })
       : null;
   }
+  if (doc === 'island-element') {
+    const element = snapshot.islandElements?.find(({ id }) => id === params.get('id'));
+    return element ? createEditorResourceDocument({ type: doc, id: element.id, name: element.name }) : null;
+  }
+  if (doc === 'island-specification') {
+    const specification = snapshot.islandSpecifications?.find(({ id }) => id === params.get('id'));
+    return specification
+      ? createEditorResourceDocument({ type: doc, id: specification.id, name: specification.name })
+      : null;
+  }
   if (doc === 'quest') {
     const quest = snapshot.quests?.find((q) => q.id === params.get('id'));
     return quest
@@ -306,7 +327,8 @@ export function documentFromHash(
     doc === 'items' ||
     doc === 'dialogues' ||
     doc === 'scripting' ||
-    doc === 'data'
+    doc === 'data' ||
+    doc === 'island-planning'
   ) {
     return createWorkspaceScreenDocument(doc);
   }

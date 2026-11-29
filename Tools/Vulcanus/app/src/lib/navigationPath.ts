@@ -9,6 +9,7 @@ import type { ObjectIndex } from './mapObjects';
 import { resolveTileAt } from './mapUtils';
 import { splitTileRef } from './tileRef';
 import { getWaterBitmap } from './waterMaskCache';
+import { searchGrid } from './gridPathSearch';
 
 type Point = [number, number];
 
@@ -224,17 +225,6 @@ function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
   );
 }
 
-const DIRECTIONS: Point[] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
-
 export interface GridPath {
   /** Cells after the start where the route turns, ending with the goal; empty when start equals goal. */
   waypoints: Point[];
@@ -254,46 +244,23 @@ export function findGridPath(
 ): GridPath | null {
   const { width, height } = costs;
   if (start[0] === goal[0] && start[1] === goal[1]) return { waypoints: [], totalCost: 0 };
-  const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
-  const walkable = (x: number, y: number) => inBounds(x, y) && !blocked[y][x];
-  if (!inBounds(start[0], start[1]) || !walkable(goal[0], goal[1])) return null;
-
-  const key = (x: number, y: number) => y * width + x;
-  const cost = new Map<number, number>([[key(...start), 0]]);
-  const cameFrom = new Map<number, number>();
-  const closed = new Set<number>();
-  const open = new MinHeap();
-  let order = 0;
-  open.push(heuristic(start, goal), order++, key(...start));
-
-  while (open.size > 0) {
-    const current = open.pop();
-    if (closed.has(current)) continue;
-    closed.add(current);
-    const cx = current % width;
-    const cy = Math.floor(current / width);
-    if (cx === goal[0] && cy === goal[1])
-      return {
-        waypoints: buildWaypoints(cameFrom, key(...start), current, width),
-        totalCost: cost.get(current)!,
-      };
-
-    for (const [dx, dy] of DIRECTIONS) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      const next = key(nx, ny);
-      if (!walkable(nx, ny) || closed.has(next)) continue;
-      const diagonal = dx !== 0 && dy !== 0;
-      if (diagonal && (!walkable(cx + dx, cy) || !walkable(cx, cy + dy))) continue;
-      const candidate = cost.get(current)! + costs.cells[ny][nx].cost * (diagonal ? Math.SQRT2 : 1);
-      const known = cost.get(next);
-      if (known !== undefined && known <= candidate) continue;
-      cost.set(next, candidate);
-      cameFrom.set(next, current);
-      open.push(candidate + heuristic([nx, ny], goal), order++, next);
+  const [gx, gy] = goal;
+  if (gx < 0 || gy < 0 || gx >= width || gy >= height || blocked[gy][gx]) return null;
+  const route = searchGrid(
+    start,
+    width,
+    height,
+    (x, y) => (blocked[y][x] ? Infinity : costs.cells[y][x].cost),
+    (cell) => cell === gy * width + gx,
+    (x, y) => heuristic([x, y], goal),
+    true,
+  );
+  return (
+    route && {
+      waypoints: buildWaypoints(route.cells, width),
+      totalCost: route.totalCost,
     }
-  }
-  return null;
+  );
 }
 
 // Octile distance at the minimum cell cost of 1, so the route stays optimal.
@@ -303,17 +270,7 @@ function heuristic(from: Point, to: Point): number {
   return Math.abs(dx - dy) + Math.SQRT2 * Math.min(dx, dy);
 }
 
-function buildWaypoints(
-  cameFrom: Map<number, number>,
-  start: number,
-  goal: number,
-  width: number,
-): Point[] {
-  const cells = [goal];
-  for (let cell = goal; cameFrom.get(cell) !== start; cell = cameFrom.get(cell)!)
-    cells.push(cameFrom.get(cell)!);
-  cells.push(start);
-  cells.reverse();
+function buildWaypoints(cells: number[], width: number): Point[] {
   const points = cells.map((cell): Point => [cell % width, Math.floor(cell / width)]);
   const waypoints: Point[] = [];
   for (let i = 1; i < points.length; i++) {
@@ -327,46 +284,6 @@ function buildWaypoints(
   }
   return waypoints;
 }
-
-/** Binary heap ordered by (f, insertion order), like the SortedSet in Unity. */
-class MinHeap {
-  private readonly items: [number, number, number][] = [];
-  get size() {
-    return this.items.length;
-  }
-  push(f: number, order: number, cell: number) {
-    const items = this.items;
-    items.push([f, order, cell]);
-    for (let i = items.length - 1; i > 0; ) {
-      const parent = (i - 1) >> 1;
-      if (!less(items[i], items[parent])) break;
-      [items[i], items[parent]] = [items[parent], items[i]];
-      i = parent;
-    }
-  }
-  pop(): number {
-    const items = this.items;
-    const top = items[0][2];
-    const last = items.pop()!;
-    if (items.length > 0) {
-      items[0] = last;
-      for (let i = 0; ; ) {
-        const l = i * 2 + 1;
-        const r = l + 1;
-        let smallest = i;
-        if (l < items.length && less(items[l], items[smallest])) smallest = l;
-        if (r < items.length && less(items[r], items[smallest])) smallest = r;
-        if (smallest === i) break;
-        [items[i], items[smallest]] = [items[smallest], items[i]];
-        i = smallest;
-      }
-    }
-    return top;
-  }
-}
-
-const less = (a: [number, number, number], b: [number, number, number]) =>
-  a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
 
 /** Navigation data for one map, computed once per map version. */
 export interface MapNavigation {

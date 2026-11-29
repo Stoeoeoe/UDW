@@ -1,0 +1,11 @@
+{
+  "id": "base:wilderness-trail",
+  "name": "Dirt trail",
+  "tags": [
+    "trail"
+  ],
+  "placement": {
+    "kind": "trail"
+  },
+  "$schema": "../../../../Schemas/island-element.schema.json"
+}

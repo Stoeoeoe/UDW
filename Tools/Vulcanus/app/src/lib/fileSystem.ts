@@ -8,6 +8,7 @@ import {
   type ResourceDocuments,
   type ResourceDocumentKind,
   type ResourceFolder,
+  type IslandPlanningResourceKind,
   normalizeProject,
   normalizeResourceDocument,
 } from './resourceRegistry';
@@ -263,6 +264,13 @@ export class FileSystemManager {
       resourceRegistry.shop.extension,
       true,
     );
+  }
+
+  async loadIslandPlanningResources<K extends IslandPlanningResourceKind>(
+    kind: K,
+  ): Promise<ResourceDocuments[K][]> {
+    const { folder, extension } = resourceRegistry[kind];
+    return this.readDirectory(folder, extension, true);
   }
 
   async loadAllObjects(): Promise<import('../types/object').ObjectDefinition[]> {

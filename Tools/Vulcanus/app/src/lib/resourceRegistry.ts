@@ -26,6 +26,10 @@ import { splitTileRef } from './tileRef';
 import type { Cutscene } from '../types/cutscene';
 import type { Routine, RoutineEntry, RoutineGoal, RoutinePlace } from '../types/routine';
 import { parseCutscene } from './cutscenes';
+import {
+  islandCandidateResourceSchema, islandElementSchema, islandSpecificationSchema,
+  type IslandCandidateResource, type IslandElementDefinition, type IslandSpecification,
+} from './islandPlanningModel';
 
 export interface ResourceDocuments {
   cutscene: Cutscene;
@@ -35,6 +39,9 @@ export interface ResourceDocuments {
   character: Character;
   item: Item;
   shop: Shop;
+  'island-specification': IslandSpecification;
+  'island-element': IslandElementDefinition;
+  'island-candidate': IslandCandidateResource;
   quest: import('../types/quest').Quest;
   'quest-i18n': import('../types/quest').QuestI18n;
   routine: Routine;
@@ -53,6 +60,9 @@ export type ResourceFolder =
   | 'npcs'
   | 'items'
   | 'shops'
+  | 'island-specifications'
+  | 'island-elements'
+  | 'island-candidates'
   | 'quests'
   | 'routines'
   | 'entities'
@@ -70,6 +80,7 @@ export interface ResourceDefinition<K extends ResourceDocumentKind = ResourceDoc
   sourceKind?: ResourceDocumentKind;
   normalize: (document: ResourceDocuments[K], prefix: string) => ResourceDocuments[K];
 }
+export type IslandPlanningResourceKind = 'island-specification' | 'island-element' | 'island-candidate';
 export type AnyResourceDefinition = {
   [K in ResourceDocumentKind]: ResourceDefinition<K>;
 }[ResourceDocumentKind];
@@ -384,6 +395,30 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
         })),
       })),
     }),
+  },
+  'island-specification': {
+    kind: 'island-specification',
+    folder: 'island-specifications',
+    extension: '.island-specification.json',
+    schemaFile: 'island-specification.schema.json',
+    idScope: 'resource',
+    normalize: (document) => islandSpecificationSchema.parse(document),
+  },
+  'island-element': {
+    kind: 'island-element',
+    folder: 'island-elements',
+    extension: '.island-element.json',
+    schemaFile: 'island-element.schema.json',
+    idScope: 'resource',
+    normalize: (document) => islandElementSchema.parse(document),
+  },
+  'island-candidate': {
+    kind: 'island-candidate',
+    folder: 'island-candidates',
+    extension: '.island-candidate.json',
+    schemaFile: 'island-candidate.schema.json',
+    idScope: 'resource',
+    normalize: (document) => islandCandidateResourceSchema.parse(document),
   },
   object: {
     kind: 'object',

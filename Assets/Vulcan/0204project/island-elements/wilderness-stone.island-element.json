@@ -1,0 +1,14 @@
+{
+  "id": "base:wilderness-stone",
+  "name": "Loose stone",
+  "tags": [
+    "stone"
+  ],
+  "placement": {
+    "kind": "population",
+    "footprint": 1,
+    "clearance": 0,
+    "blocksWalking": true
+  },
+  "$schema": "../../../../Schemas/island-element.schema.json"
+}

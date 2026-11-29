@@ -71,6 +71,7 @@ export function getWorkspaceTabId(document: WorkspaceDocument): string {
     case 'dialogues':
     case 'scripting':
     case 'data':
+    case 'island-planning':
       return document.kind;
     default:
       return 'tab';

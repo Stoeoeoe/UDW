@@ -61,6 +61,8 @@ export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
     tab.document.kind === 'routine' ||
     tab.document.kind === 'quest' ||
     tab.document.kind === 'object' ||
+    tab.document.kind === 'island-element' ||
+    tab.document.kind === 'island-specification' ||
     tab.document.kind === 'dialogues'
   );
 }
@@ -76,6 +78,14 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
 
   const editor = useEditorStore.getState();
   const document = tab.document;
+  if (document.kind === 'island-element') {
+    await editor.saveIslandConcept(document.kind, document.elementId);
+    return;
+  }
+  if (document.kind === 'island-specification') {
+    await editor.saveIslandConcept(document.kind, document.specificationId);
+    return;
+  }
   if (document.kind === 'cutscene') {
     await editor.saveCutscene(document.cutsceneId);
     return;
@@ -154,6 +164,14 @@ export async function saveAllDirtyWorkspaceUnits(): Promise<void> {
   const dirtySaveUnits = getDirtySaveUnitIds();
 
   for (const saveUnitId of dirtySaveUnits) {
+    if (saveUnitId.startsWith('island-element:')) {
+      await editor.saveIslandConcept('island-element', saveUnitId.slice('island-element:'.length));
+      continue;
+    }
+    if (saveUnitId.startsWith('island-specification:')) {
+      await editor.saveIslandConcept('island-specification', saveUnitId.slice('island-specification:'.length));
+      continue;
+    }
     if (saveUnitId.startsWith('cutscene:')) {
       await editor.saveCutscene(saveUnitId.slice('cutscene:'.length));
       continue;
@@ -258,6 +276,14 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
   }
 
   const { document } = tab;
+  if (document.kind === 'island-element') {
+    useEditorStore.getState().discardIslandConcept(document.kind, document.elementId);
+    return;
+  }
+  if (document.kind === 'island-specification') {
+    useEditorStore.getState().discardIslandConcept(document.kind, document.specificationId);
+    return;
+  }
   if (document.kind === 'cutscene') {
     useEditorStore.getState().discardCutscene(document.cutsceneId);
     return;

@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "island-specification.schema.json",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "$ref": "island-planning-common.schema.json#/definitions/schemaPath"
+    },
+    "id": {
+      "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+    },
+    "name": {
+      "$ref": "island-planning-common.schema.json#/definitions/name"
+    },
+    "intent": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 24,
+          "maximum": 96
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 24,
+          "maximum": 96
+        },
+        "pathStyles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "option": { "enum": ["shortest", "scattered", "deadEnds", "winding"] },
+              "weight": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["option", "weight"],
+            "additionalProperties": false
+          }
+        },
+        "requests": {
+          "minItems": 1,
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "$ref": "island-planning-common.schema.json#/definitions/request"
+          }
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "requests"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "intent"
+  ],
+  "additionalProperties": false
+}

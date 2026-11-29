@@ -148,7 +148,7 @@ export const WorkspaceCreateDialog: React.FC<{
 
   return (
     <CreateNewResourceDialog
-      kind={state.kind as 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object'}
+      kind={state.kind as 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object' | 'island-element'}
       folderPath={state.folderPath}
       onClose={onClose}
       onOpenDocument={onOpenDocument}

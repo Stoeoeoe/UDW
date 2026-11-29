@@ -33,6 +33,7 @@ import { createItemSlice, ItemSlice } from './slices/itemSlice';
 import { createShopSlice, ShopSlice } from './slices/shopSlice';
 import { createQuestSlice, QuestSlice } from './slices/questSlice';
 import { createObjectSlice, ObjectSlice } from './slices/objectSlice';
+import { createIslandConceptSlice, IslandConceptSlice } from './slices/islandConceptSlice';
 import { createRoutineSlice, RoutineSlice } from './slices/routineSlice';
 import { createItemClassSlice, ItemClassSlice } from './slices/itemClassSlice';
 import { createEmotionSlice, EmotionSlice } from './slices/emotionSlice';
@@ -67,6 +68,7 @@ export interface EditorStore
     RoutineSlice,
     QuestSlice,
     ObjectSlice,
+    IslandConceptSlice,
     ItemClassSlice,
     EmotionSlice,
     TerrainSlice,
@@ -337,6 +339,7 @@ export const useEditorStore = create<EditorStore>()(
           ...createRoutineSlice(set, get, {} as never),
           ...createQuestSlice(set, get, {} as never),
           ...createObjectSlice(set, get, {} as never),
+          ...createIslandConceptSlice(set, get, {} as never),
           ...createItemClassSlice(set, get, {} as never),
           ...createEmotionSlice(set, get, {} as never),
           ...createTerrainSlice(set, get, {} as never),
@@ -381,6 +384,7 @@ export const useEditorStore = create<EditorStore>()(
             get().resetRoutines();
             get().resetQuests();
             get().resetObjects();
+            get().resetIslandConcepts();
             project = normalizeProject(project);
             withHistorySuppressed(
               () =>
@@ -418,6 +422,7 @@ export const useEditorStore = create<EditorStore>()(
             get().resetRoutines();
             get().resetQuests();
             get().resetObjects();
+            get().resetIslandConcepts();
             for (const timeoutId of pendingTilesetSaves.values()) clearTimeout(timeoutId);
             pendingTilesetSaves.clear();
 

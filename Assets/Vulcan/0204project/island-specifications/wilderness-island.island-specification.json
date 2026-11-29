@@ -1,0 +1,170 @@
+{
+  "id": "base:wilderness-island",
+  "name": "Wilderness Island",
+  "intent": {
+    "width": 48,
+    "height": 36,
+    "pathStyles": [
+      { "option": "shortest", "weight": 4 },
+      { "option": "scattered", "weight": 3 },
+      { "option": "deadEnds", "weight": 3 }
+    ],
+    "requests": [
+      {
+        "id": "landing",
+        "definition": "base:wilderness-beach",
+        "count": {
+          "allowed": {
+            "min": 1,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "beach",
+          "facing": "south",
+          "width": 3,
+          "approach": 5
+        }
+      },
+      {
+        "id": "forage",
+        "definition": "base:wilderness-forage",
+        "count": {
+          "allowed": {
+            "min": 3,
+            "max": 6
+          },
+          "desired": {
+            "min": 3,
+            "max": 6
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "site"
+          }
+        },
+        "constraints": [
+          {
+            "id": "walk-from-beach",
+            "kind": "reachable",
+            "target": {
+              "request": "landing"
+            },
+            "hopRange": {
+              "min": 0,
+              "max": 18
+            }
+          }
+        ]
+      },
+      {
+        "id": "trail",
+        "definition": "base:wilderness-trail",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "trail",
+          "from": "landing",
+          "to": "forage",
+          "width": 2
+        }
+      },
+      {
+        "id": "trees",
+        "definition": "base:wilderness-pine",
+        "count": {
+          "allowed": {
+            "min": 12,
+            "max": 22
+          },
+          "desired": {
+            "min": 18,
+            "max": 22
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "clustered",
+            "radius": 7
+          }
+        },
+        "constraints": [
+          {
+            "id": "pine-spacing",
+            "kind": "separation",
+            "target": {
+              "tag": "tree"
+            },
+            "bounds": {
+              "allowed": {
+                "min": 2,
+                "max": 100
+              },
+              "desired": {
+                "min": 3,
+                "max": 100
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "stones",
+        "definition": "base:wilderness-stone",
+        "count": {
+          "allowed": {
+            "min": 6,
+            "max": 12
+          },
+          "desired": {
+            "min": 9,
+            "max": 12
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "random"
+          }
+        }
+      },
+      {
+        "id": "bushes",
+        "definition": "base:wilderness-bush",
+        "count": {
+          "allowed": {
+            "min": 8,
+            "max": 16
+          },
+          "desired": {
+            "min": 12,
+            "max": 16
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "clustered",
+            "radius": 6
+          }
+        }
+      }
+    ]
+  },
+  "$schema": "../../../../Schemas/island-specification.schema.json"
+}

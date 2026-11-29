@@ -21,6 +21,7 @@ import {
   renameEditorResourceDocument,
 } from '../../lib/editorResourceTypes';
 import { useEditorStore } from '../../store/useEditorStore';
+import { qualifyResourceId } from '../../lib/resourceIds';
 import { ResourceKind, WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
 
 export interface ContextMenuState {
@@ -44,6 +45,7 @@ interface WorkspaceContextMenuProps {
       | 'routine'
       | 'quest'
       | 'object'
+      | 'island-element'
       | 'dialogue'
       | 'cutscene',
     folderPath: string,
@@ -135,7 +137,7 @@ export const WorkspaceContextMenu: React.FC<WorkspaceContextMenuProps> = ({
 };
 
 export const CreateNewResourceDialog: React.FC<{
-  kind: 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object';
+  kind: 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object' | 'island-element';
   folderPath: string;
   onClose: () => void;
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
@@ -156,6 +158,8 @@ export const CreateNewResourceDialog: React.FC<{
         return useEditorStore.getState().shops.map((shop) => shop.id);
       case 'object':
         return useEditorStore.getState().objects.map((object) => object.id);
+      case 'island-element':
+        return useEditorStore.getState().islandElements.map(({ id }) => id);
     }
   }, [kind]);
 
@@ -207,6 +211,16 @@ export const CreateNewResourceDialog: React.FC<{
             pin: true,
           });
           break;
+        case 'island-element': {
+          const element = await store.addIslandConcept('island-element', {
+            id: qualifyResourceId(id, store.project?.idPrefix),
+            name,
+            tags: [],
+            placement: { kind: 'population', footprint: 1, clearance: 0, blocksWalking: false },
+          });
+          onOpenDocument(createEditorResourceDocument({ type: kind, id: element.id, name }), { pin: true });
+          break;
+        }
         case 'object': {
           // The tiles are picked in the object editor.
           const tileset = store.tilesets.values().next().value;
@@ -272,6 +286,7 @@ function buildMenuItems(
       | 'routine'
       | 'quest'
       | 'object'
+      | 'island-element'
       | 'dialogue'
       | 'cutscene',
     folderPath: string,
@@ -284,7 +299,8 @@ function buildMenuItems(
   const canRenameLeaf = canRenameEditorResourceDocument(node.document);
   const canRenameFolder = Boolean(node.kind === 'folder' && resourceKind && folderPathForNode);
   const canDeleteLeaf = canDeleteEditorResourceDocument(node.document);
-  const canMoveLeaf = Boolean(node.document && resourceKind);
+  const canMoveLeaf = Boolean(node.document && resourceKind
+    && resourceKind !== 'island-element' && resourceKind !== 'island-specification');
   const canReveal = canRevealEditorResourceDocument(node.document);
 
   if ((node.kind === 'group' || node.kind === 'folder') && canCreate) {
@@ -304,6 +320,7 @@ function buildMenuItems(
             | 'routine'
             | 'quest'
             | 'object'
+            | 'island-element'
             | 'dialogue'
             | 'cutscene',
           folderPathForNode,

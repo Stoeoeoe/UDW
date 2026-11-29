@@ -371,6 +371,54 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     getFolderPath: (id) =>
       useEditorStore.getState().quests.find((q) => q.id === id)?.folderPath ?? '',
   },
+  'island-specification': {
+    id: 'island-specification',
+    documentDefinition: resourceRegistry['island-specification'],
+    label: 'Island Archetype',
+    collectionLabel: 'Island Archetypes',
+    editorIcon: 'island-planning',
+    createFlow: 'none',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'island-specification:',
+    accentColor: 'teal.300',
+    tint: 'rgba(45,212,191,0.12)',
+    hoverTint: 'rgba(45,212,191,0.18)',
+    rowGradient: 'linear(to-r, rgba(45,212,191,0.16), rgba(45,212,191,0.03) 72%, transparent)',
+    headerGradient: 'linear(to-r, rgba(45,212,191,0.12), rgba(45,212,191,0.035) 68%, transparent)',
+    canCreate: false,
+    canRename: false,
+    canEditMetadata: false,
+    canDelete: false,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) => {
+      const { folder } = resourceRegistry['island-specification'];
+      return `${folder}/${fileSystem.resolveFilename(folder, resourceFileKey('island-specification', id))}`;
+    },
+  },
+  'island-element': {
+    id: 'island-element',
+    documentDefinition: resourceRegistry['island-element'],
+    label: 'Island Element',
+    collectionLabel: 'Island Elements',
+    editorIcon: 'island-elements',
+    createFlow: 'simple',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'island-element:',
+    accentColor: 'teal.300',
+    tint: 'rgba(45,212,191,0.12)',
+    hoverTint: 'rgba(45,212,191,0.18)',
+    rowGradient: 'linear(to-r, rgba(45,212,191,0.16), rgba(45,212,191,0.03) 72%, transparent)',
+    headerGradient: 'linear(to-r, rgba(45,212,191,0.12), rgba(45,212,191,0.035) 68%, transparent)',
+    canCreate: true,
+    canRename: false,
+    canEditMetadata: false,
+    canDelete: false,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) => {
+      const { folder } = resourceRegistry['island-element'];
+      return `${folder}/${fileSystem.resolveFilename(folder, resourceFileKey('island-element', id))}`;
+    },
+  },
   object: {
     id: 'object',
     documentDefinition: resourceRegistry.object,
@@ -617,6 +665,10 @@ export function getEditorResourceDocumentId(
       return document.questId;
     case 'object':
       return document.objectId;
+    case 'island-element':
+      return document.elementId;
+    case 'island-specification':
+      return document.specificationId;
     case 'routine':
       return document.routineId;
     case 'cutscene':
@@ -758,6 +810,10 @@ export function createEditorResourceDocument(
       return { kind: 'quest', questId: resource.id, label: resource.name, saveUnitId };
     case 'object':
       return { kind: 'object', objectId: resource.id, label: resource.name, saveUnitId };
+    case 'island-element':
+      return { kind: 'island-element', elementId: resource.id, label: resource.name, saveUnitId };
+    case 'island-specification':
+      return { kind: 'island-specification', specificationId: resource.id, label: resource.name, saveUnitId };
     case 'routine':
       return { kind: 'routine', routineId: resource.id, label: resource.name, saveUnitId };
     case 'cutscene':
@@ -785,6 +841,8 @@ export function getEditorResourceTypeFromDocument(
     case 'routine':
     case 'quest':
     case 'object':
+    case 'island-element':
+    case 'island-specification':
     case 'dialogue':
     case 'cutscene':
     case 'music':

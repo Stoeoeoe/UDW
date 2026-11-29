@@ -186,6 +186,9 @@ describe('buildWorkspaceTree', () => {
 
     expect(tree.map((node) => node.id)).toEqual([
       'group:locations',
+      'group:island-specifications',
+      'island-planning',
+      'group:island-elements',
       'group:tilesets',
       'group:objects',
       'group:characters',
