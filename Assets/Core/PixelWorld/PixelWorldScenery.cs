@@ -36,11 +36,17 @@ namespace Core.PixelWorld
         public const int GroundTileVariations = 4;
 
         /// <summary>
-        /// The tile tops, colored by the ground shader from the material map and a ground sheet: one row of
-        /// <see cref="GroundTileVariations"/> 16 px sample tiles per material, in <see cref="GroundMaterial"/> order from the top.
+        /// The land, tops and cliff faces, drawn by the land shader from a height field on one flat quad covering the
+        /// land's screen area. Tops take the material map and the ground sheet (one row of
+        /// <see cref="GroundTileVariations"/> 16 px sample tiles per material, in <see cref="GroundMaterial"/> order from
+        /// the top); faces take the cliff sheet (top face on the left half, body face on the right).
         /// </summary>
-        public void CreateGround(GroundMaterialMap materials, Texture2D groundTiles, Material groundMaterial)
+        public void CreateLand(TerrainHeightField heights, GroundMaterialMap materials, Texture2D groundTiles,
+            Texture2D cliffTiles, Material landMaterial)
         {
+            if (heights.Width != _maps.Width * TerrainHeightField.TexelsPerTile
+                || heights.Height != _maps.Height * TerrainHeightField.TexelsPerTile)
+                throw new ArgumentException("The height field must cover the world maps.", nameof(heights));
             if (materials.Width != _maps.Width * GroundMaterialMap.CellsPerTile
                 || materials.Height != _maps.Height * GroundMaterialMap.CellsPerTile)
                 throw new ArgumentException("The material map must cover the world maps.", nameof(materials));
@@ -51,29 +57,35 @@ namespace Core.PixelWorld
                     $"The ground sheet must hold {GroundTileVariations} tiles for each of the {GroundMaterialMap.MaterialCount} materials.",
                     nameof(groundTiles));
 
-            var map = materials.CreateTexture();
-            var material = new Material(groundMaterial);
-            material.SetTexture("_MaterialMap", map);
+            var heightMap = heights.CreateTexture();
+            var materialMap = materials.CreateTexture();
+            var material = new Material(landMaterial);
+            material.SetTexture("_HeightMap", heightMap);
+            material.SetTexture("_MaterialMap", materialMap);
             material.SetTexture("_GroundTiles", groundTiles);
-            var mesh = TerrainMeshBuilder.BuildGround(_maps);
-            _owned.Add(map);
+            material.SetTexture("_CliffTiles", cliffTiles);
+            material.SetFloat("_TopLevel", heights.TopLevel);
+
+            // Height h shows h higher on screen, so the quad reaches the highest level above the maps' north edge.
+            float width = _maps.Width, height = _maps.Height + heights.TopLevel + 1;
+            var mesh = new Mesh { name = "Land" };
+            mesh.SetVertices(new[] { new Vector3(0, 0), new Vector3(0, height), new Vector3(width, height), new Vector3(width, 0) });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.RecalculateBounds();
+            _owned.Add(heightMap);
+            _owned.Add(materialMap);
             _owned.Add(material);
             _owned.Add(mesh);
-            Create("Ground", mesh, material, null);
+            Create("Land", mesh, material, null);
         }
 
-        /// <summary>
-        /// The south-facing cliff faces, drawn with a cliff sheet (top face on the left half, body face on the right),
-        /// and the collision along every level change.
-        /// </summary>
-        public void CreateCliffs(Texture2D cliffTiles, Material terrainMaterial)
+        /// <summary>Collision along every level change between tiles and around the map.</summary>
+        public void CreateCliffCollision()
         {
-            var material = new Material(terrainMaterial) { mainTexture = cliffTiles };
-            var mesh = TerrainMeshBuilder.BuildCliffs(_maps, new Rect(0, 0, 0.5f, 1), new Rect(0.5f, 0, 0.5f, 1));
-            _owned.Add(material);
-            _owned.Add(mesh);
-            var cliffs = Create("Cliffs", mesh, material, null);
-            AddCliffEdges(cliffs);
+            var collision = new GameObject("Cliff collision");
+            collision.transform.SetParent(_parent, false);
+            collision.transform.position = Origin;
+            AddCliffEdges(collision);
         }
 
         public void CreateTrees(IEnumerable<Vector2Int> tiles, VulcanusObjectAsset tree, Vector2Int groundPixel, TreeProxy proxy,

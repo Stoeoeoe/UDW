@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Core.PixelWorld
 {
@@ -7,6 +8,21 @@ namespace Core.PixelWorld
     {
         Grass,
         Dirt,
+    }
+
+    /// <summary>
+    /// The shape of a tile's top, rising from its level on its low side. Ramps rising east or west climb one level in one
+    /// tile, which the projection shears into one-texel diagonal steps. A ramp rising north climbs one level over two
+    /// tiles, a lower and an upper half, so it stands out on screen as a band one and a half tiles tall per tile. Ramps
+    /// rising south would face away from the camera.
+    /// </summary>
+    public enum TileSlope : byte
+    {
+        Flat,
+        RisesNorthLower,
+        RisesNorthUpper,
+        RisesEast,
+        RisesWest,
     }
 
     /// <summary>The 2D maps a generated world is built from, one value per tile, row-major from the south-west corner.</summary>
@@ -20,6 +36,9 @@ namespace Core.PixelWorld
 
         public WorldGround[] Ground { get; }
 
+        /// <summary>The shape of each tile's top; <see cref="Levels"/> is its height on the low side.</summary>
+        public TileSlope[] Slopes { get; }
+
         public WorldMaps(int width, int height)
         {
             if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width), "World maps need a positive size.");
@@ -27,10 +46,40 @@ namespace Core.PixelWorld
             Height = height;
             Levels = new int[width * height];
             Ground = new WorldGround[width * height];
+            Slopes = new TileSlope[width * height];
         }
 
         public int Index(int x, int y) => y * Width + x;
 
         public int LevelAt(int x, int y) => Levels[Index(x, y)];
+
+        public TileSlope SlopeAt(int x, int y) => Slopes[Index(x, y)];
+
+        /// <summary>
+        /// Makes a north ramp from a lower tile at the given level up into the ground one level higher behind it: the
+        /// lower tile and the tile above it become the ramp's lower and upper half.
+        /// </summary>
+        public void AddNorthRamp(int x, int lowerY)
+        {
+            var level = LevelAt(x, lowerY);
+            Slopes[Index(x, lowerY)] = TileSlope.RisesNorthLower;
+            Slopes[Index(x, lowerY + 1)] = TileSlope.RisesNorthUpper;
+            Levels[Index(x, lowerY + 1)] = level;
+        }
+
+        /// <summary>Height of a tile's top at a point inside it, given in tiles from its south-west corner (0 to 1).</summary>
+        public float HeightAt(int x, int y, Vector2 local)
+        {
+            var level = LevelAt(x, y);
+            return SlopeAt(x, y) switch
+            {
+                TileSlope.Flat => level,
+                TileSlope.RisesNorthLower => level + local.y * 0.5f,
+                TileSlope.RisesNorthUpper => level + 0.5f + local.y * 0.5f,
+                TileSlope.RisesEast => level + local.x,
+                TileSlope.RisesWest => level + 1 - local.x,
+                var slope => throw new InvalidOperationException($"Unknown tile slope {slope}."),
+            };
+        }
     }
 }

@@ -24,10 +24,51 @@ screen pixels, so scrolling is smooth without mixels. It uses the 3D `PixelWorld
 noise and a ground map with dirt along Voronoi cell borders and in simplex patches. `TerrainMeshBuilder` turns the
 maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
 
-Tops mark every level change next to them, from the level map (`PixelLightTop` in `PixelWorld.hlsl`): west and east
-drops get a three-texel side face inside the top with an outline on the border (the projection shows those faces
-edge-on), a north drop a one-texel outline, a south drop a light lip over its cliff face, and the foot of a cliff a dark
-line along it.
+The noise demo (`PixelWorldPoc`) draws those meshes with its tile atlas. The generated location draws its land
+differently, as below.
+
+### Land in the generated location
+
+`TerrainHeightField` holds the terrain's height at texel resolution (16 per tile). Plateau outlines are smoothed from
+the tile levels: each level's outline follows the bilinear blend of its tiles, which keeps straight runs on tile borders
+but rounds corners and turns stair-stepped borders into diagonals, plus a wobble of a few texels so edges look drawn.
+Tile centres keep their level, so gameplay still reads one level per tile. Ramps keep their exact slope, and next to a
+ramp outlines keep to the tile edges, so the walls beside it run straight.
+
+`PixelWorldScenery.CreateLand` draws all of it with one flat quad and the `PixelWorld/Land` shader. Each pixel walks
+the height field along its view ray from the nearest candidate to the farthest and shows the first surface it meets:
+since height h at ground (x, y) shows at screen (x, y + h), the pixel at screen texel (x, s) looks at ground texels
+(x, s - k) at height k, and the first one standing at least k tall is visible. Standing exactly k tall, it shows its top;
+standing taller, its south face, unless the ground south of it rises with it, as on a ramp. Faces therefore follow any
+outline, straight or diagonal, one texel per pixel. The pixel writes the depth of what it shows, so sprites and houses
+sort against the land as before.
+
+Cliff edges are drawn as an art layer in the style of top-down cliff tilesets: a dark outline and a light lip along
+drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south face, a
+rock band from the cliff sheet with a dark outer line where lower ground meets higher ground to its east or west (the
+projection shows those faces edge-on), and a shadow band at the foot of a face. Height steps of up to 1.5 texels per
+texel count as ramps, not drops. Faces take the cliff sheet's top face along their top edge and its body below; a face
+whose higher side lies to the west takes the away tint. Every texel is traced for cast shadow through the height field
+and the occluders. Collision still follows tile levels (`CreateCliffCollision`).
+
+### Ramps
+
+`WorldMaps.Slopes` gives each tile a shape: flat, or a ramp rising from its level on the low side (`HeightAt`). A ramp
+rising east or west climbs one level in one tile; a ramp rising north climbs it over two tiles, a lower and an upper
+half (`AddNorthRamp`), cut into the higher ground. Ramps rising south would face away from the camera and are not used.
+`WorldMapGenerator.AddRamps` turns path tiles into ramps where the path climbs one level and the ground in front and
+behind fits, up to `rampWidth` tiles wide and `rampSpacing` tiles apart; the location keeps the house and its margin
+flat and plants no trees on ramps. `minimumPlateau` merges small plateaus and evens out one-tile strips, and
+`northRise` tilts the ground up towards the north so most steps become cliffs facing the camera.
+
+Turning on **Slope Showcase** on the location replaces the generated world with `SlopeShowcase`, a small hand-made
+layout in front of the house for judging how elevation looks: a terrace reached by a north ramp and a raised block with
+a north, an east and a west ramp.
+
+Ramps rising east or west shear into one-texel diagonal steps. A ramp rising north covers one and a half tiles of
+screen per tile, so the land shader takes its sample tiles by screen texel and still draws one texel per pixel; material
+borders stay in ground texels and so are stretched on such a ramp. The level map carries each tile's slope in its green
+channel.
 
 ### Ground materials
 
@@ -37,9 +78,8 @@ dry low ground, forest floor in woods, grass elsewhere). The location adds fores
 in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
 gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
 
-`TerrainMeshBuilder.BuildGround` builds only the tops, drawn by `PixelWorld/Ground`; `BuildCliffs` builds only the faces,
-drawn by `PixelWorld/Terrain` with the cliff sheet. The ground shader decides per texel which material covers it, then
-takes that texel from the material's sample tile. Materials are stacked in the enum's order: next to a cell stacked
+The land shader decides per top texel which material covers it, then takes that texel from the material's sample
+tile. Materials are stacked in the enum's order: next to a cell stacked
 higher, a texel is taken over by that material within a ragged reach of up to 2.5 texels, so borders are crisp texel
 steps that do not follow the cell grid. Texels that border a material stacked lower are darkened by the rim tint.
 
@@ -134,7 +174,9 @@ are no ramps yet, so a character stays on the level it starts on.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
-- In the generated location the character has no ramps between levels and no farmland yet. The tile highlight, held items and emotes still draw flat on the ground. Camera shake and mouse picking still use the
-  Cinemachine camera.
+- In the generated location ramps still block walking: collision and the character's height treat a ramp as its low
+  level, and collision follows tile edges rather than the smoothed outlines. Sprites and trees stand at their tile's
+  level and are shadowed from the tile level map. There is no farmland yet. The tile highlight, held items and emotes
+  still draw flat on the ground. Camera shake and mouse picking still use the Cinemachine camera.
 - In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

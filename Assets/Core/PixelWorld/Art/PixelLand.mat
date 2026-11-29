@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: PixelGround
-  m_Shader: {fileID: 4800000, guid: 0a8ad170705558042982fb8d76448d6b, type: 3}
+  m_Name: PixelLand
+  m_Shader: {fileID: 4800000, guid: ee4a6a4f612224742906c9998a5ebd08, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -23,14 +23,28 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _CliffTiles:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundTiles:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HeightMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MaterialMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _TopLevel: 0
     m_Colors:
     - _LipTint: {r: 1.35, g: 1.35, b: 1.2, a: 1}
     - _OutlineTint: {r: 0.31999996, g: 0.33999997, b: 0.5, a: 1}
+    - _RimTint: {r: 0.72, g: 0.74, b: 0.86, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

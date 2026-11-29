@@ -26,21 +26,22 @@ namespace Core.PixelWorld
         [SerializeField] private string mapId = "base:generated_world";
         [SerializeField] private PixelWorldCamera pixelCamera;
 
+        [Tooltip("Replace the generated world with the hand-made slope showcase, without trees.")]
+        [SerializeField] private bool slopeShowcase;
+
         [SerializeField] private WorldGenerationSettings generation = new()
         {
             seed = 1, width = 96, height = 96, levels = 4, hillSize = 28,
-            pathCellSize = 14, pathWidth = 0.08f, patchSize = 6, patchAmount = 0.15f,
+            pathCellSize = 14, pathWidth = 0.08f, patchSize = 6, patchAmount = 0.15f, minimumPlateau = 40, rampSpacing = 10, rampWidth = 3, northRise = 1.5f,
         };
 
         [Header("Terrain")]
-        [Tooltip("Material with the PixelWorld/Ground shader.")]
-        [SerializeField] private Material groundMaterial;
+        [Tooltip("Material with the PixelWorld/Land shader.")]
+        [SerializeField] private Material landMaterial;
         [Tooltip("Ground sheet: one row of sample tiles per ground material, in material order from the top.")]
         [SerializeField] private Texture2D groundTiles;
         [Tooltip("Cliff sheet: top face on the left half, body face on the right.")]
         [SerializeField] private Texture2D cliffTiles;
-        [Tooltip("Material with the PixelWorld/Terrain shader, used for the cliff faces.")]
-        [SerializeField] private Material terrainMaterial;
 
         [Header("Look")]
         [SerializeField] private Vector2 shadowPerLevel = new(0f, 0.3f);
@@ -76,17 +77,20 @@ namespace Core.PixelWorld
 
         private void Awake()
         {
-            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !groundMaterial || !groundTiles || !cliffTiles || !terrainMaterial || !spriteMaterial
+            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial)
                 throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree and house kit.");
 
-            Maps = _generator.Generate(generation);
+            Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
             var houseLevel = PixelWorldScenery.FlattenHouseGround(Maps, house);
-            var treeTiles = PickTreeTiles();
-            Materials = _generator.GenerateMaterials(Maps, generation);
+            var footprint = house.Footprint;
+            if (!slopeShowcase)
+                _generator.AddRamps(Maps, generation,
+                    new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, footprint.height + 2));
+            var treeTiles = slopeShowcase ? new List<Vector2Int>() : PickTreeTiles();
+            Materials = slopeShowcase ? SlopeShowcase.CreateMaterials(Maps) : _generator.GenerateMaterials(Maps, generation);
             // Forest floor under the trees and a cobbled yard along the front of the house.
             foreach (var tile in treeTiles) Materials.FillTiles(new RectInt(tile, Vector2Int.one), GroundMaterial.ForestFloor);
-            var footprint = house.Footprint;
             Materials.FillTiles(new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, 1), GroundMaterial.Cobblestone);
 
             var origin = MapManager.TileVisualOffset;
@@ -96,8 +100,8 @@ namespace Core.PixelWorld
             _look = new PixelWorldLook(Maps, occluders, shadowPerLevel, awayTint, shadowTint, origin);
 
             _scenery = new PixelWorldScenery(Maps, origin, transform);
-            _scenery.CreateGround(Materials, groundTiles, groundMaterial);
-            _scenery.CreateCliffs(cliffTiles, terrainMaterial);
+            _scenery.CreateLand(new TerrainHeightField(Maps, generation.seed), Materials, groundTiles, cliffTiles, landMaterial);
+            _scenery.CreateCliffCollision();
             _scenery.CreateTrees(treeTiles, tree, treeGroundPixel, treeProxy, hybridMaterial);
             _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
 
@@ -167,7 +171,7 @@ namespace Core.PixelWorld
             {
                 var tile = Vector2Int.FloorToInt(center + new Vector2(random.Next(-20, 21), random.Next(-12, 13)));
                 if (tile.x < 0 || tile.y < 0 || tile.x >= Maps.Width || tile.y >= Maps.Height || reserved.Contains(tile)
-                    || !used.Add(tile))
+                    || Maps.SlopeAt(tile.x, tile.y) != TileSlope.Flat || !used.Add(tile))
                     continue;
                 tiles.Add(tile);
             }

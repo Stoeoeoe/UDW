@@ -45,26 +45,6 @@ namespace Core.PixelWorld
             return parts.ToMesh("Generated terrain");
         }
 
-        /// <summary>Only the tile tops; their UVs are unused, the ground shader colors them from world position.</summary>
-        public static Mesh BuildGround(WorldMaps maps)
-        {
-            var parts = new MeshParts();
-            for (var y = 0; y < maps.Height; y++)
-            for (var x = 0; x < maps.Width; x++)
-                AddTop(parts, maps, x, y, default);
-            return parts.ToMesh("Generated ground");
-        }
-
-        /// <summary>Only the south-facing cliff faces.</summary>
-        public static Mesh BuildCliffs(WorldMaps maps, Rect cliffTop, Rect cliffBody)
-        {
-            var parts = new MeshParts();
-            for (var y = 0; y < maps.Height; y++)
-            for (var x = 0; x < maps.Width; x++)
-                AddCliffs(parts, maps, x, y, cliffTop, cliffBody);
-            return parts.ToMesh("Generated cliffs");
-        }
-
         private static void AddTop(MeshParts parts, WorldMaps maps, int x, int y, Rect uv)
         {
             var level = maps.LevelAt(x, y);

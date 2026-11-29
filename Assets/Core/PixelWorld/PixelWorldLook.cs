@@ -54,18 +54,19 @@ namespace Core.PixelWorld
             UnityEngine.Object.Destroy(_occluderMap);
         }
 
-        /// <summary>One texel per tile holding its level.</summary>
+        /// <summary>One texel per tile holding its level (red) and slope (green).</summary>
         private static Texture2D LevelTexture(WorldMaps maps)
         {
-            var levels = new byte[maps.Levels.Length];
-            for (var i = 0; i < levels.Length; i++)
+            var levels = new byte[maps.Levels.Length * 2];
+            for (var i = 0; i < maps.Levels.Length; i++)
             {
                 if (maps.Levels[i] is < 0 or > byte.MaxValue)
                     throw new InvalidOperationException($"Level {maps.Levels[i]} does not fit the level map.");
-                levels[i] = (byte)maps.Levels[i];
+                levels[i * 2] = (byte)maps.Levels[i];
+                levels[i * 2 + 1] = (byte)maps.Slopes[i];
             }
 
-            var texture = new Texture2D(maps.Width, maps.Height, TextureFormat.R8, false, true)
+            var texture = new Texture2D(maps.Width, maps.Height, TextureFormat.RG16, false, true)
             {
                 name = "Terrain levels",
                 filterMode = FilterMode.Point,

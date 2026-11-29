@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -17,6 +18,10 @@ namespace Core.PixelWorld
         [Tooltip("Size of the hills in tiles.")]
         [Min(1)] public float hillSize;
 
+        [Tooltip("How much the ground rises from the south to the north edge, relative to the hills (0 = none). Ground " +
+                 "rising away from the camera turns most steps into visible cliffs facing south.")]
+        [Min(0)] public float northRise;
+
         [Tooltip("Size of the cells whose borders become dirt paths, in tiles.")]
         [Min(1)] public float pathCellSize;
 
@@ -28,6 +33,16 @@ namespace Core.PixelWorld
 
         [Tooltip("Share of tiles turned into dirt patches (0 = none).")]
         [Range(0, 1)] public float patchAmount;
+
+        [Tooltip("Plateaus smaller than this many tiles merge into the level around them; one-tile wide strips and notches are " +
+                 "evened out (0 = keep the raw noise).")]
+        [Min(0)] public int minimumPlateau;
+
+        [Tooltip("Least distance between two ramps in tiles.")]
+        [Min(1)] public int rampSpacing;
+
+        [Tooltip("Most tiles a ramp spans across its climb.")]
+        [Min(1)] public int rampWidth;
     }
 
     /// <summary>Ad-hoc noise generation of the world maps: simplex hills, Voronoi paths and simplex dirt patches.</summary>
@@ -50,7 +65,8 @@ namespace Core.PixelWorld
                 var tile = new float2(x + 0.5f, y + 0.5f);
                 var i = maps.Index(x, y);
 
-                var hill = Fractal(tile / settings.hillSize + hillOffset);
+                var hill = (Fractal(tile / settings.hillSize + hillOffset) + settings.northRise * tile.y / maps.Height)
+                    / (1 + settings.northRise);
                 maps.Levels[i] = math.min((int)(hill * settings.levels), settings.levels - 1);
 
                 var cell = noise.cellular(tile / settings.pathCellSize + pathOffset);
@@ -60,7 +76,82 @@ namespace Core.PixelWorld
                 maps.Ground[i] = onPath || inPatch ? WorldGround.Dirt : WorldGround.Grass;
             }
 
+            if (settings.minimumPlateau > 0) CalmLevels(maps, settings.minimumPlateau);
             return maps;
+        }
+
+        /// <summary>
+        /// Turns noisy levels into terraces: one-tile wide strips and notches take the level on both sides of them, and
+        /// plateaus (edge-connected tiles of one level) smaller than <paramref name="minimumPlateau"/> take the most
+        /// common level around them. Repeats until nothing changes.
+        /// </summary>
+        private static void CalmLevels(WorldMaps maps, int minimumPlateau)
+        {
+            var region = new int[maps.Levels.Length];
+            var changed = true;
+            for (var pass = 0; changed && pass < 16; pass++)
+            {
+                changed = false;
+                for (var y = 0; y < maps.Height; y++)
+                for (var x = 0; x < maps.Width; x++)
+                {
+                    var level = maps.LevelAt(x, y);
+                    if (x > 0 && x < maps.Width - 1 && maps.LevelAt(x - 1, y) == maps.LevelAt(x + 1, y) && maps.LevelAt(x - 1, y) != level)
+                        changed |= Set(x, y, maps.LevelAt(x - 1, y));
+                    else if (y > 0 && y < maps.Height - 1 && maps.LevelAt(x, y - 1) == maps.LevelAt(x, y + 1) && maps.LevelAt(x, y - 1) != level)
+                        changed |= Set(x, y, maps.LevelAt(x, y - 1));
+                }
+
+                Array.Fill(region, -1);
+                var members = new List<int>();
+                var around = new Dictionary<int, int>();
+                for (var start = 0; start < region.Length; start++)
+                {
+                    if (region[start] >= 0) continue;
+                    var level = maps.Levels[start];
+                    members.Clear();
+                    around.Clear();
+                    members.Add(start);
+                    region[start] = start;
+                    for (var m = 0; m < members.Count; m++)
+                    {
+                        var i = members[m];
+                        int x = i % maps.Width, y = i / maps.Width;
+                        Visit(x - 1, y);
+                        Visit(x + 1, y);
+                        Visit(x, y - 1);
+                        Visit(x, y + 1);
+                    }
+
+                    if (members.Count >= minimumPlateau || around.Count == 0) continue;
+                    var target = -1;
+                    foreach (var (candidate, count) in around)
+                        if (target < 0 || count > around[target]) target = candidate;
+                    foreach (var i in members) maps.Levels[i] = target;
+                    changed = true;
+
+                    void Visit(int nx, int ny)
+                    {
+                        if (nx < 0 || ny < 0 || nx >= maps.Width || ny >= maps.Height) return;
+                        var n = maps.Index(nx, ny);
+                        if (maps.Levels[n] != level)
+                        {
+                            around[maps.Levels[n]] = around.GetValueOrDefault(maps.Levels[n]) + 1;
+                            return;
+                        }
+
+                        if (region[n] >= 0) return;
+                        region[n] = start;
+                        members.Add(n);
+                    }
+                }
+            }
+
+            bool Set(int x, int y, int level)
+            {
+                maps.Levels[maps.Index(x, y)] = level;
+                return true;
+            }
         }
 
         /// <summary>
@@ -107,6 +198,91 @@ namespace Core.PixelWorld
 
             return materials;
         }
+
+        /// <summary>
+        /// Turns path tiles into ramps where the path climbs one level. A ramp rising east or west takes the path tile;
+        /// a ramp rising north takes the path tile and the tile above it, cut into the higher ground. The ground in front
+        /// of a ramp must stay on its level and the ground behind it one level higher, all flat. A ramp widens across its
+        /// climb up to <see cref="WorldGenerationSettings.rampWidth"/> tiles where the ground allows, and ramps keep
+        /// <see cref="WorldGenerationSettings.rampSpacing"/> tiles apart. Tiles inside <paramref name="keepFlat"/>
+        /// take no part in a ramp.
+        /// </summary>
+        public void AddRamps(WorldMaps maps, WorldGenerationSettings settings, RectInt keepFlat)
+        {
+            var random = new Unity.Mathematics.Random((uint)settings.seed * 2654435761u | 1u);
+            // The same offsets as Generate, so the ramps follow its paths.
+            random.NextFloat2(-10000, 10000);
+            var pathOffset = random.NextFloat2(-10000, 10000);
+            var climbs = new[] { new Vector2Int(0, 1), new Vector2Int(1, 0), new Vector2Int(-1, 0) };
+            var taken = new HashSet<Vector2Int>();
+            var ramps = new List<Vector2Int>();
+            var lanes = new List<Vector2Int>();
+
+            for (var y = 0; y < maps.Height; y++)
+            for (var x = 0; x < maps.Width; x++)
+            {
+                var tile = new Vector2Int(x, y);
+                if (ramps.Exists(ramp => Mathf.Max(Mathf.Abs(ramp.x - x), Mathf.Abs(ramp.y - y)) < settings.rampSpacing)) continue;
+                var cell = noise.cellular(new float2(x + 0.5f, y + 0.5f) / settings.pathCellSize + pathOffset);
+                if (cell.y - cell.x >= settings.pathWidth) continue;
+
+                foreach (var toward in climbs)
+                {
+                    if (!Fits(tile, toward)) continue;
+                    var across = new Vector2Int(toward.y, toward.x);
+                    lanes.Clear();
+                    lanes.Add(tile);
+                    for (var step = 1; lanes.Count < settings.rampWidth && step <= settings.rampWidth; step++)
+                    {
+                        var before = lanes.Count;
+                        if (lanes.Count < settings.rampWidth && Fits(tile + across * step, toward) && lanes.Contains(tile + across * (step - 1)))
+                            lanes.Add(tile + across * step);
+                        if (lanes.Count < settings.rampWidth && Fits(tile - across * step, toward) && lanes.Contains(tile - across * (step - 1)))
+                            lanes.Add(tile - across * step);
+                        if (lanes.Count == before) break;
+                    }
+
+                    foreach (var lane in lanes) Build(lane, toward);
+                    ramps.Add(tile);
+                    break;
+                }
+            }
+
+            // Whether a ramp climbing towards the given side can start at the tile.
+            bool Fits(Vector2Int start, Vector2Int toward)
+            {
+                var level = Inside(maps, start) ? maps.LevelAt(start.x, start.y) : -1;
+                var north = toward.y > 0;
+                return Ground(start - toward, level)
+                       && Ground(start, level)
+                       && (!north || Ground(start + toward, level + 1))
+                       && Ground(start + toward * (north ? 2 : 1), level + 1);
+            }
+
+            bool Ground(Vector2Int at, int level) =>
+                Inside(maps, at) && !keepFlat.Contains(at) && !taken.Contains(at)
+                && maps.LevelAt(at.x, at.y) == level && maps.SlopeAt(at.x, at.y) == TileSlope.Flat;
+
+            void Build(Vector2Int start, Vector2Int toward)
+            {
+                var north = toward.y > 0;
+                taken.Add(start - toward);
+                taken.Add(start);
+                taken.Add(start + toward);
+                if (!north)
+                {
+                    maps.Slopes[maps.Index(start.x, start.y)] = toward.x > 0 ? TileSlope.RisesEast : TileSlope.RisesWest;
+                    return;
+                }
+
+                var upper = start + toward;
+                taken.Add(upper + toward);
+                maps.AddNorthRamp(start.x, start.y);
+            }
+        }
+
+        private static bool Inside(WorldMaps maps, Vector2Int tile) =>
+            tile.x >= 0 && tile.y >= 0 && tile.x < maps.Width && tile.y < maps.Height;
 
         /// <summary>Two octaves of simplex noise, mapped to [0, 1].</summary>
         private static float Fractal(float2 p)
