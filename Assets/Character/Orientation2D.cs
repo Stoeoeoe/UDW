@@ -13,13 +13,37 @@ namespace Character
 
         public event Action<Vector2> OnFacingDirectionChanged;
 
+        private object _lockOwner;
+
         /// <summary>
-        /// Nonzero movement intent updates facing; releasing input preserves the last direction.
+        /// Nonzero movement intent updates facing; releasing input preserves the last direction. While the facing is
+        /// locked, input does not turn the character.
         /// </summary>
         public void UpdateFromInput(Vector2 input)
         {
-            if (input.sqrMagnitude < 0.01f) return;
+            if (_lockOwner != null || input.sqrMagnitude < 0.01f) return;
             SetDirection(input.normalized);
+        }
+
+        /// <summary>
+        /// Turns the character to a direction and holds it there against movement input until the owner unlocks it,
+        /// e.g. facing a ladder while climbing it.
+        /// </summary>
+        public void Lock(object owner, Vector2 direction)
+        {
+            if (owner == null) throw new ArgumentNullException(nameof(owner));
+            if (_lockOwner != null && !ReferenceEquals(_lockOwner, owner))
+                throw new InvalidOperationException("The facing is already locked by another owner.");
+            _lockOwner = owner;
+            ForceDirection(direction);
+        }
+
+        /// <summary>Lets movement input turn the character again; only the owner of the lock can release it.</summary>
+        public void Unlock(object owner)
+        {
+            if (!ReferenceEquals(_lockOwner, owner))
+                throw new InvalidOperationException("Only the owner of the facing lock can release it.");
+            _lockOwner = null;
         }
 
         /// <summary>

@@ -6,7 +6,7 @@ namespace Core.PixelWorld
     /// <summary>
     /// A small hand-made layout for judging how elevation looks, independent of generation, within one screen south of
     /// the location's house: the house stands on a terrace one level up, reached by a north ramp, and in front of it a
-    /// raised block has a north, an east and a west ramp, all three tiles wide. Ground east of the block is dirt, the
+    /// raised block has a north, an east and a west ramp, all three tiles wide, and a ladder up its south face. Ground east of the block is dirt, the
     /// rest grass, and a cobbled path leads up the terrace ramp, so it shows as stairs.
     /// </summary>
     public static class SlopeShowcase
@@ -33,6 +33,9 @@ namespace Core.PixelWorld
                 maps.Slopes[maps.Index(Block.xMin - 1, Block.y + 1 + lane)] = TileSlope.RisesEast;
                 maps.Slopes[maps.Index(Block.xMax, Block.y + 1 + lane)] = TileSlope.RisesWest;
             }
+
+            // A ladder up the block's south face, east of its north ramp.
+            maps.Ladders.Add(new Vector2Int(Block.x + 8, Block.y - 1));
 
             return maps;
         }

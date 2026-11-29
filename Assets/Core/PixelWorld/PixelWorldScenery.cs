@@ -88,6 +88,24 @@ namespace Core.PixelWorld
             AddCliffEdges(collision, heights);
         }
 
+        /// <summary>
+        /// A ladder sprite (pivot at its bottom centre, one level tall) leaning on the face above each ladder's foot,
+        /// just in front of it.
+        /// </summary>
+        public void CreateLadders(IGroundHeight ground, Sprite ladder, Material spriteMaterial)
+        {
+            foreach (var foot in _maps.Ladders)
+            {
+                var root = new GameObject("Ladder");
+                root.transform.SetParent(_parent, false);
+                root.transform.position = Origin + new Vector2(foot.x + 0.5f, foot.y + 1 - 0.01f);
+                var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
+                visual.transform.SetParent(root.transform, false);
+                visual.GetComponent<SpriteRenderer>().sprite = ladder;
+                visual.GetComponent<UprightSprite>().Bind(ground, spriteMaterial, Origin);
+            }
+        }
+
         public void CreateTrees(IEnumerable<Vector2Int> tiles, IGroundHeight ground, VulcanusObjectAsset tree, Vector2Int groundPixel,
             TreeProxy proxy, Material hybridMaterial)
         {
@@ -155,7 +173,7 @@ namespace Core.PixelWorld
         /// <summary>
         /// Edges where neighbouring cells of the height field differ by a cliff, and around the map. Ramps climb too
         /// little per cell to count, so they stay open; cliffs follow the smoothed outlines in steps of one cell. The
-        /// edges between cells are chained into polylines, one edge collider each.
+        /// edges between cells are chained into polylines, one edge collider each. The face behind a ladder stays open.
         /// </summary>
         private void AddCliffEdges(GameObject holder, TerrainHeightField heights)
         {
@@ -171,7 +189,15 @@ namespace Core.PixelWorld
             for (var x = 0; x <= width; x++)
             {
                 if (y < height && Cliff(HeightAt(x - 1, y), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x, y + 1)));
-                if (x < width && Cliff(HeightAt(x, y - 1), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
+                if (x < width && Cliff(HeightAt(x, y - 1), HeightAt(x, y)) && !BehindLadder(x, y))
+                    segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
+            }
+
+            // Whether a horizontal cell border lies on the face behind a ladder.
+            bool BehindLadder(int x, int y)
+            {
+                const int cellsPerTile = TerrainHeightField.TexelsPerTile / CollisionCell;
+                return y % cellsPerTile == 0 && _maps.Ladders.Contains(new Vector2Int(x / cellsPerTile, y / cellsPerTile - 1));
             }
 
             var atPoint = new Dictionary<Vector2Int, List<int>>();

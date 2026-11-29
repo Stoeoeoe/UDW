@@ -7,7 +7,8 @@ namespace Core.PixelWorld
     /// south-west corner. Plateau outlines are smoothed from the tile levels: every level's outline follows the bilinear
     /// blend of its tiles, which keeps straight runs on tile borders but rounds corners and turns stair-stepped borders
     /// into diagonals, plus a slight wobble so edges look drawn. A tile's centre keeps its level, so gameplay can keep
-    /// reading one level per tile. Ramps keep their exact slope, and next to them outlines keep to the tile edges.
+    /// reading one level per tile. Ramps keep their exact slope, and next to ramps and ladders outlines keep to the tile
+    /// edges.
     /// </summary>
     public sealed class TerrainHeightField : IGroundHeight
     {
@@ -48,9 +49,9 @@ namespace Core.PixelWorld
                 var v = (y + 0.5f) / TexelsPerTile - 0.5f;
                 int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
                 float fx = u - x0, fy = v - y0;
-                // Next to a ramp the outline keeps to the tile edges, so the walls beside it run straight and the
-                // ground it leads onto meets it flush.
-                if (NearRamp(x0, y0))
+                // Next to a ramp or a ladder the outline keeps to the tile edges, so the walls beside a ramp run
+                // straight, the ground it leads onto meets it flush, and a ladder leans on a straight face.
+                if (NearRamp(x0, y0) || NearLadder(x0, y0))
                 {
                     Heights[y * Width + x] = maps.LevelAt(tileX, tileY);
                     continue;
@@ -74,6 +75,14 @@ namespace Core.PixelWorld
             // Whether a tile, clamped to the maps, stands at least at the level.
             float Reaches(int tileX, int tileY, int level) =>
                 maps.LevelAt(Mathf.Clamp(tileX, 0, maps.Width - 1), Mathf.Clamp(tileY, 0, maps.Height - 1)) >= level ? 1 : 0;
+
+            // Whether any of the four tiles from the given south-west one is a ladder's foot or the cliff above it.
+            bool NearLadder(int tileX, int tileY)
+            {
+                foreach (var ladder in maps.Ladders)
+                    if (tileX >= ladder.x - 1 && tileX <= ladder.x && tileY >= ladder.y - 1 && tileY <= ladder.y + 1) return true;
+                return false;
+            }
 
             // Whether any of the four tiles from the given south-west one is a ramp.
             bool NearRamp(int tileX, int tileY)

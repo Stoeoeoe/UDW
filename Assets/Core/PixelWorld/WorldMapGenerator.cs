@@ -208,15 +208,18 @@ namespace Core.PixelWorld
         /// <see cref="WorldGenerationSettings.rampSpacing"/> tiles apart. Tiles inside <paramref name="keepFlat"/>
         /// take no part in a ramp.
         /// </summary>
-        public void AddRamps(WorldMaps maps, WorldGenerationSettings settings, RectInt keepFlat)
+        /// <returns>The tiles of each ramp rising north, both halves and all lanes.</returns>
+        public List<RectInt> AddRamps(WorldMaps maps, WorldGenerationSettings settings, RectInt keepFlat)
         {
+            var northRamps = new List<RectInt>();
             var random = new Unity.Mathematics.Random((uint)settings.seed * 2654435761u | 1u);
             // The same offsets as Generate, so the ramps follow its paths.
             random.NextFloat2(-10000, 10000);
             var pathOffset = random.NextFloat2(-10000, 10000);
             var climbs = new[] { new Vector2Int(0, 1), new Vector2Int(1, 0), new Vector2Int(-1, 0) };
             var taken = new HashSet<Vector2Int>();
-            var ramps = new List<Vector2Int>();
+            // Ladders placed before keep their distance from ramps like other ramps.
+            var ramps = new List<Vector2Int>(maps.Ladders);
             var lanes = new List<Vector2Int>();
 
             for (var y = 0; y < maps.Height; y++)
@@ -245,9 +248,23 @@ namespace Core.PixelWorld
 
                     foreach (var lane in lanes) Build(lane, toward);
                     ramps.Add(tile);
+                    if (toward.y > 0)
+                    {
+                        int west = tile.x, east = tile.x;
+                        foreach (var lane in lanes)
+                        {
+                            west = Mathf.Min(west, lane.x);
+                            east = Mathf.Max(east, lane.x);
+                        }
+
+                        northRamps.Add(new RectInt(west, tile.y, east - west + 1, 2));
+                    }
+
                     break;
                 }
             }
+
+            return northRamps;
 
             // Whether a ramp climbing towards the given side can start at the tile.
             bool Fits(Vector2Int start, Vector2Int toward)
@@ -279,6 +296,45 @@ namespace Core.PixelWorld
                 var upper = start + toward;
                 taken.Add(upper + toward);
                 maps.AddNorthRamp(start.x, start.y);
+            }
+        }
+
+        /// <summary>
+        /// Puts a ladder where a path meets a straight cliff one level high facing south: the path tile at the foot of
+        /// the cliff and the tiles beside it share a level, the three tiles above stand one level higher, the ground
+        /// above the ladder is flat, and ladders lie twice <see cref="WorldGenerationSettings.rampSpacing"/> tiles apart.
+        /// Runs before <see cref="AddRamps"/>, which keeps its ramps away from the ladders. Tiles inside
+        /// <paramref name="keepFlat"/> take no part.
+        /// </summary>
+        public void AddLadders(WorldMaps maps, WorldGenerationSettings settings, RectInt keepFlat)
+        {
+            var random = new Unity.Mathematics.Random((uint)settings.seed * 2654435761u | 1u);
+            // The same offsets as Generate, so the ladders follow its paths.
+            random.NextFloat2(-10000, 10000);
+            var pathOffset = random.NextFloat2(-10000, 10000);
+
+            for (var y = 1; y < maps.Height - 2; y++)
+            for (var x = 1; x < maps.Width - 1; x++)
+            {
+                var cell = noise.cellular(new float2(x + 0.5f, y + 0.5f) / settings.pathCellSize + pathOffset);
+                if (cell.y - cell.x >= settings.pathWidth) continue;
+                var level = maps.LevelAt(x, y);
+                if (!Flat(x - 1, y, level) || !Flat(x, y, level) || !Flat(x + 1, y, level)) continue;
+                if (!Flat(x - 1, y + 1, level + 1) || !Flat(x, y + 1, level + 1) || !Flat(x + 1, y + 1, level + 1)
+                    || !Flat(x, y + 2, level + 1))
+                    continue;
+                if (Crowded(x, y)) continue;
+                maps.Ladders.Add(new Vector2Int(x, y));
+            }
+
+            bool Flat(int x, int y, int level) =>
+                !keepFlat.Contains(new Vector2Int(x, y)) && maps.LevelAt(x, y) == level && maps.SlopeAt(x, y) == TileSlope.Flat;
+
+            bool Crowded(int x, int y)
+            {
+                foreach (var ladder in maps.Ladders)
+                    if (Mathf.Max(Mathf.Abs(ladder.x - x), Mathf.Abs(ladder.y - y)) < settings.rampSpacing * 2) return true;
+                return false;
             }
         }
 

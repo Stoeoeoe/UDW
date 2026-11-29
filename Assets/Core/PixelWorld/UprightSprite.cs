@@ -16,6 +16,10 @@ namespace Core.PixelWorld
         private IGroundHeight _ground;
         private Vector2 _origin;
         private Vector2 _offset;
+        private float _hopStart;
+        private float _hopDuration;
+        private float _hopHeight;
+        private SpriteRenderer _airShadow;
 
         /// <param name="origin">World position of the maps' south-west corner.</param>
         public void Bind(IGroundHeight ground, Material spriteMaterial, Vector2 origin = default)
@@ -33,6 +37,29 @@ namespace Core.PixelWorld
             LateUpdate();
         }
 
+        /// <summary>A short visual hop: the sprite rises and falls back along an arc, its ground point unchanged.</summary>
+        /// <param name="height">Highest point of the arc, in tiles.</param>
+        /// <param name="duration">Seconds from leaving the ground to landing.</param>
+        public void Hop(float height, float duration)
+        {
+            if (height <= 0 || duration <= 0) throw new ArgumentOutOfRangeException(nameof(height), "A hop needs a height and a duration.");
+            _hopStart = Time.time;
+            _hopDuration = duration;
+            _hopHeight = height;
+        }
+
+        /// <summary>
+        /// A shadow lying flat on the ground under the sprite's ground point, shown only while the sprite is in the air
+        /// (hopping), so the hop reads as leaving the ground. It must not be a child of this object, which stands upright.
+        /// </summary>
+        public void SetAirShadow(SpriteRenderer shadow)
+        {
+            if (!shadow || shadow.transform.IsChildOf(transform))
+                throw new ArgumentException("The air shadow must be a renderer outside the upright sprite.", nameof(shadow));
+            _airShadow = shadow;
+            _airShadow.enabled = false;
+        }
+
         /// <summary>The point on the ground the sprite stands on, in world space.</summary>
         public Vector2 GroundPoint => (Vector2)transform.parent.position + _offset;
 
@@ -43,7 +70,17 @@ namespace Core.PixelWorld
             if (!sprite) return;
 
             var ground = GroundPoint;
-            var level = _ground.GroundHeight(ground - _origin);
+            var groundLevel = _ground.GroundHeight(ground - _origin);
+            var level = groundLevel;
+            var hop = _hopDuration > 0 ? (Time.time - _hopStart) / _hopDuration : 1;
+            if (hop < 1) level += 4 * _hopHeight * hop * (1 - hop);
+            if (_airShadow)
+            {
+                _airShadow.enabled = hop < 1;
+                // Flat on the ground plane, a hair above the land so it draws over it.
+                _airShadow.transform.SetPositionAndRotation(
+                    new Vector3(Snap(ground.x), Snap(ground.y), -(groundLevel + 0.01f)), Quaternion.identity);
+            }
 
             // Snap the sprite's lower-left corner to world texels, then offset back to the pivot.
             var corner = (Vector2)sprite.bounds.min;

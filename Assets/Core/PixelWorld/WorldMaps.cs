@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Core.PixelWorld
@@ -38,6 +39,9 @@ namespace Core.PixelWorld
 
         /// <summary>The shape of each tile's top; <see cref="Levels"/> is its height on the low side.</summary>
         public TileSlope[] Slopes { get; }
+
+        /// <summary>Ladders, each given by the tile at its foot, south of a straight cliff one level high.</summary>
+        public List<Vector2Int> Ladders { get; } = new();
 
         public WorldMaps(int width, int height)
         {

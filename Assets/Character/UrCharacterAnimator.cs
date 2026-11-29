@@ -79,8 +79,14 @@ namespace Character
         }
         private void Update()
         {
-            // The walk and run cycles keep pace with the controller's speed factor, e.g. slowed strides on a ramp.
-            if (_locomotionState != null && _locomotionState.IsPlaying) _locomotionState.Speed = character.Controller.SpeedFactor;
+            // The walk and run cycles keep pace with the controller's speed factor, e.g. slowed strides on a ramp. When the
+            // ground stops the actor altogether (input pressing sideways on a ladder), it holds the cycle's first frame.
+            if (_locomotionState != null && _locomotionState.IsPlaying)
+            {
+                var factor = character.Controller.SpeedFactor;
+                _locomotionState.Speed = factor;
+                if (factor < 0.01f) _locomotionState.NormalizedTime = 0;
+            }
             if (_namedAnimationActive && _namedState.NormalizedTime >= 1f)
             {
                 _namedAnimationActive = false;

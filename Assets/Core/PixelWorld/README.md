@@ -57,8 +57,8 @@ Collision comes from the height field too (`CreateCliffCollision`): an edge wher
 four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Ramps
 climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
 steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
-characters and trees rise along ramps texel by texel; in the noise demo the tile levels. The location also gives the bound character's
-`Controller2D` a `SpeedScale` that keeps its on-screen speed constant on ramps: climbing m levels per tile along a
+characters and trees rise along ramps texel by texel; in the noise demo the tile levels. The location also steers the bound character's
+`Controller2D` (`Steer`) to keep its on-screen speed constant on ramps: climbing m levels per tile along a
 direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided by that length (two thirds up or down a
 north ramp, about 0.71 along an east or west ramp). The character animator plays the walk and run cycles at the controller's
 `SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on, so the
@@ -74,9 +74,28 @@ behind fits, up to `rampWidth` tiles wide and `rampSpacing` tiles apart; the loc
 flat and plants no trees on ramps. `minimumPlateau` merges small plateaus and evens out one-tile strips, and
 `northRise` tilts the ground up towards the north so most steps become cliffs facing the camera.
 
+`WorldMapGenerator.AddLadders` runs first and puts ladders where a path meets a straight cliff one level high facing
+south, twice `rampSpacing` apart; ramps then keep their spacing from the ladders. The location paves every second north
+ramp, with a tile before and after it, so it shows as stairs.
+
+### Ladders
+
+`WorldMaps.Ladders` lists ladders by the tile at their foot. The height field keeps the cliff behind a ladder straight,
+its collision opens there, and `PixelWorldScenery.CreateLadders` leans a ladder sprite (`Art/Ladder.png`, a placeholder)
+on the face. Characters stand on `PixelWorldGround`: the height field, raised over a climbing zone half a tile deep in
+front of each ladder, so a character walking into the ladder rises up the face and comes out on top. The zone is
+shallower than the gap a character's collider keeps from a cliff, so walking along a cliff's foot never enters it.
+A ladder is a rail: a character walking at it (up from below the face, down from above) gets on, is pinned to its
+centre so its collider fits the opening, faces the cliff (`Orientation2D.Lock`, so input cannot turn it), and moves
+only up or down, slowed to keep its on-screen speed,
+until it leaves at either end (`PixelWorldLocation.Steer`, through `Controller2D.Steer`). Without input it hangs still,
+and input pressing sideways holds the walk cycle on its first frame. Climbing over the top edge, it makes a short hop
+(`UprightSprite.Hop`, visual only) while a drop shadow (`Art/AirShadow.png`) stays on the ground under it.
+
 Turning on **Slope Showcase** on the location replaces the generated world with `SlopeShowcase`, a small hand-made
 layout in front of the house for judging how elevation looks: a terrace reached by a north ramp and a raised block with
-a north, an east and a west ramp. A cobbled path leads up the terrace ramp, so it shows as stairs.
+a north, an east and a west ramp and a ladder up its south face. A cobbled path leads up the terrace ramp, so it shows as
+stairs.
 
 Ramps rising east or west shear into one-texel diagonal steps. A ramp rising north covers one and a half tiles of
 screen per tile, so the land shader takes its sample tiles by screen texel and still draws one texel per pixel; material
