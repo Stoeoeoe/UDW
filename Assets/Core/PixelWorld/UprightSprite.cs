@@ -13,20 +13,20 @@ namespace Core.PixelWorld
     public sealed class UprightSprite : MonoBehaviour
     {
         private SpriteRenderer _renderer;
-        private WorldMaps _maps;
+        private IGroundHeight _ground;
         private Vector2 _origin;
         private Vector2 _offset;
 
         /// <param name="origin">World position of the maps' south-west corner.</param>
-        public void Bind(WorldMaps maps, Material spriteMaterial, Vector2 origin = default)
+        public void Bind(IGroundHeight ground, Material spriteMaterial, Vector2 origin = default)
         {
-            if (maps == null || !spriteMaterial || !transform.parent)
-                throw new InvalidOperationException("An upright sprite needs maps, its material and a parent ground point.");
+            if (ground == null || !spriteMaterial || !transform.parent)
+                throw new InvalidOperationException("An upright sprite needs the ground height, its material and a parent ground point.");
             // Only the first bind sees the authored offset; afterwards this component owns the position.
-            if (_maps == null) _offset = transform.localPosition;
+            if (_ground == null) _offset = transform.localPosition;
             _renderer = GetComponent<SpriteRenderer>();
             _renderer.sharedMaterial = spriteMaterial;
-            _maps = maps;
+            _ground = ground;
             _origin = origin;
             transform.localRotation = Quaternion.identity;
             transform.rotation = Quaternion.Euler(-90, 0, 0); // sprite up becomes height (-Z), facing south
@@ -35,15 +35,12 @@ namespace Core.PixelWorld
 
         private void LateUpdate()
         {
-            if (_maps == null) return;
+            if (_ground == null) return;
             var sprite = _renderer.sprite;
             if (!sprite) return;
 
             var ground = (Vector2)transform.parent.position + _offset;
-            var tile = Vector2Int.FloorToInt(ground - _origin);
-            var level = tile.x >= 0 && tile.y >= 0 && tile.x < _maps.Width && tile.y < _maps.Height
-                ? _maps.LevelAt(tile.x, tile.y)
-                : 0;
+            var level = _ground.GroundHeight(ground - _origin);
 
             // Snap the sprite's lower-left corner to world texels, then offset back to the pivot.
             var corner = (Vector2)sprite.bounds.min;

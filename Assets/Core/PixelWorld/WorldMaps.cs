@@ -26,7 +26,7 @@ namespace Core.PixelWorld
     }
 
     /// <summary>The 2D maps a generated world is built from, one value per tile, row-major from the south-west corner.</summary>
-    public sealed class WorldMaps
+    public sealed class WorldMaps : IGroundHeight
     {
         public int Width { get; }
         public int Height { get; }
@@ -54,6 +54,13 @@ namespace Core.PixelWorld
         public int LevelAt(int x, int y) => Levels[Index(x, y)];
 
         public TileSlope SlopeAt(int x, int y) => Slopes[Index(x, y)];
+
+        /// <summary>The level of the tile at the position; outside the maps, level 0.</summary>
+        public float GroundHeight(Vector2 mapPosition)
+        {
+            var tile = Vector2Int.FloorToInt(mapPosition);
+            return tile.x >= 0 && tile.y >= 0 && tile.x < Width && tile.y < Height ? LevelAt(tile.x, tile.y) : 0;
+        }
 
         /// <summary>
         /// Makes a north ramp from a lower tile at the given level up into the ground one level higher behind it: the

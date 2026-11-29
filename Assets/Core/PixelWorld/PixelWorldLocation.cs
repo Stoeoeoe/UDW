@@ -70,6 +70,7 @@ namespace Core.PixelWorld
 
         public WorldMaps Maps { get; private set; }
         public GroundMaterialMap Materials { get; private set; }
+        public TerrainHeightField Heights { get; private set; }
 
         private PixelWorldLook _look;
         private PixelWorldScenery _scenery;
@@ -100,9 +101,10 @@ namespace Core.PixelWorld
             _look = new PixelWorldLook(Maps, occluders, shadowPerLevel, awayTint, shadowTint, origin);
 
             _scenery = new PixelWorldScenery(Maps, origin, transform);
-            _scenery.CreateLand(new TerrainHeightField(Maps, generation.seed), Materials, groundTiles, cliffTiles, landMaterial);
-            _scenery.CreateCliffCollision();
-            _scenery.CreateTrees(treeTiles, tree, treeGroundPixel, treeProxy, hybridMaterial);
+            Heights = new TerrainHeightField(Maps, generation.seed);
+            _scenery.CreateLand(Heights, Materials, groundTiles, cliffTiles, landMaterial);
+            _scenery.CreateCliffCollision(Heights);
+            _scenery.CreateTrees(treeTiles, Heights, tree, treeGroundPixel, treeProxy, hybridMaterial);
             _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
@@ -154,7 +156,7 @@ namespace Core.PixelWorld
                 throw new InvalidOperationException($"Character '{character.name}' needs its animated sprite on a child object.");
             var upright = graphics.GetComponent<UprightSprite>();
             if (!upright) upright = graphics.gameObject.AddComponent<UprightSprite>();
-            upright.Bind(Maps, spriteMaterial, MapManager.TileVisualOffset);
+            upright.Bind(Heights, spriteMaterial, MapManager.TileVisualOffset);
             _bound = character;
         }
 

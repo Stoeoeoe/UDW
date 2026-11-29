@@ -49,7 +49,13 @@ rock band from the cliff sheet with a dark outer line where lower ground meets h
 projection shows those faces edge-on), and a shadow band at the foot of a face. Height steps of up to 1.5 texels per
 texel count as ramps, not drops. Faces take the cliff sheet's top face along their top edge and its body below; a face
 whose higher side lies to the west takes the away tint. Every texel is traced for cast shadow through the height field
-and the occluders. Collision still follows tile levels (`CreateCliffCollision`).
+and the occluders.
+
+Collision comes from the height field too (`CreateCliffCollision`): an edge wherever two neighbouring cells of four by
+four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Ramps
+climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
+steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
+characters and trees rise along ramps texel by texel; in the noise demo the tile levels.
 
 ### Ramps
 
@@ -174,9 +180,8 @@ are no ramps yet, so a character stays on the level it starts on.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
-- In the generated location ramps still block walking: collision and the character's height treat a ramp as its low
-  level, and collision follows tile edges rather than the smoothed outlines. Sprites and trees stand at their tile's
-  level and are shadowed from the tile level map. There is no farmland yet. The tile highlight, held items and emotes
+- In the generated location sprites are shadowed from the tile level map, not the height field. Ramps have no stair
+  art yet. There is no farmland yet. The tile highlight, held items and emotes
   still draw flat on the ground. Camera shake and mouse picking still use the Cinemachine camera.
 - In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

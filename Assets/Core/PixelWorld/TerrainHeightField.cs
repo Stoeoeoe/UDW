@@ -9,7 +9,7 @@ namespace Core.PixelWorld
     /// into diagonals, plus a slight wobble so edges look drawn. A tile's centre keeps its level, so gameplay can keep
     /// reading one level per tile. Ramps keep their exact slope, and next to them outlines keep to the tile edges.
     /// </summary>
-    public sealed class TerrainHeightField
+    public sealed class TerrainHeightField : IGroundHeight
     {
         public const int TexelsPerTile = PixelWorldCamera.PixelsPerUnit;
 
@@ -87,6 +87,13 @@ namespace Core.PixelWorld
 
                 return false;
             }
+        }
+
+        /// <summary>The height of the texel at the position; outside the field, the nearest edge texel's.</summary>
+        public float GroundHeight(Vector2 mapPosition)
+        {
+            var texel = Vector2Int.FloorToInt(mapPosition * TexelsPerTile);
+            return Heights[Mathf.Clamp(texel.y, 0, Height - 1) * Width + Mathf.Clamp(texel.x, 0, Width - 1)];
         }
 
         public Texture2D CreateTexture()
