@@ -46,7 +46,9 @@ sort against the land as before.
 Cliff edges are drawn as an art layer in the style of top-down cliff tilesets: a dark outline and a light lip along
 drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south face, a
 rock band from the cliff sheet with a dark outer line where lower ground meets higher ground to its east or west (the
-projection shows those faces edge-on), and a shadow band at the foot of a face. Height steps of up to 1.5 texels per
+projection shows those faces edge-on), and a shadow band at the foot of a face. North ramps on paved ground (gravel or
+cobblestone) are drawn as stone steps from the cobblestone sample tile: a dark riser with a shadow line at its foot, a
+light nosing, then the tread, one step per four texels of height. They are the same walkable ramp underneath. Height steps of up to 1.5 texels per
 texel count as ramps, not drops. Faces take the cliff sheet's top face along their top edge and its body below; a face
 whose higher side lies to the west takes the away tint. Every texel is traced for cast shadow through the height field
 and the occluders.
@@ -74,7 +76,7 @@ flat and plants no trees on ramps. `minimumPlateau` merges small plateaus and ev
 
 Turning on **Slope Showcase** on the location replaces the generated world with `SlopeShowcase`, a small hand-made
 layout in front of the house for judging how elevation looks: a terrace reached by a north ramp and a raised block with
-a north, an east and a west ramp.
+a north, an east and a west ramp. A cobbled path leads up the terrace ramp, so it shows as stairs.
 
 Ramps rising east or west shear into one-texel diagonal steps. A ramp rising north covers one and a half tiles of
 screen per tile, so the land shader takes its sample tiles by screen texel and still draws one texel per pixel; material
@@ -185,8 +187,8 @@ are no ramps yet, so a character stays on the level it starts on.
 - `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
-- In the generated location sprites are shadowed from the tile level map, not the height field. Ramps have no stair
-  art yet. There is no farmland yet. The tile highlight, held items and emotes
+- In the generated location sprites are shadowed from the tile level map, not the height field. Only north ramps on
+  paved paths become stairs; east and west ramps stay plain, and generated paths are rarely paved. There is no farmland yet. The tile highlight, held items and emotes
   still draw flat on the ground. Camera shake and mouse picking still use the Cinemachine camera.
 - In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).

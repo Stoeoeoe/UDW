@@ -7,13 +7,14 @@ namespace Core.PixelWorld
     /// A small hand-made layout for judging how elevation looks, independent of generation, within one screen south of
     /// the location's house: the house stands on a terrace one level up, reached by a north ramp, and in front of it a
     /// raised block has a north, an east and a west ramp, all three tiles wide. Ground east of the block is dirt, the
-    /// rest grass.
+    /// rest grass, and a cobbled path leads up the terrace ramp, so it shows as stairs.
     /// </summary>
     public static class SlopeShowcase
     {
         private static readonly RectInt Block = new(36, 30, 11, 6);
         private const int TerraceY = 40;
         private const int DirtX = 49;
+        private static readonly RectInt StairPath = new(52, 33, 3, 10);
 
         public static WorldMaps CreateMaps(int width, int height)
         {
@@ -41,6 +42,7 @@ namespace Core.PixelWorld
             var materials = new GroundMaterialMap(maps.Width, maps.Height);
             materials.FillTiles(new RectInt(0, 0, DirtX, maps.Height), GroundMaterial.Grass);
             materials.FillTiles(new RectInt(DirtX, 0, maps.Width - DirtX, maps.Height), GroundMaterial.Dirt);
+            materials.FillTiles(StairPath, GroundMaterial.Cobblestone);
             return materials;
         }
     }

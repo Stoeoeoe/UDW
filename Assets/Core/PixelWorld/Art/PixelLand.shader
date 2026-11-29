@@ -11,7 +11,8 @@
 // Edge art in the style of top-down cliff tilesets marks the height changes on the tops: a dark outline and a light lip
 // along drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south
 // face, a rock band with a dark outer line where lower ground meets higher ground to its east or west (the projection
-// shows those faces edge-on), and a shadow band at the foot of a face. Light is stepped: faces whose higher side is to
+// shows those faces edge-on), and a shadow band at the foot of a face. North ramps on paved ground (gravel or
+// cobblestone) are drawn as stone steps: a dark riser with a shadow line at its foot, a light nosing, then the tread. Light is stepped: faces whose higher side is to
 // the west take the away tint, and everything is traced for cast shadow through the height field and the occluders.
 Shader "PixelWorld/Land"
 {
@@ -58,6 +59,11 @@ Shader "PixelWorld/Land"
             // Height differences up to this many texels per texel of distance are ramps, not drops: a ramp climbs at most
             // one texel per texel.
             #define STEP 1.5
+            // Paved materials (GroundMaterial.Gravel and Cobblestone), whose north ramps are drawn as stairs.
+            #define MATERIAL_GRAVEL 3
+            #define MATERIAL_COBBLESTONE 7
+            // Texels of height each stair step climbs.
+            #define STAIR_RISE 4
 
             TEXTURE2D(_HeightMap);
             TEXTURE2D(_MaterialMap);
@@ -161,7 +167,29 @@ Shader "PixelWorld/Land"
                 return false;
             }
 
-            half3 TopColor(int2 ground, int2 screenTexel, float height)
+            // Whether a ground texel lies on a ramp rising north (TileSlope.RisesNorthLower or RisesNorthUpper).
+            bool OnNorthRamp(int2 ground)
+            {
+                int slope = (int)round(LOAD_TEXTURE2D(_PixelLevelMap, ground >> 4).g * 255);
+                return slope == 1 || slope == 2;
+            }
+
+            // A stone step texel. A north ramp climbs half a texel per ground texel and shows one and a half screen
+            // rows per ground texel, so each screen row climbs a third of a texel: the height under this pixel is the
+            // texel's height less a third of how far the pixel lies below its top.
+            half3 StairColor(int2 screenTexel, float height, float below)
+            {
+                float climbed = height - below / 3;
+                float phase = frac(climbed / STAIR_RISE);
+                int2 atlas = int2(0, (MATERIAL_COUNT - 1 - MATERIAL_COBBLESTONE) * 16) + (screenTexel & 15);
+                half3 stone = LOAD_TEXTURE2D(_GroundTiles, atlas).rgb;
+                if (phase < 0.09) return stone * _OutlineTint.rgb;
+                if (phase < 0.34) return stone * _PixelAwayTint.rgb;
+                if (phase < 0.42) return saturate(stone * _LipTint.rgb);
+                return stone;
+            }
+
+            half3 TopColor(int2 ground, int2 screenTexel, float height, float below)
             {
                 int material = MaterialAtTexel(ground);
                 bool rim = MaterialAtTexel(ground + int2(1, 0)) < material || MaterialAtTexel(ground - int2(1, 0)) < material
@@ -209,6 +237,8 @@ Shader "PixelWorld/Land"
                 for (int f = 1; f <= FOOT_TEXELS; f++)
                     if (HeightNear(ground + int2(0, f)) > height + STEP * f) return color * _PixelShadowTint.rgb;
 
+                if ((material == MATERIAL_GRAVEL || material == MATERIAL_COBBLESTONE) && OnNorthRamp(ground))
+                    return StairColor(screenTexel, height, below);
                 return color;
             }
 
@@ -259,7 +289,7 @@ Shader "PixelWorld/Land"
                 float4 clip = TransformWorldToHClip(positionWS);
                 depth = clip.z / clip.w;
 
-                half3 color = top ? TopColor(ground, screenTexel, height) : FaceColor(ground, screenTexel, below);
+                half3 color = top ? TopColor(ground, screenTexel, height, below) : FaceColor(ground, screenTexel, below);
                 float shadowHeight = top ? height : height - below;
                 float2 shadowGround = top ? ground + 0.5 : float2(ground.x + 0.5, ground.y - 0.1);
                 if (InShadow(shadowGround, shadowHeight)) color *= _PixelShadowTint.rgb;
