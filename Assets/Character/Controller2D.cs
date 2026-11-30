@@ -12,6 +12,10 @@ namespace Character
         [SerializeField] float _acceleration = 60f;
         [SerializeField] float _deceleration = 60f;
 
+        [Tooltip("Acceleration while the input points against the current movement, so turning around is snappy; " +
+                 "a right-angle turn gets half of the extra, moving straight on none.")]
+        [SerializeField] float _turnaroundAcceleration = 150f;
+
         [Tooltip("Tiles the actor may be nudged sideways to slip around a corner it walks into straight on (0 = none).")]
         [SerializeField] float _cornerForgiveness = 0.3f;
 
@@ -119,6 +123,15 @@ namespace Character
                 target = steered;
             }
             float rate = _movementInput.sqrMagnitude > 0.01f ? _acceleration : _deceleration;
+            // Turning: the more the target turns away from the current movement, the faster the velocity swings over,
+            // fully when turning around, half at a right angle.
+            var velocity = _rb.linearVelocity;
+            if (target != Vector2.zero && velocity.sqrMagnitude > 0.01f)
+            {
+                var turn = 0.5f - 0.5f * Vector2.Dot(velocity.normalized, target.normalized);
+                rate = Mathf.Lerp(rate, _turnaroundAcceleration, turn);
+            }
+
             _rb.linearVelocity = _immediateAcceleration
                 ? target : Vector2.MoveTowards(_rb.linearVelocity, target, rate * Time.fixedDeltaTime);
             if (Constrain != null) _rb.linearVelocity = Constrain(_rb.linearVelocity);
