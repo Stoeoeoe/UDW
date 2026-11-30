@@ -310,10 +310,22 @@ namespace Core.PixelWorld
         private void Start()
         {
             if (_characters.MainCharacter) Bind(_characters.MainCharacter);
+
+            // The pixel world display covers the whole screen, so the main camera draws nothing here. It stays enabled,
+            // as the pointer, prompts and dialogue read Camera.main.
+            _mainCamera = UnityEngine.Camera.main;
+            if (!_mainCamera) throw new InvalidOperationException("The pixel world location needs a camera tagged MainCamera.");
+            _mainCameraMask = _mainCamera.cullingMask;
+            _mainCamera.cullingMask = 0;
         }
+
+        private UnityEngine.Camera _mainCamera;
+        private int _mainCameraMask;
 
         private void OnDestroy()
         {
+            // The main camera outlives the location, except when the game quits.
+            if (_mainCamera) _mainCamera.cullingMask = _mainCameraMask;
             if (_bound) _bound.OnMovementStateChanged -= OnBoundMovementStateChanged;
             _look?.Dispose();
             _scenery?.Dispose();
