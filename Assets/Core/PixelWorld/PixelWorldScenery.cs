@@ -41,7 +41,8 @@ namespace Core.PixelWorld
         /// <see cref="GroundTileVariations"/> 16 px sample tiles per material, in <see cref="GroundMaterial"/> order from
         /// the top); faces take the cliff sheet (top face on the left half, body face on the right).
         /// </summary>
-        public void CreateLand(TerrainHeightField heights, GroundMaterialMap materials, Texture2D groundTiles,
+        /// <returns>The land object.</returns>
+        public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, Texture2D groundTiles,
             Texture2D cliffTiles, Material landMaterial)
         {
             if (heights.Width != _maps.Width * TerrainHeightField.TexelsPerTile
@@ -76,7 +77,7 @@ namespace Core.PixelWorld
             _owned.Add(materialMap);
             _owned.Add(material);
             _owned.Add(mesh);
-            Create("Land", mesh, material, null);
+            return Create("Land", mesh, material, null);
         }
 
         /// <summary>

@@ -32,6 +32,13 @@ namespace Core.PixelWorld
         [Tooltip("Replace the generated world with the hand-made slope showcase, without trees.")]
         [SerializeField] private bool slopeShowcase;
 
+        [Tooltip("Debug: show the terrain as 3D blocks in the Scene view, in place of the flat land there; the game view " +
+                 "is unchanged. Takes effect when the location starts.")]
+        [SerializeField] private bool terrainPreview;
+
+        [Tooltip("Material the terrain preview is drawn with (PixelWorld/TerrainPreview).")]
+        [SerializeField] private Material terrainPreviewMaterial;
+
         [SerializeField] private WorldGenerationSettings generation = new()
         {
             seed = 1, width = 96, height = 96, levels = 4, hillSize = 28,
@@ -256,7 +263,14 @@ namespace Core.PixelWorld
 
             _scenery = new PixelWorldScenery(Maps, origin, transform);
             Heights = new TerrainHeightField(Maps, generation.seed);
-            _scenery.CreateLand(Heights, Materials, groundTiles, cliffTiles, landMaterial);
+            var land = _scenery.CreateLand(Heights, Materials, groundTiles, cliffTiles, landMaterial);
+            if (terrainPreview)
+            {
+                var preview = new GameObject("Terrain preview", typeof(TerrainPreview));
+                preview.transform.SetParent(transform, false);
+                preview.transform.position = origin;
+                preview.GetComponent<TerrainPreview>().Show(Heights, Materials, terrainPreviewMaterial, land, pixelCamera);
+            }
             _scenery.CreateCliffCollision(Heights);
             _ground = new PixelWorldGround(Heights, Maps.Ladders);
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
@@ -365,6 +379,7 @@ namespace Core.PixelWorld
 
         /// <summary>Animations a character lands with: kneeling after a jump or drop, crouching after a hop in place.</summary>
         private const string HeavyLanding = "Land", LightLanding = "LandLight";
+
 
         /// <summary>The landing animation the bound character's current time in the air ends with, if any.</summary>
         private string _landing;

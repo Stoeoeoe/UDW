@@ -230,3 +230,10 @@ are no ramps yet, so a character stays on the level it starts on.
   still draw flat on the ground. Camera shake and mouse picking still use the Cinemachine camera.
 - In the noise demo the walker moves freely and steps straight onto any level.
 - Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).
+
+For debugging, **Terrain preview** on the location shows the terrain as 3D blocks in the Scene view (`TerrainPreview`,
+drawn with `Art/PixelTerrainPreview.shader`): the height field sampled per material cell and raised towards -Z, one
+unit per level, in the game's own world coordinates, so characters, trees and the house stand on it. Tops are colored by
+ground material, slightly brighter per level, and cliff faces are grey. The game view is unchanged, and the Scene view
+hides the flat land quad and the game image's overlay canvas (which it draws as a huge rectangle at the origin)
+meanwhile.

@@ -108,6 +108,9 @@ namespace Core.PixelWorld
             _output.texture = _target;
         }
 
+        /// <summary>The overlay canvas showing the low-resolution image.</summary>
+        public GameObject Output => _output.canvas.gameObject;
+
         /// <summary>A camera that only clears the screen, and an overlay canvas showing the low-resolution image.</summary>
         private void CreateOutput()
         {

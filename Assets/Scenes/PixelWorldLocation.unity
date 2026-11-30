@@ -199,6 +199,8 @@ MonoBehaviour:
   mapId: base:generated_world
   pixelCamera: {fileID: 1461704966}
   slopeShowcase: 0
+  terrainPreview: 0
+  terrainPreviewMaterial: {fileID: 2100000, guid: 562d36bb1e230184eb97beacfd0d8ac2, type: 2}
   generation:
     seed: 1
     width: 96
@@ -226,6 +228,29 @@ MonoBehaviour:
   - {fileID: 21300000, guid: dd0795cf10fd0e64fab734df01a7210c, type: 3}
   - {fileID: 21300000, guid: ce21b803b2d8111439810fa255c15fa0, type: 3}
   shadowMaterial: {fileID: 2100000, guid: ca215bf22b53f62459bb9b066eeedd48, type: 2}
+  dustStrengths:
+  - material: 0
+    strength: 0.6
+  - material: 1
+    strength: 1
+  - material: 2
+    strength: 0.6
+  - material: 3
+    strength: 0.6
+  - material: 4
+    strength: 0.6
+  - material: 5
+    strength: 0.6
+  - material: 6
+    strength: 0.35
+  - material: 7
+    strength: 0.6
+  footstepDust: 0.5
+  heavyDipPixels: 0
+  lightDipPixels: 0
+  cameraLeadTime: 0.06
+  cameraLeadMax: 0.6
+  cameraLeadSmoothing: 0.8
   dustFrames:
   - {fileID: 21300000, guid: 948ff4f4c2b92944a8dd31f5d06461fb, type: 3}
   - {fileID: 21300000, guid: 1d0e5b062972b5e4fae7b7973c674ba5, type: 3}
