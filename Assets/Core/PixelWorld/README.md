@@ -59,7 +59,8 @@ taller than one level are solid. Cliffs one level high have no collider: a chara
 and drops down along a short arc with its air shadow, and the location stops it walking up them: every physics step it checks the
 leading side of the character's collider, swept along the step, against the height field and drops any axis that would
 climb, on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as
-along a wall. Jumps and ladders are exempt.
+along a wall. Walking straight into a corner it only clips, by up to 0.3 tiles, it slips sideways around it, like
+`Controller2D`'s corner forgiveness at colliders. Jumps and ladders are exempt.
 Jump (Space, the `Jump` input action) keeps the character's momentum: it flies on in the direction it moves at its
 speed for about half a second, peaking a tile and a half above the take-off point however high it lands, and lands
 without losing that speed, so running jumps further than walking, passing one-level cliffs in the air and

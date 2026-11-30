@@ -437,26 +437,53 @@ namespace Core.PixelWorld
             var half = box.size * 0.5f;
             var limit = _ground.GroundHeight(feet) + 0.5f;
             var step = velocity * Time.fixedDeltaTime;
-            if (step.x != 0 && Climbs(new Vector2(centre.x + Mathf.Sign(step.x) * half.x, centre.y), new Vector2(step.x, 0), Vector2.up * half.y))
-                velocity.x = 0;
-            if (step.y != 0 && Climbs(new Vector2(centre.x, centre.y + Mathf.Sign(step.y) * half.y), new Vector2(0, step.y), Vector2.right * half.x))
-                velocity.y = 0;
+            var blockX = step.x != 0 && Climbs(Vector2.zero, new Vector2(step.x, 0));
+            var blockY = step.y != 0 && Climbs(Vector2.zero, new Vector2(0, step.y));
+
+            // Walking straight into a corner of the cliff, slip sideways around it as Controller2D does at walls.
+            var speed = velocity.magnitude;
+            var straightX = Mathf.Abs(velocity.y) <= 0.1f * Mathf.Abs(velocity.x);
+            var straightY = Mathf.Abs(velocity.x) <= 0.1f * Mathf.Abs(velocity.y);
+            if ((blockX && straightX) || (blockY && straightY))
+            {
+                var forward = blockX ? new Vector2(step.x, 0) : new Vector2(0, step.y);
+                var side = blockX ? Vector2.up : Vector2.right;
+                for (var shift = CornerStep; shift <= CornerForgiveness + 0.0001f; shift += CornerStep)
+                foreach (var sign in new[] { 1f, -1f })
+                {
+                    var offset = side * (sign * shift);
+                    if (Climbs(Vector2.zero, offset) || Climbs(offset, forward)) continue;
+                    return side * (sign * speed);
+                }
+            }
+
+            if (blockX) velocity.x = 0;
+            if (blockY) velocity.y = 0;
             return velocity;
 
-            // Whether any point along the leading side (its middle, spread along the given half extent), swept along
-            // the step, is too high.
-            bool Climbs(Vector2 middle, Vector2 sweep, Vector2 spread)
+            // Whether the collider's side leading along the move, with the collider shifted by the offset, would reach
+            // ground too high anywhere along the move: points along that side, swept along the move.
+            bool Climbs(Vector2 offset, Vector2 move)
             {
+                var direction = move.normalized;
+                var middle = centre + offset + Vector2.Scale(direction, half);
+                var spread = new Vector2(Mathf.Abs(direction.y) * half.x, Mathf.Abs(direction.x) * half.y);
                 for (var s = 1; s <= ClimbSweep; s++)
                 for (var i = 0; i < ClimbProbes; i++)
                 {
                     var along = Mathf.Lerp(-0.98f, 0.98f, i / (ClimbProbes - 1f));
-                    if (_ground.GroundHeight(middle + sweep * ((float)s / ClimbSweep) + spread * along) > limit) return true;
+                    if (_ground.GroundHeight(middle + move * ((float)s / ClimbSweep) + spread * along) > limit) return true;
                 }
 
                 return false;
             }
         }
+
+        /// <summary>Tiles a character may be nudged sideways to slip around a corner of a cliff it walks into straight on.</summary>
+        private const float CornerForgiveness = 0.3f;
+
+        /// <summary>Tiles between the sideways shifts tried when slipping around a corner: one pixel.</summary>
+        private const float CornerStep = 1f / 16;
 
         /// <summary>How far ahead the ground is sampled to find the slope under a walking character, in tiles.</summary>
         private const float SlopeProbe = 0.25f;

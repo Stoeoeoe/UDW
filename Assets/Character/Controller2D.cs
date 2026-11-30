@@ -12,6 +12,15 @@ namespace Character
         [SerializeField] float _acceleration = 60f;
         [SerializeField] float _deceleration = 60f;
 
+        [Tooltip("Tiles the actor may be nudged sideways to slip around a corner it walks into straight on (0 = none).")]
+        [SerializeField] float _cornerForgiveness = 0.3f;
+
+        /// <summary>Tiles between the sideways shifts tried when slipping around a corner: one pixel.</summary>
+        const float CornerStep = 1f / 16;
+
+        /// <summary>Tiles ahead an obstacle must be within to count as walked into.</summary>
+        const float CornerLookAhead = 0.1f;
+
         public Vector2 CurrentVelocity => _rb.linearVelocity;
 
         /// <summary>
@@ -45,7 +54,13 @@ namespace Character
         /// cycle can keep pace.</summary>
         public float SpeedFactor { get; private set; } = 1;
 
-        void Awake() => _rb = GetComponent<Rigidbody2D>();
+        BoxCollider2D _box;
+
+        void Awake()
+        {
+            _rb = GetComponent<Rigidbody2D>();
+            _box = GetComponent<BoxCollider2D>();
+        }
 
         /// <summary>Called by the MovementAbility each Update to set desired direction and speed.</summary>
         public void SetMovementInput(Vector2 input, float maxSpeed)
@@ -96,6 +111,7 @@ namespace Character
         {
             Vector2 target = _movementInput.normalized * _maxSpeed;
             SpeedFactor = 1;
+            if (!IsMovementOwned) target = SlipAroundCorner(target);
             if (Steer != null && target != Vector2.zero)
             {
                 var steered = Steer(target);
@@ -109,6 +125,49 @@ namespace Character
 
             if (_rb.linearVelocity.sqrMagnitude > 0.01f)
                 CurrentDirection = _rb.linearVelocity.normalized;
+        }
+
+        /// <summary>
+        /// Corner forgiveness: walking straight along one axis into an obstacle that a sideways shift of up to
+        /// <c>_cornerForgiveness</c> would clear, the actor moves sideways towards the nearer free side until the way
+        /// ahead is open, so it slips around a corner it only clips instead of stopping dead. Diagonal movement already
+        /// slides along walls and is left alone.
+        /// </summary>
+        Vector2 SlipAroundCorner(Vector2 target)
+        {
+            if (!_box || _cornerForgiveness <= 0 || target == Vector2.zero) return target;
+            float along = Mathf.Abs(target.x), across = Mathf.Abs(target.y);
+            if (Mathf.Min(along, across) > 0.1f * Mathf.Max(along, across)) return target;
+            var forward = along > across ? new Vector2(Mathf.Sign(target.x), 0) : new Vector2(0, Mathf.Sign(target.y));
+            var side = new Vector2(forward.y, forward.x);
+            var look = Mathf.Max(CornerLookAhead, target.magnitude * Time.fixedDeltaTime);
+            if (!Blocked(Vector2.zero, forward, look)) return target;
+
+            for (var shift = CornerStep; shift <= _cornerForgiveness + 0.0001f; shift += CornerStep)
+            foreach (var sign in new[] { 1f, -1f })
+            {
+                var offset = side * (sign * shift);
+                if (Blocked(Vector2.zero, side * sign, shift) || Blocked(offset, forward, look)) continue;
+                return side * (sign * target.magnitude);
+            }
+
+            return target;
+        }
+
+        /// <summary>Whether the actor's box, moved by the offset, would hit something solid within the distance.</summary>
+        bool Blocked(Vector2 offset, Vector2 direction, float distance)
+        {
+            var hits = Physics2D.BoxCastAll(_rb.position + _box.offset + offset, _box.size, 0, direction, distance,
+                Physics2D.GetLayerCollisionMask(gameObject.layer));
+            foreach (var hit in hits)
+            {
+                if (hit.collider.isTrigger || hit.rigidbody == _rb) continue;
+                // Surfaces merely touched from the side do not stop movement in this direction.
+                if (Vector2.Dot(hit.normal, direction) > -0.01f) continue;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>Stops all movement, including owned movement, without releasing its owner.</summary>
