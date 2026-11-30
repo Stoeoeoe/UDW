@@ -33,6 +33,7 @@ namespace Character
         private bool _isBound;
         private AnimancerState _namedState;
         private bool _namedAnimationActive;
+        private bool _namedAnimationEndsOnMovement;
         private ActionExecutor _actions;
         private bool _interactionAnimationActive;
         private CharacterAnimationSet _interactionSet;
@@ -140,6 +141,8 @@ namespace Character
         {
             if (_holdingLastFrame && state is MovementState.Walking or MovementState.Running)
                 EndInteractionAnimation();
+            if (_namedAnimationActive && _namedAnimationEndsOnMovement && state is MovementState.Walking or MovementState.Running)
+                EndNamedAnimation();
             RefreshAnimation();
         }
         private void RefreshAnimation()
@@ -415,7 +418,8 @@ namespace Character
             PlayNamedClip(idlePrefix, facing);
         }
         /// <summary>Play a finite atlas action (e.g. Chop, Eat, Death) and resume locomotion after completion.</summary>
-        public bool PlayNamedAction(string action)
+        /// <param name="endsOnMovement">Starting to walk or run cuts the action short, e.g. a landing pose.</param>
+        public bool PlayNamedAction(string action, bool endsOnMovement = false)
         {
             if (string.IsNullOrWhiteSpace(action)) throw new ArgumentException("A Memao action name is required.", nameof(action));
             if (!isActiveAndEnabled) return false;
@@ -427,6 +431,7 @@ namespace Character
             if (_holdingLastFrame) EndInteractionAnimation();
             EndNamedAnimation();
             _namedAnimationActive = true;
+            _namedAnimationEndsOnMovement = endsOnMovement;
             _namedState = PlayClip(clip);
             _namedState.Time = 0f;
             return true;

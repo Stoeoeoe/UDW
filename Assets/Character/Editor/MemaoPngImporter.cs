@@ -59,6 +59,19 @@ namespace Character.Editor
             new("Paint",4,"L","R")
         };
 
+        /// <summary>
+        /// Clips the atlas has no row for, put together from frames of its other actions, in all four directions: a
+        /// heavy landing kneels (Downed, its lowest frame), a light one crouches (Pickup, deepest frame first).
+        /// </summary>
+        private static readonly (string Name, string Source, int[] Frames)[] Derived =
+        {
+            ("Land", "Downed", new[] { 1 }),
+            ("LandLight", "Pickup", new[] { 1, 0 }),
+        };
+
+        /// <summary>Frames per second of derived clips: landings are quick.</summary>
+        private const float DerivedFps = 24f;
+
         private static readonly HashSet<string> Pending = new(StringComparer.OrdinalIgnoreCase);
         private static bool scheduled;
 
@@ -158,39 +171,57 @@ namespace Character.Editor
             if (!AssetDatabase.IsValidFolder(output)) AssetDatabase.CreateFolder(folder, name);
 
             var entries = new List<MemaoAnimationLibrary.Entry>();
+            // Sprites of each directional clip, so derived clips can reuse them.
+            var clipSprites = new Dictionary<string, Sprite[]>(StringComparer.Ordinal);
             int index = 0;
             foreach (var spec in Layout)
             {
                 foreach (var direction in spec.Directions)
                 {
-                    string clipName = spec.Name + "_" + direction;
-                    string clipPath = output + "/" + clipName + ".anim";
-                    var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
-                    if (!clip)
-                    {
-                        clip = new AnimationClip { name = clipName, frameRate = Fps };
-                        AssetDatabase.CreateAsset(clip, clipPath);
-                    }
-                    clip.frameRate = Fps;
-                    var keys = new ObjectReferenceKeyframe[spec.FramesPerDirection];
-                    for (int frame = 0; frame < keys.Length; ++frame)
+                    var frames = new Sprite[spec.FramesPerDirection];
+                    for (int frame = 0; frame < frames.Length; ++frame)
                     {
                         var spriteName = FrameName(index++);
-                        if (!sprites.TryGetValue(spriteName, out var sprite))
+                        if (!sprites.TryGetValue(spriteName, out frames[frame]))
                             throw new InvalidOperationException($"Missing sprite {spriteName} from {path}");
-                        keys[frame] = new ObjectReferenceKeyframe { time = frame / Fps, value = sprite };
                     }
-                    var binding = EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite");
-                    AnimationUtility.SetObjectReferenceCurve(clip, binding, keys);
                     bool looping = spec.Name == "Idle" || spec.Name == "Walk" || spec.Name == "Run";
-                    var settings = AnimationUtility.GetAnimationClipSettings(clip);
-                    settings.loopTime = looping;
-                    AnimationUtility.SetAnimationClipSettings(clip, settings);
-                    EditorUtility.SetDirty(clip);
-                    entries.Add(new MemaoAnimationLibrary.Entry { name = clipName, clip = clip });
+                    AddClip(spec.Name + "_" + direction, frames, Fps, looping, holdLastFrame: false);
+                    clipSprites[spec.Name + "_" + direction] = frames;
                 }
             }
             if (index != 324) throw new InvalidOperationException($"Layout consumes {index} frames rather than 324");
+
+            foreach (var derived in Derived)
+            foreach (var direction in Four)
+            {
+                var source = clipSprites[derived.Source + "_" + direction];
+                AddClip(derived.Name + "_" + direction, Array.ConvertAll(derived.Frames, frame => source[frame]),
+                    DerivedFps, looping: false, holdLastFrame: true);
+            }
+
+            void AddClip(string clipName, Sprite[] frames, float fps, bool looping, bool holdLastFrame)
+            {
+                string clipPath = output + "/" + clipName + ".anim";
+                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+                if (!clip)
+                {
+                    clip = new AnimationClip { name = clipName, frameRate = fps };
+                    AssetDatabase.CreateAsset(clip, clipPath);
+                }
+                clip.frameRate = fps;
+                // Holding the last frame repeats it one frame later, so it shows as long as the others.
+                var keys = new ObjectReferenceKeyframe[frames.Length + (holdLastFrame ? 1 : 0)];
+                for (int frame = 0; frame < keys.Length; ++frame)
+                    keys[frame] = new ObjectReferenceKeyframe { time = frame / fps, value = frames[Mathf.Min(frame, frames.Length - 1)] };
+                var binding = EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite");
+                AnimationUtility.SetObjectReferenceCurve(clip, binding, keys);
+                var settings = AnimationUtility.GetAnimationClipSettings(clip);
+                settings.loopTime = looping;
+                AnimationUtility.SetAnimationClipSettings(clip, settings);
+                EditorUtility.SetDirty(clip);
+                entries.Add(new MemaoAnimationLibrary.Entry { name = clipName, clip = clip });
+            }
 
             string libraryPath = output + "/" + name + "_Animations.asset";
             var library = AssetDatabase.LoadAssetAtPath<MemaoAnimationLibrary>(libraryPath);

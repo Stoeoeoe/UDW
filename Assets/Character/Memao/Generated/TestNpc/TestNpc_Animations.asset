@@ -185,3 +185,19 @@ MonoBehaviour:
     clip: {fileID: 7400000, guid: 0179efae9568b694194847264f289de7, type: 2}
   - name: Paint_R
     clip: {fileID: 7400000, guid: 08301f2320ea104458bf73f85d83ff77, type: 2}
+  - name: Land_D
+    clip: {fileID: 7400000, guid: c7daae9cd34c63448ac174af0c80a569, type: 2}
+  - name: Land_U
+    clip: {fileID: 7400000, guid: 1e04d28ebad205c43928178459f89665, type: 2}
+  - name: Land_L
+    clip: {fileID: 7400000, guid: 6f4d2aaf18827254c829a19a852068c5, type: 2}
+  - name: Land_R
+    clip: {fileID: 7400000, guid: 507e98105ff9ab94194a78eb6bdb712a, type: 2}
+  - name: LandLight_D
+    clip: {fileID: 7400000, guid: b2a94daeaee5c5c40b0945ca52ab81c7, type: 2}
+  - name: LandLight_U
+    clip: {fileID: 7400000, guid: 57e3b57343a624b42b258319f9b4ea66, type: 2}
+  - name: LandLight_L
+    clip: {fileID: 7400000, guid: fe884dbe60dfff041b506ad907517052, type: 2}
+  - name: LandLight_R
+    clip: {fileID: 7400000, guid: 9625dd62c3386414ab539f5ef53f94da, type: 2}

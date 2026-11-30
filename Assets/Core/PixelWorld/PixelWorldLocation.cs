@@ -62,6 +62,13 @@ namespace Core.PixelWorld
         [Tooltip("Translucent sprite material the air shadow and dust are drawn with.")]
         [SerializeField] private Material shadowMaterial;
 
+        [Header("Landing")]
+        [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
+        [Min(0)] [SerializeField] private float heavyDipPixels;
+
+        [Tooltip("Pixels the camera dips on landing from a hop in place (0 = none).")]
+        [Min(0)] [SerializeField] private float lightDipPixels;
+
         [Header("Camera lead")]
         [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
         [Min(0)] [SerializeField] private float cameraLeadTime = 0.06f;
@@ -251,16 +258,38 @@ namespace Core.PixelWorld
                 if (!_jumping && _lastGroundHeight - groundHeight > 0.5f)
                 {
                     _boundUpright.Leap(_lastGroundHeight, groundHeight, DropApex, DropDuration);
+                    _landing = HeavyLanding;
                     _droppedAt = Time.time;
                     _dropFrom = _lastGroundHeight;
                 }
                 _lastGroundHeight = groundHeight;
 
-                // Landing from a jump, drop or hop kicks up dust at the feet.
+                // Landing from a jump, drop or hop kicks up dust at the feet, and from a jump, drop or hop in place
+                // the character lands with a brief crouch while the camera dips.
                 var inAir = _boundUpright.InAir;
-                if (_wasInAir && !inAir) SpawnDust(Vector2.zero);
+                if (_wasInAir && !inAir)
+                {
+                    SpawnDust(Vector2.zero);
+                    // A heavy landing also sprays dust out to both sides.
+                    if (_landing == HeavyLanding)
+                    {
+                        SpawnDust(Vector2.left * ImpactDustSide, Vector2.left * ImpactDustDrift);
+                        SpawnDust(Vector2.right * ImpactDustSide, Vector2.right * ImpactDustDrift);
+                    }
+
+                    if (_landing != null)
+                    {
+                        _boundAnimator.PlayNamedAction(_landing, endsOnMovement: true);
+                        _dipStart = Time.time;
+                        _dipDepth = (_landing == HeavyLanding ? heavyDipPixels : lightDipPixels) / PixelWorldCamera.PixelsPerUnit;
+                        _landing = null;
+                    }
+                }
                 _wasInAir = inAir;
             }
+
+            var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
+            var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);
 
             // Follow the character, raised by the height it stands on, so it stays on screen on ramps too. During a jump
             // or drop that height moves steadily from start to landing, so the camera neither jerks at the cliff edge
@@ -272,11 +301,29 @@ namespace Core.PixelWorld
             var lead = _bound ? Vector2.ClampMagnitude(_boundBody.linearVelocity * cameraLeadTime, cameraLeadMax) : Vector2.zero;
             _cameraLead = Vector2.SmoothDamp(_cameraLead, lead, ref _cameraLeadVelocity, cameraLeadSmoothing);
             pixelCamera.Focus = _bound
-                ? (Vector2)_bound.transform.position + Vector2.up * _boundUpright.BaseHeight() + _cameraLead
+                ? (Vector2)_bound.transform.position + Vector2.up * (_boundUpright.BaseHeight() + dipOffset) + _cameraLead
                 : new Vector2(Maps.Width, Maps.Height) * 0.5f;
         }
 
         private Vector2 _cameraLead, _cameraLeadVelocity;
+
+        /// <summary>Animations a character lands with: kneeling after a jump or drop, crouching after a hop in place.</summary>
+        private const string HeavyLanding = "Land", LightLanding = "LandLight";
+
+        /// <summary>The landing animation the bound character's current time in the air ends with, if any.</summary>
+        private string _landing;
+
+        /// <summary>Camera dip on landing: pixels after a jump or drop, after a hop in place, and seconds to recover.</summary>
+        private const float DipDuration = 0.2f;
+
+        /// <summary>Dust sprayed sideways on a heavy landing: tiles beside the feet it starts, and tiles per second it
+        /// drifts outwards.</summary>
+        private const float ImpactDustSide = 0.35f, ImpactDustDrift = 1.5f;
+
+        /// <summary>When the camera last dipped, and how far, in tiles.</summary>
+        private float _dipStart = float.NegativeInfinity, _dipDepth;
+
+        private UrCharacterAnimator _boundAnimator;
 
         /// <summary>Stands the character's animated sprite upright on the terrain; its logic stays on XY.</summary>
         private void Bind(GameCharacter character)
@@ -312,6 +359,9 @@ namespace Core.PixelWorld
             _boundState = character.MovementState;
             _bound = character;
             _boundUpright = upright;
+            _boundAnimator = character.GetComponentInChildren<UrCharacterAnimator>(true);
+            if (!_boundAnimator) throw new InvalidOperationException($"Character '{character.name}' needs an animator to land with.");
+            _landing = null;
             _boundBody = character.GetComponent<Rigidbody2D>();
             _ladder = null;
             _lastGroundHeight = _ground.GroundHeight(upright.GroundPoint - MapManager.TileVisualOffset);
@@ -333,7 +383,7 @@ namespace Core.PixelWorld
         /// A puff of dust on the ground at the bound character's feet, moved by the offset but never north of the feet,
         /// where the character would hide it.
         /// </summary>
-        private void SpawnDust(Vector2 offset)
+        private void SpawnDust(Vector2 offset, Vector2 drift = default)
         {
             offset.y = Mathf.Min(offset.y, -DustInFront);
             var root = new GameObject("Dust");
@@ -341,7 +391,7 @@ namespace Core.PixelWorld
             root.transform.position = _boundUpright.GroundPoint + offset;
             var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite), typeof(DustPuff));
             visual.transform.SetParent(root.transform, false);
-            visual.GetComponent<DustPuff>().Play(dustFrames, DustFrameTime, root);
+            visual.GetComponent<DustPuff>().Play(dustFrames, DustFrameTime, root, drift);
             visual.GetComponent<UprightSprite>().Bind(_ground, shadowMaterial, MapManager.TileVisualOffset);
         }
 
@@ -387,6 +437,7 @@ namespace Core.PixelWorld
         {
             if (dropping) return false;
             _boundUpright.Hop(HopHeight, HopDuration);
+            _landing = LightLanding;
             return true;
         }
 
@@ -397,6 +448,7 @@ namespace Core.PixelWorld
             controller.ClaimMovement(this);
             controller.SetOwnedMovementInput(this, direction, speed, immediateAcceleration: true);
             _boundUpright.Leap(from, to, JumpApex, JumpDuration);
+            _landing = HeavyLanding;
             yield return new WaitForSeconds(JumpDuration);
             // Landing hands control back at full speed, so a character still running carries on without slowing.
             controller.ReleaseMovement(this, keepVelocity: true);
@@ -440,7 +492,11 @@ namespace Core.PixelWorld
                 {
                     // Climbing over the top edge, the character hops onto the ground above.
                     var top = ladder.y + 1;
-                    if (_lastFeet.y < top && feet.y >= top && velocity.y > 0) _boundUpright.Hop(TopHopHeight, TopHopDuration);
+                    if (_lastFeet.y < top && feet.y >= top && velocity.y > 0)
+                    {
+                        _boundUpright.Hop(TopHopHeight, TopHopDuration);
+                        _landing = null;
+                    }
                     _lastFeet = feet;
                     _boundBody.position += new Vector2(ladder.x + 0.5f - feet.x, 0);
                     var vertical = Mathf.Abs(velocity.y) < 0.01f ? 0 : Mathf.Sign(velocity.y) * velocity.magnitude;
