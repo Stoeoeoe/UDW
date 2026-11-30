@@ -65,7 +65,7 @@ Jump (Space, the `Jump` input action) keeps the character's momentum: it flies o
 speed for about half a second, peaking a tile and a half above the take-off point however high it lands, and lands
 without losing that speed, so running jumps further than walking, passing one-level cliffs in the air and
 stopping short of anything solid on the way, and lands wherever it ends up, up to one level higher
-(`UprightSprite.Leap`). Standing still, on a ladder, or with only higher ground ahead, it hops in place. A jump pressed up to 0.15 s too early, still in the air, happens as soon as it can (jump buffer); one pressed up to 0.1 s after walking off a cliff edge still takes off from the edge (coyote time). Taller cliffs and the map border are solid. Ramps
+(`UprightSprite.Leap`). Standing still, on a ladder, or with only higher ground ahead, it hops in place. A jump pressed up to 0.15 s too early, still in the air, happens as soon as it can (jump buffer); one pressed up to 0.1 s after walking off a cliff edge still takes off from the edge (coyote time). The camera leads in the direction the character moves, by 0.06 s of its movement and at most 0.6 tiles, easing over in about 0.8 s (tunable under Camera lead on the location). Taller cliffs and the map border are solid. Ramps
 climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
 steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
 characters and trees rise along ramps texel by texel; in the noise demo the tile levels. The location also steers the bound character's

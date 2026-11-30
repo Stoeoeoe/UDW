@@ -62,6 +62,16 @@ namespace Core.PixelWorld
         [Tooltip("Translucent sprite material the air shadow and dust are drawn with.")]
         [SerializeField] private Material shadowMaterial;
 
+        [Header("Camera lead")]
+        [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
+        [Min(0)] [SerializeField] private float cameraLeadTime = 0.06f;
+
+        [Tooltip("Most tiles the camera looks ahead.")]
+        [Min(0)] [SerializeField] private float cameraLeadMax = 0.6f;
+
+        [Tooltip("Seconds the camera takes to ease to a new lead, e.g. after turning around.")]
+        [Min(0.01f)] [SerializeField] private float cameraLeadSmoothing = 0.8f;
+
         [Tooltip("Frames of the dust puff a character kicks up when it starts running, pivoted at their bottom centre.")]
         [SerializeField] private Sprite[] dustFrames;
 
@@ -257,10 +267,16 @@ namespace Core.PixelWorld
             // nor bobs with the arc. The focus is not snapped: the camera renders on whole texels and moves the image by
             // the remainder in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel
             // steps; the character, drawn on whole texels, wobbles by less than a texel instead.
+            // The camera also leads a little in the direction the character moves, easing there and back so turning
+            // around swings it over smoothly, so more of the way ahead is in view.
+            var lead = _bound ? Vector2.ClampMagnitude(_boundBody.linearVelocity * cameraLeadTime, cameraLeadMax) : Vector2.zero;
+            _cameraLead = Vector2.SmoothDamp(_cameraLead, lead, ref _cameraLeadVelocity, cameraLeadSmoothing);
             pixelCamera.Focus = _bound
-                ? (Vector2)_bound.transform.position + Vector2.up * _boundUpright.BaseHeight()
+                ? (Vector2)_bound.transform.position + Vector2.up * _boundUpright.BaseHeight() + _cameraLead
                 : new Vector2(Maps.Width, Maps.Height) * 0.5f;
         }
+
+        private Vector2 _cameraLead, _cameraLeadVelocity;
 
         /// <summary>Stands the character's animated sprite upright on the terrain; its logic stays on XY.</summary>
         private void Bind(GameCharacter character)
