@@ -131,6 +131,18 @@ namespace Core.PixelWorld
         /// <summary>Whether the bound character is in a jump that owns its movement.</summary>
         private bool _jumping;
 
+        /// <summary>Jump buffer: seconds a jump pressed too early, still in the air, is kept until it can happen.</summary>
+        private const float JumpBuffer = 0.15f;
+
+        /// <summary>Coyote time: seconds after walking off a cliff edge in which a jump still takes off from the edge.</summary>
+        private const float CoyoteTime = 0.1f;
+
+        /// <summary>When jump was last pressed and not yet used.</summary>
+        private float _jumpPressedAt = float.NegativeInfinity;
+
+        /// <summary>When the bound character last walked off a cliff edge, and the height of that edge.</summary>
+        private float _droppedAt = float.NegativeInfinity, _dropFrom;
+
         /// <summary>The ladder whose rail the bound character is on, if any.</summary>
         private Vector2Int? _ladder;
 
@@ -215,7 +227,9 @@ namespace Core.PixelWorld
 
         private void Update()
         {
-            if (_bound && _input.JumpPressed) Jump();
+            if (!_bound) return;
+            if (_input.JumpPressed) _jumpPressedAt = Time.time;
+            if (Time.time - _jumpPressedAt <= JumpBuffer && Jump()) _jumpPressedAt = float.NegativeInfinity;
         }
 
         private void LateUpdate()
@@ -225,7 +239,11 @@ namespace Core.PixelWorld
             {
                 var groundHeight = _ground.GroundHeight(_boundUpright.GroundPoint - MapManager.TileVisualOffset);
                 if (!_jumping && _lastGroundHeight - groundHeight > 0.5f)
+                {
                     _boundUpright.Leap(_lastGroundHeight, groundHeight, DropApex, DropDuration);
+                    _droppedAt = Time.time;
+                    _dropFrom = _lastGroundHeight;
+                }
                 _lastGroundHeight = groundHeight;
 
                 // Landing from a jump, drop or hop kicks up dust at the feet.
@@ -316,18 +334,17 @@ namespace Core.PixelWorld
         /// its speed, for <see cref="JumpDuration"/>, so running jumps further than walking. The path is swept with its
         /// collider and the jump stops short of anything solid; cliffs one level high, which steering stops it walking
         /// up, have no collider and are passed in the air, where steering is off. It lands on the ground where it ends up, which may be up to one level higher. Standing still,
-        /// on a ladder, or with only higher ground ahead, it hops in place.
+        /// on a ladder, or with only higher ground ahead, it hops in place. Just after walking off a cliff edge (coyote
+        /// time) it still jumps, from the edge's height.
         /// </summary>
-        private void Jump()
+        /// <returns>Whether it jumped or hopped; not while something else (a cutscene) drives the character, nor in the
+        /// air already.</returns>
+        private bool Jump()
         {
-            // Not while something else (a cutscene) drives the character, nor in the air already.
-            if (_jumping || _boundUpright.InAir || _bound.Controller.IsMovementOwned) return;
+            var coyote = Time.time - _droppedAt <= CoyoteTime;
+            if (_jumping || (_boundUpright.InAir && !coyote) || _bound.Controller.IsMovementOwned) return false;
             var velocity = _boundBody.linearVelocity;
-            if (_ladder != null || velocity.magnitude < MinJumpSpeed)
-            {
-                _boundUpright.Hop(HopHeight, HopDuration);
-                return;
-            }
+            if (_ladder != null || velocity.magnitude < MinJumpSpeed) return HopInPlace(coyote);
 
             var direction = velocity.normalized;
             var distance = velocity.magnitude * JumpMomentum * JumpDuration;
@@ -340,15 +357,21 @@ namespace Core.PixelWorld
             }
 
             var feet = _boundUpright.GroundPoint - MapManager.TileVisualOffset;
-            var from = _ground.GroundHeight(feet);
+            var from = coyote ? _dropFrom : _ground.GroundHeight(feet);
             var to = _ground.GroundHeight(feet + direction * distance);
-            if (to - from > 1.5f)
-            {
-                _boundUpright.Hop(HopHeight, HopDuration);
-                return;
-            }
+            if (to - from > 1.5f) return HopInPlace(coyote);
 
+            _droppedAt = float.NegativeInfinity;
             StartCoroutine(JumpRoutine(direction, distance / JumpDuration, from, to));
+            return true;
+        }
+
+        /// <summary>Hops in place, unless already dropping off an edge, where a hop would start from the lower ground.</summary>
+        private bool HopInPlace(bool dropping)
+        {
+            if (dropping) return false;
+            _boundUpright.Hop(HopHeight, HopDuration);
+            return true;
         }
 
         private System.Collections.IEnumerator JumpRoutine(Vector2 direction, float speed, float from, float to)
