@@ -93,6 +93,9 @@ namespace Core.PixelWorld
         /// <summary>Whether the sprite is in the air, hopping or leaping.</summary>
         public bool InAir => _hopDuration > 0 && Time.time - _hopStart < _hopDuration;
 
+        /// <summary>Seconds until the sprite touches down; zero or less on the ground.</summary>
+        public float AirTimeLeft => _hopStart + _hopDuration - Time.time;
+
         /// <summary>
         /// A shadow lying flat on the ground under the sprite's ground point, shown only while the sprite is in the air,
         /// so a hop or jump reads as leaving the ground. It takes the next of <paramref name="sizes"/> (drawn from close

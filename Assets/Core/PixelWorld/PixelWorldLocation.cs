@@ -8,6 +8,7 @@ using Core.Tile;
 using Core.Tile.Vulcanus;
 using UnityEngine;
 using Input;
+using MoreMountains.Tools;
 using VContainer;
 
 namespace Core.PixelWorld
@@ -100,6 +101,18 @@ namespace Core.PixelWorld
 
         [Tooltip("Pixels the camera dips on landing from a hop in place (0 = none).")]
         [Min(0)] [SerializeField] private float lightDipPixels;
+
+        [Tooltip("Sound of the feet touching down after a jump, drop or hop in place.")]
+        [SerializeField] private AudioClip landSound;
+
+        [Tooltip("Volume of the landing sound after a jump or drop.")]
+        [Range(0, 1)] [SerializeField] private float heavyLandVolume = 0.5f;
+
+        [Tooltip("Volume of the landing sound after a hop in place.")]
+        [Range(0, 1)] [SerializeField] private float lightLandVolume = 0.25f;
+
+        [Tooltip("Seconds before touchdown the landing sound is triggered, as audio starts a little after it is triggered.")]
+        [Min(0)] [SerializeField] private float landSoundLead = 0.08f;
 
         [Header("Camera lead")]
         [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
@@ -224,8 +237,8 @@ namespace Core.PixelWorld
         {
             if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial
-                || dustFrames == null || dustFrames.Length == 0)
-                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder, air shadow and dust.");
+                || dustFrames == null || dustFrames.Length == 0 || !landSound)
+                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder, air shadow, dust and landing sound.");
 
             _dustStrength = new float[GroundMaterialMap.MaterialCount];
             Array.Fill(_dustStrength, -1);
@@ -336,6 +349,13 @@ namespace Core.PixelWorld
                 // Landing from a jump, drop or hop kicks up dust at the feet, and from a jump, drop or hop in place
                 // the character lands with a brief crouch while the camera dips.
                 var inAir = _boundUpright.InAir;
+                // The landing sound is triggered just before touchdown, or at touchdown at the latest.
+                if (_landing != null && !_landSoundPlayed && (inAir ? _boundUpright.AirTimeLeft <= landSoundLead : _wasInAir))
+                {
+                    PlayLandSound(_landing == HeavyLanding);
+                    _landSoundPlayed = true;
+                }
+                if (!inAir) _landSoundPlayed = false;
                 if (_wasInAir && !inAir)
                 {
                     SpawnDust(Vector2.zero);
@@ -387,6 +407,19 @@ namespace Core.PixelWorld
 
         /// <summary>The landing animation the bound character's current time in the air ends with, if any.</summary>
         private string _landing;
+
+        /// <summary>Base pitch of the landing sound after a jump or drop, lower and so heavier than after a hop, and
+        /// how far each landing varies it either way, so repeated landings do not sound mechanical.</summary>
+        private const float HeavyLandPitch = 0.92f, LandPitchVariation = 0.08f;
+
+        /// <summary>Whether the current time in the air has played its landing sound yet.</summary>
+        private bool _landSoundPlayed;
+
+        private void PlayLandSound(bool heavy)
+        {
+            var pitch = (heavy ? HeavyLandPitch : 1) * UnityEngine.Random.Range(1 - LandPitchVariation, 1 + LandPitchVariation);
+            MMSfxEvent.Trigger(landSound, volume: heavy ? heavyLandVolume : lightLandVolume, pitch: pitch);
+        }
 
         /// <summary>Camera dip on landing: pixels after a jump or drop, after a hop in place, and seconds to recover.</summary>
         private const float DipDuration = 0.2f;

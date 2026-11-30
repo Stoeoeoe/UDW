@@ -248,6 +248,10 @@ MonoBehaviour:
   footstepDust: 0.5
   heavyDipPixels: 0
   lightDipPixels: 0
+  landSound: {fileID: 8300000, guid: 6ad9bcb736e3729488f3d59cef8bbc22, type: 3}
+  heavyLandVolume: 0.5
+  lightLandVolume: 0.25
+  landSoundLead: 0.08
   cameraLeadTime: 0.06
   cameraLeadMax: 0.6
   cameraLeadSmoothing: 0.8
