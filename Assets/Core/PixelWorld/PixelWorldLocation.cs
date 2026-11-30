@@ -620,10 +620,12 @@ namespace Core.PixelWorld
         /// <summary>
         /// Stops a character walking up a cliff one level high, which has no collider so that characters can drop down
         /// it. Applied to its actual velocity every physics step (<see cref="Controller2D.Constrain"/>), so momentum
-        /// cannot carry it in: each axis of the movement is dropped when the side of the character's collider leading along it would
-        /// reach ground more than half a level above its feet anywhere along the next physics step (swept, so a fast
-        /// run cannot skip a thin corner), so it slides along the cliff as along a wall and stops where a collider
-        /// would. Moving onto lower ground is never stopped.
+        /// cannot carry it in: each axis of the movement is dropped when its feet, or the side of the character's
+        /// collider leading along it, would climb onto ground more than half a level above its feet anywhere along the
+        /// next physics step (swept, so a fast run cannot skip a thin corner), so it slides along the cliff as along a
+        /// wall and stops where a collider would. A diagonal step that climbs a corner although each axis alone does
+        /// not keeps only its main axis. Ground the collider already lies over does not hold it back, so a character
+        /// that has just dropped off a diagonal edge can always walk on. Moving onto lower ground is never stopped.
         /// </summary>
         private Vector2 BlockClimbs(Vector2 feet, Vector2 velocity)
         {
@@ -634,6 +636,13 @@ namespace Core.PixelWorld
             var step = velocity * Time.fixedDeltaTime;
             var blockX = step.x != 0 && Climbs(Vector2.zero, new Vector2(step.x, 0));
             var blockY = step.y != 0 && Climbs(Vector2.zero, new Vector2(0, step.y));
+            // Each axis alone may be clear while the diagonal step between them climbs a corner of the cliff: then the
+            // character keeps only its main axis and slides along the edge.
+            if (!blockX && !blockY && step.x != 0 && step.y != 0 && Climbs(Vector2.zero, step))
+            {
+                if (Mathf.Abs(step.x) >= Mathf.Abs(step.y)) blockY = true;
+                else blockX = true;
+            }
 
             // Walking straight into a corner of the cliff, slip sideways around it as Controller2D does at walls.
             var speed = velocity.magnitude;
@@ -647,7 +656,9 @@ namespace Core.PixelWorld
                 foreach (var sign in new[] { 1f, -1f })
                 {
                     var offset = side * (sign * shift);
-                    if (Climbs(Vector2.zero, offset) || Climbs(offset, forward)) continue;
+                    // The slip moves a whole step sideways, which may be further than the shift that clears the corner.
+                    var slip = side * (sign * Mathf.Max(shift, speed * Time.fixedDeltaTime));
+                    if (Climbs(Vector2.zero, slip) || Climbs(offset, forward)) continue;
                     return side * (sign * speed);
                 }
             }
@@ -656,18 +667,24 @@ namespace Core.PixelWorld
             if (blockY) velocity.y = 0;
             return velocity;
 
-            // Whether the collider's side leading along the move, with the collider shifted by the offset, would reach
-            // ground too high anywhere along the move: points along that side, swept along the move.
+            // Whether the move, with the collider shifted by the offset, would climb ground too high anywhere along it:
+            // the feet, and points along the collider's leading side, swept along the move. A point only climbs where
+            // the move takes it higher; ground the collider already lies over, e.g. just after dropping off a diagonal
+            // edge, does not hold it back.
             bool Climbs(Vector2 offset, Vector2 move)
             {
                 var direction = move.normalized;
                 var middle = centre + offset + Vector2.Scale(direction, half);
                 var spread = new Vector2(Mathf.Abs(direction.y) * half.x, Mathf.Abs(direction.x) * half.y);
-                for (var s = 1; s <= ClimbSweep; s++)
-                for (var i = 0; i < ClimbProbes; i++)
+                for (var i = 0; i <= ClimbProbes; i++)
                 {
-                    var along = Mathf.Lerp(-0.98f, 0.98f, i / (ClimbProbes - 1f));
-                    if (_ground.GroundHeight(middle + move * ((float)s / ClimbSweep) + spread * along) > limit) return true;
+                    var start = i == ClimbProbes ? feet + offset : middle + spread * Mathf.Lerp(-0.98f, 0.98f, i / (ClimbProbes - 1f));
+                    var from = _ground.GroundHeight(start);
+                    for (var s = 1; s <= ClimbSweep; s++)
+                    {
+                        var to = _ground.GroundHeight(start + move * ((float)s / ClimbSweep));
+                        if (to > limit && to > from + 0.01f) return true;
+                    }
                 }
 
                 return false;

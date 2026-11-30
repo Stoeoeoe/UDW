@@ -57,8 +57,9 @@ Collision comes from the height field too (`CreateCliffCollision`): an edge wher
 four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Only cliffs
 taller than one level are solid. Cliffs one level high have no collider: a character walks off them from the high side
 and drops down along a short arc with its air shadow, and the location stops it walking up them: every physics step it checks the
-leading side of the character's collider, swept along the step, against the height field and drops any axis that would
-climb, on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as
+feet and the leading side of the character's collider, swept along the step, against the height field and drops any
+axis that would climb onto higher ground (ground the collider already lies over does not count, so a character that has
+just dropped off a diagonal edge is never stuck), on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as
 along a wall. Walking straight into a corner it only clips, by up to 0.3 tiles, it slips sideways around it, like
 `Controller2D`'s corner forgiveness at colliders. Jumps and ladders are exempt.
 Jump (Space, the `Jump` input action) keeps the character's momentum: it flies on in the direction it moves at its
