@@ -15,5 +15,6 @@
     "base:scared": "assets/portraits/player/Hero_Scared.png",
     "base:very_happy": "assets/portraits/player/Hero_Very_Happy.png"
   },
-  "typewriterSound": "base:standard"
+  "typewriterSound": "base:standard",
+  "walkSpeed": 5
 }

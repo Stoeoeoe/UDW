@@ -119,12 +119,14 @@ namespace Character.Editor
         [Test]
         public void BoostsUseTheExistingAttributeFormulaAlongsideEquipmentSources()
         {
+            // The authored run speed is the character's own, so the expectations build on it.
+            var authored = _character.Attributes.RunSpeed;
             var speed = Definition("test:speed", CharacterAttributeType.RunSpeed, 0.5f, 20);
             _character.Attributes.SetModifier(CharacterAttributeType.RunSpeed, "equipment:test", flat: 2);
             speed.Apply(_character);
-            Assert.That(_character.Attributes.RunSpeed, Is.EqualTo(13.5f));
+            Assert.That(_character.Attributes.RunSpeed, Is.EqualTo((authored + 2) * 1.5f));
             Advance(20);
-            Assert.That(_character.Attributes.RunSpeed, Is.EqualTo(9));
+            Assert.That(_character.Attributes.RunSpeed, Is.EqualTo(authored + 2));
         }
 
         [Test]

@@ -59,8 +59,11 @@ namespace Core.PixelWorld
         [Tooltip("Drop shadows shown under a character in the air, pivoted at their centre, from close to the ground to high up.")]
         [SerializeField] private Sprite[] airShadows;
 
-        [Tooltip("Translucent sprite material the air shadow is drawn with.")]
+        [Tooltip("Translucent sprite material the air shadow and dust are drawn with.")]
         [SerializeField] private Material shadowMaterial;
+
+        [Tooltip("Frames of the dust puff a character kicks up when it starts running, pivoted at their bottom centre.")]
+        [SerializeField] private Sprite[] dustFrames;
 
         [Header("Trees")]
         [SerializeField] private Material hybridMaterial;
@@ -94,6 +97,21 @@ namespace Core.PixelWorld
 
         private const string AirShadowName = "Air shadow";
 
+        /// <summary>Seconds each frame of a dust puff shows.</summary>
+        private const float DustFrameTime = 0.06f;
+
+        /// <summary>How far behind the feet, against the running direction, a dust puff rises, in tiles.</summary>
+        private const float DustBehind = 0.3f;
+
+        /// <summary>How far south of the feet a dust puff rises at least, so the character never hides it, in tiles.</summary>
+        private const float DustInFront = 0.05f;
+
+        /// <summary>The bound character's last movement state, to notice it breaking into a run.</summary>
+        private MovementState _boundState;
+
+        /// <summary>Whether the bound character was in the air last frame, to notice it landing.</summary>
+        private bool _wasInAir;
+
         /// <summary>A jump: seconds in the air, how high it peaks above the take-off point, in tiles, and the share of
         /// the character's speed it keeps while flying.</summary>
         private const float JumpDuration = 0.55f, JumpApex = 1.5f, JumpMomentum = 1f;
@@ -125,8 +143,9 @@ namespace Core.PixelWorld
         private void Awake()
         {
             if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
-                || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial)
-                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
+                || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial
+                || dustFrames == null || dustFrames.Length == 0)
+                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder, air shadow and dust.");
 
             Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
             var houseLevel = PixelWorldScenery.FlattenHouseGround(Maps, house);
@@ -184,6 +203,7 @@ namespace Core.PixelWorld
 
         private void OnDestroy()
         {
+            if (_bound) _bound.OnMovementStateChanged -= OnBoundMovementStateChanged;
             _look?.Dispose();
             _scenery?.Dispose();
         }
@@ -207,15 +227,21 @@ namespace Core.PixelWorld
                 if (!_jumping && _lastGroundHeight - groundHeight > 0.5f)
                     _boundUpright.Leap(_lastGroundHeight, groundHeight, DropApex, DropDuration);
                 _lastGroundHeight = groundHeight;
+
+                // Landing from a jump, drop or hop kicks up dust at the feet.
+                var inAir = _boundUpright.InAir;
+                if (_wasInAir && !inAir) SpawnDust(Vector2.zero);
+                _wasInAir = inAir;
             }
 
-            // Follow the character where it is drawn, raised by the height it stands on, so it stays still on screen
-            // on ramps too while the world moves in whole texels. During a jump or drop that height moves steadily from
-            // start to landing, so the camera neither jerks at the cliff edge nor bobs with the arc.
-            var focus = _bound
+            // Follow the character, raised by the height it stands on, so it stays on screen on ramps too. During a jump
+            // or drop that height moves steadily from start to landing, so the camera neither jerks at the cliff edge
+            // nor bobs with the arc. The focus is not snapped: the camera renders on whole texels and moves the image by
+            // the remainder in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel
+            // steps; the character, drawn on whole texels, wobbles by less than a texel instead.
+            pixelCamera.Focus = _bound
                 ? (Vector2)_bound.transform.position + Vector2.up * _boundUpright.BaseHeight()
                 : new Vector2(Maps.Width, Maps.Height) * 0.5f;
-            pixelCamera.Focus = (Vector2)Vector2Int.RoundToInt(focus * PixelWorldCamera.PixelsPerUnit) / PixelWorldCamera.PixelsPerUnit;
         }
 
         /// <summary>Stands the character's animated sprite upright on the terrain; its logic stays on XY.</summary>
@@ -241,12 +267,48 @@ namespace Core.PixelWorld
             // Steering runs in the physics step, so the ground point follows the body, which leads the transform.
             character.Controller.Steer = velocity =>
                 Steer(_boundBody.position + upright.GroundPoint - (Vector2)_bound.transform.position, velocity);
+            // Jumps fly over one-level cliffs and ladders climb through them; otherwise the character stops at them.
+            character.Controller.Constrain = velocity => _jumping || _ladder != null
+                ? velocity
+                : BlockClimbs(_boundBody.position + upright.GroundPoint - (Vector2)_bound.transform.position
+                              - MapManager.TileVisualOffset, velocity);
             if (_ladder != null) _bound.Orientation.Unlock(this);
+            if (_bound) _bound.OnMovementStateChanged -= OnBoundMovementStateChanged;
+            character.OnMovementStateChanged += OnBoundMovementStateChanged;
+            _boundState = character.MovementState;
             _bound = character;
             _boundUpright = upright;
             _boundBody = character.GetComponent<Rigidbody2D>();
             _ladder = null;
             _lastGroundHeight = _ground.GroundHeight(upright.GroundPoint - MapManager.TileVisualOffset);
+        }
+
+        /// <summary>A character breaking into a run, from standing or walking, kicks up a puff of dust behind its feet.</summary>
+        private void OnBoundMovementStateChanged(MovementState state)
+        {
+            var previous = _boundState;
+            _boundState = state;
+            if (state != MovementState.Running || previous is not (MovementState.Idle or MovementState.Walking)) return;
+            if (_ladder != null || _jumping || _boundUpright.InAir) return;
+
+            // Behind the feet against the running direction.
+            SpawnDust(-_bound.Controller.CurrentDirection * DustBehind);
+        }
+
+        /// <summary>
+        /// A puff of dust on the ground at the bound character's feet, moved by the offset but never north of the feet,
+        /// where the character would hide it.
+        /// </summary>
+        private void SpawnDust(Vector2 offset)
+        {
+            offset.y = Mathf.Min(offset.y, -DustInFront);
+            var root = new GameObject("Dust");
+            root.transform.SetParent(transform, false);
+            root.transform.position = _boundUpright.GroundPoint + offset;
+            var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite), typeof(DustPuff));
+            visual.transform.SetParent(root.transform, false);
+            visual.GetComponent<DustPuff>().Play(dustFrames, DustFrameTime, root);
+            visual.GetComponent<UprightSprite>().Bind(_ground, shadowMaterial, MapManager.TileVisualOffset);
         }
 
         /// <summary>
@@ -258,7 +320,8 @@ namespace Core.PixelWorld
         /// </summary>
         private void Jump()
         {
-            if (_jumping || _boundUpright.InAir) return;
+            // Not while something else (a cutscene) drives the character, nor in the air already.
+            if (_jumping || _boundUpright.InAir || _bound.Controller.IsMovementOwned) return;
             var velocity = _boundBody.linearVelocity;
             if (_ladder != null || velocity.magnitude < MinJumpSpeed)
             {
@@ -350,18 +413,22 @@ namespace Core.PixelWorld
                 _bound.Orientation.Unlock(this);
             }
 
-            velocity = BlockClimbs(feet, velocity);
-            return velocity == Vector2.zero ? velocity : velocity * SlopeSpeedScale(groundPoint, velocity.normalized);
+            return velocity * SlopeSpeedScale(groundPoint, velocity.normalized);
         }
 
         /// <summary>Points sampled along each side of a character's collider to find higher ground ahead.</summary>
-        private const int ClimbProbes = 3;
+        private const int ClimbProbes = 5;
+
+        /// <summary>Points sampled along the next physics step, so running fast cannot skip a thin corner of a cliff.</summary>
+        private const int ClimbSweep = 2;
 
         /// <summary>
         /// Stops a character walking up a cliff one level high, which has no collider so that characters can drop down
-        /// it: each axis of the movement is dropped when the side of the character's collider leading along it would
-        /// reach ground more than half a level above its feet within the next physics step, so it slides along the
-        /// cliff as along a wall and stops where a collider would. Moving onto lower ground is never stopped.
+        /// it. Applied to its actual velocity every physics step (<see cref="Controller2D.Constrain"/>), so momentum
+        /// cannot carry it in: each axis of the movement is dropped when the side of the character's collider leading along it would
+        /// reach ground more than half a level above its feet anywhere along the next physics step (swept, so a fast
+        /// run cannot skip a thin corner), so it slides along the cliff as along a wall and stops where a collider
+        /// would. Moving onto lower ground is never stopped.
         /// </summary>
         private Vector2 BlockClimbs(Vector2 feet, Vector2 velocity)
         {
@@ -370,19 +437,21 @@ namespace Core.PixelWorld
             var half = box.size * 0.5f;
             var limit = _ground.GroundHeight(feet) + 0.5f;
             var step = velocity * Time.fixedDeltaTime;
-            if (step.x != 0 && Climbs(new Vector2(centre.x + Mathf.Sign(step.x) * half.x + step.x, centre.y), Vector2.up * half.y))
+            if (step.x != 0 && Climbs(new Vector2(centre.x + Mathf.Sign(step.x) * half.x, centre.y), new Vector2(step.x, 0), Vector2.up * half.y))
                 velocity.x = 0;
-            if (step.y != 0 && Climbs(new Vector2(centre.x, centre.y + Mathf.Sign(step.y) * half.y + step.y), Vector2.right * half.x))
+            if (step.y != 0 && Climbs(new Vector2(centre.x, centre.y + Mathf.Sign(step.y) * half.y), new Vector2(0, step.y), Vector2.right * half.x))
                 velocity.y = 0;
             return velocity;
 
-            // Whether any point along the leading side (its middle, spread along the given half extent) is too high.
-            bool Climbs(Vector2 middle, Vector2 spread)
+            // Whether any point along the leading side (its middle, spread along the given half extent), swept along
+            // the step, is too high.
+            bool Climbs(Vector2 middle, Vector2 sweep, Vector2 spread)
             {
+                for (var s = 1; s <= ClimbSweep; s++)
                 for (var i = 0; i < ClimbProbes; i++)
                 {
-                    var along = Mathf.Lerp(-0.95f, 0.95f, i / (ClimbProbes - 1f));
-                    if (_ground.GroundHeight(middle + spread * along) > limit) return true;
+                    var along = Mathf.Lerp(-0.98f, 0.98f, i / (ClimbProbes - 1f));
+                    if (_ground.GroundHeight(middle + sweep * ((float)s / ClimbSweep) + spread * along) > limit) return true;
                 }
 
                 return false;

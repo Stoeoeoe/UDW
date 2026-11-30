@@ -56,8 +56,10 @@ and the occluders.
 Collision comes from the height field too (`CreateCliffCollision`): an edge wherever two neighbouring cells of four by
 four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Only cliffs
 taller than one level are solid. Cliffs one level high have no collider: a character walks off them from the high side
-and drops down along a short arc with its air shadow, and the location's steering stops it walking up them by checking
-the leading side of its collider against the height field each physics step, so it slides along them as along a wall.
+and drops down along a short arc with its air shadow, and the location stops it walking up them: every physics step it checks the
+leading side of the character's collider, swept along the step, against the height field and drops any axis that would
+climb, on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as
+along a wall. Jumps and ladders are exempt.
 Jump (Space, the `Jump` input action) keeps the character's momentum: it flies on in the direction it moves at its
 speed for about half a second, peaking a tile and a half above the take-off point however high it lands, and lands
 without losing that speed, so running jumps further than walking, passing one-level cliffs in the air and
@@ -71,7 +73,9 @@ direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided b
 north ramp, about 0.71 along an east or west ramp). The character animator plays the walk and run cycles at the controller's
 `SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on, so the
 character stays still on screen on ramps as on flat ground. During a jump or drop that height moves steadily from
-start to landing (`UprightSprite.BaseHeight`), so the camera neither jerks at the cliff edge nor bobs with the arc.
+start to landing (`UprightSprite.BaseHeight`), so the camera neither jerks at the cliff edge nor bobs with the arc. The
+location does not snap the focus, so the world scrolls smoothly in screen pixels at any speed; the character, drawn on
+whole texels, may wobble by less than a texel on screen.
 
 ### Ramps
 
@@ -100,7 +104,8 @@ only up or down, slowed to keep its on-screen speed,
 until it leaves at either end (`PixelWorldLocation.Steer`, through `Controller2D.Steer`). Without input it hangs still,
 and input pressing sideways holds the walk cycle on its first frame. Climbing over the top edge, it makes a short hop
 (`UprightSprite.Hop`, visual only) while a drop shadow stays on the ground under it, stepping to a smaller, fainter size every half tile of height
-(`Art/AirShadow.png`, `AirShadowMedium.png`, `AirShadowSmall.png`).
+(`Art/AirShadow.png`, `AirShadowMedium.png`, `AirShadowSmall.png`). Breaking into a run from standing or walking
+kicks up a short puff of dust behind the feet, and landing from a jump, drop or hop one at the feet (`Art/Dust0..3.png`, played by `DustPuff`).
 
 Turning on **Slope Showcase** on the location replaces the generated world with `SlopeShowcase`, a small hand-made
 layout in front of the house for judging how elevation looks: a terrace reached by a north ramp and a raised block with
