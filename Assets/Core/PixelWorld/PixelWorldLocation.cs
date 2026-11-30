@@ -62,6 +62,31 @@ namespace Core.PixelWorld
         [Tooltip("Translucent sprite material the air shadow and dust are drawn with.")]
         [SerializeField] private Material shadowMaterial;
 
+        [Header("Dust")]
+        [Tooltip("How strongly each ground material dusts up: the opacity of every puff kicked up on it (0 = none). " +
+                 "Every material needs exactly one entry.")]
+        [SerializeField] private DustStrength[] dustStrengths =
+        {
+            new() { material = GroundMaterial.Sand, strength = 0.6f },
+            new() { material = GroundMaterial.Dirt, strength = 1f },
+            new() { material = GroundMaterial.Mud, strength = 0.6f },
+            new() { material = GroundMaterial.Gravel, strength = 0.6f },
+            new() { material = GroundMaterial.Stone, strength = 0.6f },
+            new() { material = GroundMaterial.ForestFloor, strength = 0.6f },
+            new() { material = GroundMaterial.Grass, strength = 0.35f },
+            new() { material = GroundMaterial.Cobblestone, strength = 0.6f },
+        };
+
+        [Tooltip("Opacity of the small puffs under footsteps while running, before the ground's strength.")]
+        [Range(0, 1)] [SerializeField] private float footstepDust = 0.5f;
+
+        [Serializable]
+        private struct DustStrength
+        {
+            public GroundMaterial material;
+            [Range(0, 1)] public float strength;
+        }
+
         [Header("Landing")]
         [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
         [Min(0)] [SerializeField] private float heavyDipPixels;
@@ -123,6 +148,25 @@ namespace Core.PixelWorld
         /// <summary>How far south of the feet a dust puff rises at least, so the character never hides it, in tiles.</summary>
         private const float DustInFront = 0.05f;
 
+        /// <summary>Dust strength by ground material, from <see cref="dustStrengths"/>.</summary>
+        private float[] _dustStrength;
+
+        /// <summary>Seconds between footsteps while running at full pace: two per cycle of the run animation.</summary>
+        private const float FootstepInterval = 0.375f;
+
+        /// <summary>Seconds of running until the next footstep puff.</summary>
+        private float _nextFootstep;
+
+        /// <summary>Speed, in tiles per second, above which turning around skids and kicks up dust.</summary>
+        private const float SkidSpeed = 6f;
+
+        /// <summary>Seconds a fast movement is remembered, so reversing within them counts as a skid.</summary>
+        private const float SkidWindow = 0.3f;
+
+        /// <summary>The direction the bound character last moved fast in, and when.</summary>
+        private Vector2 _fastDirection;
+        private float _fastAt = float.NegativeInfinity;
+
         /// <summary>The bound character's last movement state, to notice it breaking into a run.</summary>
         private MovementState _boundState;
 
@@ -175,6 +219,17 @@ namespace Core.PixelWorld
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial
                 || dustFrames == null || dustFrames.Length == 0)
                 throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder, air shadow and dust.");
+
+            _dustStrength = new float[GroundMaterialMap.MaterialCount];
+            Array.Fill(_dustStrength, -1);
+            foreach (var entry in dustStrengths)
+            {
+                if (_dustStrength[(int)entry.material] >= 0)
+                    throw new InvalidOperationException($"The pixel world location lists the dust of {entry.material} twice.");
+                _dustStrength[(int)entry.material] = entry.strength;
+            }
+            if (Array.IndexOf(_dustStrength, -1f) >= 0)
+                throw new InvalidOperationException("The pixel world location needs a dust strength for every ground material.");
 
             Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
             var houseLevel = PixelWorldScenery.FlattenHouseGround(Maps, house);
@@ -286,6 +341,7 @@ namespace Core.PixelWorld
                     }
                 }
                 _wasInAir = inAir;
+                KickUpDust(inAir);
             }
 
             var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
@@ -380,17 +436,61 @@ namespace Core.PixelWorld
         }
 
         /// <summary>
-        /// A puff of dust on the ground at the bound character's feet, moved by the offset but never north of the feet,
-        /// where the character would hide it.
+        /// Light dust while running on the ground: a small puff behind the feet at every footstep, and a puff ahead of
+        /// them when turning around from a fast run, as the feet skid.
         /// </summary>
-        private void SpawnDust(Vector2 offset, Vector2 drift = default)
+        private void KickUpDust(bool inAir)
+        {
+            if (inAir || _jumping || _ladder != null)
+            {
+                _fastAt = float.NegativeInfinity;
+                return;
+            }
+
+            var velocity = _boundBody.linearVelocity;
+            var speed = velocity.magnitude;
+            if (Time.time - _fastAt <= SkidWindow && speed > 1 && Vector2.Dot(velocity, _fastDirection) < 0)
+            {
+                SpawnDust(_fastDirection * DustBehind);
+                _fastAt = float.NegativeInfinity;
+            }
+            if (speed > SkidSpeed)
+            {
+                _fastDirection = velocity / speed;
+                _fastAt = Time.time;
+            }
+
+            if (_bound.MovementState != MovementState.Running)
+            {
+                _nextFootstep = FootstepInterval;
+                return;
+            }
+            _nextFootstep -= Time.deltaTime * _bound.Controller.SpeedFactor;
+            if (_nextFootstep > 0) return;
+            _nextFootstep += FootstepInterval;
+            SpawnDust(-_bound.Controller.CurrentDirection * DustBehind, opacity: footstepDust);
+        }
+
+        /// <summary>
+        /// A puff of dust on the ground at the bound character's feet, moved by the offset but never north of the feet,
+        /// where the character would hide it. It is as opaque as given times the dust strength of the ground there, and
+        /// not raised at all where that ground has none.
+        /// </summary>
+        private void SpawnDust(Vector2 offset, Vector2 drift = default, float opacity = 1)
         {
             offset.y = Mathf.Min(offset.y, -DustInFront);
+            var position = _boundUpright.GroundPoint + offset;
+            var cell = Vector2Int.FloorToInt((position - MapManager.TileVisualOffset) * GroundMaterialMap.CellsPerTile);
+            cell.Clamp(Vector2Int.zero, new Vector2Int(Materials.Width - 1, Materials.Height - 1));
+            opacity *= _dustStrength[(int)Materials.At(cell.x, cell.y)];
+            if (opacity <= 0) return;
+
             var root = new GameObject("Dust");
             root.transform.SetParent(transform, false);
-            root.transform.position = _boundUpright.GroundPoint + offset;
+            root.transform.position = position;
             var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite), typeof(DustPuff));
             visual.transform.SetParent(root.transform, false);
+            visual.GetComponent<SpriteRenderer>().color = new Color(1, 1, 1, opacity);
             visual.GetComponent<DustPuff>().Play(dustFrames, DustFrameTime, root, drift);
             visual.GetComponent<UprightSprite>().Bind(_ground, shadowMaterial, MapManager.TileVisualOffset);
         }
