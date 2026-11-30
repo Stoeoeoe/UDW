@@ -67,10 +67,13 @@ namespace Character
         }
 
         /// <summary>Stops the actor and gives ordinary movement control back.</summary>
-        public void ReleaseMovement(object owner)
+        /// <param name="keepVelocity">Hand control back without stopping, so ordinary input carries the actor on,
+        /// e.g. landing from a jump while still running.</param>
+        public void ReleaseMovement(object owner, bool keepVelocity = false)
         {
             RequireMovementOwner(owner);
-            Stop();
+            if (keepVelocity) _movementInput = Vector2.zero;
+            else Stop();
             _movementOwner = null;
             _immediateAcceleration = false;
         }

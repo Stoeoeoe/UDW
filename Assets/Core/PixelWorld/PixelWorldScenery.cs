@@ -79,7 +79,10 @@ namespace Core.PixelWorld
             Create("Land", mesh, material, null);
         }
 
-        /// <summary>Collision along every cliff of the height field and around the map.</summary>
+        /// <summary>
+        /// Collision along every cliff taller than one level and around the map. Cliffs one level high have none: a
+        /// character may drop down them, and the location's steering stops it walking up them.
+        /// </summary>
         public void CreateCliffCollision(TerrainHeightField heights)
         {
             var collision = new GameObject("Cliff collision");
@@ -167,13 +170,12 @@ namespace Core.PixelWorld
         /// <summary>Texels per side of the cells collision is traced on.</summary>
         private const int CollisionCell = 4;
 
-        /// <summary>Levels between two neighbouring collision cells above which they are a cliff; ramps climb less.</summary>
-        private const float CliffStep = 0.5f;
+        /// <summary>Levels between two neighbouring collision cells above which a cliff is taller than one level.</summary>
+        private const float OneLevel = 1.5f;
 
         /// <summary>
-        /// Edges where neighbouring cells of the height field differ by a cliff, and around the map. Ramps climb too
-        /// little per cell to count, so they stay open; cliffs follow the smoothed outlines in steps of one cell. The
-        /// edges between cells are chained into polylines, one edge collider each. The face behind a ladder stays open.
+        /// Edges where neighbouring cells of the height field differ by more than one level, and around the map,
+        /// following the smoothed outlines in steps of one cell and chained into polylines, one edge collider each.
         /// </summary>
         private void AddCliffEdges(GameObject holder, TerrainHeightField heights)
         {
@@ -182,24 +184,25 @@ namespace Core.PixelWorld
                 x < 0 || y < 0 || x >= width || y >= height
                     ? float.NegativeInfinity
                     : heights.Heights[(y * CollisionCell + CollisionCell / 2) * heights.Width + x * CollisionCell + CollisionCell / 2];
-            bool Cliff(float a, float b) => float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b) || Mathf.Abs(a - b) > CliffStep;
 
             var segments = new List<(Vector2Int a, Vector2Int b)>();
             for (var y = 0; y <= height; y++)
             for (var x = 0; x <= width; x++)
             {
-                if (y < height && Cliff(HeightAt(x - 1, y), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x, y + 1)));
-                if (x < width && Cliff(HeightAt(x, y - 1), HeightAt(x, y)) && !BehindLadder(x, y))
-                    segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
+                if (y < height && Solid(HeightAt(x - 1, y), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x, y + 1)));
+                if (x < width && Solid(HeightAt(x, y - 1), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
             }
 
-            // Whether a horizontal cell border lies on the face behind a ladder.
-            bool BehindLadder(int x, int y)
-            {
-                const int cellsPerTile = TerrainHeightField.TexelsPerTile / CollisionCell;
-                return y % cellsPerTile == 0 && _maps.Ladders.Contains(new Vector2Int(x / cellsPerTile, y / cellsPerTile - 1));
-            }
+            AddPolylines(holder, segments);
 
+            static bool Solid(float a, float b) =>
+                float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b) || Mathf.Abs(a - b) > OneLevel;
+        }
+
+        /// <summary>Chains cell-border segments into polylines and adds one edge collider per polyline.</summary>
+        private static List<EdgeCollider2D> AddPolylines(GameObject holder, List<(Vector2Int a, Vector2Int b)> segments)
+        {
+            var colliders = new List<EdgeCollider2D>();
             var atPoint = new Dictionary<Vector2Int, List<int>>();
             for (var i = 0; i < segments.Count; i++)
             {
@@ -228,8 +231,12 @@ namespace Core.PixelWorld
                     points.Add((Vector2)line[i] / (TerrainHeightField.TexelsPerTile / CollisionCell));
                 }
 
-                holder.AddComponent<EdgeCollider2D>().points = points.ToArray();
+                var collider = holder.AddComponent<EdgeCollider2D>();
+                collider.points = points.ToArray();
+                colliders.Add(collider);
             }
+
+            return colliders;
 
             void Touch(Vector2Int point, int segment)
             {

@@ -19,7 +19,16 @@ namespace Core.PixelWorld
         private float _hopStart;
         private float _hopDuration;
         private float _hopHeight;
+        private bool _leaping;
+        private float _leapFrom;
+        private float _leapTo;
+        private float _leapRise;
+        private float _leapFall;
         private SpriteRenderer _airShadow;
+        private Sprite[] _airShadowSizes;
+
+        /// <summary>Height in the air, in tiles, over which the air shadow steps to its next smaller size.</summary>
+        private const float ShadowStep = 0.5f;
 
         /// <param name="origin">World position of the maps' south-west corner.</param>
         public void Bind(IGroundHeight ground, Material spriteMaterial, Vector2 origin = default)
@@ -46,17 +55,58 @@ namespace Core.PixelWorld
             _hopStart = Time.time;
             _hopDuration = duration;
             _hopHeight = height;
+            _leaping = false;
         }
 
         /// <summary>
-        /// A shadow lying flat on the ground under the sprite's ground point, shown only while the sprite is in the air
-        /// (hopping), so the hop reads as leaving the ground. It must not be a child of this object, which stands upright.
+        /// A visual leap between two heights, e.g. jumping up a level or dropping down one, whatever the ground below
+        /// does meanwhile. The sprite follows a throw: it peaks <paramref name="apex"/> above where it started, as any
+        /// jump does, and lands at the other height, so landing higher only cuts the fall short.
         /// </summary>
-        public void SetAirShadow(SpriteRenderer shadow)
+        public void Leap(float from, float to, float apex, float duration)
+        {
+            if (duration <= 0) throw new ArgumentOutOfRangeException(nameof(duration), "A leap needs a duration.");
+            _hopStart = Time.time;
+            _hopDuration = duration;
+            _hopHeight = 0;
+            _leaping = true;
+            _leapFrom = from;
+            _leapTo = to;
+            // from + rise * t - fall * t^2 peaks apex above from and ends at to: rise^2 / (4 fall) = apex and
+            // rise - fall = to - from. The apex is at least the climb, so the throw reaches the landing.
+            apex = Mathf.Max(apex, to - from + 0.01f);
+            _leapRise = 2 * apex + 2 * Mathf.Sqrt(apex * apex - apex * (to - from));
+            _leapFall = _leapRise * _leapRise / (4 * apex);
+        }
+
+        /// <summary>
+        /// The height the sprite stands at without the arc of a hop or leap: the ground below, or during a leap the
+        /// height moving steadily from its start to its landing. A camera can follow it without jerking at cliff edges
+        /// or bobbing with every jump.
+        /// </summary>
+        public float BaseHeight()
+        {
+            var hop = _hopDuration > 0 ? (Time.time - _hopStart) / _hopDuration : 1;
+            return hop < 1 && _leaping ? Mathf.Lerp(_leapFrom, _leapTo, hop) : _ground.GroundHeight(GroundPoint - _origin);
+        }
+
+        /// <summary>Whether the sprite is in the air, hopping or leaping.</summary>
+        public bool InAir => _hopDuration > 0 && Time.time - _hopStart < _hopDuration;
+
+        /// <summary>
+        /// A shadow lying flat on the ground under the sprite's ground point, shown only while the sprite is in the air,
+        /// so a hop or jump reads as leaving the ground. It takes the next of <paramref name="sizes"/> (drawn from close
+        /// to the ground to high up, smaller and fainter) every <see cref="ShadowStep"/> tiles the sprite is above the
+        /// ground. It must not be a child of this object, which stands upright.
+        /// </summary>
+        public void SetAirShadow(SpriteRenderer shadow, Sprite[] sizes)
         {
             if (!shadow || shadow.transform.IsChildOf(transform))
                 throw new ArgumentException("The air shadow must be a renderer outside the upright sprite.", nameof(shadow));
+            if (sizes == null || sizes.Length == 0 || Array.Exists(sizes, size => !size))
+                throw new ArgumentException("The air shadow needs at least one sprite size.", nameof(sizes));
             _airShadow = shadow;
+            _airShadowSizes = sizes;
             _airShadow.enabled = false;
         }
 
@@ -73,10 +123,13 @@ namespace Core.PixelWorld
             var groundLevel = _ground.GroundHeight(ground - _origin);
             var level = groundLevel;
             var hop = _hopDuration > 0 ? (Time.time - _hopStart) / _hopDuration : 1;
-            if (hop < 1) level += 4 * _hopHeight * hop * (1 - hop);
+            if (hop < 1 && _leaping) level = _leapFrom + _leapRise * hop - _leapFall * hop * hop;
+            else if (hop < 1) level += 4 * _hopHeight * hop * (1 - hop);
             if (_airShadow)
             {
                 _airShadow.enabled = hop < 1;
+                var size = Mathf.Clamp(Mathf.FloorToInt((level - groundLevel) / ShadowStep), 0, _airShadowSizes.Length - 1);
+                _airShadow.sprite = _airShadowSizes[size];
                 // Flat on the ground plane, a hair above the land so it draws over it.
                 _airShadow.transform.SetPositionAndRotation(
                     new Vector3(Snap(ground.x), Snap(ground.y), -(groundLevel + 0.01f)), Quaternion.identity);

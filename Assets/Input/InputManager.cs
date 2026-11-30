@@ -36,6 +36,7 @@ namespace Input
         public Vector2 Move => _playerControls["PrimaryMovement"].ReadValue<Vector2>();
         public bool RunHeld => _playerControls["Run"].IsPressed();
         public bool DashPressed => _playerControls["Dash"].WasPerformedThisFrame();
+        public bool JumpPressed => _playerControls["Jump"].WasPressedThisFrame();
         public bool InteractPressed => _playerControls["Interact"].WasPerformedThisFrame();
         /// <summary>The Interact button went down this frame; unlike <see cref="InteractPressed"/>, never on release.</summary>
         public bool InteractDown => _playerControls["Interact"].WasPressedThisFrame();

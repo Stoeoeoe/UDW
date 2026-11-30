@@ -221,7 +221,10 @@ MonoBehaviour:
   shadowTint: {r: 0.52, g: 0.55, b: 0.8, a: 1}
   spriteMaterial: {fileID: 2100000, guid: c684f511939120d468997b248490943e, type: 2}
   ladderSprite: {fileID: 21300000, guid: 17e13d3e0828ee642aa1908c01db7b38, type: 3}
-  airShadow: {fileID: 21300000, guid: 38c2a637c9c5bce42975dbab84c7b5c8, type: 3}
+  airShadows:
+  - {fileID: 21300000, guid: 38c2a637c9c5bce42975dbab84c7b5c8, type: 3}
+  - {fileID: 21300000, guid: dd0795cf10fd0e64fab734df01a7210c, type: 3}
+  - {fileID: 21300000, guid: ce21b803b2d8111439810fa255c15fa0, type: 3}
   shadowMaterial: {fileID: 2100000, guid: ca215bf22b53f62459bb9b066eeedd48, type: 2}
   hybridMaterial: {fileID: 2100000, guid: 1773d25738f8b10419e1c0a084aeefd0, type: 2}
   tree: {fileID: 6972140575580363437, guid: 9c6dd83adfc4bb2499b89533017e6920, type: 3}

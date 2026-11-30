@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Character;
 using Core.Events;
 using Core.Location;
 using Core.Tile;
 using Core.Tile.Vulcanus;
 using UnityEngine;
+using Input;
 using VContainer;
 
 namespace Core.PixelWorld
@@ -21,6 +23,7 @@ namespace Core.PixelWorld
     {
         [Inject] private WorldMapGenerator _generator;
         [Inject] private CharacterManager _characters;
+        [Inject] private InputManager _input;
 
         [Tooltip("Namespaced map ID other systems (routines, Lua) see for this location.")]
         [SerializeField] private string mapId = "base:generated_world";
@@ -53,8 +56,8 @@ namespace Core.PixelWorld
         [Tooltip("Ladder sprite, one level tall, pivoted at its bottom centre.")]
         [SerializeField] private Sprite ladderSprite;
 
-        [Tooltip("Drop shadow shown under a character in the air, pivoted at its centre.")]
-        [SerializeField] private Sprite airShadow;
+        [Tooltip("Drop shadows shown under a character in the air, pivoted at their centre, from close to the ground to high up.")]
+        [SerializeField] private Sprite[] airShadows;
 
         [Tooltip("Translucent sprite material the air shadow is drawn with.")]
         [SerializeField] private Material shadowMaterial;
@@ -91,6 +94,25 @@ namespace Core.PixelWorld
 
         private const string AirShadowName = "Air shadow";
 
+        /// <summary>A jump: seconds in the air, how high it peaks above the take-off point, in tiles, and the share of
+        /// the character's speed it keeps while flying.</summary>
+        private const float JumpDuration = 0.55f, JumpApex = 1.5f, JumpMomentum = 1f;
+
+        /// <summary>Below this speed, in tiles per second, a jump is a hop in place.</summary>
+        private const float MinJumpSpeed = 0.5f;
+
+        /// <summary>A drop down a level: seconds in the air and how high it bumps above the edge it walks off.</summary>
+        private const float DropDuration = 0.35f, DropApex = 0.2f;
+
+        /// <summary>A hop in place when there is nothing to jump onto: height in tiles and seconds.</summary>
+        private const float HopHeight = 1f, HopDuration = 0.45f;
+
+        /// <summary>The ground height under the bound character's feet in the last frame, to notice it dropping.</summary>
+        private float _lastGroundHeight;
+
+        /// <summary>Whether the bound character is in a jump that owns its movement.</summary>
+        private bool _jumping;
+
         /// <summary>The ladder whose rail the bound character is on, if any.</summary>
         private Vector2Int? _ladder;
 
@@ -103,7 +125,7 @@ namespace Core.PixelWorld
         private void Awake()
         {
             if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
-                || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || !airShadow || !shadowMaterial)
+                || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial)
                 throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
 
             Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
@@ -171,13 +193,27 @@ namespace Core.PixelWorld
             if (e.MainCharacter) Bind(e.MainCharacter);
         }
 
+        private void Update()
+        {
+            if (_bound && _input.JumpPressed) Jump();
+        }
+
         private void LateUpdate()
         {
+            // Walking off a cliff one level high drops the character down along a short arc.
+            if (_bound)
+            {
+                var groundHeight = _ground.GroundHeight(_boundUpright.GroundPoint - MapManager.TileVisualOffset);
+                if (!_jumping && _lastGroundHeight - groundHeight > 0.5f)
+                    _boundUpright.Leap(_lastGroundHeight, groundHeight, DropApex, DropDuration);
+                _lastGroundHeight = groundHeight;
+            }
+
             // Follow the character where it is drawn, raised by the height it stands on, so it stays still on screen
-            // on ramps too while the world moves in whole texels.
+            // on ramps too while the world moves in whole texels. During a jump or drop that height moves steadily from
+            // start to landing, so the camera neither jerks at the cliff edge nor bobs with the arc.
             var focus = _bound
-                ? (Vector2)_bound.transform.position
-                  + Vector2.up * _ground.GroundHeight(_boundUpright.GroundPoint - MapManager.TileVisualOffset)
+                ? (Vector2)_bound.transform.position + Vector2.up * _boundUpright.BaseHeight()
                 : new Vector2(Maps.Width, Maps.Height) * 0.5f;
             pixelCamera.Focus = (Vector2)Vector2Int.RoundToInt(focus * PixelWorldCamera.PixelsPerUnit) / PixelWorldCamera.PixelsPerUnit;
         }
@@ -198,11 +234,10 @@ namespace Core.PixelWorld
             {
                 shadow = new GameObject(AirShadowName, typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
                 shadow.transform.SetParent(character.transform, false);
-                shadow.sprite = airShadow;
                 shadow.sharedMaterial = shadowMaterial;
             }
 
-            upright.SetAirShadow(shadow);
+            upright.SetAirShadow(shadow, airShadows);
             // Steering runs in the physics step, so the ground point follows the body, which leads the transform.
             character.Controller.Steer = velocity =>
                 Steer(_boundBody.position + upright.GroundPoint - (Vector2)_bound.transform.position, velocity);
@@ -211,6 +246,60 @@ namespace Core.PixelWorld
             _boundUpright = upright;
             _boundBody = character.GetComponent<Rigidbody2D>();
             _ladder = null;
+            _lastGroundHeight = _ground.GroundHeight(upright.GroundPoint - MapManager.TileVisualOffset);
+        }
+
+        /// <summary>
+        /// Jumps with the character's momentum: it flies on in the direction it moves, at <see cref="JumpMomentum"/> of
+        /// its speed, for <see cref="JumpDuration"/>, so running jumps further than walking. The path is swept with its
+        /// collider and the jump stops short of anything solid; cliffs one level high, which steering stops it walking
+        /// up, have no collider and are passed in the air, where steering is off. It lands on the ground where it ends up, which may be up to one level higher. Standing still,
+        /// on a ladder, or with only higher ground ahead, it hops in place.
+        /// </summary>
+        private void Jump()
+        {
+            if (_jumping || _boundUpright.InAir) return;
+            var velocity = _boundBody.linearVelocity;
+            if (_ladder != null || velocity.magnitude < MinJumpSpeed)
+            {
+                _boundUpright.Hop(HopHeight, HopDuration);
+                return;
+            }
+
+            var direction = velocity.normalized;
+            var distance = velocity.magnitude * JumpMomentum * JumpDuration;
+            var hits = new RaycastHit2D[16];
+            var count = _boundBody.Cast(direction, hits, distance);
+            for (var i = 0; i < count; i++)
+            {
+                if (hits[i].collider.isTrigger) continue;
+                distance = Mathf.Min(distance, Mathf.Max(0, hits[i].distance - 0.02f));
+            }
+
+            var feet = _boundUpright.GroundPoint - MapManager.TileVisualOffset;
+            var from = _ground.GroundHeight(feet);
+            var to = _ground.GroundHeight(feet + direction * distance);
+            if (to - from > 1.5f)
+            {
+                _boundUpright.Hop(HopHeight, HopDuration);
+                return;
+            }
+
+            StartCoroutine(JumpRoutine(direction, distance / JumpDuration, from, to));
+        }
+
+        private System.Collections.IEnumerator JumpRoutine(Vector2 direction, float speed, float from, float to)
+        {
+            _jumping = true;
+            var controller = _bound.Controller;
+            controller.ClaimMovement(this);
+            controller.SetOwnedMovementInput(this, direction, speed, immediateAcceleration: true);
+            _boundUpright.Leap(from, to, JumpApex, JumpDuration);
+            yield return new WaitForSeconds(JumpDuration);
+            // Landing hands control back at full speed, so a character still running carries on without slowing.
+            controller.ReleaseMovement(this, keepVelocity: true);
+            _lastGroundHeight = _ground.GroundHeight(_boundUpright.GroundPoint - MapManager.TileVisualOffset);
+            _jumping = false;
         }
 
         /// <summary>Tiles below a ladder's face where its rail starts: the climbing zone and the step up to it.</summary>
@@ -227,6 +316,8 @@ namespace Core.PixelWorld
         /// </summary>
         private Vector2 Steer(Vector2 groundPoint, Vector2 velocity)
         {
+            // A jump flies straight to its landing.
+            if (_jumping) return velocity;
             var feet = groundPoint - MapManager.TileVisualOffset;
             if (_ladder == null && Mathf.Abs(velocity.y) > Mathf.Abs(velocity.x)
                                 && _ground.TryLadder(feet, RailBelow, RailAbove, out var reached))
@@ -259,7 +350,43 @@ namespace Core.PixelWorld
                 _bound.Orientation.Unlock(this);
             }
 
-            return velocity * SlopeSpeedScale(groundPoint, velocity.normalized);
+            velocity = BlockClimbs(feet, velocity);
+            return velocity == Vector2.zero ? velocity : velocity * SlopeSpeedScale(groundPoint, velocity.normalized);
+        }
+
+        /// <summary>Points sampled along each side of a character's collider to find higher ground ahead.</summary>
+        private const int ClimbProbes = 3;
+
+        /// <summary>
+        /// Stops a character walking up a cliff one level high, which has no collider so that characters can drop down
+        /// it: each axis of the movement is dropped when the side of the character's collider leading along it would
+        /// reach ground more than half a level above its feet within the next physics step, so it slides along the
+        /// cliff as along a wall and stops where a collider would. Moving onto lower ground is never stopped.
+        /// </summary>
+        private Vector2 BlockClimbs(Vector2 feet, Vector2 velocity)
+        {
+            var box = _bound.GetComponent<BoxCollider2D>();
+            var centre = _boundBody.position + box.offset - MapManager.TileVisualOffset;
+            var half = box.size * 0.5f;
+            var limit = _ground.GroundHeight(feet) + 0.5f;
+            var step = velocity * Time.fixedDeltaTime;
+            if (step.x != 0 && Climbs(new Vector2(centre.x + Mathf.Sign(step.x) * half.x + step.x, centre.y), Vector2.up * half.y))
+                velocity.x = 0;
+            if (step.y != 0 && Climbs(new Vector2(centre.x, centre.y + Mathf.Sign(step.y) * half.y + step.y), Vector2.right * half.x))
+                velocity.y = 0;
+            return velocity;
+
+            // Whether any point along the leading side (its middle, spread along the given half extent) is too high.
+            bool Climbs(Vector2 middle, Vector2 spread)
+            {
+                for (var i = 0; i < ClimbProbes; i++)
+                {
+                    var along = Mathf.Lerp(-0.95f, 0.95f, i / (ClimbProbes - 1f));
+                    if (_ground.GroundHeight(middle + spread * along) > limit) return true;
+                }
+
+                return false;
+            }
         }
 
         /// <summary>How far ahead the ground is sampled to find the slope under a walking character, in tiles.</summary>
