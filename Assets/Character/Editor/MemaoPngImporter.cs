@@ -61,12 +61,14 @@ namespace Character.Editor
 
         /// <summary>
         /// Clips the atlas has no row for, put together from frames of its other actions, in all four directions: a
-        /// heavy landing kneels (Downed, its lowest frame), a light one crouches (Pickup, deepest frame first).
+        /// heavy landing kneels (Downed, its lowest frame), a light one crouches (Pickup, deepest frame first), and a
+        /// jump holds the first stride of the run until a dedicated jump animation exists.
         /// </summary>
         private static readonly (string Name, string Source, int[] Frames)[] Derived =
         {
             ("Land", "Downed", new[] { 1 }),
             ("LandLight", "Pickup", new[] { 1, 0 }),
+            ("Jumping", "Run", new[] { 0 }),
         };
 
         /// <summary>Frames per second of derived clips: landings are quick.</summary>

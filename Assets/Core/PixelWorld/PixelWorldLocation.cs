@@ -346,6 +346,8 @@ namespace Core.PixelWorld
                         SpawnDust(Vector2.right * ImpactDustSide, Vector2.right * ImpactDustDrift);
                     }
 
+                    // Touching down ends the jump pose.
+                    _boundAnimator.EndNamedAnimation();
                     if (_landing != null)
                     {
                         _boundAnimator.PlayNamedAction(_landing, endsOnMovement: true);
@@ -380,6 +382,8 @@ namespace Core.PixelWorld
         /// <summary>Animations a character lands with: kneeling after a jump or drop, crouching after a hop in place.</summary>
         private const string HeavyLanding = "Land", LightLanding = "LandLight";
 
+        /// <summary>Pose held in the air during a jump or hop in place, until touchdown.</summary>
+        private const string JumpPose = "Jumping";
 
         /// <summary>The landing animation the bound character's current time in the air ends with, if any.</summary>
         private string _landing;
@@ -552,6 +556,7 @@ namespace Core.PixelWorld
         {
             if (dropping) return false;
             _boundUpright.Hop(HopHeight, HopDuration);
+            _boundAnimator.PlayNamedAction(JumpPose, holds: true);
             _landing = LightLanding;
             return true;
         }
@@ -563,6 +568,7 @@ namespace Core.PixelWorld
             controller.ClaimMovement(this);
             controller.SetOwnedMovementInput(this, direction, speed, immediateAcceleration: true);
             _boundUpright.Leap(from, to, JumpApex, JumpDuration);
+            _boundAnimator.PlayNamedAction(JumpPose, holds: true);
             _landing = HeavyLanding;
             yield return new WaitForSeconds(JumpDuration);
             // Landing hands control back at full speed, so a character still running carries on without slowing.

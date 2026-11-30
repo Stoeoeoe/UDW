@@ -201,3 +201,11 @@ MonoBehaviour:
     clip: {fileID: 7400000, guid: b9a21664e7664424983b4a26aa52584a, type: 2}
   - name: LandLight_R
     clip: {fileID: 7400000, guid: fd7cfed5471228d4480aa20f8f92e651, type: 2}
+  - name: Jumping_D
+    clip: {fileID: 7400000, guid: bae9bd83bd6500f4aaa7b93713ae3289, type: 2}
+  - name: Jumping_U
+    clip: {fileID: 7400000, guid: fc7f1a9ed84b9414995a534d7cfa86c1, type: 2}
+  - name: Jumping_L
+    clip: {fileID: 7400000, guid: cd2006874092e00429053908c71762ac, type: 2}
+  - name: Jumping_R
+    clip: {fileID: 7400000, guid: f0acf102857723c40ae2cdff076717e3, type: 2}
