@@ -8,7 +8,6 @@ using Core.Tile;
 using Core.Tile.Vulcanus;
 using UnityEngine;
 using Input;
-using MoreMountains.Tools;
 using VContainer;
 
 namespace Core.PixelWorld
@@ -18,8 +17,8 @@ namespace Core.PixelWorld
     /// wakes, before the level manager enters the location, so <see cref="MapManager"/> reads them as the location's tiles.
     /// The scenery sits half a tile below the logical cells (<see cref="MapManager.TileVisualOffset"/>), the same
     /// convention imported maps follow, so movement, navigation and interaction rules stay the same.
-    /// The main character moves by the pixel world's rules (<see cref="PixelWorldMovement"/>) and the pixel world camera
-    /// follows it.
+    /// The main character moves by the pixel world's rules (<see cref="PixelWorldMovement"/>), with their dust, poses and
+    /// sounds (<see cref="PixelWorldMovementEffects"/>), and the pixel world camera follows it.
     /// </summary>
     public sealed class PixelWorldLocation : MonoBehaviour, IEventListener<MainCharacterChangedEvent>
     {
@@ -71,49 +70,15 @@ namespace Core.PixelWorld
         [Tooltip("Translucent sprite material the air shadow and dust are drawn with.")]
         [SerializeField] private Material shadowMaterial;
 
-        [Header("Dust")]
-        [Tooltip("How strongly each ground material dusts up: the opacity of every puff kicked up on it (0 = none). " +
-                 "Every material needs exactly one entry.")]
-        [SerializeField] private DustStrength[] dustStrengths =
-        {
-            new() { material = GroundMaterial.Sand, strength = 0.6f },
-            new() { material = GroundMaterial.Dirt, strength = 1f },
-            new() { material = GroundMaterial.Mud, strength = 0.6f },
-            new() { material = GroundMaterial.Gravel, strength = 0.6f },
-            new() { material = GroundMaterial.Stone, strength = 0.6f },
-            new() { material = GroundMaterial.ForestFloor, strength = 0.6f },
-            new() { material = GroundMaterial.Grass, strength = 0.35f },
-            new() { material = GroundMaterial.Cobblestone, strength = 0.6f },
-        };
+        [Header("Movement effects")]
+        [SerializeField] private PixelWorldEffectSettings effects = new();
 
-        [Tooltip("Opacity of the small puffs under footsteps while running, before the ground's strength.")]
-        [Range(0, 1)] [SerializeField] private float footstepDust = 0.5f;
-
-        [Serializable]
-        private struct DustStrength
-        {
-            public GroundMaterial material;
-            [Range(0, 1)] public float strength;
-        }
-
-        [Header("Landing")]
+        [Header("Camera dip")]
         [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
         [Min(0)] [SerializeField] private float heavyDipPixels;
 
         [Tooltip("Pixels the camera dips on landing from a hop in place (0 = none).")]
         [Min(0)] [SerializeField] private float lightDipPixels;
-
-        [Tooltip("Sound of the feet touching down after a jump, drop or hop in place.")]
-        [SerializeField] private AudioClip landSound;
-
-        [Tooltip("Volume of the landing sound after a jump or drop.")]
-        [Range(0, 1)] [SerializeField] private float heavyLandVolume = 0.5f;
-
-        [Tooltip("Volume of the landing sound after a hop in place.")]
-        [Range(0, 1)] [SerializeField] private float lightLandVolume = 0.25f;
-
-        [Tooltip("Seconds before touchdown the landing sound is triggered, as audio starts a little after it is triggered.")]
-        [Min(0)] [SerializeField] private float landSoundLead = 0.08f;
 
         [Header("Camera lead")]
         [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
@@ -124,9 +89,6 @@ namespace Core.PixelWorld
 
         [Tooltip("Seconds the camera takes to ease to a new lead, e.g. after turning around.")]
         [Min(0.01f)] [SerializeField] private float cameraLeadSmoothing = 0.8f;
-
-        [Tooltip("Frames of the dust puff a character kicks up when it starts running, pivoted at their bottom centre.")]
-        [SerializeField] private Sprite[] dustFrames;
 
         [Header("Trees")]
         [SerializeField] private Material hybridMaterial;
@@ -156,57 +118,17 @@ namespace Core.PixelWorld
         private PixelWorldScenery _scenery;
         private GameCharacter _bound;
         private PixelWorldMovement _boundMovement;
+        private PixelWorldMovementEffects _boundEffects;
         private UprightSprite _boundUpright;
         private Rigidbody2D _boundBody;
-
-        /// <summary>Seconds each frame of a dust puff shows.</summary>
-        private const float DustFrameTime = 0.06f;
-
-        /// <summary>How far behind the feet, against the running direction, a dust puff rises, in tiles.</summary>
-        private const float DustBehind = 0.3f;
-
-        /// <summary>How far south of the feet a dust puff rises at least, so the character never hides it, in tiles.</summary>
-        private const float DustInFront = 0.05f;
-
-        /// <summary>Dust strength by ground material, from <see cref="dustStrengths"/>.</summary>
-        private float[] _dustStrength;
-
-        /// <summary>Seconds between footsteps while running at full pace: two per cycle of the run animation.</summary>
-        private const float FootstepInterval = 0.375f;
-
-        /// <summary>Seconds of running until the next footstep puff.</summary>
-        private float _nextFootstep;
-
-        /// <summary>Speed, in tiles per second, above which turning around skids and kicks up dust.</summary>
-        private const float SkidSpeed = 6f;
-
-        /// <summary>Seconds a fast movement is remembered, so reversing within them counts as a skid.</summary>
-        private const float SkidWindow = 0.3f;
-
-        /// <summary>The direction the bound character last moved fast in, and when.</summary>
-        private Vector2 _fastDirection;
-        private float _fastAt = float.NegativeInfinity;
-
-        /// <summary>The bound character's last movement state, to notice it breaking into a run.</summary>
-        private MovementState _boundState;
 
         private void Awake()
         {
             if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial
-                || dustFrames == null || dustFrames.Length == 0 || !landSound)
-                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder, air shadow, dust and landing sound.");
-
-            _dustStrength = new float[GroundMaterialMap.MaterialCount];
-            Array.Fill(_dustStrength, -1);
-            foreach (var entry in dustStrengths)
-            {
-                if (_dustStrength[(int)entry.material] >= 0)
-                    throw new InvalidOperationException($"The pixel world location lists the dust of {entry.material} twice.");
-                _dustStrength[(int)entry.material] = entry.strength;
-            }
-            if (Array.IndexOf(_dustStrength, -1f) >= 0)
-                throw new InvalidOperationException("The pixel world location needs a dust strength for every ground material.");
+)
+                throw new InvalidOperationException("The pixel world location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
+            effects.Validate();
 
             Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
             var houseLevel = PixelWorldScenery.FlattenHouseGround(Maps, house);
@@ -300,15 +222,6 @@ namespace Core.PixelWorld
 
         private void LateUpdate()
         {
-            if (_bound)
-            {
-                // The landing sound is triggered just before touchdown, as audio starts a little after it is triggered.
-                if (_boundMovement.CurrentAirMove is { } move && move != AirMove.LadderTop && !_landSoundPlayed
-                    && _boundUpright.AirTimeLeft <= landSoundLead)
-                    PlayLandSound(move);
-                KickUpDust();
-            }
-
             var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
             var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);
 
@@ -328,170 +241,45 @@ namespace Core.PixelWorld
 
         private Vector2 _cameraLead, _cameraLeadVelocity;
 
-        /// <summary>Animations a character lands with: kneeling after a jump or drop, crouching after a hop in place.</summary>
-        private const string HeavyLanding = "Land", LightLanding = "LandLight";
-
-        /// <summary>Pose held in the air during a jump or hop in place, until touchdown.</summary>
-        private const string JumpPose = "Jumping";
-
-        /// <summary>Base pitch of the landing sound after a jump or drop, lower and so heavier than after a hop, and
-        /// how far each landing varies it either way, so repeated landings do not sound mechanical.</summary>
-        private const float HeavyLandPitch = 0.92f, LandPitchVariation = 0.08f;
-
-        /// <summary>Whether the current time in the air has played its landing sound yet.</summary>
-        private bool _landSoundPlayed;
-
-        private void PlayLandSound(AirMove move)
-        {
-            _landSoundPlayed = true;
-            var heavy = move != AirMove.Hop;
-            var pitch = (heavy ? HeavyLandPitch : 1) * UnityEngine.Random.Range(1 - LandPitchVariation, 1 + LandPitchVariation);
-            MMSfxEvent.Trigger(landSound, volume: heavy ? heavyLandVolume : lightLandVolume, pitch: pitch);
-        }
-
         /// <summary>Camera dip on landing: pixels after a jump or drop, after a hop in place, and seconds to recover.</summary>
         private const float DipDuration = 0.2f;
-
-        /// <summary>Dust sprayed sideways on a heavy landing: tiles beside the feet it starts, and tiles per second it
-        /// drifts outwards.</summary>
-        private const float ImpactDustSide = 0.35f, ImpactDustDrift = 1.5f;
 
         /// <summary>When the camera last dipped, and how far, in tiles.</summary>
         private float _dipStart = float.NegativeInfinity, _dipDepth;
 
-        private UrCharacterAnimator _boundAnimator;
-
-        /// <summary>Gives the main character the pixel world's movement, and plays its effects.</summary>
+        /// <summary>Gives the main character the pixel world's movement and its effects.</summary>
         private void Bind(GameCharacter character)
         {
             if (character == _bound) return;
             Unbind();
-            var animator = character.GetComponentInChildren<UrCharacterAnimator>(true);
-            if (!animator) throw new InvalidOperationException($"Character '{character.name}' needs an animator to land with.");
             var movement = character.gameObject.AddComponent<PixelWorldMovement>();
             movement.Bind(_ground, Heights, spriteMaterial, airShadows, shadowMaterial);
-            movement.TookOff += OnBoundTookOff;
+            var characterEffects = character.gameObject.AddComponent<PixelWorldMovementEffects>();
+            characterEffects.Bind(effects, Materials, _ground, shadowMaterial, transform);
             movement.Landed += OnBoundLanded;
-            character.OnMovementStateChanged += OnBoundMovementStateChanged;
             _bound = character;
             _boundMovement = movement;
+            _boundEffects = characterEffects;
             _boundUpright = movement.Upright;
-            _boundAnimator = animator;
             _boundBody = character.GetComponent<Rigidbody2D>();
-            _boundState = character.MovementState;
         }
 
-        /// <summary>Takes the pixel world's movement off the character bound last, if any.</summary>
+        /// <summary>Takes the pixel world's movement and effects off the character bound last, if any.</summary>
         private void Unbind()
         {
             if (!_bound) return;
-            _bound.OnMovementStateChanged -= OnBoundMovementStateChanged;
-            _boundMovement.TookOff -= OnBoundTookOff;
             _boundMovement.Landed -= OnBoundLanded;
+            Destroy(_boundEffects);
             Destroy(_boundMovement);
             _bound = null;
         }
 
-        /// <summary>A jump or hop in place holds the jump pose until touchdown.</summary>
-        private void OnBoundTookOff(AirMove move)
-        {
-            _landSoundPlayed = false;
-            if (move is AirMove.Jump or AirMove.Hop) _boundAnimator.PlayNamedAction(JumpPose, holds: true);
-        }
-
-        /// <summary>
-        /// Touching down kicks up dust at the feet and ends the jump pose. From a jump or drop the character kneels and
-        /// dust sprays out to both sides; from a hop in place it crouches; either way the camera dips. The landing sound
-        /// plays now at the latest.
-        /// </summary>
+        /// <summary>Touching down dips the camera: deeper after a jump or drop than after a hop in place.</summary>
         private void OnBoundLanded(AirMove move)
         {
-            SpawnDust(Vector2.zero);
-            var heavy = move is AirMove.Jump or AirMove.Drop;
-            if (heavy)
-            {
-                SpawnDust(Vector2.left * ImpactDustSide, Vector2.left * ImpactDustDrift);
-                SpawnDust(Vector2.right * ImpactDustSide, Vector2.right * ImpactDustDrift);
-            }
-
-            _boundAnimator.EndNamedAnimation();
             if (move == AirMove.LadderTop) return;
-            if (!_landSoundPlayed) PlayLandSound(move);
-            _boundAnimator.PlayNamedAction(heavy ? HeavyLanding : LightLanding, endsOnMovement: true);
             _dipStart = Time.time;
-            _dipDepth = (heavy ? heavyDipPixels : lightDipPixels) / PixelWorldCamera.PixelsPerUnit;
-        }
-
-        /// <summary>A character breaking into a run, from standing or walking, kicks up a puff of dust behind its feet.</summary>
-        private void OnBoundMovementStateChanged(MovementState state)
-        {
-            var previous = _boundState;
-            _boundState = state;
-            if (state != MovementState.Running || previous is not (MovementState.Idle or MovementState.Walking)) return;
-            if (!_boundMovement.OnGround) return;
-
-            // Behind the feet against the running direction.
-            SpawnDust(-_bound.Controller.CurrentDirection * DustBehind);
-        }
-
-        /// <summary>
-        /// Light dust while running on the ground: a small puff behind the feet at every footstep, and a puff ahead of
-        /// them when turning around from a fast run, as the feet skid.
-        /// </summary>
-        private void KickUpDust()
-        {
-            if (!_boundMovement.OnGround)
-            {
-                _fastAt = float.NegativeInfinity;
-                return;
-            }
-
-            var velocity = _boundBody.linearVelocity;
-            var speed = velocity.magnitude;
-            if (Time.time - _fastAt <= SkidWindow && speed > 1 && Vector2.Dot(velocity, _fastDirection) < 0)
-            {
-                SpawnDust(_fastDirection * DustBehind);
-                _fastAt = float.NegativeInfinity;
-            }
-            if (speed > SkidSpeed)
-            {
-                _fastDirection = velocity / speed;
-                _fastAt = Time.time;
-            }
-
-            if (_bound.MovementState != MovementState.Running)
-            {
-                _nextFootstep = FootstepInterval;
-                return;
-            }
-            _nextFootstep -= Time.deltaTime * _bound.Controller.SpeedFactor;
-            if (_nextFootstep > 0) return;
-            _nextFootstep += FootstepInterval;
-            SpawnDust(-_bound.Controller.CurrentDirection * DustBehind, opacity: footstepDust);
-        }
-
-        /// <summary>
-        /// A puff of dust on the ground at the bound character's feet, moved by the offset but never north of the feet,
-        /// where the character would hide it. It is as opaque as given times the dust strength of the ground there, and
-        /// not raised at all where that ground has none.
-        /// </summary>
-        private void SpawnDust(Vector2 offset, Vector2 drift = default, float opacity = 1)
-        {
-            offset.y = Mathf.Min(offset.y, -DustInFront);
-            var position = _boundUpright.GroundPoint + offset;
-            var cell = Vector2Int.FloorToInt((position - MapManager.TileVisualOffset) * GroundMaterialMap.CellsPerTile);
-            cell.Clamp(Vector2Int.zero, new Vector2Int(Materials.Width - 1, Materials.Height - 1));
-            opacity *= _dustStrength[(int)Materials.At(cell.x, cell.y)];
-            if (opacity <= 0) return;
-
-            var root = new GameObject("Dust");
-            root.transform.SetParent(transform, false);
-            root.transform.position = position;
-            var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite), typeof(DustPuff));
-            visual.transform.SetParent(root.transform, false);
-            visual.GetComponent<SpriteRenderer>().color = new Color(1, 1, 1, opacity);
-            visual.GetComponent<DustPuff>().Play(dustFrames, DustFrameTime, root, drift);
-            visual.GetComponent<UprightSprite>().Bind(_ground, shadowMaterial, MapManager.TileVisualOffset);
+            _dipDepth = (move == AirMove.Hop ? lightDipPixels : heavyDipPixels) / PixelWorldCamera.PixelsPerUnit;
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>

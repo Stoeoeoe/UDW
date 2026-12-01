@@ -228,38 +228,39 @@ MonoBehaviour:
   - {fileID: 21300000, guid: dd0795cf10fd0e64fab734df01a7210c, type: 3}
   - {fileID: 21300000, guid: ce21b803b2d8111439810fa255c15fa0, type: 3}
   shadowMaterial: {fileID: 2100000, guid: ca215bf22b53f62459bb9b066eeedd48, type: 2}
-  dustStrengths:
-  - material: 0
-    strength: 0.6
-  - material: 1
-    strength: 1
-  - material: 2
-    strength: 0.6
-  - material: 3
-    strength: 0.6
-  - material: 4
-    strength: 0.6
-  - material: 5
-    strength: 0.6
-  - material: 6
-    strength: 0.35
-  - material: 7
-    strength: 0.6
-  footstepDust: 0.5
+  effects:
+    dustFrames:
+    - {fileID: 21300000, guid: 948ff4f4c2b92944a8dd31f5d06461fb, type: 3}
+    - {fileID: 21300000, guid: 1d0e5b062972b5e4fae7b7973c674ba5, type: 3}
+    - {fileID: 21300000, guid: 6e2926bb75c18454ebacdc6d36199a94, type: 3}
+    - {fileID: 21300000, guid: 55d1dfa53374c4042a7e2a1439a5281f, type: 3}
+    dustStrengths:
+    - material: 0
+      strength: 0.6
+    - material: 1
+      strength: 1
+    - material: 2
+      strength: 0.6
+    - material: 3
+      strength: 0.6
+    - material: 4
+      strength: 0.6
+    - material: 5
+      strength: 0.6
+    - material: 6
+      strength: 0.35
+    - material: 7
+      strength: 0.6
+    footstepDust: 0.5
+    landSound: {fileID: 8300000, guid: 6ad9bcb736e3729488f3d59cef8bbc22, type: 3}
+    heavyLandVolume: 0.5
+    lightLandVolume: 0.25
+    landSoundLead: 0.08
   heavyDipPixels: 0
   lightDipPixels: 0
-  landSound: {fileID: 8300000, guid: 6ad9bcb736e3729488f3d59cef8bbc22, type: 3}
-  heavyLandVolume: 0.5
-  lightLandVolume: 0.25
-  landSoundLead: 0.08
   cameraLeadTime: 0.06
   cameraLeadMax: 0.6
   cameraLeadSmoothing: 0.8
-  dustFrames:
-  - {fileID: 21300000, guid: 948ff4f4c2b92944a8dd31f5d06461fb, type: 3}
-  - {fileID: 21300000, guid: 1d0e5b062972b5e4fae7b7973c674ba5, type: 3}
-  - {fileID: 21300000, guid: 6e2926bb75c18454ebacdc6d36199a94, type: 3}
-  - {fileID: 21300000, guid: 55d1dfa53374c4042a7e2a1439a5281f, type: 3}
   hybridMaterial: {fileID: 2100000, guid: 1773d25738f8b10419e1c0a084aeefd0, type: 2}
   tree: {fileID: 6972140575580363437, guid: 9c6dd83adfc4bb2499b89533017e6920, type: 3}
   treeGroundPixel: {x: 16, y: 16}
