@@ -152,7 +152,9 @@ namespace Core.World
             _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
-            gameObject.AddComponent<VulcanusImportedMap>().Configure(mapId, mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
+            var map = gameObject.AddComponent<VulcanusImportedMap>();
+            map.Configure(mapId, mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
+            map.SetNavigationCostGrid(BuildNavigationGrid(treeTiles));
             // Farmland and overlay tilemaps are created by the map manager under this grid.
             new GameObject("Grid", typeof(Grid)).transform.SetParent(transform, false);
 
@@ -241,6 +243,20 @@ namespace Core.World
             if (!_bound.Remove(character, out var bound)) return;
             Destroy(bound.Effects);
             Destroy(bound.Movement);
+        }
+
+        /// <summary>
+        /// The grid routes are planned on, one cell per map tile: every tile costs the default, and the house and the trees
+        /// block the tiles their colliders cover. Cliffs lie between tiles, so they are not blocked cells.
+        /// </summary>
+        private NavigationCostGrid BuildNavigationGrid(IEnumerable<Vector2Int> treeTiles)
+        {
+            var costs = new byte[Maps.Width * Maps.Height];
+            Array.Fill(costs, (byte)NavigationCostGrid.DefaultCost);
+            var blocked = new bool[Maps.Width * Maps.Height];
+            foreach (var tile in house.Footprint.allPositionsWithin) blocked[tile.y * Maps.Width + tile.x] = true;
+            foreach (var tile in treeTiles) blocked[tile.y * Maps.Width + tile.x] = true;
+            return new NavigationCostGrid(Maps.Width, Maps.Height, costs, blocked);
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>
