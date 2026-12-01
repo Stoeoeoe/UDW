@@ -152,7 +152,22 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("locationLinks")] public List<LocationLinkDto> LocationLinks { get; set; } = new();
         [JsonProperty("metadata")] public MapMetadataDto Metadata { get; set; }
         [JsonProperty("spatialPrimitives")] public SpatialPrimitivesDto SpatialPrimitives { get; set; }
+        [JsonProperty("relief")] public MapReliefDto Relief { get; set; }
         [JsonProperty("folderPath")] public string FolderPath { get; set; } = "";
+    }
+
+    /// <summary>Ground shape of a baked island, one entry per tile at y * width + x with y = 0 the southern row.</summary>
+    internal class MapReliefDto
+    {
+        [JsonProperty("levels")] public List<int> Levels { get; set; }
+        [JsonProperty("slopes")] public List<int> Slopes { get; set; }
+        [JsonProperty("ladders")] public List<ReliefTileDto> Ladders { get; set; }
+    }
+
+    internal class ReliefTileDto
+    {
+        [JsonProperty("x")] public int X { get; set; }
+        [JsonProperty("y")] public int Y { get; set; }
     }
 
     internal class MapMetadataDto

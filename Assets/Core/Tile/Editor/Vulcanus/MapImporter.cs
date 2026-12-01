@@ -8,6 +8,7 @@ using Core.Music;
 using Core.Spawning;
 using Core.Spawning.Editor;
 using Core.Tile.Vulcanus;
+using Core.World;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
@@ -186,6 +187,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetTilemaps(terrainTilemap, farmlandTilemap, plowedTilemap, irrigatedTilemap, overlayTilemap);
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
+                if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
 
                 ctx.AddObjectToAsset("map", mapRoot);
                 ctx.SetMainObject(mapRoot);
@@ -197,6 +199,30 @@ namespace Core.Tile.Editor.Vulcanus
                 Object.DestroyImmediate(mapRoot);
                 throw;
             }
+        }
+
+        // ── Relief ────────────────────────────────────────────────────────────
+
+        /// <summary>Stores a baked island's levels, ramps and ladders, already in the 3D world's tile order.</summary>
+        private static void ImportRelief(VulcanusImportedMap map, MapReliefDto relief, string mapId, int width, int height)
+        {
+            var cells = width * height;
+            if (relief.Levels == null || relief.Levels.Count != cells || relief.Slopes == null || relief.Slopes.Count != cells)
+                throw new InvalidOperationException($"Map '{mapId}' needs relief levels and slopes for all {cells} tiles.");
+            var slopes = new TileSlope[cells];
+            for (var i = 0; i < cells; i++)
+            {
+                var slope = relief.Slopes[i];
+                if (slope < 0 || slope > (int)TileSlope.RisesWest)
+                    throw new InvalidOperationException($"Map '{mapId}' has unknown relief slope {slope} at tile {i % width},{i / width}.");
+                slopes[i] = (TileSlope)slope;
+            }
+            var ladders = (relief.Ladders ?? throw new InvalidOperationException($"Map '{mapId}' needs a relief ladder list."))
+                .Select(foot => new Vector2Int(foot.X, foot.Y)).ToArray();
+            foreach (var foot in ladders)
+                if (foot.x < 0 || foot.x >= width || foot.y < 0 || foot.y >= height - 1)
+                    throw new InvalidOperationException($"Map '{mapId}' has a ladder at {foot.x},{foot.y} with no tile above it.");
+            map.SetRelief(relief.Levels.ToArray(), slopes, ladders);
         }
 
         // ── Location data ─────────────────────────────────────────────────────

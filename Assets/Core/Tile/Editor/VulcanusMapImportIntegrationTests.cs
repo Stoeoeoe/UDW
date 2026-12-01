@@ -17,6 +17,7 @@ using Core.Spawning.Editor;
 using Core.Tile.Editor.Vulcanus;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
+using Core.World;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -176,6 +177,51 @@ namespace Core.Tile.Editor
             Assert.That(terrain, Is.EqualTo(TerrainType.Dirt));
             Assert.That(File.Exists(Absolute(_scenePath)), Is.True);
             Assert.That(EditorBuildSettings.scenes.Any(scene => scene.path == location.ScenePath), Is.True);
+        }
+
+        [Test]
+        public void BakedIslandReliefImportsInTheWorldsTileOrder()
+        {
+            Assert.That(ImportMap().HasRelief, Is.False, "Maps drawn by hand have no relief.");
+            // A shore row at sea level with water at its west end, a north ramp up to level 1, and a ladder up the
+            // cliff east of it.
+            _mapJson["relief"] = JObject.Parse(@"{
+                'levels':[-1,0,0,0, 0,0,0,0, 1,0,1,1, 1,1,1,1],
+                'slopes':[0,0,0,0, 0,1,0,0, 0,2,0,0, 0,0,0,0],
+                'ladders':[{'x':3,'y':1}]
+            }");
+            var map = ImportMap();
+            Assert.That(map.HasRelief, Is.True);
+            Assert.That(map.ReliefLevels, Is.EqualTo(new[] { -1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1 }));
+            Assert.That(map.ReliefSlopes[1 * 4 + 1], Is.EqualTo(TileSlope.RisesNorthLower));
+            Assert.That(map.ReliefSlopes[2 * 4 + 1], Is.EqualTo(TileSlope.RisesNorthUpper));
+            Assert.That(map.ReliefSlopes.Count(slope => slope != TileSlope.Flat), Is.EqualTo(2));
+            Assert.That(map.Ladders, Is.EqualTo(new[] { new Vector2Int(3, 1) }));
+        }
+
+        [TestCase("levels", "relief levels and slopes for all 16 tiles")]
+        [TestCase("slope", "unknown relief slope 5 at tile 2,0")]
+        [TestCase("ladder", "ladder at 0,3 with no tile above it")]
+        public void InvalidReliefFailsAtTheImportBoundary(string defect, string expected)
+        {
+            var relief = JObject.Parse("{'levels':[],'slopes':[],'ladders':[]}");
+            relief["levels"] = new JArray(Enumerable.Repeat(0, 16));
+            relief["slopes"] = new JArray(Enumerable.Repeat(0, 16));
+            switch (defect)
+            {
+                case "levels": relief["levels"] = new JArray(Enumerable.Repeat(0, 15)); break;
+                case "slope": relief["slopes"][2] = 5; break;
+                case "ladder": relief["ladders"] = JArray.Parse("[{'x':0,'y':3}]"); break;
+            }
+            _mapJson["relief"] = relief;
+            var messages = new List<string>();
+            Application.LogCallback capture = (message, stack, type) => messages.Add(message);
+            var previous = LogAssert.ignoreFailingMessages;
+            LogAssert.ignoreFailingMessages = true;
+            Application.logMessageReceived += capture;
+            try { WriteAndImport(_mapPath, _mapJson.ToString()); }
+            finally { Application.logMessageReceived -= capture; LogAssert.ignoreFailingMessages = previous; }
+            Assert.That(messages.Any(message => message.Contains(expected)), Is.True, string.Join("\n", messages));
         }
 
         [Test]

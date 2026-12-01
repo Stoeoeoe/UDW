@@ -225,6 +225,11 @@ steps between them: a character steps onto a tile only where both tops meet at t
 or straight up or down a ladder. Routes therefore change levels only along ramps and ladders, never by dropping or
 jumping. Maps imported from Vulcanus have no step rule.
 
+Islands baked in Vulcanus carry their ground shape in the map's `relief` block. The map importer stores it on
+`VulcanusImportedMap` (`ReliefLevels`, `ReliefSlopes`, `Ladders`) in `WorldMaps`' tile order, row-major from the
+south-west corner, and rejects relief that does not cover every tile, uses an unknown slope or puts a ladder at the
+top row. Negative levels are water depth. Nothing builds a 3D world from it yet.
+
 ## Known limits
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error.
