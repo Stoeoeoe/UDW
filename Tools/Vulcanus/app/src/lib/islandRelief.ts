@@ -165,7 +165,9 @@ export function buildIslandElevation({
     const point = { x: cell % width, y: Math.floor(cell / width) };
     const ridge = broad(point) * 0.75 + detail(point) * 0.25;
     const inland = 1 - Math.exp((-coast[cell] * settings.shoreRise) / 5);
-    return Math.round(settings.relief * inland * (0.3 + 0.7 * ridge));
+    // Each level takes an equal share of the rise, so the land nearest the water stays at sea level as a beach.
+    const rise = (settings.relief + 1) * inland * (0.3 + 0.7 * ridge);
+    return Math.min(settings.relief, Math.floor(rise));
   });
 
   const landingCells = landing.map((point) => tileIndex(point, width));
