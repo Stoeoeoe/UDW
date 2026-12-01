@@ -100,6 +100,8 @@ namespace Core.Tile.Vulcanus
             overlayTilemap = overlay;
         }
 
+        public IReadOnlyList<TerrainCell> TerrainCells => terrainCells;
+
         public void SetTerrainCells(TerrainCell[] cells)
         {
             terrainCells = cells;

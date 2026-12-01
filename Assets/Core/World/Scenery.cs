@@ -92,6 +92,29 @@ namespace Core.World
             AddCliffEdges(collision, heights);
         }
 
+        /// <summary>Collision along the tile borders between water and land, so nothing walks into the water.</summary>
+        public void CreateShoreCollision(IReadOnlyCollection<Vector2Int> water)
+        {
+            const int scale = TerrainHeightField.TexelsPerTile / CollisionCell;
+            var wet = new HashSet<Vector2Int>(water);
+            bool Land(Vector2Int tile) =>
+                tile.x >= 0 && tile.y >= 0 && tile.x < _maps.Width && tile.y < _maps.Height && !wet.Contains(tile);
+            var segments = new List<(Vector2Int a, Vector2Int b)>();
+            foreach (var tile in wet)
+            {
+                var corner = tile * scale;
+                if (Land(tile + Vector2Int.left)) segments.Add((corner, corner + Vector2Int.up * scale));
+                if (Land(tile + Vector2Int.right)) segments.Add((corner + Vector2Int.right * scale, corner + Vector2Int.one * scale));
+                if (Land(tile + Vector2Int.down)) segments.Add((corner, corner + Vector2Int.right * scale));
+                if (Land(tile + Vector2Int.up)) segments.Add((corner + Vector2Int.up * scale, corner + Vector2Int.one * scale));
+            }
+
+            var collision = new GameObject("Shore collision");
+            collision.transform.SetParent(_parent, false);
+            collision.transform.position = Origin;
+            AddPolylines(collision, segments);
+        }
+
         /// <summary>
         /// A ladder sprite (pivot at its bottom centre, one level tall) leaning on the face above each ladder's foot,
         /// just in front of it.

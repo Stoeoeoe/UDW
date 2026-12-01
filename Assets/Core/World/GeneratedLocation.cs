@@ -33,6 +33,14 @@ namespace Core.World
         [Tooltip("Replace the generated world with the hand-made slope showcase, without trees.")]
         [SerializeField] private bool slopeShowcase;
 
+        [Header("Baked island")]
+        [Tooltip("Build the world from this island baked in Vulcanus (its imported map) instead of generating one, without " +
+                 "the house and trees. The player starts at its landing.")]
+        [SerializeField] private VulcanusImportedMap island;
+
+        [Tooltip("The ground material each of the island's terrain types is drawn with.")]
+        [SerializeField] private IslandGround[] islandGround = Array.Empty<IslandGround>();
+
         [Tooltip("Debug: show the terrain as 3D blocks in the Scene view, in place of the flat land there; the game view " +
                  "is unchanged. Takes effect when the location starts.")]
         [SerializeField] private bool terrainPreview;
@@ -111,27 +119,51 @@ namespace Core.World
                 throw new InvalidOperationException("The generated location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
             effects.Validate();
 
-            Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
-            var houseLevel = Scenery.FlattenHouseGround(Maps, house);
-            var footprint = house.Footprint;
-            var keepFlat = new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, footprint.height + 2);
-            if (!slopeShowcase) _generator.AddLadders(Maps, generation, keepFlat);
-            var northRamps = slopeShowcase ? new List<RectInt>() : _generator.AddRamps(Maps, generation, keepFlat);
-            var treeTiles = slopeShowcase ? new List<Vector2Int>() : PickTreeTiles();
-            Materials = slopeShowcase ? SlopeShowcase.CreateMaterials(Maps) : _generator.GenerateMaterials(Maps, generation);
-            // A cobbled yard along the front of the house, and every second north ramp paved into stairs with a tile of
-            // paving before and after it.
-            Materials.FillTiles(new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, 1), GroundMaterial.Cobblestone);
-            for (var i = 0; i < northRamps.Count; i += 2)
+            var treeTiles = new List<Vector2Int>();
+            var blocked = new List<Vector2Int>();
+            var houseLevel = 0;
+            BakedIsland baked = null;
+            Vector2 spawnPosition;
+            if (island)
             {
-                var ramp = northRamps[i];
-                Materials.FillTiles(new RectInt(ramp.x, ramp.y - 1, ramp.width, ramp.height + 2), GroundMaterial.Cobblestone);
+                baked = new BakedIsland(island, islandGround);
+                Maps = baked.Maps;
+                Materials = baked.Materials;
+                blocked.AddRange(baked.Water);
+                // Characters stand about a tile below their root, so the root goes on the landing's north edge.
+                spawnPosition = baked.Landing + new Vector2(0.5f, 1);
+            }
+            else
+            {
+                Maps = slopeShowcase ? SlopeShowcase.CreateMaps(generation.width, generation.height) : _generator.Generate(generation);
+                houseLevel = Scenery.FlattenHouseGround(Maps, house);
+                var footprint = house.Footprint;
+                var keepFlat = new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, footprint.height + 2);
+                if (!slopeShowcase) _generator.AddLadders(Maps, generation, keepFlat);
+                var northRamps = slopeShowcase ? new List<RectInt>() : _generator.AddRamps(Maps, generation, keepFlat);
+                if (!slopeShowcase) treeTiles = PickTreeTiles();
+                Materials = slopeShowcase ? SlopeShowcase.CreateMaterials(Maps) : _generator.GenerateMaterials(Maps, generation);
+                // A cobbled yard along the front of the house, and every second north ramp paved into stairs with a tile of
+                // paving before and after it.
+                Materials.FillTiles(new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, 1), GroundMaterial.Cobblestone);
+                for (var i = 0; i < northRamps.Count; i += 2)
+                {
+                    var ramp = northRamps[i];
+                    Materials.FillTiles(new RectInt(ramp.x, ramp.y - 1, ramp.width, ramp.height + 2), GroundMaterial.Cobblestone);
+                }
+
+                foreach (var tile in footprint.allPositionsWithin) blocked.Add(tile);
+                blocked.AddRange(treeTiles);
+                // Spawn in front of the house door. Characters stand about a tile below their root (their feet and
+                // collider), so the root goes on the house's front edge and the feet on the levelled margin, clear of the
+                // house collider.
+                spawnPosition = new Vector2(house.origin.x + house.doorColumn + 0.5f, house.origin.y);
             }
 
             var origin = MapManager.TileVisualOffset;
             var occluders = new OccluderField(Maps);
             foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
-            occluders.AddHouse(house, houseLevel);
+            if (!island) occluders.AddHouse(house, houseLevel);
             _look = new WorldLook(Maps, occluders, shadowPerLevel, awayTint, shadowTint, origin);
 
             _scenery = new Scenery(Maps, origin, transform);
@@ -145,24 +177,23 @@ namespace Core.World
                 preview.GetComponent<TerrainPreview>().Show(Heights, Materials, terrainPreviewMaterial, land, pixelCamera);
             }
             _scenery.CreateCliffCollision(Heights);
+            if (baked != null) _scenery.CreateShoreCollision(baked.Water);
             _ground = new TerrainGround(Heights, Maps.Ladders);
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
             _scenery.CreateLadders(Heights, ladderSprite, spriteMaterial);
             _scenery.CreateTrees(treeTiles, Heights, tree, treeGroundPixel, treeProxy, hybridMaterial);
-            _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
+            if (!island) _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
             var map = gameObject.AddComponent<VulcanusImportedMap>();
             map.Configure(mapId, mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
-            map.SetNavigationCostGrid(BuildNavigationGrid(treeTiles));
+            map.SetNavigationCostGrid(BuildNavigationGrid(blocked));
             // Farmland and overlay tilemaps are created by the map manager under this grid.
             new GameObject("Grid", typeof(Grid)).transform.SetParent(transform, false);
 
-            // Spawn in front of the house door. Characters stand about a tile below their root (their feet and collider),
-            // so the root goes on the house's front edge and the feet on the levelled margin, clear of the house collider.
             var spawn = new GameObject("Spawn point", typeof(SpawnPoint));
             spawn.transform.SetParent(transform, false);
-            spawn.transform.position = new Vector3(house.origin.x + house.doorColumn + 0.5f, house.origin.y, 0);
+            spawn.transform.position = spawnPosition;
 
             // The camera looks at the middle of the map until it has a character to follow.
             _follow = pixelCamera.GetComponent<CameraFollow>();
@@ -246,17 +277,16 @@ namespace Core.World
         }
 
         /// <summary>
-        /// The grid routes are planned on, one cell per map tile: every tile costs the default, and the house and the trees
-        /// block the tiles their colliders cover. Cliffs lie between tiles, so instead of blocking cells they limit the steps
-        /// between them (<see cref="WorldMaps.CanStep"/>).
+        /// The grid routes are planned on, one cell per map tile: every tile costs the default, and the given tiles (the
+        /// house and trees, or the island's water) are blocked. Cliffs lie between tiles, so instead of blocking cells they
+        /// limit the steps between them (<see cref="WorldMaps.CanStep"/>).
         /// </summary>
-        private NavigationCostGrid BuildNavigationGrid(IEnumerable<Vector2Int> treeTiles)
+        private NavigationCostGrid BuildNavigationGrid(IEnumerable<Vector2Int> blockedTiles)
         {
             var costs = new byte[Maps.Width * Maps.Height];
             Array.Fill(costs, (byte)NavigationCostGrid.DefaultCost);
             var blocked = new bool[Maps.Width * Maps.Height];
-            foreach (var tile in house.Footprint.allPositionsWithin) blocked[tile.y * Maps.Width + tile.x] = true;
-            foreach (var tile in treeTiles) blocked[tile.y * Maps.Width + tile.x] = true;
+            foreach (var tile in blockedTiles) blocked[tile.y * Maps.Width + tile.x] = true;
             return new NavigationCostGrid(Maps.Width, Maps.Height, costs, blocked, Maps.CanStep);
         }
 

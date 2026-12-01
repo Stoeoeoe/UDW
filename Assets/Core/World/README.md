@@ -228,7 +228,15 @@ jumping. Maps imported from Vulcanus have no step rule.
 Islands baked in Vulcanus carry their ground shape in the map's `relief` block. The map importer stores it on
 `VulcanusImportedMap` (`ReliefLevels`, `ReliefSlopes`, `Ladders`) in `WorldMaps`' tile order, row-major from the
 south-west corner, and rejects relief that does not cover every tile, uses an unknown slope or puts a ladder at the
-top row. Negative levels are water depth. Nothing builds a 3D world from it yet.
+top row. Negative levels are water depth.
+
+Set **Island** on the generated location to such an imported map to build the world from it instead of generating one
+(`BakedIsland`). The island stands one level higher than baked, since the height field starts at level 0: the seabed lies
+at level 0, one level below the beach, whatever its depth. Ramps and ladders come from the bake; the location adds no
+house, ramps, ladders or trees. **Island ground** gives the ground material for each terrain type of the island's
+terrain layer, and a terrain type missing from it fails the location. The seabed is sand. Collision runs along the
+tile borders between water and land and the navigation grid blocks the water, so nothing walks into the sea. The player
+starts at the anchor tagged `island-landing`. The island has no water surface, trees or forage spots yet.
 
 ## Known limits
 

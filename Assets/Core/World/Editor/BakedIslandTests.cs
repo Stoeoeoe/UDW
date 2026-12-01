@@ -1,0 +1,98 @@
+using System;
+using System.Linq;
+using Core.Tile;
+using Core.Tile.Vulcanus;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Core.World.Editor
+{
+    public class BakedIslandTests
+    {
+        private GameObject _root;
+        private VulcanusImportedMap _map;
+
+        private static readonly IslandGround[] Ground =
+        {
+            new() { terrainId = "lakewater", material = GroundMaterial.Sand },
+            new() { terrainId = "sand", material = GroundMaterial.Sand },
+            new() { terrainId = "grass", material = GroundMaterial.Grass },
+        };
+
+        // Water along the west column; a beach at sea level, a north ramp up to level 1 and a ladder up its east side.
+        // Both ramp tiles hold the ramp's lower level.
+        private static readonly int[] Levels = { -2, 0, 0, 0, -1, 0, 0, 0, -1, 0, 1, 1, -1, 1, 1, 1 };
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = new GameObject("Island");
+            _map = _root.AddComponent<VulcanusImportedMap>();
+            _map.Configure("test:island", "Island", 4, 4, 16);
+            var slopes = new TileSlope[16];
+            slopes[1 * 4 + 1] = TileSlope.RisesNorthLower;
+            slopes[2 * 4 + 1] = TileSlope.RisesNorthUpper;
+            _map.SetRelief(Levels, slopes, new[] { new Vector2Int(3, 1) });
+            _map.SetTerrainCells(Enumerable.Range(0, 16).Select(i => new VulcanusImportedMap.TerrainCell
+            {
+                x = i % 4, y = i / 4, terrainId = Levels[i] < 0 ? "lakewater" : Levels[i] == 0 ? "sand" : "grass",
+            }).ToArray());
+            AddAnchor("landing", new Vector2Int(1, 0), "island-landing");
+        }
+
+        [TearDown]
+        public void TearDown() => Object.DestroyImmediate(_root);
+
+        private void AddAnchor(string id, Vector2Int tile, params string[] tags)
+        {
+            var anchor = new GameObject(id).AddComponent<VulcanusMapAnchor>();
+            anchor.transform.SetParent(_root.transform, false);
+            // Where the map importer puts an anchor baked at the tile's centre.
+            anchor.transform.localPosition = tile + new Vector2(0.5f, 0.5f) + MapManager.TileVisualOffset;
+            anchor.Configure(id, id, Vector2.up, tags);
+        }
+
+        [Test]
+        public void TheIslandStandsOneLevelUpWithItsSeabedAtLevelZero()
+        {
+            var island = new BakedIsland(_map, Ground);
+            Assert.That(island.Maps.Levels, Is.EqualTo(new[] { 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 2, 2, 0, 2, 2, 2 }));
+            Assert.That(island.Maps.SlopeAt(1, 1), Is.EqualTo(TileSlope.RisesNorthLower));
+            Assert.That(island.Maps.SlopeAt(1, 2), Is.EqualTo(TileSlope.RisesNorthUpper));
+            Assert.That(island.Maps.Ladders, Is.EqualTo(new[] { new Vector2Int(3, 1) }));
+            Assert.That(island.Water, Is.EquivalentTo(Enumerable.Range(0, 4).Select(y => new Vector2Int(0, y))));
+            Assert.That(island.Landing, Is.EqualTo(new Vector2Int(1, 0)));
+            Assert.That(island.Materials.MainAt(1, 0), Is.EqualTo(GroundMaterial.Sand));
+            Assert.That(island.Materials.MainAt(2, 3), Is.EqualTo(GroundMaterial.Grass));
+            // The ramp and the ladder keep working: up the ramp, straight up the ladder, not up the cliff beside it.
+            Assert.That(island.Maps.CanStep(new Vector2Int(1, 0), new Vector2Int(1, 1)), Is.True);
+            Assert.That(island.Maps.CanStep(new Vector2Int(1, 2), new Vector2Int(1, 3)), Is.True);
+            Assert.That(island.Maps.CanStep(new Vector2Int(3, 1), new Vector2Int(3, 2)), Is.True);
+            Assert.That(island.Maps.CanStep(new Vector2Int(2, 1), new Vector2Int(2, 2)), Is.False);
+        }
+
+        [Test]
+        public void ATerrainWithoutAGroundMaterialFails()
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground.Take(2).ToArray()));
+            Assert.That(error.Message, Does.Contain("no material for terrain 'grass'"));
+        }
+
+        [Test]
+        public void AnIslandNeedsExactlyOneLanding()
+        {
+            AddAnchor("second", new Vector2Int(2, 0), "island-landing");
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground));
+            Assert.That(error.Message, Does.Contain("one island landing anchor, not 2"));
+        }
+
+        [Test]
+        public void AMapWithoutReliefFails()
+        {
+            _map.SetRelief(Array.Empty<int>(), Array.Empty<TileSlope>(), Array.Empty<Vector2Int>());
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground));
+            Assert.That(error.Message, Does.Contain("has no relief"));
+        }
+    }
+}
