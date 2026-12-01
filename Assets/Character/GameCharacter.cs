@@ -222,10 +222,12 @@ namespace Character
             foreach (var ability in _abilities) ability.OnLocationEnter(location);
             _locationEntered = true;
             SetMovementState(MovementState.Idle);
+            CharacterLocationEvent.Trigger(this, entered: true);
         }
 
         public void OnLocationLeave(LocationData location)
         {
+            CharacterLocationEvent.Trigger(this, entered: false);
             _locationEntered = false;
             foreach (var ability in _abilities) ability.OnLocationLeave(location);
             animator.OnLocationLeave(location);

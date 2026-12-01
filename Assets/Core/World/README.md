@@ -208,7 +208,7 @@ see a current map, and a `Grid` under which the map manager creates its farmland
 
 The scenery sits half a tile below the logical cells, exactly like imported maps (`MapManager.TileVisualOffset`): the
 world takes that offset as its origin (`_WorldOrigin` in the shaders), so navigation, interaction and Lua
-positions keep their existing rules. The location gives the main character a `TerrainMovement`, which holds the
+positions keep their existing rules. The location gives every character that enters it (`CharacterLocationEvent`), NPCs included, a `TerrainMovement`, which holds the
 terrain movement rules (upright sprite and air shadow, cliffs, drops, jumps and hops, ladders, slope speed) and
 reports each take-off and landing with its `AirMove`, and a `MovementEffects`, which plays the dust, poses and
 landing sound for them with the location's Movement effects settings. The player's `MovementAbility` asks the `TerrainMovement` to jump on the jump input, and the location has the

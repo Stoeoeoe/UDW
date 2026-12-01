@@ -16,10 +16,12 @@ namespace Core.World
     /// wakes, before the level manager enters the location, so <see cref="MapManager"/> reads them as the location's tiles.
     /// The scenery sits half a tile below the logical cells (<see cref="MapManager.TileVisualOffset"/>), the same
     /// convention imported maps follow, so movement, navigation and interaction rules stay the same.
-    /// The main character moves by the terrain movement rules (<see cref="TerrainMovement"/>), with their dust, poses and
-    /// sounds (<see cref="MovementEffects"/>), and the low-res camera follows it (<see cref="CameraFollow"/>).
+    /// Every character in it moves by the terrain movement rules (<see cref="TerrainMovement"/>), with their dust, poses
+    /// and sounds (<see cref="MovementEffects"/>), and the low-res camera follows the main character
+    /// (<see cref="CameraFollow"/>).
     /// </summary>
-    public sealed class GeneratedLocation : MonoBehaviour, IEventListener<MainCharacterChangedEvent>
+    public sealed class GeneratedLocation : MonoBehaviour, IEventListener<MainCharacterChangedEvent>,
+        IEventListener<CharacterLocationEvent>
     {
         [Inject] private WorldMapGenerator _generator;
         [Inject] private CharacterManager _characters;
@@ -97,9 +99,8 @@ namespace Core.World
 
         private WorldLook _look;
         private Scenery _scenery;
-        private GameCharacter _bound;
-        private TerrainMovement _boundMovement;
-        private MovementEffects _boundEffects;
+        /// <summary>The characters in the location, with the terrain movement and effects it gave them.</summary>
+        private readonly Dictionary<GameCharacter, (TerrainMovement Movement, MovementEffects Effects)> _bound = new();
         private CameraFollow _follow;
 
         private void Awake()
@@ -167,13 +168,21 @@ namespace Core.World
             pixelCamera.Focus = new Vector2(Maps.Width, Maps.Height) * 0.5f;
         }
 
-        private void OnEnable() => this.Subscribe();
+        private void OnEnable()
+        {
+            this.Subscribe<MainCharacterChangedEvent>();
+            this.Subscribe<CharacterLocationEvent>();
+        }
 
-        private void OnDisable() => this.Unsubscribe();
+        private void OnDisable()
+        {
+            this.Unsubscribe<MainCharacterChangedEvent>();
+            this.Unsubscribe<CharacterLocationEvent>();
+        }
 
         private void Start()
         {
-            if (_characters.MainCharacter) Bind(_characters.MainCharacter);
+            if (_characters.MainCharacter) Follow(_characters.MainCharacter);
 
             // The low-res camera's display covers the whole screen, so the main camera draws nothing here. It stays enabled,
             // as the pointer, prompts and dialogue read Camera.main.
@@ -190,38 +199,48 @@ namespace Core.World
         {
             // The main camera outlives the location, except when the game quits.
             if (_mainCamera) _mainCamera.cullingMask = _mainCameraMask;
-            Unbind();
+            // Characters that outlive the location, such as the main character, get their own movement back.
+            foreach (var (movement, characterEffects) in _bound.Values)
+            {
+                if (characterEffects) Destroy(characterEffects);
+                if (movement) Destroy(movement);
+            }
+            _bound.Clear();
             _look?.Dispose();
             _scenery?.Dispose();
         }
 
         public void OnEvent(MainCharacterChangedEvent e)
         {
-            if (e.MainCharacter) Bind(e.MainCharacter);
+            if (e.MainCharacter) Follow(e.MainCharacter);
         }
 
-        /// <summary>Gives the main character terrain movement and its effects, and the camera follows it.</summary>
-        private void Bind(GameCharacter character)
+        public void OnEvent(CharacterLocationEvent e)
         {
-            if (character == _bound) return;
-            Unbind();
+            if (e.Entered) Bind(e.Character);
+            else Unbind(e.Character);
+        }
+
+        /// <summary>The camera follows the main character, which gets terrain movement now if it has not entered yet.</summary>
+        private void Follow(GameCharacter character) => _follow.Follow(Bind(character).Movement);
+
+        /// <summary>Gives a character terrain movement and its effects, unless it has them already.</summary>
+        private (TerrainMovement Movement, MovementEffects Effects) Bind(GameCharacter character)
+        {
+            if (_bound.TryGetValue(character, out var bound)) return bound;
             var movement = character.gameObject.AddComponent<TerrainMovement>();
             movement.Bind(_ground, Heights, spriteMaterial, airShadows, shadowMaterial);
             var characterEffects = character.gameObject.AddComponent<MovementEffects>();
             characterEffects.Bind(effects, Materials, _ground, shadowMaterial, transform);
-            _follow.Follow(movement);
-            _bound = character;
-            _boundMovement = movement;
-            _boundEffects = characterEffects;
+            return _bound[character] = (movement, characterEffects);
         }
 
-        /// <summary>Takes the terrain movement and effects off the character bound last, if any.</summary>
-        private void Unbind()
+        /// <summary>Takes the terrain movement and effects off a character leaving the location.</summary>
+        private void Unbind(GameCharacter character)
         {
-            if (!_bound) return;
-            Destroy(_boundEffects);
-            Destroy(_boundMovement);
-            _bound = null;
+            if (!_bound.Remove(character, out var bound)) return;
+            Destroy(bound.Effects);
+            Destroy(bound.Movement);
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>
