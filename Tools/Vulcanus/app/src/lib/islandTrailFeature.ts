@@ -87,8 +87,9 @@ export const trailFeature = registerIslandFeature({
   },
   assess(
     { id, count, placement },
-    { width, height, terrain, landAccessFor, instancesFor, reachableFrom, elevation },
+    { width, height, terrain, landAccessFor, instancesFor, reachableFrom, elevation, slopes },
   ) {
+    const relief = { width, elevation, slopes };
     const index = (tile: Tile) => tileIndex(tile, width);
     const { from, to, branches, roadNetwork } = placement;
     const start = landAccessFor(from);
@@ -136,7 +137,7 @@ export const trailFeature = registerIslandFeature({
               open?.has(cell) &&
               (!i ||
                 (distance(tile, line[i - 1]) === 1 &&
-                  !isCliffEdge(elevation, cell, index(line[i - 1]))))
+                  !isCliffEdge(relief, cell, index(line[i - 1]))))
             );
           }),
         );
@@ -158,7 +159,7 @@ export const trailFeature = registerIslandFeature({
       const connected = new Set([index(instance.anchor)]);
       for (const cell of connected)
         for (const next of adjacentIslandCells(cell, width, height))
-          if (corridor.has(next) && terrain[next] === 2 && !isCliffEdge(elevation, cell, next))
+          if (corridor.has(next) && terrain[next] === 2 && !isCliffEdge(relief, cell, next))
             connected.add(next);
       const connects =
         start &&
@@ -171,7 +172,7 @@ export const trailFeature = registerIslandFeature({
             corridor.has(index(point)) &&
             (!i ||
               (distance(point, centerline[i - 1]) === 1 &&
-                !isCliffEdge(elevation, index(point), index(centerline[i - 1])))),
+                !isCliffEdge(relief, index(point), index(centerline[i - 1])))),
         );
       return condition(
         id,

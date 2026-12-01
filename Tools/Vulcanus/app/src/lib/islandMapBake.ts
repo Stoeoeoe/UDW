@@ -40,7 +40,7 @@ export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource)
   const settings = provenance.specification.intent.geography;
   const ground =
     settings && elevation
-      ? islandGroundCoverGrid(width, height, elevation, settings, provenance.seed)
+      ? islandGroundCoverGrid(width, height, elevation, candidate.slopes!, settings, provenance.seed)
       : undefined;
   const roads = islandRoadSurface(candidate);
   const options = new Map<IslandBakeSurface, { label: string; suggested: string[] }>(
@@ -278,7 +278,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     const cliff = (a: number, b: number) =>
       elevation[a] < 0 || elevation[b] < 0
         ? isCliffShore(Math.max(elevation[a], elevation[b]))
-        : isCliffEdge(elevation, a, b);
+        : isCliffEdge(candidate, a, b);
     elevation.forEach((_, cell) => {
       const x = cell % width;
       const y = height - 1 - Math.floor(cell / width);

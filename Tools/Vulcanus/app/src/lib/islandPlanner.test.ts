@@ -249,7 +249,7 @@ describe('gameplay-first island generation', () => {
           tiles.every(
             (tile, index) =>
               index === 0 ||
-              !isCliffEdge(elevation, tileIndex(tiles[index - 1], width), tileIndex(tile, width)),
+              !isCliffEdge(candidate, tileIndex(tiles[index - 1], width), tileIndex(tile, width)),
           ),
         ).toBe(true);
       }
@@ -260,13 +260,14 @@ describe('gameplay-first island generation', () => {
             terrain[cell] !== 0 &&
             terrain[next] !== 0 &&
             level > elevation![next] &&
-            isCliffEdge(elevation, cell, next),
+            isCliffEdge(candidate, cell, next),
         ).length;
       }
       islandGroundCoverGrid(
         width,
         height,
         elevation!,
+        candidate.slopes!,
         specification.intent.geography!,
         candidate.provenance.seed,
       ).forEach((surface) => surfaces.add(surface));
@@ -282,6 +283,7 @@ describe('gameplay-first island generation', () => {
         temperate.width,
         temperate.height,
         temperate.elevation!,
+        temperate.slopes!,
         { ...specification.intent.geography!, climate },
         42,
       );
@@ -307,6 +309,7 @@ describe('gameplay-first island generation', () => {
       dry.width,
       dry.height,
       dry.elevation!,
+      dry.slopes!,
       specification.intent.geography!,
       42,
     );

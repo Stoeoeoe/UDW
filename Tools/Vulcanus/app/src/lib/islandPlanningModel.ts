@@ -514,7 +514,7 @@ const islandGeographySettings = z.strictObject({
 
 export const defaultIslandGeography = {
   climate: 'temperate',
-  relief: 10,
+  relief: 3,
   shoreRise: 1.4,
   minimumPlateau: 16,
 } as const;
@@ -796,6 +796,9 @@ export const islandCandidateSchema = z
     height: z.int().positive(),
     terrain: z.array(z.union([z.literal(0), z.literal(1), z.literal(2)])),
     elevation: z.array(z.int().min(-16).max(16)).optional(),
+    // Tile slopes as islandSlope values: 0 flat, 1 and 2 the lower and upper half of a ramp rising north, 3 rising
+    // east, 4 rising west. Present exactly when elevation is.
+    slopes: z.array(z.int().min(0).max(4)).optional(),
     requirements: z.array(geographyRequirement),
     instances: z.array(instance),
     diagnostics: z.array(diagnostic),
@@ -834,6 +837,14 @@ export const islandCandidateSchema = z
         'elevation',
         'Baked elevation must match the geography settings and land and water grid.',
       );
+    const { slopes } = candidate;
+    if (
+      Boolean(slopes) !== Boolean(elevation) ||
+      (slopes &&
+        (slopes.length !== terrain.length ||
+          slopes.some((slope, i) => slope !== 0 && terrain[i] === 0)))
+    )
+      issue('slopes', 'Baked slopes must cover the land of the baked elevation.');
     if (candidate.attempt >= provenance.budget)
       issue('attempt', 'Attempt exceeds the recorded budget.');
     if (!diagnostics.length || status !== expected || (curated && status !== 'valid'))

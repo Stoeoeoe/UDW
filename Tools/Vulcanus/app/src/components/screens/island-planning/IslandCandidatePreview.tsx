@@ -3,7 +3,12 @@ import { Box, Checkbox, HStack, Select, Text, VStack, useToken } from '@chakra-u
 import { tileIndex } from '../../../lib/islandGeography';
 import type { IslandCandidate, Tile } from '../../../lib/islandPlanningModel';
 import { islandPathNetwork } from '../../../lib/islandPathNetwork';
-import { isCliffEdge, isCliffShore, islandGroundCoverGrid } from '../../../lib/islandRelief';
+import {
+  isCliffEdge,
+  isCliffShore,
+  islandGroundCoverGrid,
+  type IslandRelief,
+} from '../../../lib/islandRelief';
 import { islandRoadSurface } from '../../../lib/islandRoadSurface';
 
 const groundColors = {
@@ -17,13 +22,13 @@ const groundColors = {
 
 function drawCliffEdges(
   context: CanvasRenderingContext2D,
-  elevation: readonly number[],
-  width: number,
+  relief: IslandRelief & { elevation: readonly number[] },
   height: number,
   scale: number,
 ) {
+  const { width, elevation } = relief;
   const cliff = (a: number, b: number) => {
-    if (elevation[a] >= 0 && elevation[b] >= 0) return isCliffEdge(elevation, a, b);
+    if (elevation[a] >= 0 && elevation[b] >= 0) return isCliffEdge(relief, a, b);
     return isCliffShore(Math.max(elevation[a], elevation[b]));
   };
   context.beginPath();
@@ -89,7 +94,7 @@ export function IslandCandidatePreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [showReachability, setShowReachability] = useState(false);
   const [view, setView] = useState(initialView);
-  const { elevation } = candidate;
+  const { elevation, slopes } = candidate;
   const geography = candidate.provenance.specification.intent.geography;
   const ground = useMemo(
     () =>
@@ -99,10 +104,11 @@ export function IslandCandidatePreview({
         candidate.width,
         candidate.height,
         elevation,
+        slopes!,
         geography,
         candidate.provenance.seed,
       ),
-    [candidate.width, candidate.height, candidate.provenance.seed, elevation, geography],
+    [candidate.width, candidate.height, candidate.provenance.seed, elevation, slopes, geography],
   );
   const network = useMemo(
     () => (routes || showReachability ? islandPathNetwork(candidate, false) : undefined),
@@ -167,7 +173,7 @@ export function IslandCandidatePreview({
       }
       cell(i % width, Math.floor(i / width), color);
     });
-    if (elevation) drawCliffEdges(context, elevation, width, height, scale);
+    if (elevation) drawCliffEdges(context, { width, elevation, slopes }, height, scale);
     if (network) drawRoutes(context, candidate, network, scale, colors[11]);
     if (highlightedRoad) {
       context.beginPath();

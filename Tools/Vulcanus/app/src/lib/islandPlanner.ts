@@ -31,6 +31,7 @@ import {
   isCliffEdge,
   islandGroundCoverGrid,
   islandRidgeProfile,
+  type IslandRelief,
 } from './islandRelief';
 import {
   condition,
@@ -199,7 +200,7 @@ function traverse(
   height: number,
   blocked: ReadonlySet<number>,
   water = false,
-  elevation?: readonly number[],
+  relief: IslandRelief = { width },
 ): Set<number> {
   const seen = new Set<number>();
   const add = (cell: number) => {
@@ -209,7 +210,7 @@ function traverse(
   add(tileIndex(start, width));
   for (const cell of seen) {
     for (const next of adjacentIslandCells(cell, width, height))
-      if (!isCliffEdge(elevation, cell, next)) add(next);
+      if (!isCliffEdge(relief, cell, next)) add(next);
   }
   return seen;
 }
@@ -539,7 +540,7 @@ function layoutAttempt(
     completeRoutes.forEach((complete) => complete(routes, terrain));
     const settings = provenance.specification.intent.geography;
     if (!settings) return { terrain };
-    const elevation = buildIslandElevation({
+    const { elevation, slopes } = buildIslandElevation({
       width,
       height,
       terrain,
@@ -549,18 +550,19 @@ function layoutAttempt(
       landing: instances
         .filter(({ boat }) => boat !== undefined)
         .flatMap(({ clearance }) => clearance),
-      corridors: routes.flatMap((route, i) =>
-        route && connections[i].surface !== 'water' ? route.corridor : [],
+      routes: routes.filter(
+        (route, i): route is GeographyRoute => route !== undefined && connections[i].surface !== 'water',
       ),
       // Keep the island's relief field stable while retrying site locations for the same seed.
       random: randomStream(provenance.seed, '0/elevation'),
     });
-    return { terrain, elevation };
+    return { terrain, elevation, slopes };
   }
 
   function scatter(
     terrain: TerrainCell[],
     elevation?: number[],
+    slopes?: number[],
     densityField?: (tile: Tile) => number,
   ) {
     const geographyReserved = new Set(reserved);
@@ -568,7 +570,7 @@ function layoutAttempt(
     const ground =
       settings &&
       elevation &&
-      islandGroundCoverGrid(width, height, elevation, settings, provenance.seed);
+      islandGroundCoverGrid(width, height, elevation, slopes!, settings, provenance.seed);
     for (const source of resolved) {
       const { request, definition, constraints } = source;
       if (request.placement.kind !== 'population' || definition.placement.kind !== 'population')
@@ -664,15 +666,15 @@ function layoutAttempt(
       terrains.set(node.id, shapeTerrain(fields.get(inputs.field)!));
     },
     scatter(node, inputs) {
-      const { terrain, elevation } = terrains.get(inputs.terrain)!;
-      scatter(terrain, elevation, fields.get(inputs.density));
+      const { terrain, elevation, slopes } = terrains.get(inputs.terrain)!;
+      scatter(terrain, elevation, slopes, fields.get(inputs.density));
       placements.set(node.id, {
         provenance,
         attempt,
         width,
         height,
         terrain,
-        ...(elevation && { elevation }),
+        ...(elevation && { elevation, slopes }),
         instances,
         requirements,
       });
@@ -721,11 +723,11 @@ function assessLayout(
   layout: PlannedLayout,
   { requests: resolved, features }: ResolvedIsland,
 ): IslandCandidate {
-  const { width, height, instances, terrain, elevation, requirements } = layout;
+  const { width, height, instances, terrain, elevation, slopes, requirements } = layout;
   const { seed, specification } = layout.provenance;
   const settings = specification.intent.geography;
   const ground =
-    settings && elevation && islandGroundCoverGrid(width, height, elevation, settings, seed);
+    settings && elevation && islandGroundCoverGrid(width, height, elevation, slopes!, settings, seed);
   const index = (point: Tile) => tileIndex(point, width);
   const extent = (instance: IslandInstance) =>
     instance.footprint.length ? instance.footprint : [instance.anchor];
@@ -769,7 +771,7 @@ function assessLayout(
   const reachableFrom = (anchor: Tile) => {
     const key = index(anchor);
     if (!reachability.has(key))
-      reachability.set(key, traverse(anchor, terrain, width, height, blocked, false, elevation));
+      reachability.set(key, traverse(anchor, terrain, width, height, blocked, false, layout));
     return reachability.get(key)!;
   };
   const requestIds = new Set(resolved.map(({ request }) => request.id));
@@ -910,6 +912,7 @@ function assessLayout(
         height,
         terrain,
         elevation,
+        slopes,
         instancesFor,
         landAccessFor,
         reachableFrom,

@@ -45,7 +45,7 @@ describe('baking a curated Wilderness Island', () => {
     expect(baseline.status).toBe('valid');
     expect(candidate.status).toBe('valid');
     expect(candidate.diagnostics).toContainEqual(expect.objectContaining({
-      id: 'landform/inland-ridge/height', actual: 10, outcome: 'satisfied',
+      id: 'landform/inland-ridge/height', actual: 3, outcome: 'satisfied',
     }));
     expect(candidate.terrain.map((cell) => cell === 0)).toEqual(baseline.terrain.map((cell) => cell === 0));
     expect(candidate.instances.filter(({ geometry }) => geometry === 'line')).toEqual(

@@ -4,7 +4,10 @@ import { noiseField, randomStream, tileIndex, walkingBlockers } from './islandGe
 import type { IslandCandidate, Tile } from './islandPlanningModel';
 import { isCliffEdge } from './islandRelief';
 
-type WalkLayout = Pick<IslandCandidate, 'width' | 'height' | 'terrain' | 'instances' | 'elevation'>;
+type WalkLayout = Pick<
+  IslandCandidate,
+  'width' | 'height' | 'terrain' | 'instances' | 'elevation' | 'slopes'
+>;
 type HopRange = { min: number; max: number };
 type WalkingLink = { from: Tile; to: Tile; steps: number };
 
@@ -38,7 +41,8 @@ export function connectWalkingStops(
   return { links, unreachable: [...remaining] };
 }
 
-export function walkingRoutes({ width, height, terrain, instances, elevation }: WalkLayout) {
+export function walkingRoutes(layout: WalkLayout) {
+  const { width, height, terrain, instances } = layout;
   const index = (tile: Tile) => tileIndex(tile, width);
   const blocked = walkingBlockers(instances, width);
   const walkable = (cell: number) => terrain[cell] !== 0 && !blocked.has(cell);
@@ -54,7 +58,7 @@ export function walkingRoutes({ width, height, terrain, instances, elevation }: 
       height,
       (x, y, fromCell) => {
         const cell = y * width + x;
-        return walkable(cell) && !isCliffEdge(elevation, fromCell, cell)
+        return walkable(cell) && !isCliffEdge(layout, fromCell, cell)
           ? cost({ x, y })
           : Infinity;
       },

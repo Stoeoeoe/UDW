@@ -1,15 +1,83 @@
-import { noiseField, randomStream, tileIndex, type TerrainCell } from './islandGeography';
+import {
+  noiseField,
+  randomStream,
+  tileIndex,
+  type GeographyRoute,
+  type TerrainCell,
+} from './islandGeography';
 import type { IslandIntent, IslandLandform, Tile } from './islandPlanningModel';
 
 type Settings = NonNullable<IslandIntent['geography']>;
-const walkableRise = 1;
 
-export function isCliffShore(landLevel: number) {
-  return landLevel > walkableRise;
+/**
+ * The shape of a tile's top, rising from its level (its height on the low side), with the same values as Unity's
+ * `TileSlope`. One level is one tile of cliff. A ramp rising east or west climbs one level in one tile; a ramp rising
+ * north climbs one level over two tiles, a lower and an upper half, which both store the lower level. Ramps never rise
+ * south, since they would face away from the camera.
+ */
+export const islandSlope = {
+  flat: 0,
+  risesNorthLower: 1,
+  risesNorthUpper: 2,
+  risesEast: 3,
+  risesWest: 4,
+} as const;
+
+/** The heights of a planned island: levels below 0 are water depths, and slopes are given per tile. */
+export interface IslandRelief {
+  width: number;
+  elevation?: readonly number[];
+  slopes?: readonly number[];
 }
 
-export function isCliffEdge(elevation: readonly number[] | undefined, a: number, b: number) {
-  return elevation !== undefined && Math.abs(elevation[a] - elevation[b]) > walkableRise;
+/** Land one level or more above the water ends in a cliff at the shore. */
+export function isCliffShore(landLevel: number) {
+  return landLevel > 0;
+}
+
+// Height of a tile's top at a point inside it, given in tiles from its south-west corner (0 to 1).
+function heightAt(
+  elevation: readonly number[],
+  slopes: readonly number[],
+  cell: number,
+  x: number,
+  y: number,
+) {
+  const level = elevation[cell];
+  switch (slopes[cell]) {
+    case islandSlope.flat:
+      return level;
+    case islandSlope.risesNorthLower:
+      return level + y * 0.5;
+    case islandSlope.risesNorthUpper:
+      return level + 0.5 + y * 0.5;
+    case islandSlope.risesEast:
+      return level + x;
+    case islandSlope.risesWest:
+      return level + 1 - x;
+    default:
+      throw new Error(`Unknown tile slope ${slopes[cell]}.`);
+  }
+}
+
+/**
+ * Whether walking between two side-by-side land tiles crosses a cliff, by Unity's step rule (`WorldMaps.CanStep`): a
+ * step is open only where both tops meet at the same height at both ends of their shared edge, so the level changes
+ * only along ramps. Without elevation every step is open.
+ */
+export function isCliffEdge({ width, elevation, slopes }: IslandRelief, a: number, b: number) {
+  if (!elevation) return false;
+  if (!slopes) throw new Error('Island elevation needs its tile slopes.');
+  const dx = (b % width) - (a % width);
+  const dy = Math.floor(b / width) - Math.floor(a / width);
+  // The ends of the shared edge in a's local coordinates; in b's they lie one step back.
+  const x = dx > 0 ? 1 : 0;
+  const y = dy > 0 ? 1 : 0;
+  const ends = dx !== 0 ? [[x, 0], [x, 1]] : [[0, y], [1, y]];
+  return ends.some(
+    ([ex, ey]) =>
+      heightAt(elevation, slopes, a, ex, ey) !== heightAt(elevation, slopes, b, ex - dx, ey - dy),
+  );
 }
 
 export function adjacentIslandCells(cell: number, width: number, height: number) {
@@ -58,7 +126,7 @@ export function buildIslandElevation({
   terrain,
   settings,
   landing,
-  corridors,
+  routes,
   random,
   seed,
   landforms,
@@ -68,7 +136,7 @@ export function buildIslandElevation({
   terrain: TerrainCell[];
   settings: Settings;
   landing: Tile[];
-  corridors: Tile[];
+  routes: readonly GeographyRoute[];
   random: () => number;
   seed: number;
   landforms: readonly IslandLandform[];
@@ -101,7 +169,10 @@ export function buildIslandElevation({
   });
 
   const landingCells = landing.map((point) => tileIndex(point, width));
-  const reserved = new Set([...landingCells, ...corridors.map((point) => tileIndex(point, width))]);
+  const reserved = new Set([
+    ...landingCells,
+    ...routes.flatMap(({ corridor }) => corridor.map((point) => tileIndex(point, width))),
+  ]);
   for (const ridge of landforms) {
     if (!ridge.enabled) continue;
     const profile = islandRidgeProfile(ridge, width, height, seed);
@@ -111,18 +182,126 @@ export function buildIslandElevation({
     });
   }
   formTerraces(elevation, width, height, settings.minimumPlateau);
-  for (const cell of landingCells) if (terrain[cell] !== 0) elevation[cell] = 0;
-  // Lower only the reserved walking land until neighboring corridor tiles meet the step limit.
-  const ramps = [...reserved].filter((cell) => terrain[cell] !== 0);
-  for (const cell of ramps) {
-    const maxHeight = elevation[cell] + walkableRise;
-    for (const next of neighbors(cell)) {
-      if (!reserved.has(next) || elevation[next] <= maxHeight) continue;
-      elevation[next] = maxHeight;
-      ramps.push(next);
+  const settled = new Set<number>();
+  for (const cell of landingCells)
+    if (terrain[cell] !== 0) {
+      elevation[cell] = 0;
+      settled.add(cell);
+    }
+  const slopes: number[] = elevation.map(() => islandSlope.flat);
+  // Lay the routes outwards from settled ground, starting at the landing, so each route meets the ground before it
+  // where it begins. A route that only ends at settled ground is laid from that end.
+  const touches = (point: Tile | undefined) => {
+    if (!point) return false;
+    const cell = tileIndex(point, width);
+    return settled.has(cell) || neighbors(cell).some((next) => settled.has(next));
+  };
+  const pending = [...routes];
+  while (pending.length) {
+    const fromStart = pending.findIndex(({ centerline }) => touches(centerline[0]));
+    const fromEnd = pending.findIndex(({ centerline }) => touches(centerline.at(-1)));
+    const reversed = fromStart < 0 && fromEnd >= 0;
+    const [route] = pending.splice(reversed ? fromEnd : Math.max(fromStart, 0), 1);
+    layRoute(
+      reversed ? { ...route, centerline: [...route.centerline].reverse() } : route,
+      { width, elevation, slopes },
+      terrain,
+      settled,
+    );
+  }
+  return { elevation, slopes };
+}
+
+/**
+ * Makes a walking route walkable by Unity's step rule. Along its centerline the route keeps its level; where the land
+ * ahead lies higher or lower, it climbs or descends one level by a ramp if a ramp can face that way (rising north over
+ * two tiles, or east or west over one), and otherwise is cut level through the slope. The corridor tiles beside the
+ * centerline take the shape of the tile they lie across from, so a wide route gets a wide ramp, and the rest of the
+ * corridor takes the level of the flat corridor tiles next to it. Tiles the landing or an earlier route settled keep
+ * their shape.
+ */
+function layRoute(
+  { centerline, corridor }: GeographyRoute,
+  { width, elevation, slopes }: { width: number; elevation: number[]; slopes: number[] },
+  terrain: readonly TerrainCell[],
+  settled: Set<number>,
+) {
+  const cells = centerline.map((point) => tileIndex(point, width));
+  const lanes = new Set(corridor.map((point) => tileIndex(point, width)));
+  const open = (cell: number) => !settled.has(cell) && terrain[cell] !== 0;
+  const shape = (cell: number, level: number, slope: number, step: number) => {
+    elevation[cell] = level;
+    slopes[cell] = slope;
+    settled.add(cell);
+    // Across a step east or west the lanes lie north and south; across a step north or south, east and west.
+    for (const across of Math.abs(step) === 1 ? [width, -width] : [1, -1])
+      for (let lane = cell + across; lanes.has(lane) && open(lane); lane += across) {
+        if (Math.abs(across) === 1 && Math.floor(lane / width) !== Math.floor(cell / width)) break;
+        elevation[lane] = level;
+        slopes[lane] = slope;
+        settled.add(lane);
+      }
+  };
+  if (!cells.length) return;
+  // A route that starts next to settled ground, such as the landing beside its exit, starts from that ground.
+  if (open(cells[0])) {
+    const x = cells[0] % width;
+    const from = [x > 0 ? cells[0] - 1 : -1, x < width - 1 ? cells[0] + 1 : -1, cells[0] - width, cells[0] + width]
+      .find((neighbor) => settled.has(neighbor) && slopes[neighbor] === islandSlope.flat);
+    if (from === undefined) shape(cells[0], elevation[cells[0]], islandSlope.flat, 0);
+    else cells.unshift(from);
+  }
+  let level = elevation[cells[0]];
+  for (let i = 1; i < cells.length; i++) {
+    const cell = cells[i];
+    const step = cell - cells[i - 1];
+    if (!open(cell)) {
+      // Walk on at the height where the settled tile is left, at the middle of its far edge.
+      const x = step === 1 ? 1 : step === -1 ? 0 : 0.5;
+      const y = step === width ? 1 : step === -width ? 0 : 0.5;
+      level = heightAt(elevation, slopes, cell, x, y);
+      continue;
+    }
+    const target = elevation[cell];
+    if (target === level) {
+      shape(cell, level, islandSlope.flat, step);
+      continue;
+    }
+    const up = target > level;
+    // A ramp rises towards its high side: ahead when climbing, behind when descending.
+    const rise = up ? step : -step;
+    const low = up ? level : level - 1;
+    if (rise === 1 || rise === -1) {
+      shape(cell, low, rise === 1 ? islandSlope.risesEast : islandSlope.risesWest, step);
+      level += up ? 1 : -1;
+      continue;
+    }
+    const second = cells[i + 1];
+    if (rise === width && second === cell + step && open(second)) {
+      shape(cell, low, up ? islandSlope.risesNorthLower : islandSlope.risesNorthUpper, step);
+      shape(second, low, up ? islandSlope.risesNorthUpper : islandSlope.risesNorthLower, step);
+      level += up ? 1 : -1;
+      i++;
+      continue;
+    }
+    shape(cell, level, islandSlope.flat, step);
+  }
+  // Corridor tiles away from the centerline, as at its bends, join the flat corridor next to them.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const cell of lanes) {
+      if (!open(cell)) continue;
+      const x = cell % width;
+      const next = [x > 0 ? cell - 1 : -1, x < width - 1 ? cell + 1 : -1, cell - width, cell + width].find(
+        (neighbor) =>
+          lanes.has(neighbor) && settled.has(neighbor) && slopes[neighbor] === islandSlope.flat,
+      );
+      if (next === undefined) continue;
+      elevation[cell] = elevation[next];
+      settled.add(cell);
+      changed = true;
     }
   }
-  return elevation;
 }
 
 /**
@@ -179,6 +358,7 @@ export function islandGroundCoverGrid(
   width: number,
   height: number,
   elevation: readonly number[],
+  slopes: readonly number[],
   settings: Settings,
   seed: number,
 ) {
@@ -189,7 +369,7 @@ export function islandGroundCoverGrid(
       cell,
       width,
       height,
-      elevation,
+      { width, elevation, slopes },
       settings,
       moisture({ x: cell % width, y: Math.floor(cell / width) }) - level * 0.012 < dryThreshold,
     ),
@@ -200,19 +380,20 @@ function islandGroundCover(
   cell: number,
   width: number,
   height: number,
-  elevation: readonly number[],
+  relief: Required<IslandRelief>,
   settings: Settings,
   dry: boolean,
 ) {
+  const { elevation } = relief;
   const level = elevation[cell];
   if (level < 0) return level >= -2 ? 'shallows' : 'sea';
   const adjacent = adjacentIslandCells(cell, width, height);
-  if (level <= 1 && adjacent.some((next) => elevation[next] < 0)) return 'sand';
+  if (level === 0 && adjacent.some((next) => elevation[next] < 0)) return 'sand';
   if (
     adjacent.some((next) =>
       elevation[next] < 0
         ? isCliffShore(level)
-        : level > elevation[next] && isCliffEdge(elevation, cell, next),
+        : level > elevation[next] && isCliffEdge(relief, cell, next),
     ) ||
     (settings.relief > 2 && level >= settings.relief * 0.85)
   )

@@ -34,6 +34,11 @@
           "type": "array",
           "items": { "type": "integer", "minimum": -16, "maximum": 16 }
         },
+        "slopes": {
+          "description": "Shape of each tile's top, present exactly when elevation is: 0 flat, 1 and 2 the lower and upper half of a ramp rising north, 3 a ramp rising east, 4 a ramp rising west. Ramp tiles store the lower level.",
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0, "maximum": 4 }
+        },
         "requirements": {
           "$ref": "island-planning-common.schema.json#/definitions/requirements"
         },
