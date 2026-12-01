@@ -799,6 +799,8 @@ export const islandCandidateSchema = z
     // Tile slopes as islandSlope values: 0 flat, 1 and 2 the lower and upper half of a ramp rising north, 3 rising
     // east, 4 rising west. Present exactly when elevation is.
     slopes: z.array(z.int().min(0).max(4)).optional(),
+    // Ladders by the tile at their foot, south of a straight cliff one level high. Present exactly when elevation is.
+    ladders: z.array(tile).optional(),
     requirements: z.array(geographyRequirement),
     instances: z.array(instance),
     diagnostics: z.array(diagnostic),
@@ -845,6 +847,18 @@ export const islandCandidateSchema = z
           slopes.some((slope, i) => slope !== 0 && terrain[i] === 0)))
     )
       issue('slopes', 'Baked slopes must cover the land of the baked elevation.');
+    const { ladders } = candidate;
+    if (
+      Boolean(ladders) !== Boolean(elevation) ||
+      ladders?.some(
+        ({ x, y }) =>
+          x >= width ||
+          y + 1 >= height ||
+          elevation![(y + 1) * width + x] !== elevation![y * width + x] + 1 ||
+          elevation![y * width + x] < 0,
+      )
+    )
+      issue('ladders', 'Each baked ladder must climb one level north from land at its foot.');
     if (candidate.attempt >= provenance.budget)
       issue('attempt', 'Attempt exceeds the recorded budget.');
     if (!diagnostics.length || status !== expected || (curated && status !== 'valid'))

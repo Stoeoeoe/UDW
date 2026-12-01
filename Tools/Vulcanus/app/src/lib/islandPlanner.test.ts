@@ -10,7 +10,7 @@ import { islandPathNetwork } from './islandPathNetwork';
 import { selectedIslandPathStyle } from './islandPathStyles';
 import { createTrailGraph } from './islandTrailGraphSchema';
 import { createIslandGenerationGraph } from './islandGenerationGraph';
-import { adjacentIslandCells, isCliffEdge, islandGroundCoverGrid } from './islandRelief';
+import { adjacentIslandCells, isCliffEdge, islandGroundCoverGrid, islandSlope } from './islandRelief';
 import { removeRoadSelection, syncRoadNetwork } from './islandTrailEndpoints';
 
 function wilderness() {
@@ -163,7 +163,7 @@ describe('gameplay-first island generation', () => {
       ...forage,
       id: 'forage-west',
       count: { allowed: { min: 1, max: 1 } },
-      placement: { ...forage.placement, distribution: { kind: 'fixed', at: { x: 18, y: 19 } } },
+      placement: { ...forage.placement, distribution: { kind: 'fixed', at: { x: 19, y: 18 } } },
     });
     trail.placement.branches = ['forage-west'];
     const [candidate] = generateIslandCandidates(specification, resources, [42]);
@@ -325,6 +325,24 @@ describe('gameplay-first island generation', () => {
     expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(
       /Preferred ground requires Geography/,
     );
+  });
+
+  it('opens steps between levels only along ramps and straight up or down ladders', () => {
+    // Rows from the south: a ramp rising east from level 0, then level 0 with a ladder at its west end, then level 1.
+    const relief = {
+      width: 3,
+      elevation: [0, 0, 1, 0, 0, 1, 1, 1, 1],
+      slopes: [0, islandSlope.risesEast, 0, 0, 0, 0, 0, 0, 0],
+      ladders: [{ x: 0, y: 1 }],
+    };
+    expect(isCliffEdge(relief, 0, 1)).toBe(false); // onto the ramp's low end
+    expect(isCliffEdge(relief, 1, 2)).toBe(false); // off its high end
+    expect(isCliffEdge(relief, 1, 4)).toBe(true); // off its side
+    expect(isCliffEdge(relief, 4, 5)).toBe(true); // up a cliff
+    expect(isCliffEdge(relief, 3, 6)).toBe(false); // up the ladder
+    expect(isCliffEdge(relief, 6, 3)).toBe(false); // down the ladder
+    expect(isCliffEdge({ ...relief, ladders: [] }, 3, 6)).toBe(true);
+    expect(isCliffEdge(relief, 4, 7)).toBe(true); // beside the ladder
   });
 
   it('rejects a saved candidate whose cliff cuts off a forage site', () => {

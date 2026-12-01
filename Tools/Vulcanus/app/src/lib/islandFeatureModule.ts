@@ -46,6 +46,7 @@ interface FeatureValidationContext {
   navigableWaterFrom: (anchor: Tile) => ReadonlySet<number>;
   elevation?: readonly number[];
   slopes?: readonly number[];
+  ladders?: readonly Tile[];
 }
 
 type FeatureStage = 'access' | 'connection';

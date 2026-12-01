@@ -5561,6 +5561,7 @@
       0,
       0
     ],
+    "ladders": [],
     "requirements": [
       {
         "request": "landing",

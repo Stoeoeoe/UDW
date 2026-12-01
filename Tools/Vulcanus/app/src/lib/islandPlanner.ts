@@ -540,7 +540,7 @@ function layoutAttempt(
     completeRoutes.forEach((complete) => complete(routes, terrain));
     const settings = provenance.specification.intent.geography;
     if (!settings) return { terrain };
-    const { elevation, slopes } = buildIslandElevation({
+    const { elevation, slopes, ladders } = buildIslandElevation({
       width,
       height,
       terrain,
@@ -556,7 +556,7 @@ function layoutAttempt(
       // Keep the island's relief field stable while retrying site locations for the same seed.
       random: randomStream(provenance.seed, '0/elevation'),
     });
-    return { terrain, elevation, slopes };
+    return { terrain, elevation, slopes, ladders };
   }
 
   function scatter(
@@ -666,7 +666,7 @@ function layoutAttempt(
       terrains.set(node.id, shapeTerrain(fields.get(inputs.field)!));
     },
     scatter(node, inputs) {
-      const { terrain, elevation, slopes } = terrains.get(inputs.terrain)!;
+      const { terrain, elevation, slopes, ladders } = terrains.get(inputs.terrain)!;
       scatter(terrain, elevation, slopes, fields.get(inputs.density));
       placements.set(node.id, {
         provenance,
@@ -674,7 +674,7 @@ function layoutAttempt(
         width,
         height,
         terrain,
-        ...(elevation && { elevation, slopes }),
+        ...(elevation && { elevation, slopes, ladders }),
         instances,
         requirements,
       });
@@ -723,7 +723,7 @@ function assessLayout(
   layout: PlannedLayout,
   { requests: resolved, features }: ResolvedIsland,
 ): IslandCandidate {
-  const { width, height, instances, terrain, elevation, slopes, requirements } = layout;
+  const { width, height, instances, terrain, elevation, slopes, ladders, requirements } = layout;
   const { seed, specification } = layout.provenance;
   const settings = specification.intent.geography;
   const ground =
@@ -913,6 +913,7 @@ function assessLayout(
         terrain,
         elevation,
         slopes,
+        ladders,
         instancesFor,
         landAccessFor,
         reachableFrom,

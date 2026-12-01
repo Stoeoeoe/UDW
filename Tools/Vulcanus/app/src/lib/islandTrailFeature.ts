@@ -87,9 +87,19 @@ export const trailFeature = registerIslandFeature({
   },
   assess(
     { id, count, placement },
-    { width, height, terrain, landAccessFor, instancesFor, reachableFrom, elevation, slopes },
+    {
+      width,
+      height,
+      terrain,
+      landAccessFor,
+      instancesFor,
+      reachableFrom,
+      elevation,
+      slopes,
+      ladders,
+    },
   ) {
-    const relief = { width, elevation, slopes };
+    const relief = { width, elevation, slopes, ladders };
     const index = (tile: Tile) => tileIndex(tile, width);
     const { from, to, branches, roadNetwork } = placement;
     const start = landAccessFor(from);

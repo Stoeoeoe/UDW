@@ -23,11 +23,15 @@ export const islandSlope = {
   risesWest: 4,
 } as const;
 
-/** The heights of a planned island: levels below 0 are water depths, and slopes are given per tile. */
+/**
+ * The heights of a planned island: levels below 0 are water depths, slopes are given per tile, and each ladder by the
+ * tile at its foot, south of a straight cliff one level high, as in Unity's `WorldMaps.Ladders`.
+ */
 export interface IslandRelief {
   width: number;
   elevation?: readonly number[];
   slopes?: readonly number[];
+  ladders?: readonly Tile[];
 }
 
 /** Land one level or more above the water ends in a cliff at the shore. */
@@ -62,14 +66,17 @@ function heightAt(
 
 /**
  * Whether walking between two side-by-side land tiles crosses a cliff, by Unity's step rule (`WorldMaps.CanStep`): a
- * step is open only where both tops meet at the same height at both ends of their shared edge, so the level changes
- * only along ramps. Without elevation every step is open.
+ * step is open straight up or down a ladder, and otherwise only where both tops meet at the same height at both ends of
+ * their shared edge, so the level changes only along ramps and ladders. Without elevation every step is open; without
+ * ladders, as for drawing cliffs, a ladder's cliff counts as one.
  */
-export function isCliffEdge({ width, elevation, slopes }: IslandRelief, a: number, b: number) {
+export function isCliffEdge({ width, elevation, slopes, ladders }: IslandRelief, a: number, b: number) {
   if (!elevation) return false;
   if (!slopes) throw new Error('Island elevation needs its tile slopes.');
   const dx = (b % width) - (a % width);
   const dy = Math.floor(b / width) - Math.floor(a / width);
+  const foot = dy > 0 ? a : b;
+  if (dx === 0 && ladders?.some(({ x, y }) => y * width + x === foot)) return false;
   // The ends of the shared edge in a's local coordinates; in b's they lie one step back.
   const x = dx > 0 ? 1 : 0;
   const y = dy > 0 ? 1 : 0;
@@ -191,6 +198,7 @@ export function buildIslandElevation({
       settled.add(cell);
     }
   const slopes: number[] = elevation.map(() => islandSlope.flat);
+  const ladders: Tile[] = [];
   // Lay the routes outwards from settled ground, starting at the landing, so each route meets the ground before it
   // where it begins. A route that only ends at settled ground is laid from that end.
   const touches = (point: Tile | undefined) => {
@@ -206,28 +214,47 @@ export function buildIslandElevation({
     const [route] = pending.splice(reversed ? fromEnd : Math.max(fromStart, 0), 1);
     layRoute(
       reversed ? { ...route, centerline: [...route.centerline].reverse() } : route,
-      { width, elevation, slopes },
+      { width, elevation, slopes, ladders },
       terrain,
       settled,
     );
   }
-  return { elevation, slopes };
+  return { elevation, slopes, ladders };
 }
 
 /**
  * Makes a walking route walkable by Unity's step rule. Along its centerline the route keeps its level; where the land
  * ahead lies higher or lower, it climbs or descends one level by a ramp if a ramp can face that way (rising north over
- * two tiles, or east or west over one), and otherwise is cut level through the slope. The corridor tiles beside the
+ * two tiles, or east or west over one). Where a ramp rising north has no room, it takes a ladder if the cliff fits one
+ * as in Unity's `AddLadders`: the foot and the tiles beside it share a level, and the three tiles above and the one
+ * above the top stand one level higher, all flat. Otherwise it is cut level through the slope. The corridor tiles beside the
  * centerline take the shape of the tile they lie across from, so a wide route gets a wide ramp, and the rest of the
  * corridor takes the level of the flat corridor tiles next to it. Tiles the landing or an earlier route settled keep
  * their shape.
  */
 function layRoute(
   { centerline, corridor }: GeographyRoute,
-  { width, elevation, slopes }: { width: number; elevation: number[]; slopes: number[] },
+  {
+    width,
+    elevation,
+    slopes,
+    ladders,
+  }: { width: number; elevation: number[]; slopes: number[]; ladders: Tile[] },
   terrain: readonly TerrainCell[],
   settled: Set<number>,
 ) {
+  const flatAt = (cell: number, level: number) =>
+    cell >= 0 &&
+    cell < elevation.length &&
+    terrain[cell] !== 0 &&
+    elevation[cell] === level &&
+    slopes[cell] === islandSlope.flat;
+  const sameRow = (a: number, b: number) => Math.floor(a / width) === Math.floor(b / width);
+  const ladderFits = (foot: number, level: number) =>
+    [foot - 1, foot, foot + 1].every((cell) => sameRow(cell, foot) && flatAt(cell, level)) &&
+    [foot + width - 1, foot + width, foot + width + 1, foot + 2 * width].every(
+      (cell) => (cell === foot + 2 * width || sameRow(cell, foot + width)) && flatAt(cell, level + 1),
+    );
   const cells = centerline.map((point) => tileIndex(point, width));
   const lanes = new Set(corridor.map((point) => tileIndex(point, width)));
   const open = (cell: number) => !settled.has(cell) && terrain[cell] !== 0;
@@ -284,6 +311,13 @@ function layRoute(
       shape(second, low, up ? islandSlope.risesNorthUpper : islandSlope.risesNorthLower, step);
       level += up ? 1 : -1;
       i++;
+      continue;
+    }
+    const foot = up ? cells[i - 1] : cell;
+    if (rise === width && Math.abs(target - level) === 1 && ladderFits(foot, low)) {
+      shape(cell, target, islandSlope.flat, step);
+      ladders.push({ x: foot % width, y: Math.floor(foot / width) });
+      level = target;
       continue;
     }
     shape(cell, level, islandSlope.flat, step);
@@ -382,7 +416,7 @@ function islandGroundCover(
   cell: number,
   width: number,
   height: number,
-  relief: Required<IslandRelief>,
+  relief: Required<Omit<IslandRelief, 'ladders'>>,
   settings: Settings,
   dry: boolean,
 ) {

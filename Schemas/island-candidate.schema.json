@@ -39,6 +39,11 @@
           "type": "array",
           "items": { "type": "integer", "minimum": 0, "maximum": 4 }
         },
+        "ladders": {
+          "description": "Ladders by the tile at their foot, south of a straight cliff one level high; present exactly when elevation is.",
+          "type": "array",
+          "items": { "$ref": "island-planning-common.schema.json#/definitions/tile" }
+        },
         "requirements": {
           "$ref": "island-planning-common.schema.json#/definitions/requirements"
         },
