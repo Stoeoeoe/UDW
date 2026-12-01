@@ -211,7 +211,7 @@ world takes that offset as its origin (`_WorldOrigin` in the shaders), so naviga
 positions keep their existing rules. The location gives the main character a `TerrainMovement`, which holds the
 terrain movement rules (upright sprite and air shadow, cliffs, drops, jumps and hops, ladders, slope speed) and
 reports each take-off and landing with its `AirMove`, and a `MovementEffects`, which plays the dust, poses and
-landing sound for them with the location's Movement effects settings. The location passes the jump input on and has the
+landing sound for them with the location's Movement effects settings. The player's `MovementAbility` asks the `TerrainMovement` to jump on the jump input, and the location has the
 low-res camera's `CameraFollow` follow the character. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
 sit about a tile below it), so the tile drawn under the feet is the tile the game queries. The low-res camera follows
 the main character (`CameraFollow`).

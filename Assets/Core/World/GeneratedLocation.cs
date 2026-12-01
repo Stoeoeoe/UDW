@@ -7,7 +7,6 @@ using Core.Location;
 using Core.Tile;
 using Core.Tile.Vulcanus;
 using UnityEngine;
-using Input;
 using VContainer;
 
 namespace Core.World
@@ -24,7 +23,6 @@ namespace Core.World
     {
         [Inject] private WorldMapGenerator _generator;
         [Inject] private CharacterManager _characters;
-        [Inject] private InputManager _input;
 
         [Tooltip("Namespaced map ID other systems (routines, Lua) see for this location.")]
         [SerializeField] private string mapId = "base:generated_world";
@@ -200,11 +198,6 @@ namespace Core.World
         public void OnEvent(MainCharacterChangedEvent e)
         {
             if (e.MainCharacter) Bind(e.MainCharacter);
-        }
-
-        private void Update()
-        {
-            if (_bound && _input.JumpPressed) _boundMovement.RequestJump();
         }
 
         /// <summary>Gives the main character terrain movement and its effects, and the camera follows it.</summary>

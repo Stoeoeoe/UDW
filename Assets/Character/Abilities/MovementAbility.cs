@@ -1,3 +1,4 @@
+using Core.World;
 using Input;
 using MoreMountains.Tools;
 using UnityEngine;
@@ -7,7 +8,7 @@ namespace Character.Abilities
 {
     /// <summary>
     /// Reads move input, drives Controller2D and Orientation2D, sets character movement state,
-    /// and plays footstep sounds.
+    /// and plays footstep sounds. On terrain (<see cref="TerrainMovement"/>) the jump input makes the character jump.
     /// </summary>
     public class MovementAbility : CharacterAbility
     {
@@ -55,6 +56,9 @@ namespace Character.Abilities
                       : run     ? MovementState.Running
                                 : MovementState.Walking;
             Character.SetMovementState(state);
+
+            // Only terrain has heights to jump between.
+            if (_inputManager.JumpPressed && Character.TryGetComponent<TerrainMovement>(out var terrain)) terrain.RequestJump();
 
             HandleFootsteps(state);
         }
