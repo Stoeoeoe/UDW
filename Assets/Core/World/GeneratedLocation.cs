@@ -247,7 +247,8 @@ namespace Core.World
 
         /// <summary>
         /// The grid routes are planned on, one cell per map tile: every tile costs the default, and the house and the trees
-        /// block the tiles their colliders cover. Cliffs lie between tiles, so they are not blocked cells.
+        /// block the tiles their colliders cover. Cliffs lie between tiles, so instead of blocking cells they limit the steps
+        /// between them (<see cref="WorldMaps.CanStep"/>).
         /// </summary>
         private NavigationCostGrid BuildNavigationGrid(IEnumerable<Vector2Int> treeTiles)
         {
@@ -256,7 +257,7 @@ namespace Core.World
             var blocked = new bool[Maps.Width * Maps.Height];
             foreach (var tile in house.Footprint.allPositionsWithin) blocked[tile.y * Maps.Width + tile.x] = true;
             foreach (var tile in treeTiles) blocked[tile.y * Maps.Width + tile.x] = true;
-            return new NavigationCostGrid(Maps.Width, Maps.Height, costs, blocked);
+            return new NavigationCostGrid(Maps.Width, Maps.Height, costs, blocked, Maps.CanStep);
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>

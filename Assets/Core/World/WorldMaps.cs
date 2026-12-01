@@ -67,6 +67,35 @@ namespace Core.World
         }
 
         /// <summary>
+        /// Whether a character may walk from a tile to a neighbouring one without jumping or dropping: straight up or
+        /// down a ladder, or onto a tile whose top meets its own at the same height all along their shared edge. A
+        /// diagonal step needs that between all four tiles around the corner, so it never takes a ladder.
+        /// </summary>
+        public bool CanStep(Vector2Int from, Vector2Int to)
+        {
+            var step = to - from;
+            if (step.x != 0 && step.y != 0)
+            {
+                var east = new Vector2Int(to.x, from.y);
+                var north = new Vector2Int(from.x, to.y);
+                return TopsMeet(from, east) && TopsMeet(east, to) && TopsMeet(from, north) && TopsMeet(north, to);
+            }
+            if (step.x == 0 && Ladders.Contains(step.y > 0 ? from : to)) return true;
+            return TopsMeet(from, to);
+        }
+
+        // Whether two side-by-side tiles have the same height at both ends of their shared edge.
+        private bool TopsMeet(Vector2Int a, Vector2Int b)
+        {
+            var step = b - a;
+            // The ends of the shared edge in a's local coordinates; in b's they lie one step back.
+            var start = new Vector2(step.x > 0 ? 1 : 0, step.y > 0 ? 1 : 0);
+            var end = start + (step.x != 0 ? Vector2.up : Vector2.right);
+            return Mathf.Approximately(HeightAt(a.x, a.y, start), HeightAt(b.x, b.y, start - step))
+                && Mathf.Approximately(HeightAt(a.x, a.y, end), HeightAt(b.x, b.y, end - step));
+        }
+
+        /// <summary>
         /// Makes a north ramp from a lower tile at the given level up into the ground one level higher behind it: the
         /// lower tile and the tile above it become the ramp's lower and upper half.
         /// </summary>

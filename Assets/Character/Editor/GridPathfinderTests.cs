@@ -103,6 +103,19 @@ namespace Character.Editor
             Assert.That(Find(new Vector2Int(1, 1), new Vector2Int(40, 4), out _, out _), Is.False);
         }
 
+        [Test]
+        public void AStepRuleLimitsStepsBetweenWalkableCells()
+        {
+            // A cliff between x = 4 and x = 5, crossed only by the step at y = 8, where nothing crosses it diagonally.
+            bool CanStep(Vector2Int from, Vector2Int to) =>
+                Mathf.Min(from.x, to.x) != 4 || Mathf.Max(from.x, to.x) != 5 || (from.y == 8 && to.y == 8);
+            Assert.That(GridPathfinder.TryFindPath(new Vector2Int(1, 1), new Vector2Int(8, 1), Bounds, Cost,
+                out var waypoints, out var total, CanStep), Is.True);
+            Assert.That(waypoints.Last(), Is.EqualTo(new Vector2Int(8, 1)));
+            // Up to (4, 8), across, and back down to (8, 1): each leg runs 4 straight and 3 diagonal cells at cost 2.
+            Assert.That(total, Is.EqualTo(2 * 2 * (4 + 3 * Mathf.Sqrt(2f)) + 2).Within(0.001f));
+        }
+
         private bool Find(Vector2Int start, Vector2Int goal, out List<Vector2Int> waypoints, out float total) =>
             GridPathfinder.TryFindPath(start, goal, Bounds, Cost, out waypoints, out total);
 

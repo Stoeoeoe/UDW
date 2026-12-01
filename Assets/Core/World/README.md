@@ -217,8 +217,13 @@ sit about a tile below it), so the tile drawn under the feet is the tile the gam
 the main character (`CameraFollow`).
 
 Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
-neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint. There
-are no ramps yet, so a character stays on the level it starts on.
+neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint.
+
+Routes (`NavigationPlan`) are planned on the location's navigation grid: one cell per tile, all at the default cost, the
+trees' and the house's tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
+steps between them: a character steps onto a tile only where both tops meet at the same height along their shared edge,
+or straight up or down a ladder. Routes therefore change levels only along ramps and ladders, never by dropping or
+jumping. Maps imported from Vulcanus have no step rule.
 
 ## Known limits
 

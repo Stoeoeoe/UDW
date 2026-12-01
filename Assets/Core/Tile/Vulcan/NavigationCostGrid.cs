@@ -19,11 +19,14 @@ namespace Core.Tile.Vulcanus
         [SerializeField] private int height;
         [SerializeField] private byte[] costs;
         [SerializeField] private bool[] blocked;
+        // Set by maps built at runtime; baked maps have none and allow every step.
+        [NonSerialized] private Func<Vector2Int, Vector2Int, bool> canStep;
 
         public int Width => width;
         public int Height => height;
 
-        public NavigationCostGrid(int gridWidth, int gridHeight, byte[] cellCosts, bool[] blockedCells)
+        public NavigationCostGrid(int gridWidth, int gridHeight, byte[] cellCosts, bool[] blockedCells,
+            Func<Vector2Int, Vector2Int, bool> stepRule = null)
         {
             if (cellCosts == null || cellCosts.Length != gridWidth * gridHeight)
                 throw new ArgumentException("Cost array must contain exactly width * height entries.", nameof(cellCosts));
@@ -33,6 +36,7 @@ namespace Core.Tile.Vulcanus
             height = gridHeight;
             costs = cellCosts;
             blocked = blockedCells;
+            canStep = stepRule;
         }
 
         public bool Contains(Vector2Int cell) => cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height;
@@ -44,6 +48,11 @@ namespace Core.Tile.Vulcanus
                 throw new ArgumentOutOfRangeException(nameof(cell), $"Cell {cell} is outside the {width}x{height} navigation grid.");
             return blocked[cell.y * width + cell.x];
         }
+
+        /// <summary>
+        /// Whether a character may step from a cell to a neighbouring one, both walkable. Only maps with heights limit it.
+        /// </summary>
+        public bool CanStep(Vector2Int from, Vector2Int to) => canStep == null || canStep(from, to);
 
         public int GetCost(Vector2Int cell)
         {

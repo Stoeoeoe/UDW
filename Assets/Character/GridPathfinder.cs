@@ -19,11 +19,12 @@ namespace Character
         /// <summary>
         /// Finds the cheapest route from <paramref name="start"/> to <paramref name="goal"/>. Entering a cell costs that
         /// cell's cost, times sqrt(2) for diagonal steps. A diagonal step needs both orthogonal neighbours walkable.
+        /// When <paramref name="canStep"/> is given, it must also allow each step from a cell to its neighbour.
         /// The start cell is never checked or charged. <paramref name="waypoints"/> excludes the start, includes the goal,
         /// and merges straight runs into their end cells; it is empty when start equals goal.
         /// </summary>
         public static bool TryFindPath(Vector2Int start, Vector2Int goal, RectInt bounds, CellCost cellCost,
-            out List<Vector2Int> waypoints, out float totalCost)
+            out List<Vector2Int> waypoints, out float totalCost, Func<Vector2Int, Vector2Int, bool> canStep = null)
         {
             waypoints = new List<Vector2Int>();
             totalCost = 0f;
@@ -59,6 +60,7 @@ namespace Character
                     if (diagonal && (!cellCost(new Vector2Int(current.x + direction.x, current.y), out _) ||
                                      !cellCost(new Vector2Int(current.x, current.y + direction.y), out _)))
                         continue;
+                    if (canStep != null && !canStep(current, next)) continue;
 
                     var candidate = cost[current] + stepCost * (diagonal ? Mathf.Sqrt(2f) : 1f);
                     if (cost.TryGetValue(next, out var known) && known <= candidate) continue;

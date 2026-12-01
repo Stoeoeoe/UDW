@@ -79,7 +79,7 @@ namespace Character
                 if (!grid.Contains(cell) || IsBlocked(cell)) return false;
                 cost = grid.GetCost(cell);
                 return true;
-            }, out var cells, out var totalCost);
+            }, out var cells, out var totalCost, grid.CanStep);
 
 #if UNITY_EDITOR
             NavigationDebug.Publish(start, goal, blocked, cells, found);
