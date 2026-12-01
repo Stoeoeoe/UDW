@@ -110,6 +110,7 @@ export function buildIslandElevation({
       elevation[cell] = Math.round(level + (ridge.height - level) * profile(cell));
     });
   }
+  formTerraces(elevation, width, height, settings.minimumPlateau);
   for (const cell of landingCells) if (terrain[cell] !== 0) elevation[cell] = 0;
   // Lower only the reserved walking land until neighboring corridor tiles meet the step limit.
   const ramps = [...reserved].filter((cell) => terrain[cell] !== 0);
@@ -122,6 +123,56 @@ export function buildIslandElevation({
     }
   }
   return elevation;
+}
+
+/**
+ * Turns the land's relief into broad terraces, like Unity's world generator: a one-tile strip or notch takes the level on
+ * both sides of it, and plateaus (edge-connected land of one level) smaller than the minimum take the most common land
+ * level around them. Water keeps its depth. Repeats until nothing changes.
+ */
+function formTerraces(elevation: number[], width: number, height: number, minimumPlateau: number) {
+  if (minimumPlateau === 0) return;
+  const land = (cell: number) => elevation[cell] >= 0;
+  let changed = true;
+  for (let pass = 0; changed && pass < 16; pass++) {
+    changed = false;
+    elevation.forEach((level, cell) => {
+      if (!land(cell)) return;
+      const x = cell % width;
+      const across = [
+        x > 0 && x < width - 1 ? [cell - 1, cell + 1] : undefined,
+        cell >= width && cell + width < width * height ? [cell - width, cell + width] : undefined,
+      ];
+      for (const sides of across) {
+        if (!sides || !land(sides[0]) || elevation[sides[0]] !== elevation[sides[1]]) continue;
+        if (elevation[sides[0]] === level) continue;
+        elevation[cell] = elevation[sides[0]];
+        changed = true;
+        return;
+      }
+    });
+
+    const plateau = elevation.map(() => false);
+    elevation.forEach((level, start) => {
+      if (!land(start) || plateau[start]) return;
+      const members = [start];
+      const around = new Map<number, number>();
+      plateau[start] = true;
+      for (const cell of members)
+        for (const next of adjacentIslandCells(cell, width, height)) {
+          if (!land(next)) continue;
+          if (elevation[next] !== level) around.set(elevation[next], (around.get(elevation[next]) ?? 0) + 1);
+          else if (!plateau[next]) {
+            plateau[next] = true;
+            members.push(next);
+          }
+        }
+      if (members.length >= minimumPlateau || around.size === 0) return;
+      const [target] = [...around].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
+      for (const cell of members) elevation[cell] = target;
+      changed = true;
+    });
+  }
 }
 
 export function islandGroundCoverGrid(

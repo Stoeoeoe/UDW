@@ -17,7 +17,8 @@
           "geography": {
             "climate": "temperate",
             "relief": 10,
-            "shoreRise": 1.4
+            "shoreRise": 1.4,
+            "minimumPlateau": 0
           },
           "pathStyles": [
             {

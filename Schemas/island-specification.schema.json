@@ -46,9 +46,10 @@
           "properties": {
             "climate": { "enum": ["temperate", "dry"] },
             "relief": { "type": "integer", "minimum": 0, "maximum": 16 },
-            "shoreRise": { "type": "number", "minimum": 0.25, "maximum": 3 }
+            "shoreRise": { "type": "number", "minimum": 0.25, "maximum": 3 },
+            "minimumPlateau": { "type": "integer", "minimum": 0, "maximum": 400 }
           },
-          "required": ["climate", "relief", "shoreRise"],
+          "required": ["climate", "relief", "shoreRise", "minimumPlateau"],
           "additionalProperties": false
         },
         "landforms": {

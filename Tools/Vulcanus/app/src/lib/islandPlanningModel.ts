@@ -505,9 +505,19 @@ const islandGeographySettings = z.strictObject({
     description:
       'How quickly unprotected land rises near the water. The landing and required walking corridors keep gentle slopes.',
   }),
+  minimumPlateau: z.int().min(0).max(400).meta({
+    title: 'Smallest plateau (tiles)',
+    description:
+      'Raised or sunken land smaller than this merges into the level around it, and one-tile strips and notches are evened out, so the land forms broad terraces. 0 keeps the raw relief.',
+  }),
 });
 
-export const defaultIslandGeography = { climate: 'temperate', relief: 10, shoreRise: 1.4 } as const;
+export const defaultIslandGeography = {
+  climate: 'temperate',
+  relief: 10,
+  shoreRise: 1.4,
+  minimumPlateau: 16,
+} as const;
 
 const ridgeLength = z.int().min(20).max(80);
 export const islandLandformSchema = z.strictObject({
