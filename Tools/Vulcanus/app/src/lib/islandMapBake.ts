@@ -1,0 +1,336 @@
+import type { ObjectDefinition } from '../types/object';
+import type {
+  Anchor,
+  EntityInstance,
+  EntityType,
+  Layer,
+  LayerDefinition,
+  Map as GameMap,
+  MapCollision,
+  MapObjectInstance,
+  Path,
+  Tileset,
+} from '../types/schema';
+import type { IslandCandidateResource, Tile } from './islandPlanningModel';
+import { validateIslandCandidate } from './islandPlanner';
+import { randomStream } from './islandGeography';
+import { isCliffEdge, isCliffShore, islandGroundCoverGrid } from './islandRelief';
+import { findMatchingTiles, getTerrainCornersFromTerrainData } from './terrainUtils';
+import { computeObjectInstanceSortDepth, getObjectDimensions, indexObjects } from './mapObjects';
+import { convertLayerDataToEncoded } from './tileRef';
+import { createTileRef } from './tileUtils';
+import { islandRoadSurface, resolveRoadStyle } from './islandRoadSurface';
+import { roadStyles } from './islandTrailEndpoints';
+
+const islandBakeSurfaces = {
+  sea: { label: 'Open water', suggested: ['sea', 'water', 'lakewater'] },
+  shallows: { label: 'Shallows', suggested: ['shallows', 'shallow_water', 'water', 'lakewater'] },
+  sand: { label: 'Sand', suggested: ['sand'] },
+  grass: { label: 'Grass', suggested: ['grass'] },
+  'dry-grass': { label: 'Dry grass', suggested: ['dry_grass', 'dry-grass', 'grass'] },
+  rock: { label: 'Rock', suggested: ['rock', 'cliff', 'stone', 'dark_grass'] },
+  dirt: { label: 'Dirt roads', suggested: ['dirt'] },
+};
+
+export type IslandBakeSurface = keyof typeof islandBakeSurfaces | `road:${string}`;
+export type IslandBakePalette = Partial<Record<IslandBakeSurface, string>>;
+
+export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource) {
+  const { width, height, elevation, terrain, provenance } = candidate;
+  const settings = provenance.specification.intent.geography;
+  const ground =
+    settings && elevation
+      ? islandGroundCoverGrid(width, height, elevation, settings, provenance.seed)
+      : undefined;
+  const roads = islandRoadSurface(candidate);
+  const options = new Map<IslandBakeSurface, { label: string; suggested: string[] }>(
+    Object.entries(islandBakeSurfaces) as [
+      IslandBakeSurface,
+      { label: string; suggested: string[] },
+    ][],
+  );
+  const grid = terrain.map((value, cell): IslandBakeSurface => {
+    const road = roads.get(cell);
+    if (road) {
+      if (road.terrain === 'dirt') return 'dirt';
+      const key = `road:${road.terrain}` as const;
+      options.set(key, { label: road.name, suggested: [road.terrain] });
+      return key;
+    }
+    return value === 2 && road !== null
+      ? 'dirt'
+      : (ground?.[cell] ?? (value === 0 ? 'sea' : 'grass'));
+  });
+  const used = new Set(grid);
+  return { grid, surfaces: [...options].filter(([id]) => used.has(id)) };
+}
+
+export function islandBakeTerrainIds(tileset: Tileset): string[] {
+  return [
+    ...new Set(
+      Object.entries(tileset.tiles).flatMap(([id, tile]) => {
+        const corners = tile.terrainCorners;
+        return Number(id) < tileset.tileCount &&
+          corners?.length === 4 &&
+          corners[0] &&
+          corners.every((corner) => corner === corners[0])
+          ? [corners[0]]
+          : [];
+      }),
+    ),
+  ].sort();
+}
+
+interface BakeOptions {
+  id: string;
+  name: string;
+  tileSize: number;
+  baseTileset: Tileset;
+  palette: IslandBakePalette;
+  tilesets: Map<string, Tileset>;
+  objects: ObjectDefinition[];
+  entityTypes: EntityType[];
+  terrainDefinition?: LayerDefinition;
+}
+
+export function bakeIslandMap(record: IslandCandidateResource, options: BakeOptions): GameMap {
+  const {
+    id,
+    name,
+    tileSize,
+    palette,
+    baseTileset,
+    tilesets,
+    objects,
+    entityTypes,
+    terrainDefinition,
+  } = options;
+  if (!record.candidate.curated) throw new Error('Curate the island candidate before baking.');
+  if (!name.trim()) throw new Error('Give the baked map a name.');
+  if (!Number.isInteger(tileSize) || tileSize <= 0)
+    throw new Error('The project needs a valid tile size.');
+  const objectIndex = indexObjects(objects);
+  const entityIndex = new Map(entityTypes.map((entity) => [entity.id, entity]));
+  const candidate = validateIslandCandidate(record.candidate, {
+    objectIds: new Set(objectIndex.keys()),
+    entityIds: new Set(entityIndex.keys()),
+  });
+  if (candidate.status !== 'valid')
+    throw new Error('The curated island must still pass validation before baking.');
+  const { width, height, elevation, provenance } = candidate;
+  const { grid, surfaces } = islandBakeSurfaceOptions({ ...record, candidate });
+  const validTerrain = islandBakeTerrainIds(baseTileset);
+  for (const [surface, { label }] of surfaces) {
+    if (!validTerrain.includes(palette[surface] ?? ''))
+      throw new Error(`Choose a terrain tile type for ${label}.`);
+  }
+
+  const terrainData = Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => palette[grid[(height - 1 - y) * width + x]]!),
+  );
+  const choices = new Map<string, number[]>();
+  const random = randomStream(provenance.seed, 'map-tiles');
+  const terrainTiles = terrainData.map((row, y) =>
+    row.map((terrain, x) => {
+      const corners = getTerrainCornersFromTerrainData(terrainData, x, y);
+      const sameTerrainCount = corners.filter((corner) => corner === terrain).length;
+      const suitableCorners =
+        sameTerrainCount >= 2
+          ? corners
+          : ([terrain, terrain, terrain, terrain] as [string, string, string, string]);
+      const matching = (sample: typeof corners) => {
+        const key = JSON.stringify(sample);
+        let ids = choices.get(key);
+        if (!ids) {
+          ids = findMatchingTiles(baseTileset, sample).filter(
+            (index) => index < baseTileset.tileCount,
+          );
+          choices.set(key, ids);
+        }
+        return ids;
+      };
+      const exact = matching(suitableCorners);
+      const tiles = exact.length ? exact : matching([terrain, terrain, terrain, terrain]);
+      const weights = tiles.map(
+        (index) => Math.max(0, baseTileset.tiles[index].probability ?? 0) || 1,
+      );
+      let draw = random() * weights.reduce((total, weight) => total + weight, 0);
+      const index = tiles.find((_, i) => (draw -= weights[i]) < 0) ?? tiles[tiles.length - 1];
+      return createTileRef(baseTileset.id, index);
+    }),
+  );
+
+  const tilesetRefs = [baseTileset.id];
+  const scenery: Layer = {
+    id: 'island-scenery',
+    name: 'Island scenery',
+    kind: 'object',
+    sortingLayer: 'ground',
+    visible: true,
+    locked: false,
+    opacity: 1,
+    zOrder: (terrainDefinition?.zIndex ?? 0) + 1,
+  };
+  const objectInstances: MapObjectInstance[] = [];
+  const entities: EntityInstance[] = [];
+  const anchors: Anchor[] = [];
+  const paths: Path[] = [];
+  const styles = roadStyles(provenance.definitions);
+  const definitions = new Map(
+    provenance.definitions.map((definition) => [definition.id, definition]),
+  );
+  const requests = new Map(
+    provenance.specification.intent.requests.map((request) => [request.id, request]),
+  );
+  const mapTile = ({ x, y }: Tile): [number, number] => [x, height - 1 - y];
+  const center = (tile: Tile): [number, number] =>
+    mapTile(tile).map((value) => (value + 0.5) * tileSize) as [number, number];
+  for (const instance of candidate.instances) {
+    const definition = definitions.get(instance.definition)!;
+    const instanceId = instance.id.replace('/', '-');
+    if (instance.boat) {
+      const [x, y] = mapTile(instance.anchor);
+      const [bx, by] = mapTile(instance.boat);
+      anchors.push({
+        id: instanceId,
+        name: definition.name,
+        position: center(instance.anchor),
+        facing: [x - bx, y - by],
+        tags: ['island-landing'],
+      });
+    }
+    if (instance.geometry === 'line') {
+      const placement = requests.get(instance.request)!.placement;
+      const segments =
+        instance.roadSegments?.map((segment) => {
+          const resource = segment.style ? styles.get(segment.style)! : undefined;
+          const style = resource && resolveRoadStyle(segment, resource);
+          return {
+            name: `${resource ? `${resource.name} · ` : ''}${segment.from} → ${segment.to}`,
+            centerline: segment.centerline,
+            width: style?.width,
+            terrain: style?.terrain,
+          };
+        }) ??
+        (instance.centerline
+          ? [
+              {
+                name: definition.name,
+                centerline: instance.centerline,
+                width: undefined,
+                terrain: undefined,
+              },
+            ]
+          : []);
+      segments.forEach((segment, index) =>
+        paths.push({
+          id: `${instanceId}-${index + 1}`,
+          name: segment.name,
+          points: segment.centerline.map(mapTile),
+          closed: false,
+          width: segment.width ?? (placement.kind === 'trail' ? placement.width : undefined),
+          tags: ['island-road', ...(segment.terrain ? [`surface:${segment.terrain}`] : [])],
+        }),
+      );
+    }
+    const asset = definition.placement.kind === 'population' && definition.placement.asset;
+    if (!asset) continue;
+    if (asset.kind === 'entity') {
+      const type = entityIndex.get(asset.id)!;
+      const properties = Object.fromEntries(
+        type.properties.map(({ key, defaultValue }) => [key, defaultValue]),
+      );
+      entities.push({
+        id: instanceId,
+        typeId: asset.id,
+        label: definition.name,
+        position: center(instance.anchor),
+        properties,
+      });
+      continue;
+    }
+    const object = objectIndex.get(asset.id)!;
+    const tileset = tilesets.get(object.tilesetId);
+    const dimensions = getObjectDimensions(objectIndex, asset.id);
+    if (
+      !tileset ||
+      !dimensions ||
+      object.tiles.some(({ tileIndex }) => tileIndex < 0 || tileIndex >= tileset.tileCount)
+    )
+      throw new Error(`Object ${asset.id} needs a valid tileset and tile references.`);
+    if (!tilesetRefs.includes(tileset.id)) tilesetRefs.push(tileset.id);
+    const [x, y] = center(instance.anchor);
+    const placed = {
+      id: instanceId,
+      objectId: asset.id,
+      x: x - (dimensions.width * tileSize) / 2,
+      y: 0,
+    };
+    placed.y =
+      y +
+      tileSize / 2 -
+      computeObjectInstanceSortDepth(objectIndex, tilesets, scenery, placed, tileSize);
+    objectInstances.push(placed);
+  }
+
+  const collisions: MapCollision[] = [];
+  if (elevation) {
+    const cliff = (a: number, b: number) =>
+      elevation[a] < 0 || elevation[b] < 0
+        ? isCliffShore(Math.max(elevation[a], elevation[b]))
+        : isCliffEdge(elevation, a, b);
+    elevation.forEach((_, cell) => {
+      const x = cell % width;
+      const y = height - 1 - Math.floor(cell / width);
+      if (x < width - 1 && cliff(cell, cell + 1))
+        collisions.push({
+          id: `cliff-e-${cell}`,
+          label: 'Cliff edge',
+          shape: 'rectangle',
+          position: [(x + 1) * tileSize, y * tileSize],
+          size: [1, tileSize],
+          tags: ['cliff'],
+        });
+      if (y > 0 && cliff(cell, cell + width))
+        collisions.push({
+          id: `cliff-n-${cell}`,
+          label: 'Cliff edge',
+          shape: 'rectangle',
+          position: [x * tileSize, y * tileSize],
+          size: [tileSize, 1],
+          tags: ['cliff'],
+        });
+    });
+  }
+
+  return {
+    version: 1,
+    id,
+    name: name.trim(),
+    width,
+    height,
+    baseTilesetId: baseTileset.id,
+    tilesetRefs,
+    layers: [
+      {
+        id: terrainDefinition?.id ?? 'island-terrain',
+        name: terrainDefinition?.name ?? 'Terrain',
+        kind: 'terrain',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        zOrder: terrainDefinition?.zIndex ?? 0,
+        definitionId: terrainDefinition?.id,
+        terrainData,
+        data: convertLayerDataToEncoded(terrainTiles, tilesetRefs),
+      },
+      ...(objectInstances.length ? [{ ...scenery, objectInstances }] : []),
+    ],
+    entities,
+    spatialPrimitives: { anchors, paths, collisions },
+    metadata: {
+      locationType: 'Outdoor',
+      description: `Baked from ${record.id}, ${provenance.specification.name}, seed ${provenance.seed}.`,
+    },
+  };
+}

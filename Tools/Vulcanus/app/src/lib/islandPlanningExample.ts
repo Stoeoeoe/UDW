@@ -42,6 +42,7 @@ export function wildernessExample(namespace: string) {
     intent: {
       width: 48,
       height: 36,
+      geography: { climate: 'temperate', relief: 10, shoreRise: 1.4 },
       pathStyles: [
         { option: 'shortest', weight: 4 },
         { option: 'scattered', weight: 3 },
@@ -58,7 +59,11 @@ export function wildernessExample(namespace: string) {
           id: 'forage',
           definition: ref('forage'),
           count: count(3, 3, 6),
-          placement: { kind: 'population', distribution: { kind: 'site' } },
+          placement: {
+            kind: 'population',
+            distribution: { kind: 'site' },
+            preferredGround: 'grass',
+          },
           constraints: [
             {
               id: 'walk-from-beach',
@@ -78,7 +83,11 @@ export function wildernessExample(namespace: string) {
           id: 'trees',
           definition: ref('pine'),
           count: count(12, 18, 22),
-          placement: { kind: 'population', distribution: { kind: 'clustered', radius: 7 } },
+          placement: {
+            kind: 'population',
+            distribution: { kind: 'clustered', radius: 7 },
+            preferredGround: 'grass',
+          },
           constraints: [
             {
               id: 'pine-spacing',

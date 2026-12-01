@@ -23,6 +23,12 @@
 - Keep persistent game data in the existing save root; don't create parallel persistence mechanisms.
 - Follow the relevant `Docs/` or subsystem README for specialized APIs (inventory, catalogs, spawning, cutscenes, Lua, etc.).
 
+## Vulcanus graph editors
+
+- Use Vulcanus’s shared graph canvas, editor controller, and node picker for graph editors and nested subgraphs. Route selection, deletion, and undo/redo through the shared commands and the owning document’s history.
+- Keep graph-specific rules in the editor’s commands. Verify that users can select and delete wires and editable nodes, then undo and redo those edits from inside the subgraph.
+- Prefer headless tests when verifying Vulcanus. Keep Electron end-to-end test windows hidden unless the user asks to see them. Use a separate test instance so verification leaves the user’s editor session alone.
+
 ## Content architecture and moddability
 
 - **Vulcanus is the content engine; Unity is the game engine.** Most production maps/locations, tilesets, characters, items, dialogues, cutscenes and daily routines are authored in the external Vulcanus project (also called `map_editor` in code). Agents can work in both projects.

@@ -30,6 +30,10 @@
         "terrain": {
           "$ref": "island-planning-common.schema.json#/definitions/terrain"
         },
+        "elevation": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": -16, "maximum": 16 }
+        },
         "requirements": {
           "$ref": "island-planning-common.schema.json#/definitions/requirements"
         },

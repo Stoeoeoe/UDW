@@ -9,7 +9,15 @@ import {
   InspectorSection,
 } from '../../common/Fields';
 import { TagsField } from '../../common/TagsField';
-import { islandElementSchema, islandSpecificationSchema } from '../../../lib/islandPlanningModel';
+import {
+  islandElementSchema,
+  islandLandformSchema,
+  islandRequestSchema,
+  islandSpecificationSchema,
+  type ElementRequest,
+  type IslandElementDefinition,
+  type IslandLandform,
+} from '../../../lib/islandPlanningModel';
 
 type Draft = Record<string, unknown>;
 type Option = { value: string; label: string };
@@ -35,6 +43,8 @@ interface FormSchema {
   'x-widget'?: 'tags';
   'x-item'?: string;
   'x-item-label'?: string;
+  'x-editor'?: 'graph';
+  'x-hidden-when'?: string;
   'x-kind-from'?: string;
   'x-variant-label'?: string;
 }
@@ -43,6 +53,8 @@ const islandFormSchemas: Record<'island-specification' | 'island-element', FormS
   'island-specification': z.toJSONSchema(islandSpecificationSchema) as FormSchema,
   'island-element': z.toJSONSchema(islandElementSchema) as FormSchema,
 };
+const requestFormSchema = z.toJSONSchema(islandRequestSchema) as FormSchema;
+const landformFormSchema = z.toJSONSchema(islandLandformSchema) as FormSchema;
 
 export interface IslandFormContext {
   resourceIdLocked: boolean;
@@ -52,7 +64,9 @@ export interface IslandFormContext {
 }
 
 function fields(schema: FormSchema) {
-  return Object.entries(schema.properties ?? {}).filter(([key]) => key !== '$schema');
+  return Object.entries(schema.properties ?? {}).filter(
+    ([key, field]) => key !== '$schema' && !field['x-editor'],
+  );
 }
 
 const alternatives = (schema: FormSchema) => schema.oneOf ?? schema.anyOf;
@@ -120,12 +134,43 @@ export function IslandSchemaForm({
   value,
   onChange,
   context,
+  graphInspector,
 }: {
   kind: keyof typeof islandFormSchemas;
   value: Draft;
   onChange: (next: Draft) => void;
   context: IslandFormContext;
+  graphInspector?: 'attributes' | 'trails';
 }) {
+  const schema = islandFormSchemas[kind];
+  if (graphInspector) {
+    const { pathStyles, ...attributes } = schema.properties!.intent.properties!;
+    delete attributes.requests;
+    if (graphInspector === 'trails')
+      return (
+        <ObjectFields
+          schema={{ properties: { pathStyles } }}
+          value={value.intent as Draft}
+          onChange={(intent) => onChange({ ...value, intent })}
+          context={context}
+        />
+      );
+    return (
+      <ObjectFields
+        schema={{
+          ...schema,
+          properties: {
+            ...schema.properties,
+            intent: { ...schema.properties!.intent, properties: attributes },
+          },
+        }}
+        value={value}
+        onChange={onChange}
+        context={context}
+        root
+      />
+    );
+  }
   return (
     <ObjectFields
       schema={islandFormSchemas[kind]}
@@ -135,6 +180,60 @@ export function IslandSchemaForm({
       root
     />
   );
+}
+
+export function IslandRequestForm({
+  value,
+  onChange,
+  context,
+}: {
+  value: ElementRequest;
+  onChange: (next: ElementRequest) => void;
+  context: IslandFormContext;
+}) {
+  return (
+    <ObjectFields
+      schema={requestFormSchema}
+      value={value}
+      onChange={(next) => onChange(next as ElementRequest)}
+      context={context}
+      root
+    />
+  );
+}
+
+export function IslandLandformForm({
+  value,
+  onChange,
+  context,
+}: {
+  value: IslandLandform;
+  onChange: (next: IslandLandform) => void;
+  context: IslandFormContext;
+}) {
+  return (
+    <ObjectFields
+      schema={landformFormSchema}
+      value={value}
+      onChange={(next) => onChange(next as IslandLandform)}
+      context={context}
+    />
+  );
+}
+
+export function createIslandRequest(
+  definition: IslandElementDefinition,
+  id: string,
+): ElementRequest {
+  const variant = alternatives(requestFormSchema.properties!.placement)!.find(
+    (option) => option.properties?.kind.const === definition.placement.kind,
+  )!;
+  return {
+    ...(initialValue(requestFormSchema) as ElementRequest),
+    id,
+    definition: definition.id,
+    placement: initialValue(variant) as ElementRequest['placement'],
+  };
 }
 
 function ObjectFields({
@@ -150,7 +249,10 @@ function ObjectFields({
   context: IslandFormContext;
   root?: boolean;
 }) {
-  const entries = fields(schema).filter(([, field]) => field.const === undefined);
+  const entries = fields(schema).filter(
+    ([, field]) =>
+      field.const === undefined && (!field['x-hidden-when'] || !value[field['x-hidden-when']]),
+  );
   function change(key: string, next: unknown) {
     const draft = { ...value };
     if (next === undefined) delete draft[key];

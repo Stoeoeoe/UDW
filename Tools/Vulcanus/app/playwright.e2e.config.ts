@@ -5,8 +5,8 @@ import { defineConfig } from '@playwright/test';
  * Uses Playwright's _electron API to launch the compiled app.
  *
  * Run: npm run test:e2e
- * Prerequisites: the renderer must be built (dist/index.html must exist).
- * If it's missing, globalSetup will build it automatically.
+ * The Electron window is hidden by default. Set VULCANUS_E2E_VISIBLE=1 for visual debugging.
+ * Global setup builds the app if the Electron entry or renderer is missing.
  */
 export default defineConfig({
   testDir: './tests/e2e',

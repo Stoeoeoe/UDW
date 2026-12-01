@@ -30,7 +30,7 @@ export const documentPresentation: Record<
   location: { layout: 'canvas', icon: FiMap },
   'island-planning': { layout: 'canvas', icon: FiSun },
   'island-element': { layout: 'form', icon: FiHexagon },
-  'island-specification': { layout: 'form', icon: FiSun },
+  'island-specification': { layout: 'canvas', icon: FiSun },
   tileset: { layout: 'canvas', icon: FiGrid },
   character: { layout: 'sequence', icon: FiUsers },
   characters: { layout: 'sequence', icon: FiUsers },

@@ -32,6 +32,8 @@ test('guides a new project from map creation to tileset import', async () => {
   await window.getByRole('button', { name: 'Create Project' }).click();
 
   await expect(window.getByText('Project', { exact: true })).toBeVisible();
+  await window.getByRole('button', { name: 'Choose editor' }).click();
+  await window.getByRole('button', { name: 'Locations', exact: true }).click();
   await window.getByRole('button', { name: 'Create Locations' }).click();
 
   await expect(window.getByText('Create Map', { exact: true })).toBeVisible();

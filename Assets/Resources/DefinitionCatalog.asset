@@ -111,6 +111,8 @@ MonoBehaviour:
     enabled: 1
   - definition: {fileID: 447913706122126786, guid: ef40c5f321e7ffe43b545e477b7f6c57, type: 3}
     enabled: 1
+  - definition: {fileID: 447913706122126786, guid: 3d23b71f664abbf4ab489ca7f55c1377, type: 3}
+    enabled: 1
   - definition: {fileID: 8102598863001076544, guid: 38767e9c645599b48a30f7c4fd69216b, type: 3}
     enabled: 1
   - definition: {fileID: 8102598863001076544, guid: e82ac185e2592b04593ffb3fabd40978, type: 3}

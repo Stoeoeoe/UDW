@@ -1,4 +1,4 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,17 +13,24 @@ function getElectronEnvironment(): NodeJS.ProcessEnv {
 
 /**
  * Launch the Electron app against the production build (dist/).
- * DevTools are NOT opened (production mode has no VITE_DEV_SERVER_URL).
+ * Supply a renderer URL to exercise the same launch path as the development server.
+ * Native test windows stay hidden unless VULCANUS_E2E_VISIBLE=1 is set.
  */
-export async function launchApp(extraArgs: string[] = []): Promise<{ app: ElectronApplication; window: Page }> {
+export async function launchApp(
+  extraArgs: string[] = [],
+  rendererUrl = '',
+): Promise<{ app: ElectronApplication; window: Page }> {
+  const profileArgs = extraArgs.some((arg) => arg.startsWith('--user-data-dir='))
+    ? []
+    : [`--user-data-dir=${test.info().outputPath('electron-profile')}`];
   const app = await electron.launch({
     // Pass the compiled main entry directly so we don't depend on package.json lookup.
-    args: [...extraArgs, path.join(appDir, 'dist-electron', 'main.js')],
+    args: [...profileArgs, ...extraArgs, path.join(appDir, 'dist-electron', 'main.js')],
     cwd: appDir,
     env: {
       ...getElectronEnvironment(),
-      // Explicitly clear dev-server URL so production path is used.
-      VITE_DEV_SERVER_URL: '',
+      VITE_DEV_SERVER_URL: rendererUrl,
+      VULCANUS_E2E_HIDDEN: process.env.VULCANUS_E2E_VISIBLE === '1' ? '0' : '1',
       NODE_ENV: 'production',
     },
   });

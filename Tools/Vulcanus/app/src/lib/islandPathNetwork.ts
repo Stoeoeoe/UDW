@@ -2,8 +2,9 @@ import { searchGrid } from './gridPathSearch';
 import { matchesConstraintTarget } from './islandConstraints';
 import { noiseField, randomStream, tileIndex, walkingBlockers } from './islandGeography';
 import type { IslandCandidate, Tile } from './islandPlanningModel';
+import { isCliffEdge } from './islandRelief';
 
-type WalkLayout = Pick<IslandCandidate, 'width' | 'height' | 'terrain' | 'instances'>;
+type WalkLayout = Pick<IslandCandidate, 'width' | 'height' | 'terrain' | 'instances' | 'elevation'>;
 type HopRange = { min: number; max: number };
 type WalkingLink = { from: Tile; to: Tile; steps: number };
 
@@ -37,7 +38,7 @@ export function connectWalkingStops(
   return { links, unreachable: [...remaining] };
 }
 
-export function walkingRoutes({ width, height, terrain, instances }: WalkLayout) {
+export function walkingRoutes({ width, height, terrain, instances, elevation }: WalkLayout) {
   const index = (tile: Tile) => tileIndex(tile, width);
   const blocked = walkingBlockers(instances, width);
   const walkable = (cell: number) => terrain[cell] !== 0 && !blocked.has(cell);
@@ -51,7 +52,12 @@ export function walkingRoutes({ width, height, terrain, instances }: WalkLayout)
       [from.x, from.y],
       width,
       height,
-      (x, y) => (walkable(y * width + x) ? cost({ x, y }) : Infinity),
+      (x, y, fromCell) => {
+        const cell = y * width + x;
+        return walkable(cell) && !isCliffEdge(elevation, fromCell, cell)
+          ? cost({ x, y })
+          : Infinity;
+      },
       (cell) => goals.has(cell),
       (x, y) => {
         let nearest = Infinity;
@@ -78,7 +84,10 @@ export function boundedWalkNetwork(
   });
 }
 
-export function islandPathNetwork(candidate: IslandCandidate, winding: boolean) {
+export function islandPathNetwork(
+  candidate: WalkLayout & Pick<IslandCandidate, 'provenance'>,
+  winding: boolean,
+) {
   const { width, height, instances, provenance } = candidate;
   const route = walkingRoutes(candidate);
   const noise = noiseField(width, height, 4, randomStream(provenance.seed, 'path-winding'));

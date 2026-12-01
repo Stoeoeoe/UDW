@@ -1,6 +1,7 @@
 import { condition, distance } from './islandConstraints';
 import { registerIslandFeature } from './islandFeatureModule';
 import { isMapEdge, tileIndex } from './islandGeography';
+import { isCliffShore } from './islandRelief';
 import type { Tile } from './islandPlanningModel';
 
 const bearings = {
@@ -63,7 +64,10 @@ export const beachFeature = registerIslandFeature({
       },
     };
   },
-  assess({ id, placement }, { width, height, instancesFor, navigableWaterFrom, reachableFrom }) {
+  assess(
+    { id, placement },
+    { width, height, instancesFor, navigableWaterFrom, reachableFrom, elevation },
+  ) {
     const facing = placement.facing && bearings[placement.facing];
     return instancesFor(id).map(({ boat, anchor }) =>
       condition(
@@ -71,12 +75,13 @@ export const beachFeature = registerIslandFeature({
         'boat-access',
         boat !== undefined &&
           distance(anchor, boat) === 1 &&
+          (elevation === undefined || !isCliffShore(elevation[tileIndex(anchor, width)])) &&
           (!facing || (boat.x === anchor.x + facing.x && boat.y === anchor.y + facing.y)) &&
           [...navigableWaterFrom(boat)].some((cell) =>
             isMapEdge({ x: cell % width, y: Math.floor(cell / width) }, width, height),
           ) &&
           reachableFrom(anchor).has(tileIndex(anchor, width)),
-        'Boat access reaches the outer sea and is adjacent to walkable land.',
+        'Boat access reaches the outer sea and meets walkable land at a low shore.',
       ),
     );
   },

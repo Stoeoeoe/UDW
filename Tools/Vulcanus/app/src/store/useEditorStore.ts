@@ -301,6 +301,15 @@ export function runEditorHistoryCommand(
     else state.redoRoutine(activeDocument.routineId);
     return true;
   }
+  if (activeDocument?.kind === 'island-specification' || activeDocument?.kind === 'island-element') {
+    const id =
+      activeDocument.kind === 'island-specification'
+        ? activeDocument.specificationId
+        : activeDocument.elementId;
+    if (command === 'undo') state.undoIslandConcept(activeDocument.kind, id);
+    else state.redoIslandConcept(activeDocument.kind, id);
+    return true;
+  }
   if (activeDocument && activeDocument.kind !== 'location') return false;
   if (state.mode !== 'maps' || !state.currentMap) return false;
   if (command === 'undo') undoEditorChange();

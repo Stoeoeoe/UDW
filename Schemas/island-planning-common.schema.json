@@ -236,6 +236,74 @@
       "type": "string",
       "minLength": 1
     },
+    "roadStyle": {
+      "type": "object",
+      "properties": {
+        "terrain": { "$ref": "#/definitions/localId" },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "routing": { "enum": ["shortest", "winding"] },
+        "coverage": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["terrain", "color", "width", "routing", "coverage"],
+      "additionalProperties": false
+    },
+    "roadPosition": {
+      "type": "object",
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+      "required": ["x", "y"],
+      "additionalProperties": false
+    },
+    "roadConnection": {
+      "type": "object",
+      "properties": {
+        "from": { "$ref": "#/definitions/localId" },
+        "to": { "$ref": "#/definitions/localId" },
+        "id": { "$ref": "#/definitions/localId" },
+        "style": { "$ref": "#/definitions/resourceId" },
+        "position": { "$ref": "#/definitions/roadPosition" },
+        "width": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "routing": { "enum": ["shortest", "winding"] },
+        "coverage": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["from", "to"],
+      "additionalProperties": false
+    },
+    "roadNetwork": {
+      "type": "object",
+      "properties": {
+        "anchors": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "$ref": "#/definitions/localId" },
+              "request": { "$ref": "#/definitions/localId" },
+              "site": { "type": "integer", "minimum": 0, "maximum": 511 },
+              "kind": { "const": "hub" },
+              "label": { "type": "string", "minLength": 1 },
+              "position": {
+                "type": "object",
+                "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+                "required": ["x", "y"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "request", "site"],
+            "additionalProperties": false
+          }
+        },
+        "connections": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "$ref": "#/definitions/roadConnection" }
+        }
+      },
+      "required": ["anchors", "connections"],
+      "additionalProperties": false
+    },
     "request": {
       "type": "object",
       "properties": {
@@ -311,6 +379,13 @@
                 "to": {
                   "$ref": "#/definitions/localId"
                 },
+                "branches": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 30,
+                  "items": { "$ref": "#/definitions/localId" }
+                },
+                "roadNetwork": { "$ref": "#/definitions/roadNetwork" },
                 "width": {
                   "type": "integer",
                   "minimum": 1,
@@ -397,6 +472,9 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "preferredGround": {
+                  "enum": ["grass", "dry-grass", "sand", "rock"]
                 }
               },
               "required": [
@@ -575,6 +653,34 @@
           "centerline": {
             "type": "array",
             "items": { "$ref": "#/definitions/tile" }
+          },
+          "roadSegments": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": { "$ref": "#/definitions/localId" },
+                "to": { "$ref": "#/definitions/localId" },
+                "id": { "$ref": "#/definitions/localId" },
+                "style": { "$ref": "#/definitions/resourceId" },
+                "position": { "$ref": "#/definitions/roadPosition" },
+                "width": { "type": "integer", "minimum": 1, "maximum": 5 },
+                "routing": { "enum": ["shortest", "winding"] },
+                "coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+                "corridor": {
+                  "type": "array",
+                  "items": { "$ref": "#/definitions/tile" }
+                },
+                "centerline": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": { "$ref": "#/definitions/tile" }
+                }
+              },
+              "required": ["from", "to", "centerline"],
+              "additionalProperties": false
+            }
           },
           "boat": {
             "allOf": [

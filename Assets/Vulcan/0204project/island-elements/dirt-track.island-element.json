@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../Schemas/island-element.schema.json",
+  "id": "base:dirt-track",
+  "name": "Dirt Track",
+  "tags": ["road"],
+  "placement": {
+    "kind": "trail",
+    "roadStyle": {
+      "terrain": "dirt",
+      "color": "#b66639",
+      "width": 1,
+      "routing": "winding",
+      "coverage": 0.65
+    }
+  }
+}

@@ -5,6 +5,7 @@ import type {
   TerrainCell,
 } from './islandGeography';
 import type { ElementRequest, IslandDiagnostic, IslandInstance, Tile } from './islandPlanningModel';
+import type { roadStyles } from './islandTrailEndpoints';
 
 export type IslandFeatureKind = Exclude<ElementRequest['placement']['kind'], 'population'>;
 type FeatureRequest<K extends IslandFeatureKind> = Omit<ElementRequest, 'placement'> & {
@@ -22,15 +23,16 @@ export interface IslandFeaturePlan {
 type FeatureProposal =
   | IslandFeaturePlan
   | {
-      connection: GeographyConnection;
-      realize: (route: GeographyRoute) => IslandFeaturePlan;
+      connections: GeographyConnection[];
+      realize: (routes: (GeographyRoute | undefined)[]) => IslandFeaturePlan | undefined;
     };
 
 interface FeaturePlanningContext {
   width: number;
   height: number;
   inside: (tile: Tile) => boolean;
-  landAccessFor: (request: string) => Tile | undefined;
+  landAccessFor: (request: string, site?: number) => Tile | undefined;
+  roadStyles: ReturnType<typeof roadStyles>;
   random: (key: string) => () => number;
 }
 
@@ -39,9 +41,10 @@ interface FeatureValidationContext {
   height: number;
   terrain: TerrainCell[];
   instancesFor: (request: string) => IslandInstance[];
-  landAccessFor: (request: string) => Tile | undefined;
+  landAccessFor: (request: string, site?: number) => Tile | undefined;
   reachableFrom: (anchor: Tile) => ReadonlySet<number>;
   navigableWaterFrom: (anchor: Tile) => ReadonlySet<number>;
+  elevation?: readonly number[];
 }
 
 type FeatureStage = 'access' | 'connection';

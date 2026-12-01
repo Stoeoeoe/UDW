@@ -1,12 +1,12 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { prettifyError, ZodError } from 'zod';
 import { FiHexagon, FiSun } from 'react-icons/fi';
 import {
   Box,
   Button,
+  Checkbox,
   Flex,
   FormControl,
-  Grid,
   HStack,
   Input,
   Select,
@@ -35,19 +35,43 @@ import {
   islandSpecificationSchema,
   type IslandCandidate,
   type IslandCandidateResource,
+  type IslandIntent,
   type IslandSpecification,
 } from '../../../lib/islandPlanningModel';
 import { generateIslandCandidates, validateIslandCandidate } from '../../../lib/islandPlanner';
 import { providesPlannedLandAccess } from '../../../lib/islandFeatureRegistry';
+import {
+  createRoadNetwork,
+  removeTrailDestination,
+  roadConnectionKey,
+  syncRoadNetwork,
+} from '../../../lib/islandTrailEndpoints';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { IslandCandidatePreview } from './IslandCandidatePreview';
+import { IslandBakeMapDialog } from './IslandBakeMapDialog';
+import { IslandGenerationCanvas } from './IslandGenerationCanvas';
+import { IslandCompositionCanvas, islandFeatureTitle, landformNodeId } from './IslandCompositionCanvas';
+import { IslandRoadNetworkCanvas } from './IslandRoadNetworkCanvas';
+import { IslandTrailGraphEditor } from './IslandTrailGraphEditor';
+import { TrailMaskPreview } from './TrailMaskPreview';
 import { FieldLabel } from '../../common/Typography';
+import { EditorHeaderActions } from '../../common/EditorDocumentFrame';
+import { InspectorShell } from '../../common/InspectorShell';
 import type { IslandConceptKind } from '../../../store/slices/islandConceptSlice';
-import { IslandSchemaForm, type IslandFormContext } from './IslandSchemaForm';
+import { IslandLandformForm, IslandRequestForm, IslandSchemaForm, type IslandFormContext } from './IslandSchemaForm';
 import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { useSaveStore } from '../../../lib/saveManager';
 import { EmptyScreen } from '../common/EmptyScreen';
+import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
+import {
+  createIslandGenerationGraph,
+  islandGenerationNodes,
+  removeIslandGenerationNode,
+  type IslandGenerationGraph,
+} from '../../../lib/islandGenerationGraph';
+
+const defaultGenerationGraph = createIslandGenerationGraph();
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 const message = (error: unknown) =>
@@ -118,7 +142,9 @@ function useIslandFormContext(
     definitionKind: (id) => definitions.find((entry) => entry.id === id)?.placement.kind,
     options: (source, owner) => {
       if (source === 'definition')
-        return definitions.map(({ id, name }) => ({ value: id, label: name }));
+        return definitions
+          .filter(({ placement }) => placement.kind !== 'trail' || !placement.roadStyle)
+          .map(({ id, name }) => ({ value: id, label: name }));
       if (source === 'asset')
         return owner.kind === 'object'
           ? objects.map(({ id, name }) => ({ value: id, label: name }))
@@ -229,79 +255,617 @@ export function IslandConceptEditor({ kind, id }: { kind: IslandConceptKind; id:
       />
     );
 
-  return (
-    <Grid
-      h="full"
-      overflowY="auto"
-      p={4}
-      gap={4}
-      alignItems="start"
-      templateColumns={
-        isArchetype
-          ? { base: 'minmax(0, 1fr)', xl: 'minmax(0, 1fr) minmax(0, 408px)' }
-          : 'minmax(0, 1fr)'
-      }
-    >
-      {isArchetype && (
-        <Box
-          as="aside"
-          gridColumn={{ xl: 2 }}
-          gridRow={{ xl: 1 }}
-          position={{ xl: 'sticky' }}
-          top={0}
+  const saveDraft = () => {
+    if (!busy && draft)
+      void save(kind, id).catch(() => {
+        /* The save unit exposes the error. */
+      });
+  };
+  const actions = (
+    <>
+      <HStack>
+        <Button
+          type="button"
+          size="sm"
+          colorScheme="teal"
+          isLoading={busy}
+          isDisabled={!draft}
+          onClick={saveDraft}
         >
-          <ArchetypeDraftPreview value={value} />
-        </Box>
-      )}
-      <VStack
-        as="form"
-        noValidate
-        align="stretch"
-        spacing={4}
-        gridColumn={{ xl: 1 }}
-        gridRow={isArchetype ? { xl: 1 } : undefined}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy && draft)
-            void save(kind, id).catch(() => {
-              /* The save unit exposes the error. */
-            });
-        }}
-      >
-        <Box as="fieldset" minW={0} disabled={busy}>
-          <IslandSchemaForm
-            kind={kind}
-            value={value}
-            onChange={(next) => edit(kind, id, next)}
-            context={context}
-          />
-        </Box>
-        <HStack>
-          <Button type="submit" size="sm" colorScheme="teal" isLoading={busy} isDisabled={!draft}>
-            Save {caption}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            isDisabled={!draft || busy}
-            onClick={() => discard(kind, id)}
-          >
-            Revert edits
-          </Button>
-        </HStack>
-        {saveUnit?.error && (
-          <Text role="alert" whiteSpace="pre-wrap" color="red.300">
-            {saveUnit.error}
-          </Text>
-        )}
+          Save {caption}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          isDisabled={!draft || busy}
+          onClick={() => discard(kind, id)}
+        >
+          Revert edits
+        </Button>
+      </HStack>
+    </>
+  );
+  const saveError = saveUnit?.error && (
+    <Text role="alert" whiteSpace="pre-wrap" color="red.300">
+      {saveUnit.error}
+    </Text>
+  );
+  const attributes = (
+    <VStack
+      as="form"
+      noValidate
+      align="stretch"
+      spacing={4}
+      onSubmit={(event) => {
+        event.preventDefault();
+        saveDraft();
+      }}
+    >
+      <Box as="fieldset" minW={0} disabled={busy}>
+        <IslandSchemaForm
+          kind={kind}
+          graphInspector={isArchetype ? 'attributes' : undefined}
+          value={value}
+          onChange={(next) => edit(kind, id, next)}
+          context={context}
+        />
+      </Box>
+    </VStack>
+  );
+  if (!isArchetype)
+    return (
+      <VStack h="full" overflowY="auto" p={4} align="stretch">
+        {attributes}
+        {actions}
+        {saveError}
       </VStack>
-    </Grid>
+    );
+
+  return (
+    <IslandArchetypeWorkspace
+      specification={value as IslandSpecification}
+      attributes={attributes}
+      trailSettings={
+        <IslandSchemaForm
+          kind="island-specification"
+          graphInspector="trails"
+          value={value}
+          onChange={(next) => edit(kind, id, next)}
+          context={context}
+        />
+      }
+      context={context}
+      actions={actions}
+      saveError={saveError}
+      updateIntent={(change) => {
+        const latest = (useEditorStore.getState().islandConceptDrafts[unit] ??
+          resource) as IslandSpecification;
+        const next = change(latest.intent);
+        edit(kind, id, {
+          ...latest,
+          intent: {
+            ...next,
+            requests: next.requests.map((request) =>
+              request.placement.kind === 'trail' && request.placement.roadNetwork
+                ? { ...request, placement: syncRoadNetwork(request.placement) }
+                : request,
+            ),
+          },
+        });
+      }}
+    />
   );
 }
 
-function ArchetypeDraftPreview({ value }: { value: Record<string, unknown> }) {
+function IslandArchetypeWorkspace({
+  specification,
+  attributes,
+  trailSettings,
+  context,
+  actions,
+  saveError,
+  updateIntent,
+}: {
+  specification: IslandSpecification;
+  attributes: ReactNode;
+  trailSettings: ReactNode;
+  context: IslandFormContext;
+  actions: ReactNode;
+  saveError: ReactNode;
+  updateIntent: (change: (intent: IslandIntent) => IslandIntent) => void;
+}) {
+  const graph = specification.intent.generationGraph ?? defaultGenerationGraph;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [featureId, setFeatureId] = useState<string | null>(null);
+  const [showGeneration, setShowGeneration] = useState(false);
+  const [editingTrail, setEditingTrail] = useState(false);
+  const [editingRoad, setEditingRoad] = useState(false);
+  const [selectedRoad, setSelectedRoad] = useState<string | null>(null);
+  const roadInspector = useRef<HTMLDivElement>(null);
+  const definitions = useEditorStore((state) => state.islandElements);
+  const feature = specification.intent.requests.find(({ id }) => id === featureId);
+  const landform = specification.intent.landforms?.find(({ id }) => landformNodeId(id) === featureId);
+  const roadPlacement =
+    editingRoad && feature?.placement.kind === 'trail' ? feature.placement : undefined;
+  const roadNetwork =
+    roadPlacement && (roadPlacement.roadNetwork ?? createRoadNetwork(roadPlacement));
+  function openRoadNetwork(id: string) {
+    setFeatureId(id);
+    setSelectedRoad(null);
+    setEditingRoad(true);
+  }
+  const definition = definitions.find(({ id }) => id === feature?.definition);
+  const selected = graph.nodes.find(({ id }) => id === selectedId);
+  const trail = graph.nodes.find(({ kind }) => kind === 'trail');
+  const noise = graph.nodes.filter((node) => node.kind === 'noise');
+  const siteRequests = specification.intent.requests
+    .filter(
+      ({ placement }) => placement.kind === 'population' && placement.distribution.kind === 'site',
+    )
+    .map(({ id, definition }) => ({ id, label: `${definition} · ${id}` }));
+  const openTrail = () => {
+    setSelectedId(trail!.id);
+    setEditingTrail(true);
+  };
+  const changeGraph = (next: IslandGenerationGraph) =>
+    updateIntent((intent) => ({ ...intent, generationGraph: next }));
+  const addNoise = () => {
+    const id = crypto.randomUUID();
+    changeGraph({
+      nodes: [
+        ...graph.nodes,
+        {
+          id,
+          kind: 'noise',
+          position: { x: 0, y: 205 + noise.length * 150 },
+          scale: 6,
+          offset: noise.length,
+        },
+      ],
+      edges: [
+        ...graph.edges,
+        {
+          from: graph.nodes.find(({ kind }) => kind === 'inputs')!.id,
+          to: id,
+          input: 'attributes',
+        },
+      ],
+    });
+    setSelectedId(id);
+  };
+  const noiseBinding = (input: 'field' | 'density') => {
+    const id = selected!.id;
+    return (
+      <Select
+        size="sm"
+        aria-label={input === 'field' ? 'Coast field' : 'Density field'}
+        value={graph.edges.find((edge) => edge.to === id && edge.input === input)?.from ?? ''}
+        onChange={(event) => {
+          const from = event.target.value;
+          const edges = graph.edges.filter((edge) => edge.to !== id || edge.input !== input);
+          if (from) edges.push({ from, to: id, input });
+          changeGraph({ ...graph, edges });
+        }}
+      >
+        {input === 'density' && <option value="">No density field</option>}
+        {noise.map((node, index) => (
+          <option key={node.id} value={node.id}>
+            Noise field {index + 1} · {node.scale} tiles
+          </option>
+        ))}
+        {graph.nodes.flatMap((node) =>
+          node.kind === 'texture'
+            ? [
+                <option key={node.id} value={node.id}>
+                  {node.mask.name}
+                </option>,
+              ]
+            : [],
+        )}
+      </Select>
+    );
+  };
+  const showAttributes = !selected || selected.kind === 'inputs';
+  function removeFeature() {
+    if (landform) {
+      updateIntent((intent) => ({
+        ...intent,
+        landforms: intent.landforms?.filter(({ id }) => id !== landform.id),
+      }));
+      setFeatureId(null);
+      return;
+    }
+    if (!feature) return;
+    updateIntent((intent) => {
+      const positions = { ...intent.featurePositions };
+      delete positions[feature.id];
+      const requests = intent.requests
+        .filter((request) => request.id !== feature.id)
+        .map((request) => {
+          const { placement, constraints } = request;
+          return {
+            ...request,
+            placement:
+              placement.kind === 'trail'
+                ? removeTrailDestination(
+                    { ...placement, from: placement.from === feature.id ? '' : placement.from },
+                    feature.id,
+                  )
+                : placement,
+            constraints: constraints?.filter(
+              (rule) =>
+                !('target' in rule) ||
+                !('request' in rule.target) ||
+                rule.target.request !== feature.id,
+            ),
+          };
+        });
+      const next = {
+        ...intent,
+        requests,
+        featurePositions: positions,
+      };
+      if (intent.generationGraph) {
+        const site = intent.generationGraph.nodes.find(
+          (node) => node.kind === 'site' && node.request === feature.id,
+        );
+        if (site) next.generationGraph = removeIslandGenerationNode(intent.generationGraph, site);
+      }
+      if (
+        feature.placement.kind === 'trail' &&
+        !next.requests.some((request) => request.placement.kind === 'trail')
+      ) {
+        delete next.pathStyles;
+        delete next.trailGraph;
+      }
+      return next;
+    });
+    setFeatureId(null);
+  }
+  const canRemove =
+    selected?.kind === 'site' ||
+    ((selected?.kind === 'noise' || selected?.kind === 'texture') &&
+      !graph.edges.some(({ from, input }) => from === selected.id && input === 'field'));
+  function removeSelected() {
+    if (!selected || !canRemove) return;
+    changeGraph(removeIslandGenerationNode(graph, selected));
+    setSelectedId(null);
+  }
+  return (
+    <>
+      <EditorHeaderActions>{actions}</EditorHeaderActions>
+      <ResizableEditorLayout
+        viewportBackground={false}
+        rightPanelDefaultSize={32}
+        rightPanelMinSize={22}
+        content={
+          <Flex h="full" minH={0} direction="column">
+            <HStack
+              role="toolbar"
+              aria-label="Island graph tools"
+              flexWrap="wrap"
+              flexShrink={0}
+              spacing={2}
+              px={3}
+              py={1}
+              minH="32px"
+              bg="editorSectionBg"
+              borderBottomWidth="1px"
+              borderColor="editorShellBorder"
+            >
+              {roadNetwork ? (
+                <Button size="xs" variant="ghost" onClick={() => setEditingRoad(false)}>
+                  Back to island composition
+                </Button>
+              ) : editingTrail ? (
+                <Button size="xs" variant="ghost" onClick={() => setEditingTrail(false)}>
+                  Back to archetype graph
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => {
+                      setShowGeneration(false);
+                      setFeatureId(null);
+                    }}
+                  >
+                    Attributes
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setShowGeneration(!showGeneration)}
+                  >
+                    {showGeneration ? 'Back to island composition' : 'Generation settings'}
+                  </Button>
+                  {showGeneration && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      isDisabled={graph.nodes.length >= 32}
+                      onClick={addNoise}
+                    >
+                      Add noise field
+                    </Button>
+                  )}
+                </>
+              )}
+            </HStack>
+            {roadNetwork && roadPlacement ? (
+              <Box flex={1} minH={0}>
+                <IslandRoadNetworkCanvas
+                  network={roadNetwork}
+                  placement={roadPlacement}
+                  requests={specification.intent.requests}
+                  definitions={definitions}
+                  inspector={roadInspector}
+                  onSelectRoad={setSelectedRoad}
+                  onChange={(placement) =>
+                    updateIntent((intent) => ({
+                      ...intent,
+                      requests: intent.requests.map((request) =>
+                        request.id === featureId && request.placement.kind === 'trail'
+                          ? { ...request, placement }
+                          : request,
+                      ),
+                    }))
+                  }
+                />
+              </Box>
+            ) : editingTrail ? (
+              <Box p={4} flex={1} overflowY="auto">
+                <IslandTrailGraphEditor
+                  graph={specification.intent.trailGraph}
+                  onChange={(trailGraph) =>
+                    updateIntent((intent) => {
+                      const next = { ...intent };
+                      if (trailGraph) next.trailGraph = trailGraph;
+                      else delete next.trailGraph;
+                      return next;
+                    })
+                  }
+                />
+              </Box>
+            ) : showGeneration ? (
+              <Box flex={1} minH={0}>
+                <IslandGenerationCanvas
+                  graph={graph}
+                  siteRequests={siteRequests}
+                  selected={selectedId}
+                  onSelect={setSelectedId}
+                  onChange={changeGraph}
+                  onOpenTrail={openTrail}
+                />
+              </Box>
+            ) : (
+              <Box flex={1} minH={0}>
+                <IslandCompositionCanvas
+                  intent={specification.intent}
+                  definitions={definitions}
+                  selected={featureId}
+                  onSelect={setFeatureId}
+                  onRemoveFeature={removeFeature}
+                  onOpenRoadNetwork={openRoadNetwork}
+                  updateIntent={updateIntent}
+                />
+              </Box>
+            )}
+          </Flex>
+        }
+        rightPanel={
+          <InspectorShell
+            title={
+              roadNetwork
+                ? 'Road network'
+                : editingTrail
+                  ? 'Trail mask'
+                  : showGeneration && selected
+                    ? islandGenerationNodes[selected.kind].title
+                    : feature && !showGeneration
+                      ? islandFeatureTitle(feature, definition)
+                      : (!showGeneration && landform?.name) || 'Archetype attributes'
+            }
+          >
+            {saveError}
+            {roadNetwork && <Box ref={roadInspector} />}
+            <ArchetypeDraftPreview
+              value={specification}
+              landform={!showGeneration ? landform?.id : undefined}
+              road={
+                roadNetwork && featureId && selectedRoad
+                  ? { request: featureId, key: selectedRoad }
+                  : undefined
+              }
+            />
+            {roadNetwork ? (
+              <Text fontSize="sm" color="editorMutedText">
+                Wire anchors to lay out roads. Select a connection to highlight it in the preview.
+              </Text>
+            ) : !showGeneration && landform ? (
+              <IslandLandformForm
+                key={landform.id}
+                value={landform}
+                context={context}
+                onChange={(next) =>
+                  updateIntent((intent) => ({
+                    ...intent,
+                    landforms: intent.landforms?.map((entry) => entry.id === landform.id ? next : entry),
+                  }))
+                }
+              />
+            ) : !showGeneration && feature ? (
+              <>
+                <IslandRequestForm
+                  key={feature.id}
+                  value={feature}
+                  context={context}
+                  onChange={(next) =>
+                    updateIntent((intent) => ({
+                      ...intent,
+                      requests: intent.requests.map((request) =>
+                        request.id === feature.id ? next : request,
+                      ),
+                    }))
+                  }
+                />
+                {feature.placement.kind === 'trail' && !editingTrail && (
+                  <>
+                    {trailSettings}
+                    <Button size="sm" onClick={() => openRoadNetwork(feature.id)}>
+                      Edit road network
+                    </Button>
+                    <Button size="sm" onClick={() => setEditingTrail(true)}>
+                      Edit trail mask
+                    </Button>
+                  </>
+                )}
+                {!editingTrail && (
+                  <Button size="sm" variant="outline" alignSelf="start" onClick={removeFeature}>
+                    {feature.placement.kind === 'trail' ? 'Remove trail' : 'Remove feature'}
+                  </Button>
+                )}
+              </>
+            ) : !showGeneration || showAttributes ? (
+              attributes
+            ) : (
+              <>
+                {selected.kind === 'noise' && (
+                  <>
+                    <Box as="label">
+                      <Text fontSize="sm">Noise scale (tiles)</Text>
+                      <Input
+                        size="sm"
+                        type="number"
+                        min={1}
+                        max={96}
+                        value={Number.isFinite(selected.scale) ? selected.scale : ''}
+                        onChange={(event) =>
+                          changeGraph({
+                            ...graph,
+                            nodes: graph.nodes.map((node) =>
+                              node.id === selected.id
+                                ? { ...selected, scale: event.target.valueAsNumber }
+                                : node,
+                            ),
+                          })
+                        }
+                      />
+                    </Box>
+                    <Box as="label">
+                      <Text fontSize="sm">Seed offset</Text>
+                      <Input
+                        size="sm"
+                        type="number"
+                        min={0}
+                        value={Number.isFinite(selected.offset) ? selected.offset : ''}
+                        onChange={(event) =>
+                          changeGraph({
+                            ...graph,
+                            nodes: graph.nodes.map((node) =>
+                              node.id === selected.id
+                                ? { ...selected, offset: event.target.valueAsNumber }
+                                : node,
+                            ),
+                          })
+                        }
+                      />
+                    </Box>
+                  </>
+                )}
+                {selected.kind === 'geography' && noiseBinding('field')}
+                {selected.kind === 'scatter' && noiseBinding('density')}
+                {selected.kind === 'site' && (
+                  <>
+                    <FormControl>
+                      <FieldLabel>Site request</FieldLabel>
+                      <Select
+                        size="sm"
+                        aria-label="Site request"
+                        value={selected.request}
+                        onChange={(event) =>
+                          changeGraph({
+                            ...graph,
+                            nodes: graph.nodes.map((node) =>
+                              node.id === selected.id
+                                ? { ...selected, request: event.target.value }
+                                : node,
+                            ),
+                          })
+                        }
+                      >
+                        <option value={selected.request}>{selected.request}</option>
+                        {siteRequests
+                          .filter(
+                            ({ id }) =>
+                              !graph.nodes.some(
+                                (node) => node.kind === 'site' && node.request === id,
+                              ),
+                          )
+                          .map(({ id, label }) => (
+                            <option key={id} value={id}>
+                              {label}
+                            </option>
+                          ))}
+                      </Select>
+                    </FormControl>
+                    {noiseBinding('density')}
+                  </>
+                )}
+                {selected.kind === 'texture' && <Text fontSize="sm">{selected.mask.name}</Text>}
+                {canRemove && (
+                  <Button size="sm" variant="outline" alignSelf="start" onClick={removeSelected}>
+                    Remove node
+                  </Button>
+                )}
+                {selected.kind === 'output' && trail && (
+                  <Checkbox
+                    isChecked={graph.edges.some(
+                      ({ to, input }) => to === selected.id && input === 'surface',
+                    )}
+                    onChange={(event) => {
+                      const edges = graph.edges.filter(
+                        ({ to, input }) => to !== selected.id || input !== 'surface',
+                      );
+                      if (event.target.checked)
+                        edges.push({
+                          from: trail.id,
+                          to: selected.id,
+                          input: 'surface',
+                        });
+                      changeGraph({ ...graph, edges });
+                    }}
+                  >
+                    Include Trail Surface layer
+                  </Checkbox>
+                )}
+                {selected.kind === 'trail' && !editingTrail && (
+                  <Button size="sm" onClick={openTrail}>
+                    Edit subgraph
+                  </Button>
+                )}
+              </>
+            )}
+          </InspectorShell>
+        }
+      />
+    </>
+  );
+}
+
+function ArchetypeDraftPreview({
+  value,
+  road,
+  landform,
+}: {
+  value: Record<string, unknown>;
+  road?: { request: string; key: string };
+  landform?: string;
+}) {
   const seedId = useId();
   const [seed, setSeed] = useState('42');
+  const [stage, setStage] = useState<'map' | 'routes' | 'mask'>('map');
   const [preview, setPreview] = useState<{
     candidate: IslandCandidate;
     inputs: string;
@@ -309,7 +873,51 @@ function ArchetypeDraftPreview({ value }: { value: Record<string, unknown> }) {
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const inputs = JSON.stringify(value.intent);
+  const { trailGraph, generationGraph, ...intent } = value.intent as IslandIntent;
+  const definitions = useEditorStore((state) => state.islandElements);
+  const styleIds = new Set(
+    intent.requests.flatMap(({ placement }) =>
+      placement.kind === 'trail'
+        ? placement.roadNetwork?.connections.map(({ style }) => style) ?? []
+        : [],
+    ),
+  );
+  const inputs = JSON.stringify({
+    ...intent,
+    landforms: intent.landforms?.map(({ position: _position, ...landform }) => landform),
+    roadStyles: definitions.filter(({ id }) => styleIds.has(id)),
+    requests: intent.requests.map((request) => {
+      const { placement } = request;
+      return placement.kind === 'trail' && placement.roadNetwork
+        ? {
+            ...request,
+            placement: {
+              ...placement,
+              roadNetwork: {
+                ...placement.roadNetwork,
+                anchors: placement.roadNetwork.anchors.map((anchor) => ({
+                  ...anchor,
+                  position: undefined,
+                })),
+                connections: placement.roadNetwork.connections.map((segment) => ({
+                  ...segment,
+                  position: undefined,
+                })),
+              },
+            },
+          }
+        : request;
+    }),
+    featurePositions: undefined,
+    trailGraph: trailGraph && {
+      ...trailGraph,
+      nodes: trailGraph.nodes.map((node) => ({ ...node, position: undefined })),
+    },
+    generationGraph: generationGraph && {
+      ...generationGraph,
+      nodes: generationGraph.nodes.map((node) => ({ ...node, position: undefined })),
+    },
+  });
 
   async function generate() {
     setBusy(true);
@@ -326,21 +934,28 @@ function ArchetypeDraftPreview({ value }: { value: Record<string, unknown> }) {
   }
 
   const candidate = preview?.candidate;
+  const graph = candidate?.provenance.specification.intent.trailGraph;
+  const previewStage = road || landform ? 'map' : stage;
   const stale =
     preview &&
     (preview.inputs !== inputs || seed.trim() === '' || preview.requestedSeed !== Number(seed));
+  const selectedLine =
+    !stale &&
+    road &&
+    candidate?.instances
+      .find(({ request }) => request === road.request)
+      ?.roadSegments?.find((segment) => roadConnectionKey(segment) === road.key);
+  const roadDiagnostic =
+    !stale &&
+    road &&
+    candidate?.diagnostics.find(
+      ({ request, id }) => request === road.request && id === `road/${road.key}`,
+    );
+  const landformDiagnostic = landform && !stale && candidate?.diagnostics.find(
+    ({ id }) => id === `landform/${landform}/height`,
+  );
   return (
-    <VStack
-      align="stretch"
-      spacing={3}
-      borderWidth="1px"
-      borderColor="editorShellBorder"
-      borderRadius="md"
-      p={3}
-    >
-      <Text as="h2" fontWeight="semibold">
-        Draft preview
-      </Text>
+    <VStack align="stretch" spacing={2}>
       <HStack flexWrap="wrap" align="end">
         <FormControl w="110px">
           <FieldLabel htmlFor={seedId}>Preview seed</FieldLabel>
@@ -370,7 +985,48 @@ function ArchetypeDraftPreview({ value }: { value: Record<string, unknown> }) {
               ? 'Preview is out of date. Regenerate to see your changes.'
               : `Planner ${candidate.status} · penalty ${candidate.penalty.toFixed(2)}`}
           </Text>
-          <IslandCandidatePreview candidate={candidate} />
+          {graph && !road && !landform && (
+            <Select
+              size="sm"
+              aria-label="Graph preview output"
+              value={stage}
+              onChange={(event) => setStage(event.target.value as typeof stage)}
+            >
+              <option value="map">Island terrain</option>
+              <option value="routes">Walking network</option>
+              <option value="mask">Mask</option>
+            </Select>
+          )}
+          {graph && previewStage === 'mask' ? (
+            <TrailMaskPreview candidate={candidate} graph={graph} />
+          ) : (
+            <IslandCandidatePreview
+              key={landform ? 'landform' : 'map'}
+              candidate={candidate}
+              initialView={landform ? 'elevation' : 'surface'}
+              routes={Boolean(graph && previewStage === 'routes')}
+              highlightedRoad={selectedLine ? selectedLine.centerline : undefined}
+            />
+          )}
+          {landformDiagnostic && (
+            <Text fontSize="sm" color={landformDiagnostic.outcome === 'relaxed' ? 'yellow.300' : 'editorText'}>
+              {landformDiagnostic.message}
+            </Text>
+          )}
+          {roadDiagnostic ? (
+            <Text
+              fontSize="sm"
+              color={roadDiagnostic.outcome === 'violated' ? 'red.300' : 'purple.200'}
+            >
+              {roadDiagnostic.message}
+            </Text>
+          ) : (
+            selectedLine && (
+              <Text fontSize="sm" color="purple.200">
+                Selected road · {selectedLine.centerline.length - 1} tiles
+              </Text>
+            )
+          )}
           <CandidateDiagnostics candidate={candidate} />
         </>
       )}
@@ -434,6 +1090,7 @@ function CandidateEditor({
   const [selection, setSelection] = useState('run:0');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [baking, setBaking] = useState<IslandCandidateResource>();
   const record = saved.find(({ id }) => selection === `saved:${id}`);
   const candidate =
     record?.candidate ??
@@ -513,6 +1170,11 @@ function CandidateEditor({
                 {candidate.curated ? 'Remove curation' : 'Curate candidate'}
               </Button>
             )}
+            {record?.candidate.curated && candidate.status === 'valid' && (
+              <Button size="sm" colorScheme="teal" isDisabled={busy} onClick={() => setBaking(record)}>
+                Bake to Map
+              </Button>
+            )}
           </HStack>
           <IslandCandidatePreview candidate={candidate} />
           <CandidateDiagnostics candidate={candidate} expanded />
@@ -541,6 +1203,7 @@ function CandidateEditor({
           {error}
         </Text>
       )}
+      {baking && <IslandBakeMapDialog candidate={baking} onClose={() => setBaking(undefined)} />}
     </VStack>
   );
 }

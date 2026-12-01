@@ -86,6 +86,9 @@
             "kind": {
               "type": "string",
               "const": "trail"
+            },
+            "roadStyle": {
+              "$ref": "island-planning-common.schema.json#/definitions/roadStyle"
             }
           },
           "required": [

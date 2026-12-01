@@ -1,14 +1,56 @@
 {
+  "$schema": "../../../../Schemas/island-specification.schema.json",
   "id": "base:wilderness-island",
   "name": "Wilderness Island",
   "intent": {
     "width": 48,
     "height": 36,
-    "pathStyles": [
-      { "option": "shortest", "weight": 4 },
-      { "option": "scattered", "weight": 3 },
-      { "option": "deadEnds", "weight": 3 }
+    "geography": {
+      "climate": "temperate",
+      "relief": 10,
+      "shoreRise": 1.4
+    },
+    "landforms": [
+      {
+        "id": "inland-ridge",
+        "kind": "ridge",
+        "name": "Inland Ridge",
+        "enabled": true,
+        "area": "north",
+        "length": { "min": 45, "max": 65 },
+        "height": 10,
+        "steepness": 1.4,
+        "position": { "x": 610, "y": -188 }
+      }
     ],
+    "pathStyles": [
+      {
+        "option": "shortest",
+        "weight": 4
+      },
+      {
+        "option": "scattered",
+        "weight": 3
+      },
+      {
+        "option": "deadEnds",
+        "weight": 3
+      }
+    ],
+    "featurePositions": {
+      "huge_stone": {
+        "x": 236.39015216227017,
+        "y": 442.6301358571641
+      },
+      "forage": {
+        "x": 308.52300242130747,
+        "y": -188.22555736476082
+      },
+      "stones": {
+        "x": -46.22076303201722,
+        "y": 415.52654258763
+      }
+    },
     "requests": [
       {
         "id": "landing",
@@ -47,7 +89,8 @@
           "kind": "population",
           "distribution": {
             "kind": "site"
-          }
+          },
+          "preferredGround": "grass"
         },
         "constraints": [
           {
@@ -80,6 +123,71 @@
           "kind": "trail",
           "from": "landing",
           "to": "forage",
+          "branches": [
+            "huge_stone"
+          ],
+          "roadNetwork": {
+            "anchors": [
+              {
+                "id": "landing",
+                "request": "landing",
+                "site": 0,
+                "position": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              {
+                "id": "forage",
+                "request": "forage",
+                "site": 0,
+                "kind": "hub",
+                "label": "Forage Hub",
+                "position": {
+                  "x": 430,
+                  "y": 0
+                }
+              },
+              {
+                "id": "huge_stone",
+                "request": "huge_stone",
+                "site": 0,
+                "position": {
+                  "x": 860,
+                  "y": 0
+                }
+              },
+              {
+                "id": "forage-2",
+                "request": "forage",
+                "site": 1,
+                "position": {
+                  "x": 860,
+                  "y": 126
+                }
+              }
+            ],
+            "connections": [
+              {
+                "from": "landing",
+                "to": "forage",
+                "id": "landing-track",
+                "style": "base:dirt-track"
+              },
+              {
+                "from": "forage",
+                "to": "huge_stone",
+                "id": "stone-road",
+                "style": "base:stone-road"
+              },
+              {
+                "from": "forage",
+                "to": "forage-2",
+                "id": "forage-track",
+                "style": "base:dirt-track"
+              }
+            ]
+          },
           "width": 2
         }
       },
@@ -101,7 +209,8 @@
           "distribution": {
             "kind": "clustered",
             "radius": 7
-          }
+          },
+          "preferredGround": "grass"
         },
         "constraints": [
           {
@@ -163,8 +272,23 @@
             "radius": 6
           }
         }
+      },
+      {
+        "id": "huge_stone",
+        "definition": "base:huge_stone",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "site"
+          }
+        }
       }
     ]
-  },
-  "$schema": "../../../../Schemas/island-specification.schema.json"
+  }
 }

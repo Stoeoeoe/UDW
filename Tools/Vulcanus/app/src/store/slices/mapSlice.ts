@@ -42,6 +42,7 @@ async function persistMap(map: GameMap) {
     ...serializeMap(map),
   });
 }
+const creatingMaps = new Set<string>();
 
 function normalizeFacing(facing?: [number, number] | null): [number, number] {
   if (!facing) return DEFAULT_LINK_FACING;
@@ -76,6 +77,7 @@ export interface MapSlice {
     tilesetId: string,
     folderPath?: string,
   ) => Promise<void>;
+  saveNewMap: (map: GameMap) => Promise<GameMap>;
   updateCurrentMap: (updates: Partial<GameMap>) => void;
   addMap: (map: GameMap) => void;
   deleteMap: (mapId: string) => Promise<void>;
@@ -185,7 +187,6 @@ export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
       name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
       get().project?.idPrefix,
     );
-    assertUniqueResourceIds([...get().maps, { id }]);
     const layerDefs = get().layerDefinitions;
     const definedLayers = createLayersFromDefinitions(layerDefs, width, height);
     const baseLayers =
@@ -203,29 +204,42 @@ export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
       entities: [],
       folderPath: folderPath.trim() || undefined,
     };
+    await get().saveNewMap(rawMap);
+  },
+
+  saveNewMap: async (rawMap) => {
+    const { projectPath, project, maps, layerDefinitions } = get();
     const newMap = ensureNavigationLayer(
-      normalizeResourceDocument(rawMap, 'location', get().project?.idPrefix),
+      addMissingDefinitionLayers(
+        normalizeResourceDocument(rawMap, 'location', project?.idPrefix),
+        layerDefinitions,
+      ),
     );
-
-    await fileSystem.saveJson(resourceRegistry.location.folder, resourceFileKey('location', id), {
-      $schema: resourceSchemaPath('location'),
-      ...serializeMap(newMap),
-    });
-
-    withHistorySuppressed(
-      () =>
-        set((state) => {
-          state.maps.push(castDraft(newMap));
-          state.currentMap = castDraft(newMap);
-          state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', newMap.id))}`;
-          state.activeVariationId = null;
-          state.selectedLinkId = null;
-          state.selectedAnchorId = null;
-          state.selectedLayerId = getPreferredSelectedLayerId(newMap);
-          syncToolStateForSelectedLayer(state, { forceDefault: true });
-        }),
-      { clearHistory: true },
-    );
+    assertUniqueResourceIds([...maps, newMap]);
+    const key = `${projectPath}:${newMap.id}`;
+    if (creatingMaps.has(key)) throw new Error(`Map ${newMap.id} is already being created.`);
+    creatingMaps.add(key);
+    try {
+      await persistMap(newMap);
+      if (get().projectPath !== projectPath) return newMap;
+      withHistorySuppressed(
+        () =>
+          set((state) => {
+            state.maps.push(castDraft(newMap));
+            state.currentMap = castDraft(newMap);
+            state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', newMap.id))}`;
+            state.activeVariationId = null;
+            state.selectedLinkId = null;
+            state.selectedAnchorId = null;
+            state.selectedLayerId = getPreferredSelectedLayerId(newMap);
+            syncToolStateForSelectedLayer(state, { forceDefault: true });
+          }),
+        { clearHistory: true },
+      );
+      return newMap;
+    } finally {
+      creatingMaps.delete(key);
+    }
   },
 
   addMap: (map) =>

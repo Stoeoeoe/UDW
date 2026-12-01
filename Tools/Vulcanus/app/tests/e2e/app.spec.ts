@@ -20,20 +20,17 @@ test.afterEach(async () => {
 // Window properties
 // ---------------------------------------------------------------------------
 
-test('a single window opens on launch', async () => {
+test('a single renderer window is created on launch', async () => {
   const windows = app.windows();
   expect(windows.length).toBe(1);
 });
 
-test('window is visible', async () => {
-  const window = await app.firstWindow();
+test('the native window stays hidden unless visible tests are requested', async () => {
   const isVisible = await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0];
     return win.isVisible();
   });
-  expect(isVisible).toBe(true);
-  // Suppress the unused variable warning – window used for type narrowing only
-  void window;
+  expect(isVisible).toBe(process.env.VULCANUS_E2E_VISIBLE === '1');
 });
 
 test('window has a non-zero size', async () => {
@@ -50,10 +47,9 @@ test('window has a non-zero size', async () => {
 // Landing screen UI
 // ---------------------------------------------------------------------------
 
-test('landing screen shows app title', async () => {
+test('the renderer has the Vulcanus Editor title', async () => {
   const window = await app.firstWindow();
-  // Match "Vulcan Editor" / "Vulcanus Editor" — the stale build may differ from source.
-  await expect(window.getByRole('heading', { name: /vulcan.*editor/i })).toBeVisible();
+  await expect(window).toHaveTitle('Vulcanus Editor');
 });
 
 test('landing screen shows Open Project action card', async () => {
@@ -76,4 +72,19 @@ test('DevTools are closed by default in production mode', async () => {
     return win.webContents.isDevToolsOpened();
   });
   expect(devToolsOpen).toBe(false);
+});
+
+test('DevTools stay closed when Electron loads a development renderer URL', async () => {
+  await app.close();
+  const { app: developmentApp, window } = await launchApp(
+    [],
+    'data:text/html,<h1>Dev renderer</h1>',
+  );
+  app = developmentApp;
+  await expect(window.getByRole('heading', { name: 'Dev renderer' })).toBeVisible();
+  expect(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].webContents.isDevToolsOpened(),
+    ),
+  ).toBe(false);
 });

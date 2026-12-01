@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { RESOURCE_ID_PATTERN } from './resourceIds';
 import { weightedChoices } from './weightedChoice';
+import { islandTrailGraphSchema } from './islandTrailGraphSchema';
+import { islandGenerationGraphSchema } from './islandGenerationGraph';
 
 const localId = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/);
 const resourceId = z.string().regex(RESOURCE_ID_PATTERN);
@@ -220,6 +222,33 @@ const schemaPath = z
 const authoredResourceId = resourceId.describe(
   'Stable namespaced resource ID. Other resources use this ID to refer to this resource.',
 );
+const roadWidth = z.int().min(1).max(5).meta({
+  title: 'Width (tiles)',
+  description: 'Width of the walkable corridor reserved for this road.',
+});
+const roadRouting = z.enum(['shortest', 'winding']).meta({
+  title: 'Routing',
+  description: 'Shortest favors direct routes. Winding follows a seeded cost field.',
+});
+const roadCoverage = z.number().min(0).max(1).meta({
+  title: 'Surface coverage',
+  description: 'How much of the road to paint. Lower values create gaps and 1 paints continuously.',
+});
+const roadStyle = z.strictObject({
+  terrain: localId.meta({
+    title: 'Terrain type',
+    description: 'Preferred terrain name in the destination tileset, such as dirt or stone_road.',
+  }),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).meta({
+    title: 'Preview color',
+    description: 'Six-digit hex color used to identify this road in the archetype preview.',
+  }),
+  width: roadWidth,
+  routing: roadRouting,
+  coverage: roadCoverage,
+}).meta({ title: 'Road style' });
+export type RoadStyle = z.infer<typeof roadStyle>;
+
 export const islandElementSchema = z.strictObject({
   $schema: schemaPath,
   id: authoredResourceId,
@@ -242,7 +271,8 @@ export const islandElementSchema = z.strictObject({
         .strictObject({
           kind: z
             .literal('trail')
-            .describe('Creates a dirt corridor between two requests with land access.'),
+            .describe('Creates a road network between requests with land access.'),
+          roadStyle: roadStyle.optional(),
         })
         .meta({ title: 'Trail' }),
     ])
@@ -314,7 +344,36 @@ const distribution = z
       'Choose a planned destination before terrain generation or scatter incidental scenery once eligible land is known.',
     'x-variant-label': 'Distribution type',
   });
-const request = z.strictObject({
+const roadConnection = z.strictObject({
+  from: localId,
+  to: localId,
+  id: localId.optional(),
+  style: authoredResourceId.optional(),
+  position: z.strictObject({ x: z.number(), y: z.number() }).optional(),
+  width: roadWidth.optional(),
+  routing: roadRouting.optional(),
+  coverage: roadCoverage.optional(),
+});
+const roadNetworkSchema = z.strictObject({
+  anchors: z
+    .array(
+      z.strictObject({
+        id: localId,
+        request: localId,
+        site: z.int().min(0).max(511),
+        kind: z.literal('hub').optional(),
+        label: z.string().trim().min(1).optional(),
+        position: z.strictObject({ x: z.number(), y: z.number() }).optional(),
+      }),
+    )
+    .min(2)
+    .max(64),
+  connections: z.array(roadConnection).max(128),
+});
+export type RoadNetwork = z.infer<typeof roadNetworkSchema>;
+export type RoadConnection = z.infer<typeof roadConnection>;
+
+export const islandRequestSchema = z.strictObject({
   id: localId.describe(
     'Unique local ID within the archetype. Use it in trail endpoints and constraint targets, such as landing or forage.',
   ),
@@ -384,6 +443,18 @@ const request = z.strictObject({
               'Local ID of a different request to connect to, such as forage. For a planned site request with several sites, uses the first.',
             'x-options': 'endpoint',
           }),
+          branches: z
+            .array(localId.meta({ 'x-options': 'endpoint' }))
+            .min(1)
+            .max(30)
+            .optional()
+            .meta({
+              title: 'Additional destinations',
+              description:
+                'Other planned sites or beach landings connected to the same dirt trail.',
+              'x-item': 'destination',
+            }),
+          roadNetwork: roadNetworkSchema.optional().meta({ 'x-editor': 'graph' }),
           width: z.int().min(1).max(5).meta({
             title: 'Trail width (tiles)',
             description: 'Width in tiles of the dirt corridor reserved along the route.',
@@ -398,6 +469,11 @@ const request = z.strictObject({
               'Place instances with the footprint, clearance and walking behavior from the element definition.',
             ),
           distribution,
+          preferredGround: z.enum(['grass', 'dry-grass', 'sand', 'rock']).optional().meta({
+            title: 'Preferred ground',
+            description:
+              'Favor this ground cover without dropping required placements or walking access. Requires Geography on the archetype.',
+          }),
         })
         .meta({ title: 'Population' }),
     ])
@@ -415,6 +491,57 @@ const request = z.strictObject({
     'x-item': 'constraint',
   }),
 });
+const islandGeographySettings = z.strictObject({
+  climate: z.enum(['temperate', 'dry']).meta({
+    title: 'Climate',
+    description: 'Dry climates expand the dry grass patches. Temperate climates favor green grass.',
+  }),
+  relief: z.int().min(0).max(16).meta({
+    title: 'Maximum elevation',
+    description: 'Highest permitted land elevation above the sea in tile-height levels.',
+  }),
+  shoreRise: z.number().min(0.25).max(3).meta({
+    title: 'Shoreline steepness',
+    description:
+      'How quickly unprotected land rises near the water. The landing and required walking corridors keep gentle slopes.',
+  }),
+});
+
+export const defaultIslandGeography = { climate: 'temperate', relief: 10, shoreRise: 1.4 } as const;
+
+const ridgeLength = z.int().min(20).max(80);
+export const islandLandformSchema = z.strictObject({
+  id: localId.meta({ 'x-editor': 'graph' }),
+  kind: z.literal('ridge').meta({ 'x-editor': 'graph' }),
+  position: z.strictObject({ x: z.number(), y: z.number() }).optional().meta({ 'x-editor': 'graph' }),
+  name: z.string().trim().min(1).meta({
+    description: 'Name shown on the main archetype graph and in the planner report.',
+  }),
+  enabled: z.boolean().meta({
+    description: 'Toggle the ridge and regenerate with the same seed to compare its effect.',
+  }),
+  area: z.enum(['north', 'south', 'east', 'west', 'center']).meta({
+    title: 'Area',
+    description: 'Approximate part of the island where the seeded ridge runs.',
+  }),
+  length: z.strictObject({
+    min: ridgeLength.meta({ title: 'Minimum' }),
+    max: ridgeLength.meta({ title: 'Maximum' }),
+  }).meta({
+    title: 'Length (% of map)',
+    description: 'Seeded length along the ridge, as a percentage of the map.',
+  }),
+  height: z.int().min(1).max(16).meta({
+    title: 'Preferred crest height',
+    description: 'Target elevation in tile-height levels. Protected access can reduce the crest.',
+  }),
+  steepness: z.number().min(0.5).max(3).meta({
+    title: 'Flank steepness',
+    description: 'Higher values concentrate the climb around the ridge crest.',
+  }),
+});
+export type IslandLandform = z.infer<typeof islandLandformSchema>;
+
 export const islandIntentSchema = z
   .strictObject({
     width: z.int().min(24).max(96).meta({
@@ -427,18 +554,149 @@ export const islandIntentSchema = z
       description:
         'South-north size of the planning grid, including sea. Wilderness Island uses 36 tiles.',
     }),
+    geography: islandGeographySettings.optional().meta({
+      title: 'Geography',
+      'x-initial': defaultIslandGeography,
+    }),
+    landforms: z.array(islandLandformSchema).optional().meta({ 'x-editor': 'graph' }),
     pathStyles: weightedChoices(pathStyle).optional().meta({
       title: 'Trail generation',
       description: 'Pick one weighted option per seed to shape the dirt paths on the map.',
       'x-item': 'path style',
       'x-item-label': 'option',
+      'x-hidden-when': 'trailGraph',
     }),
-    requests: z.array(request).min(1).max(32).meta({
+    trailGraph: islandTrailGraphSchema.optional().meta({ 'x-editor': 'graph' }),
+    generationGraph: islandGenerationGraphSchema.optional().meta({ 'x-editor': 'graph' }),
+    featurePositions: z
+      .record(localId, z.strictObject({ x: z.number(), y: z.number() }))
+      .optional()
+      .meta({ 'x-editor': 'graph' }),
+    requests: z.array(islandRequestSchema).min(1).max(32).meta({
       title: 'Requests',
       description:
         'Elements and gameplay relationships to satisfy during generation. Use quantity to require a landing when the archetype calls for boat arrival.',
       'x-item': 'request',
     }),
+  })
+  .superRefine(({ geography, generationGraph, landforms, requests }, context) => {
+    const landformIds = new Set<string>();
+    landforms?.forEach((landform, i) => {
+      const issue = (field: string, message: string) =>
+        context.addIssue({ code: 'custom', path: ['landforms', i, field], message });
+      if (landformIds.has(landform.id)) issue('id', 'Landform IDs must be unique.');
+      landformIds.add(landform.id);
+      if (landform.length.min > landform.length.max)
+        issue('length', 'Minimum ridge length must fit within its maximum.');
+      if (landform.enabled && (!geography || landform.height > geography.relief))
+        issue('height', 'An enabled ridge needs Geography with a maximum elevation at least as high as its crest.');
+    });
+    if (!geography) {
+      requests.forEach(({ placement }, i) => {
+        if (placement.kind === 'population' && placement.preferredGround)
+          context.addIssue({
+            code: 'custom',
+            path: ['requests', i, 'placement', 'preferredGround'],
+            message: 'Preferred ground requires Geography.',
+          });
+      });
+    }
+    const requestIds = new Set(requests.map(({ id }) => id));
+    requests.forEach(({ placement }, i) => {
+      if (placement.kind !== 'trail') return;
+      const used = new Set<string>();
+      const endpoints = [
+        { id: placement.from, path: ['from'] },
+        { id: placement.to, path: ['to'] },
+        ...(placement.branches ?? []).map((id, index) => ({ id, path: ['branches', index] })),
+      ];
+      for (const { id, path } of endpoints) {
+        if (id && (!requestIds.has(id) || used.has(id)))
+          context.addIssue({
+            code: 'custom',
+            path: ['requests', i, 'placement', ...path],
+            message: 'Trail endpoints must reference distinct features.',
+          });
+        used.add(id);
+      }
+      const network = placement.roadNetwork;
+      if (!network) return;
+      const issue = (message: string) =>
+        context.addIssue({
+          code: 'custom',
+          path: ['requests', i, 'placement', 'roadNetwork'],
+          message,
+        });
+      const anchorIds = new Set(network.anchors.map(({ id }) => id));
+      const bindings = new Set(network.anchors.map(({ request, site }) => `${request}/${site}`));
+      const anchored = new Set(network.anchors.map(({ request }) => request));
+      if (
+        anchorIds.size !== network.anchors.length ||
+        bindings.size !== network.anchors.length ||
+        network.anchors.some(({ request }) => !used.has(request)) ||
+        !bindings.has(`${placement.from}/0`) ||
+        [...used].some((request) => !anchored.has(request))
+      ) {
+        issue('Use distinct road anchors belonging to the network’s bound features.');
+      }
+      if (
+        network.anchors.some(({ request, site }) => {
+          const feature = requests.find(({ id }) => id === request);
+          return (
+            !feature ||
+            site >= feature.count.allowed.max ||
+            (site > 0 &&
+              (feature.placement.kind !== 'population' ||
+                feature.placement.distribution.kind !== 'site'))
+          );
+        })
+      )
+        issue('Road anchors must refer to a site within the feature’s permitted quantity.');
+      const links = new Set<string>();
+      const segmentIds = new Set<string>();
+      const adjacent = new Map(network.anchors.map(({ id }) => [id, [] as string[]]));
+      for (const { from, to, id, style } of network.connections) {
+        const key = [from, to].sort().join('/');
+        if (from === to || !anchorIds.has(from) || !anchorIds.has(to) || links.has(key)) {
+          issue('Connect two different road anchors once per pair.');
+          continue;
+        }
+        links.add(key);
+        if ((style && !id) || (id && (!style || segmentIds.has(id))))
+          issue('Styled road segments need unique IDs and a road style.');
+        if (id) segmentIds.add(id);
+        adjacent.get(from)!.push(to);
+        adjacent.get(to)!.push(from);
+      }
+      if (network.anchors.some(({ id, kind }) => kind === 'hub' && adjacent.get(id)!.length < 2))
+        issue('A road hub needs at least two incident roads.');
+      const entry = network.anchors.find(
+        ({ request, site }) => request === placement.from && site === 0,
+      );
+      if (entry) {
+        const connected = new Set([entry.id]);
+        for (const anchor of connected)
+          adjacent.get(anchor)!.forEach((neighbor) => connected.add(neighbor));
+        if (connected.size !== anchorIds.size) issue('Connect every road anchor to the entrance.');
+      }
+    });
+    const assigned = new Set<string>();
+    for (const node of generationGraph?.nodes ?? []) {
+      if (node.kind !== 'site') continue;
+      const request = requests.find(({ id }) => id === node.request);
+      if (
+        assigned.has(node.request) ||
+        request?.placement.kind !== 'population' ||
+        request.placement.distribution.kind !== 'site'
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['generationGraph'],
+          message: `Site node ${node.id} needs a unique site request. Check "${node.request}".`,
+        });
+      }
+      assigned.add(node.request);
+    }
   })
   .meta({
     title: 'Island concept',
@@ -461,7 +719,7 @@ export const islandSpecificationSchema = z.strictObject({
 
 export type IslandIntent = z.infer<typeof islandIntentSchema>;
 export type IslandElementDefinition = z.infer<typeof islandElementSchema>;
-export type ElementRequest = z.infer<typeof request>;
+export type ElementRequest = z.infer<typeof islandRequestSchema>;
 export type Constraint = z.infer<typeof constraint>;
 export type ConstraintTarget = z.infer<typeof selector>;
 export type IslandPathStyle = z.infer<typeof pathStyle>;
@@ -485,6 +743,13 @@ const instance = z.strictObject({
   clearance: z.array(tile),
   corridor: z.array(tile),
   centerline: z.array(tile).optional(),
+  roadSegments: z
+    .array(roadConnection.extend({
+      centerline: z.array(tile).min(2),
+      corridor: z.array(tile).optional(),
+    }))
+    .max(128)
+    .optional(),
   boat: tile.optional(),
   blocksWalking: z.boolean(),
 });
@@ -520,6 +785,7 @@ export const islandCandidateSchema = z
     width: z.int().positive(),
     height: z.int().positive(),
     terrain: z.array(z.union([z.literal(0), z.literal(1), z.literal(2)])),
+    elevation: z.array(z.int().min(-16).max(16)).optional(),
     requirements: z.array(geographyRequirement),
     instances: z.array(instance),
     diagnostics: z.array(diagnostic),
@@ -543,6 +809,21 @@ export const islandCandidateSchema = z
       terrain.length !== width * height
     )
       issue('terrain', 'Baked grid must match the specification bounds.');
+    const { elevation } = candidate;
+    const settings = provenance.specification.intent.geography;
+    if (
+      Boolean(elevation) !== Boolean(settings) ||
+      (elevation &&
+        settings &&
+        (elevation.length !== terrain.length ||
+          elevation.some(
+            (level, i) => level < 0 !== (terrain[i] === 0) || level > settings.relief,
+          )))
+    )
+      issue(
+        'elevation',
+        'Baked elevation must match the geography settings and land and water grid.',
+      );
     if (candidate.attempt >= provenance.budget)
       issue('attempt', 'Attempt exceeds the recorded budget.');
     if (!diagnostics.length || status !== expected || (curated && status !== 'valid'))
@@ -566,7 +847,22 @@ export const islandCandidateSchema = z
       })
     )
       issue('instances', 'Each placement must match its recorded request and element definition.');
-    for (const { anchor, boat, footprint, clearance, corridor, centerline } of instances) {
+    for (const {
+      anchor,
+      boat,
+      footprint,
+      clearance,
+      corridor,
+      centerline,
+      roadSegments,
+    } of instances) {
+      if (roadSegments?.some(({ style, corridor }) => {
+        if (!style) return false;
+        const placement = definitions.get(style)?.placement;
+        return placement?.kind !== 'trail' || !placement.roadStyle || !corridor?.length;
+      })) {
+        issue('instances', 'Styled roads require a recorded road style and corridor.');
+      }
       if (
         [
           anchor,
@@ -575,6 +871,10 @@ export const islandCandidateSchema = z
           ...clearance,
           ...corridor,
           ...(centerline ?? []),
+          ...(roadSegments ?? []).flatMap((segment) => [
+            ...segment.centerline,
+            ...(segment.corridor ?? []),
+          ]),
         ].some(({ x, y }) => x >= width || y >= height)
       ) {
         issue('instances', 'Candidate geometry extends outside the terrain grid.');

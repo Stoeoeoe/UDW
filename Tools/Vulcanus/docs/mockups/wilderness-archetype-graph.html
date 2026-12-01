@@ -1,0 +1,694 @@
+<section id="vulcanus-archetype-mock" aria-label="Vulcanus archetype graph mockup">
+  <style>
+    #vulcanus-archetype-mock {
+      color-scheme: light dark;
+      --shell: light-dark(#f3f5f9, #0f131b);
+      --canvas: light-dark(#e9edf4, #121722);
+      --panel: light-dark(#ffffff, #181e29);
+      --node: light-dark(#fbfcff, #1a2230);
+      --field: light-dark(#f1f4f8, #111722);
+      --stroke: light-dark(#cdd5e1, #303b4c);
+      --muted: light-dark(#546379, #9caac0);
+      --ink: light-dark(#182538, #edf2fc);
+      --dot: light-dark(#c7cfdb, #303b4a);
+      --blue: light-dark(#2752b9, #a2b5ff);
+      --aqua: light-dark(#007669, #70dac4);
+      --gold: light-dark(#966025, #f0bf7f);
+      --violet: light-dark(#7041b6, #c3a2ff);
+      --orange: light-dark(#a15f2d, #dd9b5d);
+      --sea: light-dark(#adc7dd, #274561);
+      --shore: light-dark(#d9c696, #9d8861);
+      --land: light-dark(#93b49b, #44836c);
+      --forest: light-dark(#315945, #1f493d);
+      --seedling: light-dark(#608269, #6cb291);
+      --forage: light-dark(#7647a9, #d8afff);
+      --danger: light-dark(#962e41, #ff9ba7);
+      color: var(--ink);
+      font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+    }
+    #vulcanus-archetype-mock *, #vulcanus-archetype-mock *::before, #vulcanus-archetype-mock *::after { box-sizing: border-box; }
+    #vulcanus-archetype-mock [hidden] { display: none !important; }
+    #vulcanus-archetype-mock .window { background: var(--shell); border: 1px solid var(--stroke); border-radius: 12px; overflow: hidden; }
+    #vulcanus-archetype-mock .chrome { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--stroke); background: var(--panel); }
+    #vulcanus-archetype-mock .monogram { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 7px; background: #3656a2; color: #fff; font-weight: 700; }
+    #vulcanus-archetype-mock .product { font-weight: 650; }
+    #vulcanus-archetype-mock .crumb { color: var(--muted); border-left: 1px solid var(--stroke); margin-left: 3px; padding-left: 12px; }
+    #vulcanus-archetype-mock .mock { margin-left: auto; color: var(--muted); font-size: 11px; }
+    #vulcanus-archetype-mock .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--stroke); }
+    #vulcanus-archetype-mock .location, #vulcanus-archetype-mock .run { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #vulcanus-archetype-mock h2, #vulcanus-archetype-mock h3, #vulcanus-archetype-mock p { margin: 0; }
+    #vulcanus-archetype-mock h2 { font-size: 15px; font-weight: 650; }
+    #vulcanus-archetype-mock h3 { font-size: 14px; font-weight: 650; }
+    #vulcanus-archetype-mock .minor { color: var(--muted); font-size: 11px; }
+    #vulcanus-archetype-mock button, #vulcanus-archetype-mock input, #vulcanus-archetype-mock select { font: inherit; color: inherit; }
+    #vulcanus-archetype-mock .control, #vulcanus-archetype-mock input, #vulcanus-archetype-mock select { border: 1px solid var(--stroke); border-radius: 6px; padding: 6px 9px; background: var(--field); min-height: 32px; }
+    #vulcanus-archetype-mock button { cursor: pointer; }
+    #vulcanus-archetype-mock button:focus-visible, #vulcanus-archetype-mock input:focus-visible, #vulcanus-archetype-mock select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    #vulcanus-archetype-mock .primary { color: #fff; background: #3e58a7; border-color: #526ab6; font-weight: 600; }
+    #vulcanus-archetype-mock .primary:hover { background: #4d65b8; }
+    #vulcanus-archetype-mock [data-show-attributes][aria-pressed="true"] { border-color: var(--blue); }
+    #vulcanus-archetype-mock .workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(248px, 29%, 320px); }
+    #vulcanus-archetype-mock .graph-area { min-width: 0; background: var(--canvas); }
+    #vulcanus-archetype-mock .wiring { position: relative; min-height: 526px; background-image: radial-gradient(circle, var(--dot) .85px, transparent 1px); background-size: 15px 15px; isolation: isolate; }
+    #vulcanus-archetype-mock .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #vulcanus-archetype-mock .nodes { position: absolute; inset: 0; }
+    #vulcanus-archetype-mock .node { --type: var(--blue); position: absolute; left: var(--x); top: var(--y); width: 21.5%; background: var(--node); border: 1px solid var(--stroke); border-radius: 8px; box-shadow: 0 5px 13px #0002; }
+    #vulcanus-archetype-mock .node.selected { border-color: var(--type); box-shadow: 0 0 0 1px color-mix(in srgb, var(--type), transparent 55%), 0 7px 14px #0003; }
+    #vulcanus-archetype-mock .node.routes { --type: var(--aqua); }
+    #vulcanus-archetype-mock .node.layers { --type: var(--gold); }
+    #vulcanus-archetype-mock .node.subgraph { --type: var(--violet); }
+    #vulcanus-archetype-mock .node-title { width: 100%; background: color-mix(in srgb, var(--type) 12%, var(--node)); color: var(--ink); padding: 8px 8px 8px 9px; border: 0; border-bottom: 1px solid var(--stroke); border-radius: 7px 7px 0 0; text-align: left; font-size: 12px; font-weight: 630; touch-action: manipulation; }
+    #vulcanus-archetype-mock .node-title:hover { background: color-mix(in srgb, var(--type) 23%, var(--node)); }
+    #vulcanus-archetype-mock .node-title small { display: block; margin-top: 2px; color: var(--type); font-size: 11px; font-weight: 500; }
+    #vulcanus-archetype-mock .ports { display: grid; padding: 5px 0 6px; }
+    #vulcanus-archetype-mock .port { position: relative; border: 0; background: transparent; padding: 2px 10px; min-height: 21px; color: var(--muted); font-size: 11px; text-align: left; }
+    #vulcanus-archetype-mock .port.output { text-align: right; }
+    #vulcanus-archetype-mock .port::before { content: ""; position: absolute; top: 50%; left: -4px; transform: translateY(-50%); width: 8px; height: 8px; border-radius: 50%; background: var(--port); box-shadow: 0 0 0 2px var(--node); }
+    #vulcanus-archetype-mock .port.output::before { left: auto; right: -4px; }
+    #vulcanus-archetype-mock .port:hover, #vulcanus-archetype-mock .port.armed { color: var(--ink); background: var(--field); }
+    #vulcanus-archetype-mock .port.armed::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--port), transparent 52%); }
+    #vulcanus-archetype-mock .graph-status { min-height: 36px; padding: 9px 14px; border-top: 1px solid var(--stroke); color: var(--muted); font-size: 11px; }
+    #vulcanus-archetype-mock .graph-status.error { color: var(--danger); }
+    #vulcanus-archetype-mock .sidebar { min-width: 0; border-left: 1px solid var(--stroke); background: var(--panel); }
+    #vulcanus-archetype-mock .pane { padding: 14px; display: grid; gap: 10px; }
+    #vulcanus-archetype-mock .pane + .pane { border-top: 1px solid var(--stroke); }
+    #vulcanus-archetype-mock .eyebrow { color: var(--muted); font-size: 11px; font-weight: 640; letter-spacing: .055em; text-transform: uppercase; }
+    #vulcanus-archetype-mock .parameters, #vulcanus-archetype-mock .parameter-list { display: grid; gap: 8px; }
+    #vulcanus-archetype-mock .field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; min-width: 0; }
+    #vulcanus-archetype-mock .field > input, #vulcanus-archetype-mock .field > select { width: 100%; color: var(--ink); }
+    #vulcanus-archetype-mock .split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #vulcanus-archetype-mock .inspector-ports { color: var(--muted); font-size: 11px; display: grid; gap: 4px; }
+    #vulcanus-archetype-mock .inspector-ports b { color: var(--ink); font-weight: 570; }
+    #vulcanus-archetype-mock .segments { display: flex; flex-wrap: wrap; gap: 2px; }
+    #vulcanus-archetype-mock .segments button { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 4px 8px; border-radius: 5px; min-height: 27px; font-size: 11px; }
+    #vulcanus-archetype-mock .segments button[aria-pressed="true"] { background: var(--field); border-color: var(--stroke); color: var(--ink); }
+    #vulcanus-archetype-mock .map { width: 100%; display: block; aspect-ratio: 48 / 36; background: var(--sea); border-radius: 6px; image-rendering: pixelated; }
+    #vulcanus-archetype-mock .legend { display: flex; flex-wrap: wrap; gap: 5px 11px; color: var(--muted); font-size: 11px; }
+    #vulcanus-archetype-mock .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    #vulcanus-archetype-mock .legend i { width: 7px; height: 7px; background: var(--mark); display: inline-block; border-radius: 2px; }
+    @media (max-width: 850px) {
+      #vulcanus-archetype-mock .workspace { grid-template-columns: minmax(0, 1fr); }
+      #vulcanus-archetype-mock .sidebar { border-left: 0; border-top: 1px solid var(--stroke); display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+      #vulcanus-archetype-mock .pane + .pane { border-top: 0; border-left: 1px solid var(--stroke); }
+    }
+    @media (max-width: 565px) {
+      #vulcanus-archetype-mock .wiring { min-height: 0; }
+      #vulcanus-archetype-mock .nodes { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 12px; align-items: start; }
+      #vulcanus-archetype-mock .node { position: relative; width: auto; left: auto; top: auto; }
+      #vulcanus-archetype-mock .sidebar { grid-template-columns: 1fr; }
+      #vulcanus-archetype-mock .pane + .pane { border-top: 1px solid var(--stroke); border-left: 0; }
+    }
+    @media (pointer: coarse) {
+      #vulcanus-archetype-mock .control, #vulcanus-archetype-mock input, #vulcanus-archetype-mock select,
+      #vulcanus-archetype-mock .port, #vulcanus-archetype-mock .segments button { min-height: 44px; }
+      #vulcanus-archetype-mock .wiring { min-height: 0; }
+      #vulcanus-archetype-mock .nodes { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px; align-items: start; }
+      #vulcanus-archetype-mock .node { position: relative; width: auto; left: auto; top: auto; }
+    }
+  </style>
+  <div class="window">
+    <header class="chrome">
+      <span class="monogram" aria-hidden="true">V</span><span class="product">Vulcanus</span>
+      <span class="crumb">Island Archetypes / Wilderness Island</span>
+      <span class="mock">Interactive mockup</span>
+    </header>
+    <div class="toolbar">
+      <div class="location">
+        <button type="button" class="control" data-back hidden>← Archetype graph</button>
+        <h2 data-graph-title>Archetype graph</h2>
+      </div>
+      <div class="run">
+        <button type="button" class="control" data-show-attributes aria-pressed="true" aria-controls="vulcanus-mock-attributes">Attributes</button>
+        <button type="button" class="control primary" data-run>Generate preview</button>
+      </div>
+    </div>
+    <div class="workspace">
+      <div class="graph-area">
+        <div class="wiring" data-board>
+          <svg class="wires" data-wires aria-hidden="true"></svg>
+          <div class="nodes" data-nodes></div>
+        </div>
+        <div class="graph-status" data-wiring-status aria-live="polite">Select a node to inspect it, or select an output and then an input to connect them.</div>
+      </div>
+      <aside class="sidebar" aria-label="Graph inspector and preview">
+        <section class="pane">
+          <div class="eyebrow" data-inspector-label>Archetype attributes</div>
+          <div class="parameters" id="vulcanus-mock-attributes" data-attributes>
+            <label class="field">Seed <input id="vulcanus-mock-seed" type="number" step="1" min="-1" max="4294967295" value="42"></label>
+            <div class="split">
+              <label class="field">Forage minimum <input type="number" min="1" max="8" data-setting="min" value="3"></label>
+              <label class="field">Forage maximum <input type="number" min="1" max="8" data-setting="max" value="6"></label>
+            </div>
+            <label class="field">Hop limit (tiles) <input type="number" min="4" max="28" data-setting="hop" value="18"></label>
+          </div>
+          <div class="parameters" data-inspector></div>
+        </section>
+        <section class="pane">
+          <div class="eyebrow">Draft preview</div>
+          <div class="segments" aria-label="Preview layers">
+            <button type="button" data-layer="map" aria-pressed="true">Terrain</button>
+            <button type="button" data-layer="routes" aria-pressed="false">Routes</button>
+            <button type="button" data-layer="mask" aria-pressed="false">Mask</button>
+          </div>
+          <canvas class="map" width="240" height="180" role="img" aria-label="Procedural Wilderness Island terrain preview"></canvas>
+          <div class="legend" data-legend></div>
+          <div class="minor" data-preview-status aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('vulcanus-archetype-mock');
+      const get = (selector) => root.querySelector(selector);
+      const board = get('[data-board]');
+      const nodeList = get('[data-nodes]');
+      const wires = get('[data-wires]');
+      const inspector = get('[data-inspector]');
+      const attributes = get('[data-attributes]');
+      const canvas = get('canvas');
+      const seedInput = get('#vulcanus-mock-seed');
+      const width = 48;
+      const height = 36;
+      const portColors = { seed: 'blue', range: 'blue', number: 'blue', mask: 'violet', landing: 'aqua', sites: 'aqua', routes: 'aqua', terrain: 'gold', dirt: 'orange', points: 'aqua' };
+      const graphs = {
+        island: [
+          { id: 'parameters', name: 'Island inputs', x: 2.5, y: 34, inputs: [], outputs: [['seed', 'Seed', 'seed'], ['count', 'Forage count', 'range'], ['hop', 'Hop limit', 'number']] },
+          { id: 'coast', name: 'Coast noise', x: 2.5, y: 281, inputs: [['seed', 'Seed', 'seed']], outputs: [['mask', 'Noise field', 'mask']] },
+          { id: 'landing', name: 'Beach landing', x: 27, y: 20, group: 'routes', inputs: [], outputs: [['anchor', 'Landing anchor', 'landing']] },
+          { id: 'forage', name: 'Forage sites', x: 27, y: 151, group: 'routes', inputs: [['count', 'Count range', 'range']], outputs: [['anchors', 'Forage anchors', 'sites']] },
+          { id: 'geography', name: 'Geography', x: 27, y: 338, group: 'layers', inputs: [['noise', 'Coast field', 'mask'], ['landing', 'Landing', 'landing'], ['forage', 'Forage', 'sites']], outputs: [['land', 'Land & water', 'terrain']] },
+          { id: 'walk', name: 'Walking network', x: 51.5, y: 56, group: 'routes', inputs: [['landing', 'Landing', 'landing'], ['forage', 'Destinations', 'sites'], ['hop', 'Hop limit', 'number'], ['terrain', 'Terrain', 'terrain']], outputs: [['routes', 'Walkable routes', 'routes']] },
+          { id: 'pine', name: 'Pine scatter', x: 51.5, y: 357, group: 'routes', inputs: [['terrain', 'Terrain', 'terrain'], ['clear', 'Keep clear', 'routes'], ['density', 'Density field', 'mask']], outputs: [['trees', 'Pine placements', 'points']] },
+          { id: 'trail', name: 'Trail Surface', subtitle: 'Subgraph ↗', x: 76, y: 145, group: 'subgraph', inputs: [['routes', 'Routes', 'routes'], ['seed', 'Seed', 'seed']], outputs: [['dirt', 'Dirt layer', 'dirt']] },
+          { id: 'output', name: 'Island candidate', x: 76, y: 337, group: 'layers', inputs: [['land', 'Land & water', 'terrain'], ['dirt', 'Dirt layer', 'dirt'], ['props', 'Placements', 'points']], outputs: [] }
+        ],
+        trail: [
+          { id: 'seed', name: 'Island seed', x: 2.5, y: 54, inputs: [], outputs: [['value', 'Seed', 'seed']] },
+          { id: 'routes', name: 'Walking network', x: 2.5, y: 280, group: 'routes', inputs: [], outputs: [['value', 'Routes', 'routes']] },
+          { id: 'noise', name: 'Seeded noise', x: 27, y: 42, inputs: [['seed', 'Seed', 'seed']], outputs: [['mask', 'Noise mask', 'mask']] },
+          { id: 'texture', name: 'Texture mask', x: 27, y: 248, group: 'subgraph', inputs: [], outputs: [['mask', 'Texture mask', 'mask']] },
+          { id: 'paint', name: 'Paint dirt', x: 51.5, y: 163, group: 'layers', inputs: [['routes', 'Routes', 'routes'], ['mask', 'Mask', 'mask']], outputs: [['dirt', 'Dirt layer', 'dirt']] },
+          { id: 'surface', name: 'Dirt layer', x: 76, y: 163, group: 'layers', inputs: [['dirt', 'Surface', 'dirt']], outputs: [] }
+        ]
+      };
+      const links = {
+        island: {
+          'coast.seed': 'parameters.seed', 'forage.count': 'parameters.count',
+          'geography.noise': 'coast.mask', 'geography.landing': 'landing.anchor',
+          'geography.forage': 'forage.anchors', 'walk.landing': 'landing.anchor',
+          'walk.forage': 'forage.anchors', 'walk.hop': 'parameters.hop',
+          'walk.terrain': 'geography.land', 'pine.terrain': 'geography.land',
+          'pine.clear': 'walk.routes', 'trail.routes': 'walk.routes',
+          'trail.seed': 'parameters.seed', 'output.land': 'geography.land',
+          'output.dirt': 'trail.dirt', 'output.props': 'pine.trees'
+        },
+        trail: { 'noise.seed': 'seed.value', 'paint.routes': 'routes.value', 'paint.mask': 'noise.mask', 'surface.dirt': 'paint.dirt' }
+      };
+      const settings = { min: 3, max: 6, hop: 18, coast: 18, pine: 22, scale: 4, cutoff: 48, texture: 'clearings' };
+      let scope = 'island';
+      let selected = null;
+      let layer = 'map';
+      let armed;
+      let seed = 42;
+      let result;
+      const css = (token) => getComputedStyle(root).getPropertyValue('--' + token).trim();
+      const tokenColor = (type) => 'var(--' + portColors[type] + ')';
+
+      function setMessage(message, error = false) {
+        const output = get('[data-wiring-status]');
+        output.textContent = message;
+        output.classList.toggle('error', error);
+      }
+
+      function renderNodes() {
+        nodeList.replaceChildren();
+        for (const item of graphs[scope]) {
+          const node = document.createElement('div');
+          node.className = 'node ' + (item.group || '') + (item.id === selected ? ' selected' : '');
+          node.style.setProperty('--x', item.x + '%');
+          node.style.setProperty('--y', item.y + 'px');
+          const title = document.createElement('button');
+          title.type = 'button';
+          title.className = 'node-title';
+          title.setAttribute('aria-pressed', String(item.id === selected));
+          title.textContent = item.name;
+          if (item.subtitle) {
+            const subtitle = document.createElement('small');
+            subtitle.textContent = item.subtitle;
+            title.append(subtitle);
+          }
+          title.addEventListener('click', () => {
+            selectNode(item.id);
+            persist();
+          });
+          if (item.id === 'trail') title.addEventListener('dblclick', openTrail);
+          node.append(title);
+          const ports = document.createElement('div');
+          ports.className = 'ports';
+          for (const [direction, entries] of [['input', item.inputs], ['output', item.outputs]]) {
+            for (const [id, label, type] of entries) {
+              const button = document.createElement('button');
+              const key = item.id + '.' + id;
+              button.type = 'button';
+              button.className = 'port ' + direction;
+              button.dataset.port = key;
+              button.dataset.direction = direction;
+              button.dataset.type = type;
+              button.style.setProperty('--port', tokenColor(type));
+              button.setAttribute('aria-label', item.name + ' ' + label + ' ' + direction);
+              button.textContent = label;
+              button.addEventListener('click', () => wire(button));
+              ports.append(button);
+            }
+          }
+          node.append(ports);
+          node.dataset.node = item.id;
+          nodeList.append(node);
+        }
+        drawWires();
+      }
+
+      function selectNode(id) {
+        selected = id;
+        for (const node of nodeList.querySelectorAll('[data-node]')) {
+          const active = node.dataset.node === id;
+          node.classList.toggle('selected', active);
+          node.querySelector('.node-title').setAttribute('aria-pressed', String(active));
+        }
+        drawWires();
+        renderInspector();
+      }
+
+      function drawWires() {
+        const rect = board.getBoundingClientRect();
+        wires.replaceChildren();
+        for (const [to, from] of Object.entries(links[scope])) {
+          const source = nodeList.querySelector('[data-port="' + from + '"][data-direction="output"]');
+          const target = nodeList.querySelector('[data-port="' + to + '"][data-direction="input"]');
+          if (!source || !target) continue;
+          const one = source.getBoundingClientRect();
+          const two = target.getBoundingClientRect();
+          const x1 = one.right - rect.left;
+          const y1 = one.top + one.height / 2 - rect.top;
+          const x2 = two.left - rect.left;
+          const y2 = two.top + two.height / 2 - rect.top;
+          const bend = Math.min(112, Math.max(24, Math.abs(x2 - x1) * .48));
+          const edge = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          edge.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' C ' + (x1 + bend) + ' ' + y1 + ', ' + (x2 - bend) + ' ' + y2 + ', ' + x2 + ' ' + y2);
+          edge.setAttribute('stroke', tokenColor(source.dataset.type));
+          const active = from.startsWith(selected + '.') || to.startsWith(selected + '.');
+          edge.setAttribute('stroke-opacity', active ? '.95' : '.4');
+          edge.setAttribute('stroke-width', active ? '2' : '1.35');
+          edge.setAttribute('fill', 'none');
+          wires.append(edge);
+        }
+      }
+
+      function wire(button) {
+        if (button.dataset.direction === 'output') {
+          nodeList.querySelector('.armed')?.classList.remove('armed');
+          armed = button;
+          button.classList.add('armed');
+          setMessage('Connect ' + button.textContent + ' to a compatible input.');
+          return;
+        }
+        if (!armed) {
+          setMessage('Select an output first.');
+          return;
+        }
+        if (armed.dataset.type !== button.dataset.type || armed.dataset.port.split('.')[0] === button.dataset.port.split('.')[0]) {
+          setMessage('These ports carry different data.', true);
+          return;
+        }
+        links[scope][button.dataset.port] = armed.dataset.port;
+        setMessage(armed.textContent + ' connected to ' + button.textContent + '.');
+        armed.classList.remove('armed');
+        armed = undefined;
+        drawWires();
+        renderInspector();
+        generate();
+        persist();
+      }
+
+      function switchScope(next) {
+        scope = next;
+        selected = next === 'island' ? null : 'paint';
+        armed = undefined;
+        get('[data-back]').hidden = next === 'island';
+        get('[data-graph-title]').textContent = next === 'island' ? 'Archetype graph' : 'Trail Surface';
+        setMessage(next === 'island'
+          ? 'Select a node to inspect it, or select an output and then an input to connect them.'
+          : 'Select an output on either mask node, then select the Mask input on Paint dirt.');
+        renderNodes();
+        renderInspector();
+      }
+
+      function openTrail() {
+        switchScope('trail');
+        persist();
+      }
+
+      const field = (label, key, min, max) =>
+        '<label class="field">' + label + '<input type="number" step="1" min="' + min + '" max="' + max + '" data-setting="' + key + '" value="' + settings[key] + '"></label>';
+      function renderInspector() {
+        const showAttributes = selected === null || selected === 'parameters';
+        attributes.hidden = !showAttributes;
+        inspector.hidden = showAttributes;
+        get('[data-show-attributes]').setAttribute('aria-pressed', String(showAttributes));
+        get('[data-inspector-label]').textContent = showAttributes ? 'Archetype attributes' : 'Inspector';
+        if (showAttributes) {
+          syncSettingsFields(attributes);
+          return;
+        }
+        const item = graphs[scope].find(({ id }) => id === selected);
+        const name = '<h3>' + item.name + '</h3>';
+        let body = '';
+        if (selected === 'trail') {
+          body = '<p class="minor">Paints dirt along the walking network and publishes it as a terrain layer.</p>' +
+            '<button type="button" class="control" data-open>Open subgraph ↗</button>';
+        } else if (selected === 'coast') {
+          body = field('Coast variation (%)', 'coast', 0, 36);
+        } else if (selected === 'pine') {
+          body = field('Pine density (%)', 'pine', 5, 50);
+        } else if (selected === 'noise') {
+          body = field('Noise scale (tiles)', 'scale', 2, 12);
+        } else if (selected === 'texture') {
+          body = '<label class="field">Sample texture<select data-texture>' +
+            '<option value="clearings"' + (settings.texture === 'clearings' ? ' selected' : '') + '>Clearings</option>' +
+            '<option value="stripes"' + (settings.texture === 'stripes' ? ' selected' : '') + '>Broken bands</option></select></label>';
+        } else if (selected === 'paint') {
+          const texture = links.trail['paint.mask'] === 'texture.mask';
+          body = '<label class="field">Mask source<select data-mask-source>' +
+            '<option value="noise.mask"' + (!texture ? ' selected' : '') + '>Seeded noise</option>' +
+            '<option value="texture.mask"' + (texture ? ' selected' : '') + '>Texture mask</option></select></label>' +
+            field('Dirt threshold (%)', 'cutoff', 0, 100);
+        } else {
+          const notes = {
+            landing: 'Publishes a land-access anchor beside navigable water.',
+            forage: 'Places destinations using the exposed forage count range.',
+            geography: 'Shapes the coastline around the landing and forage anchors.',
+            walk: 'Connects destinations through walkable links within the hop limit.',
+            output: 'Combines terrain, dirt and placements into the candidate.',
+            routes: 'Receives the walking network from the archetype graph.',
+            seed: 'Receives the preview seed from the archetype graph.',
+            surface: 'Returns the dirt layer to the archetype graph.'
+          };
+          body = '<p class="minor">' + notes[selected] + '</p>';
+        }
+        const ports = '<div class="inspector-ports">' +
+          (item.inputs.length ? '<div><b>In</b> · ' + item.inputs.map((entry) => entry[1]).join(', ') + '</div>' : '') +
+          (item.outputs.length ? '<div><b>Out</b> · ' + item.outputs.map((entry) => entry[1]).join(', ') + '</div>' : '') + '</div>';
+        inspector.innerHTML = name + '<div class="parameter-list">' + body + '</div>' + ports;
+        inspector.querySelector('[data-open]')?.addEventListener('click', openTrail);
+        inspector.querySelector('[data-mask-source]')?.addEventListener('change', (event) => {
+          links.trail['paint.mask'] = event.target.value;
+          setMessage('Paint dirt now reads ' + event.target.selectedOptions[0].textContent + '.');
+          drawWires();
+          generate();
+          persist();
+        });
+        inspector.querySelector('[data-texture]')?.addEventListener('change', (event) => {
+          settings.texture = event.target.value;
+          generate();
+          persist();
+        });
+      }
+
+      function syncSettingsFields(panel) {
+        for (const control of panel.querySelectorAll('[data-setting]')) control.value = settings[control.dataset.setting];
+      }
+
+      root.addEventListener('change', (event) => {
+        const input = event.target;
+        const key = input.dataset.setting;
+        if (!key) return;
+        if (!Number.isFinite(input.valueAsNumber)) {
+          input.value = settings[key];
+          return;
+        }
+        settings[key] = Math.max(Number(input.min), Math.min(Number(input.max), Math.round(input.valueAsNumber)));
+        if (key === 'min' && settings.min > settings.max) settings.max = settings.min;
+        if (key === 'max' && settings.max < settings.min) settings.min = settings.max;
+        syncSettingsFields(attributes);
+        syncSettingsFields(inspector);
+        generate();
+        persist();
+      });
+
+      function randomStream(initial) {
+        let value = initial >>> 0;
+        return () => {
+          value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+          return value / 4294967296;
+        };
+      }
+      function fieldNoise(initial, spacing) {
+        const cell = (x, y) => {
+          let value = Math.imul(x + 17, 374761393) ^ Math.imul(y + 31, 668265263) ^ initial;
+          value = Math.imul(value ^ (value >>> 13), 1274126177);
+          return ((value ^ (value >>> 16)) >>> 0) / 4294967295;
+        };
+        const mix = (a, b, t) => a + (b - a) * t;
+        const curve = (t) => t * t * (3 - 2 * t);
+        return (x, y) => {
+          const u = x / spacing;
+          const v = y / spacing;
+          const i = Math.floor(u);
+          const j = Math.floor(v);
+          return mix(mix(cell(i, j), cell(i + 1, j), curve(u - i)),
+            mix(cell(i, j + 1), cell(i + 1, j + 1), curve(u - i)), curve(v - j));
+        };
+      }
+      const index = (x, y) => y * width + x;
+      const xy = (i) => [i % width, Math.floor(i / width)];
+      function neighbors(i) {
+        const [x, y] = xy(i);
+        return [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1,
+          y > 0 ? i - width : -1, y < height - 1 ? i + width : -1].filter((cell) => cell >= 0);
+      }
+      function route(land, from, to) {
+        const pending = [from];
+        const parent = new Map([[from, -1]]);
+        for (let i = 0; i < pending.length; i++) {
+          const cell = pending[i];
+          if (cell === to) {
+            const path = [];
+            for (let previous = to; previous !== -1; previous = parent.get(previous)) path.push(previous);
+            return path.reverse();
+          }
+          for (const next of neighbors(cell)) {
+            if (land[next] && !parent.has(next)) {
+              parent.set(next, cell);
+              pending.push(next);
+            }
+          }
+        }
+      }
+      function textureAt(x, y) {
+        if (settings.texture === 'stripes')
+          return (Math.floor((x + 2 * y) / 7) % 3 === 1) ? .21 : .83;
+        return Math.max(.1, Math.min(.96, .79 - .58 * Math.max(
+          Math.exp(-((x - 20) ** 2 + (y - 18) ** 2) / 47),
+          Math.exp(-((x - 32) ** 2 + (y - 12) ** 2) / 35),
+          Math.exp(-((x - 27) ** 2 + (y - 27) ** 2) / 25)
+        )));
+      }
+      function generate(pickSeed = false) {
+        const raw = seedInput.valueAsNumber;
+        if (pickSeed && Number.isInteger(raw) && raw >= -1 && raw <= 0xffffffff)
+          seed = raw === -1 ? Math.floor(Math.random() * 0x100000000) : raw;
+        const random = randomStream(seed ^ 0x6d2c7b19);
+        const coast = fieldNoise(seed ^ 0xf31, 6);
+        const wear = fieldNoise(seed ^ 0x1b6, settings.scale);
+        const groves = fieldNoise(seed ^ 0xa33, 5);
+        const useTexture = links.trail['paint.mask'] === 'texture.mask';
+        const mask = (x, y) => useTexture ? textureAt(x, y) : wear(x, y);
+        const land = Array.from({ length: width * height }, (_, i) => {
+          const [x, y] = xy(i);
+          if (x < 2 || x >= width - 2 || y < 2 || y >= height - 2) return false;
+          const u = (x - 24) / 18;
+          const v = (y - 16.5) / 13;
+          const delta = (coast(x, y) - .5) * settings.coast / 50;
+          return Math.hypot(u, v) < .99 + delta + .08 * Math.sin(x / 3);
+        });
+        const dockX = 23 + Math.floor(random() * 5);
+        let dockY = 31;
+        while (!land[index(dockX, dockY)]) dockY--;
+        const dock = index(dockX, dockY);
+        const count = settings.min + Math.floor(random() * (settings.max - settings.min + 1));
+        const sites = [];
+        for (let i = 0; i < count; i++) {
+          const angle = i * 2.39996 + random() * .34;
+          const radius = 4 + Math.floor(random() * 7);
+          const x = Math.round(24 + Math.cos(angle) * radius);
+          const y = Math.round(16 + Math.sin(angle) * radius * .66);
+          const site = index(x, y);
+          if (land[site] && !sites.includes(site)) sites.push(site);
+        }
+        const linksFound = [];
+        const reachable = [dock];
+        const remaining = new Set(sites);
+        while (remaining.size) {
+          let best;
+          for (const from of reachable) for (const to of remaining) {
+            const path = route(land, from, to);
+            if (path && path.length - 1 <= settings.hop && (!best || best.path.length > path.length))
+              best = { path, to };
+          }
+          if (!best) break;
+          linksFound.push(best.path);
+          reachable.push(best.to);
+          remaining.delete(best.to);
+        }
+        const trailCells = new Set(linksFound.flat());
+        const pines = new Set();
+        const pineDensity = links.island['pine.density'] === 'coast.mask' ? coast : groves;
+        for (let i = 0; i < land.length; i++) {
+          const [x, y] = xy(i);
+          if (land[i] && !trailCells.has(i) && !sites.includes(i) && i !== dock &&
+              neighbors(i).every((next) => land[next]) &&
+              random() < (settings.pine / 100) * Math.max(.16, pineDensity(x, y) ** 2 * 1.62)) pines.add(i);
+        }
+        result = { land, dock, sites, linksFound, remaining, trailCells, pines, mask, useTexture };
+        drawMap();
+      }
+
+      function drawMap() {
+        const { land, dock, sites, linksFound, remaining, trailCells, pines, mask, useTexture } = result;
+        const ctx = canvas.getContext('2d');
+        const size = 5;
+        const colors = {};
+        // Resolve product tokens in the current appearance before handing them to the canvas.
+        const swatch = document.createElement('span');
+        swatch.hidden = true;
+        root.append(swatch);
+        for (const color of ['sea', 'shore', 'land', 'orange', 'aqua', 'blue', 'forest', 'seedling', 'forage', 'danger']) {
+          swatch.style.color = css(color);
+          colors[color] = getComputedStyle(swatch).color;
+        }
+        swatch.remove();
+        ctx.fillStyle = colors.sea;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (layer === 'mask') {
+          for (let i = 0; i < land.length; i++) {
+            const [x, y] = xy(i);
+            const value = Math.round(mask(x, y) * 255);
+            ctx.fillStyle = 'rgb(' + value + ' ' + value + ' ' + value + ')';
+            ctx.fillRect(x * size, y * size, size, size);
+          }
+        } else {
+          for (let i = 0; i < land.length; i++) {
+            if (!land[i]) continue;
+            const [x, y] = xy(i);
+            const edge = neighbors(i).some((next) => !land[next]);
+            ctx.fillStyle = edge ? colors.shore : colors.land;
+            ctx.fillRect(x * size, y * size, size, size);
+            if (layer === 'map' && trailCells.has(i) && mask(x, y) >= settings.cutoff / 100) {
+              ctx.fillStyle = colors.orange;
+              ctx.fillRect(x * size, y * size, size, size);
+            }
+            if (pines.has(i)) {
+              ctx.fillStyle = colors.forest;
+              ctx.fillRect(x * size + 1, y * size + 1, 4, 4);
+              ctx.fillStyle = colors.seedling;
+              ctx.fillRect(x * size + 1, y * size + 1, 2, 2);
+            }
+          }
+          if (layer === 'routes') {
+            ctx.strokeStyle = colors.aqua;
+            ctx.lineWidth = 1.8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (const path of linksFound) {
+              ctx.beginPath();
+              for (const [i, cell] of path.entries()) {
+                const [x, y] = xy(cell);
+                if (i === 0) ctx.moveTo((x + .5) * size, (y + .5) * size);
+                else ctx.lineTo((x + .5) * size, (y + .5) * size);
+              }
+              ctx.stroke();
+            }
+          }
+          for (const site of sites) {
+            const [x, y] = xy(site);
+            ctx.fillStyle = remaining.has(site) ? colors.danger : colors.forage;
+            ctx.fillRect(x * size, y * size, size, size);
+          }
+          const [x, y] = xy(dock);
+          ctx.fillStyle = colors.blue;
+          ctx.fillRect(x * size - 1, y * size + 1, size + 2, size + 2);
+        }
+        get('[data-legend]').innerHTML = layer === 'mask'
+          ? '<span>' + (useTexture ? 'Texture mask' : 'Seeded noise mask') + '</span><span>White allows dirt</span>'
+          : '<span><i style="--mark:var(--forage)"></i>Forage</span><span><i style="--mark:var(--blue)"></i>Landing</span>' +
+            (layer === 'routes' ? '<span><i style="--mark:var(--aqua)"></i>Walkable route</span>' : '<span><i style="--mark:var(--orange)"></i>Dirt</span>');
+        get('[data-preview-status]').textContent = 'Seed ' + seed + ' · ' + (sites.length - remaining.size) + '/' + sites.length + ' forage spots reachable';
+        canvas.setAttribute('aria-label', 'Wilderness Island ' + (layer === 'map' ? 'terrain' : layer) + ', seed ' + seed);
+      }
+
+      function persist() {
+        window.openai?.setWidgetState?.({
+          modelContent: { seed, settings, mask: links.trail['paint.mask'], pineDensity: links.island['pine.density'] },
+          privateContent: { scope, selected, layer, requestedSeed: seedInput.value }
+        })?.catch(() => {});
+      }
+
+      function restore(saved) {
+        const data = saved?.modelContent;
+        const view = saved?.privateContent;
+        if (!data || !view) return;
+        if (Number.isInteger(data.seed)) seed = data.seed >>> 0;
+        for (const key of Object.keys(settings)) {
+          const value = data.settings?.[key];
+          if (key === 'texture' ? ['clearings', 'stripes'].includes(value) : Number.isFinite(value) && value >= 0)
+            settings[key] = value;
+        }
+        if (['noise.mask', 'texture.mask'].includes(data.mask)) links.trail['paint.mask'] = data.mask;
+        if (data.pineDensity === 'coast.mask') links.island['pine.density'] = data.pineDensity;
+        switchScope(view.scope === 'trail' ? 'trail' : 'island');
+        if (view.selected === null || graphs[scope].some(({ id }) => id === view.selected)) selected = view.selected;
+        if (['map', 'routes', 'mask'].includes(view.layer)) layer = view.layer;
+        seedInput.value = typeof view.requestedSeed === 'string' ? view.requestedSeed : seed;
+        renderNodes();
+        renderInspector();
+        drawLayerControls();
+        generate();
+      }
+
+      const run = () => { generate(true); persist(); };
+      get('[data-run]').addEventListener('click', run);
+      get('[data-show-attributes]').addEventListener('click', () => {
+        selectNode(null);
+        seedInput.focus();
+        persist();
+      });
+      board.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-node]') && !armed) {
+          selectNode(null);
+          persist();
+        }
+      });
+      seedInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') run(); });
+      get('[data-back]').addEventListener('click', () => { switchScope('island'); persist(); });
+      function drawLayerControls() {
+        for (const control of root.querySelectorAll('[data-layer]'))
+          control.setAttribute('aria-pressed', String(control.dataset.layer === layer));
+      }
+      for (const button of root.querySelectorAll('[data-layer]')) button.addEventListener('click', () => {
+        layer = button.dataset.layer;
+        drawLayerControls();
+        drawMap();
+        persist();
+      });
+      const resize = new ResizeObserver(drawWires);
+      resize.observe(board);
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (result) drawMap(); });
+      renderNodes();
+      renderInspector();
+      generate();
+      restore(window.openai?.widgetState);
+      window.addEventListener('openai:set_globals', (event) => restore(event.detail?.globals?.widgetState));
+    })();
+  </script>
+</section>

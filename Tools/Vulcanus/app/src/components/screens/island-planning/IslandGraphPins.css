@@ -1,0 +1,53 @@
+.island-pin-attributes,
+.island-pin-seed {
+  --island-pin-color: var(--chakra-colors-gray-400);
+}
+
+.island-pin-landing {
+  --island-pin-color: var(--chakra-colors-pink-300);
+}
+
+.island-pin-sites {
+  --island-pin-color: var(--chakra-colors-purple-300);
+}
+
+.island-pin-claims {
+  --island-pin-color: var(--chakra-colors-yellow-300);
+}
+
+.island-pin-field,
+.island-pin-mask {
+  --island-pin-color: var(--chakra-colors-cyan-300);
+}
+
+.island-pin-terrain {
+  --island-pin-color: var(--chakra-colors-teal-300);
+}
+
+.island-pin-layout {
+  --island-pin-color: var(--chakra-colors-orange-300);
+}
+
+.island-pin-routes {
+  --island-pin-color: var(--chakra-colors-blue-300);
+}
+
+.island-pin-surface {
+  --island-pin-color: var(--chakra-colors-red-300);
+}
+
+.cutscene-graph-canvas [class*='island-pin-'] .react-flow__handle {
+  border-color: var(--island-pin-color);
+}
+
+.cutscene-graph-canvas [class*='island-pin-'] .react-flow__handle.connected {
+  background: var(--island-pin-color);
+}
+
+.cutscene-graph-canvas .react-flow__edge[class*='island-pin-'] .react-flow__edge-path {
+  stroke: var(--island-pin-color);
+}
+
+.cutscene-graph-canvas .react-flow__edge.selected[class*='island-pin-'] .react-flow__edge-path {
+  stroke-width: 3;
+}

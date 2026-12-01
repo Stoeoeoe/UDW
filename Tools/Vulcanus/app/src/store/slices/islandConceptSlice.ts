@@ -19,6 +19,8 @@ export interface IslandConceptSlice {
   islandElements: IslandElementDefinition[];
   islandSpecifications: IslandSpecification[];
   islandConceptDrafts: Record<string, Draft>;
+  islandConceptPast: Record<string, Draft[]>;
+  islandConceptFuture: Record<string, Draft[]>;
   addIslandConcept: <K extends IslandConceptKind>(
     kind: K,
     draft: ResourceDocuments[K],
@@ -26,10 +28,13 @@ export interface IslandConceptSlice {
   updateIslandConceptDraft: (kind: IslandConceptKind, id: string, draft: Draft) => void;
   saveIslandConcept: (kind: IslandConceptKind, id: string) => Promise<void>;
   discardIslandConcept: (kind: IslandConceptKind, id: string) => void;
+  undoIslandConcept: (kind: IslandConceptKind, id: string) => void;
+  redoIslandConcept: (kind: IslandConceptKind, id: string) => void;
   resetIslandConcepts: () => void;
 }
 
 const unitId = (kind: IslandConceptKind, id: string) => `${kind}:${id}`;
+const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 const resources = (state: IslandConceptSlice, kind: IslandConceptKind): IslandConcept[] =>
   kind === 'island-element' ? state.islandElements : state.islandSpecifications;
 const write = <K extends IslandConceptKind>(kind: K, resource: ResourceDocuments[K]) =>
@@ -50,6 +55,41 @@ export const createIslandConceptSlice: StateCreator<
   const saving = new Map<string, Promise<void>>();
   const find = (kind: IslandConceptKind, id: string) =>
     resources(get(), kind).find((entry) => entry.id === id);
+  const isSaving = (unit: string) => saving.has(`${get().projectPath}:${unit}`);
+  function applyDraft(
+    unit: string,
+    draft: Draft,
+    original: Draft,
+    updateHistory: (state: IslandConceptSlice) => void,
+  ) {
+    const dirty = !sameDraft(draft, original);
+    const pending = isSaving(unit);
+    set((state) => {
+      updateHistory(state);
+      if (dirty || pending) state.islandConceptDrafts[unit] = draft;
+      else delete state.islandConceptDrafts[unit];
+    });
+    if (pending) return;
+    if (dirty) useSaveStore.getState().markDirty(unit);
+    else useSaveStore.getState().clearUnit(unit);
+  }
+  function history(kind: IslandConceptKind, id: string, undo: boolean) {
+    const original = find(kind, id);
+    if (!original) return;
+    const unit = unitId(kind, id);
+    const state = get();
+    const source = undo ? state.islandConceptPast : state.islandConceptFuture;
+    const entries = source[unit] ?? [];
+    const snapshot = entries.at(-1);
+    if (!snapshot) return;
+    const current = state.islandConceptDrafts[unit] ?? original;
+    applyDraft(unit, snapshot, original, (next) => {
+      const from = undo ? next.islandConceptPast : next.islandConceptFuture;
+      const into = undo ? next.islandConceptFuture : next.islandConceptPast;
+      from[unit] = entries.slice(0, -1);
+      into[unit] = [...(into[unit] ?? []), current].slice(-50);
+    });
+  }
   const store = (state: IslandConceptSlice, entry: IslandConcept) => {
     if ('intent' in entry) state.islandSpecifications = upsert(state.islandSpecifications, entry);
     else state.islandElements = upsert(state.islandElements, entry);
@@ -58,6 +98,8 @@ export const createIslandConceptSlice: StateCreator<
     islandElements: [],
     islandSpecifications: [],
     islandConceptDrafts: {},
+    islandConceptPast: {},
+    islandConceptFuture: {},
     addIslandConcept: async (kind, draft) => {
       const entry = normalizeResourceDocument(draft, kind);
       const projectPath = get().projectPath;
@@ -75,16 +117,18 @@ export const createIslandConceptSlice: StateCreator<
     updateIslandConceptDraft: (kind, id, draft) => {
       const original = find(kind, id);
       if (!original) throw new Error(`Unknown island resource ${id}.`);
-      if (JSON.stringify(draft) === JSON.stringify(original)) {
-        get().discardIslandConcept(kind, id);
-        return;
-      }
       const unit = unitId(kind, id);
-      set((state) => {
-        state.islandConceptDrafts[unit] = draft;
+      const previous = get().islandConceptDrafts[unit] ?? original;
+      if (sameDraft(draft, previous)) return;
+      applyDraft(unit, draft, original, (state) => {
+        state.islandConceptPast[unit] = [...(state.islandConceptPast[unit] ?? []), previous].slice(
+          -50,
+        );
+        delete state.islandConceptFuture[unit];
       });
-      useSaveStore.getState().markDirty(unit);
     },
+    undoIslandConcept: (kind, id) => history(kind, id, true),
+    redoIslandConcept: (kind, id) => history(kind, id, false),
     saveIslandConcept: async (kind, id) => {
       const original = find(kind, id);
       if (!original) throw new Error(`Unknown island resource ${id}.`);
@@ -103,7 +147,9 @@ export const createIslandConceptSlice: StateCreator<
           if (entry.id !== id) throw new Error('Island resource IDs cannot be changed.');
           await write(kind, entry);
           if (!isCurrent()) return;
-          const savedLatest = get().islandConceptDrafts[unit] === draft;
+          const latest = get().islandConceptDrafts[unit];
+          const savedLatest =
+            latest === draft || (latest !== undefined && sameDraft(latest, entry));
           set((state) => {
             store(state, entry);
             if (savedLatest) delete state.islandConceptDrafts[unit];
@@ -132,6 +178,8 @@ export const createIslandConceptSlice: StateCreator<
       const unit = unitId(kind, id);
       set((state) => {
         delete state.islandConceptDrafts[unit];
+        delete state.islandConceptPast[unit];
+        delete state.islandConceptFuture[unit];
       });
       useSaveStore.getState().clearUnit(unit);
     },
@@ -140,7 +188,13 @@ export const createIslandConceptSlice: StateCreator<
         useSaveStore.getState().clearUnit(unitId('island-element', id));
       for (const { id } of get().islandSpecifications)
         useSaveStore.getState().clearUnit(unitId('island-specification', id));
-      set({ islandElements: [], islandSpecifications: [], islandConceptDrafts: {} });
+      set({
+        islandElements: [],
+        islandSpecifications: [],
+        islandConceptDrafts: {},
+        islandConceptPast: {},
+        islandConceptFuture: {},
+      });
     },
   };
 };

@@ -1,8 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Checkbox, HStack, Text, VStack, useToken } from '@chakra-ui/react';
+import { Box, Checkbox, HStack, Select, Text, VStack, useToken } from '@chakra-ui/react';
 import { tileIndex } from '../../../lib/islandGeography';
 import type { IslandCandidate, Tile } from '../../../lib/islandPlanningModel';
 import { islandPathNetwork } from '../../../lib/islandPathNetwork';
+import { isCliffEdge, isCliffShore, islandGroundCoverGrid } from '../../../lib/islandRelief';
+import { islandRoadSurface } from '../../../lib/islandRoadSurface';
+
+const groundColors = {
+  sea: '#244765',
+  shallows: '#42939c',
+  sand: '#dab77e',
+  grass: '#5b824a',
+  'dry-grass': '#a39256',
+  rock: '#8c827a',
+};
+
+function drawCliffEdges(
+  context: CanvasRenderingContext2D,
+  elevation: readonly number[],
+  width: number,
+  height: number,
+  scale: number,
+) {
+  const cliff = (a: number, b: number) => {
+    if (elevation[a] >= 0 && elevation[b] >= 0) return isCliffEdge(elevation, a, b);
+    return isCliffShore(Math.max(elevation[a], elevation[b]));
+  };
+  context.beginPath();
+  context.strokeStyle = '#25232b';
+  context.lineWidth = 2;
+  elevation.forEach((_, cell) => {
+    const x = cell % width;
+    const y = height - 1 - Math.floor(cell / width);
+    if (x < width - 1 && cliff(cell, cell + 1)) {
+      context.moveTo((x + 1) * scale, y * scale);
+      context.lineTo((x + 1) * scale, (y + 1) * scale);
+    }
+    if (y > 0 && cliff(cell, cell + width)) {
+      context.moveTo(x * scale, y * scale);
+      context.lineTo((x + 1) * scale, y * scale);
+    }
+  });
+  context.stroke();
+}
 
 function drawRoutes(
   context: CanvasRenderingContext2D,
@@ -35,13 +75,45 @@ function drawRoutes(
   context.restore();
 }
 
-export function IslandCandidatePreview({ candidate }: { candidate: IslandCandidate }) {
+export function IslandCandidatePreview({
+  candidate,
+  routes = false,
+  highlightedRoad,
+  initialView = 'surface',
+}: {
+  candidate: IslandCandidate;
+  routes?: boolean;
+  highlightedRoad?: Tile[];
+  initialView?: 'surface' | 'elevation';
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [showReachability, setShowReachability] = useState(false);
-  const network = useMemo(
-    () => (showReachability ? islandPathNetwork(candidate, false) : undefined),
-    [candidate, showReachability],
+  const [view, setView] = useState(initialView);
+  const { elevation } = candidate;
+  const geography = candidate.provenance.specification.intent.geography;
+  const ground = useMemo(
+    () =>
+      elevation &&
+      geography &&
+      islandGroundCoverGrid(
+        candidate.width,
+        candidate.height,
+        elevation,
+        geography,
+        candidate.provenance.seed,
+      ),
+    [candidate.width, candidate.height, candidate.provenance.seed, elevation, geography],
   );
+  const network = useMemo(
+    () => (routes || showReachability ? islandPathNetwork(candidate, false) : undefined),
+    [candidate, routes, showReachability],
+  );
+  const roadSurface = useMemo(() => islandRoadSurface(candidate), [candidate]);
+  const roadColors = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const road of roadSurface.values()) if (road) result.set(road.name, road.color);
+    return result;
+  }, [roadSurface]);
   const colors = useToken('colors', [
     'blue.900',
     'green.700',
@@ -66,7 +138,8 @@ export function IslandCandidatePreview({ candidate }: { candidate: IslandCandida
   }, [candidate.provenance.definitions, colors]);
   useEffect(() => {
     const target = canvas.current;
-    const context = target?.getContext('2d');
+    if (!target) return;
+    const context = target.getContext('2d');
     if (!context) return;
     const [water, land, dirt, footprint, shore, boat] = colors;
     const { width, height, terrain, instances } = candidate;
@@ -82,10 +155,34 @@ export function IslandCandidatePreview({ candidate }: { candidate: IslandCandida
         scale - 2 * inset,
       );
     };
-    terrain.forEach((value, i) =>
-      cell(i % width, Math.floor(i / width), [water, land, dirt][value]),
-    );
+    terrain.forEach((value, i) => {
+      const road = roadSurface.get(i);
+      const painted = value === 2 && road !== null && !routes;
+      let color = value === 0 ? water : painted ? (road?.color ?? dirt) : land;
+      if (elevation && ground) {
+        const level = elevation[i];
+        if (view === 'elevation')
+          color = level < 0 ? `hsl(204 49% ${49 + level * 2}%)` : `hsl(73 35% ${36 + level * 3}%)`;
+        else if (!painted) color = groundColors[ground[i]];
+      }
+      cell(i % width, Math.floor(i / width), color);
+    });
+    if (elevation) drawCliffEdges(context, elevation, width, height, scale);
     if (network) drawRoutes(context, candidate, network, scale, colors[11]);
+    if (highlightedRoad) {
+      context.beginPath();
+      context.strokeStyle = '#ead0ff';
+      context.lineWidth = 3;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      highlightedRoad.forEach(({ x, y }, i) => {
+        const px = (x + 0.5) * scale;
+        const py = (height - y - 0.5) * scale;
+        if (i === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      });
+      context.stroke();
+    }
     for (const instance of instances) {
       const {
         anchor,
@@ -113,10 +210,32 @@ export function IslandCandidatePreview({ candidate }: { candidate: IslandCandida
       for (const { x, y } of network.unreachable)
         context.strokeRect(x * scale, (height - 1 - y) * scale, scale, scale);
     }
-  }, [candidate, colors, network, populationColors]);
+  }, [
+    candidate,
+    colors,
+    elevation,
+    ground,
+    highlightedRoad,
+    network,
+    populationColors,
+    roadSurface,
+    routes,
+    view,
+  ]);
 
   return (
     <VStack align="stretch" spacing={3}>
+      {elevation && (
+        <Select
+          aria-label="Geography view"
+          size="sm"
+          value={view}
+          onChange={(event) => setView(event.target.value as typeof view)}
+        >
+          <option value="surface">Terrain surfaces</option>
+          <option value="elevation">Elevation</option>
+        </Select>
+      )}
       <Box
         as="canvas"
         ref={canvas}
@@ -127,13 +246,15 @@ export function IslandCandidatePreview({ candidate }: { candidate: IslandCandida
         aria-label="Candidate terrain, landing, trail and placements"
         role="img"
       />
-      <Checkbox
-        size="sm"
-        isChecked={showReachability}
-        onChange={(event) => setShowReachability(event.target.checked)}
-      >
-        Show walkable routes
-      </Checkbox>
+      {!routes && (
+        <Checkbox
+          size="sm"
+          isChecked={showReachability}
+          onChange={(event) => setShowReachability(event.target.checked)}
+        >
+          Show walkable routes
+        </Checkbox>
+      )}
       {network && (
         <Text fontSize="xs" color="editorMutedText">
           {network.routes.length + network.unreachable.length === 0
@@ -145,9 +266,41 @@ export function IslandCandidatePreview({ candidate }: { candidate: IslandCandida
       <HStack spacing={4} flexWrap="wrap" fontSize="xs" color="editorMutedText">
         <Text>Pink · land access and clearance</Text>
         <Text>Cyan · boat approach</Text>
-        <Text>Orange · dirt paths</Text>
+        {!routes && (!elevation || view === 'surface') && <Text>Orange · dirt paths</Text>}
         <Text>Yellow · occupied footprints</Text>
       </HStack>
+      {!routes && view === 'surface' && roadColors.size > 0 && (
+        <HStack spacing={3} flexWrap="wrap" fontSize="xs" color="editorMutedText">
+          {[...roadColors].map(([name, color]) => (
+            <HStack key={name} spacing={1.5}>
+              <Box boxSize="8px" bg={color} />
+              <Text>{name}</Text>
+            </HStack>
+          ))}
+        </HStack>
+      )}
+      {elevation && (
+        <HStack spacing={3} flexWrap="wrap" fontSize="xs" color="editorMutedText">
+          {view === 'elevation' ? (
+            <Text>Dark to light · deep water to higher ground</Text>
+          ) : (
+            Object.entries({
+              Sea: groundColors.sea,
+              Shallows: groundColors.shallows,
+              Sand: groundColors.sand,
+              ...(ground?.includes('grass') ? { Grass: groundColors.grass } : {}),
+              ...(ground?.includes('dry-grass') ? { 'Dry grass': groundColors['dry-grass'] } : {}),
+              Rock: groundColors.rock,
+            }).map(([label, color]) => (
+              <HStack key={label} spacing={1.5}>
+                <Box boxSize="8px" bg={color} />
+                <Text>{label}</Text>
+              </HStack>
+            ))
+          )}
+          <Text>Dark edges · cliffs</Text>
+        </HStack>
+      )}
       <HStack spacing={4} flexWrap="wrap" fontSize="xs" color="editorMutedText">
         {[...populationColors].map(([id, { name, color }]) => (
           <HStack key={id} spacing={1.5}>

@@ -1,4 +1,3 @@
-import React from 'react';
 import { HStack, IconButton, Tooltip } from '@chakra-ui/react';
 import { FiCornerUpLeft, FiCornerUpRight } from 'react-icons/fi';
 import {
@@ -39,6 +38,16 @@ function documentHistoryDepth(
         (direction === 'past' ? state.cutscenePast : state.cutsceneFuture)[document.cutsceneId]
           ?.length ?? 0
       );
+    case 'island-specification':
+    case 'island-element': {
+      const id =
+        document.kind === 'island-specification' ? document.specificationId : document.elementId;
+      return (
+        (direction === 'past' ? state.islandConceptPast : state.islandConceptFuture)[
+          `${document.kind}:${id}`
+        ]?.length ?? 0
+      );
+    }
     default:
       return 0;
   }

@@ -15,6 +15,7 @@ import {
 } from './islandPlanningModel';
 import {
   generateGeography,
+  noiseField,
   randomStream,
   tileIndex,
   walkingBlockers,
@@ -24,6 +25,13 @@ import {
   type GeographyRoute,
   type TerrainCell,
 } from './islandGeography';
+import {
+  adjacentIslandCells,
+  buildIslandElevation,
+  isCliffEdge,
+  islandGroundCoverGrid,
+  islandRidgeProfile,
+} from './islandRelief';
 import {
   condition,
   distance,
@@ -40,6 +48,13 @@ import {
   walkingRoutes,
 } from './islandPathNetwork';
 import { paintPathNetwork, selectedIslandPathStyle } from './islandPathStyles';
+import { islandTextureField, paintTrailGraph } from './islandTrailGraph';
+import { roadStyles } from './islandTrailEndpoints';
+import {
+  compileIslandGraph,
+  createIslandGenerationGraph,
+  type IslandGenerationNode,
+} from './islandGenerationGraph';
 
 export interface IslandPlanningResources {
   definitions: IslandElementDefinition[];
@@ -57,6 +72,8 @@ interface ResolvedRequest {
 interface ResolvedIsland {
   requests: ResolvedRequest[];
   features: PreparedIslandFeature[];
+  roadStyles: ReturnType<typeof roadStyles>;
+  definitions: IslandElementDefinition[];
 }
 
 function validateBounds(bounds: Preference, label: string, integer = false) {
@@ -97,6 +114,8 @@ function resolve(
         throw new Error(
           `${request.id} must use the ${definition.placement.kind} placement of ${definition.id}.`,
         );
+      if (definition.placement.kind === 'trail' && definition.placement.roadStyle)
+        throw new Error(`${request.id} must reference a road network definition; use ${definition.id} on a segment.`);
       validateBounds(request.count, `${request.id} count`, true);
       const single =
         request.placement.kind !== 'population' || request.placement.distribution.kind === 'fixed';
@@ -147,9 +166,21 @@ function resolve(
     })
     .sort((a, b) => a.request.id.localeCompare(b.request.id, 'en'));
 
+  const styles = roadStyles([...definitions.values()]);
+  const used = new Map(resolved.map(({ definition }) => [definition.id, definition]));
+  for (const { request } of resolved) {
+    if (request.placement.kind !== 'trail') continue;
+    for (const { style } of request.placement.roadNetwork?.connections ?? []) {
+      if (!style) continue;
+      if (!styles.has(style)) throw new Error(`${request.id} refers to missing road style ${style}.`);
+      used.set(style, definitions.get(style)!);
+    }
+  }
   return {
     requests: resolved,
     features: prepareIslandFeatures(resolved.map(({ request }) => request)),
+    roadStyles: styles,
+    definitions: [...used.values()],
   };
 }
 
@@ -168,28 +199,17 @@ function traverse(
   height: number,
   blocked: ReadonlySet<number>,
   water = false,
+  elevation?: readonly number[],
 ): Set<number> {
   const seen = new Set<number>();
-  const add = (x: number, y: number) => {
-    const index = y * width + x;
-    if (
-      x >= 0 &&
-      y >= 0 &&
-      x < width &&
-      y < height &&
-      (terrain[index] === 0) === water &&
-      !blocked.has(index)
-    )
-      seen.add(index);
+  const add = (cell: number) => {
+    if ((terrain[cell] === 0) === water && !blocked.has(cell)) seen.add(cell);
   };
-  add(start.x, start.y);
-  for (const index of seen) {
-    const x = index % width;
-    const y = Math.floor(index / width);
-    add(x + 1, y);
-    add(x - 1, y);
-    add(x, y + 1);
-    add(x, y - 1);
+  if (start.x < 0 || start.x >= width || start.y < 0 || start.y >= height) return seen;
+  add(tileIndex(start, width));
+  for (const cell of seen) {
+    for (const next of adjacentIslandCells(cell, width, height))
+      if (!isCliffEdge(elevation, cell, next)) add(next);
   }
   return seen;
 }
@@ -277,11 +297,38 @@ function landDomain(
 
 type PlannedLayout = Omit<IslandCandidate, 'diagnostics' | 'status' | 'penalty' | 'curated'>;
 
+function landAccessTile(
+  instance: IslandInstance,
+  width: number,
+  height: number,
+  blocked: ReadonlySet<number>,
+): Tile | undefined {
+  const { anchor, footprint, blocksWalking } = instance;
+  if (!blocksWalking) return anchor;
+  const occupied = footprint.length ? footprint : [anchor];
+  let closest: Tile | undefined;
+  let nearest = Infinity;
+  for (const point of occupied) {
+    for (const cell of adjacentIslandCells(tileIndex(point, width), width, height)) {
+      const x = cell % width;
+      const y = Math.floor(cell / width);
+      if (x === 0 || x === width - 1 || y === 0 || y === height - 1 || blocked.has(cell))
+        continue;
+      const steps = Math.abs(x - anchor.x) + Math.abs(y - anchor.y);
+      if (steps >= nearest) continue;
+      closest = { x, y };
+      nearest = steps;
+    }
+  }
+  return closest;
+}
+
 function layoutAttempt(
   provenance: IslandCandidate['provenance'],
   island: ResolvedIsland,
   attempt: number,
   adapter: GeographyAdapter,
+  steps: ReturnType<typeof compileIslandGraph>,
 ): IslandCandidate {
   const { requests: resolved, features } = island;
   const { width, height } = provenance.specification.intent;
@@ -290,7 +337,10 @@ function layoutAttempt(
   const instances: IslandInstance[] = [];
   const requirements: GeographyRequirement[] = [];
   const connections: GeographyConnection[] = [];
-  const completeRoutes = new Map<number, (route: GeographyRoute) => void>();
+  const completeRoutes: ((
+    routes: (GeographyRoute | undefined)[],
+    terrain: TerrainCell[],
+  ) => void)[] = [];
   const reserved = new Set<number>();
   const footprints = new Set<number>();
   const walking = new Set<number>();
@@ -319,23 +369,46 @@ function layoutAttempt(
   }
 
   function planFeatures(stage: PreparedIslandFeature['stage']) {
+    const blocked = walkingBlockers(instances, width);
     for (const feature of features) {
       if (feature.stage !== stage) continue;
       const plans = feature.plan(
-        { width, height, inside, landAccessFor: (id) => endpoints.get(id)?.[0], random },
+        {
+          width,
+          height,
+          inside,
+          roadStyles: island.roadStyles,
+          landAccessFor: (id, site = 0) => {
+            const anchor = endpoints.get(id)?.[site];
+            if (!anchor) return;
+            const instance = instances.filter(({ request }) => request === id)[site];
+            return landAccessTile(instance, width, height, blocked);
+          },
+          random,
+        },
         (request) => preferredCount(request, relaxed),
       );
       for (const { requestId, plan } of plans) {
-        if ('realize' in plan)
-          completeRoutes.set(connections.length, (route) =>
-            addFeature(requestId, plan.realize(route)),
-          );
-        else addFeature(requestId, plan);
-        if (plan.connection) connections.push(plan.connection);
+        if ('realize' in plan) {
+          const offset = connections.length;
+          connections.push(...plan.connections);
+          completeRoutes.push((routes, terrain) => {
+            const group = routes.slice(offset, offset + plan.connections.length);
+            const feature = plan.realize(group);
+            if (!feature) return;
+            addFeature(requestId, feature);
+            for (const point of feature.requirements.dirt) {
+              const cell = index(point);
+              if (terrain[cell] !== 0) terrain[cell] = 2;
+            }
+          });
+        } else {
+          addFeature(requestId, plan);
+          if (plan.connection) connections.push(plan.connection);
+        }
       }
     }
   }
-  planFeatures('access');
 
   function addPopulation(source: ResolvedRequest, anchor: Tile) {
     const placement = source.definition.placement;
@@ -364,149 +437,316 @@ function layoutAttempt(
     return true;
   }
 
-  for (const source of resolved) {
-    const { request } = source;
-    if (request.placement.kind !== 'population') continue;
-    const { distribution } = request.placement;
-    if (distribution.kind !== 'site' && distribution.kind !== 'fixed') continue;
-    const desired = request.count.desired ?? request.count.allowed;
-    const count =
-      distribution.kind === 'site' && !relaxed
-        ? desired.min +
-          Math.floor(random(`site-count/${request.id}`)() * (desired.max - desired.min + 1))
-        : preferredCount(request, relaxed);
-    if (!count) continue;
-    const proposals =
-      distribution.kind === 'fixed'
-        ? [distribution.at]
-        : plannedSiteProposals(width, height, random(request.id));
-    const anchors: Tile[] = [];
-    for (const anchor of proposals) {
-      if (!addPopulation(source, anchor)) continue;
-      const site = instances[instances.length - 1];
-      anchors.push(anchor);
-      requirements.push({
-        request: request.id,
-        land: [anchor, ...site.footprint, ...site.clearance],
-        water: [],
-        dirt: [],
-      });
-      if (anchors.length === count) break;
-    }
-    if (anchors.length) endpoints.set(request.id, anchors);
+  const roadSiteMinimums = new Map<string, number>();
+  for (const { request } of resolved) {
+    if (request.placement.kind !== 'trail' || preferredCount(request, relaxed) === 0) continue;
+    for (const { request: feature, site } of request.placement.roadNetwork?.anchors ?? [])
+      roadSiteMinimums.set(feature, Math.max(roadSiteMinimums.get(feature) ?? 0, site + 1));
   }
 
-  // Preplanned endpoints can shape terrain. Relationships involving scattered placements
-  // still use the finished layout in the existing constraint evaluator.
-  for (const { request, constraints } of resolved) {
-    const anchors = endpoints.get(request.id);
-    if (!anchors) continue;
-    for (const constraint of constraints) {
-      if (constraint.kind !== 'reachable') continue;
-      const { target } = constraint;
-      const targets = instances
-        .filter((instance) => matchesConstraintTarget(instance, target))
-        .map(({ anchor }) => anchor);
-      if (constraint.hopRange) {
-        const { links } = connectWalkingStops(
-          anchors,
-          targets,
-          { min: 0, max: constraint.hopRange.max },
-          (from, to) => Math.abs(from.x - to.x) + Math.abs(from.y - to.y),
-        );
-        for (const { from, to } of links)
-          connections.push({ from, to: [to], surface: 'land', width: 1 });
-        continue;
+  function planSites(sources: readonly ResolvedRequest[], density?: (tile: Tile) => number) {
+    for (const source of sources) {
+      const { request } = source;
+      if (request.placement.kind !== 'population') continue;
+      const { distribution } = request.placement;
+      if (distribution.kind !== 'site' && distribution.kind !== 'fixed') continue;
+      const desired = request.count.desired ?? request.count.allowed;
+      const baseline =
+        distribution.kind === 'site' && !relaxed
+          ? desired.min +
+            Math.floor(random(`site-count/${request.id}`)() * (desired.max - desired.min + 1))
+          : preferredCount(request, relaxed);
+      const count = Math.max(baseline, roadSiteMinimums.get(request.id) ?? 0);
+      if (!count) continue;
+      const proposals =
+        distribution.kind === 'fixed'
+          ? [distribution.at]
+          : plannedSiteProposals(width, height, random(request.id));
+      const ordered = density
+        ? Array.from(proposals).sort((a, b) => density(b) - density(a))
+        : proposals;
+      const anchors: Tile[] = [];
+      for (const anchor of ordered) {
+        if (!addPopulation(source, anchor)) continue;
+        const site = instances[instances.length - 1];
+        anchors.push(anchor);
+        requirements.push({
+          request: request.id,
+          land: [anchor, ...site.footprint, ...site.clearance],
+          water: [],
+          dirt: [],
+        });
+        if (anchors.length === count) break;
       }
-      for (const from of anchors) {
-        const to = targets.filter(({ x, y }) => x !== from.x || y !== from.y);
-        if (to.length) connections.push({ from, to, surface: 'land', width: 1 });
-      }
+      if (anchors.length) endpoints.set(request.id, anchors);
     }
   }
-  planFeatures('connection');
 
-  const blockedLand = walkingBlockers(instances, width);
-  const { terrain, routes } = adapter({
-    width,
-    height,
-    requirements,
-    connections,
-    blockedLand,
-    random: random('geography'),
-  });
-  if (
-    routes.length !== connections.length ||
-    terrain.length !== width * height ||
-    terrain.some((cell) => cell !== 0 && cell !== 1 && cell !== 2)
-  )
-    throw new Error('The geography adapter returned an invalid layout.');
-  routes.forEach((route, i) => {
-    if (!route) return;
-    if (connections[i].surface !== 'water')
-      route.centerline.forEach((point) => walking.add(index(point)));
-    completeRoutes.get(i)?.(route);
-  });
-  const geographyReserved = new Set(reserved);
-  for (const source of resolved) {
-    const { request, definition, constraints } = source;
-    if (request.placement.kind !== 'population' || definition.placement.kind !== 'population')
-      continue;
-    const { distribution } = request.placement;
-    if (distribution.kind === 'fixed' || distribution.kind === 'site') continue;
-    const domain = landDomain(terrain, width, height, geographyReserved, definition.placement);
-    const density = constraints.find((constraint) => constraint.kind === 'density');
-    const desiredDensity =
-      density &&
-      (relaxed ? density.bounds.allowed : (density.bounds.desired ?? density.bounds.allowed));
-    const maximum = (
-      relaxed ? request.count.allowed : (request.count.desired ?? request.count.allowed)
-    ).max;
-    const count = Math.min(
-      maximum,
-      Math.max(
-        preferredCount(request, relaxed),
-        Math.ceil((desiredDensity?.min ?? 0) * domain.length),
+  function planConnections() {
+    // Preplanned endpoints can shape terrain. Relationships involving scattered placements
+    // still use the finished layout in the existing constraint evaluator.
+    for (const { request, constraints } of resolved) {
+      const anchors = endpoints.get(request.id);
+      if (!anchors) continue;
+      for (const constraint of constraints) {
+        if (constraint.kind !== 'reachable') continue;
+        const { target } = constraint;
+        const targets = instances
+          .filter((instance) => matchesConstraintTarget(instance, target))
+          .map(({ anchor }) => anchor);
+        if (constraint.hopRange) {
+          const { links } = connectWalkingStops(
+            anchors,
+            targets,
+            { min: 0, max: constraint.hopRange.max },
+            (from, to) => Math.abs(from.x - to.x) + Math.abs(from.y - to.y),
+          );
+          for (const { from, to } of links)
+            connections.push({ from, to: [to], surface: 'land', width: 1 });
+          continue;
+        }
+        for (const from of anchors) {
+          const to = targets.filter(({ x, y }) => x !== from.x || y !== from.y);
+          if (to.length) connections.push({ from, to, surface: 'land', width: 1 });
+        }
+      }
+    }
+    planFeatures('connection');
+  }
+
+  function shapeTerrain(coastField: (tile: Tile) => number) {
+    const blockedLand = walkingBlockers(instances, width);
+    const { terrain, routes } = adapter({
+      width,
+      height,
+      requirements,
+      connections,
+      blockedLand,
+      random: random('geography'),
+      coastField,
+    });
+    if (
+      routes.length !== connections.length ||
+      terrain.length !== width * height ||
+      terrain.some((cell) => cell !== 0 && cell !== 1 && cell !== 2)
+    )
+      throw new Error('The geography adapter returned an invalid layout.');
+    routes.forEach((route, i) => {
+      if (!route) return;
+      if (connections[i].surface !== 'water')
+        route.centerline.forEach((point) => walking.add(index(point)));
+    });
+    completeRoutes.forEach((complete) => complete(routes, terrain));
+    const settings = provenance.specification.intent.geography;
+    if (!settings) return { terrain };
+    const elevation = buildIslandElevation({
+      width,
+      height,
+      terrain,
+      settings,
+      seed: provenance.seed,
+      landforms: provenance.specification.intent.landforms ?? [],
+      landing: instances
+        .filter(({ boat }) => boat !== undefined)
+        .flatMap(({ clearance }) => clearance),
+      corridors: routes.flatMap((route, i) =>
+        route && connections[i].surface !== 'water' ? route.corridor : [],
       ),
-    );
-    const proposals = islandScatterOrders[distribution.kind](
-      domain,
-      random(request.id),
-      distribution,
-    );
-    let placed = 0;
-    for (const point of proposals) {
-      if (placed >= count) break;
-      const fits = constraints.every((constraint) => {
-        if (constraint.kind !== 'separation') return true;
-        const { target, bounds } = constraint;
-        const separation = relaxed ? bounds.allowed.min : (bounds.desired ?? bounds.allowed).min;
-        return instances.every(
-          (instance) =>
-            !('request' in target
-              ? instance.request === target.request
-              : instance.tags.includes(target.tag)) ||
-            distance(point, instance.anchor) >= separation,
-        );
-      });
-      if (fits && addPopulation(source, point)) placed++;
+      // Keep the island's relief field stable while retrying site locations for the same seed.
+      random: randomStream(provenance.seed, '0/elevation'),
+    });
+    return { terrain, elevation };
+  }
+
+  function scatter(
+    terrain: TerrainCell[],
+    elevation?: number[],
+    densityField?: (tile: Tile) => number,
+  ) {
+    const geographyReserved = new Set(reserved);
+    const settings = provenance.specification.intent.geography;
+    const ground =
+      settings &&
+      elevation &&
+      islandGroundCoverGrid(width, height, elevation, settings, provenance.seed);
+    for (const source of resolved) {
+      const { request, definition, constraints } = source;
+      if (request.placement.kind !== 'population' || definition.placement.kind !== 'population')
+        continue;
+      const { distribution, preferredGround } = request.placement;
+      if (distribution.kind === 'fixed' || distribution.kind === 'site') continue;
+      const domain = landDomain(terrain, width, height, geographyReserved, definition.placement);
+      const density = constraints.find((constraint) => constraint.kind === 'density');
+      const desiredDensity =
+        density &&
+        (relaxed ? density.bounds.allowed : (density.bounds.desired ?? density.bounds.allowed));
+      const maximum = (
+        relaxed ? request.count.allowed : (request.count.desired ?? request.count.allowed)
+      ).max;
+      const count = Math.min(
+        maximum,
+        Math.max(
+          preferredCount(request, relaxed),
+          Math.ceil((desiredDensity?.min ?? 0) * domain.length),
+        ),
+      );
+      const proposals = islandScatterOrders[distribution.kind](
+        domain,
+        random(request.id),
+        distribution,
+      );
+      if (preferredGround || densityField) {
+        const score = (tile: Tile) =>
+          Number(preferredGround !== undefined && ground![index(tile)] === preferredGround) +
+          (densityField?.(tile) ?? 0);
+        proposals.sort((a, b) => score(b) - score(a));
+      }
+      let placed = 0;
+      for (const point of proposals) {
+        if (placed >= count) break;
+        const fits = constraints.every((constraint) => {
+          if (constraint.kind !== 'separation') return true;
+          const { target, bounds } = constraint;
+          const separation = relaxed ? bounds.allowed.min : (bounds.desired ?? bounds.allowed).min;
+          return instances.every(
+            (instance) =>
+              !('request' in target
+                ? instance.request === target.request
+                : instance.tags.includes(target.tag)) ||
+              distance(point, instance.anchor) >= separation,
+          );
+        });
+        if (fits && addPopulation(source, point)) placed++;
+      }
     }
   }
-  return assessLayout(
-    { provenance, attempt, width, height, terrain, instances, requirements },
-    island,
+  const fields = new Map<string, (tile: Tile) => number>();
+  const seeds = new Map<string, number>();
+  const terrains = new Map<string, ReturnType<typeof shapeTerrain>>();
+  const placements = new Map<string, PlannedLayout>();
+  const networks = new Map<string, ReturnType<typeof islandPathNetwork>['routes']>();
+  const surfaces = new Map<string, (candidate: IslandCandidate) => void>();
+  const graph = provenance.specification.intent.trailGraph;
+  const style = graph ? undefined : selectedIslandPathStyle(provenance);
+  const siteRequests = new Set(
+    steps.flatMap(({ node }) => (node.kind === 'site' ? [node.request] : [])),
   );
+  const evaluate = {
+    inputs(node) {
+      seeds.set(node.id, provenance.seed);
+    },
+    landing() {
+      planFeatures('access');
+    },
+    sites() {
+      planSites(resolved.filter(({ request }) => !siteRequests.has(request.id)));
+    },
+    site(node, inputs) {
+      planSites([byId.get(node.request)!], fields.get(inputs.density));
+    },
+    connections() {
+      planConnections();
+    },
+    noise(node, inputs) {
+      const stream = randomStream(
+        seeds.get(inputs.attributes)!,
+        node.offset ? `${attempt}/geography/${node.offset}` : `${attempt}/geography`,
+      );
+      // Match the base adapter's stream after its two radius samples.
+      stream();
+      stream();
+      fields.set(node.id, noiseField(width, height, node.scale, stream));
+    },
+    texture(node) {
+      fields.set(node.id, islandTextureField(node.mask, width, height));
+    },
+    geography(node, inputs) {
+      terrains.set(node.id, shapeTerrain(fields.get(inputs.field)!));
+    },
+    scatter(node, inputs) {
+      const { terrain, elevation } = terrains.get(inputs.terrain)!;
+      scatter(terrain, elevation, fields.get(inputs.density));
+      placements.set(node.id, {
+        provenance,
+        attempt,
+        width,
+        height,
+        terrain,
+        ...(elevation && { elevation }),
+        instances,
+        requirements,
+      });
+    },
+    routes(node, inputs) {
+      networks.set(
+        node.id,
+        graph || style
+          ? islandPathNetwork(placements.get(inputs.placements)!, style === 'winding').routes
+          : [],
+      );
+    },
+    trail(node, inputs) {
+      const routes = networks.get(inputs.routes)!;
+      surfaces.set(node.id, (candidate) => {
+        if (graph) paintTrailGraph(candidate, graph, routes);
+        else if (style) paintPathNetwork(candidate, routes, style);
+      });
+    },
+    output(_node, inputs) {
+      const candidate = assessLayout(placements.get(inputs.placements)!, island);
+      if (inputs.surface && (graph || style)) {
+        candidate.terrain = [...candidate.terrain];
+        surfaces.get(inputs.surface)!(candidate);
+      }
+      return candidate;
+    },
+  } satisfies {
+    [K in IslandGenerationNode['kind']]: (
+      node: IslandGenerationNode & { kind: K },
+      inputs: Record<string, string>,
+    ) => IslandCandidate | void;
+  };
+  for (const { node, inputs } of steps) {
+    const run = evaluate[node.kind] as (
+      node: IslandGenerationNode,
+      inputs: Record<string, string>,
+    ) => IslandCandidate | void;
+    const result = run(node, inputs);
+    if (result) return result;
+  }
+  throw new Error('Island graph did not produce a candidate.');
 }
 
 function assessLayout(
   layout: PlannedLayout,
   { requests: resolved, features }: ResolvedIsland,
 ): IslandCandidate {
-  const { width, height, instances, terrain, requirements } = layout;
+  const { width, height, instances, terrain, elevation, requirements } = layout;
+  const { seed, specification } = layout.provenance;
+  const settings = specification.intent.geography;
+  const ground =
+    settings && elevation && islandGroundCoverGrid(width, height, elevation, settings, seed);
   const index = (point: Tile) => tileIndex(point, width);
   const extent = (instance: IslandInstance) =>
     instance.footprint.length ? instance.footprint : [instance.anchor];
   const diagnostics: IslandDiagnostic[] = [];
+  for (const landform of specification.intent.landforms ?? []) {
+    if (!landform.enabled) continue;
+    const profile = islandRidgeProfile(landform, width, height, seed);
+    const peak = elevation!.reduce(
+      (highest, level, cell) => profile(cell) >= 0.8 ? Math.max(highest, level) : highest,
+      0,
+    );
+    diagnostics.push(numericCheck(
+      {
+        id: `landform/${landform.id}/height`,
+        request: landform.id,
+        message: `${landform.name} reaches elevation ${peak} of its preferred ${landform.height}.`,
+      },
+      peak,
+      { allowed: { min: 0, max: settings!.relief }, desired: { min: landform.height, max: settings!.relief } },
+    ));
+  }
   const occupied = new Set<number>();
   const clearanceOwners = new Map<number, Set<string>>();
   for (const { id, clearance } of instances) {
@@ -529,7 +769,7 @@ function assessLayout(
   const reachableFrom = (anchor: Tile) => {
     const key = index(anchor);
     if (!reachability.has(key))
-      reachability.set(key, traverse(anchor, terrain, width, height, blocked));
+      reachability.set(key, traverse(anchor, terrain, width, height, blocked, false, elevation));
     return reachability.get(key)!;
   };
   const requestIds = new Set(resolved.map(({ request }) => request.id));
@@ -552,6 +792,24 @@ function assessLayout(
         request.count,
       ),
     );
+    if (request.placement.kind === 'population' && request.placement.preferredGround) {
+      const preferred = request.placement.preferredGround;
+      const matches = subjects.filter(({ anchor }) => ground![index(anchor)] === preferred).length;
+      diagnostics.push(
+        numericCheck(
+          {
+            id: 'preferred-ground',
+            request: request.id,
+            message: `${matches}/${subjects.length} on preferred ground (${preferred.replace('-', ' ')}).`,
+          },
+          matches,
+          {
+            allowed: { min: 0, max: subjects.length },
+            desired: { min: subjects.length, max: subjects.length },
+          },
+        ),
+      );
+    }
     for (const subject of subjects) {
       const placement = definition.placement;
       const correctType =
@@ -641,13 +899,17 @@ function assessLayout(
     );
   }
   const instancesFor = (id: string) => instances.filter(({ request }) => request === id);
-  const landAccessFor = (id: string) => instancesFor(id)[0]?.anchor;
+  const landAccessFor = (id: string, site = 0) => {
+    const instance = instancesFor(id)[site];
+    return instance && landAccessTile(instance, width, height, blocked);
+  };
   for (const feature of features) {
     diagnostics.push(
       ...feature.assess({
         width,
         height,
         terrain,
+        elevation,
         instancesFor,
         landAccessFor,
         reachableFrom,
@@ -674,16 +936,13 @@ export function validateIslandCandidate(
   catalogs: Omit<IslandPlanningResources, 'definitions'>,
 ): IslandCandidate {
   const candidate = islandCandidateSchema.parse(source);
-  const { provenance, attempt, width, height, terrain, instances, requirements, curated } =
-    candidate;
+  const { curated, ...layout } = candidate;
+  const { provenance } = layout;
   const resolved = resolve(provenance.specification, {
     ...catalogs,
     definitions: provenance.definitions,
   });
-  const checked = assessLayout(
-    { provenance, attempt, width, height, terrain, instances, requirements },
-    resolved,
-  );
+  const checked = assessLayout(layout, resolved);
   return { ...checked, curated: curated && checked.status === 'valid' };
 }
 
@@ -694,6 +953,9 @@ export function generateIslandCandidates(
   options: { budget?: number; geography?: GeographyAdapter } = {},
 ): IslandCandidate[] {
   const specification = islandSpecificationSchema.parse(source);
+  const steps = compileIslandGraph(
+    specification.intent.generationGraph ?? createIslandGenerationGraph(),
+  );
   const budget = options.budget ?? 6;
   if (!Number.isInteger(budget) || budget < 1 || budget > 32)
     throw new Error('Attempt budget must be 1–32.');
@@ -704,9 +966,7 @@ export function generateIslandCandidates(
   )
     throw new Error('Supply one to eight unsigned 32-bit seeds.');
   const resolved = resolve(specification, resources);
-  const definitions = [
-    ...new Map(resolved.requests.map(({ definition }) => [definition.id, definition])).values(),
-  ];
+  const { definitions } = resolved;
   const statusRank = { valid: 0, incomplete: 1, invalid: 2 };
   const compare = (a: IslandCandidate, b: IslandCandidate) =>
     statusRank[a.status] - statusRank[b.status] ||
@@ -716,7 +976,13 @@ export function generateIslandCandidates(
   return seeds
     .map((seed) => {
       const provenance = { seed, budget, revision: 1 as const, specification, definitions };
-      let best = layoutAttempt(provenance, resolved, 0, options.geography ?? generateGeography);
+      let best = layoutAttempt(
+        provenance,
+        resolved,
+        0,
+        options.geography ?? generateGeography,
+        steps,
+      );
       for (
         let attempt = 1;
         attempt < budget && (best.status !== 'valid' || best.penalty > 0);
@@ -727,13 +993,9 @@ export function generateIslandCandidates(
           resolved,
           attempt,
           options.geography ?? generateGeography,
+          steps,
         );
         if (compare(next, best) < 0) best = next;
-      }
-      const style = selectedIslandPathStyle(provenance);
-      if (style) {
-        best = { ...best, terrain: [...best.terrain] };
-        paintPathNetwork(best, islandPathNetwork(best, style === 'winding').routes, style);
       }
       return best;
     })

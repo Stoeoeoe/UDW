@@ -15,13 +15,14 @@ export function searchGrid(
   start: Point,
   width: number,
   height: number,
-  costAt: (x: number, y: number) => number,
+  costAt: (x: number, y: number, from: number) => number,
   reached: (cell: number) => boolean,
   estimate: (x: number, y: number) => number,
   diagonals = false,
 ): { cells: number[]; totalCost: number } | null {
   const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
-  const step = (x: number, y: number) => (inBounds(x, y) ? costAt(x, y) : Infinity);
+  const step = (x: number, y: number, from: number) =>
+    inBounds(x, y) ? costAt(x, y, from) : Infinity;
   const key = (x: number, y: number) => y * width + x;
   if (!inBounds(...start)) return null;
 
@@ -53,10 +54,14 @@ export function searchGrid(
       const nx = cx + dx;
       const ny = cy + dy;
       const next = key(nx, ny);
-      const price = step(nx, ny);
+      const price = step(nx, ny, current);
       if (price === Infinity || closed.has(next)) continue;
       const diagonal = dx !== 0 && dy !== 0;
-      if (diagonal && (step(cx + dx, cy) === Infinity || step(cx, cy + dy) === Infinity)) continue;
+      if (
+        diagonal &&
+        (step(cx + dx, cy, current) === Infinity || step(cx, cy + dy, current) === Infinity)
+      )
+        continue;
       const candidate = cost.get(current)! + price * (diagonal ? Math.SQRT2 : 1);
       const known = cost.get(next);
       if (known !== undefined && known <= candidate) continue;

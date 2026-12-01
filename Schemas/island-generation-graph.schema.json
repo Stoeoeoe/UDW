@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "island-generation-graph.schema.json",
+  "type": "object",
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": {
+            "enum": ["inputs", "landing", "sites", "site", "connections", "noise", "texture", "geography", "scatter", "routes", "trail", "output"]
+          },
+          "position": {
+            "type": "object",
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+            "required": ["x", "y"],
+            "additionalProperties": false
+          },
+          "scale": { "type": "number", "minimum": 1, "maximum": 96 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "request": { "type": "string", "minLength": 1 },
+          "mask": { "$ref": "island-trail-graph.schema.json#/properties/nodes/items/properties/mask" }
+        },
+        "required": ["id", "kind", "position"],
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "noise" } } },
+            "then": { "required": ["scale", "offset"] },
+            "else": { "not": { "anyOf": [{ "required": ["scale"] }, { "required": ["offset"] }] } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "site" } } },
+            "then": { "required": ["request"] },
+            "else": { "not": { "required": ["request"] } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "texture" } } },
+            "then": { "required": ["mask"] },
+            "else": { "not": { "required": ["mask"] } }
+          }
+        ],
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "input": { "type": "string" }
+        },
+        "required": ["from", "to", "input"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["nodes", "edges"],
+  "additionalProperties": false
+}

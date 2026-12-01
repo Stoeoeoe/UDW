@@ -11,15 +11,25 @@ import {
 import { ToolbarShell, ToolbarToggleButton } from '../Toolbar';
 
 export type GraphCommand =
-  | 'add'
-  | 'delete'
-  | 'copy'
-  | 'duplicate'
-  | 'paste'
-  | 'layout'
-  | 'fit'
-  | 'undo'
-  | 'redo';
+  'add' | 'delete' | 'copy' | 'duplicate' | 'paste' | 'layout' | 'fit' | 'undo' | 'redo';
+
+export function GraphDeleteButton({
+  disabled,
+  onClick,
+}: {
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <ToolbarToggleButton
+      label="Delete selection"
+      icon={<FiTrash2 />}
+      colorScheme="red"
+      isDisabled={disabled}
+      onClick={onClick}
+    />
+  );
+}
 
 export function GraphEditorToolbar({
   disabled,
@@ -61,13 +71,7 @@ export function GraphEditorToolbar({
         isDisabled={disabled || !canPaste}
         onClick={() => run('paste')}
       />
-      <ToolbarToggleButton
-        label="Delete selection"
-        icon={<FiTrash2 />}
-        colorScheme="red"
-        isDisabled={disabled || !selection}
-        onClick={() => run('delete')}
-      />
+      <GraphDeleteButton disabled={disabled || !selection} onClick={() => run('delete')} />
       <Box w="1px" h={4} bg="editorBorderSubtle" mx={1} />
       <ToolbarToggleButton
         label="Auto layout"

@@ -1,0 +1,14 @@
+{
+  "id": "base:huge_stone",
+  "name": "Huge Stone",
+  "tags": [
+    "stone"
+  ],
+  "placement": {
+    "kind": "population",
+    "footprint": 3,
+    "clearance": 1,
+    "blocksWalking": true
+  },
+  "$schema": "../../../../Schemas/island-element.schema.json"
+}

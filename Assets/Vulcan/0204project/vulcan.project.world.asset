@@ -85,3 +85,7 @@ MonoBehaviour:
     mapPrefab: {fileID: -5252562787932730757, guid: ef40c5f321e7ffe43b545e477b7f6c57, type: 3}
     locationData: {fileID: 447913706122126786, guid: ef40c5f321e7ffe43b545e477b7f6c57, type: 3}
     sourceAssetGuid: ef40c5f321e7ffe43b545e477b7f6c57
+  - mapId: base:wilderness-island-hub-seed-42
+    mapPrefab: {fileID: 4548742507463149730, guid: 3d23b71f664abbf4ab489ca7f55c1377, type: 3}
+    locationData: {fileID: 447913706122126786, guid: 3d23b71f664abbf4ab489ca7f55c1377, type: 3}
+    sourceAssetGuid: 3d23b71f664abbf4ab489ca7f55c1377

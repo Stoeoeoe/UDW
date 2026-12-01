@@ -116,18 +116,24 @@ function createWindow() {
   };
 
   const iconPath = getAppIconPath();
+  const hiddenTestWindow = process.env.VULCANUS_E2E_HIDDEN === '1';
 
   win = new BrowserWindow({
     icon: iconPath,
     autoHideMenuBar: true,
+    show: !hiddenTestWindow,
+    ...(hiddenTestWindow && { width: 1600, height: 1000 }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      // Playwright needs animation frames to check element stability while the window is hidden.
+      offscreen: hiddenTestWindow,
+      backgroundThrottling: !hiddenTestWindow,
     },
   });
 
-  win.maximize();
+  if (!hiddenTestWindow) win.maximize();
 
   // Initialize IPC Handlers
   setupIpcHandlers(win);
@@ -137,6 +143,10 @@ function createWindow() {
   win.setMenuBarVisibility(false);
 
   win.webContents.on('will-prevent-unload', (event) => {
+    if (hiddenTestWindow) {
+      event.preventDefault();
+      return;
+    }
     const choice = dialog.showMessageBoxSync(win!, {
       type: 'question',
       buttons: ['Close anyway', 'Cancel'],
@@ -153,7 +163,6 @@ function createWindow() {
   // Test active push message to Renderer-process.
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL);
-    win.webContents.openDevTools();
   } else {
     // win.loadFile('dist/index.html')
     win.loadFile(path.join(RENDERER_DIST, 'index.html'));

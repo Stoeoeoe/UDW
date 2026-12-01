@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "island-trail-graph.schema.json",
+  "type": "object",
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["seed", "routes", "noise", "texture", "paint", "output"] },
+          "position": {
+            "type": "object",
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+            "required": ["x", "y"],
+            "additionalProperties": false
+          },
+          "scale": { "type": "number", "minimum": 1, "maximum": 96 },
+          "seedOffset": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "mask": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "width": { "type": "integer", "minimum": 1, "maximum": 64 },
+              "height": { "type": "integer", "minimum": 1, "maximum": 64 },
+              "samples": {
+                "type": "array",
+                "maxItems": 4096,
+                "items": { "type": "integer", "minimum": 0, "maximum": 255 }
+              }
+            },
+            "required": ["name", "width", "height", "samples"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "kind", "position"],
+        "allOf": [
+          {
+            "if": { "properties": { "kind": { "const": "noise" } } },
+            "then": { "required": ["scale", "seedOffset"] },
+            "else": { "not": { "anyOf": [{ "required": ["scale"] }, { "required": ["seedOffset"] }] } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "paint" } } },
+            "then": { "required": ["threshold"] },
+            "else": { "not": { "required": ["threshold"] } }
+          },
+          {
+            "if": { "properties": { "kind": { "const": "texture" } } },
+            "then": { "required": ["mask"] },
+            "else": { "not": { "required": ["mask"] } }
+          }
+        ],
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "input": { "enum": ["seed", "routes", "mask", "terrain"] }
+        },
+        "required": ["from", "to", "input"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["nodes", "edges"],
+  "additionalProperties": false
+}

@@ -8,12 +8,14 @@ import {
   type OnConnectEnd,
 } from '@xyflow/react';
 import type { GraphCommand } from './GraphEditorToolbar';
+import { focusGraphOnPointerDown, isGraphDeleteKey } from './graphKeyboard';
 
 /** Shared canvas gestures and commands. Editors supply authored mutations and compatible node types. */
 export function useGraphEditor<N extends Node>({
   nodes,
   edges,
   disabled = false,
+  supportsCommand,
   run,
   move,
   finishDrag,
@@ -22,6 +24,7 @@ export function useGraphEditor<N extends Node>({
   nodes: readonly { id: string; kind: string }[];
   edges: readonly { id: string; source: string; target: string; kind: string }[];
   disabled?: boolean;
+  supportsCommand?: (command: GraphCommand) => boolean;
   run: (command: GraphCommand) => void;
   move: (nodes: { id: string; position: { x: number; y: number } }[]) => void;
   finishDrag: (nodes: N[], edge?: string) => void;
@@ -105,27 +108,20 @@ export function useGraphEditor<N extends Node>({
               y: 'redo',
             } as const
           )[key]
-        : key === 'delete' || key === 'backspace'
+        : isGraphDeleteKey(e)
           ? 'delete'
           : key === 'f'
             ? 'fit'
             : e.shiftKey && key === 'l'
               ? 'layout'
               : undefined;
-      if (!cmd) return;
+      if (!cmd || supportsCommand?.(cmd) === false) return;
       command(cmd);
     }
     e.preventDefault();
     e.stopPropagation();
   };
-  const onPointerDownCapture = (e: PointerEvent) => {
-    if (
-      !(e.target as HTMLElement).closest(
-        'input, textarea, select, button, [contenteditable="true"]',
-      )
-    )
-      root.current?.focus({ preventScroll: true });
-  };
+  const onPointerDownCapture = (e: PointerEvent) => focusGraphOnPointerDown(e, root);
   const canvasProps = {
     onConnectStart: (_: unknown, params: OnConnectStartParams) => {
       setPicker(undefined);
@@ -191,10 +187,11 @@ export function useGraphEditor<N extends Node>({
             })
           : [];
     },
-    onNodeDrag: (event: { clientX: number; clientY: number }, node: N, moved: N[]) => {
+    onNodeDrag: (event: MouseEvent | TouchEvent, node: N, moved: N[]) => {
       let nearest: string | undefined;
       if (moved.length === 1 && insertable(node)) {
-        const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        const pointer = 'changedTouches' in event ? event.changedTouches[0] : event;
+        const point = flow.screenToFlowPosition({ x: pointer.clientX, y: pointer.clientY });
         let distance = 28 / flow.getZoom();
         for (const edge of wires.current)
           for (const sample of edge.points) {

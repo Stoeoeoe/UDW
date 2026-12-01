@@ -15,6 +15,7 @@ export interface GeographyInput {
   connections: GeographyConnection[];
   blockedLand: ReadonlySet<number>;
   random: () => number;
+  coastField?: (tile: Tile) => number;
 }
 
 export type TerrainCell = 0 | 1 | 2;
@@ -23,6 +24,7 @@ export interface GeographyConnection {
   to: Tile[] | 'open-water';
   surface: 'land' | 'water' | 'dirt';
   width: number;
+  routing?: 'shortest' | 'winding';
 }
 
 export interface GeographyRoute {
@@ -88,12 +90,14 @@ export const generateGeography: GeographyAdapter = ({
   connections,
   blockedLand,
   random,
+  coastField,
 }) => {
   const centerX = width * 0.5;
   const centerY = height * 0.5;
   const radiusX = width * (0.32 + random() * 0.1);
   const radiusY = height * (0.32 + random() * 0.1);
-  const broad = noiseField(width, height, 10, random);
+  const baseField = noiseField(width, height, 10, random);
+  const broad = coastField ?? baseField;
   const detail = noiseField(width, height, 4, random);
   const index = (point: Tile) => tileIndex(point, width);
   const land = requirements.flatMap(({ land, dirt }) => [...land, ...dirt]);
@@ -130,7 +134,7 @@ export const generateGeography: GeographyAdapter = ({
     }
   }
   const walking = new Set<number>();
-  const routes = connections.map(({ from, to, surface, width: span }) => {
+  const routes = connections.map(({ from, to, surface, width: span, routing }) => {
     const water = surface === 'water';
     const targets = (to === 'open-water' ? edge : to).map(index);
     const canUse = (point: Tile) => {
@@ -150,6 +154,7 @@ export const generateGeography: GeographyAdapter = ({
         if (!canUse(point)) return Infinity;
         const cell = index(point);
         const reshaping = (terrain[cell] === 0) !== water;
+        if (routing === 'shortest') return 1 + (reshaping ? 8 : 0);
         return (
           (walking.has(cell) && !water ? 1 : 2) +
           broad(point) * 3 +

@@ -1,12 +1,17 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { generateIslandCandidates, validateIslandCandidate } from './islandPlanner';
 import { wildernessExample } from './islandPlanningExample';
-import { islandCandidateResourceSchema } from './islandPlanningModel';
+import { islandCandidateResourceSchema, islandElementSchema } from './islandPlanningModel';
 import { generateGeography, tileIndex, walkingBlockers } from './islandGeography';
 import { distance } from './islandConstraints';
 import { islandPathNetwork } from './islandPathNetwork';
 import { selectedIslandPathStyle } from './islandPathStyles';
+import { createTrailGraph } from './islandTrailGraphSchema';
+import { createIslandGenerationGraph } from './islandGenerationGraph';
+import { adjacentIslandCells, isCliffEdge, islandGroundCoverGrid } from './islandRelief';
+import { removeRoadSelection, syncRoadNetwork } from './islandTrailEndpoints';
 
 function wilderness() {
   const { specification, definitions } = wildernessExample('base');
@@ -19,6 +24,166 @@ function wilderness() {
 }
 
 describe('gameplay-first island generation', () => {
+  it('bakes a chain or a hub from three named Wilderness forage anchors', () => {
+    const { specification, resources } = wilderness();
+    const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
+    if (trail.placement.kind !== 'trail') throw new Error('Expected Wilderness dirt trail.');
+    const anchors = [
+      { id: 'landing', request: 'landing', site: 0 },
+      ...[0, 1, 2].map((site) => ({ id: `spot-${site + 1}`, request: 'forage', site })),
+    ];
+    const chain = [
+      { from: 'landing', to: 'spot-1' },
+      { from: 'spot-1', to: 'spot-2' },
+      { from: 'spot-2', to: 'spot-3' },
+    ];
+    const hub = [
+      { from: 'landing', to: 'spot-1' },
+      { from: 'spot-1', to: 'spot-2' },
+      { from: 'spot-1', to: 'spot-3' },
+    ];
+    for (const connections of [chain, hub]) {
+      trail.placement.roadNetwork = { anchors, connections };
+      const [candidate] = generateIslandCandidates(specification, resources, [42]);
+      expect(candidate.status).toBe('valid');
+      const road = candidate.instances.find(({ request }) => request === 'trail')!;
+      const spots = candidate.instances.filter(({ request }) => request === 'forage');
+      expect(road.roadSegments?.map(({ from, to }) => ({ from, to }))).toEqual(connections);
+      expect(road.roadSegments?.at(-1)?.centerline[0]).toEqual(
+        spots[connections === chain ? 1 : 0].anchor,
+      );
+      expect(road.roadSegments?.at(-1)?.centerline.at(-1)).toEqual(spots[2].anchor);
+      road.roadSegments!.pop();
+      const checked = validateIslandCandidate(candidate, resources);
+      expect(checked.diagnostics).toContainEqual(
+        expect.objectContaining({
+          request: 'trail',
+          id: connections === chain ? 'road/spot-2/spot-3' : 'road/spot-1/spot-3',
+          outcome: 'violated',
+        }),
+      );
+    }
+  });
+
+  it('connects the Wilderness forage hub to the walkable edge of Huge Stone', () => {
+    const { specification, resources } = wilderness();
+    const stone = islandElementSchema.parse(
+      JSON.parse(
+        readFileSync(
+          new URL(
+            '../../../../../Assets/Vulcan/0204project/island-elements/huge_stone.island-element.json',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ),
+    );
+    resources.definitions.push(stone);
+    specification.intent.requests.push({
+      id: 'huge_stone',
+      definition: stone.id,
+      count: { allowed: { min: 0, max: 1 } },
+      placement: { kind: 'population', distribution: { kind: 'site' } },
+    });
+    const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
+    if (trail.placement.kind !== 'trail') throw new Error('Expected Wilderness dirt trail.');
+    trail.placement.width = 2;
+    trail.placement.branches = ['huge_stone'];
+    const anchors = [
+      { id: 'landing', request: 'landing', site: 0 },
+      { id: 'hub', request: 'forage', site: 0 },
+      { id: 'outer-forage', request: 'forage', site: 1 },
+      { id: 'huge_stone', request: 'huge_stone', site: 0 },
+    ];
+    for (const reverse of [false, true]) {
+      const stoneLink = reverse
+        ? { from: 'huge_stone', to: 'hub' }
+        : { from: 'hub', to: 'huge_stone' };
+      trail.placement.roadNetwork = {
+        anchors,
+        connections: [
+          { from: 'landing', to: 'hub' },
+          { from: 'hub', to: 'outer-forage' },
+          stoneLink,
+        ],
+      };
+      const [candidate] = generateIslandCandidates(specification, resources, [42]);
+      expect(candidate.status).toBe('valid');
+      const placedStone = candidate.instances.find(({ request }) => request === 'huge_stone')!;
+      expect(placedStone.blocksWalking).toBe(true);
+      const road = candidate.instances.find(({ request }) => request === 'trail')!;
+      const segment = road.roadSegments!.at(-1)!;
+      expect(segment).toMatchObject(stoneLink);
+      const access = segment.centerline.at(reverse ? 0 : -1)!;
+      expect(placedStone.footprint).not.toContainEqual(access);
+      expect(placedStone.footprint.some((tile) => distance(tile, access) === 1)).toBe(true);
+      for (const tile of placedStone.footprint) expect(road.corridor).not.toContainEqual(tile);
+      expect(validateIslandCandidate(candidate, resources).diagnostics).toContainEqual(
+        expect.objectContaining({ id: 'road/hub/huge_stone', outcome: 'satisfied' }),
+      );
+    }
+  });
+
+  it('keeps a road bound to the second forage spot when the first anchor is deleted', () => {
+    const { specification, resources } = wilderness();
+    const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
+    if (trail.placement.kind !== 'trail') throw new Error('Expected Wilderness dirt trail.');
+    const network = {
+      anchors: [
+        { id: 'landing', request: 'landing', site: 0 },
+        { id: 'forage', request: 'forage', site: 0 },
+        { id: 'forage-2', request: 'forage', site: 1 },
+      ],
+      connections: [
+        { from: 'landing', to: 'forage-2' },
+        { from: 'forage-2', to: 'forage' },
+      ],
+    };
+    trail.placement = syncRoadNetwork(
+      removeRoadSelection(trail.placement, network, new Set(['forage']), new Set()),
+    );
+    expect(trail.placement.roadNetwork?.anchors.map(({ id }) => id)).toEqual([
+      'landing',
+      'forage-2',
+    ]);
+    const [candidate] = generateIslandCandidates(specification, resources, [42]);
+    expect(candidate.status).toBe('valid');
+    expect(candidate.diagnostics).toContainEqual(
+      expect.objectContaining({ id: 'road/forage-2/landing', outcome: 'satisfied' }),
+    );
+  });
+
+  it('bakes two Wilderness forage destinations as one dirt trail', () => {
+    const { specification, resources } = wilderness();
+    const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
+    const forage = specification.intent.requests.find(({ id }) => id === 'forage')!;
+    if (trail.placement.kind !== 'trail' || forage.placement.kind !== 'population')
+      throw new Error('Expected Wilderness Island trail and forage.');
+    specification.intent.requests.push({
+      ...forage,
+      id: 'forage-west',
+      count: { allowed: { min: 1, max: 1 } },
+      placement: { ...forage.placement, distribution: { kind: 'fixed', at: { x: 18, y: 19 } } },
+    });
+    trail.placement.branches = ['forage-west'];
+    const [candidate] = generateIslandCandidates(specification, resources, [42]);
+    expect(candidate.status).toBe('valid');
+    const roads = candidate.instances.filter(({ request }) => request === 'trail');
+    expect(roads).toHaveLength(1);
+    for (const id of ['forage', 'forage-west']) {
+      const destination = candidate.instances.find(({ request }) => request === id)!;
+      expect(roads[0].corridor).toContainEqual(destination.anchor);
+      expect(candidate.terrain[tileIndex(destination.anchor, candidate.width)]).toBe(2);
+    }
+    expect(validateIslandCandidate(candidate, resources).diagnostics).toContainEqual(
+      expect.objectContaining({ id: 'trail-access', outcome: 'satisfied' }),
+    );
+    trail.placement.branches = ['forage'];
+    expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(
+      /distinct features/,
+    );
+  });
+
   it('produces deterministic, saveable wilderness candidates with a reachable forage site', () => {
     const { specification, resources } = wilderness();
     const batch = generateIslandCandidates(specification, resources, [42, 43]);
@@ -57,6 +222,124 @@ describe('gameplay-first island generation', () => {
     expect(beach.boat).toEqual({ x: 26, y: 13 });
     expect(after.terrain[tileIndex(beach.boat!, after.width)]).toBe(0);
     expect(after.terrain[tileIndex(beach.anchor, after.width)]).toBeGreaterThan(0);
+  });
+
+  it('builds varied relief and surfaces while keeping Wilderness landings and forage reachable', () => {
+    const { specification, resources } = wilderness();
+    const seeds = [42, 43, 44, 45];
+    const batch = generateIslandCandidates(specification, resources, seeds);
+    expect(batch).toEqual(generateIslandCandidates(specification, resources, seeds));
+    expect(new Set(batch.map(({ elevation }) => JSON.stringify(elevation))).size).toBe(4);
+    const surfaces = new Set<string>();
+    let cliffs = 0;
+    for (const candidate of batch) {
+      const { elevation, width, height, terrain } = candidate;
+      expect(candidate.status).toBe('valid');
+      expect(candidate.diagnostics).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'boat-access', outcome: 'satisfied' }),
+          expect.objectContaining({ id: 'walk-from-beach', outcome: 'satisfied' }),
+        ]),
+      );
+      const landing = candidate.instances.find(({ request }) => request === 'landing')!;
+      expect(elevation![tileIndex(landing.anchor, width)]).toBe(0);
+      expect(elevation![tileIndex(landing.boat!, width)]).toBeLessThan(0);
+      for (const { tiles } of islandPathNetwork(candidate, false).routes) {
+        expect(
+          tiles.every(
+            (tile, index) =>
+              index === 0 ||
+              !isCliffEdge(elevation, tileIndex(tiles[index - 1], width), tileIndex(tile, width)),
+          ),
+        ).toBe(true);
+      }
+      for (const [cell, level] of elevation!.entries()) {
+        const adjacent = adjacentIslandCells(cell, width, height);
+        cliffs += adjacent.filter(
+          (next) =>
+            terrain[cell] !== 0 &&
+            terrain[next] !== 0 &&
+            level > elevation![next] &&
+            isCliffEdge(elevation, cell, next),
+        ).length;
+      }
+      islandGroundCoverGrid(
+        width,
+        height,
+        elevation!,
+        specification.intent.geography!,
+        candidate.provenance.seed,
+      ).forEach((surface) => surfaces.add(surface));
+    }
+    expect(cliffs).toBeGreaterThan(0);
+    expect([...surfaces]).toEqual(
+      expect.arrayContaining(['sea', 'shallows', 'sand', 'grass', 'rock']),
+    );
+
+    const temperate = batch.find(({ provenance }) => provenance.seed === 42)!;
+    const cover = (climate: 'dry' | 'temperate') =>
+      islandGroundCoverGrid(
+        temperate.width,
+        temperate.height,
+        temperate.elevation!,
+        { ...specification.intent.geography!, climate },
+        42,
+      );
+    const dryTiles = (climate: 'dry' | 'temperate') =>
+      cover(climate).filter((cover) => cover === 'dry-grass').length;
+    expect(dryTiles('dry')).toBeGreaterThan(dryTiles('temperate'));
+  });
+
+  it('moves Wilderness pine clusters toward preferred ground while preserving the forage walk', () => {
+    const { specification, resources } = wilderness();
+    specification.intent.geography!.climate = 'dry';
+    const pines = specification.intent.requests.find(({ id }) => id === 'trees')!;
+    if (pines.placement.kind !== 'population') throw new Error('Expected a pine population.');
+    const anchors = (candidate: ReturnType<typeof generateIslandCandidates>[number]) =>
+      candidate.instances.filter(({ request }) => request === 'trees').map(({ anchor }) => anchor);
+    pines.placement.preferredGround = 'grass';
+    const [green] = generateIslandCandidates(specification, resources, [42], { budget: 1 });
+    pines.placement.preferredGround = 'dry-grass';
+    const [dry] = generateIslandCandidates(specification, resources, [42], { budget: 1 });
+    expect(dry.status).toBe('valid');
+    expect(anchors(dry)).not.toEqual(anchors(green));
+    const ground = islandGroundCoverGrid(
+      dry.width,
+      dry.height,
+      dry.elevation!,
+      specification.intent.geography!,
+      42,
+    );
+    const matches = (candidate: typeof dry) =>
+      anchors(candidate).filter((anchor) => ground[tileIndex(anchor, dry.width)] === 'dry-grass')
+        .length;
+    expect(matches(dry)).toBeGreaterThan(matches(green));
+    expect(dry.diagnostics).toContainEqual(
+      expect.objectContaining({ request: 'forage', id: 'walk-from-beach', outcome: 'satisfied' }),
+    );
+    expect(validateIslandCandidate(dry, resources).diagnostics).toEqual(dry.diagnostics);
+    delete specification.intent.geography;
+    expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(
+      /Preferred ground requires Geography/,
+    );
+  });
+
+  it('rejects a saved candidate whose cliff cuts off a forage site', () => {
+    const { specification, resources } = wilderness();
+    const [candidate] = generateIslandCandidates(specification, resources, [42]);
+    const forage = candidate.instances.find(({ request }) => request === 'forage')!;
+    const cell = tileIndex(forage.anchor, candidate.width);
+    const elevation = [...candidate.elevation!];
+    elevation[cell] = specification.intent.geography!.relief;
+    for (const next of adjacentIslandCells(cell, candidate.width, candidate.height)) {
+      if (candidate.terrain[next] !== 0) elevation[next] = 0;
+    }
+    const edited = validateIslandCandidate({ ...candidate, elevation, curated: true }, resources);
+    expect(edited).toMatchObject({ status: 'invalid', curated: false });
+    expect(edited.diagnostics).toContainEqual(
+      expect.objectContaining({ id: 'walk-from-beach', outcome: 'violated' }),
+    );
+    expect(islandPathNetwork(edited, false).unreachable).toContainEqual(forage.anchor);
   });
 
   it('plans 5–8 wilderness forage spots and keeps each reachable from the landing', () => {
@@ -228,8 +511,17 @@ describe('gameplay-first island generation', () => {
     const [candidate] = generateIslandCandidates(specification, resources, [42]);
     const { boat } = candidate.instances.find(({ request }) => request === 'landing')!;
     const terrain = [...candidate.terrain];
-    terrain[tileIndex(boat!, candidate.width)] = 1;
-    const edited = validateIslandCandidate({ ...candidate, terrain, curated: true }, resources);
+    const elevation = [...candidate.elevation!];
+    const boatCell = tileIndex(boat!, candidate.width);
+    terrain[boatCell] = 1;
+    expect(() => validateIslandCandidate({ ...candidate, terrain }, resources)).toThrow(
+      /Baked elevation must match/,
+    );
+    elevation[boatCell] = 0;
+    const edited = validateIslandCandidate(
+      { ...candidate, terrain, elevation, curated: true },
+      resources,
+    );
     expect(edited.status).toBe('invalid');
     expect(edited.curated).toBe(false);
     expect(edited.instances).toEqual(candidate.instances);
@@ -391,6 +683,125 @@ describe('gameplay-first island generation', () => {
       expect(candidate.status).toBe('valid');
       expect(validateIslandCandidate(candidate, resources).terrain).toEqual(candidate.terrain);
     }
+  });
+
+  it('routes an authored mask through the trail graph with the same terrain layout and placements', () => {
+    const { specification, resources } = wilderness();
+    specification.intent.requests = specification.intent.requests.filter(
+      ({ id }) => id !== 'trail',
+    );
+    const graph = createTrailGraph();
+    specification.intent.trailGraph = graph;
+    const [noise] = generateIslandCandidates(specification, resources, [42]);
+    expect(noise.terrain).toContain(2);
+    expect(noise.status).toBe('valid');
+
+    graph.nodes.push({
+      id: 'texture',
+      kind: 'texture',
+      position: { x: 170, y: 250 },
+      mask: { name: 'Black texture mask', width: 1, height: 1, samples: [0] },
+    });
+    graph.edges.find(({ input }) => input === 'mask')!.from = 'texture';
+    const [masked] = generateIslandCandidates(specification, resources, [42]);
+    expect(masked.terrain).not.toContain(2);
+    expect(masked.terrain.map((tile) => tile === 0)).toEqual(
+      noise.terrain.map((tile) => tile === 0),
+    );
+    expect(masked.instances).toEqual(noise.instances);
+    expect(validateIslandCandidate(masked, resources).status).toBe('valid');
+    expect(generateIslandCandidates(specification, resources, [42])).toEqual([masked]);
+
+    graph.edges.find(({ input }) => input === 'mask')!.from = 'seed';
+    expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(
+      /connections must join matching ports/,
+    );
+  });
+
+  it('executes the archetype graph and uses the field wired into geography', () => {
+    const { specification, resources } = wilderness();
+    const [implicit] = generateIslandCandidates(specification, resources, [42]);
+    const graph = createIslandGenerationGraph();
+    specification.intent.generationGraph = graph;
+    const [unmodified] = generateIslandCandidates(specification, resources, [42]);
+    expect(unmodified.terrain).toEqual(implicit.terrain);
+    expect(unmodified.instances).toEqual(implicit.instances);
+
+    graph.nodes.push({
+      id: 'rougher',
+      kind: 'noise',
+      position: { x: 0, y: 350 },
+      scale: 4,
+      offset: 16,
+    });
+    graph.edges.push({ from: 'inputs', to: 'rougher', input: 'attributes' });
+    graph.edges.find(({ to, input }) => to === 'geography' && input === 'field')!.from = 'rougher';
+    const [rewired] = generateIslandCandidates(specification, resources, [42]);
+    expect(rewired.terrain.map((tile) => tile === 0)).not.toEqual(
+      unmodified.terrain.map((tile) => tile === 0),
+    );
+    expect(rewired.status).toBe('valid');
+    expect(generateIslandCandidates(specification, resources, [42])).toEqual([rewired]);
+
+    graph.edges.find(({ to, input }) => to === 'geography' && input === 'field')!.from = 'sites';
+    expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(
+      /connections must join matching ports/,
+    );
+  });
+
+  it('uses a painted density field to move the authored forage sites and still checks the walk', () => {
+    const { specification, resources } = wilderness();
+    const graph = createIslandGenerationGraph();
+    specification.intent.generationGraph = graph;
+    graph.nodes.push({
+      id: 'forage-sites',
+      kind: 'site',
+      position: { x: 0, y: 0 },
+      request: 'forage',
+    });
+    graph.edges.find(({ to, input }) => to === 'connections' && input === 'sites')!.from =
+      'forage-sites';
+    graph.edges.push({ from: 'sites', to: 'forage-sites', input: 'sites' });
+    const [unweighted] = generateIslandCandidates(specification, resources, [42]);
+    graph.nodes.push({
+      id: 'painted',
+      kind: 'texture',
+      position: { x: 0, y: 0 },
+      mask: { name: 'West shore', width: 2, height: 1, samples: [255, 0] },
+    });
+    graph.edges.push({ from: 'painted', to: 'forage-sites', input: 'density' });
+    const [weighted] = generateIslandCandidates(specification, resources, [42]);
+    const forage = (candidate: typeof weighted) =>
+      candidate.instances.filter(({ request }) => request === 'forage').map(({ anchor }) => anchor);
+    expect(forage(weighted)).not.toEqual(forage(unweighted));
+    expect(forage(weighted).every(({ x }) => x < 24)).toBe(true);
+    expect(weighted.diagnostics).toContainEqual(
+      expect.objectContaining({ id: 'walk-from-beach', outcome: 'satisfied' }),
+    );
+    expect(validateIslandCandidate(weighted, resources).status).toBe('valid');
+    expect(generateIslandCandidates(specification, resources, [42])).toEqual([weighted]);
+
+    graph.edges.find(({ to, input }) => to === 'forage-sites' && input === 'sites')!.from =
+      'forage-sites';
+    expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(/cycle/);
+  });
+
+  it('uses the output wiring to include or omit the generated dirt layer', () => {
+    const { specification, resources } = wilderness();
+    specification.intent.requests = specification.intent.requests.filter(
+      ({ id }) => id !== 'trail',
+    );
+    specification.intent.pathStyles = [{ option: 'shortest', weight: 1 }];
+    const graph = createIslandGenerationGraph();
+    specification.intent.generationGraph = graph;
+    const [painted] = generateIslandCandidates(specification, resources, [42]);
+    expect(painted.terrain).toContain(2);
+
+    graph.edges = graph.edges.filter(({ to, input }) => to !== 'output' || input !== 'surface');
+    const [unpainted] = generateIslandCandidates(specification, resources, [42]);
+    expect(unpainted.terrain).toEqual(painted.terrain.map((tile) => (tile === 2 ? 1 : tile)));
+    expect(unpainted.instances).toEqual(painted.instances);
+    expect(unpainted.status).toBe('valid');
   });
 
   it('adds a new generic prop through data and reports relaxed placement independently of validity', () => {
