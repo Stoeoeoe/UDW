@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cab212001f21496d96ee6585e5686dbe, type: 3}
   m_Name: DirtSurfaceSound
   m_EditorClassIdentifier: Assembly-CSharp::Core.Tile.SurfaceSound
-  walkSound: {fileID: 8300000, guid: 011817f780d0141409a76f16f2f2d6d2, type: 3}
-  runSound: {fileID: 8300000, guid: 011817f780d0141409a76f16f2f2d6d2, type: 3}
+  walkSound: {fileID: 8300000, guid: e7f70da4b2dc1c44b80dad1027273a04, type: 3}
+  runSound: {fileID: 8300000, guid: e7f70da4b2dc1c44b80dad1027273a04, type: 3}
   minPitch: 0.8
   maxPitch: 1.2
+  volume: 1

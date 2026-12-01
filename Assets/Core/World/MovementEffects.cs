@@ -28,7 +28,7 @@ namespace Core.World
         };
 
         [Tooltip("Opacity of the small puffs under footsteps while running, before the ground's strength.")]
-        [Range(0, 1)] public float footstepDust = 0.5f;
+        [Range(0, 1)] public float footstepDust = 0.7f;
 
         [Tooltip("Sound of the feet touching down after a jump, drop or hop in place.")]
         public AudioClip landSound;

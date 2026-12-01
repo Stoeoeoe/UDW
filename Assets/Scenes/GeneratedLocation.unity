@@ -251,7 +251,7 @@ MonoBehaviour:
       strength: 0.35
     - material: 7
       strength: 0.6
-    footstepDust: 0.5
+    footstepDust: 0.7
     landSound: {fileID: 8300000, guid: 6ad9bcb736e3729488f3d59cef8bbc22, type: 3}
     heavyLandVolume: 0.5
     lightLandVolume: 0.25

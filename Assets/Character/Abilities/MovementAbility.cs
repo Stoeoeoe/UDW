@@ -91,7 +91,7 @@ namespace Character.Abilities
             float pitch = Random.Range(Mathf.Min(surfaceSound.minPitch, surfaceSound.maxPitch),
                                        Mathf.Max(surfaceSound.minPitch, surfaceSound.maxPitch));
             MMSoundManagerSoundPlayEvent.Trigger(sound, MMSoundManager.MMSoundManagerTracks.Sfx,
-                transform.position, false, pitch: pitch, volume: footstepVolume);
+                transform.position, false, pitch: pitch, volume: footstepVolume * surfaceSound.volume);
         }
     }
 }
