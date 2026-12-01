@@ -39,7 +39,18 @@ namespace Core.World.Editor
                 x = i % 4, y = i / 4, terrainId = Levels[i] < 0 ? "lakewater" : Levels[i] == 0 ? "sand" : "grass",
             }).ToArray());
             AddAnchor("landing", new Vector2Int(1, 0), "island-landing");
+            _map.SetPlacedObjects(new[] { Placed(Tree, new Vector2Int(2, 3)) });
         }
+
+        private const string Tree = "test:tree";
+
+        // Where the map importer puts an object baked onto the tile: its bottom centre on the bottom edge of the tile's
+        // drawn sprite, here raised by a pixel of layer order as a Vulcanus bake does.
+        private static VulcanusImportedMap.PlacedObject Placed(string objectId, Vector2Int tile) => new()
+        {
+            objectId = objectId,
+            position = tile + new Vector2(0.5f, 1f / 16) + MapManager.TileVisualOffset,
+        };
 
         [TearDown]
         public void TearDown() => Object.DestroyImmediate(_root);
@@ -56,13 +67,14 @@ namespace Core.World.Editor
         [Test]
         public void TheIslandStandsOneLevelUpWithItsSeabedAtLevelZero()
         {
-            var island = new BakedIsland(_map, Ground);
+            var island = new BakedIsland(_map, Ground, Tree);
             Assert.That(island.Maps.Levels, Is.EqualTo(new[] { 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 2, 2, 0, 2, 2, 2 }));
             Assert.That(island.Maps.SlopeAt(1, 1), Is.EqualTo(TileSlope.RisesNorthLower));
             Assert.That(island.Maps.SlopeAt(1, 2), Is.EqualTo(TileSlope.RisesNorthUpper));
             Assert.That(island.Maps.Ladders, Is.EqualTo(new[] { new Vector2Int(3, 1) }));
             Assert.That(island.Water, Is.EquivalentTo(Enumerable.Range(0, 4).Select(y => new Vector2Int(0, y))));
             Assert.That(island.Landing, Is.EqualTo(new Vector2Int(1, 0)));
+            Assert.That(island.Trees, Is.EqualTo(new[] { new Vector2Int(2, 3) }));
             Assert.That(island.Materials.MainAt(1, 0), Is.EqualTo(GroundMaterial.Sand));
             Assert.That(island.Materials.MainAt(2, 3), Is.EqualTo(GroundMaterial.Grass));
             // The ramp and the ladder keep working: up the ramp, straight up the ladder, not up the cliff beside it.
@@ -75,15 +87,31 @@ namespace Core.World.Editor
         [Test]
         public void ATerrainWithoutAGroundMaterialFails()
         {
-            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground.Take(2).ToArray()));
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground.Take(2).ToArray(), Tree));
             Assert.That(error.Message, Does.Contain("no material for terrain 'grass'"));
+        }
+
+        [Test]
+        public void AnObjectOtherThanTheTreeFails()
+        {
+            _map.SetPlacedObjects(new[] { Placed("test:bush", new Vector2Int(2, 2)) });
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
+            Assert.That(error.Message, Does.Contain("places object 'test:bush'"));
+        }
+
+        [Test]
+        public void ATreeInTheSeaFails()
+        {
+            _map.SetPlacedObjects(new[] { Placed(Tree, new Vector2Int(0, 2)) });
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
+            Assert.That(error.Message, Does.Contain("tree at 0,2, off the island"));
         }
 
         [Test]
         public void AnIslandNeedsExactlyOneLanding()
         {
             AddAnchor("second", new Vector2Int(2, 0), "island-landing");
-            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground));
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
             Assert.That(error.Message, Does.Contain("one island landing anchor, not 2"));
         }
 
@@ -91,7 +119,7 @@ namespace Core.World.Editor
         public void AMapWithoutReliefFails()
         {
             _map.SetRelief(Array.Empty<int>(), Array.Empty<TileSlope>(), Array.Empty<Vector2Int>());
-            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground));
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
             Assert.That(error.Message, Does.Contain("has no relief"));
         }
     }

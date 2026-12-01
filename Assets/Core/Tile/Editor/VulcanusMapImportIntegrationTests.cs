@@ -639,6 +639,11 @@ namespace Core.Tile.Editor
                 Assert.That(obj.GetComponent<YSortByPosition>(), Is.Not.Null);
             }
             Assert.That(AssetDatabase.LoadAllAssetsAtPath(_mapPath).OfType<Texture2D>(), Is.Empty);
+            Assert.That(map.PlacedObjects.Select(placed => (placed.objectId, placed.position)), Is.EqualTo(new[]
+            {
+                ("test:chair", (Vector2)objects.GetChild(0).localPosition),
+                ("test:chair", (Vector2)objects.GetChild(1).localPosition),
+            }), "The map lists its placed objects by ID and bottom centre.");
         }
 
         [TestCase(true)]

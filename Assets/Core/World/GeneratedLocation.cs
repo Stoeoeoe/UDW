@@ -36,7 +36,7 @@ namespace Core.World
 
         [Header("Baked island")]
         [Tooltip("Build the world from this island baked in Vulcanus (its imported map) instead of generating one, without " +
-                 "the house and trees. The player starts at its landing.")]
+                 "the house. Its placed objects must all be the tree below. The player starts at its landing.")]
         [SerializeField] private VulcanusImportedMap island;
 
         [Tooltip("The ground material each of the island's terrain types is drawn with.")]
@@ -135,10 +135,12 @@ namespace Core.World
             {
                 if (!seaProfile || !oceanMaterial)
                     throw new InvalidOperationException("The generated location needs a sea profile and ocean material for its island.");
-                baked = new BakedIsland(island, islandGround);
+                baked = new BakedIsland(island, islandGround, tree.ObjectId);
                 Maps = baked.Maps;
                 Materials = baked.Materials;
+                treeTiles.AddRange(baked.Trees);
                 blocked.AddRange(baked.Water);
+                blocked.AddRange(baked.Trees);
                 // Characters stand about a tile below their root, so the root goes on the landing's north edge.
                 spawnPosition = baked.Landing + new Vector2(0.5f, 1);
             }

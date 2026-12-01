@@ -236,7 +236,10 @@ at level 0, one level below the beach, whatever its depth. Ramps and ladders com
 house, ramps, ladders or trees. **Island ground** gives the ground material for each terrain type of the island's
 terrain layer, and a terrain type missing from it fails the location. The seabed is sand. Collision runs along the
 tile borders between water and land and the navigation grid blocks the water, so nothing walks into the sea. The player
-starts at the anchor tagged `island-landing`. The island has no trees or forage spots yet.
+starts at the anchor tagged `island-landing`. The map importer lists every placed Vulcanus object on the map
+(`VulcanusImportedMap.PlacedObjects`, ID and bottom centre); the island draws each as a tree like the generated
+world's, on the tile whose drawn bottom edge lies nearest its bottom centre, and blocks that tile for routes. Any
+other object, or a tree off the island, fails the location. The island's forage spots are not placed yet.
 
 The island's sea (`Scenery.CreateSea`) is one flat surface over the whole map at `SeaLevel`, one texel below the beach,
 so the sand meets the water; all land stands higher and hides it through the depth test. It is drawn with

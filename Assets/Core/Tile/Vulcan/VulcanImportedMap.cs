@@ -48,6 +48,16 @@ namespace Core.Tile.Vulcanus
         [Tooltip("The map's swell travel direction, from its location metadata; zero keeps the water profile's own.")]
         [SerializeField] private Vector2 swellDirection;
 
+        /// <summary>A Vulcanus object placed on the map: its ID and the map-local position of its bottom centre.</summary>
+        [Serializable]
+        public struct PlacedObject
+        {
+            public string objectId;
+            public Vector2 position;
+        }
+
+        [SerializeField] private PlacedObject[] placedObjects = Array.Empty<PlacedObject>();
+
         private Dictionary<Vector2Int, TerrainType> _terrainByCoord;
 
         public string MapId => mapId;
@@ -73,6 +83,10 @@ namespace Core.Tile.Vulcanus
             reliefSlopes = slopes;
             ladders = ladderFeet;
         }
+
+        /// <summary>The objects of the map's object layers, which the map also shows as child objects.</summary>
+        public IReadOnlyList<PlacedObject> PlacedObjects => placedObjects;
+        public void SetPlacedObjects(PlacedObject[] objects) => placedObjects = objects;
 
         public Vector2 SwellDirection => swellDirection;
         public void SetSwellDirection(Vector2 direction) => swellDirection = direction;

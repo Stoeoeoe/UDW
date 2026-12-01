@@ -99,6 +99,7 @@ namespace Core.Tile.Editor.Vulcanus
                 var persistentEntities = new List<AuthoredSpawnPlacement>();
                 var waterSources = new List<Tilemap>();
                 var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
+                var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
 
                 foreach (var layer in dto.Layers)
                 {
@@ -106,7 +107,7 @@ namespace Core.Tile.Editor.Vulcanus
 
                     if (string.Equals(layer.Kind, "object", StringComparison.OrdinalIgnoreCase))
                     {
-                        SpawnObjectLayer(mapRoot.transform, layer, height, tileSize, objectsById);
+                        SpawnObjectLayer(mapRoot.transform, layer, height, tileSize, objectsById, placedObjects);
                         continue;
                     }
 
@@ -189,6 +190,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetTilemaps(terrainTilemap, farmlandTilemap, plowedTilemap, irrigatedTilemap, overlayTilemap);
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
+                mapComponent.SetPlacedObjects(placedObjects.ToArray());
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
 
                 ctx.AddObjectToAsset("map", mapRoot);
@@ -484,7 +486,8 @@ namespace Core.Tile.Editor.Vulcanus
             LayerDto layer,
             int mapHeight,
             int tileSize,
-            IReadOnlyDictionary<string, VulcanusObjectAsset> objectsById)
+            IReadOnlyDictionary<string, VulcanusObjectAsset> objectsById,
+            List<VulcanusImportedMap.PlacedObject> placedObjects)
         {
             if (layer.ObjectInstances.Count == 0) return;
 
@@ -500,6 +503,10 @@ namespace Core.Tile.Editor.Vulcanus
                 instance.transform.localPosition = VulcanusMapTriggerImporter.PixelToLocalPosition(
                     inst.X + placed.WidthTiles * 0.5f * tileSize, inst.Y + placed.HeightTiles * tileSize, mapHeight, tileSize);
                 ApplyObjectSorting(instance, layer.ZOrder);
+                placedObjects.Add(new VulcanusImportedMap.PlacedObject
+                {
+                    objectId = inst.ObjectId, position = instance.transform.localPosition,
+                });
             }
         }
 

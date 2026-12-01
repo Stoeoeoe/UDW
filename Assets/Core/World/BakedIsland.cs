@@ -31,7 +31,11 @@ namespace Core.World
         /// <summary>The tile the boat lands on.</summary>
         public Vector2Int Landing { get; }
 
-        public BakedIsland(VulcanusImportedMap map, IReadOnlyList<IslandGround> ground)
+        /// <summary>The tiles the island's trees stand on.</summary>
+        public IReadOnlyList<Vector2Int> Trees { get; }
+
+        /// <param name="treeObjectId">The Vulcanus object the world draws as trees; the island may place no other.</param>
+        public BakedIsland(VulcanusImportedMap map, IReadOnlyList<IslandGround> ground, string treeObjectId)
         {
             if (!map.HasRelief)
                 throw new InvalidOperationException($"Map '{map.MapId}' has no relief; bake it from an island candidate.");
@@ -68,6 +72,19 @@ namespace Core.World
                 throw new InvalidOperationException($"Map '{map.MapId}' needs one island landing anchor, not {landings.Length}.");
             // Anchors stand at the middle of their tile's drawn sprite, which sits half a tile below the logical cell.
             Landing = Vector2Int.FloorToInt((Vector2)landings[0].transform.localPosition - MapManager.TileVisualOffset);
+
+            // An object stands on the tile whose drawn bottom edge lies nearest its bottom centre.
+            var trees = new List<Vector2Int>();
+            foreach (var placed in map.PlacedObjects)
+            {
+                if (placed.objectId != treeObjectId)
+                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}', which the 3D world cannot draw; only '{treeObjectId}' trees.");
+                var tile = Vector2Int.FloorToInt(placed.position - MapManager.TileVisualOffset + new Vector2(0, 0.5f));
+                if (tile.x < 0 || tile.y < 0 || tile.x >= map.Width || tile.y >= map.Height || Maps.LevelAt(tile.x, tile.y) == 0)
+                    throw new InvalidOperationException($"Map '{map.MapId}' places a tree at {tile.x},{tile.y}, off the island.");
+                trees.Add(tile);
+            }
+            Trees = trees;
         }
     }
 }
