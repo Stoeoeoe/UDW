@@ -45,6 +45,9 @@ namespace Core.Tile.Vulcanus
         [Tooltip("Ladders, each given by the tile at its foot, south of a straight cliff one level high.")]
         [SerializeField] private Vector2Int[] ladders = Array.Empty<Vector2Int>();
 
+        [Tooltip("The map's swell travel direction, from its location metadata; zero keeps the water profile's own.")]
+        [SerializeField] private Vector2 swellDirection;
+
         private Dictionary<Vector2Int, TerrainType> _terrainByCoord;
 
         public string MapId => mapId;
@@ -70,6 +73,9 @@ namespace Core.Tile.Vulcanus
             reliefSlopes = slopes;
             ladders = ladderFeet;
         }
+
+        public Vector2 SwellDirection => swellDirection;
+        public void SetSwellDirection(Vector2 direction) => swellDirection = direction;
 
         public Tilemap TerrainTilemap => terrainTilemap;
         public Tilemap FarmlandTilemap => farmlandTilemap;

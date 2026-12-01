@@ -153,8 +153,10 @@ namespace Core.Tile.Editor.Vulcanus
                     NavigationCostGridBuilder.Build(dto.Layers, tilesetsByIndex, objectsById,
                         dto.SpatialPrimitives?.Collisions ?? new List<MapCollisionDto>(), width, height, tileSize));
 
+                var swellDirection = WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection);
+                mapComponent.SetSwellDirection(swellDirection);
                 WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater,
-                    WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection));
+                    swellDirection);
                 SpawnEntities(mapRoot.transform, dto.Entities, "Entities", height, tileSize, catalog, spawnCatalog, ctx, persistentEntities);
 
                 var anchorsById = VulcanusMapTriggerImporter.SpawnAnchors(

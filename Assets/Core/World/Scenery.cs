@@ -101,9 +101,10 @@ namespace Core.World
 
         /// <summary>
         /// The sea: a flat surface at <see cref="SeaLevel"/> over the whole map, drawn with the World/Ocean shader and an
-        /// ocean water profile. Land, all at level 1 or above, hides it through the depth test.
+        /// ocean water profile. Land, all at level 1 or above, hides it through the depth test. A non-zero swell direction
+        /// (the map's) replaces the profile's.
         /// </summary>
-        public void CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial)
+        public void CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial, Vector2 swellDirection)
         {
             profile.Validate();
             if (profile.material.shader.name != WaterProfile.OceanShaderName)
@@ -125,6 +126,7 @@ namespace Core.World
 
             var properties = new MaterialPropertyBlock();
             profile.Apply(properties, LowResCamera.PixelsPerUnit);
+            if (swellDirection != Vector2.zero) profile.ApplySwellDirection(properties, swellDirection);
             properties.SetTexture("_ShoreDistances", distances);
             properties.SetFloat("_ShoreRange", SeaShoreRange);
             Create("Sea", mesh, oceanMaterial, properties);

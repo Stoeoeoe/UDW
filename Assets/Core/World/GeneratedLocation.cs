@@ -188,7 +188,7 @@ namespace Core.World
             _scenery.CreateCliffCollision(Heights);
             if (baked != null)
             {
-                _scenery.CreateSea(Heights, seaProfile, oceanMaterial);
+                _scenery.CreateSea(Heights, seaProfile, oceanMaterial, island.SwellDirection);
                 _scenery.CreateShoreCollision(baked.Water);
             }
             _ground = new TerrainGround(Heights, Maps.Ladders);

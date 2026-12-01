@@ -1,6 +1,7 @@
 // The sea of a world: a flat surface drawn over the seabed with the 2D ocean's look (UrdewValley/Pixel Ocean): stepped
 // depth colours, caustics, broken swells and a coastal wash running towards land, plus the 2D water's surface highlights
-// as glints on open water, all on the logical pixel grid. Its
+// as glints on open water, all on the logical pixel grid. Weather's sea state and rain, gameplay ripples and water
+// contacts' foam come from WaterInteraction's globals, as on the 2D ocean. Its
 // settings come from a WaterProfile (WaterProfile.Apply), its distances to land from _ShoreDistances, one texel per
 // world texel measured in logical pixels. Texels inside a cast shadow take the shadow tint. Ground the surface lies
 // below hides it through the depth test; near the shore the surface fades over the beach slope to show the seabed.
@@ -38,7 +39,10 @@ Shader "World/Ocean"
             float4 _SurfaceHighlights;     // Enabled, visible share of each cycle, density, speed.
             float4 _SurfaceHighlightShape; // Scale, stretch x, stretch y.
             float _ShoreRange;    // Distances are capped at this many pixels: open water.
-            float _WaterSeaState;
+            float4 _Interaction;  // Ripples, rain splashes, contact foam enabled.
+            // Set by WaterInteraction for every camera; the arrays match its MaxRipples and MaxContacts.
+            float _WaterSeaState, _WaterRain, _WaterContactCount, _WaterInteractionClock;
+            float4 _WaterRipples[16], _WaterContacts[32];
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings
@@ -240,6 +244,47 @@ Shader "World/Ocean"
                 return color;
             }
 
+            float Ring(float2 offset, float2 radius)
+            {
+                float d = length(offset / radius);
+                return 1 - smoothstep(0.35, 1, abs(d - 1) * min(radius.x, radius.y));
+            }
+
+            // As the 2D ocean: gameplay ripples (WaterInteraction.SpawnRipple), foam around water contacts and rain
+            // splashes, all in world pixels.
+            half3 Interactions(float2 p, float seconds, half3 color)
+            {
+                float foam = 0;
+                if (_Interaction.x > 0)
+                    for (uint i = 0; i < 16; i++)
+                    {
+                        float4 ripple = _WaterRipples[i];
+                        float age = _WaterInteractionClock - ripple.z;
+                        float radius = 1 + floor(age * _AnimationFps);
+                        if (ripple.w <= 0 || age < 0 || radius > ripple.w) continue;
+                        float2 offset = p - floor(ripple.xy * _PixelsPerUnit) - 0.5;
+                        foam = max(foam, Ring(offset, float2(radius, max(1, radius * 0.5))) * (1 - radius / (ripple.w + 1)));
+                    }
+                if (_Interaction.z > 0)
+                    for (uint j = 0; j < uint(_WaterContactCount); j++)
+                    {
+                        float4 contact = _WaterContacts[j];
+                        float2 offset = p - floor(contact.xy * _PixelsPerUnit) - 0.5;
+                        foam = max(foam, Ring(offset, contact.zw + 0.5) * 0.6);
+                    }
+                if (_Interaction.y > 0 && _WaterRain > 0)
+                {
+                    float2 cell = floor(p / 8), local = p - cell * 8;
+                    float clock = seconds * 2 + Hash(cell);
+                    float seed = Hash(cell + floor(clock) * 17);
+                    float2 center = 2 + float2(seed, Hash(cell + floor(clock) * 31)) * 4;
+                    float age = frac(clock);
+                    float drop = Ring(local - center, float2(1 + age * 2, 0.75 + age));
+                    foam = max(foam, drop * (1 - age) * step(seed, _WaterRain) * 0.55);
+                }
+                return lerp(color, _HighlightColor.rgb, Steps(foam, 4));
+            }
+
             half4 Fragment(Varyings input) : SV_Target
             {
                 float2 pixel = input.positionWS.xy * _PixelsPerUnit;
@@ -252,6 +297,7 @@ Shader "World/Ocean"
                     color = Glints(uint2(floor((input.positionWS.xy - _WorldOrigin.xy) * _PixelsPerUnit)), seconds, color);
                 float foamCoverage;
                 color = CoastalWash(pixel, distance, seconds, color, foamCoverage);
+                color = Interactions(floor(pixel) + 0.5, seconds, color);
                 // The first water texel is one pixel from land. Fade from that edge over the beach slope.
                 float opacity = _OceanSurface.x > 0 ? smoothstep(0, _OceanSurface.x, max(0, distance - 0.5)) : 1;
                 opacity = max(opacity, foamCoverage);

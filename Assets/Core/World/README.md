@@ -246,8 +246,11 @@ ocean `WaterProfile` (**Sea profile**, `Content/Water/IslandSea`, a copy of `Oce
 water, clear of the surf, it adds glints: the 2D water's surface highlights, one-pixel streaks that grow, hold and
 shrink, set by the profile's surface highlight settings (the 2D ocean ignores them). Its distance to land comes from `ShoreDistances`, an exact distance
 transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (32); a profile reaching
-further from the shore fails the location. Texels in a cast shadow take the shadow tint. The 2D ocean's object
-reflections, ripples, contact foam, rain and the map's swell direction override are not ported; the surface fades over
+further from the shore fails the location. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
+weather's sea state roughens the swell and surf, and `WaterInteraction`'s ripples, rain splashes and water contact foam
+draw on it when the profile enables them. `WaterContact` still finds water through 2D water bodies only, so contacts
+standing in the island's sea raise no foam, splash or wake yet. The map's `swellDirection` (imported onto
+`VulcanusImportedMap.SwellDirection`) replaces the profile's. Object reflections are not ported. The surface fades over
 the profile's beach slope near the shore, which shows the seabed and the face below the beach through it.
 
 ## Known limits

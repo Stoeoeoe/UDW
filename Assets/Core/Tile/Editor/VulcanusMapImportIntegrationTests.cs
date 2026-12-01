@@ -182,7 +182,10 @@ namespace Core.Tile.Editor
         [Test]
         public void BakedIslandReliefImportsInTheWorldsTileOrder()
         {
-            Assert.That(ImportMap().HasRelief, Is.False, "Maps drawn by hand have no relief.");
+            var flat = ImportMap();
+            Assert.That(flat.HasRelief, Is.False, "Maps drawn by hand have no relief.");
+            Assert.That(flat.SwellDirection, Is.EqualTo(Vector2.zero), "Without a swell direction the profile's applies.");
+            _mapJson["metadata"]["swellDirection"] = "northeast";
             // A shore row at sea level with water at its west end, a north ramp up to level 1, and a ladder up the
             // cliff east of it.
             _mapJson["relief"] = JObject.Parse(@"{
@@ -197,6 +200,7 @@ namespace Core.Tile.Editor
             Assert.That(map.ReliefSlopes[2 * 4 + 1], Is.EqualTo(TileSlope.RisesNorthUpper));
             Assert.That(map.ReliefSlopes.Count(slope => slope != TileSlope.Flat), Is.EqualTo(2));
             Assert.That(map.Ladders, Is.EqualTo(new[] { new Vector2Int(3, 1) }));
+            Assert.That(map.SwellDirection, Is.EqualTo(new Vector2(1, 1).normalized), "The island's sea takes the map's swell.");
         }
 
         [TestCase("levels", "relief levels and slopes for all 16 tiles")]
