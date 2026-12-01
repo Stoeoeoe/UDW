@@ -1,7 +1,7 @@
 using Core;
 using Core.Context;
 using Core.Location;
-using Core.PixelWorld;
+using Core.World;
 using Core.Tile;
 using Interaction.Dialogue;
 using UnityEngine;
@@ -150,8 +150,8 @@ namespace Interaction.Pointer
         private static int PixelScale()
         {
             var camera = Camera.main;
-            return camera.TryGetComponent<PixelWorldCamera>(out var pixelWorldCamera)
-                ? pixelWorldCamera.PixelRatio
+            return camera.TryGetComponent<LowResCamera>(out var lowResCamera)
+                ? lowResCamera.PixelRatio
                 : camera.GetComponent<PixelPerfectCamera>().pixelRatio;
         }
 

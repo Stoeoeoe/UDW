@@ -7,7 +7,7 @@ using Core.Events;
 using Core.Game;
 using Core.Items;
 using Core.Location;
-using Core.PixelWorld;
+using Core.World;
 using Core.Tile.Vulcanus;
 using JetBrains.Annotations;
 using MoreMountains.Tools;
@@ -458,7 +458,7 @@ namespace Core.Tile
 
         private bool LoadTilemapReferences()
         {
-            var generated = FindFirstObjectByType<PixelWorldLocation>();
+            var generated = FindFirstObjectByType<GeneratedLocation>();
             _generatedMaps = generated ? generated.Maps : null;
             _generatedMaterials = generated ? generated.Materials : null;
             _currentMap = FindFirstObjectByType<VulcanusImportedMap>();
@@ -617,7 +617,7 @@ namespace Core.Tile
         private void EnsureLocationMapInstance(LocationData location)
         {
             // Scene was generated with the map prefab already placed inside it — no need to spawn.
-            if (FindFirstObjectByType<VulcanusImportedMap>() != null || FindFirstObjectByType<PixelWorldLocation>() != null)
+            if (FindFirstObjectByType<VulcanusImportedMap>() != null || FindFirstObjectByType<GeneratedLocation>() != null)
                 return;
 
             Debug.LogWarning($"[MapManager] No VulcanusImportedMap found in scene for location '{location?.Id}'. Scene may be missing its map prefab.");

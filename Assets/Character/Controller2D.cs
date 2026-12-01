@@ -42,7 +42,7 @@ namespace Character
 
         /// <summary>
         /// Optional steering by the world the actor walks in: turns the velocity the input asks for into the one the
-        /// ground allows at the current position (the pixel world keeps on-screen speed constant on ramps and lets
+        /// ground allows at the current position (terrain movement keeps on-screen speed constant on ramps and lets
         /// ladders be climbed only up and down). Null leaves the velocity as it is.
         /// </summary>
         public Func<Vector2, Vector2> Steer { get; set; }

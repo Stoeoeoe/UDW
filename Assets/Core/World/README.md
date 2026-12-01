@@ -1,0 +1,243 @@
+# World (proof of concept)
+
+A 3D world drawn as 16 px pixel art, built at runtime from 2D maps. Open `Assets/Scenes/TerrainPoc.unity` and
+press Play; WASD moves a walker among scattered market stalls and trees, and the camera follows it.
+
+## Coordinates
+
+The logical grid stays on XY with one unit per tile, as in the rest of the game. Height rises towards the camera
+along -Z; one level is one unit (16 px of cliff).
+
+`LowResCamera` uses a sheared orthographic projection: a point at (x, y) with height h appears on screen at
+(x, y + h). Ground tiles and south-facing upright faces therefore both show one texel per pixel. Depth runs along
+(0, 1, 1), so the depth buffer sorts by "further north or lower is further away". East, west and north faces are
+never visible.
+
+The camera renders into a low-resolution target whose size is even and snapped to whole texels, shown at the largest
+integer scale that still fits `referenceResolution`. The focus's sub-texel remainder moves the shown image by whole
+screen pixels, so scrolling is smooth without mixels. It uses the 3D `LowResRenderer`
+(`Assets/Settings/LowResRenderer.asset`, renderer index 1); game scenes stay on the 2D renderer.
+
+## Generation
+
+`WorldMapGenerator` (a session service in `GameServices`) produces `WorldMaps`: a level map from two octaves of simplex
+noise and a ground map with dirt along Voronoi cell borders and in simplex patches. `TerrainMeshBuilder` turns the
+maps into one mesh of tile tops and south cliff faces, one cliff tile per level.
+
+The noise demo (`TerrainPoc`) draws those meshes with its tile atlas. The generated location draws its land
+differently, as below.
+
+### Land in the generated location
+
+`TerrainHeightField` holds the terrain's height at texel resolution (16 per tile). Plateau outlines are smoothed from
+the tile levels: each level's outline follows the bilinear blend of its tiles, which keeps straight runs on tile borders
+but rounds corners and turns stair-stepped borders into diagonals, plus a wobble of a few texels so edges look drawn.
+Tile centres keep their level, so gameplay still reads one level per tile. Ramps keep their exact slope, and next to a
+ramp outlines keep to the tile edges, so the walls beside it run straight.
+
+`Scenery.CreateLand` draws all of it with one flat quad and the `World/Land` shader. Each pixel walks
+the height field along its view ray from the nearest candidate to the farthest and shows the first surface it meets:
+since height h at ground (x, y) shows at screen (x, y + h), the pixel at screen texel (x, s) looks at ground texels
+(x, s - k) at height k, and the first one standing at least k tall is visible. Standing exactly k tall, it shows its top;
+standing taller, its south face, unless the ground south of it rises with it, as on a ramp. Faces therefore follow any
+outline, straight or diagonal, one texel per pixel. The pixel writes the depth of what it shows, so sprites and houses
+sort against the land as before.
+
+Cliff edges are drawn as an art layer in the style of top-down cliff tilesets: a dark outline and a light lip along
+drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south face, a
+rock band from the cliff sheet with a dark outer line where lower ground meets higher ground to its east or west (the
+projection shows those faces edge-on), and a shadow band at the foot of a face. North ramps on paved ground (gravel or
+cobblestone) are drawn as stone steps from the cobblestone sample tile: a dark riser with a shadow line at its foot, a
+light nosing, then the tread, one step per four texels of height. They are the same walkable ramp underneath. Height steps of up to 1.5 texels per
+texel count as ramps, not drops. Faces take the cliff sheet's top face along their top edge and its body below; a face
+whose higher side lies to the west takes the away tint. Every texel is traced for cast shadow through the height field
+and the occluders.
+
+Collision comes from the height field too (`CreateCliffCollision`): an edge wherever two neighbouring cells of four by
+four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Only cliffs
+taller than one level are solid. Cliffs one level high have no collider: a character walks off them from the high side
+and drops down along a short arc with its air shadow, and its `TerrainMovement` stops it walking up them: every physics step it checks the
+feet and the leading side of the character's collider, swept along the step, against the height field and drops any
+axis that would climb onto higher ground (ground the collider already lies over does not count, so a character that has
+just dropped off a diagonal edge is never stuck), on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as
+along a wall. Walking straight into a corner it only clips, by up to 0.3 tiles, it slips sideways around it, like
+`Controller2D`'s corner forgiveness at colliders. Jumps and ladders are exempt.
+Jump (Space, the `Jump` input action) keeps the character's momentum: it flies on in the direction it moves at its
+speed for about half a second, peaking a tile and a half above the take-off point however high it lands, and lands
+without losing that speed, so running jumps further than walking, passing one-level cliffs in the air and
+stopping short of anything solid on the way, and lands wherever it ends up, up to one level higher
+(`UprightSprite.Leap`). Standing still, on a ladder, or with only higher ground ahead, it hops in place. A jump pressed up to 0.15 s too early, still in the air, happens as soon as it can (jump buffer); one pressed up to 0.1 s after walking off a cliff edge still takes off from the edge (coyote time). The camera leads in the direction the character moves, by 0.06 s of its movement and at most 0.6 tiles, easing over in about 0.8 s (tunable under Camera lead on the location). In the air during a jump or hop it holds the `Jumping` pose (for now the first frame of the run). Landing from a jump or drop plays the character's `Land` animation (a quick kneel) and sprays dust out to both sides; landing from a hop in place plays `LandLight` (a crouch). Touchdown plays the landing sound (Movement effects on the location), triggered a moment early (0.08 s) since audio starts a little late: louder and a little lower after a jump or drop than after a hop, slightly varied in pitch each time. The camera can dip on landing (Camera dip on the location, off by default). Starting to walk or run cuts the pose short. Running kicks up a small puff behind the feet at every footstep, and
+turning around from a fast run a skid puff. How strongly the ground dusts up is set per ground material under Movement effects on
+the location (dirt strongest, grass weakest); it scales the opacity of every puff, and 0 raises none. Both clips are put together by `MemaoPngImporter` from the atlas's Downed and Pickup frames. Taller cliffs and the map border are solid. Ramps
+climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
+steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
+characters and trees rise along ramps texel by texel; in the noise demo the tile levels. `TerrainMovement` also steers the character's
+`Controller2D` (`Steer`) to keep its on-screen speed constant on ramps: climbing m levels per tile along a
+direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided by that length (two thirds up or down a
+north ramp, about 0.71 along an east or west ramp). The character animator plays the walk and run cycles at the controller's
+`SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on, so the
+character stays still on screen on ramps as on flat ground. During a jump or drop that height moves steadily from
+start to landing (`UprightSprite.BaseHeight`), so the camera neither jerks at the cliff edge nor bobs with the arc. The
+location does not snap the focus, so the world scrolls smoothly in screen pixels at any speed; the character, drawn on
+whole texels, may wobble by less than a texel on screen.
+
+### Ramps
+
+`WorldMaps.Slopes` gives each tile a shape: flat, or a ramp rising from its level on the low side (`HeightAt`). A ramp
+rising east or west climbs one level in one tile; a ramp rising north climbs it over two tiles, a lower and an upper
+half (`AddNorthRamp`), cut into the higher ground. Ramps rising south would face away from the camera and are not used.
+`WorldMapGenerator.AddRamps` turns path tiles into ramps where the path climbs one level and the ground in front and
+behind fits, up to `rampWidth` tiles wide and `rampSpacing` tiles apart; the location keeps the house and its margin
+flat and plants no trees on ramps. `minimumPlateau` merges small plateaus and evens out one-tile strips, and
+`northRise` tilts the ground up towards the north so most steps become cliffs facing the camera.
+
+`WorldMapGenerator.AddLadders` runs first and puts ladders where a path meets a straight cliff one level high facing
+south, twice `rampSpacing` apart; ramps then keep their spacing from the ladders. The location paves every second north
+ramp, with a tile before and after it, so it shows as stairs.
+
+### Ladders
+
+`WorldMaps.Ladders` lists ladders by the tile at their foot. The height field keeps the cliff behind a ladder straight,
+its collision opens there, and `Scenery.CreateLadders` leans a ladder sprite (`Art/Ladder.png`, a placeholder)
+on the face. Characters stand on `TerrainGround`: the height field, raised over a climbing zone half a tile deep in
+front of each ladder, so a character walking into the ladder rises up the face and comes out on top. The zone is
+shallower than the gap a character's collider keeps from a cliff, so walking along a cliff's foot never enters it.
+A ladder is a rail: a character walking at it (up from below the face, down from above) gets on, is pinned to its
+centre so its collider fits the opening, faces the cliff (`Orientation2D.Lock`, so input cannot turn it), and moves
+only up or down, slowed to keep its on-screen speed,
+until it leaves at either end (`TerrainMovement.Steer`, through `Controller2D.Steer`). Without input it hangs still,
+and input pressing sideways holds the walk cycle on its first frame. Climbing over the top edge, it makes a short hop
+(`UprightSprite.Hop`, visual only) while a drop shadow stays on the ground under it, stepping to a smaller, fainter size every half tile of height
+(`Art/AirShadow.png`, `AirShadowMedium.png`, `AirShadowSmall.png`). Breaking into a run from standing or walking
+kicks up a short puff of dust behind the feet, and landing from a jump, drop or hop one at the feet (`Art/Dust0..3.png`, played by `DustPuff`).
+
+Turning on **Slope Showcase** on the location replaces the generated world with `SlopeShowcase`, a small hand-made
+layout in front of the house for judging how elevation looks: a terrace reached by a north ramp and a raised block with
+a north, an east and a west ramp and a ladder up its south face. A cobbled path leads up the terrace ramp, so it shows as
+stairs.
+
+Ramps rising east or west shear into one-texel diagonal steps. A ramp rising north covers one and a half tiles of
+screen per tile, so the land shader takes its sample tiles by screen texel and still draws one texel per pixel; material
+borders stay in ground texels and so are stretched on such a ramp. The level map carries each tile's slope in its green
+channel.
+
+### Ground materials
+
+The generated location draws its ground from a `GroundMaterialMap`: one `GroundMaterial` per cell at 4×4 cells per
+tile, filled by `WorldMapGenerator.GenerateMaterials` (dirt, mud and gravel paths, stone on rocky high ground, sand on
+dry low ground, forest floor in woods, grass elsewhere). Grass dominates; the other materials only show where their
+noise peaks. The location adds a cobbled yard in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
+gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
+
+The land shader decides per top texel which material covers it, then takes that texel from the material's sample
+tile. Materials are stacked in the enum's order: next to a cell stacked
+higher, a texel is taken over by that material within a ragged reach of up to 2.5 texels, so borders are crisp texel
+steps that do not follow the cell grid. Texels that border a material stacked lower are darkened by the rim tint.
+
+`Art/GroundTiles.png` is the ground sheet: one row per material in enum order from the top, four 16 px sample tiles per
+row. Every world tile picks one of the four by hash. Borders and rims stay procedural, so a sample tile only needs to
+repeat with itself. The current tiles are generated placeholders.
+
+## Lighting
+
+Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of
+three steps. Lit texels keep their texture color, faces turned away from the sun are multiplied by the away tint, and
+anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purple), set on `TerrainPoc`.
+
+`TerrainShadowBaker` computes cast shadows from the level map, not from Unity shadow maps: one texel per world texel,
+so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows reach per level and in which direction
+(slightly north by default, from a sun almost overhead, as in classic top-down games). The baked map covers tile tops. `WorldLook` bakes it, uploads the
+level map (one texel per tile) and the occluder field and publishes them with the sun and tints as shader globals for the `World/Terrain`
+and `World/Sprite` shaders.
+
+## Upright sprites
+
+Logic stays on XY. `UprightSprite` sits on a child of the logical object and stands its sprite upright in a plane
+facing south, with the sprite's pivot on the terrain under the parent's ground point. The sprite's corner is snapped to
+world texels, so it draws one texel per pixel. Characters keep their foot pivot; the POC props are given a
+bottom-edge pivot. The camera follows the walker's snapped ground point, so the walker stays still on screen.
+
+The `World/Sprite` shader draws a renderer's sprite in its own colors. It cuts out transparent texels and writes
+depth instead of blending, so terrain and other sprites hide it correctly. Each sprite texel is tested for terrain
+shadow at its own height by marching the level map towards the sun, so walking into a shadow moves the shadow edge up
+the sprite row by row. Animated `SpriteRenderer`s keep working unchanged.
+
+## Hybrid sprites (trees)
+
+A tree is an upright sprite plus a `TreeProxy`: a trunk cylinder and an ellipsoid canopy, sized in tiles above its
+ground point. The POC composes the sprite from the Vulcanus object `base:tree` and pivots it on the trunk base, so
+the drop shadow painted into the art ends up below ground and is hidden by the terrain.
+
+`OccluderField` is a 2D map of what stands on the terrain, one texel per world texel. Each texel holds the bottom and
+top height of the proxies there. The shadow baker and the per-texel sprite test trace through it as well as the level
+map, so trees cast stepped shadows on the ground, cliffs, sprites and each other. Lit cliff faces use the same per-texel
+test.
+
+The `World/HybridSprite` shader finds where each texel's view ray meets the canopy ellipsoid and shades by that
+surface's normal: below `_AwayBelow` sun facing it takes the away tint, otherwise it is traced for cast shadows from
+just off the surface. `_AwayBelow` is a stylized terminator: with a high sun almost all of the canopy faces the light,
+so the threshold keeps the shaded side visible and the tree reads as round. Texels outside the canopy (the trunk) are
+traced from the sprite plane.
+
+## Live 3D houses
+
+`HouseBuilder` builds a house as a real mesh from a `HouseSpec` (footprint, wall rows, door and window columns) and a
+building kit sheet in the standard 16 px layout of the Vulcanus building editor (`Art/KitRomanBasic.png`, copied from
+the `building-editor` branch). It composes one texture per house from the kit pieces: the front wall with the door and
+windows as overlays, the gable above it, and the roof slope.
+
+Only surfaces that the projection shows one texel per pixel are built. The front wall and gable face south. The roof
+is a front gable: its ridge runs north–south and both slopes rise at 45°, so the projection only shears them into
+1 px diagonal steps. A ridge running east–west would stretch its south slope to twice its height, so houses avoid it.
+East, west and north faces are never visible and are not built.
+
+The house is drawn with `World/Lit` (stepped light, per-texel shadow test started just off the surface) and adds
+its volume (walls up to the eave, then the roof) to the occluder field, so it casts and receives shadows like
+everything else. The POC levels the footprint and a one-tile margin before building the terrain.
+
+## Generated location (integration)
+
+`Assets/Scenes/GeneratedLocation.unity` runs the real game on a generated world: press Play and the level manager
+spawns the main character in front of the house; the game systems and HUD load as on any map.
+
+`GeneratedLocation` generates the maps in `Awake`, before the level manager enters the location, and builds the
+scenery through `Scenery` (terrain, trees, house). `MapManager` finds the location and reads its tiles from the
+maps instead of an imported map's tilemaps: one cell per map tile, ground converted to `TerrainType`, the same unit grid
+anchored at the world origin. The location also adds a `VulcanusImportedMap` with only its map ID, so routines and Lua
+see a current map, and a `Grid` under which the map manager creates its farmland and overlay tilemaps.
+
+The scenery sits half a tile below the logical cells, exactly like imported maps (`MapManager.TileVisualOffset`): the
+world takes that offset as its origin (`_WorldOrigin` in the shaders), so navigation, interaction and Lua
+positions keep their existing rules. The location gives the main character a `TerrainMovement`, which holds the
+terrain movement rules (upright sprite and air shadow, cliffs, drops, jumps and hops, ladders, slope speed) and
+reports each take-off and landing with its `AirMove`, and a `MovementEffects`, which plays the dust, poses and
+landing sound for them with the location's Movement effects settings. The location passes the jump input on and dips the
+camera on landing. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
+sit about a tile below it), so the tile drawn under the feet is the tile the game queries. The low-res camera follows
+the main character.
+
+Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
+neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint. There
+are no ramps yet, so a character stays on the level it starts on.
+
+## Known limits
+
+- The preview scene has no production location spawn target, so `LevelManager` logs an error.
+- The noise demo's ground has no grass/dirt transition tiles. Plateau edges are shader marks, not edge art.
+- The ground tiles are placeholders. The grass overhang of the cliff top face ignores the material above it. Stone,
+  gravel and cobblestone use the dirt footstep sound.
+- `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
+- Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
+- Proxy sizes and the tree ground pixel are POC settings, not authored content.
+- In the generated location sprites are shadowed from the tile level map, not the height field. Only north ramps on
+  paved paths become stairs; east and west ramps stay plain, and generated paths are rarely paved. There is no farmland yet. The tile highlight, held items and emotes
+  still draw flat on the ground. Camera shake and mouse picking still use the Cinemachine camera.
+- In the noise demo the walker moves freely and steps straight onto any level.
+- Shadow baking runs on the main thread (about 2.4 million texels for the 96×96 POC map).
+
+For debugging, **Terrain preview** on the location shows the terrain as 3D blocks in the Scene view (`TerrainPreview`,
+drawn with `Art/PixelTerrainPreview.shader`): the height field sampled per material cell and raised towards -Z, one
+unit per level, in the game's own world coordinates, so characters, trees and the house stand on it. Tops are colored by
+ground material, slightly brighter per level, and cliff faces are grey. The game view is unchanged, and the Scene view
+hides the flat land quad and the game image's overlay canvas (which it draws as a huge rectangle at the origin)
+meanwhile.

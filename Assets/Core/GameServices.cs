@@ -7,7 +7,7 @@ using Core.Divinity;
 using Core.Game;
 using Core.Items;
 using Core.Location;
-using Core.PixelWorld;
+using Core.World;
 using Core.Quests;
 using Core.SocialStanding;
 using Core.Scripting;

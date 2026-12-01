@@ -1,0 +1,80 @@
+using System;
+using UnityEngine;
+
+namespace Core.World
+{
+    /// <summary>
+    /// The sun, light steps and terrain data every World shader draws with, published as shader globals.
+    /// Light has three fixed steps: lit (texture color), turned away from the sun and in cast shadow, each a cool tint.
+    /// Tile tops read the baked shadow map; upright sprites test each texel against the level map and the occluder field
+    /// instead, so a shadow edge climbs over a sprite row by row.
+    /// </summary>
+    public sealed class WorldLook : IDisposable
+    {
+        private static readonly int ShadowMapId = Shader.PropertyToID("_PixelShadowMap");
+        private static readonly int LevelMapId = Shader.PropertyToID("_PixelLevelMap");
+        private static readonly int OccluderMapId = Shader.PropertyToID("_PixelOccluderMap");
+        private static readonly int ShadowMarchId = Shader.PropertyToID("_PixelShadowMarch");
+        private static readonly int SunDirectionId = Shader.PropertyToID("_PixelSunDirection");
+        private static readonly int AwayTintId = Shader.PropertyToID("_PixelAwayTint");
+        private static readonly int ShadowTintId = Shader.PropertyToID("_PixelShadowTint");
+        private static readonly int WorldOriginId = Shader.PropertyToID("_WorldOrigin");
+
+        private readonly Texture2D _shadowMap;
+        private readonly Texture2D _levelMap;
+        private readonly Texture2D _occluderMap;
+
+        /// <param name="origin">World position of the maps' south-west corner; everything built from them sits there.</param>
+        public WorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Color awayTint, Color shadowTint,
+            Vector2 origin = default)
+        {
+            Shader.SetGlobalVector(WorldOriginId, origin);
+            _shadowMap = TerrainShadowBaker.Bake(maps, occluders, shadowPerLevel);
+            _levelMap = LevelTexture(maps);
+            _occluderMap = occluders.CreateTexture();
+
+            var highest = occluders.Highest;
+            foreach (var level in maps.Levels) highest = Mathf.Max(highest, level);
+            var reach = Mathf.Max(Mathf.Abs(shadowPerLevel.x), Mathf.Abs(shadowPerLevel.y));
+            var step = reach > 0 ? 1f / (LowResCamera.PixelsPerUnit * reach) : 0;
+
+            Shader.SetGlobalTexture(ShadowMapId, _shadowMap);
+            Shader.SetGlobalTexture(LevelMapId, _levelMap);
+            Shader.SetGlobalTexture(OccluderMapId, _occluderMap);
+            Shader.SetGlobalVector(ShadowMarchId, new Vector4(shadowPerLevel.x, shadowPerLevel.y, highest, step));
+            Shader.SetGlobalVector(SunDirectionId, -new Vector3(shadowPerLevel.x, shadowPerLevel.y, 1).normalized);
+            Shader.SetGlobalColor(AwayTintId, awayTint);
+            Shader.SetGlobalColor(ShadowTintId, shadowTint);
+        }
+
+        public void Dispose()
+        {
+            UnityEngine.Object.Destroy(_shadowMap);
+            UnityEngine.Object.Destroy(_levelMap);
+            UnityEngine.Object.Destroy(_occluderMap);
+        }
+
+        /// <summary>One texel per tile holding its level (red) and slope (green).</summary>
+        private static Texture2D LevelTexture(WorldMaps maps)
+        {
+            var levels = new byte[maps.Levels.Length * 2];
+            for (var i = 0; i < maps.Levels.Length; i++)
+            {
+                if (maps.Levels[i] is < 0 or > byte.MaxValue)
+                    throw new InvalidOperationException($"Level {maps.Levels[i]} does not fit the level map.");
+                levels[i * 2] = (byte)maps.Levels[i];
+                levels[i * 2 + 1] = (byte)maps.Slopes[i];
+            }
+
+            var texture = new Texture2D(maps.Width, maps.Height, TextureFormat.RG16, false, true)
+            {
+                name = "Terrain levels",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixelData(levels, 0);
+            texture.Apply(false, true);
+            return texture;
+        }
+    }
+}

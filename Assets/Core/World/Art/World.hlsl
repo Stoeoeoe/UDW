@@ -1,0 +1,178 @@
+// Shared stepped lighting for the World shaders. WorldLook sets these globals.
+// Light never varies smoothly: a texel is lit, turned away from the sun, or in a cast shadow, and the two darker
+// steps multiply its color by a fixed cool tint.
+#ifndef PIXEL_WORLD_INCLUDED
+#define PIXEL_WORLD_INCLUDED
+
+TEXTURE2D(_PixelShadowMap);    // baked terrain shadows on tile tops, 16 texels per tile
+TEXTURE2D(_PixelLevelMap);     // per tile: level on the low side (r) and TileSlope (g)
+TEXTURE2D(_PixelOccluderMap);  // proxy bottom (r) and top (g) height, 16 texels per tile
+float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, w: march step in levels
+float4 _PixelSunDirection;     // direction towards the sun
+half4 _PixelAwayTint;          // faces turned away from the sun
+half4 _PixelShadowTint;        // tops inside a cast shadow
+float4 _WorldOrigin;      // xy: world position of the maps' south-west corner
+
+bool PixelInCastShadow(float2 positionWS)
+{
+    float2 map = positionWS - _WorldOrigin.xy;
+    return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(map * 16))).r > 0.5;
+}
+
+// Whether terrain or a proxy fills the given height at a ground point (in world space).
+bool PixelBlocked(float2 ground, float height)
+{
+    float2 map = ground - _WorldOrigin.xy;
+    if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(map))).r * 255 > height + 0.001) return true;
+    float2 occluder = LOAD_TEXTURE2D(_PixelOccluderMap, int2(floor(map * 16))).rg;
+    return height > occluder.x && height < occluder.y;
+}
+
+// Whether a point anywhere above the terrain is shadowed: marches towards the sun over the level map and the occluder
+// field until the ray rises above everything. Used for upright sprites, whose texels stand at different heights.
+bool PixelInShadowAt(float3 positionWS)
+{
+    float height = -positionWS.z;
+    float step = _PixelShadowMarch.w;
+    if (step <= 0) return false;
+    [loop]
+    for (float rise = step; rise < _PixelShadowMarch.z - height; rise += step)
+    {
+        if (PixelBlocked(positionWS.xy - _PixelShadowMarch.xy * rise, height + rise))
+            return true;
+    }
+    return false;
+}
+
+// Marks drawn on tile tops where the terrain changes height next to them. They are an art layer in the style of
+// top-down cliff tilesets rather than strict geometry:
+// - the top of a drop to the north, east or west gets a dark outline on its border and a light lip inside it, both
+//   measured as distances to the lower ground (diagonal neighbours included), so corners come out rounded;
+// - the top of a drop to the south gets a one-texel lip; its cliff face shows below;
+// - lower ground beside higher ground to the east or west shows that cliff's side as a rock band with a dark outer line,
+//   since the projection itself shows those faces edge-on;
+// - lower ground at the foot of a cliff to the north gets a shadow band.
+// Lip and side widths vary by a texel along the border, so edges look drawn rather than ruled.
+#define PIXEL_EDGE_NONE 0
+#define PIXEL_EDGE_LIP 1
+#define PIXEL_EDGE_OUTLINE 2
+#define PIXEL_EDGE_FOOT 3
+#define PIXEL_EDGE_SIDE_LIT 4   // the side of higher ground to the east, facing west
+#define PIXEL_EDGE_SIDE_AWAY 5  // the side of higher ground to the west, facing east
+#define PIXEL_EDGE_SIDE_LINE 6  // the outer line of a side
+
+// Widths in texels: the lip includes the outline, the side its outer line.
+#define PIXEL_LIP_TEXELS 3
+#define PIXEL_SIDE_TEXELS 6
+#define PIXEL_FOOT_TEXELS 3
+
+float PixelHash(int2 p)
+{
+    uint h = (uint)p.x * 73856093u ^ (uint)p.y * 19349663u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return (h & 0xffffu) / 65535.0;
+}
+
+// Height of a tile's top at a point inside it (local, 0 to 1 from its south-west corner), as WorldMaps.HeightAt.
+// Outside the maps counts as the given fallback.
+float PixelHeightOr(int2 tile, float2 local, float fallback)
+{
+    uint width, height;
+    _PixelLevelMap.GetDimensions(width, height);
+    if (tile.x < 0 || tile.y < 0 || tile.x >= (int)width || tile.y >= (int)height) return fallback;
+    float2 data = LOAD_TEXTURE2D(_PixelLevelMap, tile).rg * 255;
+    int slope = (int)round(data.y);
+    if (slope == 1) return data.x + local.y * 0.5;       // rises north, lower half
+    if (slope == 2) return data.x + 0.5 + local.y * 0.5; // rises north, upper half
+    if (slope == 3) return data.x + local.x;             // rises east
+    if (slope == 4) return data.x + 1 - local.x;         // rises west
+    return data.x;
+}
+
+// Which mark a top texel at a world position takes. It compares the tile's height with each of its eight neighbours'
+// at the point of their shared border nearest the texel, so ramps join their neighbours without a mark. Outside the
+// maps counts as the same height.
+int PixelLevelEdge(float2 positionWS)
+{
+    float2 map = positionWS - _WorldOrigin.xy;
+    int2 tile = int2(floor(map));
+    int2 worldTexel = int2(floor(map * 16));
+    float2 centre = (worldTexel - tile * 16) + 0.5;
+    float2 along = centre / 16;
+    // A small margin keeps equal float heights from counting as steps.
+    const float margin = 0.01;
+
+    float lip = 99, southLip = 99, side = 99, foot = 99;
+    bool sideAway = false;
+    [unroll]
+    for (int dy = -1; dy <= 1; dy++)
+    [unroll]
+    for (int dx = -1; dx <= 1; dx++)
+    {
+        if (dx == 0 && dy == 0) continue;
+        int2 offset = int2(dx, dy);
+        float2 border = float2(dx < 0 ? 0 : dx > 0 ? 1 : along.x, dy < 0 ? 0 : dy > 0 ? 1 : along.y);
+        float own = PixelHeightOr(tile, border, 0);
+        float difference = PixelHeightOr(tile + offset, border - offset, own) - own;
+        float2 low = offset * 16;
+        float distance = length(max(max(low - centre, centre - (low + 16)), 0));
+        if (difference < -margin)
+        {
+            if (dx == 0 && dy < 0) southLip = min(southLip, distance);
+            else lip = min(lip, distance);
+        }
+        else if (difference > margin)
+        {
+            if (dx != 0 && dy == 0 && distance < side)
+            {
+                side = distance;
+                sideAway = dx < 0;
+            }
+
+            if (dx == 0 && dy > 0) foot = min(foot, distance);
+        }
+    }
+
+    float wobble = PixelHash(worldTexel >> 1);
+    float lipWidth = PIXEL_LIP_TEXELS - (wobble < 0.25 ? 1 : 0);
+    float sideWidth = PIXEL_SIDE_TEXELS + (wobble < 0.3 ? -1 : wobble > 0.75 ? 1 : 0);
+    if (lip < 1) return PIXEL_EDGE_OUTLINE;
+    if (lip < lipWidth) return PIXEL_EDGE_LIP;
+    if (southLip < 1) return PIXEL_EDGE_LIP;
+    if (side < sideWidth) return side >= sideWidth - 1 ? PIXEL_EDGE_SIDE_LINE : sideAway ? PIXEL_EDGE_SIDE_AWAY : PIXEL_EDGE_SIDE_LIT;
+    if (foot < PIXEL_FOOT_TEXELS) return PIXEL_EDGE_FOOT;
+    return PIXEL_EDGE_NONE;
+}
+
+// Lights a top texel that takes the given mark. Unmarked flat tops read the baked cast shadow; ramps are traced for cast
+// shadow from just off their surface. Side marks light the color they are given as a cliff face: the ground shader
+// passes rock from the cliff sheet there.
+half3 PixelLightMarkedTop(half3 color, int edge, float3 positionWS, float3 normalWS, half3 lipTint, half3 outlineTint)
+{
+    if (edge == PIXEL_EDGE_LIP) return saturate(color * lipTint);
+    if (edge == PIXEL_EDGE_OUTLINE || edge == PIXEL_EDGE_SIDE_LINE) return color * outlineTint;
+    if (edge == PIXEL_EDGE_FOOT) return color * _PixelShadowTint.rgb;
+    if (edge == PIXEL_EDGE_SIDE_AWAY) return color * _PixelAwayTint.rgb;
+    if (edge == PIXEL_EDGE_SIDE_LIT) return color;
+    if (normalWS.z > -0.99)
+        return PixelInShadowAt(positionWS + normalWS * 0.01) ? color * _PixelShadowTint.rgb : color;
+    return PixelInCastShadow(positionWS.xy) ? color * _PixelShadowTint.rgb : color;
+}
+
+// Lights a top texel with the mark it takes (PixelLevelEdge).
+half3 PixelLightTop(half3 color, float3 positionWS, float3 normalWS, half3 lipTint, half3 outlineTint)
+{
+    return PixelLightMarkedTop(color, PixelLevelEdge(positionWS.xy), positionWS, normalWS, lipTint, outlineTint);
+}
+
+// Loads the texel of a texture at a UV without filtering.
+float4 PixelLoad(Texture2D source, float2 uv)
+{
+    uint width, height;
+    source.GetDimensions(width, height);
+    return LOAD_TEXTURE2D(source, int2(floor(uv * float2(width, height))));
+}
+
+#endif

@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Animancer;
+using Character.Animations;
+using Core.Tile.Vulcanus;
+using UnityEngine;
+using VContainer;
+
+namespace Core.World
+{
+    /// <summary>
+    /// Proof of concept: generates a world from noise maps, builds its terrain, places upright props, hybrid trees and a
+    /// walker moved with WASD, and keeps the camera on the walker.
+    /// </summary>
+    public sealed class TerrainPoc : MonoBehaviour
+    {
+        [Inject] private WorldMapGenerator _generator;
+
+        [SerializeField] private LowResCamera pixelCamera;
+
+        [SerializeField] private WorldGenerationSettings generation = new()
+        {
+            seed = 1, width = 96, height = 96, levels = 4, hillSize = 28,
+            pathCellSize = 14, pathWidth = 0.08f, patchSize = 6, patchAmount = 0.15f,
+        };
+
+        [Header("Tiles")]
+        [SerializeField] private VulcanusTilesetAsset tileset;
+        [SerializeField] private int[] grassTiles = { 50, 112, 144 };
+        [SerializeField] private int[] dirtTiles = { 16 };
+        [Tooltip("Readable cliff tiles: the top tile on the left, the body tile on the right.")]
+        [SerializeField] private Texture2D cliffTiles;
+
+        [Header("Look")]
+        [Tooltip("Material with the World/Terrain shader; the atlas is assigned at runtime.")]
+        [SerializeField] private Material terrainMaterial;
+        [Tooltip("How far, in tiles, a shadow reaches per level of height. Slightly north by default, from a sun almost overhead and a little in front.")]
+        [SerializeField] private Vector2 shadowPerLevel = new(0f, 0.3f);
+        [Tooltip("Color multiplier for faces turned away from the sun.")]
+        [SerializeField] private Color awayTint = new(0.72f, 0.72f, 0.9f);
+        [Tooltip("Color multiplier for anything inside a cast shadow.")]
+        [SerializeField] private Color shadowTint = new(0.52f, 0.55f, 0.8f);
+
+        [Header("Sprites")]
+        [Tooltip("Material with the World/Sprite shader.")]
+        [SerializeField] private Material spriteMaterial;
+        [SerializeField] private MemaoAnimationLibrary walkerAnimations;
+        [Tooltip("Walker speed in tiles per second.")]
+        [SerializeField, Min(0.1f)] private float walkerSpeed = 4;
+        [Tooltip("Readable 16 PPU prop textures; each stands on its bottom edge.")]
+        [SerializeField] private Texture2D[] props = Array.Empty<Texture2D>();
+        [SerializeField, Min(0)] private int propCount = 12;
+
+        [Header("Trees")]
+        [Tooltip("Material with the World/HybridSprite shader.")]
+        [SerializeField] private Material hybridMaterial;
+        [Tooltip("Vulcanus object whose tiles form the tree sprite.")]
+        [SerializeField] private VulcanusObjectAsset tree;
+        [Tooltip("Pixel of the tree sprite, from its lower-left corner, that stands on the ground (the trunk base).")]
+        [SerializeField] private Vector2Int treeGroundPixel = new(16, 16);
+        [SerializeField] private TreeProxy treeProxy = new()
+        {
+            trunkRadius = 0.15f, trunkHeight = 1, canopyRadius = 0.75f, canopyCenter = 2.9f, canopyHalfHeight = 2.15f,
+        };
+        [SerializeField, Min(0)] private int treeCount = 30;
+
+        [Header("House")]
+        [Tooltip("Readable building kit sheet in the standard 16 px kit layout.")]
+        [SerializeField] private Texture2D houseKit;
+        [Tooltip("Material with the World/Lit shader.")]
+        [SerializeField] private Material houseMaterial;
+        [SerializeField] private HouseSpec house = new()
+        {
+            origin = new Vector2Int(45, 50), width = 6, depth = 5, wallRows = 3, doorColumn = 3, windowColumns = new[] { 1, 4 },
+        };
+
+        private Transform _walker;
+        private readonly List<UnityEngine.Object> _owned = new();
+        private Material _material;
+        private Texture2D _atlas;
+        private WorldLook _look;
+
+        private void Start()
+        {
+            if (!pixelCamera || !tileset || !cliffTiles || !terrainMaterial || !spriteMaterial || !hybridMaterial || !tree
+                || !houseKit || !houseMaterial || !walkerAnimations || props.Any(prop => !prop))
+                throw new InvalidOperationException("The terrain proof of concept needs its camera, tiles, materials, tree, animations and props.");
+
+            var maps = _generator.Generate(generation);
+            var sources = grassTiles.Concat(dirtTiles).Select(TileSource)
+                .Append(new TileSource(cliffTiles, new RectInt(0, 0, 16, 16)))
+                .Append(new TileSource(cliffTiles, new RectInt(16, 0, 16, 16)))
+                .ToArray();
+            _atlas = TerrainAtlasBuilder.Build(sources, out var rects);
+            var uvs = new TerrainTileUvs(
+                new Dictionary<WorldGround, Rect[]>
+                {
+                    [WorldGround.Grass] = rects[..grassTiles.Length],
+                    [WorldGround.Dirt] = rects[grassTiles.Length..(grassTiles.Length + dirtTiles.Length)],
+                },
+                rects[^2], rects[^1]);
+
+            // Trees go into the occluder field before the shadows are baked.
+            var center = new Vector2(maps.Width, maps.Height) * 0.5f;
+            var random = new System.Random(generation.seed);
+            var used = new HashSet<Vector2Int>();
+            var houseLevel = FlattenHouseGround(maps, used);
+            var treeTiles = PickTiles(maps, center, random, used, treeCount);
+            var propTiles = PickTiles(maps, center, random, used, propCount);
+            var occluders = new OccluderField(maps);
+            foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
+            occluders.AddHouse(house, houseLevel);
+            _look = new WorldLook(maps, occluders, shadowPerLevel, awayTint, shadowTint);
+
+            _material = new Material(terrainMaterial);
+            _material.mainTexture = _atlas;
+
+            var terrain = new GameObject("Generated terrain", typeof(MeshFilter), typeof(MeshRenderer));
+            terrain.GetComponent<MeshFilter>().sharedMesh = TerrainMeshBuilder.Build(maps, uvs);
+            terrain.GetComponent<MeshRenderer>().sharedMaterial = _material;
+
+            PlaceProps(maps, propTiles, random);
+            PlaceTrees(maps, treeTiles);
+            CreateHouse(houseLevel);
+            _walker = CreateWalker(maps, center);
+        }
+
+        private void LateUpdate()
+        {
+            // Follow the walker's snapped ground point so it stays still on screen while the world moves in texels.
+            if (_walker)
+                pixelCamera.Focus = (Vector2)Vector2Int.RoundToInt(_walker.position * LowResCamera.PixelsPerUnit)
+                                    / LowResCamera.PixelsPerUnit;
+        }
+
+        private void OnDestroy()
+        {
+            Destroy(_material);
+            Destroy(_atlas);
+            _look?.Dispose();
+            foreach (var owned in _owned) Destroy(owned);
+        }
+
+        private Transform CreateWalker(WorldMaps maps, Vector2 position)
+        {
+            var root = new GameObject("Walker", typeof(PocWalker));
+            root.transform.position = position;
+            var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(Animator), typeof(AnimancerComponent), typeof(UprightSprite));
+            visual.transform.SetParent(root.transform, false);
+            var animancer = visual.GetComponent<AnimancerComponent>();
+            root.GetComponent<PocWalker>().Bind(animancer, walkerAnimations, walkerSpeed);
+            animancer.Evaluate(); // shows the first idle frame before the sprite is bound
+            visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
+            return root.transform;
+        }
+
+        /// <summary>
+        /// Levels the house footprint and a one-tile margin to the level under its center and reserves those tiles.
+        /// </summary>
+        private int FlattenHouseGround(WorldMaps maps, HashSet<Vector2Int> used)
+        {
+            house.Validate();
+            var footprint = house.Footprint;
+            var level = maps.LevelAt(footprint.x + footprint.width / 2, footprint.y + footprint.height / 2);
+            for (var y = footprint.yMin - 1; y <= footprint.yMax; y++)
+            for (var x = footprint.xMin - 1; x <= footprint.xMax; x++)
+            {
+                if (x < 0 || y < 0 || x >= maps.Width || y >= maps.Height)
+                    throw new InvalidOperationException("The house must stand inside the world with a margin.");
+                maps.Levels[maps.Index(x, y)] = level;
+                used.Add(new Vector2Int(x, y));
+            }
+
+            return level;
+        }
+
+        private void CreateHouse(int level)
+        {
+            var texture = HouseBuilder.ComposeTexture(houseKit, house);
+            var mesh = HouseBuilder.BuildMesh(house, level, texture);
+            _owned.Add(texture);
+            _owned.Add(mesh);
+            var houseObject = new GameObject("House", typeof(MeshFilter), typeof(MeshRenderer));
+            houseObject.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = houseObject.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = houseMaterial;
+            var properties = new MaterialPropertyBlock();
+            properties.SetTexture("_MainTex", texture);
+            renderer.SetPropertyBlock(properties);
+        }
+
+        /// <summary>Picks up to <paramref name="count"/> unused tiles around the center.</summary>
+        private static List<Vector2Int> PickTiles(WorldMaps maps, Vector2 center, System.Random random,
+            HashSet<Vector2Int> used, int count)
+        {
+            var tiles = new List<Vector2Int>();
+            for (var i = 0; i < count; i++)
+            {
+                var tile = Vector2Int.FloorToInt(center + new Vector2(random.Next(-20, 21), random.Next(-12, 13)));
+                if (tile.x < 0 || tile.y < 0 || tile.x >= maps.Width || tile.y >= maps.Height || !used.Add(tile)) continue;
+                tiles.Add(tile);
+            }
+
+            return tiles;
+        }
+
+        private void PlaceProps(WorldMaps maps, List<Vector2Int> tiles, System.Random random)
+        {
+            if (props.Length == 0) return;
+            var sprites = props.Select(texture =>
+            {
+                var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0),
+                    LowResCamera.PixelsPerUnit, 0, SpriteMeshType.FullRect);
+                _owned.Add(sprite);
+                return sprite;
+            }).ToArray();
+
+            foreach (var tile in tiles)
+            {
+                var root = new GameObject("Prop");
+                root.transform.position = new Vector3(tile.x + 0.5f, tile.y + 0.5f, 0);
+                var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
+                visual.transform.SetParent(root.transform, false);
+                visual.GetComponent<SpriteRenderer>().sprite = sprites[random.Next(sprites.Length)];
+                visual.GetComponent<UprightSprite>().Bind(maps, spriteMaterial);
+            }
+        }
+
+        /// <summary>Trees: an upright sprite composed from the Vulcanus object, shaded from the volume of its proxy.</summary>
+        private void PlaceTrees(WorldMaps maps, List<Vector2Int> tiles)
+        {
+            var sprite = ComposeObjectSprite(tree, treeGroundPixel);
+            var properties = new MaterialPropertyBlock();
+            foreach (var tile in tiles)
+            {
+                var ground = tile + new Vector2(0.5f, 0.5f);
+                var root = new GameObject("Tree");
+                root.transform.position = ground;
+                var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
+                visual.transform.SetParent(root.transform, false);
+                var renderer = visual.GetComponent<SpriteRenderer>();
+                renderer.sprite = sprite;
+                visual.GetComponent<UprightSprite>().Bind(maps, hybridMaterial);
+                renderer.GetPropertyBlock(properties);
+                properties.SetVector("_ProxyCenter", new Vector4(ground.x, ground.y, maps.LevelAt(tile.x, tile.y) + treeProxy.canopyCenter));
+                properties.SetVector("_ProxyRadii", new Vector4(treeProxy.canopyRadius, treeProxy.canopyHalfHeight));
+                renderer.SetPropertyBlock(properties);
+            }
+        }
+
+        /// <summary>One sprite from the tiles of a Vulcanus object (row 0 at the top), pivoted on its ground pixel.</summary>
+        private Sprite ComposeObjectSprite(VulcanusObjectAsset source, Vector2Int groundPixel)
+        {
+            const int size = LowResCamera.PixelsPerUnit;
+            var texture = new Texture2D(source.WidthTiles * size, source.HeightTiles * size, TextureFormat.RGBA32, false)
+            {
+                name = source.ObjectId,
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixels32(new Color32[texture.width * texture.height]);
+            foreach (var part in source.Tiles)
+            {
+                var tile = TileSource(part.tileIndex);
+                texture.SetPixels(part.x * size, (source.HeightTiles - 1 - part.y) * size, size, size,
+                    tile.Texture.GetPixels(tile.Rect.x, tile.Rect.y, size, size));
+            }
+
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2((float)groundPixel.x / texture.width, (float)groundPixel.y / texture.height), size, 0,
+                SpriteMeshType.FullRect);
+            _owned.Add(texture);
+            _owned.Add(sprite);
+            return sprite;
+        }
+
+        private TileSource TileSource(int index)
+        {
+            if (!tileset.TryGetTile(index, out var tile) || !tile.sprite)
+                throw new InvalidOperationException($"Tileset '{tileset.TilesetId}' has no sprite for tile {index}.");
+            var rect = tile.sprite.textureRect;
+            return new TileSource(tile.sprite.texture, new RectInt((int)rect.x, (int)rect.y, (int)rect.width, (int)rect.height));
+        }
+    }
+}
