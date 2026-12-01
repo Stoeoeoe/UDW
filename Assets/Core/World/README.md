@@ -66,7 +66,7 @@ Jump (Space, the `Jump` input action) keeps the character's momentum: it flies o
 speed for about half a second, peaking a tile and a half above the take-off point however high it lands, and lands
 without losing that speed, so running jumps further than walking, passing one-level cliffs in the air and
 stopping short of anything solid on the way, and lands wherever it ends up, up to one level higher
-(`UprightSprite.Leap`). Standing still, on a ladder, or with only higher ground ahead, it hops in place. A jump pressed up to 0.15 s too early, still in the air, happens as soon as it can (jump buffer); one pressed up to 0.1 s after walking off a cliff edge still takes off from the edge (coyote time). The camera leads in the direction the character moves, by 0.06 s of its movement and at most 0.6 tiles, easing over in about 0.8 s (tunable under Camera lead on the location). In the air during a jump or hop it holds the `Jumping` pose (for now the first frame of the run). Landing from a jump or drop plays the character's `Land` animation (a quick kneel) and sprays dust out to both sides; landing from a hop in place plays `LandLight` (a crouch). Touchdown plays the landing sound (Movement effects on the location), triggered a moment early (0.08 s) since audio starts a little late: louder and a little lower after a jump or drop than after a hop, slightly varied in pitch each time. The camera can dip on landing (Camera dip on the location, off by default). Starting to walk or run cuts the pose short. Running kicks up a small puff behind the feet at every footstep, and
+(`UprightSprite.Leap`). Standing still, on a ladder, or with only higher ground ahead, it hops in place. A jump pressed up to 0.15 s too early, still in the air, happens as soon as it can (jump buffer); one pressed up to 0.1 s after walking off a cliff edge still takes off from the edge (coyote time). The camera leads in the direction the character moves, by 0.06 s of its movement and at most 0.6 tiles, easing over in about 0.8 s (tunable under Lead on the camera's `CameraFollow`). In the air during a jump or hop it holds the `Jumping` pose (for now the first frame of the run). Landing from a jump or drop plays the character's `Land` animation (a quick kneel) and sprays dust out to both sides; landing from a hop in place plays `LandLight` (a crouch). Touchdown plays the landing sound (Movement effects on the location), triggered a moment early (0.08 s) since audio starts a little late: louder and a little lower after a jump or drop than after a hop, slightly varied in pitch each time. The camera can dip on landing (Landing dip on the camera's `CameraFollow`, off by default). Starting to walk or run cuts the pose short. Running kicks up a small puff behind the feet at every footstep, and
 turning around from a fast run a skid puff. How strongly the ground dusts up is set per ground material under Movement effects on
 the location (dirt strongest, grass weakest); it scales the opacity of every puff, and 0 raises none. Both clips are put together by `MemaoPngImporter` from the atlas's Downed and Pickup frames. Taller cliffs and the map border are solid. Ramps
 climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
@@ -78,7 +78,7 @@ north ramp, about 0.71 along an east or west ramp). The character animator plays
 `SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on, so the
 character stays still on screen on ramps as on flat ground. During a jump or drop that height moves steadily from
 start to landing (`UprightSprite.BaseHeight`), so the camera neither jerks at the cliff edge nor bobs with the arc. The
-location does not snap the focus, so the world scrolls smoothly in screen pixels at any speed; the character, drawn on
+camera follow does not snap the focus, so the world scrolls smoothly in screen pixels at any speed; the character, drawn on
 whole texels, may wobble by less than a texel on screen.
 
 ### Ramps
@@ -211,10 +211,10 @@ world takes that offset as its origin (`_WorldOrigin` in the shaders), so naviga
 positions keep their existing rules. The location gives the main character a `TerrainMovement`, which holds the
 terrain movement rules (upright sprite and air shadow, cliffs, drops, jumps and hops, ladders, slope speed) and
 reports each take-off and landing with its `AirMove`, and a `MovementEffects`, which plays the dust, poses and
-landing sound for them with the location's Movement effects settings. The location passes the jump input on and dips the
-camera on landing. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
+landing sound for them with the location's Movement effects settings. The location passes the jump input on and has the
+low-res camera's `CameraFollow` follow the character. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
 sit about a tile below it), so the tile drawn under the feet is the tile the game queries. The low-res camera follows
-the main character.
+the main character (`CameraFollow`).
 
 Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
 neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint. There

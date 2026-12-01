@@ -1,0 +1,81 @@
+using UnityEngine;
+
+namespace Core.World
+{
+    /// <summary>
+    /// Keeps the low-res camera on a character moving over the terrain: on the character, raised by the height it stands
+    /// on, a little ahead in the direction it moves, and dipping briefly when it lands.
+    /// </summary>
+    [RequireComponent(typeof(LowResCamera))]
+    public sealed class CameraFollow : MonoBehaviour
+    {
+        [Header("Lead")]
+        [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
+        [Min(0)] [SerializeField] private float leadTime = 0.06f;
+
+        [Tooltip("Most tiles the camera looks ahead.")]
+        [Min(0)] [SerializeField] private float leadMax = 0.6f;
+
+        [Tooltip("Seconds the camera takes to ease to a new lead, e.g. after turning around.")]
+        [Min(0.01f)] [SerializeField] private float leadSmoothing = 0.8f;
+
+        [Header("Landing dip")]
+        [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
+        [Min(0)] [SerializeField] private float heavyDipPixels;
+
+        [Tooltip("Pixels the camera dips on landing from a hop in place (0 = none).")]
+        [Min(0)] [SerializeField] private float lightDipPixels;
+
+        /// <summary>Seconds the camera takes to recover from a landing dip.</summary>
+        private const float DipDuration = 0.2f;
+
+        private LowResCamera _camera;
+        private TerrainMovement _target;
+        private Rigidbody2D _body;
+        private Vector2 _lead, _leadVelocity;
+
+        /// <summary>When the camera last dipped, and how far, in tiles.</summary>
+        private float _dipStart = float.NegativeInfinity, _dipDepth;
+
+        private void Awake() => _camera = GetComponent<LowResCamera>();
+
+        /// <summary>Follows the character from now on, in place of the one followed before.</summary>
+        public void Follow(TerrainMovement target)
+        {
+            if (_target) _target.Landed -= OnLanded;
+            _target = target;
+            _body = target.GetComponent<Rigidbody2D>();
+            target.Landed += OnLanded;
+        }
+
+        private void OnDestroy()
+        {
+            if (_target) _target.Landed -= OnLanded;
+        }
+
+        /// <summary>Touching down dips the camera: deeper after a jump or drop than after a hop in place.</summary>
+        private void OnLanded(AirMove move)
+        {
+            if (move == AirMove.LadderTop) return;
+            _dipStart = Time.time;
+            _dipDepth = (move == AirMove.Hop ? lightDipPixels : heavyDipPixels) / LowResCamera.PixelsPerUnit;
+        }
+
+        // Follow the character, raised by the height it stands on, so it stays on screen on ramps too. During a jump or
+        // drop that height moves steadily from start to landing, so the camera neither jerks at the cliff edge nor bobs
+        // with the arc. The focus is not snapped: the camera renders on whole texels and moves the image by the remainder
+        // in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel steps; the character,
+        // drawn on whole texels, wobbles by less than a texel instead.
+        // The camera also leads a little in the direction the character moves, easing there and back so turning around
+        // swings it over smoothly, so more of the way ahead is in view.
+        private void LateUpdate()
+        {
+            if (!_target) return;
+            var lead = Vector2.ClampMagnitude(_body.linearVelocity * leadTime, leadMax);
+            _lead = Vector2.SmoothDamp(_lead, lead, ref _leadVelocity, leadSmoothing);
+            var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
+            var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);
+            _camera.Focus = (Vector2)_target.transform.position + Vector2.up * (_target.Upright.BaseHeight() + dipOffset) + _lead;
+        }
+    }
+}

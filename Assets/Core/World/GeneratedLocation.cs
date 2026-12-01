@@ -18,7 +18,7 @@ namespace Core.World
     /// The scenery sits half a tile below the logical cells (<see cref="MapManager.TileVisualOffset"/>), the same
     /// convention imported maps follow, so movement, navigation and interaction rules stay the same.
     /// The main character moves by the terrain movement rules (<see cref="TerrainMovement"/>), with their dust, poses and
-    /// sounds (<see cref="MovementEffects"/>), and the low-res camera follows it.
+    /// sounds (<see cref="MovementEffects"/>), and the low-res camera follows it (<see cref="CameraFollow"/>).
     /// </summary>
     public sealed class GeneratedLocation : MonoBehaviour, IEventListener<MainCharacterChangedEvent>
     {
@@ -73,23 +73,6 @@ namespace Core.World
         [Header("Movement effects")]
         [SerializeField] private MovementEffectSettings effects = new();
 
-        [Header("Camera dip")]
-        [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
-        [Min(0)] [SerializeField] private float heavyDipPixels;
-
-        [Tooltip("Pixels the camera dips on landing from a hop in place (0 = none).")]
-        [Min(0)] [SerializeField] private float lightDipPixels;
-
-        [Header("Camera lead")]
-        [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
-        [Min(0)] [SerializeField] private float cameraLeadTime = 0.06f;
-
-        [Tooltip("Most tiles the camera looks ahead.")]
-        [Min(0)] [SerializeField] private float cameraLeadMax = 0.6f;
-
-        [Tooltip("Seconds the camera takes to ease to a new lead, e.g. after turning around.")]
-        [Min(0.01f)] [SerializeField] private float cameraLeadSmoothing = 0.8f;
-
         [Header("Trees")]
         [SerializeField] private Material hybridMaterial;
         [SerializeField] private VulcanusObjectAsset tree;
@@ -119,8 +102,7 @@ namespace Core.World
         private GameCharacter _bound;
         private TerrainMovement _boundMovement;
         private MovementEffects _boundEffects;
-        private UprightSprite _boundUpright;
-        private Rigidbody2D _boundBody;
+        private CameraFollow _follow;
 
         private void Awake()
         {
@@ -180,6 +162,11 @@ namespace Core.World
             var spawn = new GameObject("Spawn point", typeof(SpawnPoint));
             spawn.transform.SetParent(transform, false);
             spawn.transform.position = new Vector3(house.origin.x + house.doorColumn + 0.5f, house.origin.y, 0);
+
+            // The camera looks at the middle of the map until it has a character to follow.
+            _follow = pixelCamera.GetComponent<CameraFollow>();
+            if (!_follow) throw new InvalidOperationException("The generated location's camera needs a camera follow.");
+            pixelCamera.Focus = new Vector2(Maps.Width, Maps.Height) * 0.5f;
         }
 
         private void OnEnable() => this.Subscribe();
@@ -220,34 +207,7 @@ namespace Core.World
             if (_bound && _input.JumpPressed) _boundMovement.RequestJump();
         }
 
-        private void LateUpdate()
-        {
-            var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
-            var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);
-
-            // Follow the character, raised by the height it stands on, so it stays on screen on ramps too. During a jump
-            // or drop that height moves steadily from start to landing, so the camera neither jerks at the cliff edge
-            // nor bobs with the arc. The focus is not snapped: the camera renders on whole texels and moves the image by
-            // the remainder in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel
-            // steps; the character, drawn on whole texels, wobbles by less than a texel instead.
-            // The camera also leads a little in the direction the character moves, easing there and back so turning
-            // around swings it over smoothly, so more of the way ahead is in view.
-            var lead = _bound ? Vector2.ClampMagnitude(_boundBody.linearVelocity * cameraLeadTime, cameraLeadMax) : Vector2.zero;
-            _cameraLead = Vector2.SmoothDamp(_cameraLead, lead, ref _cameraLeadVelocity, cameraLeadSmoothing);
-            pixelCamera.Focus = _bound
-                ? (Vector2)_bound.transform.position + Vector2.up * (_boundUpright.BaseHeight() + dipOffset) + _cameraLead
-                : new Vector2(Maps.Width, Maps.Height) * 0.5f;
-        }
-
-        private Vector2 _cameraLead, _cameraLeadVelocity;
-
-        /// <summary>Camera dip on landing: pixels after a jump or drop, after a hop in place, and seconds to recover.</summary>
-        private const float DipDuration = 0.2f;
-
-        /// <summary>When the camera last dipped, and how far, in tiles.</summary>
-        private float _dipStart = float.NegativeInfinity, _dipDepth;
-
-        /// <summary>Gives the main character terrain movement and its effects.</summary>
+        /// <summary>Gives the main character terrain movement and its effects, and the camera follows it.</summary>
         private void Bind(GameCharacter character)
         {
             if (character == _bound) return;
@@ -256,30 +216,19 @@ namespace Core.World
             movement.Bind(_ground, Heights, spriteMaterial, airShadows, shadowMaterial);
             var characterEffects = character.gameObject.AddComponent<MovementEffects>();
             characterEffects.Bind(effects, Materials, _ground, shadowMaterial, transform);
-            movement.Landed += OnBoundLanded;
+            _follow.Follow(movement);
             _bound = character;
             _boundMovement = movement;
             _boundEffects = characterEffects;
-            _boundUpright = movement.Upright;
-            _boundBody = character.GetComponent<Rigidbody2D>();
         }
 
         /// <summary>Takes the terrain movement and effects off the character bound last, if any.</summary>
         private void Unbind()
         {
             if (!_bound) return;
-            _boundMovement.Landed -= OnBoundLanded;
             Destroy(_boundEffects);
             Destroy(_boundMovement);
             _bound = null;
-        }
-
-        /// <summary>Touching down dips the camera: deeper after a jump or drop than after a hop in place.</summary>
-        private void OnBoundLanded(AirMove move)
-        {
-            if (move == AirMove.LadderTop) return;
-            _dipStart = Time.time;
-            _dipDepth = (move == AirMove.Hop ? lightDipPixels : heavyDipPixels) / LowResCamera.PixelsPerUnit;
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>

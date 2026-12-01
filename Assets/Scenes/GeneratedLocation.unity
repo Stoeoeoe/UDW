@@ -256,11 +256,6 @@ MonoBehaviour:
     heavyLandVolume: 0.5
     lightLandVolume: 0.25
     landSoundLead: 0.08
-  heavyDipPixels: 0
-  lightDipPixels: 0
-  cameraLeadTime: 0.06
-  cameraLeadMax: 0.6
-  cameraLeadSmoothing: 0.8
   hybridMaterial: {fileID: 2100000, guid: 1773d25738f8b10419e1c0a084aeefd0, type: 2}
   tree: {fileID: 6972140575580363437, guid: 9c6dd83adfc4bb2499b89533017e6920, type: 3}
   treeGroundPixel: {x: 16, y: 16}
@@ -307,6 +302,7 @@ GameObject:
   - component: {fileID: 1461704968}
   - component: {fileID: 1461704966}
   - component: {fileID: 1461704967}
+  - component: {fileID: 1461704970}
   m_Layer: 0
   m_Name: Low-res camera
   m_TagString: Untagged
@@ -438,6 +434,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1461704970
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1461704965}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b17a00ea58d8fe42984e704990d7e3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Core.World.CameraFollow
+  leadTime: 0.06
+  leadMax: 0.6
+  leadSmoothing: 0.8
+  heavyDipPixels: 0
+  lightDipPixels: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
