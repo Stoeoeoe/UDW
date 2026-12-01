@@ -328,6 +328,13 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     ],
     entities,
     spatialPrimitives: { anchors, paths, collisions },
+    ...(elevation && {
+      relief: {
+        levels: [...elevation],
+        slopes: [...candidate.slopes!],
+        ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),
+      },
+    }),
     metadata: {
       locationType: 'Outdoor',
       description: `Baked from ${record.id}, ${provenance.specification.name}, seed ${provenance.seed}.`,

@@ -77,6 +77,9 @@
     "spatialPrimitives": {
       "$ref": "#/$defs/SpatialPrimitives"
     },
+    "relief": {
+      "$ref": "#/$defs/MapRelief"
+    },
     "variations": {
       "type": "array",
       "items": {
@@ -409,6 +412,37 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "MapRelief": {
+      "type": "object",
+      "description": "Ground shape for the 3D world, written by island baking. Each array holds one entry per tile at y * width + x, where y = 0 is the southern row (the reverse of layer rows). One level is one tile of cliff.",
+      "required": ["levels", "slopes", "ladders"],
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "type": "array",
+          "description": "Ground level per tile; negative values are water depth.",
+          "items": { "type": "integer" }
+        },
+        "slopes": {
+          "type": "array",
+          "description": "Ramp per tile: 0 flat, 1 lower and 2 upper half of a ramp rising north, 3 rising east, 4 rising west. Ramp tiles hold the lower level.",
+          "items": { "type": "integer", "minimum": 0, "maximum": 4 }
+        },
+        "ladders": {
+          "type": "array",
+          "description": "Ladders, each given by its foot tile, south of a straight cliff one level high.",
+          "items": {
+            "type": "object",
+            "required": ["x", "y"],
+            "additionalProperties": false,
+            "properties": {
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 }
+            }
           }
         }
       }

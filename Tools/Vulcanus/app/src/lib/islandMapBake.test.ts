@@ -177,5 +177,11 @@ describe('baking a curated Wilderness Island', () => {
       (candidate.height - 1 - landing.anchor.y) * 16 + 8,
     ]);
     expect(roundTrip.spatialPrimitives!.collisions!.length).toBeGreaterThan(0);
+    expect(roundTrip.relief).toEqual({
+      levels: candidate.elevation,
+      slopes: candidate.slopes,
+      ladders: candidate.ladders,
+    });
+    expect(roundTrip.relief!.slopes.some((slope) => slope !== 0)).toBe(true);
   });
 });

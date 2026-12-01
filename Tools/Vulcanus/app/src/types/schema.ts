@@ -163,8 +163,19 @@ export interface Map extends NamedEditorResource {
   entities: EntityInstance[];
   locationLinks?: LocationLink[]; // Map transition links (doors, exits, etc.)
   spatialPrimitives?: SpatialPrimitives; // Optional paths/areas/anchors
+  relief?: MapRelief; // Ground levels, ramps and ladders of a baked island
   variations?: Variation[]; // Optional seasonal/contextual variants
   metadata?: MapMetadata;
+}
+
+/**
+ * Ground shape for the 3D world, one entry per tile at y * width + x with y = 0 the southern row
+ * (the reverse of layer rows). One level is one tile of cliff.
+ */
+export interface MapRelief {
+  levels: number[]; // Ground level; negative is water depth
+  slopes: number[]; // 0 flat, 1/2 lower/upper half of a ramp rising north, 3 rises east, 4 rises west
+  ladders: { x: number; y: number }[]; // Foot tiles, south of a cliff one level high
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

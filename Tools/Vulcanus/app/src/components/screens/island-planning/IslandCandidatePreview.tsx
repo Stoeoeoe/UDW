@@ -7,6 +7,7 @@ import {
   isCliffEdge,
   isCliffShore,
   islandGroundCoverGrid,
+  islandSlope,
   type IslandRelief,
 } from '../../../lib/islandRelief';
 import { islandRoadSurface } from '../../../lib/islandRoadSurface';
@@ -47,6 +48,51 @@ function drawCliffEdges(
     }
   });
   context.stroke();
+}
+
+/** Ramps as arrows pointing uphill; ladders as rails and rungs across their cliff. */
+function drawRampsAndLadders(
+  context: CanvasRenderingContext2D,
+  { width, slopes, ladders }: Required<Pick<IslandRelief, 'slopes' | 'ladders'>> & {
+    width: number;
+  },
+  height: number,
+  scale: number,
+) {
+  context.save();
+  context.fillStyle = '#f4ecd8';
+  slopes.forEach((slope, cell) => {
+    if (slope === islandSlope.flat) return;
+    const left = (cell % width) * scale;
+    const top = (height - 1 - Math.floor(cell / width)) * scale;
+    const [tip, ...base]: [number, number][] =
+      slope === islandSlope.risesEast
+        ? [[0.8, 0.5], [0.3, 0.2], [0.3, 0.8]]
+        : slope === islandSlope.risesWest
+          ? [[0.2, 0.5], [0.7, 0.2], [0.7, 0.8]]
+          : [[0.5, 0.2], [0.2, 0.7], [0.8, 0.7]];
+    context.beginPath();
+    context.moveTo(left + tip[0] * scale, top + tip[1] * scale);
+    for (const [x, y] of base) context.lineTo(left + x * scale, top + y * scale);
+    context.fill();
+  });
+  context.strokeStyle = '#e0a84f';
+  context.lineWidth = 1.5;
+  context.beginPath();
+  for (const { x, y } of ladders) {
+    const left = x * scale;
+    const edge = (height - 1 - y) * scale;
+    for (const rail of [0.25, 0.75]) {
+      context.moveTo(left + rail * scale, edge - 0.5 * scale);
+      context.lineTo(left + rail * scale, edge + 0.5 * scale);
+    }
+    for (const rung of [-0.25, 0.25]) {
+      context.moveTo(left + 0.25 * scale, edge + rung * scale);
+      context.lineTo(left + 0.75 * scale, edge + rung * scale);
+    }
+  }
+  context.stroke();
+  context.restore();
 }
 
 function drawRoutes(
@@ -94,7 +140,7 @@ export function IslandCandidatePreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [showReachability, setShowReachability] = useState(false);
   const [view, setView] = useState(initialView);
-  const { elevation, slopes } = candidate;
+  const { elevation, slopes, ladders } = candidate;
   const geography = candidate.provenance.specification.intent.geography;
   const ground = useMemo(
     () =>
@@ -173,7 +219,10 @@ export function IslandCandidatePreview({
       }
       cell(i % width, Math.floor(i / width), color);
     });
-    if (elevation) drawCliffEdges(context, { width, elevation, slopes }, height, scale);
+    if (elevation) {
+      drawCliffEdges(context, { width, elevation, slopes }, height, scale);
+      drawRampsAndLadders(context, { width, slopes: slopes!, ladders: ladders! }, height, scale);
+    }
     if (network) drawRoutes(context, candidate, network, scale, colors[11]);
     if (highlightedRoad) {
       context.beginPath();
@@ -305,6 +354,8 @@ export function IslandCandidatePreview({
             ))
           )}
           <Text>Dark edges · cliffs</Text>
+          <Text>Pale arrows · ramps uphill</Text>
+          {ladders?.length ? <Text>Amber rungs · ladders</Text> : null}
         </HStack>
       )}
       <HStack spacing={4} flexWrap="wrap" fontSize="xs" color="editorMutedText">
