@@ -56,7 +56,7 @@ and the occluders.
 Collision comes from the height field too (`CreateCliffCollision`): an edge wherever two neighbouring cells of four by
 four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Only cliffs
 taller than one level are solid. Cliffs one level high have no collider: a character walks off them from the high side
-and drops down along a short arc with its air shadow, and the location stops it walking up them: every physics step it checks the
+and drops down along a short arc with its air shadow, and its `PixelWorldMovement` stops it walking up them: every physics step it checks the
 feet and the leading side of the character's collider, swept along the step, against the height field and drops any
 axis that would climb onto higher ground (ground the collider already lies over does not count, so a character that has
 just dropped off a diagonal edge is never stuck), on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as
@@ -71,7 +71,7 @@ turning around from a fast run a skid puff. How strongly the ground dusts up is 
 the location (dirt strongest, grass weakest); it scales the opacity of every puff, and 0 raises none. Both clips are put together by `MemaoPngImporter` from the atlas's Downed and Pickup frames. Taller cliffs and the map border are solid. Ramps
 climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
 steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
-characters and trees rise along ramps texel by texel; in the noise demo the tile levels. The location also steers the bound character's
+characters and trees rise along ramps texel by texel; in the noise demo the tile levels. `PixelWorldMovement` also steers the character's
 `Controller2D` (`Steer`) to keep its on-screen speed constant on ramps: climbing m levels per tile along a
 direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided by that length (two thirds up or down a
 north ramp, about 0.71 along an east or west ramp). The character animator plays the walk and run cycles at the controller's
@@ -105,7 +105,7 @@ shallower than the gap a character's collider keeps from a cliff, so walking alo
 A ladder is a rail: a character walking at it (up from below the face, down from above) gets on, is pinned to its
 centre so its collider fits the opening, faces the cliff (`Orientation2D.Lock`, so input cannot turn it), and moves
 only up or down, slowed to keep its on-screen speed,
-until it leaves at either end (`PixelWorldLocation.Steer`, through `Controller2D.Steer`). Without input it hangs still,
+until it leaves at either end (`PixelWorldMovement.Steer`, through `Controller2D.Steer`). Without input it hangs still,
 and input pressing sideways holds the walk cycle on its first frame. Climbing over the top edge, it makes a short hop
 (`UprightSprite.Hop`, visual only) while a drop shadow stays on the ground under it, stepping to a smaller, fainter size every half tile of height
 (`Art/AirShadow.png`, `AirShadowMedium.png`, `AirShadowSmall.png`). Breaking into a run from standing or walking
@@ -208,7 +208,10 @@ see a current map, and a `Grid` under which the map manager creates its farmland
 
 The scenery sits half a tile below the logical cells, exactly like imported maps (`MapManager.TileVisualOffset`): the
 pixel world takes that offset as its origin (`_PixelWorldOrigin` in the shaders), so navigation, interaction and Lua
-positions keep their existing rules. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
+positions keep their existing rules. The location gives the main character a `PixelWorldMovement`, which holds the
+pixel world's movement rules (upright sprite and air shadow, cliffs, drops, jumps and hops, ladders, slope speed) and
+reports each take-off and landing with its `AirMove`; the location plays the dust, poses and landing sound for those and
+passes the jump input on. `UprightSprite` keeps the offset a character's graphics have from its root (the feet
 sit about a tile below it), so the tile drawn under the feet is the tile the game queries. The pixel world camera follows
 the main character.
 
