@@ -6,6 +6,7 @@ using Core.Events;
 using Core.Location;
 using Core.Tile;
 using Core.Tile.Vulcanus;
+using Core.Tile.Water;
 using UnityEngine;
 using VContainer;
 
@@ -40,6 +41,12 @@ namespace Core.World
 
         [Tooltip("The ground material each of the island's terrain types is drawn with.")]
         [SerializeField] private IslandGround[] islandGround = Array.Empty<IslandGround>();
+
+        [Tooltip("Ocean water profile the island's sea is drawn with, such as Ocean_1.")]
+        [SerializeField] private WaterProfile seaProfile;
+
+        [Tooltip("Material with the World/Ocean shader.")]
+        [SerializeField] private Material oceanMaterial;
 
         [Tooltip("Debug: show the terrain as 3D blocks in the Scene view, in place of the flat land there; the game view " +
                  "is unchanged. Takes effect when the location starts.")]
@@ -126,6 +133,8 @@ namespace Core.World
             Vector2 spawnPosition;
             if (island)
             {
+                if (!seaProfile || !oceanMaterial)
+                    throw new InvalidOperationException("The generated location needs a sea profile and ocean material for its island.");
                 baked = new BakedIsland(island, islandGround);
                 Maps = baked.Maps;
                 Materials = baked.Materials;
@@ -177,7 +186,11 @@ namespace Core.World
                 preview.GetComponent<TerrainPreview>().Show(Heights, Materials, terrainPreviewMaterial, land, pixelCamera);
             }
             _scenery.CreateCliffCollision(Heights);
-            if (baked != null) _scenery.CreateShoreCollision(baked.Water);
+            if (baked != null)
+            {
+                _scenery.CreateSea(Heights, seaProfile, oceanMaterial);
+                _scenery.CreateShoreCollision(baked.Water);
+            }
             _ground = new TerrainGround(Heights, Maps.Ladders);
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
             _scenery.CreateLadders(Heights, ladderSprite, spriteMaterial);

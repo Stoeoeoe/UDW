@@ -236,7 +236,19 @@ at level 0, one level below the beach, whatever its depth. Ramps and ladders com
 house, ramps, ladders or trees. **Island ground** gives the ground material for each terrain type of the island's
 terrain layer, and a terrain type missing from it fails the location. The seabed is sand. Collision runs along the
 tile borders between water and land and the navigation grid blocks the water, so nothing walks into the sea. The player
-starts at the anchor tagged `island-landing`. The island has no water surface, trees or forage spots yet.
+starts at the anchor tagged `island-landing`. The island has no trees or forage spots yet.
+
+The island's sea (`Scenery.CreateSea`) is one flat surface over the whole map at `SeaLevel`, one texel below the beach,
+so the sand meets the water; all land stands higher and hides it through the depth test. It is drawn with
+`World/Ocean` (`Art/PixelOcean.shader`, material `Art/PixelOcean.mat`), a port of the 2D ocean
+(`UrdewValley/Pixel Ocean`): stepped depth colours, caustics, broken swells and the coastal wash, configured by an
+ocean `WaterProfile` (**Sea profile**, `Content/Water/IslandSea`, a copy of `Ocean_1` with fainter caustics). On open
+water, clear of the surf, it adds glints: the 2D water's surface highlights, one-pixel streaks that grow, hold and
+shrink, set by the profile's surface highlight settings (the 2D ocean ignores them). Its distance to land comes from `ShoreDistances`, an exact distance
+transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (32); a profile reaching
+further from the shore fails the location. Texels in a cast shadow take the shadow tint. The 2D ocean's object
+reflections, ripples, contact foam, rain and the map's swell direction override are not ported; the surface fades over
+the profile's beach slope near the shore, which shows the seabed and the face below the beach through it.
 
 ## Known limits
 

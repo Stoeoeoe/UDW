@@ -23,7 +23,7 @@ namespace Core.Tile.Editor
             if (ocean)
             {
                 serializedObject.Update();
-                EditorGUILayout.HelpBox("Ocean: stepped depth and broad swells at the map's pixel scale; thin crests and coastal wash use half pixels. Foam Speed is washes per second. River/lake-only controls are hidden.", MessageType.Info);
+                EditorGUILayout.HelpBox("Ocean: stepped depth and broad swells at the map's pixel scale; thin crests and coastal wash use half pixels. Foam Speed is washes per second. Surface highlights draw as glints on the 3D world's sea only. River/lake-only controls are hidden.", MessageType.Info);
                 foreach (var field in OceanFields)
                 {
                     var label = field switch
@@ -59,6 +59,8 @@ namespace Core.Tile.Editor
             "swellEnabled", "swellDirection", "swellWavelength", "swellSpeed", "swellCrestPixels",
             "swellBreakup", "swellMeander", "swellStretchPixels", "swellShading", "swellShoalPixels",
             "shorelineEnabled", "foamEnabled", "foamWidth", "foamIntensity", "foamSpeed", "surfPixels", "surfWashPixels",
+            "surfaceHighlightsEnabled", "surfaceHighlightIntensity", "surfaceHighlightDensity", "surfaceHighlightScale",
+            "surfaceHighlightSpeed", "surfaceHighlightStretch",
             "objectReflectionsEnabled", "objectReflectionOpacity", "objectReflectionRipplePixels", "objectReflectionRippleSpeed",
             "interactionRipplesEnabled", "rainSplashesEnabled", "contactFoamEnabled"
         };

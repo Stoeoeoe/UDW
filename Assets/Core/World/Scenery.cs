@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Core.Tile.Vulcanus;
+using Core.Tile.Water;
 using UnityEngine;
 
 namespace Core.World
@@ -90,6 +91,43 @@ namespace Core.World
             collision.transform.SetParent(_parent, false);
             collision.transform.position = Origin;
             AddCliffEdges(collision, heights);
+        }
+
+        /// <summary>Height of the sea's surface, in levels: one texel below the lowest land, so a beach meets the water.</summary>
+        public const float SeaLevel = 1 - 1f / TerrainHeightField.TexelsPerTile;
+
+        /// <summary>How far from land the sea measures its distances, in pixels; further out is open sea.</summary>
+        public const float SeaShoreRange = 32;
+
+        /// <summary>
+        /// The sea: a flat surface at <see cref="SeaLevel"/> over the whole map, drawn with the World/Ocean shader and an
+        /// ocean water profile. Land, all at level 1 or above, hides it through the depth test.
+        /// </summary>
+        public void CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial)
+        {
+            profile.Validate();
+            if (profile.material.shader.name != WaterProfile.OceanShaderName)
+                throw new ArgumentException($"The sea needs an ocean water profile, not '{profile.name}'.", nameof(profile));
+            if (profile.oceanBeachSlopePixels > SeaShoreRange || profile.surfPixels * 2 > SeaShoreRange
+                || profile.swellShoalPixels > SeaShoreRange || profile.foamWidth > SeaShoreRange
+                || (profile.depthEnabled && profile.depthStartPixels + profile.depthBlendPixels > SeaShoreRange))
+                throw new ArgumentException(
+                    $"Water profile '{profile.name}' reaches further from the shore than the sea's {SeaShoreRange} pixels.", nameof(profile));
+
+            var distances = ShoreDistances.CreateTexture(heights, SeaShoreRange);
+            var mesh = new Mesh { name = "Sea" };
+            float width = _maps.Width, height = _maps.Height, z = -SeaLevel;
+            mesh.SetVertices(new[] { new Vector3(0, 0, z), new Vector3(0, height, z), new Vector3(width, height, z), new Vector3(width, 0, z) });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.RecalculateBounds();
+            _owned.Add(distances);
+            _owned.Add(mesh);
+
+            var properties = new MaterialPropertyBlock();
+            profile.Apply(properties, LowResCamera.PixelsPerUnit);
+            properties.SetTexture("_ShoreDistances", distances);
+            properties.SetFloat("_ShoreRange", SeaShoreRange);
+            Create("Sea", mesh, oceanMaterial, properties);
         }
 
         /// <summary>Collision along the tile borders between water and land, so nothing walks into the water.</summary>
