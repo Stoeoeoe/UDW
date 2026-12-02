@@ -167,6 +167,15 @@ half3 PixelLightTop(half3 color, float3 positionWS, float3 normalWS, half3 lipTi
     return PixelLightMarkedTop(color, PixelLevelEdge(positionWS.xy), positionWS, normalWS, lipTint, outlineTint);
 }
 
+// Fades a cut-out texel by an ordered 4x4 dither on screen pixels instead of blending, so faded sprites keep whole
+// texels and still write depth: an alpha of a half keeps every second pixel.
+void PixelDitherClip(half alpha, float4 positionCS)
+{
+    static const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    int2 pixel = int2(positionCS.xy) & 3;
+    clip(alpha - (bayer[pixel.y * 4 + pixel.x] + 0.5) / 16);
+}
+
 // Loads the texel of a texture at a UV without filtering.
 float4 PixelLoad(Texture2D source, float2 uv)
 {

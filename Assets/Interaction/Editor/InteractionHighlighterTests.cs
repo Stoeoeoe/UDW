@@ -30,6 +30,23 @@ namespace Interaction.Editor
         {
             Assert.That(_highlightMaterial.shader.name, Is.EqualTo("UrdewValley/Interaction Outline"));
             Assert.That(ShaderUtil.ShaderHasError(_highlightMaterial.shader), Is.False);
+            var world = Get<Material>(_highlighter, "worldHighlightMaterial");
+            Assert.That(world.shader.name, Is.EqualTo("World/Sprite Outline"));
+            Assert.That(ShaderUtil.ShaderHasError(world.shader), Is.False);
+        }
+
+        [Test]
+        public void AnUprightWorldSpriteGetsTheWorldOutlineAndItsOwnMaterialBack()
+        {
+            var pickup = Probe("Fig", out var sprite);
+            var upright = AssetDatabase.LoadAssetAtPath<Material>("Assets/Core/World/Art/PixelSprite.mat");
+            Assert.That(upright.shader.name, Is.EqualTo("World/Sprite"));
+            sprite.sharedMaterial = upright;
+
+            _highlighter.Show(pickup);
+            Assert.That(sprite.sharedMaterial, Is.SameAs(Get<Material>(_highlighter, "worldHighlightMaterial")));
+            _highlighter.Show(null);
+            Assert.That(sprite.sharedMaterial, Is.SameAs(upright));
         }
 
         [Test]

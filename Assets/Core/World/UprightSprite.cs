@@ -17,6 +17,11 @@ namespace Core.World
         private Vector2 _origin;
         private Vector2 _offset;
         private bool _onBottomEdge;
+        // On the bottom edge: the local position this component last wrote, and how far the object's own code has
+        // since moved the sprite from its authored offset (an on-screen shift in the top-down drawing).
+        private Vector3 _written;
+        private bool _hasWritten;
+        private Vector2 _shift;
         private float _hopStart;
         private float _hopDuration;
         private float _hopHeight;
@@ -35,7 +40,9 @@ namespace Core.World
         /// <param name="onBottomEdge">
         /// For sprites drawn for the top-down view, such as items lying on the ground: the sprite stands on its bottom
         /// edge where that edge lies in the top-down drawing, instead of on its pivot at the ground point. On flat ground it
-        /// keeps its place on screen.
+        /// keeps its place on screen. The object's own code may still move the sprite, as a pickup lifts its art when
+        /// collected: a move of its local position away from where this component put it counts as a shift on screen, so
+        /// moving it up raises it.
         /// </param>
         public void Bind(IGroundHeight ground, Material spriteMaterial, Vector2 origin = default, bool onBottomEdge = false)
         {
@@ -132,11 +139,15 @@ namespace Core.World
             var ground = GroundPoint;
             if (_onBottomEdge)
             {
+                if (_hasWritten && transform.localPosition != _written) _shift = (Vector2)transform.localPosition - _offset;
                 // The bottom edge's line in the top-down drawing is the ground line; the sprite stands on it.
                 var bottom = sprite.bounds.min;
                 ground.y += bottom.y;
-                var x0 = Snap(ground.x + bottom.x) - bottom.x;
-                transform.position = new Vector3(x0, Snap(ground.y), -(Snap(_ground.GroundHeight(ground - _origin)) - bottom.y));
+                var x0 = Snap(ground.x + _shift.x + bottom.x) - bottom.x;
+                var standing = Snap(_ground.GroundHeight(ground - _origin) + _shift.y) - bottom.y;
+                transform.position = new Vector3(x0, Snap(ground.y), -standing);
+                _written = transform.localPosition;
+                _hasWritten = true;
                 return;
             }
 

@@ -14,8 +14,10 @@ namespace Interaction.Highlight
     /// </summary>
     public sealed class InteractionHighlighter : GameManager
     {
-        // Target sprites must use this material; the highlight shaders are copies of it with an outline or a glow.
+        // Target sprites must use one of these shaders; each has its outline copy: the 2D maps' default lit sprites, and
+        // the 3D world's upright sprites.
         private const string DefaultSpriteShader = "Universal Render Pipeline/2D/Sprite-Lit-Default";
+        private const string WorldSpriteShader = "World/Sprite";
 
         private static readonly int SpriteUVRectId = Shader.PropertyToID("_SpriteUVRect");
         private static readonly int SpriteLocalRectId = Shader.PropertyToID("_SpriteLocalRect");
@@ -25,6 +27,9 @@ namespace Interaction.Highlight
 
         [SerializeField] private Material highlightMaterial;
 
+        [Tooltip("Outline for upright sprites in the 3D world (World/Sprite Outline).")]
+        [SerializeField] private Material worldHighlightMaterial;
+
         private readonly Dictionary<SpriteRenderer, Material> _highlighted = new();
         private readonly List<SpriteRenderer> _sprites = new();
         private readonly List<SpriteRenderer> _released = new();
@@ -32,8 +37,8 @@ namespace Interaction.Highlight
 
         protected override void OnAwake()
         {
-            if (!highlightMaterial)
-                throw new InvalidOperationException($"{nameof(InteractionHighlighter)} requires its highlight material.");
+            if (!highlightMaterial || !worldHighlightMaterial)
+                throw new InvalidOperationException($"{nameof(InteractionHighlighter)} requires its highlight materials.");
         }
 
         private void LateUpdate() => Show(_context.CurrentSnapshot.ActionableInteractable);
@@ -63,15 +68,21 @@ namespace Interaction.Highlight
             {
                 if (_highlighted.ContainsKey(sprite)) continue;
                 var own = sprite.sharedMaterial;
-                if (!own || own.shader.name != DefaultSpriteShader)
+                var highlight = own ? own.shader.name switch
+                {
+                    DefaultSpriteShader => highlightMaterial,
+                    WorldSpriteShader => worldHighlightMaterial,
+                    _ => null,
+                } : null;
+                if (!highlight)
                     throw new InvalidOperationException(
-                        $"Sprite '{sprite.name}' of interactable '{target.name}' must use the default lit sprite material to be highlighted.");
+                        $"Sprite '{sprite.name}' of interactable '{target.name}' must use the default lit sprite material or the World/Sprite material to be highlighted.");
                 // The outline grows the sprite's quad, so the sprite must be one quad (Mesh Type: Full Rect).
                 if (sprite.sprite && sprite.sprite.vertices.Length != 4)
                     throw new InvalidOperationException(
                         $"Sprite '{sprite.sprite.name}' of interactable '{target.name}' must use the Full Rect mesh type to be highlighted.");
                 _highlighted.Add(sprite, own);
-                sprite.sharedMaterial = highlightMaterial;
+                sprite.sharedMaterial = highlight;
             }
 
             // Animation changes the sprite, so its rect is published every frame. Other systems (water

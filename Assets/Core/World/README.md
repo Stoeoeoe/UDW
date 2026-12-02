@@ -245,7 +245,12 @@ are the location's persistent entities, so the spawner places them as on an impo
 Everything the spawner places in the location (`WorldObjectSpawner.Materialized`), such as forage spots and their
 pickups, has each sprite stood upright on the terrain on its bottom edge (`UprightSprite`, `onBottomEdge`): the art is
 drawn for the top-down view, so the sprite stands where its bottom edge lies in that drawing and keeps its place on
-screen on flat ground. Sprites must sit on a child of the spawned object; one on its root fails.
+screen on flat ground. Sprites must sit on a child of the spawned object; one on its root fails. The object's own
+code can still move its art: a move of the sprite's local position counts as a shift on screen, so a pickup lifting its
+art when collected rises off the ground. `World/Sprite` takes the renderer's colour, and below full alpha thins the
+sprite out by an ordered dither (`PixelDitherClip`), so a fading pickup keeps whole texels and depth. The interaction
+highlight outlines upright sprites with `World/Sprite Outline` (`Art/PixelSpriteOutline.mat`, the highlighter's
+**World Highlight Material**), the same two rings as the 2D outline.
 
 The island's sea (`Scenery.CreateSea`) is one flat surface over the whole map at `SeaLevel`, one texel below the beach,
 so the sand meets the water; all land stands higher and hides it through the depth test. It is drawn with

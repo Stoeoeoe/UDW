@@ -1,6 +1,7 @@
-// Draws upright sprites in their own colors. Transparent texels are cut out and the rest write depth, so terrain and
-// other sprites hide them correctly. Each texel is tested for terrain shadow at its own height, so a shadow edge
-// crosses the sprite row by row instead of darkening it all at once.
+// Draws upright sprites in their own colors, tinted by the renderer's color. Transparent texels are cut out and the
+// rest write depth, so terrain and other sprites hide them correctly; a renderer faded below full alpha thins out by an
+// ordered dither (PixelDitherClip). Each texel is tested for terrain shadow at its own height, so a shadow edge crosses
+// the sprite row by row instead of darkening it all at once.
 Shader "World/Sprite"
 {
     Properties
@@ -30,6 +31,7 @@ Shader "World/Sprite"
             {
                 float4 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
+                half4 color : COLOR;
             };
 
             struct Varyings
@@ -37,6 +39,7 @@ Shader "World/Sprite"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
+                half4 color : COLOR;
             };
 
             Varyings Vertex(Attributes input)
@@ -45,6 +48,7 @@ Shader "World/Sprite"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = input.uv;
+                output.color = input.color * unity_SpriteColor;
                 return output;
             }
 
@@ -52,6 +56,8 @@ Shader "World/Sprite"
             {
                 half4 color = PixelLoad(_MainTex, input.uv);
                 clip(color.a - 0.5);
+                PixelDitherClip(input.color.a, input.positionCS);
+                color.rgb *= input.color.rgb;
                 if (PixelInShadowAt(input.positionWS))
                     color.rgb *= _PixelShadowTint.rgb;
                 return half4(color.rgb, 1);

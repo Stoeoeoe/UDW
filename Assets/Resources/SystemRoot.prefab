@@ -7225,6 +7225,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Interaction.Highlight.InteractionHighlighter
   highlightMaterial: {fileID: 2100000, guid: 29120cadcdfef10499784131c610e4d9, type: 2}
+  worldHighlightMaterial: {fileID: 2100000, guid: d6c347c473a90c140b2aca67888f8f6f, type: 2}
 --- !u!1 &2516256580491792791
 GameObject:
   m_ObjectHideFlags: 0
