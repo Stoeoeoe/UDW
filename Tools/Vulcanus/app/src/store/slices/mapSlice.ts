@@ -78,6 +78,8 @@ export interface MapSlice {
     folderPath?: string,
   ) => Promise<void>;
   saveNewMap: (map: GameMap) => Promise<GameMap>;
+  /** Saves a generated map under its ID, replacing any map with that ID, such as the island quick test. */
+  overwriteMap: (map: GameMap) => Promise<GameMap>;
   updateCurrentMap: (updates: Partial<GameMap>) => void;
   addMap: (map: GameMap) => void;
   deleteMap: (mapId: string) => Promise<void>;
@@ -240,6 +242,30 @@ export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
     } finally {
       creatingMaps.delete(key);
     }
+  },
+
+  overwriteMap: async (rawMap) => {
+    const { projectPath, project, maps, layerDefinitions } = get();
+    const map = ensureNavigationLayer(
+      addMissingDefinitionLayers(
+        normalizeResourceDocument(rawMap, 'location', project?.idPrefix),
+        layerDefinitions,
+      ),
+    );
+    assertUniqueResourceIds([...maps.filter(({ id }) => id !== map.id), map]);
+    await persistMap(map);
+    if (get().projectPath !== projectPath) return map;
+    withHistorySuppressed(
+      () =>
+        set((state) => {
+          const index = state.maps.findIndex(({ id }) => id === map.id);
+          if (index >= 0) state.maps[index] = castDraft(map);
+          else state.maps.push(castDraft(map));
+          if (state.currentMap?.id === map.id) state.currentMap = castDraft(map);
+        }),
+      { clearHistory: true },
+    );
+    return map;
   },
 
   addMap: (map) =>

@@ -40,7 +40,7 @@ export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource)
   const settings = provenance.specification.intent.geography;
   const ground =
     settings && elevation
-      ? islandGroundCoverGrid(width, height, elevation, candidate.slopes!, settings, provenance.seed)
+      ? islandGroundCoverGrid(width, height, elevation, settings, provenance.seed)
       : undefined;
   const roads = islandRoadSurface(candidate);
   const options = new Map<IslandBakeSurface, { label: string; suggested: string[] }>(
@@ -79,6 +79,19 @@ export function islandBakeTerrainIds(tileset: Tileset): string[] {
       }),
     ),
   ].sort();
+}
+
+/** The first suggested terrain the tileset has for each surface, or none. */
+export function islandBakeSuggestedPalette(
+  surfaces: ReturnType<typeof islandBakeSurfaceOptions>['surfaces'],
+  terrainIds: readonly string[],
+): IslandBakePalette {
+  return Object.fromEntries(
+    surfaces.map(([surface, option]) => [
+      surface,
+      option.suggested.find((id) => terrainIds.includes(id)) ?? '',
+    ]),
+  );
 }
 
 interface BakeOptions {

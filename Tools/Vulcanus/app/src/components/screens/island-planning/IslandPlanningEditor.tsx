@@ -28,7 +28,13 @@ import {
   type IslandPlanningResourceKind,
   type ResourceDocuments,
 } from '../../../lib/resourceRegistry';
-import { DEFAULT_ID_PREFIX } from '../../../lib/resourceIds';
+import { DEFAULT_ID_PREFIX, qualifyResourceId } from '../../../lib/resourceIds';
+import {
+  bakeIslandMap,
+  islandBakeSuggestedPalette,
+  islandBakeSurfaceOptions,
+  islandBakeTerrainIds,
+} from '../../../lib/islandMapBake';
 import { wildernessExample } from '../../../lib/islandPlanningExample';
 import {
   islandCandidateResourceSchema,
@@ -873,6 +879,7 @@ function ArchetypeDraftPreview({
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [quickTest, setQuickTest] = useState('');
   const { trailGraph, generationGraph, ...intent } = value.intent as IslandIntent;
   const definitions = useEditorStore((state) => state.islandElements);
   const styleIds = new Set(
@@ -933,6 +940,42 @@ function ArchetypeDraftPreview({
     }
   }
 
+  /**
+   * Bakes the preview into the project's Test Island map (test_island), replacing it every time, with the first base
+   * tileset and the suggested terrain for each surface, so it can be played in Unity right away.
+   */
+  async function bakeQuickTest() {
+    if (!preview) return;
+    setBusy(true);
+    setError('');
+    setQuickTest('');
+    try {
+      const state = useEditorStore.getState();
+      const baseTileset = [...state.tilesets.values()].find((tileset) => !tileset.baseTilesetId);
+      if (!state.project || !baseTileset) throw new Error('The project needs a base tileset to bake a quick test.');
+      const id = qualifyResourceId('test_island', state.project.idPrefix);
+      const record = { id, name: 'Test Island', candidate: { ...preview.candidate, curated: true } };
+      const { surfaces } = islandBakeSurfaceOptions(record);
+      const map = bakeIslandMap(record, {
+        id,
+        name: 'Test Island',
+        baseTileset,
+        palette: islandBakeSuggestedPalette(surfaces, islandBakeTerrainIds(baseTileset)),
+        tileSize: state.project.tileSize,
+        tilesets: state.tilesets,
+        objects: state.objects,
+        entityTypes: state.entityTypes,
+        terrainDefinition: state.layerDefinitions.find(({ type }) => type === 'terrain'),
+      });
+      await state.overwriteMap(map);
+      setQuickTest(`Baked seed ${preview.candidate.provenance.seed} to Test Island (${id}).`);
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const candidate = preview?.candidate;
   const graph = candidate?.provenance.specification.intent.trailGraph;
   const previewStage = road || landform ? 'map' : stage;
@@ -971,7 +1014,23 @@ function ArchetypeDraftPreview({
         <Button size="sm" type="button" isLoading={busy} onClick={() => void generate()}>
           {candidate ? 'Regenerate preview' : 'Generate preview'}
         </Button>
+        {candidate && !stale && (
+          <Button
+            size="sm"
+            type="button"
+            colorScheme="teal"
+            isDisabled={busy || candidate.status !== 'valid'}
+            onClick={() => void bakeQuickTest()}
+          >
+            Quick test
+          </Button>
+        )}
       </HStack>
+      {quickTest && (
+        <Text fontSize="sm" role="status">
+          {quickTest}
+        </Text>
+      )}
       {error && (
         <Text role="alert" whiteSpace="pre-wrap" color="red.300">
           {error}

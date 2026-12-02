@@ -267,7 +267,6 @@ describe('gameplay-first island generation', () => {
         width,
         height,
         elevation!,
-        candidate.slopes!,
         specification.intent.geography!,
         candidate.provenance.seed,
       ).forEach((surface) => surfaces.add(surface));
@@ -283,7 +282,6 @@ describe('gameplay-first island generation', () => {
         temperate.width,
         temperate.height,
         temperate.elevation!,
-        temperate.slopes!,
         { ...specification.intent.geography!, climate },
         42,
       );
@@ -309,7 +307,6 @@ describe('gameplay-first island generation', () => {
       dry.width,
       dry.height,
       dry.elevation!,
-      dry.slopes!,
       specification.intent.geography!,
       42,
     );
@@ -325,6 +322,15 @@ describe('gameplay-first island generation', () => {
     expect(() => generateIslandCandidates(specification, resources, [42])).toThrow(
       /Preferred ground requires Geography/,
     );
+  });
+
+  it('keeps every level whole where routes cross ramps on gentler relief', () => {
+    const { specification, resources } = wilderness();
+    Object.assign(specification.intent.geography!, { relief: 2, shoreRise: 0.6 });
+    for (const landform of specification.intent.landforms ?? []) landform.height = Math.min(landform.height, 2);
+    // On seed 80 a route crosses an earlier route's ramp sideways.
+    const [candidate] = generateIslandCandidates(specification, resources, [80]);
+    expect(candidate.elevation!.filter((level) => !Number.isInteger(level))).toEqual([]);
   });
 
   it('opens steps between levels only along ramps and straight up or down ladders', () => {

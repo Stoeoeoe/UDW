@@ -285,10 +285,11 @@ function layRoute(
     const cell = cells[i];
     const step = cell - cells[i - 1];
     if (!open(cell)) {
-      // Walk on at the height where the settled tile is left, at the middle of its far edge.
+      // Walk on at the height where the settled tile is left, at the middle of its far edge. Crossing a ramp sideways
+      // leaves it partway up; levels are whole, so the route goes on at the ramp's lower level.
       const x = step === 1 ? 1 : step === -1 ? 0 : 0.5;
       const y = step === width ? 1 : step === -width ? 0 : 0.5;
-      level = heightAt(elevation, slopes, cell, x, y);
+      level = Math.floor(heightAt(elevation, slopes, cell, x, y));
       continue;
     }
     const target = elevation[cell];
@@ -394,7 +395,6 @@ export function islandGroundCoverGrid(
   width: number,
   height: number,
   elevation: readonly number[],
-  slopes: readonly number[],
   settings: Settings,
   seed: number,
 ) {
@@ -405,7 +405,7 @@ export function islandGroundCoverGrid(
       cell,
       width,
       height,
-      { width, elevation, slopes },
+      elevation,
       settings,
       moisture({ x: cell % width, y: Math.floor(cell / width) }) - level * 0.012 < dryThreshold,
     ),
@@ -416,23 +416,15 @@ function islandGroundCover(
   cell: number,
   width: number,
   height: number,
-  relief: Required<Omit<IslandRelief, 'ladders'>>,
+  elevation: readonly number[],
   settings: Settings,
   dry: boolean,
 ) {
-  const { elevation } = relief;
   const level = elevation[cell];
   if (level < 0) return level >= -2 ? 'shallows' : 'sea';
   const adjacent = adjacentIslandCells(cell, width, height);
   if (level === 0 && adjacent.some((next) => elevation[next] < 0)) return 'sand';
-  if (
-    adjacent.some((next) =>
-      elevation[next] < 0
-        ? isCliffShore(level)
-        : level > elevation[next] && isCliffEdge(relief, cell, next),
-    ) ||
-    (settings.relief > 2 && level >= settings.relief * 0.85)
-  )
-    return 'rock';
+  // Cliff edges keep the ground around them; the game draws cliffs from the relief.
+  if (settings.relief > 2 && level >= settings.relief * 0.85) return 'rock';
   return dry ? 'dry-grass' : 'grass';
 }

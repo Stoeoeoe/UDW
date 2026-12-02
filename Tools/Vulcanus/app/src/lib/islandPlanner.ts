@@ -562,7 +562,6 @@ function layoutAttempt(
   function scatter(
     terrain: TerrainCell[],
     elevation?: number[],
-    slopes?: number[],
     densityField?: (tile: Tile) => number,
   ) {
     const geographyReserved = new Set(reserved);
@@ -570,7 +569,7 @@ function layoutAttempt(
     const ground =
       settings &&
       elevation &&
-      islandGroundCoverGrid(width, height, elevation, slopes!, settings, provenance.seed);
+      islandGroundCoverGrid(width, height, elevation, settings, provenance.seed);
     for (const source of resolved) {
       const { request, definition, constraints } = source;
       if (request.placement.kind !== 'population' || definition.placement.kind !== 'population')
@@ -667,7 +666,7 @@ function layoutAttempt(
     },
     scatter(node, inputs) {
       const { terrain, elevation, slopes, ladders } = terrains.get(inputs.terrain)!;
-      scatter(terrain, elevation, slopes, fields.get(inputs.density));
+      scatter(terrain, elevation, fields.get(inputs.density));
       placements.set(node.id, {
         provenance,
         attempt,
@@ -727,7 +726,7 @@ function assessLayout(
   const { seed, specification } = layout.provenance;
   const settings = specification.intent.geography;
   const ground =
-    settings && elevation && islandGroundCoverGrid(width, height, elevation, slopes!, settings, seed);
+    settings && elevation && islandGroundCoverGrid(width, height, elevation, settings, seed);
   const index = (point: Tile) => tileIndex(point, width);
   const extent = (instance: IslandInstance) =>
     instance.footprint.length ? instance.footprint : [instance.anchor];

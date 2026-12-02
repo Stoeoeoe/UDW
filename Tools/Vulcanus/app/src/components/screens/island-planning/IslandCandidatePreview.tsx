@@ -150,11 +150,10 @@ export function IslandCandidatePreview({
         candidate.width,
         candidate.height,
         elevation,
-        slopes!,
         geography,
         candidate.provenance.seed,
       ),
-    [candidate.width, candidate.height, candidate.provenance.seed, elevation, slopes, geography],
+    [candidate.width, candidate.height, candidate.provenance.seed, elevation, geography],
   );
   const network = useMemo(
     () => (routes || showReachability ? islandPathNetwork(candidate, false) : undefined),

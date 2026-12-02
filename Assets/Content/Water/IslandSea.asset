@@ -23,7 +23,7 @@ MonoBehaviour:
   causticIntensity: 0.012
   causticScale: 1.7
   flowDirection: {x: 1, y: 0.12}
-  oceanBeachSlopePixels: 12
+  oceanBeachSlopePixels: 0
   oceanWobblePixels: 0.8
   oceanWobblePeriod: 7
   smoothFades: 1

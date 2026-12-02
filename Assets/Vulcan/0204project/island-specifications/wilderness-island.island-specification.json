@@ -7,9 +7,9 @@
     "height": 36,
     "geography": {
       "climate": "temperate",
-      "relief": 3,
-      "shoreRise": 1.4,
-      "minimumPlateau": 16
+      "relief": 2,
+      "shoreRise": 0.8,
+      "minimumPlateau": 100
     },
     "landforms": [
       {
@@ -19,7 +19,7 @@
         "enabled": true,
         "area": "north",
         "length": { "min": 45, "max": 65 },
-        "height": 3,
+        "height": 2,
         "steepness": 1.4,
         "position": { "x": 610, "y": -188 }
       }

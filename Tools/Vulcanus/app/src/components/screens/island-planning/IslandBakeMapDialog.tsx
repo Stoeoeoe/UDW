@@ -12,6 +12,7 @@ import {
 } from '@chakra-ui/react';
 import {
   bakeIslandMap,
+  islandBakeSuggestedPalette,
   islandBakeSurfaceOptions,
   islandBakeTerrainIds,
   type IslandBakePalette,
@@ -42,12 +43,10 @@ export function IslandBakeMapDialog({
   const { surfaces } = useMemo(() => islandBakeSurfaceOptions(candidate), [candidate]);
   const baseTileset = tilesets.get(tilesetId);
   const terrainIds = baseTileset ? islandBakeTerrainIds(baseTileset) : [];
-  const palette: IslandBakePalette = Object.fromEntries(
-    surfaces.map(([surface, option]) => [
-      surface,
-      overrides[surface] ?? option.suggested.find((id) => terrainIds.includes(id)) ?? '',
-    ]),
-  );
+  const palette: IslandBakePalette = {
+    ...islandBakeSuggestedPalette(surfaces, terrainIds),
+    ...overrides,
+  };
   const unlinked = new Set(
     candidate.candidate.provenance.definitions.flatMap(({ id, placement, name }) =>
       placement.kind === 'population' &&
