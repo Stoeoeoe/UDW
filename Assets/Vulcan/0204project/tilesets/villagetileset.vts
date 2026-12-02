@@ -78,6 +78,24 @@
     "25": {
       "navigationCost": 1
     },
+    "26": {
+      "id": "tile_26_0",
+      "terrainCorners": [
+        "stone_road",
+        "stone_road",
+        "stone_road",
+        "stone_road"
+      ]
+    },
+    "27": {
+      "id": "tile_27_0",
+      "terrainCorners": [
+        "stone_road",
+        "stone_road",
+        "stone_road",
+        "stone_road"
+      ]
+    },
     "28": {
       "id": "asd",
       "pivotY": 5

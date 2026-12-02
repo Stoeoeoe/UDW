@@ -35,6 +35,11 @@
       "id": "sand",
       "displayName": "Sand",
       "color": "#ffdd00"
+    },
+    {
+      "id": "stone_road",
+      "displayName": "Stone Road",
+      "color": "#8e8a84"
     }
   ],
   "layerDefinitions": [
