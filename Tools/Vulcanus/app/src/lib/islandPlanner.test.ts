@@ -324,6 +324,25 @@ describe('gameplay-first island generation', () => {
     );
   });
 
+  it('widens beaches over sea-level land to the beach width, varying along the coast', () => {
+    const { specification, resources } = wilderness();
+    const [candidate] = generateIslandCandidates(specification, resources, [42]);
+    const { width, height, elevation } = candidate;
+    const geography = specification.intent.geography!;
+    const sand = (beachWidth: { min: number; max: number }) =>
+      islandGroundCoverGrid(width, height, elevation!, { ...geography, beachWidth }, 42).flatMap(
+        (surface, cell) => (surface === 'sand' ? [cell] : []),
+      );
+    const narrow = sand({ min: 1, max: 1 });
+    const wide = sand({ min: 2, max: 6 });
+    expect([...narrow, ...wide].every((cell) => elevation![cell] === 0)).toBe(true);
+    // A one-tile beach is the old band beside the water; wider beaches take it and more land behind.
+    expect(narrow.every((cell) => adjacentIslandCells(cell, width, height).some((next) => elevation![next] < 0))).toBe(true);
+    expect(wide).toEqual(expect.arrayContaining(narrow));
+    expect(wide.length).toBeGreaterThan(narrow.length * 1.5);
+    expect(sand({ min: 0, max: 0 })).toEqual([]);
+  });
+
   it('keeps every level whole where routes cross ramps on gentler relief', () => {
     const { specification, resources } = wilderness();
     Object.assign(specification.intent.geography!, { relief: 2, shoreRise: 0.6 });

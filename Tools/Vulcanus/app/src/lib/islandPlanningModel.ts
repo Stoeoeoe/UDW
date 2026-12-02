@@ -491,6 +491,7 @@ export const islandRequestSchema = z.strictObject({
     'x-item': 'constraint',
   }),
 });
+const beachWidth = z.int().min(0).max(16);
 const islandGeographySettings = z.strictObject({
   climate: z.enum(['temperate', 'dry']).meta({
     title: 'Climate',
@@ -510,6 +511,19 @@ const islandGeographySettings = z.strictObject({
     description:
       'Raised or sunken land smaller than this merges into the level around it, and one-tile strips and notches are evened out, so the land forms broad terraces. 0 keeps the raw relief.',
   }),
+  beachWidth: z
+    .strictObject({
+      min: beachWidth.meta({ title: 'Narrowest' }),
+      max: beachWidth.meta({ title: 'Widest' }),
+    })
+    .refine(({ min, max }) => min <= max, {
+      message: 'The narrowest beach cannot be wider than the widest.',
+    })
+    .meta({
+      title: 'Beach width (tiles)',
+      description:
+        'How far sand reaches inland from the water over land at sea level, varying along the coast between these widths. Shore cliffs have no beach.',
+    }),
 });
 
 export const defaultIslandGeography = {
@@ -517,6 +531,7 @@ export const defaultIslandGeography = {
   relief: 3,
   shoreRise: 1.4,
   minimumPlateau: 16,
+  beachWidth: { min: 2, max: 6 },
 } as const;
 
 const ridgeLength = z.int().min(20).max(80);

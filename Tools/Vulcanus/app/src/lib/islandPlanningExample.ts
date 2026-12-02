@@ -42,7 +42,13 @@ export function wildernessExample(namespace: string) {
     intent: {
       width: 48,
       height: 36,
-      geography: { climate: 'temperate', relief: 3, shoreRise: 1.4, minimumPlateau: 16 },
+      geography: {
+        climate: 'temperate',
+        relief: 3,
+        shoreRise: 1.4,
+        minimumPlateau: 16,
+        beachWidth: { min: 2, max: 6 },
+      },
       pathStyles: [
         { option: 'shortest', weight: 4 },
         { option: 'scattered', weight: 3 },

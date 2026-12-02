@@ -400,31 +400,48 @@ export function islandGroundCoverGrid(
 ) {
   const moisture = noiseField(width, height, 9, randomStream(seed, 'ground-moisture'));
   const dryThreshold = settings.climate === 'dry' ? 0.62 : 0.18;
-  return elevation.map((level, cell) =>
-    islandGroundCover(
-      cell,
-      width,
-      height,
-      elevation,
-      settings,
-      moisture({ x: cell % width, y: Math.floor(cell / width) }) - level * 0.012 < dryThreshold,
-    ),
-  );
+  const beach = islandBeach(width, height, elevation, settings.beachWidth, seed);
+  return elevation.map((level, cell) => {
+    if (level < 0) return level >= -2 ? 'shallows' : 'sea';
+    if (beach.has(cell)) return 'sand';
+    // Cliff edges keep the ground around them; the game draws cliffs from the relief.
+    if (settings.relief > 2 && level >= settings.relief * 0.85) return 'rock';
+    const dry = moisture({ x: cell % width, y: Math.floor(cell / width) }) - level * 0.012 < dryThreshold;
+    return dry ? 'dry-grass' : 'grass';
+  });
 }
 
-function islandGroundCover(
-  cell: number,
+/**
+ * The sand along the coast: land at sea level within the beach width of the water, counted in steps over land at sea
+ * level, so a beach ends at the foot of a cliff. The width varies smoothly along the coast between the narrowest and
+ * the widest, so beaches widen and narrow instead of running as an even band.
+ */
+function islandBeach(
   width: number,
   height: number,
   elevation: readonly number[],
-  settings: Settings,
-  dry: boolean,
+  { min, max }: Settings['beachWidth'],
+  seed: number,
 ) {
-  const level = elevation[cell];
-  if (level < 0) return level >= -2 ? 'shallows' : 'sea';
-  const adjacent = adjacentIslandCells(cell, width, height);
-  if (level === 0 && adjacent.some((next) => elevation[next] < 0)) return 'sand';
-  // Cliff edges keep the ground around them; the game draws cliffs from the relief.
-  if (settings.relief > 2 && level >= settings.relief * 0.85) return 'rock';
-  return dry ? 'dry-grass' : 'grass';
+  const reach = noiseField(width, height, 8, randomStream(seed, 'beach-width'));
+  const steps = new Map<number, number>();
+  const queue: number[] = [];
+  elevation.forEach((level, cell) => {
+    if (level === 0 && adjacentIslandCells(cell, width, height).some((next) => elevation[next] < 0)) {
+      steps.set(cell, 1);
+      queue.push(cell);
+    }
+  });
+  for (const cell of queue)
+    for (const next of adjacentIslandCells(cell, width, height))
+      if (elevation[next] === 0 && !steps.has(next)) {
+        steps.set(next, steps.get(cell)! + 1);
+        queue.push(next);
+      }
+  const beach = new Set<number>();
+  for (const [cell, step] of steps) {
+    const allowed = min + Math.round(reach({ x: cell % width, y: Math.floor(cell / width) }) * (max - min));
+    if (step <= allowed) beach.add(cell);
+  }
+  return beach;
 }
