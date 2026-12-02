@@ -1,7 +1,13 @@
-import { castDraft } from 'immer';
+import { castDraft, original } from 'immer';
 import { StateCreator } from 'zustand';
-import { Layer, Variation } from '../../types/schema';
-import { syncToolStateForSelectedLayer, withHistorySuppressed } from '../storeHelpers';
+import { Layer, MapRelief, Variation } from '../../types/schema';
+import { DEFAULT_TILE_SIZE } from '../../config/constants';
+import { createFlatRelief, isBakedCliffCollision, mapCliffCollisions } from '../../lib/mapElevation';
+import {
+  getPreferredSelectedLayerId,
+  syncToolStateForSelectedLayer,
+  withHistorySuppressed,
+} from '../storeHelpers';
 import type { EditorStore } from '../useEditorStore';
 
 type ImmerStateCreator<T> = StateCreator<
@@ -20,6 +26,7 @@ export interface LayerSlice {
   reorderLayer: (layerId: string, newZOrder: number) => void;
   toggleLayerVisibility: (layerId: string) => void;
   selectLayer: (layerId: string) => void;
+  commitElevation: (mapId: string, layerId: string, previous: MapRelief, next: MapRelief) => void;
 
   setActiveVariation: (variationId: string | null) => void;
   addVariation: (variation: Variation) => void;
@@ -32,14 +39,49 @@ export const createLayerSlice: ImmerStateCreator<LayerSlice> = (set) => ({
 
   addLayer: (layer) =>
     set((state) => {
-      if (state.currentMap) state.currentMap.layers.push(castDraft(layer));
+      const map = state.currentMap;
+      if (!map) return;
+      if (layer.kind === 'elevation') {
+        if (map.relief) return;
+        map.relief = createFlatRelief(map.width, map.height);
+      }
+      map.layers.push(castDraft(layer));
     }),
 
   removeLayer: (layerId) =>
     set((state) => {
-      if (state.currentMap) {
-        state.currentMap.layers = state.currentMap.layers.filter((l) => l.id !== layerId);
+      const map = state.currentMap;
+      if (!map) return;
+      const removesElevation = map.layers.some((layer) => layer.id === layerId && layer.kind === 'elevation');
+      if (removesElevation) {
+        delete map.relief;
+        const spatial = map.spatialPrimitives;
+        if (spatial?.collisions) spatial.collisions = spatial.collisions.filter((c) => !isBakedCliffCollision(c));
       }
+      map.layers = map.layers.filter((l) => l.id !== layerId);
+      if (removesElevation && state.selectedLayerId === layerId) {
+        state.selectedLayerId = getPreferredSelectedLayerId(map);
+        syncToolStateForSelectedLayer(state, { forceDefault: true });
+      }
+    }),
+
+  commitElevation: (mapId, layerId, previous, next) =>
+    set((state) => {
+      const map = state.currentMap;
+      if (map?.id !== mapId || !map.relief ||
+        !map.layers.some((layer) => layer.id === layerId && layer.kind === 'elevation' && layer.visible && !layer.locked)) return;
+      // A stroke begun before an undo or a document replacement belongs to the old relief.
+      if (original(map.relief) !== previous) return;
+      map.relief = castDraft(next);
+      const spatial = map.spatialPrimitives;
+      if (!spatial) return;
+      const collisions = spatial.collisions ?? [];
+      if (!collisions.some(isBakedCliffCollision) &&
+        !spatial.anchors?.some((anchor) => anchor.tags?.includes('island-landing'))) return;
+      spatial.collisions = [
+        ...collisions.filter((c) => !isBakedCliffCollision(c)),
+        ...mapCliffCollisions(next, map.width, map.height, state.project?.tileSize ?? DEFAULT_TILE_SIZE),
+      ];
     }),
 
   updateLayer: (layerId, updates) =>

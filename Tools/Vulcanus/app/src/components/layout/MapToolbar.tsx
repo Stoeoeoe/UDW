@@ -6,6 +6,7 @@ import {
   Tooltip,
   NumberInput,
   NumberInputField,
+  Select,
   Text,
 } from '@chakra-ui/react';
 import {
@@ -36,6 +37,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { getEffectiveToolLayerKind } from '../../store/storeHelpers';
 import { ToolType } from '../../types/editor';
 import { LayerKind } from '../../types/schema';
+import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
 import { Toolbar, ToolItem } from '../common/Toolbar';
 
 /** Tools shown per layer kind */
@@ -82,6 +84,12 @@ const TOOLS_BY_KIND: Record<LayerKind, ToolItem[]> = {
     { id: 'waterErase', icon: FiTrash2, label: 'Erase Water (E)', group: 'water' },
     { id: 'waterFlow', icon: FiWind, label: 'Draw Current (F)', group: 'water-flow' },
     { id: 'waterFlowErase', icon: FiXCircle, label: 'Remove Current', group: 'water-flow' },
+  ],
+  elevation: [
+    { id: 'elevationBrush', icon: FaMountain, label: 'Paint Elevation (B)', group: 'elevation' },
+    { id: 'elevationRamp', icon: FiNavigation, label: 'Place Ramp', group: 'elevation' },
+    { id: 'elevationLadder', icon: FiGrid, label: 'Place Ladder', group: 'elevation' },
+    { id: 'elevationErase', icon: FiTrash2, label: 'Remove Ramp or Ladder (E)', group: 'elevation' },
   ],
   entity: [
     {
@@ -140,6 +148,9 @@ export const MapToolbar: React.FC = () => {
         activeId={activeTool}
         onActivate={(id) => setActiveTool(id as ToolType)}
       />
+
+      {effectiveKind === 'elevation' && <ElevationControls />}
+      {effectiveKind === 'elevation' && <HoveredElevation />}
 
       {selectedLayer?.kind === 'water' &&
         (activeTool === 'waterBrush' || activeTool === 'waterErase') && (
@@ -221,6 +232,55 @@ export const MapToolbar: React.FC = () => {
     </HStack>
   );
 };
+
+function ElevationControls() {
+  const tool = useEditorStore((state) => state.activeTool);
+  const level = useEditorStore((state) => state.elevationLevel);
+  const radius = useEditorStore((state) => state.elevationRadius);
+  const direction = useEditorStore((state) => state.elevationRampDirection);
+  const setLevel = useEditorStore((state) => state.setElevationLevel);
+  const setRadius = useEditorStore((state) => state.setElevationRadius);
+  const setDirection = useEditorStore((state) => state.setElevationRampDirection);
+
+  if (tool === 'elevationRamp') {
+    return (
+      <Select size="xs" w="auto" aria-label="Ramp rises" value={direction}
+        onChange={(event) => setDirection(event.target.value as RampDirection)}>
+        <option value="north">Rises north</option>
+        <option value="east">Rises east</option>
+        <option value="west">Rises west</option>
+      </Select>
+    );
+  }
+  if (tool !== 'elevationBrush') return null;
+  return (
+    <HStack spacing={2}>
+      <Text fontSize="xs" color="gray.400">Level</Text>
+      <NumberInput w="16" size="xs" min={0} max={MAX_ELEVATION_LEVEL} value={level} onChange={(_, value) => setLevel(value)}>
+        <NumberInputField aria-label="Elevation level" />
+      </NumberInput>
+      <Text fontSize="xs" color="gray.400">Radius (tiles)</Text>
+      <NumberInput w="16" size="xs" min={0} max={16} value={radius}
+        onChange={(_, value) => setRadius(Number.isNaN(value) ? 0 : value)}>
+        <NumberInputField aria-label="Elevation brush radius" />
+      </NumberInput>
+    </HStack>
+  );
+}
+
+function HoveredElevation() {
+  const level = useEditorStore(({ currentMap: map, hoveredTile: tile }) => {
+    if (!map?.relief || !tile || tile.x < 0 || tile.x >= map.width || tile.y < 0 || tile.y >= map.height) {
+      return undefined;
+    }
+    return map.relief.levels[(map.height - 1 - tile.y) * map.width + tile.x];
+  });
+  return (
+    <Text fontSize="xs" color="gray.400" minW="20">
+      {level === undefined ? '' : level < 0 ? `Depth ${-level}` : `Tile level ${level}`}
+    </Text>
+  );
+}
 
 export const MapToolbarActions: React.FC = () => {
   const showCollisionOverlay = useEditorStore((state) => state.showCollisionOverlay);

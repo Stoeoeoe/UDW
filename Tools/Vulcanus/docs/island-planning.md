@@ -31,6 +31,12 @@ Open **Trail Surface** from the archetype graph to see its subgraph. **Create tr
 
 In the 0204 project, choose **Create wilderness example**. The command adds six element definitions and a specification to the current project namespace. The pine references the existing `base:tree` object, and the forage site references the existing `base:foraging-spot` entity. Loose stones and bushes are placement definitions with footprints for the planner preview. Assign an object or entity reference to tie one to authored scenery. When the concept is ready, switch to **Candidates** and generate from seed 42 to try the example. Choose a candidate and save it. **Curate candidate** reruns planner validation against the stored layout and current asset IDs before saving the curation decision.
 
+## Editing elevation
+
+A visible Elevation layer draws a shaded face on the low side of every cliff, even while editing another layer. Selecting Elevation also tints the ground by level. Use the layer's visibility toggle to hide both.
+
+A bake with relief adds an **Elevation** layer under **Other** in the map editor. Older baked maps expose the same layer when opened. Use **Paint Elevation** to set a tile level and drag to shape a terrace. The brush preserves baked water depths. To connect two levels, place a ramp on its lowest tile with flat ground at both ends, or place a ladder at the foot of a straight, one-level cliff. A north ramp takes two tiles. **Remove Ramp or Ladder** removes the connection and leaves the painted levels. Use the same layer on a manual map via **Other → Add Layer → Elevation**. Unity's generated location uses this relief for raised terrain and movement. The standard tilemap scene still displays its tile layers.
+
 ## Resource mapping
 
 | Resource | Location | What it owns |

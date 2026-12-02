@@ -128,7 +128,8 @@
             "metadata",
             "entity",
             "terrain",
-            "water"
+            "water",
+            "elevation"
           ]
         },
         "visible": {
@@ -418,7 +419,7 @@
     },
     "MapRelief": {
       "type": "object",
-      "description": "Ground shape for the 3D world, written by island baking. Each array holds one entry per tile at y * width + x, where y = 0 is the southern row (the reverse of layer rows). One level is one tile of cliff.",
+      "description": "Ground shape edited by the Elevation layer and populated by island baking. Levels and slopes hold one entry per tile at y * width + x, where y = 0 is the southern row (the reverse of layer rows). One level is one tile of cliff.",
       "required": ["levels", "slopes", "ladders"],
       "additionalProperties": false,
       "properties": {

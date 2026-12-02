@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from '@chakra-ui/react';
+import { Graphics } from 'pixi.js';
+import type { Viewport } from 'pixi-viewport';
+import { DEFAULT_TILE_SIZE } from '../../../config/constants';
+import { islandSlope } from '../../../lib/islandRelief';
+import {
+  eraseElevationAccess,
+  ladderFits,
+  mapCliffEdges,
+  paintElevation,
+  placeElevationRamp,
+} from '../../../lib/mapElevation';
+import { useEditorStore } from '../../../store/useEditorStore';
+import type { MapRelief } from '../../../types/schema';
+
+type Point = { x: number; y: number };
+type Stroke = {
+  mapId: string;
+  layerId: string;
+  previous: MapRelief;
+  relief: MapRelief;
+  last: Point;
+  level: number;
+  radius: number;
+  changed: boolean;
+};
+
+export function useElevationEditor(viewport: Viewport | null, requestRender: () => void) {
+  const map = useEditorStore((state) => state.currentMap);
+  const selectedLayerId = useEditorStore((state) => state.selectedLayerId);
+  const tileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
+  const activeTool = useEditorStore((state) => state.activeTool);
+  const layer = map?.layers.find((item) => item.kind === 'elevation');
+  const toast = useToast();
+  const stroke = useRef<Stroke | null>(null);
+  const [preview, setPreview] = useState<MapRelief | null>(null);
+  const graphics = useRef<Graphics | null>(null);
+
+  const toCell = useCallback(
+    (world: Point, width: number, height: number): Point | null => {
+      const x = Math.floor(world.x / tileSize);
+      const row = Math.floor(world.y / tileSize);
+      return x >= 0 && x < width && row >= 0 && row < height ? { x, y: height - 1 - row } : null;
+    },
+    [tileSize],
+  );
+
+  const cancel = useCallback(() => {
+    stroke.current = null;
+    setPreview(null);
+  }, []);
+
+  const end = useCallback(() => {
+    const draft = stroke.current;
+    if (!draft) return false;
+    cancel();
+    if (draft.changed) {
+      useEditorStore
+        .getState()
+        .commitElevation(draft.mapId, draft.layerId, draft.previous, draft.relief);
+    }
+    return true;
+  }, [cancel]);
+
+  useEffect(() => {
+    const release = (event: PointerEvent) => {
+      if (event.button === 0) end();
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  }, [cancel, end]);
+
+  useEffect(() => cancel(), [map?.id, map?.relief, selectedLayerId, activeTool, cancel]);
+
+  useEffect(() => {
+    if (!viewport) return;
+    const overlay = new Graphics();
+    overlay.eventMode = 'none';
+    graphics.current = viewport.addChild(overlay);
+    return () => {
+      graphics.current = null;
+      if (!overlay.destroyed) overlay.destroy();
+      requestRender();
+    };
+  }, [viewport, requestRender]);
+
+  useEffect(() => {
+    const overlay = graphics.current;
+    if (!overlay || overlay.destroyed) return;
+    overlay.clear();
+    const draft = stroke.current;
+    const relief =
+      draft?.previous === map?.relief && draft?.layerId === layer?.id
+        ? (preview ?? map?.relief)
+        : map?.relief;
+    if (map && layer?.visible && relief) {
+      drawElevation(overlay, relief, map.width, map.height, tileSize, layer.id === selectedLayerId);
+    }
+    requestRender();
+  }, [viewport, map, layer, selectedLayerId, preview, tileSize, requestRender]);
+
+  const begin = useCallback(
+    (world: Point) => {
+      const state = useEditorStore.getState();
+      const current = state.currentMap;
+      const selected = current?.layers.find((item) => item.id === state.selectedLayerId);
+      if (!current || selected?.kind !== 'elevation') return false;
+      const { width, height, relief } = current;
+      const cell = toCell(world, width, height);
+      if (!cell || !relief || !selected.visible || selected.locked) return true;
+
+      const next = structuredClone(relief);
+      switch (state.activeTool) {
+        case 'elevationBrush': {
+          const level = state.elevationLevel;
+          const radius = state.elevationRadius;
+          const changed = paintElevation(next, width, height, cell, cell, radius, level);
+          stroke.current = {
+            mapId: current.id,
+            layerId: selected.id,
+            previous: relief,
+            relief: next,
+            last: cell,
+            level,
+            radius,
+            changed,
+          };
+          if (changed) setPreview(next);
+          break;
+        }
+        case 'elevationRamp':
+          if (placeElevationRamp(next, width, cell, state.elevationRampDirection)) {
+            state.commitElevation(current.id, selected.id, relief, next);
+          } else {
+            toast({
+              title:
+                'Place the ramp on its lower tile with flat ground at both ends, one level apart.',
+              status: 'warning',
+              duration: 2800,
+            });
+          }
+          break;
+        case 'elevationLadder':
+          if (next.ladders.some((foot) => foot.x === cell.x && foot.y === cell.y)) break;
+          if (ladderFits(next, width, cell)) {
+            next.ladders.push(cell);
+            state.commitElevation(current.id, selected.id, relief, next);
+          } else {
+            toast({
+              title:
+                'Place the ladder at the foot of a straight north-facing rise, one level high.',
+              status: 'warning',
+              duration: 2800,
+            });
+          }
+          break;
+        case 'elevationErase':
+          if (eraseElevationAccess(next, width, cell))
+            state.commitElevation(current.id, selected.id, relief, next);
+          break;
+        default:
+          return false;
+      }
+      return true;
+    },
+    [toCell, toast],
+  );
+
+  const move = useCallback(
+    (world: Point) => {
+      const draft = stroke.current;
+      const current = useEditorStore.getState().currentMap;
+      if (!draft || !current || draft.mapId !== current.id) return false;
+      const cell = toCell(world, current.width, current.height);
+      if (!cell || (cell.x === draft.last.x && cell.y === draft.last.y)) return true;
+      if (
+        paintElevation(
+          draft.relief,
+          current.width,
+          current.height,
+          draft.last,
+          cell,
+          draft.radius,
+          draft.level,
+        )
+      ) {
+        draft.changed = true;
+        setPreview({ ...draft.relief });
+      }
+      draft.last = cell;
+      return true;
+    },
+    [toCell],
+  );
+
+  return { begin, move, end };
+}
+
+function drawElevation(
+  graphics: Graphics,
+  relief: MapRelief,
+  width: number,
+  height: number,
+  size: number,
+  editing: boolean,
+) {
+  if (editing) {
+    const palette = [0x89ac6a, 0xe2c45d, 0xf69c54, 0xec7777, 0xbda4eb];
+    relief.levels.forEach((level, index) => {
+      const x = (index % width) * size;
+      const y = (height - 1 - Math.floor(index / width)) * size;
+      const color = level < 0 ? 0x59a5ed : palette[level % palette.length];
+      graphics.rect(x, y, size, size).fill({ color, alpha: level === 0 ? 0.14 : 0.45 });
+    });
+  }
+  const cliffs = mapCliffEdges(relief, width, height, true);
+  for (const { x, y, east, rise } of cliffs) {
+    const span = size * Math.min(0.5, 0.13 + 0.09 * Math.abs(rise));
+    const faceX = x * size - (east && rise > 0 ? span : 0);
+    const faceY = y * size - (!east && rise < 0 ? span : 0);
+    graphics.rect(faceX, faceY, east ? span : size, east ? size : span);
+  }
+  graphics.fill({ color: 0x30231c, alpha: 0.82 });
+  for (const { x, y, east } of cliffs) {
+    graphics
+      .moveTo(x * size, y * size)
+      .lineTo((x + Number(!east)) * size, (y + Number(east)) * size);
+  }
+  graphics.stroke({ color: 0xe5b584, width: 1.5 });
+  relief.slopes.forEach((slope, index) => {
+    if (slope === islandSlope.flat) return;
+    const x = ((index % width) + 0.5) * size;
+    const y = (height - 0.5 - Math.floor(index / width)) * size;
+    const dx =
+      slope === islandSlope.risesEast ? size / 4 : slope === islandSlope.risesWest ? -size / 4 : 0;
+    const dy = dx === 0 ? -size / 4 : 0;
+    graphics
+      .moveTo(x - dx, y - dy)
+      .lineTo(x + dx, y + dy)
+      .lineTo(x + dy / 2, y - dx / 2)
+      .moveTo(x + dx, y + dy)
+      .lineTo(x - dy / 2, y + dx / 2);
+  });
+  graphics.stroke({ color: 0xf5f7ff, width: 1.5 });
+  for (const { x, y } of relief.ladders) {
+    const left = (x + 0.25) * size;
+    const right = (x + 0.75) * size;
+    const top = (height - y - 1.25) * size;
+    graphics.moveTo(left, top).lineTo(left, top + size / 2);
+    graphics.moveTo(right, top).lineTo(right, top + size / 2);
+    for (const rung of [1, 2, 3]) {
+      graphics.moveTo(left, top + (rung * size) / 8).lineTo(right, top + (rung * size) / 8);
+    }
+  }
+  graphics.stroke({ color: 0xffd271, width: 1.5 });
+}

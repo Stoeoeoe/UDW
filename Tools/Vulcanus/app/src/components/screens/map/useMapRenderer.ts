@@ -1314,6 +1314,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       waterCursor,
       waterBrushRadius,
       waterFlowStrokeWidth,
+      elevationRadius,
     } = useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!hoverGraphics) return;
@@ -1347,6 +1348,16 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     }
 
     const selectedLayer = currentMap?.layers.find((layer) => layer.id === selectedLayerId);
+    if (activeTool === 'elevationBrush' && currentMap?.relief && selectedLayer?.kind === 'elevation') {
+      if (!hoveredTile || !selectedLayer.visible || selectedLayer.locked) return;
+      const { width, height, relief } = currentMap;
+      for (const { x, y } of circularBrush(hoveredTile.x, hoveredTile.y, elevationRadius + 1)) {
+        if (x < 0 || x >= width || y < 0 || y >= height || relief.levels[(height - 1 - y) * width + x] < 0) continue;
+        hoverGraphics.rect(x * tileSize, y * tileSize, tileSize, tileSize);
+      }
+      hoverGraphics.fill({ color: 0xffffff, alpha: 0.22 });
+      return;
+    }
     const isObjectLayer = selectedLayer?.kind === 'object';
     if (isObjectLayer) return;
 

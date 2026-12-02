@@ -64,7 +64,7 @@ export const LAYER_CATEGORIES: LayerCategoryConfig[] = [
   {
     id: 'other',
     label: 'Other',
-    kinds: ['navigation', 'metadata', 'water'],
+    kinds: ['navigation', 'metadata', 'water', 'elevation'],
     systemKinds: ['navigation'],
     color: 'gray.700',
   },

@@ -177,7 +177,11 @@ export type ToolType =
   | 'waterBrush' // Freehand pixel brush that paints the selected water body
   | 'waterErase' // Freehand pixel brush that removes water
   | 'waterFlow' // Drag along the selected body to draw a current
-  | 'waterFlowErase'; // Click a current to remove it
+  | 'waterFlowErase' // Click a current to remove it
+  | 'elevationBrush'
+  | 'elevationRamp'
+  | 'elevationLadder'
+  | 'elevationErase';
 
 export interface ValidationError {
   severity: 'error' | 'warning';

@@ -1,5 +1,6 @@
 import { StateCreator } from 'zustand';
 import { ToolType, EditorMode, EditorState } from '../../types/editor';
+import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
 import {
   buildTerrainGridFromLayer,
   findBestMatchingTileWithFallback,
@@ -25,6 +26,9 @@ export interface ToolSlice {
   waterPaintRevision: number;
   /** Map pixel under the pointer while a water tool is active; null outside the map. */
   waterCursor: { x: number; y: number } | null;
+  elevationLevel: number;
+  elevationRadius: number;
+  elevationRampDirection: RampDirection;
   hoveredTile: { x: number; y: number } | null;
   hoveredWorldPosition: { x: number; y: number } | null;
   drawPreview: {
@@ -68,6 +72,9 @@ export interface ToolSlice {
   setWaterBrushRadius: (radius: number) => void;
   bumpWaterPaintRevision: () => void;
   setWaterCursor: (pixel: { x: number; y: number } | null) => void;
+  setElevationLevel: (level: number) => void;
+  setElevationRadius: (radius: number) => void;
+  setElevationRampDirection: (direction: ToolSlice['elevationRampDirection']) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
   setHoveredWorldPosition: (pos: { x: number; y: number } | null) => void;
@@ -94,6 +101,9 @@ export const createToolSlice: ImmerStateCreator<ToolSlice> = (set) => ({
   waterBrushRadius: 4,
   waterPaintRevision: 0,
   waterCursor: null,
+  elevationLevel: 1,
+  elevationRadius: 0,
+  elevationRampDirection: 'north',
   hoveredTile: null,
   hoveredWorldPosition: null,
   drawPreview: { isDrawing: false, start: null, end: null },
@@ -129,6 +139,21 @@ export const createToolSlice: ImmerStateCreator<ToolSlice> = (set) => ({
       if (tool === 'terrain' && !state.selectedTerrainId && state.terrainTypes.length > 0) {
         state.selectedTerrainId = state.terrainTypes[0].id;
       }
+    }),
+
+  setElevationLevel: (level) =>
+    set((state) => {
+      if (Number.isInteger(level) && level >= 0 && level <= MAX_ELEVATION_LEVEL) {
+        state.elevationLevel = level;
+      }
+    }),
+  setElevationRadius: (radius) =>
+    set((state) => {
+      state.elevationRadius = Math.max(0, Math.min(16, Math.round(radius)));
+    }),
+  setElevationRampDirection: (direction) =>
+    set((state) => {
+      state.elevationRampDirection = direction;
     }),
 
   setEntitySnapMode: (mode) =>

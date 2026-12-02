@@ -186,7 +186,7 @@ export const MapEditor: React.FC = () => {
             <WaterBottomPanel />
           ) : isObjectLayer ? (
             <ObjectPalette />
-          ) : selectedLayerKind === 'terrain' ? null : (
+          ) : selectedLayerKind === 'terrain' || selectedLayerKind === 'elevation' ? null : (
             <TilesetPalette enableMultiSelect={true} />
           )
         }

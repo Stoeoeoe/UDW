@@ -200,7 +200,9 @@ export const LayersPanel: React.FC = () => {
       return;
     }
 
-    if (editingLayer) {
+    if (editingLayer?.kind === 'elevation') {
+      updateLayer(editingLayer.id, { name: data.name, icon: data.icon || undefined });
+    } else if (editingLayer) {
       const nextLayerShape =
         data.kind === 'water'
           ? {
@@ -294,7 +296,7 @@ export const LayersPanel: React.FC = () => {
         base.entities = [];
       } else if (data.kind === 'object') {
         base.objectInstances = [];
-      } else {
+      } else if (data.kind !== 'elevation') {
         base.data = Array(currentMap.height)
           .fill(null)
           .map(() => Array(currentMap.width).fill(null));
@@ -422,9 +424,12 @@ export const LayersPanel: React.FC = () => {
         initialData={modalInitialData}
         isEditing={!!editingLayer}
         lockedKinds={
-          addingToCategory
-            ? addingToCategory.kinds.filter((k) => !addingToCategory.systemKinds?.includes(k))
-            : undefined
+          editingLayer?.kind === 'elevation'
+            ? ['elevation']
+            : (addingToCategory?.kinds ?? LAYER_CATEGORIES.flatMap((category) => category.kinds))
+                .filter((kind) => !addingToCategory?.systemKinds?.includes(kind))
+                .filter((kind) => kind !== 'elevation' ||
+                  (!editingLayer && !currentMap.relief))
         }
       />
     </>

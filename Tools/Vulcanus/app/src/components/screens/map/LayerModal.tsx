@@ -45,6 +45,7 @@ export interface LayerModalProps {
 const ALL_KIND_OPTIONS: { value: LayerKind; label: string }[] = [
   { value: 'terrain', label: 'Terrain (Autotiled)' },
   { value: 'water', label: 'Water (Drawn)' },
+  { value: 'elevation', label: 'Elevation' },
   { value: 'visual', label: 'Tile Layer' },
   { value: 'object', label: 'Object Layer' },
   { value: 'entity', label: 'Entity (Objects)' },
@@ -131,24 +132,28 @@ export const LayerModal: React.FC<LayerModalProps> = ({
                 )}
               </form.Field>
 
-              <form.Field name="zOrder">
-                {(field) => (
-                  <FormControl>
-                    <FieldLabel>Z-Order</FieldLabel>
-                    <Input
-                      type="number"
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(parseInt(e.target.value, 10) || 0)}
-                      onBlur={field.handleBlur}
-                      size="sm"
-                      bg="gray.800"
-                    />
-                    <Text fontSize="10px" color="gray.500" mt={1}>
-                      Lower values render first (behind higher values)
-                    </Text>
-                  </FormControl>
+              <form.Subscribe selector={(state) => state.values.kind}>
+                {(kind) => kind !== 'elevation' && (
+                  <form.Field name="zOrder">
+                    {(field) => (
+                      <FormControl>
+                        <FieldLabel>Z-Order</FieldLabel>
+                        <Input
+                          type="number"
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(parseInt(e.target.value, 10) || 0)}
+                          onBlur={field.handleBlur}
+                          size="sm"
+                          bg="gray.800"
+                        />
+                        <Text fontSize="10px" color="gray.500" mt={1}>
+                          Lower values render first (behind higher values)
+                        </Text>
+                      </FormControl>
+                    )}
+                  </form.Field>
                 )}
-              </form.Field>
+              </form.Subscribe>
 
               <form.Subscribe selector={(state) => state.values.kind}>
                 {(kind) =>
@@ -156,6 +161,7 @@ export const LayerModal: React.FC<LayerModalProps> = ({
                   kind !== 'entity' &&
                   kind !== 'terrain' &&
                   kind !== 'water' &&
+                  kind !== 'elevation' &&
                   kind !== 'navigation' &&
                   kind !== 'collision' &&
                   kind !== 'metadata' ? (

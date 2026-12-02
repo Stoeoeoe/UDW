@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, HStack, Text, IconButton, Tooltip } from '@chakra-ui/react';
 import { DeleteIcon, EditIcon, DragHandleIcon } from '@chakra-ui/icons';
 import { Layer, LayerKind, LayerDefinition } from '../../../types/schema';
+import { FaMountain } from 'react-icons/fa';
 import {
   BsImage,
   BsShieldExclamation,
@@ -37,6 +38,8 @@ export const LayerTypeIcon: React.FC<{ kind: LayerKind }> = ({ kind }) => {
       return <BsPeople {...iconProps} />;
     case 'water':
       return <BsWater {...iconProps} />;
+    case 'elevation':
+      return <FaMountain {...iconProps} />;
     default:
       return <BsImage {...iconProps} />;
   }

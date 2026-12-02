@@ -6,7 +6,6 @@ import type {
   Layer,
   LayerDefinition,
   Map as GameMap,
-  MapCollision,
   MapObjectInstance,
   Path,
   Tileset,
@@ -14,7 +13,8 @@ import type {
 import type { IslandCandidateResource, Tile } from './islandPlanningModel';
 import { validateIslandCandidate } from './islandPlanner';
 import { randomStream } from './islandGeography';
-import { isCliffEdge, isCliffShore, islandGroundCoverGrid } from './islandRelief';
+import { islandGroundCoverGrid } from './islandRelief';
+import { createElevationLayer, mapCliffCollisions } from './mapElevation';
 import { findMatchingTiles, getTerrainCornersFromTerrainData } from './terrainUtils';
 import { computeObjectInstanceSortDepth, getObjectDimensions, indexObjects } from './mapObjects';
 import { convertLayerDataToEncoded } from './tileRef';
@@ -286,35 +286,27 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     objectInstances.push(placed);
   }
 
-  const collisions: MapCollision[] = [];
-  if (elevation) {
-    const cliff = (a: number, b: number) =>
-      elevation[a] < 0 || elevation[b] < 0
-        ? isCliffShore(Math.max(elevation[a], elevation[b]))
-        : isCliffEdge(candidate, a, b);
-    elevation.forEach((_, cell) => {
-      const x = cell % width;
-      const y = height - 1 - Math.floor(cell / width);
-      if (x < width - 1 && cliff(cell, cell + 1))
-        collisions.push({
-          id: `cliff-e-${cell}`,
-          label: 'Cliff edge',
-          shape: 'rectangle',
-          position: [(x + 1) * tileSize, y * tileSize],
-          size: [1, tileSize],
-          tags: ['cliff'],
-        });
-      if (y > 0 && cliff(cell, cell + width))
-        collisions.push({
-          id: `cliff-n-${cell}`,
-          label: 'Cliff edge',
-          shape: 'rectangle',
-          position: [x * tileSize, y * tileSize],
-          size: [tileSize, 1],
-          tags: ['cliff'],
-        });
-    });
-  }
+  const relief = elevation && {
+    levels: [...elevation],
+    slopes: [...candidate.slopes!],
+    ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),
+  };
+  const layers: Layer[] = [
+    {
+      id: terrainDefinition?.id ?? 'island-terrain',
+      name: terrainDefinition?.name ?? 'Terrain',
+      kind: 'terrain',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      zOrder: terrainDefinition?.zIndex ?? 0,
+      definitionId: terrainDefinition?.id,
+      terrainData,
+      data: convertLayerDataToEncoded(terrainTiles, tilesetRefs),
+    },
+    ...(objectInstances.length ? [{ ...scenery, objectInstances }] : []),
+  ];
+  if (relief) layers.push(createElevationLayer(layers));
 
   return {
     version: 1,
@@ -324,30 +316,10 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     height,
     baseTilesetId: baseTileset.id,
     tilesetRefs,
-    layers: [
-      {
-        id: terrainDefinition?.id ?? 'island-terrain',
-        name: terrainDefinition?.name ?? 'Terrain',
-        kind: 'terrain',
-        visible: true,
-        locked: false,
-        opacity: 1,
-        zOrder: terrainDefinition?.zIndex ?? 0,
-        definitionId: terrainDefinition?.id,
-        terrainData,
-        data: convertLayerDataToEncoded(terrainTiles, tilesetRefs),
-      },
-      ...(objectInstances.length ? [{ ...scenery, objectInstances }] : []),
-    ],
+    layers,
     entities,
-    spatialPrimitives: { anchors, paths, collisions },
-    ...(elevation && {
-      relief: {
-        levels: [...elevation],
-        slopes: [...candidate.slopes!],
-        ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),
-      },
-    }),
+    spatialPrimitives: { anchors, paths, collisions: relief ? mapCliffCollisions(relief, width, height, tileSize) : [] },
+    ...(relief && { relief }),
     metadata: {
       locationType: 'Outdoor',
       description: `Baked from ${record.id}, ${provenance.specification.name}, seed ${provenance.seed}.`,

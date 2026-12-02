@@ -163,7 +163,7 @@ export interface Map extends NamedEditorResource {
   entities: EntityInstance[];
   locationLinks?: LocationLink[]; // Map transition links (doors, exits, etc.)
   spatialPrimitives?: SpatialPrimitives; // Optional paths/areas/anchors
-  relief?: MapRelief; // Ground levels, ramps and ladders of a baked island
+  relief?: MapRelief; // Ground levels, ramps and ladders edited through the Elevation layer
   variations?: Variation[]; // Optional seasonal/contextual variants
   metadata?: MapMetadata;
 }
@@ -275,7 +275,8 @@ export type LayerKind =
   | 'metadata' // Data-only, invisible
   | 'entity' // Layer that contains entities (EntityInstance[])
   | 'terrain' // Terrain-painted layer (autotiled)
-  | 'water'; // Hand-drawn pixel water mask (no tiles)
+  | 'water' // Hand-drawn pixel water mask (no tiles)
+  | 'elevation'; // Map-wide relief stored on the map
 
 export type PropertyValue =
   | string

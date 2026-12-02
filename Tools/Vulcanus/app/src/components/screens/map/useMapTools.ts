@@ -30,6 +30,7 @@ import {
 import { isWaterTool, waterBodyValue } from '../../../lib/waterBodies';
 import { commitWaterBitmap, getWaterBitmap } from '../../../lib/waterMaskCache';
 import { MapTrigger, MapCollision } from '../../../types/schema';
+import { useElevationEditor } from './useElevationEditor';
 import {
   collectObjectPlacementOrigins,
   getCenteredObjectPlacementOrigin,
@@ -42,6 +43,7 @@ import {
 
 interface UseMapToolsProps {
   viewport: Viewport | null;
+  onSceneChange: () => void;
 }
 
 /**
@@ -49,7 +51,9 @@ interface UseMapToolsProps {
  */
 const roundTenth = (value: number): number => Math.round(value * 10) / 10;
 
-export function useMapTools({ viewport }: UseMapToolsProps) {
+export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
+  const { begin: beginElevation, move: moveElevation, end: endElevation } =
+    useElevationEditor(viewport, onSceneChange);
   const currentMap = useEditorStore((state) => state.currentMap);
   const activeVariationId = useEditorStore((state) => state.activeVariationId);
   const activeTilesetId = useEditorStore((state) => state.activeTilesetId);
@@ -542,6 +546,7 @@ export function useMapTools({ viewport }: UseMapToolsProps) {
       const tile = screenToTile(e.clientX, e.clientY);
       const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
       if (!tile && !worldPos) return;
+      if (e.button === 0 && worldPos && beginElevation(worldPos)) return;
       const { x: tx, y: ty } = tile ?? { x: 0, y: 0 };
       const inBounds =
         !!worldPos &&
@@ -1223,6 +1228,7 @@ export function useMapTools({ viewport }: UseMapToolsProps) {
       hitTestTrigger,
       startHistoryBatch,
       selectTrigger,
+      beginElevation,
       addTrigger,
       hitTestCollision,
       selectCollision,
@@ -1256,12 +1262,15 @@ export function useMapTools({ viewport }: UseMapToolsProps) {
         setHoveredWorldPosition(null);
       }
 
-      const tile = screenToTile(e.clientX, e.clientY);
+      const tile = activeTool.startsWith('elevation') && worldPos
+        ? { x: Math.floor(worldPos.x / projectTileSize), y: Math.floor(worldPos.y / projectTileSize) }
+        : screenToTile(e.clientX, e.clientY);
       if (tile) {
         setHoveredTile({ x: tile.x, y: tile.y });
       } else {
         setHoveredTile(null);
       }
+      if (e.buttons === 1 && worldPos && moveElevation(worldPos)) return;
 
       // Water paint stroke: connect the previous pixel to this one so fast moves leave no gaps.
       const waterStroke = waterStrokeRef.current;
@@ -1821,6 +1830,7 @@ export function useMapTools({ viewport }: UseMapToolsProps) {
       applyShape,
       applyTerrainShape,
       moveEntity,
+      moveElevation,
       updateTrigger,
       updateCollision,
       snapWorldPosition,
@@ -1830,6 +1840,7 @@ export function useMapTools({ viewport }: UseMapToolsProps) {
   // Handle pointer up
   const handlePointerUp = useCallback(
     (e: PointerEvent) => {
+      if (e.button === 0 && endElevation()) return;
       // Finish a water stroke: one history entry holding the re-encoded mask.
       if (waterStrokeRef.current) {
         const { layerId } = waterStrokeRef.current;
@@ -2308,6 +2319,7 @@ export function useMapTools({ viewport }: UseMapToolsProps) {
       setSelectedObject,
       setSampledPattern,
       finishHistoryBatch,
+      endElevation,
       addTrigger,
       addCollision,
       snapWorldPosition,

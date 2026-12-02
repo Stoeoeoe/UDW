@@ -40,7 +40,7 @@ export function isCliffShore(landLevel: number) {
 }
 
 // Height of a tile's top at a point inside it, given in tiles from its south-west corner (0 to 1).
-function heightAt(
+export function heightAt(
   elevation: readonly number[],
   slopes: readonly number[],
   cell: number,

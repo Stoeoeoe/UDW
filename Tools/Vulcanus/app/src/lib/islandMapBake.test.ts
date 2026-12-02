@@ -184,5 +184,15 @@ describe('baking a curated Wilderness Island', () => {
       ladders: candidate.ladders,
     });
     expect(roundTrip.relief!.slopes.some((slope) => slope !== 0)).toBe(true);
+    const elevationLayer = map.layers.find((layer) => layer.kind === 'elevation');
+    expect(elevationLayer).toBeDefined();
+    expect(roundTrip.layers.filter((layer) => layer.kind === 'elevation')).toEqual([elevationLayer]);
+
+    const legacyBake = deserializeMap(serializeMap({
+      ...map,
+      layers: map.layers.filter((layer) => layer.kind !== 'elevation'),
+    }));
+    expect(legacyBake.layers.find((layer) => layer.kind === 'elevation')).toEqual(elevationLayer);
+    expect(legacyBake.relief).toEqual(map.relief);
   });
 });

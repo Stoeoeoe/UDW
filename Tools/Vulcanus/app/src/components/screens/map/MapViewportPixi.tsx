@@ -299,7 +299,7 @@ export const MapViewportPixi: React.FC = () => {
     renderHover,
     renderPreview,
   } = useMapRenderer({ viewport, onSceneChange: requestRender });
-  useMapTools({ viewport });
+  useMapTools({ viewport, onSceneChange: requestRender });
 
   // Whatever changes the scene goes through the store, input on the canvas or a React update of this view.
   useEffect(() => useEditorStore.subscribe(requestRender), [requestRender]);
@@ -359,6 +359,7 @@ export const MapViewportPixi: React.FC = () => {
         state.waterCursor !== prevState.waterCursor ||
         state.waterBrushRadius !== prevState.waterBrushRadius ||
         state.waterFlowStrokeWidth !== prevState.waterFlowStrokeWidth ||
+        state.elevationRadius !== prevState.elevationRadius ||
         state.selectedWaterBodyId !== prevState.selectedWaterBodyId
       ) {
         renderHover();
@@ -667,6 +668,12 @@ export const MapViewportPixi: React.FC = () => {
       }
 
       // Tool shortcuts
+      const state = useEditorStore.getState();
+      if (state.currentMap?.layers.find((layer) => layer.id === state.selectedLayerId)?.kind === 'elevation') {
+        if (e.key.toLowerCase() === 'b') state.setActiveTool('elevationBrush');
+        if (e.key.toLowerCase() === 'e') state.setActiveTool('elevationErase');
+        return;
+      }
       if (e.key === 'v' || e.key === 'V') useEditorStore.getState().setActiveTool('select');
       if (e.key === 'b' || e.key === 'B') {
         const { selectedLayerId, currentMap: cm } = useEditorStore.getState();

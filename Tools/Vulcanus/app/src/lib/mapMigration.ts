@@ -12,6 +12,7 @@
  */
 
 import { Layer, Map as GameMap } from '../types/schema';
+import { createElevationLayer, validateMapRelief } from './mapElevation';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
 
@@ -182,5 +183,13 @@ export function deserializeMap(raw: WireMap): GameMap {
     return layer;
   });
 
+  const elevationCount = layers.filter((layer) => layer.kind === 'elevation').length;
+  if (elevationCount > 1 || (elevationCount === 1 && !raw.relief)) {
+    throw new Error(`Map '${raw.id}' needs one relief block for its Elevation layer.`);
+  }
+  if (raw.relief) {
+    validateMapRelief(raw.relief, raw.width, raw.height, raw.id);
+    if (elevationCount === 0) layers.push(createElevationLayer(layers));
+  }
   return { ...(raw as unknown as GameMap), layers };
 }
