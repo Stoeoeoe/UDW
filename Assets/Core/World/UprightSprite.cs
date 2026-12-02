@@ -16,6 +16,7 @@ namespace Core.World
         private IGroundHeight _ground;
         private Vector2 _origin;
         private Vector2 _offset;
+        private bool _onBottomEdge;
         private float _hopStart;
         private float _hopDuration;
         private float _hopHeight;
@@ -31,8 +32,14 @@ namespace Core.World
         private const float ShadowStep = 0.5f;
 
         /// <param name="origin">World position of the maps' south-west corner.</param>
-        public void Bind(IGroundHeight ground, Material spriteMaterial, Vector2 origin = default)
+        /// <param name="onBottomEdge">
+        /// For sprites drawn for the top-down view, such as items lying on the ground: the sprite stands on its bottom
+        /// edge where that edge lies in the top-down drawing, instead of on its pivot at the ground point. On flat ground it
+        /// keeps its place on screen.
+        /// </param>
+        public void Bind(IGroundHeight ground, Material spriteMaterial, Vector2 origin = default, bool onBottomEdge = false)
         {
+            _onBottomEdge = onBottomEdge;
             if (ground == null || !spriteMaterial || !transform.parent)
                 throw new InvalidOperationException("An upright sprite needs the ground height, its material and a parent ground point.");
             // Only the first bind sees the authored offset; afterwards this component owns the position.
@@ -123,6 +130,16 @@ namespace Core.World
             if (!sprite) return;
 
             var ground = GroundPoint;
+            if (_onBottomEdge)
+            {
+                // The bottom edge's line in the top-down drawing is the ground line; the sprite stands on it.
+                var bottom = sprite.bounds.min;
+                ground.y += bottom.y;
+                var x0 = Snap(ground.x + bottom.x) - bottom.x;
+                transform.position = new Vector3(x0, Snap(ground.y), -(Snap(_ground.GroundHeight(ground - _origin)) - bottom.y));
+                return;
+            }
+
             var groundLevel = _ground.GroundHeight(ground - _origin);
             var level = groundLevel;
             var hop = _hopDuration > 0 ? (Time.time - _hopStart) / _hopDuration : 1;

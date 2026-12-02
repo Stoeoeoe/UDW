@@ -4,6 +4,7 @@ using System.Linq;
 using Character;
 using Core.Events;
 using Core.Location;
+using Core.Spawning;
 using Core.Tile;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
@@ -26,6 +27,7 @@ namespace Core.World
     {
         [Inject] private WorldMapGenerator _generator;
         [Inject] private CharacterManager _characters;
+        [Inject] private WorldObjectSpawner _spawner;
 
         [Tooltip("Namespaced map ID other systems (routines, Lua) see for this location.")]
         [SerializeField] private string mapId = "base:generated_world";
@@ -203,6 +205,8 @@ namespace Core.World
             var map = gameObject.AddComponent<VulcanusImportedMap>();
             map.Configure(mapId, mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
             map.SetNavigationCostGrid(BuildNavigationGrid(blocked));
+            // The island's authored entities, such as forage spots, are spawned like an imported map's.
+            if (island) map.SetPersistentEntities(island.PersistentEntities.ToArray());
             // Farmland and overlay tilemaps are created by the map manager under this grid.
             new GameObject("Grid", typeof(Grid)).transform.SetParent(transform, false);
 
@@ -220,12 +224,30 @@ namespace Core.World
         {
             this.Subscribe<MainCharacterChangedEvent>();
             this.Subscribe<CharacterLocationEvent>();
+            _spawner.Materialized += StandUpright;
         }
 
         private void OnDisable()
         {
             this.Unsubscribe<MainCharacterChangedEvent>();
             this.Unsubscribe<CharacterLocationEvent>();
+            _spawner.Materialized -= StandUpright;
+        }
+
+        /// <summary>
+        /// Stands every sprite of a spawned object, such as a forage pickup, upright on the terrain on its bottom edge
+        /// (<see cref="UprightSprite"/>), since its art is drawn for the top-down view. Each sprite must sit on a child of
+        /// the object, which keeps the ground point.
+        /// </summary>
+        private void StandUpright(SpawnedObject spawned)
+        {
+            foreach (var sprite in spawned.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (sprite.transform == spawned.transform)
+                    throw new InvalidOperationException($"Spawned object '{spawned.name}' draws its sprite on its root; the world stands sprites upright on a child.");
+                if (!sprite.TryGetComponent<UprightSprite>(out var upright)) upright = sprite.gameObject.AddComponent<UprightSprite>();
+                upright.Bind(Heights, spriteMaterial, MapManager.TileVisualOffset, onBottomEdge: true);
+            }
         }
 
         private void Start()

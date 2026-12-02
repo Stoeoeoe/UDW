@@ -239,7 +239,13 @@ tile borders between water and land and the navigation grid blocks the water, so
 starts at the anchor tagged `island-landing`. The map importer lists every placed Vulcanus object on the map
 (`VulcanusImportedMap.PlacedObjects`, ID and bottom centre); the island draws each as a tree like the generated
 world's, on the tile whose drawn bottom edge lies nearest its bottom centre, and blocks that tile for routes. Any
-other object, or a tree off the island, fails the location. The island's forage spots are not placed yet.
+other object, or a tree off the island, fails the location. The island's authored entities, such as forage spots,
+are the location's persistent entities, so the spawner places them as on an imported map.
+
+Everything the spawner places in the location (`WorldObjectSpawner.Materialized`), such as forage spots and their
+pickups, has each sprite stood upright on the terrain on its bottom edge (`UprightSprite`, `onBottomEdge`): the art is
+drawn for the top-down view, so the sprite stands where its bottom edge lies in that drawing and keeps its place on
+screen on flat ground. Sprites must sit on a child of the spawned object; one on its root fails.
 
 The island's sea (`Scenery.CreateSea`) is one flat surface over the whole map at `SeaLevel`, one texel below the beach,
 so the sand meets the water; all land stands higher and hides it through the depth test. It is drawn with

@@ -26,6 +26,9 @@ namespace Core.Spawning
         private Transform _locationRoot;
         private string _locationId;
 
+        /// <summary>Raised for each object placed into the current location, whether spawned or restored.</summary>
+        public event Action<SpawnedObject> Materialized;
+
         /// <summary>Objects currently spawned in this location, including those restored from a save.</summary>
         public IReadOnlyCollection<SpawnedObject> SpawnedObjects => _instances.Values;
         public IReadOnlyCollection<SpawnedObject> RegisteredPrefabs => _prefabs.Values;
@@ -142,6 +145,8 @@ namespace Core.Spawning
             instance.Bind(this, id, state);
             _instances.Add(id, instance); // OnEnable may remove itself during reparenting.
             instance.transform.SetParent(_locationRoot, true);
+            // OnEnable may have removed it already, as above.
+            if (instance) Materialized?.Invoke(instance);
             return instance;
         }
 
