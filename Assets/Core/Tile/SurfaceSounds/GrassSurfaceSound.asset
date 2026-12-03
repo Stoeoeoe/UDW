@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cab212001f21496d96ee6585e5686dbe, type: 3}
   m_Name: GrassSurfaceSound
   m_EditorClassIdentifier: Assembly-CSharp::Core.Tile.SurfaceSound
-  walkSound: {fileID: 8300000, guid: e7f70da4b2dc1c44b80dad1027273a04, type: 3}
-  runSound: {fileID: 8300000, guid: e7f70da4b2dc1c44b80dad1027273a04, type: 3}
+  walkSound: {fileID: 8300000, guid: 4cb476fdc3f823445861f554fb236054, type: 3}
+  runSound: {fileID: 8300000, guid: 4cb476fdc3f823445861f554fb236054, type: 3}
   minPitch: 0.8
   maxPitch: 1.2
   volume: 0.5

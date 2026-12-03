@@ -16,4 +16,4 @@ MonoBehaviour:
   runSound: {fileID: 8300000, guid: e7f70da4b2dc1c44b80dad1027273a04, type: 3}
   minPitch: 0.8
   maxPitch: 1.2
-  volume: 1
+  volume: 0.266
