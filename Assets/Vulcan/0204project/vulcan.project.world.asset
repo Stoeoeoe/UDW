@@ -73,6 +73,10 @@ MonoBehaviour:
     candidatePrefabPaths:
     - Assets/Environment/Torch.prefab
   mapBindings:
+  - mapId: base:authored-terrace
+    mapPrefab: {fileID: -6994219015600429611, guid: f7554e4f2b1ff7848b5074bb31824ae9, type: 3}
+    locationData: {fileID: 447913706122126786, guid: f7554e4f2b1ff7848b5074bb31824ae9, type: 3}
+    sourceAssetGuid: f7554e4f2b1ff7848b5074bb31824ae9
   - mapId: base:indoor
     mapPrefab: {fileID: -8855744147391826209, guid: 066d4a6a73f28c04ab723abbb0be2de3, type: 3}
     locationData: {fileID: 447913706122126786, guid: 066d4a6a73f28c04ab723abbb0be2de3, type: 3}
@@ -85,7 +89,15 @@ MonoBehaviour:
     mapPrefab: {fileID: -5252562787932730757, guid: ef40c5f321e7ffe43b545e477b7f6c57, type: 3}
     locationData: {fileID: 447913706122126786, guid: ef40c5f321e7ffe43b545e477b7f6c57, type: 3}
     sourceAssetGuid: ef40c5f321e7ffe43b545e477b7f6c57
-  - mapId: base:wilderness-island-hub-seed-42
-    mapPrefab: {fileID: 4548742507463149730, guid: 3d23b71f664abbf4ab489ca7f55c1377, type: 3}
-    locationData: {fileID: 447913706122126786, guid: 3d23b71f664abbf4ab489ca7f55c1377, type: 3}
-    sourceAssetGuid: 3d23b71f664abbf4ab489ca7f55c1377
+  - mapId: base:test_island
+    mapPrefab: {fileID: 3945316462323117631, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
+    locationData: {fileID: 447913706122126786, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
+    sourceAssetGuid: 2ac353c0d644e7d4fa00552065213915
+  - mapId: base:wilderness-island-seed-107
+    mapPrefab: {fileID: -2393957662104001157, guid: 0633e968a09132041b011e9758ed82a6, type: 3}
+    locationData: {fileID: 447913706122126786, guid: 0633e968a09132041b011e9758ed82a6, type: 3}
+    sourceAssetGuid: 0633e968a09132041b011e9758ed82a6
+  - mapId: base:wilderness-island-seed-44
+    mapPrefab: {fileID: 5968304945559753475, guid: 1e52cf228c96c34458307d85e63174ae, type: 3}
+    locationData: {fileID: 447913706122126786, guid: 1e52cf228c96c34458307d85e63174ae, type: 3}
+    sourceAssetGuid: 1e52cf228c96c34458307d85e63174ae
