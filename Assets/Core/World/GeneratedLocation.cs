@@ -116,6 +116,7 @@ namespace Core.World
         public TerrainHeightField Heights { get; private set; }
 
         private TerrainGround _ground;
+        private List<Collider2D> _ledges;
 
         private WorldLook _look;
         private Scenery _scenery;
@@ -211,6 +212,9 @@ namespace Core.World
                 preview.GetComponent<TerrainPreview>().Show(Heights, Materials, terrainPreviewMaterial, land, pixelCamera);
             }
             _scenery.CreateCliffCollision(Heights);
+            _ledges = _scenery.CreateLedges(Heights);
+            // Nothing drops or jumps onto land it could not walk away from, such as a pocket a tree closes off.
+            _scenery.CreateEnclosure(WalkableArea.Find(Maps, blocked), blocked);
             if (baked != null)
             {
                 _scenery.CreateSea(Heights, seaProfile, oceanMaterial, island.SwellDirection);
@@ -336,7 +340,7 @@ namespace Core.World
         {
             if (_bound.TryGetValue(character, out var bound)) return bound;
             var movement = character.gameObject.AddComponent<TerrainMovement>();
-            movement.Bind(_ground, Heights, spriteMaterial, airShadows, shadowMaterial);
+            movement.Bind(_ground, Heights, _ledges, spriteMaterial, airShadows, shadowMaterial);
             var characterEffects = character.gameObject.AddComponent<MovementEffects>();
             characterEffects.Bind(effects, Materials, _ground, shadowMaterial, transform, _footprint);
             return _bound[character] = (movement, characterEffects);

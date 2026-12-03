@@ -84,8 +84,8 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Collision along every cliff taller than one level and around the map. Cliffs one level high have none: a
-        /// character may drop down them, and the location's steering stops it walking up them.
+        /// Collision along every cliff taller than one level and around the map. Cliffs one level high get one-way
+        /// ledges instead (<see cref="CreateLedges"/>), so a character may drop down them.
         /// </summary>
         public void CreateCliffCollision(TerrainHeightField heights)
         {
@@ -94,6 +94,71 @@ namespace Core.World
             collision.transform.position = Origin;
             AddEdges(collision, heights, static (a, b) =>
                 float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b) || Mathf.Abs(a - b) > OneLevel);
+        }
+
+        /// <summary>
+        /// One-way walls along every cliff one level high: solid from the lower ground, so nothing walks or slides into
+        /// the face, open from the higher ground, so a character still drops down. They follow the smoothed outlines in
+        /// steps of one collision cell and leave a ladder's face open. Each group holds the edges whose high side lies
+        /// one way, with a <see cref="PlatformEffector2D"/> whose solid side faces the low ground.
+        /// </summary>
+        /// <returns>The edge colliders, which a jump passes over.</returns>
+        public List<Collider2D> CreateLedges(TerrainHeightField heights)
+        {
+            const int cellsPerTile = TerrainHeightField.TexelsPerTile / CollisionCell;
+            int width = heights.Width / CollisionCell, height = heights.Height / CollisionCell;
+            float HeightAt(int x, int y) =>
+                heights.Heights[(y * CollisionCell + CollisionCell / 2) * heights.Width + x * CollisionCell + CollisionCell / 2];
+            bool Ledge(float high, float low) => high - low > 0.5f && high - low <= OneLevel;
+            var ladderFaces = new HashSet<Vector2Int>();
+            foreach (var foot in _maps.Ladders)
+                for (var x = 0; x < cellsPerTile; x++)
+                    ladderFaces.Add(new Vector2Int(foot.x * cellsPerTile + x, (foot.y + 1) * cellsPerTile));
+
+            // By the side the high ground lies on: north, south, east, west.
+            var groups = new[] { new List<(Vector2Int, Vector2Int)>(), new List<(Vector2Int, Vector2Int)>(),
+                new List<(Vector2Int, Vector2Int)>(), new List<(Vector2Int, Vector2Int)>() };
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                if (x > 0)
+                {
+                    float west = HeightAt(x - 1, y), east = HeightAt(x, y);
+                    var edge = (new Vector2Int(x, y), new Vector2Int(x, y + 1));
+                    if (Ledge(east, west)) groups[2].Add(edge);
+                    else if (Ledge(west, east)) groups[3].Add(edge);
+                }
+
+                if (y > 0 && !ladderFaces.Contains(new Vector2Int(x, y)))
+                {
+                    float south = HeightAt(x, y - 1), north = HeightAt(x, y);
+                    var edge = (new Vector2Int(x, y), new Vector2Int(x + 1, y));
+                    if (Ledge(north, south)) groups[0].Add(edge);
+                    else if (Ledge(south, north)) groups[1].Add(edge);
+                }
+            }
+
+            // The effector's solid side, turned from up, towards the low ground.
+            var names = new[] { "north", "south", "east", "west" };
+            var turns = new[] { 180f, 0f, 90f, -90f };
+            var ledges = new List<Collider2D>();
+            for (var i = 0; i < groups.Length; i++)
+            {
+                var holder = new GameObject($"Ledges (high to the {names[i]})");
+                holder.transform.SetParent(_parent, false);
+                holder.transform.position = Origin;
+                foreach (var edge in AddPolylines(holder, groups[i]))
+                {
+                    edge.usedByEffector = true;
+                    ledges.Add(edge);
+                }
+                var effector = holder.AddComponent<PlatformEffector2D>();
+                effector.useOneWay = true;
+                effector.surfaceArc = 180;
+                effector.rotationalOffset = turns[i];
+            }
+
+            return ledges;
         }
 
         /// <summary>Height of the sea's surface, in levels: one texel below the lowest land, so a beach meets the water.</summary>
@@ -132,6 +197,34 @@ namespace Core.World
             properties.SetTexture("_ShoreDistances", distances);
             properties.SetFloat("_ShoreRange", SeaShoreRange);
             Create("Sea", mesh, oceanMaterial, properties);
+        }
+
+        /// <summary>
+        /// Walls around the land a character could reach by dropping or jumping but never walk out of again: along every
+        /// tile border between the walkable area (<see cref="WalkableArea"/>) and land outside it. Blocked tiles (water,
+        /// trees, houses) have their own collision and get no wall.
+        /// </summary>
+        public void CreateEnclosure(HashSet<Vector2Int> walkable, IReadOnlyCollection<Vector2Int> blocked)
+        {
+            const int scale = TerrainHeightField.TexelsPerTile / CollisionCell;
+            var closed = new HashSet<Vector2Int>(blocked);
+            bool OutOfReach(Vector2Int tile) =>
+                tile.x >= 0 && tile.y >= 0 && tile.x < _maps.Width && tile.y < _maps.Height
+                && !walkable.Contains(tile) && !closed.Contains(tile);
+            var segments = new List<(Vector2Int a, Vector2Int b)>();
+            foreach (var tile in walkable)
+            {
+                var corner = tile * scale;
+                if (OutOfReach(tile + Vector2Int.left)) segments.Add((corner, corner + Vector2Int.up * scale));
+                if (OutOfReach(tile + Vector2Int.right)) segments.Add((corner + Vector2Int.right * scale, corner + Vector2Int.one * scale));
+                if (OutOfReach(tile + Vector2Int.down)) segments.Add((corner, corner + Vector2Int.right * scale));
+                if (OutOfReach(tile + Vector2Int.up)) segments.Add((corner + Vector2Int.up * scale, corner + Vector2Int.one * scale));
+            }
+
+            var collision = new GameObject("Enclosure");
+            collision.transform.SetParent(_parent, false);
+            collision.transform.position = Origin;
+            AddPolylines(collision, segments);
         }
 
         /// <summary>

@@ -55,8 +55,14 @@ and the occluders.
 
 Collision comes from the height field too (`CreateCliffCollision`): an edge wherever two neighbouring cells of four by
 four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Only cliffs
-taller than one level are solid. Cliffs one level high have no collider: a character walks off them from the high side
-and drops down along a short arc with its air shadow, and its `TerrainMovement` stops it walking up them: every physics step it checks the
+taller than one level are solid. Cliffs one level high get one-way ledges instead (`CreateLedges`): edge colliders with a
+`PlatformEffector2D`, grouped by the side the high ground lies on, solid from the low ground and open from the high
+ground, so nothing walks or slides into a face from below but a character still walks off from above. A ladder's face is
+left open. A jump passes them: its path check skips them and the character's collider ignores them while it is in the
+air. Land a character could reach by dropping or jumping but never walk out of (outside the `WalkableArea`, the largest
+area joined by `WorldMaps.CanStep`, with water, trees and the house blocked) is walled off (`CreateEnclosure`).
+A character walks off one-level cliffs from the high side
+and drops down along a short arc with its air shadow, and its `TerrainMovement` also stops it walking up them: every physics step it checks the
 feet and the leading side of the character's collider, swept along the step, against the height field and drops any
 axis that would climb onto higher ground (ground the collider already lies over does not count, so a character that has
 just dropped off a diagonal edge is never stuck), on the actual velocity (`Controller2D.Constrain`), so momentum cannot carry it in and it slides along them as

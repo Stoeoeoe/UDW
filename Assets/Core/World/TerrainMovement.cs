@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Character;
 using Core.Tile;
 using UnityEngine;
@@ -119,13 +120,17 @@ namespace Core.World
         /// <summary>Where the character's feet were the last time it was steered, in map coordinates.</summary>
         private Vector2 _lastFeet;
 
+        /// <summary>The one-way ledges along one-level cliffs (<see cref="Scenery.CreateLedges"/>), which jumps pass.</summary>
+        private IReadOnlyList<Collider2D> _ledges;
+
         /// <summary>
         /// Stands the character's animated sprite upright on the ground, gives it an air shadow, and takes over steering
         /// and constraining its controller.
         /// </summary>
-        public void Bind(TerrainGround ground, TerrainHeightField heights, Material spriteMaterial, Sprite[] airShadows,
-            Material shadowMaterial)
+        public void Bind(TerrainGround ground, TerrainHeightField heights, IReadOnlyList<Collider2D> ledges,
+            Material spriteMaterial, Sprite[] airShadows, Material shadowMaterial)
         {
+            _ledges = ledges;
             _character = GetComponent<GameCharacter>();
             _body = GetComponent<Rigidbody2D>();
             _box = GetComponent<BoxCollider2D>();
@@ -235,7 +240,8 @@ namespace Core.World
             var count = _body.Cast(direction, hits, distance);
             for (var i = 0; i < count; i++)
             {
-                if (hits[i].collider.isTrigger) continue;
+                // Ledges are flown over, like the one-level cliffs they line.
+                if (hits[i].collider.isTrigger || hits[i].collider.usedByEffector) continue;
                 distance = Mathf.Min(distance, Mathf.Max(0, hits[i].distance - 0.02f));
             }
 
@@ -247,6 +253,12 @@ namespace Core.World
             _droppedAt = float.NegativeInfinity;
             StartCoroutine(JumpRoutine(direction, distance / JumpDuration, from, to));
             return true;
+        }
+
+        /// <summary>Lets the character's collider pass the one-way ledges, as in a jump, or be stopped by them again.</summary>
+        private void PassLedges(bool pass)
+        {
+            foreach (var ledge in _ledges) Physics2D.IgnoreCollision(_box, ledge, pass);
         }
 
         /// <summary>Hops in place, unless already dropping off an edge, where a hop would start from the lower ground.</summary>
@@ -266,7 +278,9 @@ namespace Core.World
             controller.SetOwnedMovementInput(this, direction, speed, immediateAcceleration: true);
             Upright.Leap(from, to, JumpApex, JumpDuration);
             TakeOff(AirMove.Jump);
+            PassLedges(true);
             yield return new WaitForSeconds(JumpDuration);
+            PassLedges(false);
             // Landing hands control back at full speed, so a character still running carries on without slowing.
             controller.ReleaseMovement(this, keepVelocity: true);
             _lastGroundHeight = _ground.GroundHeight(Upright.GroundPoint - MapManager.TileVisualOffset);
