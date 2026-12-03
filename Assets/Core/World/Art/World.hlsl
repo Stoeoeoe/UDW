@@ -5,7 +5,7 @@
 #define PIXEL_WORLD_INCLUDED
 
 TEXTURE2D(_PixelShadowMap);    // baked terrain shadows on tile tops, 16 texels per tile
-TEXTURE2D(_PixelLevelMap);     // per tile: level on the low side (r) and TileSlope (g)
+TEXTURE2D(_PixelLevelMap);     // per tile: level on the low side (r) and TileSlope (g), or 255 in g for sea
 TEXTURE2D(_PixelOccluderMap);  // proxy bottom (r) and top (g) height, 16 texels per tile
 float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, w: march step in levels
 float4 _PixelSunDirection;     // direction towards the sun
@@ -84,6 +84,7 @@ float PixelHeightOr(int2 tile, float2 local, float fallback)
     if (tile.x < 0 || tile.y < 0 || tile.x >= (int)width || tile.y >= (int)height) return fallback;
     float2 data = LOAD_TEXTURE2D(_PixelLevelMap, tile).rg * 255;
     int slope = (int)round(data.y);
+    if (slope == 255) return 1;                          // sea counts as beach height, so beaches meet it unmarked
     if (slope == 1) return data.x + local.y * 0.5;       // rises north, lower half
     if (slope == 2) return data.x + 0.5 + local.y * 0.5; // rises north, upper half
     if (slope == 3) return data.x + local.x;             // rises east

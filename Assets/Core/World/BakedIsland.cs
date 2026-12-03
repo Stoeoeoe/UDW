@@ -51,6 +51,7 @@ namespace Core.World
                 var level = map.ReliefLevels[i];
                 Maps.Levels[i] = Math.Max(0, level + 1);
                 Maps.Slopes[i] = map.ReliefSlopes[i];
+                Maps.Sea[i] = level < 0;
                 if (level < 0) water.Add(new Vector2Int(i % map.Width, i / map.Width));
             }
             Maps.Ladders.AddRange(map.Ladders);
@@ -65,6 +66,7 @@ namespace Core.World
                     throw new InvalidOperationException($"Island ground has no material for terrain '{cell.terrainId}' of map '{map.MapId}'.");
                 Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), material);
             }
+            RoundSandEdges(Materials, map.Width, map.Height);
 
             var landings = map.GetComponentsInChildren<VulcanusMapAnchor>(true)
                 .Where(anchor => anchor.Tags.Contains("island-landing")).ToArray();
@@ -85,6 +87,78 @@ namespace Core.World
                 trees.Add(tile);
             }
             Trees = trees;
+        }
+
+        /// <summary>How far the sand edge wanders, as a share of the blend between two tiles (below 0.5).</summary>
+        private const float SandWobble = 0.3f;
+
+        /// <summary>
+        /// Rounds the edges of the sand, which tiles give in straight runs and square corners. Each cell takes sand where
+        /// the sand of the four tiles around it, blended by its distance to their centres plus a little noise, outweighs
+        /// the rest, so corners round off, stair steps turn into curves and the edge wanders. A cell that loses sand takes
+        /// the material of the nearest tile without it. Only cells within about a quarter tile of a sand edge change, so a
+        /// tile keeps the main material gameplay reads, unless it is a lone tile of sand or of something else.
+        /// </summary>
+        private static void RoundSandEdges(GroundMaterialMap materials, int width, int height)
+        {
+            const int cells = GroundMaterialMap.CellsPerTile;
+            var tiles = new GroundMaterial[width * height];
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                tiles[y * width + x] = materials.At(x * cells, y * cells);
+            GroundMaterial TileAt(int x, int y) => tiles[Mathf.Clamp(y, 0, height - 1) * width + Mathf.Clamp(x, 0, width - 1)];
+
+            for (var cy = 0; cy < materials.Height; cy++)
+            for (var cx = 0; cx < materials.Width; cx++)
+            {
+                // The four tile centres around the cell's centre, and the cell's place between them.
+                float u = (cx + 0.5f) / cells - 0.5f, v = (cy + 0.5f) / cells - 0.5f;
+                int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
+                float fx = u - x0, fy = v - y0;
+                var corners = new[] { TileAt(x0, y0), TileAt(x0 + 1, y0), TileAt(x0, y0 + 1), TileAt(x0 + 1, y0 + 1) };
+                var sandCorners = corners.Count(material => material == GroundMaterial.Sand);
+                if (sandCorners is 0 or 4) continue;
+                float Sand(int i) => corners[i] == GroundMaterial.Sand ? 1 : 0;
+                var sand = Mathf.Lerp(Mathf.Lerp(Sand(0), Sand(1), fx), Mathf.Lerp(Sand(2), Sand(3), fx), fy);
+                sand += (Noise(cx, cy) - 0.5f) * 2 * SandWobble;
+                if (sand > 0.5f)
+                {
+                    materials.Set(cx, cy, GroundMaterial.Sand);
+                    continue;
+                }
+                // The nearest corner without sand gives the cell its material.
+                var nearest = -1;
+                var best = float.MaxValue;
+                for (var i = 0; i < 4; i++)
+                {
+                    if (corners[i] == GroundMaterial.Sand) continue;
+                    var distance = new Vector2(i % 2 - fx, i / 2 - fy).sqrMagnitude;
+                    if (distance < best) (best, nearest) = (distance, i);
+                }
+                materials.Set(cx, cy, corners[nearest]);
+            }
+        }
+
+        /// <summary>Smooth value noise in [0, 1] on a lattice three cells apart.</summary>
+        private static float Noise(int x, int y)
+        {
+            float u = x / 3f, v = y / 3f;
+            int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
+            float fx = Smooth(u - x0), fy = Smooth(v - y0);
+            return Mathf.Lerp(Mathf.Lerp(Hash(x0, y0), Hash(x0 + 1, y0), fx), Mathf.Lerp(Hash(x0, y0 + 1), Hash(x0 + 1, y0 + 1), fx), fy);
+
+            static float Smooth(float t) => t * t * (3 - 2 * t);
+            static float Hash(int hx, int hy)
+            {
+                unchecked
+                {
+                    var h = (uint)(hx * 73856093) ^ (uint)(hy * 19349663);
+                    h ^= h >> 13;
+                    h *= 0x5bd1e995;
+                    h ^= h >> 15;
+                    return (h & 0xffff) / 65535f;
+                }
+            }
         }
     }
 }

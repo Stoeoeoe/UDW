@@ -31,9 +31,24 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _ShorelineDistances:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShorelinePages:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _AnimationFps: 12
+    - _PixelsPerUnit: 16
     m_Colors:
     - _BaseColor: {r: 0.14117648, g: 0.3137255, b: 0.43137255, a: 1}
+    - _DeepColor: {r: 0.089999996, g: 0.19599995, b: 0.30999997, a: 1}
+    - _HighlightColor: {r: 0.718, g: 0.804, b: 0.82, a: 1}
+    - _ShorelineLayout: {r: 0, g: 0, b: 1, a: 1}
+    - _ShorelineRange: {r: 128, g: 32, b: 0, a: 0}
+    - _WaveColor: {r: 0.23899996, g: 0.43499997, b: 0.56, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

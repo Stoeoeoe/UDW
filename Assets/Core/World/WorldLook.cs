@@ -54,7 +54,10 @@ namespace Core.World
             UnityEngine.Object.Destroy(_occluderMap);
         }
 
-        /// <summary>One texel per tile holding its level (red) and slope (green).</summary>
+        /// <summary>Green value marking a sea tile in the level map, in place of its slope (World.hlsl reads it).</summary>
+        private const byte SeaFlag = 255;
+
+        /// <summary>One texel per tile holding its level (red) and slope (green), or <see cref="SeaFlag"/> for sea.</summary>
         private static Texture2D LevelTexture(WorldMaps maps)
         {
             var levels = new byte[maps.Levels.Length * 2];
@@ -63,7 +66,7 @@ namespace Core.World
                 if (maps.Levels[i] is < 0 or > byte.MaxValue)
                     throw new InvalidOperationException($"Level {maps.Levels[i]} does not fit the level map.");
                 levels[i * 2] = (byte)maps.Levels[i];
-                levels[i * 2 + 1] = (byte)maps.Slopes[i];
+                levels[i * 2 + 1] = maps.Sea[i] ? SeaFlag : (byte)maps.Slopes[i];
             }
 
             var texture = new Texture2D(maps.Width, maps.Height, TextureFormat.RG16, false, true)

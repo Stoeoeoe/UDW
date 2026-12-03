@@ -223,7 +223,20 @@ Routes (`NavigationPlan`) are planned on the location's navigation grid: one cel
 trees' and the house's tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
 steps between them: a character steps onto a tile only where both tops meet at the same height along their shared edge,
 or straight up or down a ladder. Routes therefore change levels only along ramps and ladders, never by dropping or
-jumping. Maps imported from Vulcanus have no step rule.
+jumping. Regular tilemap scenes use their baked collision grid.
+
+### Authored terrace
+
+Open `Assets/Scenes/Maps/authored-terrace.unity` and press Play to start in the lower yard. In Vulcanus, edit
+`base:authored-terrace` to change the height or surface of the cobblestone path and terrace. Reimporting the map updates
+the scene's source. The north ramp is the walking route to the `house-door` anchor. The cliff blocks walking up from
+the rest of the yard.
+
+**Authored Terrain** on `GeneratedLocation` takes a dry imported map with relief, a terrain surface on every tile and
+one anchor tagged `debug_spawn_point`. **Island Ground** maps its terrain types to the existing ground materials. The
+scene's house requires flat ground across its entire footprint. Its position stays in the scene's **House** settings
+and its height comes from the painted terrace. The location uses the map's ID and anchors for character navigation.
+The source is exclusive with **Island** and **Slope Showcase**.
 
 Islands baked in Vulcanus carry their ground shape in the map's `relief` block. The map importer stores it on
 `VulcanusImportedMap` (`ReliefLevels`, `ReliefSlopes`, `Ladders`) in `WorldMaps`' tile order, row-major from the
@@ -234,8 +247,13 @@ Set **Island** on the generated location to such an imported map to build the wo
 (`BakedIsland`). The island stands one level higher than baked, since the height field starts at level 0: the seabed lies
 at level 0, one level below the beach, whatever its depth. Ramps and ladders come from the bake; the location adds no
 house, ramps, ladders or trees. **Island ground** gives the ground material for each terrain type of the island's
-terrain layer, and a terrain type missing from it fails the location. The seabed is sand. Collision runs along the
-tile borders between water and land and the navigation grid blocks the water, so nothing walks into the sea. The player
+terrain layer, and a terrain type missing from it fails the location. The seabed is sand. The edge of the sand is
+rounded below tile size (`BakedIsland`): each material cell near it takes sand where the sand of the four tiles around
+it, blended by distance plus a little noise, outweighs the rest, so beaches curve and wander instead of following tile
+edges. Near the shore the seabed rises into a shelf (`TerrainHeightField.RaiseShelf`) that slopes up to one texel under
+the water surface over the sea profile's beach slope, so sand runs on under the shallows as the water fades in over it. Collision runs along the
+drawn shore, where the height field drops below the sea level, like the cliffs' collision, and the navigation
+grid blocks the water tiles, so nothing walks or drops into the sea. The player
 starts at the anchor tagged `island-landing`. The map importer lists every placed Vulcanus object on the map
 (`VulcanusImportedMap.PlacedObjects`, ID and bottom centre); the island draws each as a tree like the generated
 world's, on the tile whose drawn bottom edge lies nearest its bottom centre, and blocks that tile for routes. Any
@@ -254,18 +272,25 @@ highlight outlines upright sprites with `World/Sprite Outline` (`Art/PixelSprite
 
 The island's sea (`Scenery.CreateSea`) is one flat surface over the whole map at `SeaLevel`, one texel below the beach,
 so the sand meets the water; all land stands higher and hides it through the depth test. It is drawn with
-`World/Ocean` (`Art/PixelOcean.shader`, material `Art/PixelOcean.mat`), a port of the 2D ocean
-(`UrdewValley/Pixel Ocean`): stepped depth colours, caustics, broken swells and the coastal wash, configured by an
-ocean `WaterProfile` (**Sea profile**, `Content/Water/IslandSea`, a copy of `Ocean_1` with fainter caustics). On open
-water, clear of the surf, it adds glints: the 2D water's surface highlights, one-pixel streaks that grow, hold and
-shrink, set by the profile's surface highlight settings (the 2D ocean ignores them). Its distance to land comes from `ShoreDistances`, an exact distance
-transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (32); a profile reaching
-further from the shore fails the location. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
+`World/Ocean` (`Art/PixelOcean.shader`, material `Art/PixelOcean.mat`) in a Mediterranean look, set on the material:
+seven depth colors blend from clear turquoise over the sand to sapphire open sea. Sunlit filaments fade across the
+shelf. On the land material, **Seagrass tip travel** sets the bend in logical pixels and **Seagrass sway period**
+sets the seconds per cycle. Grounded walking and running steps leave alternating prints on the movement effects'
+**Footprint Surfaces** (sand by default). Each sole darkens the ground and fades in five seconds.
+Through the shallows the land shader shows rippled sand, patches of stone and seagrass anchored to the
+terrain. Offshore, the faces of a travelling swell and two crossing ripples catch the light. Breaking waves leave lacy foam. Sand darkens
+where a wave reached it and dries over one wave period from the moment the retreating edge passes that texel.
+`_TideOffset` shifts the visual waterline in logical pixels across the shelf (positive inland). The sea mesh height and
+collision boundary still use `Scenery.SeaLevel`. The ocean
+`WaterProfile` (**Sea profile**, `Content/Water/IslandSea`) gives only the animation rate, swell direction, which
+interactions show and the beach slope of the sand shelf. Its distance to land comes from `ShoreDistances`, an exact distance
+transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (96); a beach slope reaching
+further fails the location. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
 weather's sea state roughens the swell and surf, and `WaterInteraction`'s ripples, rain splashes and water contact foam
 draw on it when the profile enables them. `WaterContact` still finds water through 2D water bodies only, so contacts
 standing in the island's sea raise no foam, splash or wake yet. The map's `swellDirection` (imported onto
 `VulcanusImportedMap.SwellDirection`) replaces the profile's. Object reflections are not ported. The surface fades over
-the profile's beach slope near the shore, which shows the seabed and the face below the beach through it.
+the profile's beach slope near the shore, which shows the sand shelf beneath it.
 
 ## Known limits
 

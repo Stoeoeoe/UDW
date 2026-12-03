@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Core.World
@@ -96,6 +97,21 @@ namespace Core.World
 
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Raises the seabed near the shore into a shelf that slopes down from <paramref name="top"/>, the beach's height,
+        /// at the shoreline to the seabed <paramref name="reach"/> pixels out, so a beach runs on under shallow water as a
+        /// ramp instead of ending at a drop. Only texels below <paramref name="top"/> rise.
+        /// </summary>
+        /// <param name="distances">Each texel's distance to land in pixels (<see cref="ShoreDistances.Measure"/>).</param>
+        public void RaiseShelf(float[] distances, float reach, float top)
+        {
+            if (distances.Length != Heights.Length) throw new ArgumentException("The distances must cover the height field.", nameof(distances));
+            if (!(reach > 0)) return;
+            for (var i = 0; i < Heights.Length; i++)
+                if (Heights[i] < top && distances[i] < reach)
+                    Heights[i] = Mathf.Max(Heights[i], top * (1 - distances[i] / reach));
         }
 
         /// <summary>The height of the texel at the position; outside the field, the nearest edge texel's.</summary>

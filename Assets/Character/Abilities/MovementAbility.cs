@@ -78,12 +78,14 @@ namespace Character.Abilities
             }
 
             // First step lands half a stride after starting to move, not instantly.
+            var travel = position - _lastPosition;
             if (!wasMoving) _strideDistance = strideLength * 0.5f;
-            _strideDistance += Vector2.Distance(position, _lastPosition);
+            else _strideDistance += travel.magnitude;
             _lastPosition = position;
             if (_strideDistance < strideLength) return;
             _strideDistance -= strideLength;
 
+            Character.NotifyFootstep(travel.normalized);
             var surfaceSound = Character.Tiles.Current?.TerrainData?.SurfaceSound;
             var sound = state == MovementState.Walking ? surfaceSound?.walkSound : surfaceSound?.runSound;
             if (sound == null) return; // Surfaces without a clip are silent.

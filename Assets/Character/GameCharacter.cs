@@ -75,6 +75,8 @@ namespace Character
         public MovementState MovementState { get; private set; } = MovementState.Invalid;
         public ConditionState ConditionState { get; private set; } = ConditionState.Normal;
         public event Action<MovementState> OnMovementStateChanged;
+        public event Action<Vector2> Footstepped;
+        internal void NotifyFootstep(Vector2 direction) => Footstepped?.Invoke(direction);
         public event Action<ConditionState> OnConditionStateChanged;
         public bool IsControlBlocked => IsConditionOrControlBlocked || Occupation.IsOccupied;
         public bool IsConditionOrControlBlocked => ConditionState != ConditionState.Normal || _controlBlocks.Count > 0 || _urGUIManager.IsCharacterPaused(this);

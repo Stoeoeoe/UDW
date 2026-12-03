@@ -13,17 +13,17 @@ MonoBehaviour:
   m_Name: IslandSea
   m_EditorClassIdentifier: Assembly-CSharp::Core.Tile.Water.WaterProfile
   material: {fileID: 2100000, guid: 7e6732f61dab2dd4db9bb36b745493a2, type: 2}
-  deepColor: {r: 0.08, g: 0.22, b: 0.32, a: 1}
-  baseColor: {r: 0.16, g: 0.38, b: 0.47, a: 1}
-  waveColor: {r: 0.27, g: 0.48, b: 0.56, a: 1}
-  highlightColor: {r: 0.76, g: 0.85, b: 0.81, a: 1}
-  animationFps: 12
+  deepColor: {r: 0.07, g: 0.38, b: 0.5, a: 1}
+  baseColor: {r: 0.1, g: 0.5, b: 0.58, a: 1}
+  waveColor: {r: 0.32, g: 0.72, b: 0.72, a: 1}
+  highlightColor: {r: 0.92, g: 0.98, b: 0.95, a: 1}
+  animationFps: 24
   waveSpeed: 0.16
   waveScale: 1
-  causticIntensity: 0.012
+  causticIntensity: 0
   causticScale: 1.7
   flowDirection: {x: 1, y: 0.12}
-  oceanBeachSlopePixels: 0
+  oceanBeachSlopePixels: 22
   oceanWobblePixels: 0.8
   oceanWobblePeriod: 7
   smoothFades: 1

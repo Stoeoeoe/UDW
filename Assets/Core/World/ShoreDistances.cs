@@ -5,12 +5,13 @@ namespace Core.World
 {
     /// <summary>
     /// How far each texel of a world's water lies from land, in logical pixels (texels) between texel centres, so the
-    /// first water texel beside land is 1 away. Land is any texel of the height field at level 1 or above; outside the
+    /// first water texel beside land is 1 away. Land is any texel of the height field at the sea level or above, so a shelf
+    /// under the water counts as water; outside the
     /// maps is open water. Distances are capped at a range, which reads as open sea. The sea shader reads them per texel.
     /// </summary>
     public static class ShoreDistances
     {
-        /// <param name="heights">The terrain; texels below half a level are water.</param>
+        /// <param name="heights">The terrain; texels below the sea level are water.</param>
         /// <param name="range">The largest distance kept, in pixels.</param>
         /// <returns>One float per texel, row-major from the south-west corner.</returns>
         public static float[] Measure(TerrainHeightField heights, float range)
@@ -18,7 +19,7 @@ namespace Core.World
             if (!(range > 0)) throw new ArgumentOutOfRangeException(nameof(range), "The shore range must be positive.");
             int width = heights.Width, height = heights.Height;
             var squared = new float[width * height];
-            for (var i = 0; i < squared.Length; i++) squared[i] = heights.Heights[i] >= 0.5f ? 0 : float.PositiveInfinity;
+            for (var i = 0; i < squared.Length; i++) squared[i] = heights.Heights[i] >= Scenery.SeaLevel ? 0 : float.PositiveInfinity;
 
             // Exact Euclidean distances: squared distances along each column, then along each row of those.
             var line = new float[Math.Max(width, height)];

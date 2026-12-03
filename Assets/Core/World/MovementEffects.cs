@@ -30,6 +30,9 @@ namespace Core.World
         [Tooltip("Opacity of the small puffs under footsteps while running, before the ground's strength.")]
         [Range(0, 1)] public float footstepDust = 0.7f;
 
+        [Tooltip("Ground materials that take fading boot prints.")]
+        public GroundMaterial[] footprintSurfaces = { GroundMaterial.Sand };
+
         [Tooltip("Sound of the feet touching down after a jump, drop or hop in place.")]
         public AudioClip landSound;
 
@@ -117,6 +120,8 @@ namespace Core.World
         private TerrainGround _ground;
         private Material _dustMaterial;
         private Transform _dustParent;
+        private Sprite _sole;
+        private float _footSide = 1;
         private TerrainMovement _movement;
         private GameCharacter _character;
         private Rigidbody2D _body;
@@ -137,13 +142,14 @@ namespace Core.World
 
         /// <summary>Starts playing the effects of the character's movement; dust puffs go under the parent.</summary>
         public void Bind(MovementEffectSettings settings, GroundMaterialMap materials, TerrainGround ground,
-            Material dustMaterial, Transform dustParent)
+            Material dustMaterial, Transform dustParent, Sprite sole)
         {
             _settings = settings;
             _materials = materials;
             _ground = ground;
             _dustMaterial = dustMaterial;
             _dustParent = dustParent;
+            _sole = sole;
             _movement = GetComponent<TerrainMovement>();
             if (!_movement) throw new InvalidOperationException($"Character '{name}' needs its terrain movement first.");
             _character = GetComponent<GameCharacter>();
@@ -153,6 +159,7 @@ namespace Core.World
             _movement.TookOff += OnTookOff;
             _movement.Landed += OnLanded;
             _character.OnMovementStateChanged += OnMovementStateChanged;
+            _character.Footstepped += OnFootstep;
             _state = _character.MovementState;
         }
 
@@ -162,6 +169,24 @@ namespace Core.World
             _movement.TookOff -= OnTookOff;
             _movement.Landed -= OnLanded;
             _character.OnMovementStateChanged -= OnMovementStateChanged;
+            _character.Footstepped -= OnFootstep;
+        }
+
+        private void OnFootstep(Vector2 direction)
+        {
+            if (!_movement.OnGround || direction == Vector2.zero) return;
+            var position = _movement.Upright.GroundPoint + Vector2.Perpendicular(direction) * (_footSide * 2 / LowResCamera.PixelsPerUnit);
+            _footSide = -_footSide;
+            var local = position - MapManager.TileVisualOffset;
+            var cell = Vector2Int.FloorToInt(local * GroundMaterialMap.CellsPerTile);
+            if (cell.x < 0 || cell.y < 0 || cell.x >= _materials.Width || cell.y >= _materials.Height) return;
+            if (Array.IndexOf(_settings.footprintSurfaces, _materials.At(cell.x, cell.y)) < 0) return;
+
+            var mark = new GameObject("Footprint", typeof(SpriteRenderer), typeof(Footprint));
+            mark.transform.SetParent(_dustParent, false);
+            mark.transform.SetPositionAndRotation(new Vector3(position.x, position.y, -_ground.GroundHeight(local) - 0.0125f),
+                Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.up, direction)));
+            mark.GetComponent<Footprint>().Show(_sole, _dustMaterial);
         }
 
         private void LateUpdate()

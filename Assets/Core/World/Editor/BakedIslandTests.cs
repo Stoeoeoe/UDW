@@ -92,6 +92,33 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void TheBeachEdgeWandersAcrossTheTileLineWhileTilesKeepTheirGround()
+        {
+            // A wider island: a beach across its south half, grass across its north half.
+            _map.Configure("test:island", "Island", 16, 8, 16);
+            var levels = Enumerable.Range(0, 128).Select(i => i / 16 < 4 ? 0 : 1).ToArray();
+            _map.SetRelief(levels, new TileSlope[128], Array.Empty<Vector2Int>());
+            _map.SetTerrainCells(Enumerable.Range(0, 128).Select(i => new VulcanusImportedMap.TerrainCell
+            {
+                x = i % 16, y = i / 16, terrainId = levels[i] == 0 ? "sand" : "grass",
+            }).ToArray());
+            _map.SetPlacedObjects(Array.Empty<VulcanusImportedMap.PlacedObject>());
+            var materials = new BakedIsland(_map, Ground, Tree).Materials;
+
+            const int cells = GroundMaterialMap.CellsPerTile;
+            var border = 4 * cells; // The first row of cells on the grass side.
+            var sandOverLine = Enumerable.Range(0, 16 * cells).Count(x => materials.At(x, border) == GroundMaterial.Sand);
+            var grassUnderLine = Enumerable.Range(0, 16 * cells).Count(x => materials.At(x, border - 1) == GroundMaterial.Grass);
+            Assert.That(sandOverLine + grassUnderLine, Is.GreaterThan(0), "The edge leaves the tile line.");
+            Assert.That(materials.At(0, border + 2), Is.EqualTo(GroundMaterial.Grass), "Half a tile in, the ground is the tile's own.");
+            for (var x = 0; x < 16; x++)
+            {
+                Assert.That(materials.MainAt(x, 3), Is.EqualTo(GroundMaterial.Sand));
+                Assert.That(materials.MainAt(x, 4), Is.EqualTo(GroundMaterial.Grass));
+            }
+        }
+
+        [Test]
         public void AnObjectOtherThanTheTreeFails()
         {
             _map.SetPlacedObjects(new[] { Placed("test:bush", new Vector2Int(2, 2)) });

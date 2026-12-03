@@ -36,12 +36,15 @@ namespace Core.World
         [Tooltip("Replace the generated world with the hand-made slope showcase, without trees.")]
         [SerializeField] private bool slopeShowcase;
 
+        [Tooltip("Dry terrain and navigation anchors painted in Vulcanus. The scene's house stands on the authored terrace.")]
+        [SerializeField] private VulcanusImportedMap authoredTerrain;
+
         [Header("Baked island")]
         [Tooltip("Build the world from this island baked in Vulcanus (its imported map) instead of generating one, without " +
                  "the house. Its placed objects must all be the tree below. The player starts at its landing.")]
         [SerializeField] private VulcanusImportedMap island;
 
-        [Tooltip("The ground material each of the island's terrain types is drawn with.")]
+        [Tooltip("The ground material each imported terrain type is drawn with.")]
         [SerializeField] private IslandGround[] islandGround = Array.Empty<IslandGround>();
 
         [Tooltip("Ocean water profile the island's sea is drawn with, such as Ocean_1.")]
@@ -116,6 +119,7 @@ namespace Core.World
 
         private WorldLook _look;
         private Scenery _scenery;
+        private Sprite _footprint;
         /// <summary>The characters in the location, with the terrain movement and effects it gave them.</summary>
         private readonly Dictionary<GameCharacter, (TerrainMovement Movement, MovementEffects Effects)> _bound = new();
         private CameraFollow _follow;
@@ -127,12 +131,15 @@ namespace Core.World
 )
                 throw new InvalidOperationException("The generated location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
             effects.Validate();
+            if (authoredTerrain && (island || slopeShowcase))
+                throw new InvalidOperationException("Choose one terrain source: Authored Terrain, Island, or Slope Showcase.");
 
             var treeTiles = new List<Vector2Int>();
             var blocked = new List<Vector2Int>();
             var houseLevel = 0;
             BakedIsland baked = null;
-            Vector2 spawnPosition;
+            AuthoredTerrain authored = null;
+            Vector2? spawnPosition;
             if (island)
             {
                 if (!seaProfile || !oceanMaterial)
@@ -145,6 +152,15 @@ namespace Core.World
                 blocked.AddRange(baked.Trees);
                 // Characters stand about a tile below their root, so the root goes on the landing's north edge.
                 spawnPosition = baked.Landing + new Vector2(0.5f, 1);
+            }
+            else if (authoredTerrain)
+            {
+                authored = new AuthoredTerrain(authoredTerrain, islandGround, house.Footprint);
+                Maps = authored.Maps;
+                Materials = authored.Materials;
+                houseLevel = authored.HouseLevel;
+                foreach (var tile in house.Footprint.allPositionsWithin) blocked.Add(tile);
+                spawnPosition = null; // LevelManager uses the imported debug spawn anchor.
             }
             else
             {
@@ -180,8 +196,13 @@ namespace Core.World
             _look = new WorldLook(Maps, occluders, shadowPerLevel, awayTint, shadowTint, origin);
 
             _scenery = new Scenery(Maps, origin, transform);
+            _footprint = _scenery.CreateFootprintSprite();
             Heights = new TerrainHeightField(Maps, generation.seed);
-            var land = _scenery.CreateLand(Heights, Materials, groundTiles, cliffTiles, landMaterial);
+            // Sand slopes on from the beach under the island's shallow water, as far as the sea fades in over it.
+            if (baked != null)
+                Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), seaProfile.oceanBeachSlopePixels, 1);
+            var land = _scenery.CreateLand(Heights, Materials, groundTiles, cliffTiles, landMaterial,
+                baked != null ? Scenery.SeaLevel : null);
             if (terrainPreview)
             {
                 var preview = new GameObject("Terrain preview", typeof(TerrainPreview));
@@ -193,7 +214,7 @@ namespace Core.World
             if (baked != null)
             {
                 _scenery.CreateSea(Heights, seaProfile, oceanMaterial, island.SwellDirection);
-                _scenery.CreateShoreCollision(baked.Water);
+                _scenery.CreateShoreCollision(Heights);
             }
             _ground = new TerrainGround(Heights, Maps.Ladders);
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
@@ -203,16 +224,32 @@ namespace Core.World
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
             var map = gameObject.AddComponent<VulcanusImportedMap>();
-            map.Configure(mapId, mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
-            map.SetNavigationCostGrid(BuildNavigationGrid(blocked));
+            map.Configure(authoredTerrain ? authoredTerrain.MapId : mapId,
+                authoredTerrain ? authoredTerrain.MapName : mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
+            map.SetNavigationCostGrid(BuildNavigationGrid(Maps, blocked));
             // The island's authored entities, such as forage spots, are spawned like an imported map's.
             if (island) map.SetPersistentEntities(island.PersistentEntities.ToArray());
+            if (authoredTerrain)
+            {
+                map.SetPersistentEntities(authoredTerrain.PersistentEntities.ToArray());
+                foreach (var source in authored.Anchors)
+                {
+                    var anchor = new GameObject(source.name, typeof(VulcanusMapAnchor));
+                    anchor.transform.SetParent(transform, false);
+                    anchor.transform.localPosition = authoredTerrain.transform.InverseTransformPoint(source.transform.position);
+                    anchor.GetComponent<VulcanusMapAnchor>().Configure(source.AnchorId, source.AnchorName,
+                        source.FacingDirection, source.Tags);
+                }
+            }
             // Farmland and overlay tilemaps are created by the map manager under this grid.
             new GameObject("Grid", typeof(Grid)).transform.SetParent(transform, false);
 
-            var spawn = new GameObject("Spawn point", typeof(SpawnPoint));
-            spawn.transform.SetParent(transform, false);
-            spawn.transform.position = spawnPosition;
+            if (spawnPosition is { } position)
+            {
+                var spawn = new GameObject("Spawn point", typeof(SpawnPoint));
+                spawn.transform.SetParent(transform, false);
+                spawn.transform.position = position;
+            }
 
             // The camera looks at the middle of the map until it has a character to follow.
             _follow = pixelCamera.GetComponent<CameraFollow>();
@@ -301,7 +338,7 @@ namespace Core.World
             var movement = character.gameObject.AddComponent<TerrainMovement>();
             movement.Bind(_ground, Heights, spriteMaterial, airShadows, shadowMaterial);
             var characterEffects = character.gameObject.AddComponent<MovementEffects>();
-            characterEffects.Bind(effects, Materials, _ground, shadowMaterial, transform);
+            characterEffects.Bind(effects, Materials, _ground, shadowMaterial, transform, _footprint);
             return _bound[character] = (movement, characterEffects);
         }
 
@@ -318,13 +355,13 @@ namespace Core.World
         /// house and trees, or the island's water) are blocked. Cliffs lie between tiles, so instead of blocking cells they
         /// limit the steps between them (<see cref="WorldMaps.CanStep"/>).
         /// </summary>
-        private NavigationCostGrid BuildNavigationGrid(IEnumerable<Vector2Int> blockedTiles)
+        internal static NavigationCostGrid BuildNavigationGrid(WorldMaps maps, IEnumerable<Vector2Int> blockedTiles)
         {
-            var costs = new byte[Maps.Width * Maps.Height];
+            var costs = new byte[maps.Width * maps.Height];
             Array.Fill(costs, (byte)NavigationCostGrid.DefaultCost);
-            var blocked = new bool[Maps.Width * Maps.Height];
-            foreach (var tile in blockedTiles) blocked[tile.y * Maps.Width + tile.x] = true;
-            return new NavigationCostGrid(Maps.Width, Maps.Height, costs, blocked, Maps.CanStep);
+            var blocked = new bool[maps.Width * maps.Height];
+            foreach (var tile in blockedTiles) blocked[maps.Index(tile.x, tile.y)] = true;
+            return new NavigationCostGrid(maps.Width, maps.Height, costs, blocked, maps.CanStep);
         }
 
         /// <summary>Tiles for trees around the center, off the house and its margin.</summary>

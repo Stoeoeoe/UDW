@@ -43,8 +43,9 @@ namespace Core.World
         /// the top); faces take the cliff sheet (top face on the left half, body face on the right).
         /// </summary>
         /// <returns>The land object.</returns>
+        /// <param name="seaLevel">Height of the sea's surface in levels, below which ground is drawn plain; none without a sea.</param>
         public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, Texture2D groundTiles,
-            Texture2D cliffTiles, Material landMaterial)
+            Texture2D cliffTiles, Material landMaterial, float? seaLevel = null)
         {
             if (heights.Width != _maps.Width * TerrainHeightField.TexelsPerTile
                 || heights.Height != _maps.Height * TerrainHeightField.TexelsPerTile)
@@ -67,6 +68,7 @@ namespace Core.World
             material.SetTexture("_GroundTiles", groundTiles);
             material.SetTexture("_CliffTiles", cliffTiles);
             material.SetFloat("_TopLevel", heights.TopLevel);
+            material.SetFloat("_SeaLevel", seaLevel ?? -1);
 
             // Height h shows h higher on screen, so the quad reaches the highest level above the maps' north edge.
             float width = _maps.Width, height = _maps.Height + heights.TopLevel + 1;
@@ -90,28 +92,28 @@ namespace Core.World
             var collision = new GameObject("Cliff collision");
             collision.transform.SetParent(_parent, false);
             collision.transform.position = Origin;
-            AddCliffEdges(collision, heights);
+            AddEdges(collision, heights, static (a, b) =>
+                float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b) || Mathf.Abs(a - b) > OneLevel);
         }
 
         /// <summary>Height of the sea's surface, in levels: one texel below the lowest land, so a beach meets the water.</summary>
         public const float SeaLevel = 1 - 1f / TerrainHeightField.TexelsPerTile;
 
         /// <summary>How far from land the sea measures its distances, in pixels; further out is open sea.</summary>
-        public const float SeaShoreRange = 32;
+        public const float SeaShoreRange = 96;
 
         /// <summary>
-        /// The sea: a flat surface at <see cref="SeaLevel"/> over the whole map, drawn with the World/Ocean shader and an
-        /// ocean water profile. Land, all at level 1 or above, hides it through the depth test. A non-zero swell direction
-        /// (the map's) replaces the profile's.
+        /// The sea: a flat surface at <see cref="SeaLevel"/> over the whole map, drawn with the World/Ocean shader, whose
+        /// material holds its look. The ocean water profile gives the animation rate, swell direction and interactions.
+        /// Land, all at level 1 or above, hides it through the depth test. A non-zero swell direction (the map's) replaces
+        /// the profile's.
         /// </summary>
         public void CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial, Vector2 swellDirection)
         {
             profile.Validate();
             if (profile.material.shader.name != WaterProfile.OceanShaderName)
                 throw new ArgumentException($"The sea needs an ocean water profile, not '{profile.name}'.", nameof(profile));
-            if (profile.oceanBeachSlopePixels > SeaShoreRange || profile.surfPixels * 2 > SeaShoreRange
-                || profile.swellShoalPixels > SeaShoreRange || profile.foamWidth > SeaShoreRange
-                || (profile.depthEnabled && profile.depthStartPixels + profile.depthBlendPixels > SeaShoreRange))
+            if (profile.oceanBeachSlopePixels > SeaShoreRange)
                 throw new ArgumentException(
                     $"Water profile '{profile.name}' reaches further from the shore than the sea's {SeaShoreRange} pixels.", nameof(profile));
 
@@ -132,27 +134,18 @@ namespace Core.World
             Create("Sea", mesh, oceanMaterial, properties);
         }
 
-        /// <summary>Collision along the tile borders between water and land, so nothing walks into the water.</summary>
-        public void CreateShoreCollision(IReadOnlyCollection<Vector2Int> water)
+        /// <summary>
+        /// Collision along the drawn shore, where ground at or above <see cref="SeaLevel"/> meets ground below it, so
+        /// nothing walks or drops into the water. It follows the smoothed outline in steps of one collision cell, like
+        /// the cliffs, rather than the tile borders, which the rounded shore crosses.
+        /// </summary>
+        public void CreateShoreCollision(TerrainHeightField heights)
         {
-            const int scale = TerrainHeightField.TexelsPerTile / CollisionCell;
-            var wet = new HashSet<Vector2Int>(water);
-            bool Land(Vector2Int tile) =>
-                tile.x >= 0 && tile.y >= 0 && tile.x < _maps.Width && tile.y < _maps.Height && !wet.Contains(tile);
-            var segments = new List<(Vector2Int a, Vector2Int b)>();
-            foreach (var tile in wet)
-            {
-                var corner = tile * scale;
-                if (Land(tile + Vector2Int.left)) segments.Add((corner, corner + Vector2Int.up * scale));
-                if (Land(tile + Vector2Int.right)) segments.Add((corner + Vector2Int.right * scale, corner + Vector2Int.one * scale));
-                if (Land(tile + Vector2Int.down)) segments.Add((corner, corner + Vector2Int.right * scale));
-                if (Land(tile + Vector2Int.up)) segments.Add((corner + Vector2Int.up * scale, corner + Vector2Int.one * scale));
-            }
-
             var collision = new GameObject("Shore collision");
             collision.transform.SetParent(_parent, false);
             collision.transform.position = Origin;
-            AddPolylines(collision, segments);
+            AddEdges(collision, heights, static (a, b) =>
+                !float.IsNegativeInfinity(a) && !float.IsNegativeInfinity(b) && a < SeaLevel != b < SeaLevel);
         }
 
         /// <summary>
@@ -238,10 +231,11 @@ namespace Core.World
         private const float OneLevel = 1.5f;
 
         /// <summary>
-        /// Edges where neighbouring cells of the height field differ by more than one level, and around the map,
-        /// following the smoothed outlines in steps of one cell and chained into polylines, one edge collider each.
+        /// Edges between neighbouring cells of the height field that the rule makes solid, given both cells' heights
+        /// (negative infinity outside the map), following the smoothed outlines in steps of one cell and chained into
+        /// polylines, one edge collider each.
         /// </summary>
-        private void AddCliffEdges(GameObject holder, TerrainHeightField heights)
+        private static void AddEdges(GameObject holder, TerrainHeightField heights, Func<float, float, bool> solid)
         {
             int width = heights.Width / CollisionCell, height = heights.Height / CollisionCell;
             float HeightAt(int x, int y) =>
@@ -253,14 +247,11 @@ namespace Core.World
             for (var y = 0; y <= height; y++)
             for (var x = 0; x <= width; x++)
             {
-                if (y < height && Solid(HeightAt(x - 1, y), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x, y + 1)));
-                if (x < width && Solid(HeightAt(x, y - 1), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
+                if (y < height && solid(HeightAt(x - 1, y), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x, y + 1)));
+                if (x < width && solid(HeightAt(x, y - 1), HeightAt(x, y))) segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
             }
 
             AddPolylines(holder, segments);
-
-            static bool Solid(float a, float b) =>
-                float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b) || Mathf.Abs(a - b) > OneLevel;
         }
 
         /// <summary>Chains cell-border segments into polylines and adds one edge collider per polyline.</summary>
@@ -322,6 +313,20 @@ namespace Core.World
                     chain.Add(segments[next].a == end ? segments[next].b : segments[next].a);
                 }
             }
+        }
+
+        public Sprite CreateFootprintSprite()
+        {
+            // Heel, instep and toe, from the bottom row up. Alpha keeps the ground grain visible.
+            byte[] sole = { 0, 180, 150, 0, 100, 80, 145, 255, 195, 100, 225, 145, 0, 110, 0 };
+            var texture = new Texture2D(3, 5, TextureFormat.RGBA32, false) { name = "Boot sole", filterMode = FilterMode.Point };
+            texture.SetPixels32(Array.ConvertAll(sole, a => new Color32(255, 255, 255, a)));
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, 3, 5), new Vector2(0.5f, 0.5f),
+                LowResCamera.PixelsPerUnit, 0, SpriteMeshType.FullRect);
+            _owned.Add(texture);
+            _owned.Add(sprite);
+            return sprite;
         }
 
         private GameObject Create(string name, Mesh mesh, Material material, MaterialPropertyBlock properties)

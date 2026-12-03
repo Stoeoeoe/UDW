@@ -43,6 +43,12 @@ namespace Core.World
         /// <summary>Ladders, each given by the tile at its foot, south of a straight cliff one level high.</summary>
         public List<Vector2Int> Ladders { get; } = new();
 
+        /// <summary>
+        /// Tiles of sea; <see cref="Levels"/> holds their seabed. Cliff marks treat them as level 1, the height of a
+        /// beach, so a beach meets the water without an edge while a taller shore cliff keeps its marks.
+        /// </summary>
+        public bool[] Sea { get; }
+
         public WorldMaps(int width, int height)
         {
             if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width), "World maps need a positive size.");
@@ -51,6 +57,7 @@ namespace Core.World
             Levels = new int[width * height];
             Ground = new WorldGround[width * height];
             Slopes = new TileSlope[width * height];
+            Sea = new bool[width * height];
         }
 
         public int Index(int x, int y) => y * Width + x;
