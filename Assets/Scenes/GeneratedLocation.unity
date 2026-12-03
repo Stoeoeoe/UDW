@@ -199,6 +199,22 @@ MonoBehaviour:
   mapId: base:generated_world
   pixelCamera: {fileID: 1461704966}
   slopeShowcase: 0
+  island: {fileID: -1993857688457990891, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
+  islandGround:
+  - terrainId: sand
+    material: 0
+  - terrainId: grass
+    material: 6
+  - terrainId: dark_grass
+    material: 4
+  - terrainId: dirt
+    material: 1
+  - terrainId: lakewater
+    material: 0
+  - terrainId: stone_road
+    material: 7
+  seaProfile: {fileID: 11400000, guid: 77659a698a2ff944ea8f74f96496376b, type: 2}
+  oceanMaterial: {fileID: 2100000, guid: 10af24adce9381e4a8f84c5d9e10b3e7, type: 2}
   terrainPreview: 0
   terrainPreviewMaterial: {fileID: 2100000, guid: 562d36bb1e230184eb97beacfd0d8ac2, type: 2}
   generation:
