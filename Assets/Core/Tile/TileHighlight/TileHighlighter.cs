@@ -31,14 +31,15 @@ namespace Core.Tile.TileHighlight
             {
                 var highlight = Instantiate(_tileHighlightPrefab, transform, false);
                 var position = (Vector3)tile.WorldPosition;
-                // On ground with heights the highlight lies on the tile's top, pulled towards the camera along (0, -1, -1),
-                // which keeps its place on screen but draws it over the ground, and takes the world's sprite material,
-                // which the 3D view draws.
+                // On ground with heights the highlight lies on the tile's top where the scenery draws it (the ground's
+                // origin), pulled towards the camera along (0, -1, -1), which keeps its place on screen but draws it over
+                // the ground, and takes the world's sprite material, which the 3D view draws.
                 if (GroundSurface.Current is { } ground)
                 {
                     foreach (var sprite in highlight.GetComponentsInChildren<SpriteRenderer>(true))
                         sprite.sharedMaterial = ground.SpriteMaterial;
                     const float pull = 0.05f;
+                    position += (Vector3)ground.Origin;
                     position.y -= pull;
                     position.z = -ground.Heights.GroundHeight(tile.Coordinates + new Vector2(0.5f, 0.5f)) - pull;
                 }
