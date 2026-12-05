@@ -216,8 +216,8 @@
               {
                 "from": "forage",
                 "to": "huge_stone",
-                "id": "stone-road",
-                "style": "base:stone-road"
+                "id": "stone-track",
+                "style": "base:dirt-track"
               },
               {
                 "from": "forage",

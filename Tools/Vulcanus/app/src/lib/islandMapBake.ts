@@ -36,6 +36,9 @@ const islandBakeSurfaces = {
 export type IslandBakeSurface = keyof typeof islandBakeSurfaces | `road:${string}`;
 export type IslandBakePalette = Partial<Record<IslandBakeSurface, string>>;
 
+/** The bake surface a road style's terrain is chosen under: dirt roads share the dirt surface. */
+const roadSurfaceKey = (terrain: string): IslandBakeSurface => (terrain === 'dirt' ? 'dirt' : `road:${terrain}`);
+
 /**
  * The surface of every tile, split into the ground and the roads above it. Styled roads keep the ground cover under
  * them in the ground grid; the tiles their painted curve mostly covers take the road's surface in the road grid.
@@ -63,9 +66,8 @@ export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource)
   const roadGrid = terrain.map((_, cell): IslandBakeSurface | undefined => {
     const road = cells.get(cell);
     if (!road) return undefined;
-    if (road.terrain === 'dirt') return 'dirt';
-    const key = `road:${road.terrain}` as const;
-    options.set(key, { label: road.name, suggested: [road.terrain] });
+    const key = roadSurfaceKey(road.terrain);
+    if (!options.has(key)) options.set(key, { label: road.name, suggested: [road.terrain] });
     return key;
   });
   const used = new Set<IslandBakeSurface | undefined>([...grid, ...roadGrid]);
@@ -260,7 +262,8 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
               points: stretch.map(({ x, y }) => [x, height - y]),
               closed: false,
               width: road.surface.width,
-              tags: ['island-road', `surface:${road.surface.terrain}`],
+              // The terrain the road's tiles were baked with, which the game paints the curve with.
+              tags: ['island-road', `surface:${palette[roadSurfaceKey(road.surface.terrain)]}`],
             }),
           );
         });

@@ -84,7 +84,10 @@ function shape({ centerline, straight }: RoadCurveInput, bend: number, wanderSee
   const fixed: boolean[] = [];
   let run: CurvePoint[] = [];
   const flush = () => {
-    if (run.length) for (const point of round(simplify(run, Straighten), bend)) push(point, false);
+    // Bendier roads have room beside their route (see curveRoom), so they simplify more loosely into fewer, longer
+    // legs, which round into wide, flowing bends instead of many small corners.
+    const tolerance = Straighten + curveRoom(bend) * 0.5;
+    if (run.length) for (const point of round(simplify(run, tolerance), bend)) push(point, false);
     run = [];
   };
   const push = (point: CurvePoint, isFixed: boolean) => {

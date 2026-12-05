@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
@@ -30,6 +30,17 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
           .map((file) => `island-elements/${file}`),
       ].map((file) => copyFile(path.join(source, file), path.join(projectDir, file))),
     );
+    // The test edits a paved segment; the island itself only uses dirt tracks.
+    const specificationPath = path.join(
+      projectDir,
+      'island-specifications/wilderness-island.island-specification.json',
+    );
+    const specification = JSON.parse(await readFile(specificationPath, 'utf8'));
+    const toStone = specification.intent.requests
+      .find(({ id }: { id: string }) => id === 'trail')
+      .placement.roadNetwork.connections.find(({ to }: { to: string }) => to === 'huge_stone');
+    Object.assign(toStone, { id: 'stone-road', style: 'base:stone-road' });
+    await writeFile(specificationPath, JSON.stringify(specification, null, 2));
     await app.evaluate(
       ({ dialog }, filename) => {
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filename] });

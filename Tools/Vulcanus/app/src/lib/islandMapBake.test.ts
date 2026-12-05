@@ -24,6 +24,14 @@ describe('baking a curated Wilderness Island', () => {
     const specification = fixture<IslandSpecification>(
       'island-specifications/wilderness-island.island-specification.json',
     );
+    // The test needs a paved road beside the dirt tracks; the island itself only uses dirt tracks.
+    const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
+    if (trail.placement.kind !== 'trail' || !trail.placement.roadNetwork)
+      throw new Error('Expected the Wilderness road network.');
+    Object.assign(trail.placement.roadNetwork.connections.find(({ to }) => to === 'huge_stone')!, {
+      id: 'stone-road',
+      style: 'base:stone-road',
+    });
     const definitions = [
       'wilderness-beach',
       'wilderness-forage',
@@ -163,7 +171,8 @@ describe('baking a curated Wilderness Island', () => {
     // Styled roads export their painted curve: the patchy dirt tracks in several stretches, the paved road in one
     // that runs between the centres of its end tiles.
     const paths = spatial.paths!;
-    const stone = paths.filter(({ tags }) => tags.includes('surface:stone_road'));
+    // Each path names the terrain its road was baked with.
+    const stone = paths.filter(({ tags }) => tags.includes('surface:dark_grass'));
     const dirt = paths.filter(({ tags }) => tags.includes('surface:dirt'));
     expect(stone).toHaveLength(1);
     expect(stone[0].width).toBe(2);
