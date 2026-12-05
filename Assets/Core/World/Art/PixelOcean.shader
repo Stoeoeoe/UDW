@@ -224,18 +224,19 @@ Shader "World/Ocean"
                 float edge = cycle < 0.5 ? reach
                     : cycle < 0.6 ? reach * (1 - runUp * smoothstep(0.5, 0.6, cycle))
                     : reach * (1 - runUp * (1 - smoothstep(0.6, 1, cycle)));
-                if (at < edge)
+                float fromEdge = at - edge;
+                if (fromEdge < 0)
                 {
                     float previousRunUp = 0.65 + 0.35 * Noise(p / 30 + (count - 1) * 7.3);
                     float wet = max(Wetness(at, reach, runUp, cycle), Wetness(at, reach, previousRunUp, cycle + 1));
                     color = _WetSandColor.rgb;
                     alpha = _WetSandColor.a * wet;
-                    return;
                 }
 
                 float foam = 0;
                 if (cycle < 0.5)
                 {
+                    if (fromEdge < 0) return;
                     // An incoming wave: a lighter line moving in, breaking into foam over the last pixels.
                     float crest = lerp(formAt, reach, cycle / 0.5);
                     bool breaking = crest < reach + 6;
@@ -246,14 +247,16 @@ Shader "World/Ocean"
                 }
                 else
                 {
-                    // The water's edge as a foam line, then the foam the wave leaves behind: thick as it runs up,
-                    // a thinning lace as it draws back.
-                    float age = saturate((cycle - 0.5) / 0.5 / max(_ShoreWash.w, 0.01));
+                    // Let foam thin over newly exposed sand as the edge passes, then fade the wash before the next wave.
+                    float fade = 1 - smoothstep(0, clamp(_ShoreWash.w, 0.01, 1), (cycle - 0.6) / 0.4);
+                    float exposedFade = smoothstep(-2, 0, fromEdge);
                     float lace = NetGap(p + count * 23.1, count, 5, 211);
                     float patch = Noise(p / 6 + count * 9.7);
-                    if (at < edge + 1.2) foam = 1;
-                    else if (at < reach + 3 && lace < 1.2 && patch > 0.3 + age * 0.7) foam = 0.85;
-                    else if (at < edge + 3 && cycle < 0.6 && patch > 0.35) foam = 1;
+                    float rim = 1 - smoothstep(0.6, 1.2, fromEdge);
+                    float trail = at < reach + 3 && lace < 1.2 ? 0.85 * smoothstep(0.3, 0.5, patch) : 0;
+                    float runUpFoam = (1 - smoothstep(1.2, 3, fromEdge)) * (1 - smoothstep(0.57, 0.6, cycle));
+                    runUpFoam *= smoothstep(0.35, 0.55, patch);
+                    foam = max(rim, max(trail, runUpFoam)) * exposedFade * fade;
                 }
                 color = lerp(color, _FoamColor.rgb, foam);
                 alpha = max(alpha, foam);
