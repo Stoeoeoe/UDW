@@ -67,10 +67,10 @@ export function shapeRoadCurve(input: RoadCurveInput): RoadCurve {
   const gapSeed = random();
 
   let line: CurvePoint[] | undefined;
+  const inside = (point: CurvePoint) => allowed.has(key({ x: Math.floor(point.x), y: Math.floor(point.y) }));
   for (let bend = input.bend, attempt = 0; attempt < 5 && !line; attempt++, bend /= 2) {
-    const shaped = shape(input, attempt === 4 ? 0 : bend, wanderSeed);
-    if (shaped.every((point) => allowed.has(key({ x: Math.floor(point.x), y: Math.floor(point.y) }))))
-      line = shaped;
+    const shaped = shape(input, attempt === 4 ? 0 : bend, wanderSeed, inside);
+    if (shaped.every(inside)) line = shaped;
   }
   line ??= resample(centerline.map(centre));
 
@@ -78,7 +78,12 @@ export function shapeRoadCurve(input: RoadCurveInput): RoadCurve {
   return { stretches, tiles: coveredTiles(stretches, [...allowed.values()].map(fromKey), width) };
 }
 
-function shape({ centerline, straight }: RoadCurveInput, bend: number, wanderSeed: number) {
+function shape(
+  { centerline, straight }: RoadCurveInput,
+  bend: number,
+  wanderSeed: number,
+  inside: (point: CurvePoint) => boolean,
+) {
   // Runs between fixed tiles are simplified and rounded; fixed tiles join their neighbours with straight lines.
   const points: CurvePoint[] = [];
   const fixed: boolean[] = [];
@@ -87,7 +92,7 @@ function shape({ centerline, straight }: RoadCurveInput, bend: number, wanderSee
     // Bendier roads have room beside their route (see curveRoom), so they simplify more loosely into fewer, longer
     // legs, which round into wide, flowing bends instead of many small corners.
     const tolerance = Straighten + curveRoom(bend) * 0.5;
-    if (run.length) for (const point of round(simplify(run, tolerance), bend)) push(point, false);
+    if (run.length) for (const point of round(simplify(run, tolerance, inside), bend)) push(point, false);
     run = [];
   };
   const push = (point: CurvePoint, isFixed: boolean) => {
@@ -114,8 +119,11 @@ function shape({ centerline, straight }: RoadCurveInput, bend: number, wanderSee
   return wander(sampled.points, sampled.fixed, bend * MaximumWander, wanderSeed);
 }
 
-/** Douglas–Peucker: the fewest points that keep every original point within the tolerance. */
-function simplify(points: CurvePoint[], tolerance: number): CurvePoint[] {
+/**
+ * Douglas–Peucker: the fewest points that keep every original point within the tolerance, using only straight lines
+ * that stay on the allowed tiles, so a short turn is not cut across ground the road may not use.
+ */
+function simplify(points: CurvePoint[], tolerance: number, inside: (point: CurvePoint) => boolean): CurvePoint[] {
   if (points.length < 3) return points;
   const first = points[0];
   const last = points[points.length - 1];
@@ -128,8 +136,13 @@ function simplify(points: CurvePoint[], tolerance: number): CurvePoint[] {
       index = i;
     }
   }
-  if (furthest <= tolerance) return [first, last];
-  return [...simplify(points.slice(0, index + 1), tolerance).slice(0, -1), ...simplify(points.slice(index), tolerance)];
+  if (furthest <= tolerance && resample([first, last]).every(inside)) return [first, last];
+  // Split at the furthest point, the corner the straight line cut; on a straight run it never leaves the tiles.
+  const split = index || Math.floor((points.length - 1) / 2);
+  return [
+    ...simplify(points.slice(0, split + 1), tolerance, inside).slice(0, -1),
+    ...simplify(points.slice(split), tolerance, inside),
+  ];
 }
 
 /** Rounds each corner with a curve whose ends lie up to the bend's radius back along both legs, at most half a leg. */

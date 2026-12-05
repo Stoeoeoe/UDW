@@ -82,6 +82,8 @@ describe('shapeRoadCurve', () => {
     const { stretches } = shape({ centerline, corridor, bend: 1 });
     const allowed = new Set(corridor.map(({ x, y }) => `${x},${y}`));
     expect(stretches[0].every(({ x, y }) => allowed.has(`${Math.floor(x)},${Math.floor(y)}`))).toBe(true);
+    // Even on a strip one tile wide, the corner is rounded rather than following the tile centres.
+    expect(nearest(stretches[0], { x: 10.5, y: 5.5 })).toBeGreaterThan(0.05);
   });
 
   it('crosses tiles that must stay straight through their centres', () => {
