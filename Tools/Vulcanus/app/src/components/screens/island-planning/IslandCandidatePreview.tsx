@@ -232,7 +232,7 @@ export function IslandCandidatePreview({
         context.lineWidth = surface.width * scale;
         for (const stretch of stretches) {
           context.beginPath();
-          stretch.forEach(({ x, y }, i) => {
+          stretch.points.forEach(({ x, y }, i) => {
             if (i === 0) context.moveTo(x * scale, (height - y) * scale);
             else context.lineTo(x * scale, (height - y) * scale);
           });

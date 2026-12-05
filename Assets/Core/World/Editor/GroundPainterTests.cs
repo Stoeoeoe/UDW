@@ -156,6 +156,33 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void ARoadFadesIntoTheGroundWhereItMeetsAGap()
+        {
+            var maps = new WorldMaps(10, 3);
+            var materials = new GroundMaterialMap(10, 3);
+            materials.FillTiles(new RectInt(0, 0, 10, 3), GroundMaterial.Grass);
+            var heights = new TerrainHeightField(maps, 1);
+            var road = new GroundRoad(new[] { new Vector2(0, 1.5f), new Vector2(10, 1.5f) }, 1, GroundMaterial.Dirt, fadesOut: true);
+
+            var pixels = GroundPainter.PaintPixels(materials, maps, heights, Palette(), 1, new[] { road });
+
+            int Painted(int tileX)
+            {
+                var count = 0;
+                for (var y = 16; y < 32; y++)
+                for (var x = tileX * 16; x < tileX * 16 + 16; x++)
+                    if (Mathf.Abs(pixels[y * heights.Width + x].r - Grey(GroundMaterial.Dirt).r) <= 4) count++;
+                return count;
+            }
+
+            // Full in the middle, thinning out over its last tile and a half; its start, at a stop, does not fade.
+            Assert.Greater(Painted(5), 150);
+            Assert.Greater(Painted(0), 150);
+            Assert.Less(Painted(9), Painted(5) / 2);
+            Assert.Less(Painted(9), Painted(8));
+        }
+
+        [Test]
         public void EveryTileTakesOneOfItsMaterialsVariantsAndBordersOverLowerMaterialsTakeTheRimTint()
         {
             Color32 light = new(200, 200, 200, 255), dark = new(160, 160, 160, 255);

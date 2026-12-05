@@ -1,6 +1,6 @@
 import { randomStream, tileIndex } from './islandGeography';
 import type { IslandCandidate, RoadConnection, RoadStyle, Tile } from './islandPlanningModel';
-import { type CurvePoint, shapeRoadCurve } from './islandRoadCurve';
+import { type RoadStretch, shapeRoadCurve } from './islandRoadCurve';
 import { roadConnectionKey, roadStyles } from './islandTrailEndpoints';
 
 export function resolveRoadStyle(link: RoadConnection, style: RoadStyle): RoadStyle {
@@ -23,7 +23,7 @@ export interface IslandRoad {
   to: string;
   surface: RoadSurface;
   /** The painted stretches, in island tile units with y running north. */
-  stretches: CurvePoint[][];
+  stretches: RoadStretch[];
 }
 
 /**
@@ -41,6 +41,7 @@ export function islandRoadSurface(candidate: IslandCandidate) {
   } = candidate;
   const styles = roadStyles(definitions);
   const cells = new Map<number, RoadSurface | null>();
+  const nearest = new Map<number, number>();
   const roads: IslandRoad[] = [];
   for (const instance of instances) {
     for (const segment of instance.roadSegments ?? []) {
@@ -70,9 +71,25 @@ export function islandRoadSurface(candidate: IslandCandidate) {
         const index = tileIndex(point, width);
         if (!cells.has(index)) cells.set(index, null);
       }
-      for (const tile of curve.tiles) cells.set(tileIndex(tile, width), surface);
+      // Where roads overlap, a tile takes the road whose curve passes nearest its middle, as the game paints them.
+      for (const tile of curve.tiles) {
+        const index = tileIndex(tile, width);
+        const distance = distanceToStretches(tile, curve.stretches);
+        if (distance < (nearest.get(index) ?? Infinity)) {
+          nearest.set(index, distance);
+          cells.set(index, surface);
+        }
+      }
       roads.push({ key, from: segment.from, to: segment.to, surface, stretches: curve.stretches });
     }
   }
   return { cells, roads };
+}
+
+/** How far a tile's middle lies from the nearest painted point of a road. */
+function distanceToStretches({ x, y }: Tile, stretches: RoadStretch[]) {
+  let best = Infinity;
+  for (const { points } of stretches)
+    for (const point of points) best = Math.min(best, Math.hypot(point.x - x - 0.5, point.y - y - 0.5));
+  return best;
 }

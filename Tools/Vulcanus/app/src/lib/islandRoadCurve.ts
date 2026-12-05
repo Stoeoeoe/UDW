@@ -19,9 +19,17 @@ export interface RoadCurveInput {
   random: () => number;
 }
 
+/** A painted stretch of a road, and whether each of its ends meets a gap, where the road fades into the ground. */
+export interface RoadStretch {
+  /** Sampled about every quarter tile. */
+  points: CurvePoint[];
+  fadesIn: boolean;
+  fadesOut: boolean;
+}
+
 export interface RoadCurve {
-  /** The painted stretches of the curve, each sampled about every quarter tile. */
-  stretches: CurvePoint[][];
+  /** The painted stretches of the curve. */
+  stretches: RoadStretch[];
   /** The tiles the painted road covers for the most part. */
   tiles: Tile[];
 }
@@ -36,6 +44,14 @@ const MaximumWander = 0.35;
 const WanderSpacing = 5;
 /** Tiles between the gaps' turns. */
 const GapSpacing = 3;
+/** Tiles near the road's ends, at its stops and junctions, and either side of a bend that are always painted. */
+const QuietNearEnds = 2;
+const QuietNearBends = 1.5;
+/** How far the road's heading must turn over a tile to count as a bend. */
+const BendAngle = (15 * Math.PI) / 180;
+/** Shortest painted stretch and shortest gap, in tiles. */
+const MinimumStretch = 3;
+const MinimumGap = 1;
 /**
  * How far, in tiles, the simplified line may pass from the routed tile centres. A one-tile staircase lies about 0.71 off
  * its diagonal, so this turns staircases into straight diagonals.
@@ -188,33 +204,69 @@ function wander(points: CurvePoint[], fixed: boolean[], amplitude: number, seed:
   });
 }
 
-/** Cuts the curve into the stretches that are painted: where the noise along it falls below the coverage. */
-function cut(line: CurvePoint[], coverage: number, seed: number): CurvePoint[][] {
-  if (coverage >= 1) return [line];
+/**
+ * Cuts the curve into the stretches that are painted: where the noise along it falls below the coverage, but never
+ * near the road's ends, where it meets its stops and other roads, nor around a bend, so the road always visibly
+ * arrives and turns as a whole. Gaps shorter than a tile are painted over and stretches shorter than three tiles
+ * dropped, so the road neither flickers nor leaves specks.
+ */
+function cut(line: CurvePoint[], coverage: number, seed: number): RoadStretch[] {
+  if (coverage >= 1) return [{ points: line, fadesIn: false, fadesOut: false }];
   const along = distances(line);
-  const stretches: CurvePoint[][] = [];
-  let current: CurvePoint[] = [];
-  line.forEach((point, i) => {
-    if (smoothNoise(along[i] / GapSpacing, seed) < coverage) current.push(point);
-    else if (current.length) {
-      stretches.push(current);
-      current = [];
-    }
+  const total = along[along.length - 1];
+  const bends = bendsAlong(line, along);
+  const painted = line.map(
+    (_, i) =>
+      along[i] < QuietNearEnds ||
+      total - along[i] < QuietNearEnds ||
+      bends.some((bend) => Math.abs(bend - along[i]) < QuietNearBends) ||
+      smoothNoise(along[i] / GapSpacing, seed) < coverage,
+  );
+  for (const [first, last] of runs(painted, false))
+    if (along[last] - along[first] < MinimumGap) painted.fill(true, first, last + 1);
+  for (const [first, last] of runs(painted, true))
+    if (first > 0 && last < line.length - 1 && along[last] - along[first] < MinimumStretch)
+      painted.fill(false, first, last + 1);
+  return runs(painted, true).map(([first, last]) => ({
+    points: line.slice(first, last + 1),
+    fadesIn: first > 0,
+    fadesOut: last < line.length - 1,
+  }));
+}
+
+/** The first and last index of each run of the value. */
+function runs(values: boolean[], value: boolean): [number, number][] {
+  const result: [number, number][] = [];
+  values.forEach((current, i) => {
+    if (current !== value) return;
+    if (i > 0 && values[i - 1] === value) result[result.length - 1][1] = i;
+    else result.push([i, i]);
   });
-  if (current.length) stretches.push(current);
-  // Stretches shorter than half a tile would paint specks.
-  return stretches.filter((stretch) => distances(stretch).at(-1)! >= 0.5);
+  return result;
+}
+
+/** Where along the curve its heading turns by more than the bend angle over a tile. */
+function bendsAlong(line: CurvePoint[], along: number[]): number[] {
+  const reach = Math.round(0.5 / Step);
+  const result: number[] = [];
+  for (let i = reach; i < line.length - reach; i++) {
+    const before = Math.atan2(line[i].y - line[i - reach].y, line[i].x - line[i - reach].x);
+    const after = Math.atan2(line[i + reach].y - line[i].y, line[i + reach].x - line[i].x);
+    const turn = Math.abs(((after - before + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    if (turn > BendAngle) result.push(along[i]);
+  }
+  return result;
 }
 
 /** Tiles of which the painted road covers more than half, sampled on a 4 × 4 grid per tile. */
-function coveredTiles(stretches: CurvePoint[][], candidates: Tile[], width: number): Tile[] {
+function coveredTiles(stretches: RoadStretch[], candidates: Tile[], width: number): Tile[] {
   const half = width / 2;
   return candidates.filter((tile) => {
     let inside = 0;
     for (let sy = 0; sy < 4; sy++)
       for (let sx = 0; sx < 4; sx++) {
         const point = { x: tile.x + (sx + 0.5) / 4, y: tile.y + (sy + 0.5) / 4 };
-        if (stretches.some((stretch) => distanceToLine(point, stretch) <= half)) inside++;
+        if (stretches.some((stretch) => distanceToLine(point, stretch.points) <= half)) inside++;
       }
     return inside > 8;
   });

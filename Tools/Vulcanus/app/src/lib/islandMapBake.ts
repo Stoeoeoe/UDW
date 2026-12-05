@@ -259,11 +259,17 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
             paths.push({
               id: road.stretches.length > 1 ? `${id}-${part + 1}` : id,
               name: `${road.surface.name} · ${road.from} → ${road.to}`,
-              points: stretch.map(({ x, y }) => [x, height - y]),
+              points: stretch.points.map(({ x, y }) => [x, height - y]),
               closed: false,
               width: road.surface.width,
-              // The terrain the road's tiles were baked with, which the game paints the curve with.
-              tags: ['island-road', `surface:${palette[roadSurfaceKey(road.surface.terrain)]}`],
+              // The terrain the road's tiles were baked with, which the game paints the curve with, and the ends
+              // that meet a gap, where the game fades the road into the ground.
+              tags: [
+                'island-road',
+                `surface:${palette[roadSurfaceKey(road.surface.terrain)]}`,
+                ...(stretch.fadesIn ? ['fades-in'] : []),
+                ...(stretch.fadesOut ? ['fades-out'] : []),
+              ],
             }),
           );
         });

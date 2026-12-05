@@ -28,6 +28,8 @@ namespace Core.Tile.Vulcanus
             public Vector2[] points;
             public float width;
             public string terrainId;
+            /// <summary>Whether the road's start or end meets a gap in it, where it fades into the ground.</summary>
+            public bool fadesIn, fadesOut;
         }
 
         [SerializeField] private string mapId;
