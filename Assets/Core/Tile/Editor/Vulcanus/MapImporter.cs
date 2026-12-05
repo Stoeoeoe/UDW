@@ -191,6 +191,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
+                mapComponent.SetDrawnWater(drawnWater.Keys.ToArray());
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
 
                 ctx.AddObjectToAsset("map", mapRoot);

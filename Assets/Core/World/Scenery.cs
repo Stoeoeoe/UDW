@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 namespace Core.World
 {
@@ -335,6 +336,30 @@ namespace Core.World
                 properties.SetVector("_ProxyCenter", new Vector4(foot.x, foot.y, baseHeight + proxy.canopyCenter));
                 properties.SetVector("_ProxyRadii", new Vector4(proxy.canopyRadius, proxy.canopyHalfHeight));
                 renderer.SetPropertyBlock(properties);
+            }
+        }
+
+        /// <summary>
+        /// The island's ponds: copies of its drawn water layers (<see cref="VulcanusImportedMap.DrawnWater"/>) on a grid at
+        /// the logical cells, so their gameplay tiles block the way and mark freshwater as on imported maps. Each body's
+        /// surface and bank lies flat a hair above the ground of its level (<see cref="BakedIsland.PondLevel"/>), like
+        /// tile marks, so the land does not hide it. Banks are drawn with the world's sprite material, as other marks on
+        /// the ground are.
+        /// </summary>
+        public void CreatePonds(IReadOnlyList<Tilemap> layers, Material spriteMaterial)
+        {
+            if (layers.Count == 0) return;
+            var grid = new GameObject("Ponds", typeof(Grid));
+            grid.transform.SetParent(_parent, false);
+            foreach (var source in layers)
+            {
+                var layer = UnityEngine.Object.Instantiate(source.gameObject, grid.transform, false);
+                layer.name = source.name;
+                foreach (Transform part in layer.transform)
+                {
+                    part.localPosition = new Vector3(0, 0, -BakedIsland.PondLevel(part.GetComponent<Tilemap>(), _maps) - 0.05f);
+                    if (!part.TryGetComponent<WaterBody>(out _)) part.GetComponent<TilemapRenderer>().sharedMaterial = spriteMaterial;
+                }
             }
         }
 

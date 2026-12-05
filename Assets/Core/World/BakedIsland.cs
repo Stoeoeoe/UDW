@@ -4,6 +4,7 @@ using System.Linq;
 using Core.Tile;
 using Core.Tile.Vulcanus;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 namespace Core.World
 {
@@ -25,8 +26,11 @@ namespace Core.World
         public WorldMaps Maps { get; }
         public GroundMaterialMap Materials { get; }
 
-        /// <summary>The water tiles, which nothing may enter.</summary>
+        /// <summary>The water tiles, sea and ponds, which nothing may enter.</summary>
         public IReadOnlyList<Vector2Int> Water { get; }
+
+        /// <summary>The pond tiles of freshwater, which refill a watering can.</summary>
+        public IReadOnlyList<Vector2Int> Freshwater { get; }
 
         /// <summary>The tile the boat lands on.</summary>
         public Vector2Int Landing { get; }
@@ -61,7 +65,23 @@ namespace Core.World
                 if (level < 0) water.Add(new Vector2Int(i % map.Width, i / map.Width));
             }
             Maps.Ladders.AddRange(map.Ladders);
+
+            // Ponds: the map's drawn water layers, on the land. Each mostly-water tile holds the importer's gameplay tile,
+            // which blocks the way and marks freshwater.
+            var freshwater = new List<Vector2Int>();
+            foreach (var layer in map.DrawnWater)
+            {
+                foreach (var cell in layer.cellBounds.allPositionsWithin)
+                {
+                    if (layer.GetTile(cell) is not VulcanusTile tile) continue;
+                    var pondTile = new Vector2Int(cell.x, cell.y);
+                    water.Add(pondTile);
+                    if (tile.IsFreshwater) freshwater.Add(pondTile);
+                }
+                foreach (Transform part in layer.transform) PondLevel(part.GetComponent<Tilemap>(), Maps);
+            }
             Water = water;
+            Freshwater = freshwater;
 
             // The seabed takes sand until the island has water drawn over it.
             Materials = new GroundMaterialMap(map.Width, map.Height);
@@ -108,6 +128,26 @@ namespace Core.World
             }
             Trees = trees;
             Decorations = decorations;
+        }
+
+        /// <summary>
+        /// The level a pond's surface or bank lies flat on. Ponds lie on flat land at one level, so the water stays level
+        /// and its bank meets the ground all round.
+        /// </summary>
+        /// <param name="part">A body's surface or bank, a child tilemap of a drawn water layer.</param>
+        public static int PondLevel(Tilemap part, WorldMaps maps)
+        {
+            int? level = null;
+            foreach (var cell in part.cellBounds.allPositionsWithin)
+            {
+                if (!part.HasTile(cell)) continue;
+                if (cell.x < 0 || cell.y < 0 || cell.x >= maps.Width || cell.y >= maps.Height || maps.Sea[maps.Index(cell.x, cell.y)]
+                    || maps.SlopeAt(cell.x, cell.y) != TileSlope.Flat || (level ?? maps.LevelAt(cell.x, cell.y)) != maps.LevelAt(cell.x, cell.y))
+                    throw new InvalidOperationException(
+                        $"Pond part '{part.name}' reaches tile {cell.x},{cell.y}, off flat land at one level. Ponds must lie on flat land at one level.");
+                level = maps.LevelAt(cell.x, cell.y);
+            }
+            return level ?? throw new InvalidOperationException($"Pond part '{part.name}' has no tiles.");
         }
 
         /// <summary>How far the sand edge wanders, as a share of the blend between two tiles (below 0.5).</summary>

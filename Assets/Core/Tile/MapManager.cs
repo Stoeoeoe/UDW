@@ -645,7 +645,7 @@ namespace Core.Tile
                     throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
                 var coords = new Vector2Int(x, y);
                 var tile = new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords),
-                    isFarmable: _generated.IsFarmable(material));
+                    isFarmable: _generated.IsFarmable(material), isFreshwater: _generated.IsFreshwater(coords));
                 if (tile.IsFarmable) tile.TryEnableFarmland();
                 _tileDataCache.Add(coords, tile);
             }

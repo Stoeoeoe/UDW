@@ -128,6 +128,12 @@ namespace Core.World
         /// <summary>Whether ground of a material can be tilled into farmland.</summary>
         internal bool IsFarmable(GroundMaterial material) => terrainPalette.IsFarmable(material);
 
+        /// <summary>The island's freshwater pond tiles.</summary>
+        private readonly HashSet<Vector2Int> _freshwater = new();
+
+        /// <summary>Whether a tile is freshwater, which refills a watering can.</summary>
+        internal bool IsFreshwater(Vector2Int tile) => _freshwater.Contains(tile);
+
         /// <summary>Shows a tile of the location as untilled, tilled or watered farmland.</summary>
         internal void ShowFarmland(Vector2Int tile, bool tilled, bool watered) => _groundCanvas.SetFarmland(tile, tilled, watered);
         private List<Collider2D> _ledges;
@@ -192,6 +198,7 @@ namespace Core.World
                 treeTiles.AddRange(baked.Trees);
                 blocked.AddRange(baked.Water);
                 blocked.AddRange(baked.Trees);
+                _freshwater.UnionWith(baked.Freshwater);
                 // Characters stand about a tile below their root, so the root goes on the landing's north edge.
                 spawnPosition = baked.Landing + new Vector2(0.5f, 1);
             }
@@ -315,7 +322,7 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Everything drawn: the land, the cliffs, the island's sea, ladders,
+        /// Everything drawn: the land, the cliffs, the island's sea and ponds, ladders,
         /// trees, the island's decorations and placeholders, or the house. The location and the editor's island preview
         /// both build it, so the preview shows what the game does.
         /// </summary>
@@ -327,7 +334,11 @@ namespace Core.World
             var land = scenery.CreateLand(heights, materials, _groundCanvas, landMaterial, baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
             var cliffCurves = scenery.CreateCliffs(land, heights, cliff, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1);
-            if (baked != null) scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
+            if (baked != null)
+            {
+                scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
+                scenery.CreatePonds(island.DrawnWater, spriteMaterial);
+            }
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
             scenery.CreateLadders(heights, ladderSprite, spriteMaterial);
             scenery.CreateTrees(treeTiles, heights, tree, treeGroundPixel, treeProxy, hybridMaterial);

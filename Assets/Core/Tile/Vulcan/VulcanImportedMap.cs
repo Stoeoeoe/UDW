@@ -45,6 +45,10 @@ namespace Core.Tile.Vulcanus
         [Tooltip("Ladders, each given by the tile at its foot, south of a straight cliff one level high.")]
         [SerializeField] private Vector2Int[] ladders = Array.Empty<Vector2Int>();
 
+        [Header("Water")]
+        [Tooltip("The map's drawn water layers, each holding its bodies' surfaces and banks as children.")]
+        [SerializeField] private Tilemap[] drawnWater = Array.Empty<Tilemap>();
+
         [Tooltip("The map's swell travel direction, from its location metadata; zero keeps the water profile's own.")]
         [SerializeField] private Vector2 swellDirection;
 
@@ -88,6 +92,13 @@ namespace Core.Tile.Vulcanus
         /// <summary>The objects of the map's object layers, which the map also shows as child objects.</summary>
         public IReadOnlyList<PlacedObject> PlacedObjects => placedObjects;
         public void SetPlacedObjects(PlacedObject[] objects) => placedObjects = objects;
+
+        /// <summary>
+        /// The map's drawn water layers. Each holds a blocking gameplay tile, marked freshwater where the body is, on every
+        /// cell that is mostly water, and its bodies' surfaces and banks as child tilemaps.
+        /// </summary>
+        public IReadOnlyList<Tilemap> DrawnWater => drawnWater;
+        public void SetDrawnWater(Tilemap[] layers) => drawnWater = layers;
 
         public Vector2 SwellDirection => swellDirection;
         public void SetSwellDirection(Vector2 direction) => swellDirection = direction;
