@@ -11,9 +11,12 @@ namespace Core.World
     ///   but chunky. Ground keeps to its level: where the smoothed outline of a plateau (<see cref="TerrainHeightField"/>)
     ///   draws a texel at another level than its tile's, the texel takes the ground of the nearest neighbouring tile at
     ///   that level, and borders are ragged only between cells at the texel's level, so a cliff is always a clean edge;
+    /// - over that, the material of any road (<see cref="GroundRoad"/>) whose curve passes within half its width, with a
+    ///   edge that swells a little along the road, lets grass tufts reach over it and blends into the ground by noise, only where the texel lies at
+    ///   the level of the road beside it, so a road never spills over a cliff (<see cref="PaintRoad"/>);
     /// - the texel of that material's tile, a variant picked per tile, or of its patch tile where the material's patch
     ///   noise is high: patches have ragged two-texel edges like material borders;
-    /// - the palette's rim tint where it borders a material stacked lower.
+    /// - the palette's rim tint where it borders a material stacked lower, and on roads their wear (<see cref="WearRoad"/>).
     /// Then each definition's detail is stamped over its material, keeping clear of other materials, evenly or only where
     /// its clump noise is high.
     /// </summary>
@@ -29,8 +32,9 @@ namespace Core.World
         /// <summary>The painted ground's texels, row-major from the south-west corner.</summary>
         /// <param name="maps">The world's tile levels and slopes, which the height field was built from.</param>
         /// <param name="heights">The drawn height of every texel.</param>
+        /// <param name="roads">Roads painted over the ground as curves.</param>
         public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
-            TerrainPalette palette, int seed)
+            TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads)
         {
             if (maps.Width * GroundMaterialMap.CellsPerTile != materials.Width || maps.Height * GroundMaterialMap.CellsPerTile != materials.Height
                 || heights.Width != maps.Width * TileSize || heights.Height != maps.Height * TileSize)
@@ -42,6 +46,8 @@ namespace Core.World
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
                 material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y);
+            var roadMarks = roads.Count > 0 ? new RoadMarks(width * height) : null;
+            foreach (var road in roads) PaintRoad(road, material, roadMarks, maps, heights);
 
             var tiles = new Color32[definitions.Length][];
             var patchTiles = new Color32[definitions.Length][];
@@ -68,6 +74,7 @@ namespace Core.World
                 var colour = (patch ? patchTiles : tiles)[own][(y % TileSize) * art.width + variant * TileSize + x % TileSize];
                 if (Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1))
                     colour = new Color32((byte)(colour.r * rim.r / 255), (byte)(colour.g * rim.g / 255), (byte)(colour.b * rim.b / 255), 255);
+                if (roadMarks != null && roadMarks.Across[index] <= 1) colour = WearRoad(colour, roadMarks, index, x, y);
                 pixels[index] = colour;
 
                 bool Lower(int nx, int ny) =>
@@ -117,6 +124,113 @@ namespace Core.World
             }
 
             return material;
+        }
+
+        /// <summary>Where each texel lies on the road painted over it, for its wear (<see cref="WearRoad"/>).</summary>
+        private sealed class RoadMarks
+        {
+            /// <summary>Distance from the road's middle as a share of its half width: 0 in the middle, 1 at the edge; above 1 off roads.</summary>
+            public readonly float[] Across;
+            /// <summary>Texels along the road from its start.</summary>
+            public readonly float[] Along;
+            /// <summary>Texels inward from the road's edge.</summary>
+            public readonly float[] FromEdge;
+
+            public RoadMarks(int count)
+            {
+                Across = new float[count];
+                Along = new float[count];
+                FromEdge = new float[count];
+                Array.Fill(Across, float.MaxValue);
+            }
+        }
+
+        /// <summary>How much a road's width swells and narrows along it, as a share of its half width.</summary>
+        private const float RoadWidthVariation = 0.12f;
+        /// <summary>Texels along a road between its width's turns.</summary>
+        private const float RoadWidthSpacing = 40;
+        /// <summary>Texels along a road per possible grass tuft on each edge, and how far a tuft reaches in.</summary>
+        private const int TuftSpacing = 3;
+        private const float TuftReach = 1.5f;
+        /// <summary>Texels either side of a road's edge over which it blends into the ground.</summary>
+        private const float EdgeBlend = 2f;
+        /// <summary>Share of edge stretches with a grass tuft.</summary>
+        private const float TuftChance = 0.3f;
+
+        /// <summary>
+        /// Paints a road's material on the texels within its edge that lie at the level of the nearest point on its curve,
+        /// so a road never spills over a cliff. The edge is smooth: half the road's width, swelling and narrowing a little
+        /// along it, with grass tufts reaching over it here and there. Each painted texel remembers where it lies on the
+        /// road, for its wear.
+        /// </summary>
+        private static void PaintRoad(GroundRoad road, byte[] material, RoadMarks marks, WorldMaps maps, TerrainHeightField heights)
+        {
+            int width = heights.Width, height = heights.Height;
+            var half = road.Width * TileSize / 2;
+            var reach = half * (1 + RoadWidthVariation) + EdgeBlend + 1;
+            var start = 0f;
+            for (var i = 1; i < road.Points.Length; i++)
+            {
+                Vector2 a = road.Points[i - 1] * TileSize, b = road.Points[i] * TileSize;
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, b.x) - reach));
+                int x1 = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, b.x) + reach));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, b.y) - reach));
+                int y1 = Mathf.Min(height - 1, Mathf.CeilToInt(Mathf.Max(a.y, b.y) + reach));
+                var segment = b - a;
+                var length = segment.magnitude;
+                var lengthSquared = Mathf.Max(segment.sqrMagnitude, 1e-6f);
+                for (var y = y0; y <= y1; y++)
+                for (var x = x0; x <= x1; x++)
+                {
+                    var centre = new Vector2(x + 0.5f, y + 0.5f);
+                    var t = Mathf.Clamp01(Vector2.Dot(centre - a, segment) / lengthSquared);
+                    var nearest = a + segment * t;
+                    var along = start + t * length;
+                    var distance = Vector2.Distance(centre, nearest);
+                    var side = segment.x * (centre.y - a.y) - segment.y * (centre.x - a.x) >= 0 ? 1 : 2;
+                    var edge = half * (1 + RoadWidthVariation * (Smooth(along / RoadWidthSpacing, 17) * 2 - 1));
+                    if (Hash(Mathf.FloorToInt(along / TuftSpacing), side * 7919) < TuftChance) edge -= TuftReach;
+                    // The edge blends into the ground: across a band either side of it, each texel takes the road the
+                    // more often the further in it lies, by per-texel noise with a little two-texel grain.
+                    var blend = (Hash(x, y) * 0.6f + Hash(x >> 1, y >> 1) * 0.4f) * 2 - 1;
+                    if (distance > edge + EdgeBlend * blend) continue;
+                    int nx = Mathf.Clamp((int)nearest.x, 0, width - 1), ny = Mathf.Clamp((int)nearest.y, 0, height - 1);
+                    if (DrawnLevel(maps, heights, x, y) != DrawnLevel(maps, heights, nx, ny)) continue;
+                    var index = y * width + x;
+                    var across = distance / half;
+                    // Where roads or a road's segments overlap, the texel belongs to the one whose middle is nearest.
+                    if (across >= marks.Across[index]) continue;
+                    material[index] = (byte)road.Material;
+                    marks.Across[index] = across;
+                    marks.Along[index] = along;
+                    marks.FromEdge[index] = edge - distance;
+                }
+                start += length;
+            }
+        }
+
+        /// <summary>
+        /// A road texel's wear: a darker rim along its edge, a lighter worn middle and, on roads a tile wide or more,
+        /// two faint ruts that break off here and there along the road.
+        /// </summary>
+        private static Color32 WearRoad(Color32 colour, RoadMarks marks, int index, int x, int y)
+        {
+            float across = marks.Across[index], along = marks.Along[index];
+            if (marks.FromEdge[index] < 1) return Scale(colour, 0.8f);
+            if (across > 0.48f && across < 0.64f && Smooth(along / 12, 31) > 0.35f) return Scale(colour, 0.88f);
+            if (across < 0.3f && Hash(x, y) < 0.75f) return Scale(colour, 1.1f);
+            return colour;
+
+            static Color32 Scale(Color32 c, float f) => new((byte)Mathf.Min(255, c.r * f), (byte)Mathf.Min(255, c.g * f),
+                (byte)Mathf.Min(255, c.b * f), c.a);
+        }
+
+        /// <summary>Smooth value noise in [0, 1] along one axis.</summary>
+        private static float Smooth(float t, int salt)
+        {
+            var i = Mathf.FloorToInt(t);
+            var f = t - i;
+            return Mathf.Lerp(Hash(i, salt), Hash(i + 1, salt), f * f * (3 - 2 * f));
         }
 
         /// <summary>

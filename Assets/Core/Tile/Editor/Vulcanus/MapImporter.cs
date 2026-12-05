@@ -96,6 +96,7 @@ namespace Core.Tile.Editor.Vulcanus
                 Tilemap terrainTilemap = null;
                 Tilemap farmlandTilemap = null;
                 var terrainCells = new List<VulcanusImportedMap.TerrainCell>();
+                var roadCells = new List<VulcanusImportedMap.TerrainCell>();
                 var persistentEntities = new List<AuthoredSpawnPlacement>();
                 var waterSources = new List<Tilemap>();
                 var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
@@ -144,7 +145,8 @@ namespace Core.Tile.Editor.Vulcanus
                     if (farmlandTilemap == null && layer.Name.Equals("FarmLand", StringComparison.OrdinalIgnoreCase))
                         farmlandTilemap = tilemap;
 
-                    if (isTerrain) ExtractTerrainCells(layer, height, terrainCells, project);
+                    // A baked island's roads layer holds the road tiles over the ground, which stays in the terrain cells.
+                    if (isTerrain) ExtractTerrainCells(layer, height, layer.Id == RoadsLayerId ? roadCells : terrainCells, project);
 
                     SpawnEntities(mapRoot.transform, layer.Entities, $"{layer.Name}_Entities", height, tileSize, catalog, spawnCatalog,
                         ctx, persistentEntities);
@@ -192,6 +194,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
                 mapComponent.SetDrawnWater(drawnWater.Keys.ToArray());
+                mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
 
                 ctx.AddObjectToAsset("map", mapRoot);
@@ -204,6 +207,40 @@ namespace Core.Tile.Editor.Vulcanus
                 Object.DestroyImmediate(mapRoot);
                 throw;
             }
+        }
+
+        // ── Roads ─────────────────────────────────────────────────────────────
+
+        /// <summary>The layer a baked island keeps its road tiles in, above the ground (Vulcanus islandMapBake).</summary>
+        internal const string RoadsLayerId = "island-roads";
+
+        private const string RoadTag = "island-road";
+        private const string SurfaceTagPrefix = "surface:";
+
+        /// <summary>
+        /// A baked island's painted roads: paths tagged <c>island-road</c> with the terrain they were baked with as a
+        /// <c>surface:</c> tag. Their points, in tile units with y running south, are turned to run north from the
+        /// south-west corner. Trails without a surface are dirt tiles in the ground and are not painted as curves.
+        /// </summary>
+        private static VulcanusImportedMap.RoadPath[] ImportRoads(List<PathDto> paths, string mapId, int height)
+        {
+            var roads = new List<VulcanusImportedMap.RoadPath>();
+            foreach (var path in paths ?? new List<PathDto>())
+            {
+                if (!path.Tags.Contains(RoadTag)) continue;
+                var surface = path.Tags.FirstOrDefault(tag => tag.StartsWith(SurfaceTagPrefix, StringComparison.Ordinal));
+                if (surface == null) continue;
+                if (path.Points.Count < 2 || !(path.Width > 0) ||
+                    path.Points.Any(point => point == null || point.Count != 2 || !float.IsFinite(point[0]) || !float.IsFinite(point[1])))
+                    throw new InvalidOperationException($"Map '{mapId}' has road '{path.Id}' without two or more finite points and a positive width.");
+                roads.Add(new VulcanusImportedMap.RoadPath
+                {
+                    points = path.Points.Select(point => new Vector2(point[0], height - point[1])).ToArray(),
+                    width = path.Width,
+                    terrainId = surface.Substring(SurfaceTagPrefix.Length),
+                });
+            }
+            return roads.ToArray();
         }
 
         // ── Relief ────────────────────────────────────────────────────────────

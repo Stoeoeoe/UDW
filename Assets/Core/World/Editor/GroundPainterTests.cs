@@ -69,7 +69,7 @@ namespace Core.World.Editor
         private static Color32[] Paint(GroundMaterialMap materials, TerrainPalette palette, int seed = 1, WorldMaps maps = null)
         {
             maps ??= new WorldMaps(materials.Width / GroundMaterialMap.CellsPerTile, materials.Height / GroundMaterialMap.CellsPerTile);
-            return GroundPainter.PaintPixels(materials, maps, new TerrainHeightField(maps, seed), palette, seed);
+            return GroundPainter.PaintPixels(materials, maps, new TerrainHeightField(maps, seed), palette, seed, Array.Empty<GroundRoad>());
         }
 
         [Test]
@@ -111,7 +111,7 @@ namespace Core.World.Editor
             foreach (var tile in plateau.allPositionsWithin) maps.Levels[maps.Index(tile.x, tile.y)] = 1;
             var heights = new TerrainHeightField(maps, 1);
 
-            var pixels = GroundPainter.PaintPixels(materials, maps, heights, Palette(), 1);
+            var pixels = GroundPainter.PaintPixels(materials, maps, heights, Palette(), 1, Array.Empty<GroundRoad>());
 
             var movedOff = 0;
             for (var y = 0; y < heights.Height; y++)
@@ -124,6 +124,35 @@ namespace Core.World.Editor
             }
 
             Assert.Greater(movedOff, 0, "The plateau's outline should leave the tile borders somewhere, or the test proves nothing.");
+        }
+
+        [Test]
+        public void ARoadPaintsItsMaterialAlongItsCurveButNotOverACliff()
+        {
+            // Grass with a raised strip along the north; a dirt road two tiles wide runs east along the foot of its cliff.
+            var maps = new WorldMaps(8, 6);
+            var materials = new GroundMaterialMap(8, 6);
+            materials.FillTiles(new RectInt(0, 0, 8, 6), GroundMaterial.Grass);
+            for (var x = 0; x < 8; x++)
+            for (var y = 3; y < 6; y++)
+                maps.Levels[maps.Index(x, y)] = 1;
+            var heights = new TerrainHeightField(maps, 1);
+            var road = new GroundRoad(new[] { new Vector2(0, 2.5f), new Vector2(8, 2.5f) }, 2, GroundMaterial.Dirt);
+
+            var pixels = GroundPainter.PaintPixels(materials, maps, heights, Palette(), 1, new[] { road });
+
+            // Road texels are worn a little lighter or darker, so they match their material's grey within a few steps.
+            bool Shows(GroundMaterial expected, float x, float y) =>
+                Mathf.Abs(pixels[(int)(y * 16) * heights.Width + (int)(x * 16)].r - Grey(expected).r) <= 4;
+            // On the road's level, its middle and most of its width.
+            Assert.IsTrue(Shows(GroundMaterial.Dirt, 4, 2.5f));
+            Assert.IsTrue(Shows(GroundMaterial.Dirt, 4, 1.9f));
+            // Beyond its edge, and up the cliff it runs along, the ground stays.
+            Assert.IsTrue(Shows(GroundMaterial.Grass, 4, 1.2f));
+            for (var y = 0; y < heights.Height; y++)
+            for (var x = 0; x < heights.Width; x++)
+                if (heights.Heights[y * heights.Width + x] >= 1)
+                    Assert.AreEqual(Grey(GroundMaterial.Grass), pixels[y * heights.Width + x], $"Texel {x},{y} on the cliff top");
         }
 
         [Test]

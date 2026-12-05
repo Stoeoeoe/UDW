@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Core.World
@@ -33,10 +34,11 @@ namespace Core.World
             Watered,
         }
 
-        public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed)
+        public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
+            IReadOnlyList<GroundRoad> roads)
         {
             _palette = palette;
-            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed);
+            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed, roads);
             _pixels = (Color32[])_ground.Clone();
             _width = materials.Width * TileSize / GroundMaterialMap.CellsPerTile;
             _height = materials.Height * TileSize / GroundMaterialMap.CellsPerTile;

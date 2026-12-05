@@ -18,6 +18,18 @@ namespace Core.Tile.Vulcanus
             public TerrainType terrainType;
         }
 
+        /// <summary>
+        /// A road painted as a curve on a baked island: points in tile units from the map's south-west corner, the
+        /// painted width in tiles and the terrain it is painted with.
+        /// </summary>
+        [Serializable]
+        public struct RoadPath
+        {
+            public Vector2[] points;
+            public float width;
+            public string terrainId;
+        }
+
         [SerializeField] private string mapId;
         [SerializeField] private string mapName;
         [SerializeField] private int width;
@@ -44,6 +56,12 @@ namespace Core.Tile.Vulcanus
         [SerializeField] private TileSlope[] reliefSlopes = Array.Empty<TileSlope>();
         [Tooltip("Ladders, each given by the tile at its foot, south of a straight cliff one level high.")]
         [SerializeField] private Vector2Int[] ladders = Array.Empty<Vector2Int>();
+
+        [Header("Roads")]
+        [Tooltip("The baked island's roads as curves, painted over the ground.")]
+        [SerializeField] private RoadPath[] roads = Array.Empty<RoadPath>();
+        [Tooltip("The tiles the island's roads mostly cover, from its roads layer, with the road's terrain.")]
+        [SerializeField] private TerrainCell[] roadCells = Array.Empty<TerrainCell>();
 
         [Header("Water")]
         [Tooltip("The map's drawn water layers, each holding its bodies' surfaces and banks as children.")]
@@ -92,6 +110,21 @@ namespace Core.Tile.Vulcanus
         /// <summary>The objects of the map's object layers, which the map also shows as child objects.</summary>
         public IReadOnlyList<PlacedObject> PlacedObjects => placedObjects;
         public void SetPlacedObjects(PlacedObject[] objects) => placedObjects = objects;
+
+        /// <summary>The baked island's roads as curves (<see cref="RoadPath"/>); empty on other maps.</summary>
+        public IReadOnlyList<RoadPath> Roads => roads;
+
+        /// <summary>
+        /// The tiles the island's roads mostly cover, with the road's terrain. They are kept apart from
+        /// <see cref="TerrainCells"/>, which hold the ground under the roads.
+        /// </summary>
+        public IReadOnlyList<TerrainCell> RoadCells => roadCells;
+
+        public void SetRoads(RoadPath[] paths, TerrainCell[] cells)
+        {
+            roads = paths;
+            roadCells = cells;
+        }
 
         /// <summary>
         /// The map's drawn water layers. Each holds a blocking gameplay tile, marked freshwater where the body is, on every

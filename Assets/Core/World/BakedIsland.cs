@@ -29,6 +29,12 @@ namespace Core.World
         /// <summary>The water tiles, sea and ponds, which nothing may enter.</summary>
         public IReadOnlyList<Vector2Int> Water { get; }
 
+        /// <summary>The island's roads, painted over the ground as curves.</summary>
+        public IReadOnlyList<GroundRoad> Roads { get; }
+
+        /// <summary>The tiles the roads mostly cover, with the road's material, which they take for gameplay.</summary>
+        public IReadOnlyDictionary<Vector2Int, GroundMaterial> RoadTiles { get; }
+
         /// <summary>The pond tiles of freshwater, which refill a watering can.</summary>
         public IReadOnlyList<Vector2Int> Freshwater { get; }
 
@@ -93,6 +99,15 @@ namespace Core.World
                 Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), material);
             }
             RoundSandEdges(Materials, Maps);
+
+            // Roads lie over the ground, as curves and as the tiles they mostly cover.
+            GroundMaterial RoadMaterial(string terrainId) => materials.TryGetValue(terrainId, out var material)
+                ? material
+                : throw new InvalidOperationException($"Island ground has no material for road terrain '{terrainId}' of map '{map.MapId}'.");
+            Roads = map.Roads.Select(road => new GroundRoad(road.points, road.width, RoadMaterial(road.terrainId))).ToArray();
+            var roadTiles = new Dictionary<Vector2Int, GroundMaterial>();
+            foreach (var cell in map.RoadCells) roadTiles[new Vector2Int(cell.x, cell.y)] = RoadMaterial(cell.terrainId);
+            RoadTiles = roadTiles;
 
             var anchors = map.GetComponentsInChildren<VulcanusMapAnchor>(true);
             var landings = anchors.Where(anchor => anchor.Tags.Contains("island-landing")).ToArray();

@@ -131,6 +131,13 @@ namespace Core.World
         /// <summary>The island's freshwater pond tiles.</summary>
         private readonly HashSet<Vector2Int> _freshwater = new();
 
+        /// <summary>The island's road tiles with their material, which they take for gameplay over the ground's.</summary>
+        private IReadOnlyDictionary<Vector2Int, GroundMaterial> _roadTiles = new Dictionary<Vector2Int, GroundMaterial>();
+
+        /// <summary>The material a tile takes for gameplay: its road's where a road mostly covers it, else its ground's.</summary>
+        internal GroundMaterial TileMaterial(Vector2Int tile) =>
+            _roadTiles.TryGetValue(tile, out var road) ? road : Materials.MainAt(tile.x, tile.y);
+
         /// <summary>Whether a tile is freshwater, which refills a watering can.</summary>
         internal bool IsFreshwater(Vector2Int tile) => _freshwater.Contains(tile);
 
@@ -199,6 +206,7 @@ namespace Core.World
                 blocked.AddRange(baked.Water);
                 blocked.AddRange(baked.Trees);
                 _freshwater.UnionWith(baked.Freshwater);
+                _roadTiles = baked.RoadTiles;
                 // Characters stand about a tile below their root, so the root goes on the landing's north edge.
                 spawnPosition = baked.Landing + new Vector2(0.5f, 1);
             }
@@ -330,7 +338,8 @@ namespace Core.World
         private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, WorldMaps maps, TerrainHeightField heights,
             GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
         {
-            _groundCanvas = new GroundCanvas(materials, maps, heights, terrainPalette, generation.seed);
+            _groundCanvas = new GroundCanvas(materials, maps, heights, terrainPalette, generation.seed,
+                baked?.Roads ?? Array.Empty<GroundRoad>());
             var land = scenery.CreateLand(heights, materials, _groundCanvas, landMaterial, baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
             var cliffCurves = scenery.CreateCliffs(land, heights, cliff, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1);

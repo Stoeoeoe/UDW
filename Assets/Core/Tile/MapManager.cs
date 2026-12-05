@@ -630,7 +630,7 @@ namespace Core.Tile
             for (var y = 0; y < _generatedMaps.Height; y++)
             for (var x = 0; x < _generatedMaps.Width; x++)
             {
-                var material = _generatedMaterials.MainAt(x, y);
+                var material = _generated.TileMaterial(new Vector2Int(x, y));
                 var terrainType = material switch
                 {
                     GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
