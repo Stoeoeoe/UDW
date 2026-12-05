@@ -72,11 +72,15 @@ namespace Interaction
         }
 
         /// <summary>The usable target under the pointer; where targets overlap, the one in front (lowest on screen).</summary>
-        public AbstractInteractable FindUnderPointer(Vector2 point)
+        /// <param name="view">
+        /// On ground with heights, the point of the view under the pointer (<see cref="Core.World.GroundSurface.ScreenToView"/>),
+        /// which upright sprites are tested against; <paramref name="point"/> is then the ground point. On flat maps, none.
+        /// </param>
+        public AbstractInteractable FindUnderPointer(Vector2 point, Vector2? view = null)
         {
             AbstractInteractable best = null;
             foreach (var candidate in Candidates())
-                if ((!best || candidate.transform.position.y < best.transform.position.y) && candidate.IsUnderPointer(point))
+                if ((!best || candidate.transform.position.y < best.transform.position.y) && candidate.IsUnderPointer(point, view ?? point))
                     best = candidate;
             return best;
         }

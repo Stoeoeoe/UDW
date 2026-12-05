@@ -8,6 +8,7 @@ using Core.Game;
 using Core.Location;
 using Core.Tile;
 using Core.TimeAndWeather;
+using Core.World;
 using MoreMountains.Feedbacks;
 using Sirenix.OdinInspector;
 using UnityEngine;
@@ -188,13 +189,30 @@ namespace Interaction
         }
 
         /// <summary>Whether the point is over a visible pixel of the target's sprites, or inside the interaction collider without a target.</summary>
-        public bool IsUnderPointer(Vector2 point)
+        /// <param name="point">The point on the ground under the pointer, which the interaction collider is tested against.</param>
+        /// <param name="view">
+        /// The point of the view under the pointer, which the target's sprites are tested against: on flat maps the same
+        /// point; on ground with heights, sprites standing upright (<see cref="UprightSprite"/>) are found where it meets
+        /// their plane.
+        /// </param>
+        public bool IsUnderPointer(Vector2 point, Vector2 view)
         {
             if (!target) return _interactionCollider.OverlapPoint(point);
             target.GetComponentsInChildren(false, TargetSprites);
             foreach (var sprite in TargetSprites)
-                if (sprite.enabled && IsOpaquePixel(sprite, point)) return true;
+                if (sprite.enabled && IsOpaquePixel(sprite, OnSpritePlane(sprite, view))) return true;
             return false;
+        }
+
+        /// <summary>
+        /// Where a view point lies on a sprite's plane, in world space. An upright sprite stands on the plane y = its y,
+        /// and height h shows h higher in the view, so the view point (x, v) meets it at (x, its y, -(v - its y)).
+        /// </summary>
+        private static Vector3 OnSpritePlane(SpriteRenderer sprite, Vector2 view)
+        {
+            if (!sprite.TryGetComponent<UprightSprite>(out _)) return new Vector3(view.x, view.y, sprite.transform.position.z);
+            var y = sprite.transform.position.y;
+            return new Vector3(view.x, y, -(view.y - y));
         }
 
         /// <summary>Whether a tile the footprint covers is the character's tile or one of the eight around it.</summary>
@@ -242,13 +260,12 @@ namespace Interaction
             return FootprintBuffer;
         }
 
-        private static bool IsOpaquePixel(SpriteRenderer renderer, Vector2 point)
+        private static bool IsOpaquePixel(SpriteRenderer renderer, Vector3 point)
         {
             var sprite = renderer.sprite;
             if (!sprite) return false;
-            var bounds = renderer.bounds;
-            if (!bounds.Contains(new Vector3(point.x, point.y, bounds.center.z))) return false;
             var local = (Vector2)renderer.transform.InverseTransformPoint(point);
+            if (!sprite.bounds.Contains(new Vector3(local.x, local.y, sprite.bounds.center.z))) return false;
             if (renderer.flipX) local.x = -local.x;
             if (renderer.flipY) local.y = -local.y;
             // Sprite-rect pixels from the pivot, then into the texture, also for sprites packed into an atlas.

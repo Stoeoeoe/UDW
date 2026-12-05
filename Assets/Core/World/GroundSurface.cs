@@ -38,6 +38,9 @@ namespace Core.World
             _camera = camera;
         }
 
+        /// <summary>The point of the view shown at a screen position: x as on the ground, y as the ground's y plus its height.</summary>
+        public Vector2 ScreenToView(Vector2 screenPosition) => _camera.ScreenToView(screenPosition);
+
         /// <summary>
         /// The point on the ground shown at a screen position, in world space: the first ground along the view, as the
         /// land shader finds it. Height h at ground (x, y) shows at (x, y + h), so from the highest level down, the ground

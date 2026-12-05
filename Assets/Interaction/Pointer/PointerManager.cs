@@ -176,7 +176,9 @@ namespace Interaction.Pointer
             }
 
             var player = _characterManager.MainCharacter;
-            var interactable = player ? player.InteractionSensor.FindUnderPointer(worldPos) : null;
+            var interactable = player
+                ? player.InteractionSensor.FindUnderPointer(worldPos, ground?.ScreenToView(mouseScreenPos))
+                : null;
             if (interactable != CurrentInteractableUnderPointer)
             {
                 CurrentInteractableUnderPointer = interactable;
