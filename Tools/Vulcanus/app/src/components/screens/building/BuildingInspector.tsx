@@ -209,8 +209,8 @@ export function BuildingInspector({
               onChange={(e) => replace({ ...opening, size: e.target.value as WindowSize })}
             >
               <option value="small">Small (a slit)</option>
-              <option value="medium">Medium (two tiles tall)</option>
-              <option value="large">Large (as tall as the wall allows)</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
             </CompactSelect>
           </Field>
         )}

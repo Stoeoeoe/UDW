@@ -82,6 +82,9 @@ test('renders the terrace house and reopens a moved entrance with its original I
     await window.mouse.move(x - Math.min(box.width / 3, 180), y + box.height / 8, { steps: 5 });
     await window.mouse.up();
     expect(await orbit.screenshot()).not.toEqual(initialAngle);
+    const withRoof = await orbit.screenshot();
+    await window.getByRole('button', { name: 'Hide roof', exact: true }).click();
+    expect(await orbit.screenshot()).not.toEqual(withRoof);
     await window.getByRole('button', { name: 'Game camera', exact: true }).click();
     await expect.poll(readPreview).toBe(before);
     await window.getByRole('button', { name: 'Door (D)', exact: true }).click();
@@ -94,6 +97,15 @@ test('renders the terrace house and reopens a moved entrance with its original I
         return after !== '' && after !== before;
       })
       .toBe(true);
+    const movedDoor = await readPreview();
+    await window.getByRole('button', { name: 'Window (N)', exact: true }).click();
+    await plan.click({ position: { x: tile * 4.5, y: tile * 4.5 } });
+    await expect
+      .poll(async () => {
+        const preview = await readPreview();
+        return preview !== '' && preview !== movedDoor;
+      })
+      .toBe(true);
     savedPreview = await readPreview();
     await window.keyboard.press('Control+s');
     await expect
@@ -101,7 +113,10 @@ test('renders the terrace house and reopens a moved entrance with its original I
         async () =>
           JSON.parse(await readFile(path.join(project, buildingPath), 'utf8')).floors[0].openings,
       )
-      .toEqual([{ id: 'entrance', kind: 'door', x: 2, y: 4 }]);
+      .toEqual([
+        { id: 'entrance', kind: 'door', x: 2, y: 4 },
+        { id: 'window-1', kind: 'window', size: 'medium', x: 4, y: 4 },
+      ]);
   } finally {
     await editor.app.close();
   }

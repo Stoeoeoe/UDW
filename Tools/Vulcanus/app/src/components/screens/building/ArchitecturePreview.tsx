@@ -109,6 +109,7 @@ async function loadArchitectureScene(
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.fromArray(piece.position);
+      if (piece.roof) mesh.userData.roof = true;
       if (piece.turn) mesh.rotation.y = (piece.turn * Math.PI) / 2;
       if (piece.scale) {
         mesh.scale.fromArray(piece.scale);
@@ -203,13 +204,18 @@ function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene) {
   observer.observe(host);
   resize();
 
-  return () => {
+  const dispose = () => {
     observer.disconnect();
     controls.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
   };
+  return { render, dispose };
+}
+
+function setRoofVisible(scene: THREE.Scene, visible: boolean) {
+  for (const part of scene.children) if (part.userData.roof) part.visible = visible;
 }
 
 export function ArchitecturePreview({
@@ -223,7 +229,9 @@ export function ArchitecturePreview({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const orbitHost = useRef<HTMLDivElement>(null);
+  const orbit = useRef<ReturnType<typeof mountOrbitView>>();
   const [mode, setMode] = useState<'game' | 'orbit'>('game');
+  const [showRoof, setShowRoof] = useState(true);
   const [scene, setScene] = useState<THREE.Scene>();
   const [error, setError] = useState('');
   const problems = useMemo(
@@ -263,12 +271,26 @@ export function ArchitecturePreview({
     if (!scene) return;
     setError('');
     try {
-      if (mode === 'orbit' && orbitHost.current) return mountOrbitView(orbitHost.current, scene);
-      if (mode === 'game' && canvas.current) drawGameCamera(canvas.current, scene);
+      if (mode === 'orbit' && orbitHost.current) {
+        orbit.current = mountOrbitView(orbitHost.current, scene);
+        return () => {
+          orbit.current?.dispose();
+          orbit.current = undefined;
+        };
+      }
+      if (mode === 'game' && canvas.current) {
+        setRoofVisible(scene, true);
+        drawGameCamera(canvas.current, scene);
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
   }, [mode, scene]);
+  useEffect(() => {
+    if (!scene || mode !== 'orbit') return;
+    setRoofVisible(scene, showRoof);
+    orbit.current?.render();
+  }, [mode, scene, showRoof]);
 
   return (
     <Flex p={3} h="full" minH={0} direction="column" gap={2}>
@@ -288,6 +310,16 @@ export function ArchitecturePreview({
           3D orbit
         </Button>
       </ButtonGroup>
+      {building && mode === 'orbit' && (
+        <Button
+          size="xs"
+          variant="outline"
+          alignSelf="start"
+          onClick={() => setShowRoof(!showRoof)}
+        >
+          {showRoof ? 'Hide roof' : 'Show roof'}
+        </Button>
+      )}
       {problems.length > 0 ? (
         <Text>{problems.join(' ')}</Text>
       ) : mode === 'orbit' ? (

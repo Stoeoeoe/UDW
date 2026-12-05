@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import type { Building } from '../../../types/building';
-import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { buildGrid, isFloor, isWall } from '../../../lib/buildings/grid';
 import { findRegions, roomsByRegion } from '../../../lib/buildings/rooms';
 import { floorPlan, withFloor } from '../../../lib/buildings/plan';
 import type { PlanIssue } from '../../../lib/buildings/validate';
-import { doorwayFits } from '../../../lib/buildings/architectureKit';
 import {
   addOpening,
   addWall,
@@ -41,7 +39,6 @@ type Cell = { x: number; y: number };
 export function PlanCanvas({
   building,
   floor,
-  kit,
   issues,
   tool,
   scale,
@@ -52,7 +49,6 @@ export function PlanCanvas({
 }: {
   building: Building;
   floor: number;
-  kit: ArchitectureKit | null;
   issues: PlanIssue[];
   tool: PlanTool;
   scale: number;
@@ -74,11 +70,8 @@ export function PlanCanvas({
   const tile = 16 * scale;
   const entrance =
     ground && plan.openings.find((entry) => entry.kind === 'door' && entry.y === grid.depth - 1);
-  const refusalAt = (kind: 'door' | 'window', cell: Cell) => {
-    const reason = openingRefusal(plan, kind, cell.x, cell.y, ground);
-    if (reason || !kit || kind !== 'door' || !ground || cell.y !== grid.depth - 1) return reason;
-    return doorwayFits(kit, grid.width, cell.x) ? null : 'The doorway bay does not fit here.';
-  };
+  const refusalAt = (kind: 'door' | 'window', cell: Cell) =>
+    openingRefusal(plan, kind, cell.x, cell.y, ground);
 
   const ghost: Cell[] =
     (tool === 'wall' || tool === 'erase') && hover

@@ -147,7 +147,6 @@ function BuildingWorkspace({ building }: { building: Building }) {
         <PlanCanvas
           building={building}
           floor={floor}
-          kit={kit}
           issues={issues}
           tool={tool}
           scale={scale}

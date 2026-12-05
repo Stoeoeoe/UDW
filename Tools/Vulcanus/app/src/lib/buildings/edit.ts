@@ -121,6 +121,7 @@ export function openingRefusal(
   if ((x === 0 || x === building.width - 1) && (y === 0 || y === south)) return 'Not on a corner.';
   if (building.openings.some((opening) => opening.x === x && opening.y === y))
     return 'There is already an opening here.';
+  if (kind === 'window' && !outer) return 'Windows go in an exterior wall.';
   if (kind === 'door' && outer && !ground)
     return 'Only the ground floor has a door to the outside.';
   if (kind === 'door' && outer && y !== south)
