@@ -57,9 +57,13 @@
               },
               "required": ["min", "max"],
               "additionalProperties": false
+            },
+            "sandyLowland": {
+              "type": "boolean",
+              "description": "On, every tile at sea level is sand, so grass starts on the first raised level. Off, sand reaches inland only as far as the beach width."
             }
           },
-          "required": ["climate", "relief", "shoreRise", "minimumPlateau", "beachWidth"],
+          "required": ["climate", "relief", "shoreRise", "minimumPlateau", "beachWidth", "sandyLowland"],
           "additionalProperties": false
         },
         "landforms": {
