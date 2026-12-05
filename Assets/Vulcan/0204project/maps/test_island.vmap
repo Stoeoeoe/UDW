@@ -796,7 +796,7 @@
           1,
           1,
           1,
-          0,
+          1,
           0,
           0,
           1,
@@ -942,57 +942,7 @@
           1,
           1,
           1,
-          0,
           1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          3,
-          3,
-          2,
-          2,
-          2,
-          2
-        ],
-        [
-          2,
-          2,
-          2,
-          2,
-          2,
-          2,
-          2,
-          3,
-          3,
-          3,
-          3,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          0,
           1,
           1,
           1,
@@ -1042,7 +992,7 @@
           1,
           1,
           1,
-          0,
+          1,
           1,
           1,
           1,
@@ -1092,7 +1042,57 @@
           1,
           1,
           1,
-          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          3,
+          3,
+          2,
+          2,
+          2,
+          2
+        ],
+        [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
           1,
           1,
           1,
@@ -2548,8 +2548,8 @@
           112,
           144,
           112,
+          50,
           113,
-          82,
           114,
           50,
           177,
@@ -2598,8 +2598,8 @@
           112,
           50,
           144,
-          345,
-          16,
+          112,
+          51,
           343,
           114,
           50,
@@ -2648,8 +2648,8 @@
           50,
           50,
           50,
-          145,
-          50,
+          112,
+          313,
           16,
           112,
           114,
@@ -2743,9 +2743,9 @@
           50,
           50,
           112,
-          113,
-          82,
-          114,
+          112,
+          50,
+          50,
           50,
           50,
           50,
@@ -2793,9 +2793,9 @@
           208,
           112,
           50,
-          313,
-          80,
-          310,
+          112,
+          50,
+          50,
           50,
           50,
           144,
@@ -2843,9 +2843,9 @@
           112,
           50,
           208,
-          51,
-          290,
-          342,
+          50,
+          209,
+          112,
           144,
           112,
           50,
@@ -2893,9 +2893,9 @@
           144,
           50,
           112,
-          145,
-          18,
-          146,
+          144,
+          50,
+          144,
           144,
           176,
           112,
@@ -4155,56 +4155,6 @@
           null,
           null,
           null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
           0,
           null,
           null,
@@ -4305,16 +4255,16 @@
           null,
           null,
           null,
-          null,
-          0,
           0,
           null,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
           null,
           null,
           null,
@@ -4356,215 +4306,15 @@
           null,
           null,
           null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          0,
           0,
           null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
           0,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
           0,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
           0,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          0,
+          0,
+          0,
           null,
           null,
           null,
@@ -4662,7 +4412,7 @@
           null,
           null,
           null,
-          null,
+          0,
           0,
           null,
           null,
@@ -4712,156 +4462,6 @@
           null,
           null,
           null,
-          null,
-          0,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          0,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          0,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          0,
           0,
           null,
           null,
@@ -5011,7 +4611,7 @@
           null,
           null,
           null,
-          null,
+          0,
           null,
           null,
           null,
@@ -5061,7 +4661,407 @@
           null,
           null,
           null,
+          0,
           null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
           null,
           null,
           null,
@@ -5445,13 +5445,18 @@
         "entries": [
           {
             "x": 17,
-            "y": 11,
+            "y": 10,
             "v": 211
           },
           {
             "x": 17,
-            "y": 12,
+            "y": 11,
             "v": 48
+          },
+          {
+            "x": 17,
+            "y": 12,
+            "v": 80
           },
           {
             "x": 18,
@@ -5461,102 +5466,117 @@
           {
             "x": 19,
             "y": 13,
-            "v": 80
+            "v": 178
           },
           {
             "x": 21,
             "y": 13,
-            "v": 178
+            "v": 16
           },
           {
             "x": 22,
             "y": 13,
-            "v": 16
+            "v": 179
           },
           {
             "x": 23,
             "y": 13,
-            "v": 179
+            "v": 16
           },
           {
             "x": 24,
             "y": 13,
-            "v": 16
-          },
-          {
-            "x": 25,
-            "y": 13,
             "v": 178
           },
           {
-            "x": 26,
+            "x": 25,
             "y": 13,
             "v": 290
           },
           {
             "x": 26,
-            "y": 14,
+            "y": 13,
             "v": 211
           },
           {
-            "x": 26,
-            "y": 15,
+            "x": 25,
+            "y": 14,
             "v": 48
           },
           {
-            "x": 26,
-            "y": 16,
+            "x": 24,
+            "y": 15,
             "v": 16
           },
           {
-            "x": 26,
-            "y": 17,
+            "x": 25,
+            "y": 15,
             "v": 178
           },
           {
-            "x": 25,
-            "y": 19,
+            "x": 24,
+            "y": 16,
             "v": 211
           },
           {
-            "x": 25,
-            "y": 20,
+            "x": 23,
+            "y": 17,
             "v": 179
           },
           {
-            "x": 25,
-            "y": 21,
+            "x": 23,
+            "y": 18,
             "v": 290
           },
           {
-            "x": 25,
-            "y": 22,
+            "x": 23,
+            "y": 19,
             "v": 48
           },
           {
-            "x": 25,
+            "x": 23,
+            "y": 20,
+            "v": 210
+          },
+          {
+            "x": 23,
+            "y": 21,
+            "v": 211
+          },
+          {
+            "x": 23,
+            "y": 22,
+            "v": 16
+          },
+          {
+            "x": 23,
             "y": 23,
             "v": 210
           },
           {
             "x": 23,
             "y": 24,
-            "v": 211
-          },
-          {
-            "x": 24,
-            "y": 24,
-            "v": 16
+            "v": 80
           },
           {
             "x": 23,
             "y": 25,
-            "v": 210
+            "v": 16
           },
           {
             "x": 23,
             "y": 26,
             "v": 80
+          },
+          {
+            "x": 23,
+            "y": 27,
+            "v": 210
+          },
+          {
+            "x": 23,
+            "y": 28,
+            "v": 179
           }
         ]
       },
@@ -5577,110 +5597,110 @@
         {
           "id": "trees-0",
           "objectId": "base:tree",
-          "x": 296,
-          "y": 255
+          "x": 392,
+          "y": 271
         },
         {
           "id": "trees-1",
           "objectId": "base:tree",
-          "x": 280,
-          "y": 31
+          "x": 424,
+          "y": 63
         },
         {
           "id": "trees-2",
           "objectId": "base:tree",
-          "x": 264,
-          "y": 175
+          "x": 392,
+          "y": 319
         },
         {
           "id": "trees-3",
           "objectId": "base:tree",
-          "x": 200,
-          "y": 79
+          "x": 184,
+          "y": 271
         },
         {
           "id": "trees-4",
           "objectId": "base:tree",
-          "x": 360,
-          "y": 191
+          "x": 376,
+          "y": 63
         },
         {
           "id": "trees-5",
           "objectId": "base:tree",
-          "x": 184,
-          "y": 127
+          "x": 472,
+          "y": 63
         },
         {
           "id": "trees-6",
           "objectId": "base:tree",
-          "x": 280,
-          "y": 319
+          "x": 312,
+          "y": 223
         },
         {
           "id": "trees-7",
           "objectId": "base:tree",
-          "x": 216,
-          "y": 207
+          "x": 488,
+          "y": 223
         },
         {
           "id": "trees-8",
           "objectId": "base:tree",
-          "x": 216,
-          "y": 31
+          "x": 440,
+          "y": 271
         },
         {
           "id": "trees-9",
-          "objectId": "base:tree",
-          "x": 376,
-          "y": 15
-        },
-        {
-          "id": "trees-10",
-          "objectId": "base:tree",
-          "x": 168,
-          "y": 207
-        },
-        {
-          "id": "trees-11",
-          "objectId": "base:tree",
-          "x": 280,
-          "y": -33
-        },
-        {
-          "id": "trees-12",
-          "objectId": "base:tree",
-          "x": 184,
-          "y": 255
-        },
-        {
-          "id": "trees-13",
           "objectId": "base:tree",
           "x": 328,
           "y": 15
         },
         {
+          "id": "trees-10",
+          "objectId": "base:tree",
+          "x": 248,
+          "y": 303
+        },
+        {
+          "id": "trees-11",
+          "objectId": "base:tree",
+          "x": 424,
+          "y": 191
+        },
+        {
+          "id": "trees-12",
+          "objectId": "base:tree",
+          "x": 488,
+          "y": 271
+        },
+        {
+          "id": "trees-13",
+          "objectId": "base:tree",
+          "x": 216,
+          "y": 207
+        },
+        {
           "id": "trees-14",
           "objectId": "base:tree",
-          "x": 232,
-          "y": 287
+          "x": 456,
+          "y": 319
         },
         {
           "id": "trees-15",
           "objectId": "base:tree",
-          "x": 344,
-          "y": 239
+          "x": 472,
+          "y": 159
         },
         {
           "id": "trees-16",
           "objectId": "base:tree",
-          "x": 232,
-          "y": 127
+          "x": 392,
+          "y": -1
         },
         {
           "id": "trees-17",
           "objectId": "base:tree",
-          "x": 376,
-          "y": 79
+          "x": 328,
+          "y": 271
         },
         {
           "id": "scenery.forage.1",
@@ -5701,10 +5721,10 @@
           "y": 179
         },
         {
-          "id": "scenery.forage.4",
-          "objectId": "base:wildflower",
-          "x": 388,
-          "y": 171
+          "id": "scenery.forage.5",
+          "objectId": "base:loose-rock",
+          "x": 376,
+          "y": 163
         }
       ]
     },
@@ -5812,8 +5832,8 @@
         "id": "bushes-0",
         "name": "Wild bush",
         "position": [
-          568,
-          376
+          152,
+          136
         ],
         "tags": [
           "island-placeholder"
@@ -5821,17 +5841,6 @@
       },
       {
         "id": "bushes-1",
-        "name": "Wild bush",
-        "position": [
-          408,
-          440
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-2",
         "name": "Wild bush",
         "position": [
           424,
@@ -5842,7 +5851,29 @@
         ]
       },
       {
+        "id": "bushes-2",
+        "name": "Wild bush",
+        "position": [
+          408,
+          152
+        ],
+        "tags": [
+          "island-placeholder"
+        ]
+      },
+      {
         "id": "bushes-3",
+        "name": "Wild bush",
+        "position": [
+          392,
+          184
+        ],
+        "tags": [
+          "island-placeholder"
+        ]
+      },
+      {
+        "id": "bushes-4",
         "name": "Wild bush",
         "position": [
           408,
@@ -5853,22 +5884,11 @@
         ]
       },
       {
-        "id": "bushes-4",
-        "name": "Wild bush",
-        "position": [
-          536,
-          360
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
         "id": "bushes-5",
         "name": "Wild bush",
         "position": [
-          344,
-          392
+          408,
+          120
         ],
         "tags": [
           "island-placeholder"
@@ -5879,7 +5899,7 @@
         "name": "Wild bush",
         "position": [
           360,
-          360
+          104
         ],
         "tags": [
           "island-placeholder"
@@ -5889,8 +5909,8 @@
         "id": "bushes-7",
         "name": "Wild bush",
         "position": [
-          520,
-          376
+          456,
+          232
         ],
         "tags": [
           "island-placeholder"
@@ -5900,8 +5920,8 @@
         "id": "bushes-8",
         "name": "Wild bush",
         "position": [
-          536,
-          312
+          440,
+          376
         ],
         "tags": [
           "island-placeholder"
@@ -5911,8 +5931,8 @@
         "id": "bushes-9",
         "name": "Wild bush",
         "position": [
-          600,
-          296
+          392,
+          88
         ],
         "tags": [
           "island-placeholder"
@@ -5922,8 +5942,8 @@
         "id": "bushes-10",
         "name": "Wild bush",
         "position": [
-          632,
-          424
+          456,
+          152
         ],
         "tags": [
           "island-placeholder"
@@ -5933,8 +5953,8 @@
         "id": "bushes-11",
         "name": "Wild bush",
         "position": [
-          568,
-          328
+          408,
+          136
         ],
         "tags": [
           "island-placeholder"
@@ -5944,8 +5964,8 @@
         "id": "stones-0",
         "name": "Loose stone",
         "position": [
-          216,
-          136
+          424,
+          344
         ],
         "tags": [
           "island-placeholder"
@@ -5955,8 +5975,8 @@
         "id": "stones-1",
         "name": "Loose stone",
         "position": [
-          552,
-          200
+          312,
+          104
         ],
         "tags": [
           "island-placeholder"
@@ -5966,8 +5986,8 @@
         "id": "stones-2",
         "name": "Loose stone",
         "position": [
-          344,
-          472
+          328,
+          280
         ],
         "tags": [
           "island-placeholder"
@@ -5977,7 +5997,7 @@
         "id": "stones-3",
         "name": "Loose stone",
         "position": [
-          600,
+          616,
           184
         ],
         "tags": [
@@ -5988,8 +6008,8 @@
         "id": "stones-4",
         "name": "Loose stone",
         "position": [
-          424,
-          104
+          232,
+          200
         ],
         "tags": [
           "island-placeholder"
@@ -5999,8 +6019,8 @@
         "id": "stones-5",
         "name": "Loose stone",
         "position": [
-          328,
-          360
+          168,
+          264
         ],
         "tags": [
           "island-placeholder"
@@ -6010,8 +6030,8 @@
         "id": "stones-6",
         "name": "Loose stone",
         "position": [
-          344,
-          456
+          136,
+          248
         ],
         "tags": [
           "island-placeholder"
@@ -6021,8 +6041,8 @@
         "id": "stones-7",
         "name": "Loose stone",
         "position": [
-          120,
-          296
+          328,
+          104
         ],
         "tags": [
           "island-placeholder"
@@ -6032,8 +6052,8 @@
         "id": "stones-8",
         "name": "Loose stone",
         "position": [
-          568,
-          232
+          328,
+          424
         ],
         "tags": [
           "island-placeholder"
@@ -6046,31 +6066,67 @@
         "name": "Dirt Track · landing → forage",
         "points": [
           [
-            23.499362284670205,
+            23.5,
+            28.5
+          ],
+          [
+            23.485917893495614,
+            28.25
+          ],
+          [
+            23.47321278625248,
+            28
+          ],
+          [
+            23.463079183653846,
+            27.75
+          ],
+          [
+            23.456512506852437,
+            27.5
+          ],
+          [
+            23.454309092770416,
+            27.25
+          ],
+          [
+            23.457066194099408,
+            27
+          ],
+          [
+            23.470155982257573,
+            26.75
+          ],
+          [
+            23.48414164945318,
+            26.5
+          ],
+          [
+            23.498724569340414,
             26.25
           ],
           [
-            23.50453537185782,
+            23.51360611557346,
             26
           ],
           [
-            23.504747943634417,
+            23.523739718172088,
             25.75
           ],
           [
-            23.5,
+            23.52871372112916,
             25.5
           ],
           [
-            23.5,
+            23.528528124444673,
             25.25
           ],
           [
-            23.5,
+            23.52338201234917,
             25
           ],
           [
-            23.5,
+            23.513673553303736,
             24.75
           ],
           [
@@ -6078,196 +6134,192 @@
             24.5
           ],
           [
-            23.758494837154135,
-            24.39198967430827
+            23.5,
+            24.25
           ],
           [
-            24.01812926337195,
-            24.2862585267439
+            23.5,
+            24
           ],
           [
-            24.278134682752196,
-            24.18126936550439
+            23.5,
+            23.75
           ],
           [
-            24.53905066097188,
-            24.074529994592098
+            23.5,
+            23.5
           ],
           [
-            24.743028110737246,
-            23.978154414813986
+            23.5,
+            23.25
           ],
           [
-            24.929558443835102,
-            23.86150170549496
+            23.5,
+            23
           ],
           [
-            25.09059308582246,
-            23.720580056997
+            23.5,
+            22.75
           ],
           [
-            25.23204429351703,
-            23.56623177178809
+            23.5,
+            22.5
           ],
           [
-            25.353555553208736,
-            23.399077425570546
+            23.5158714412523,
+            22.228
           ],
           [
-            25.45491012395439,
-            23.21978363742352
+            23.52794190280935,
+            21.956
           ],
           [
-            25.536068600318593,
-            23.028996293196293
+            23.535624389724234,
+            21.684
           ],
           [
-            25.597164503653513,
-            22.827266071588653
+            23.538554588536172,
+            21.412
           ],
           [
-            25.638463702248366,
-            22.614995355294877
+            23.536590867270522,
+            21.14
           ],
           [
-            25.66020236843303,
-            22.393398842669235
+            23.52740282669006,
+            20.868000000000002
           ],
           [
-            25.67368634700281,
-            22.13729010349413
+            23.5145970672573,
+            20.596
           ],
           [
-            25.686989228096458,
-            21.882152113109562
+            23.502247301622525,
+            20.324
           ],
           [
-            25.700470977384633,
-            21.627032009544443
+            23.490660535511108,
+            20.052
           ],
           [
-            25.71438388367549,
-            21.37195502167959
+            23.48014424125004,
+            19.779863876247997
           ],
           [
-            25.72898023577718,
-            21.116946378395824
+            23.47584437230508,
+            19.55230437491834
           ],
           [
-            25.744512322497847,
-            20.862031308573954
+            23.479614275570338,
+            19.326474343402264
           ],
           [
-            25.761232432645656,
-            20.607235041094796
+            23.491604152516576,
+            19.102625127553086
           ],
           [
-            25.779392855028746,
-            20.35258280483917
+            23.511953061492058,
+            18.880894132686503
           ],
           [
-            25.799245878455274,
-            20.098099828687886
+            23.540788233138375,
+            18.661440247337637
           ],
           [
-            25.821043791733384,
-            19.843811341521757
+            23.57822491841729,
+            18.444443069484166
           ],
           [
-            25.84503888367124,
-            19.589742572221606
+            23.624286527196674,
+            18.23008405452828
           ],
           [
-            25.871435119286573,
-            19.3359139172892
+            23.678790030199224,
+            18.018501747008493
           ],
           [
-            25.9001074791263,
-            19.08231287477924
+            23.74152594259866,
+            17.809808796155643
           ],
           [
-            25.93079993504845,
-            18.82891384187752
+            23.812288702825143,
+            17.604096234275048
           ],
           [
-            25.963256254611498,
-            18.575691195339886
+            23.89087688933442,
+            17.401433003910515
           ],
           [
-            25.997220205373925,
-            18.322619311922193
+            23.97709355503045,
+            17.201865545239734
           ],
           [
-            26.032435554894203,
-            18.069672568380284
+            24.07074664414354,
+            17.00541746116779
           ],
           [
-            26.068646070730807,
-            17.816825341470004
+            24.171649453611785,
+            16.812089268042968
           ],
           [
-            26.105595520442225,
-            17.56405200794721
+            24.279621100969432,
+            16.621858229924996
           ],
           [
-            26.143027671586932,
-            17.311326944567746
+            24.394486963357547,
+            16.434678264775737
           ],
           [
-            26.180686291723397,
-            17.058624528087453
+            24.51607905720767,
+            16.25047990262158
           ],
           [
-            26.218315148410102,
-            16.805919135262187
+            24.64423633484863,
+            16.069170269290563
           ],
           [
-            26.255658009205533,
-            16.553185142847795
+            24.778804882052846,
+            15.890633065148304
           ],
           [
-            26.292458641668155,
-            16.30039692760012
+            24.91990229729262,
+            15.714373593585893
           ],
           [
-            26.328460813356454,
-            16.047528866275012
+            25.092388499250212,
+            15.50429137443766
           ],
           [
-            26.3634082918289,
-            15.79455533562832
+            25.2643167133192,
+            15.293237534989402
           ],
           [
-            26.397044844643975,
-            15.541450712415894
+            25.43517320710782,
+            15.081379905330866
           ],
           [
-            26.42911423936016,
-            15.288189373393575
+            25.604708536886395,
+            14.8685314026648
           ],
           [
-            26.45936024353593,
-            15.034745695317213
+            25.76439708809223,
+            14.648297816069178
           ],
           [
-            26.470427557460052,
-            14.779384148215687
+            25.913653538193515,
+            14.420240153645135
           ],
           [
-            26.47653665543298,
-            14.523526779519045
+            26.06070792521898,
+            14.190530943914236
           ],
           [
-            26.48018374450504,
-            14.267423209932314
+            26.20606802601631,
+            13.959551019512233
           ],
           [
-            26.48367161730078,
-            14.01130371871795
-          ],
-          [
-            26.48955448595381,
-            13.755423727089319
+            26.351687899845416,
+            13.728765924884065
           ],
           [
             26.5,
@@ -6285,6 +6337,22 @@
         "id": "trail-0-2",
         "name": "Dirt Track · forage → huge_stone",
         "points": [
+          [
+            26.5,
+            13.5
+          ],
+          [
+            26.25,
+            13.48939259934425
+          ],
+          [
+            26,
+            13.479128707675851
+          ],
+          [
+            25.75,
+            13.469506308694683
+          ],
           [
             25.5,
             13.460773722150638
@@ -6366,6 +6434,30 @@
         "name": "Dirt Track · forage → forage-2",
         "points": [
           [
+            26.5,
+            13.5
+          ],
+          [
+            26.25,
+            13.483690618005852
+          ],
+          [
+            26,
+            13.467236630411161
+          ],
+          [
+            25.75,
+            13.450512596213052
+          ],
+          [
+            25.5,
+            13.433413981242452
+          ],
+          [
+            25.25,
+            13.415857158164112
+          ],
+          [
             25,
             13.397779406476594
           ],
@@ -6426,13 +6518,18 @@
         "width": 1,
         "tags": [
           "island-road",
-          "surface:dirt"
+          "surface:dirt",
+          "fades-out"
         ]
       },
       {
         "id": "trail-0-3-2",
         "name": "Dirt Track · forage → forage-2",
         "points": [
+          [
+            19.75,
+            13.394602856913775
+          ],
           [
             19.5,
             13.397897664978768
@@ -6508,13 +6605,22 @@
           [
             17.520730832271695,
             11
+          ],
+          [
+            17.509498609228988,
+            10.75
+          ],
+          [
+            17.5,
+            10.5
           ]
         ],
         "closed": false,
         "width": 1,
         "tags": [
           "island-road",
-          "surface:dirt"
+          "surface:dirt",
+          "fades-in"
         ]
       }
     ],
@@ -6541,6 +6647,22 @@
         "shape": "rectangle",
         "position": [
           336,
+          416
+        ],
+        "size": [
+          16,
+          1
+        ],
+        "tags": [
+          "cliff"
+        ]
+      },
+      {
+        "id": "cliff-n-457",
+        "label": "Cliff edge",
+        "shape": "rectangle",
+        "position": [
+          400,
           416
         ],
         "size": [
@@ -6680,55 +6802,7 @@
         ]
       },
       {
-        "id": "cliff-n-502",
-        "label": "Cliff edge",
-        "shape": "rectangle",
-        "position": [
-          352,
-          400
-        ],
-        "size": [
-          16,
-          1
-        ],
-        "tags": [
-          "cliff"
-        ]
-      },
-      {
-        "id": "cliff-n-504",
-        "label": "Cliff edge",
-        "shape": "rectangle",
-        "position": [
-          384,
-          400
-        ],
-        "size": [
-          16,
-          1
-        ],
-        "tags": [
-          "cliff"
-        ]
-      },
-      {
-        "id": "cliff-e-505",
-        "label": "Cliff edge",
-        "shape": "rectangle",
-        "position": [
-          416,
-          400
-        ],
-        "size": [
-          1,
-          16
-        ],
-        "tags": [
-          "cliff"
-        ]
-      },
-      {
-        "id": "cliff-n-505",
+        "id": "cliff-e-504",
         "label": "Cliff edge",
         "shape": "rectangle",
         "position": [
@@ -6736,8 +6810,8 @@
           400
         ],
         "size": [
-          16,
-          1
+          1,
+          16
         ],
         "tags": [
           "cliff"
@@ -6797,6 +6871,38 @@
         "shape": "rectangle",
         "position": [
           256,
+          384
+        ],
+        "size": [
+          1,
+          16
+        ],
+        "tags": [
+          "cliff"
+        ]
+      },
+      {
+        "id": "cliff-e-549",
+        "label": "Cliff edge",
+        "shape": "rectangle",
+        "position": [
+          352,
+          384
+        ],
+        "size": [
+          1,
+          16
+        ],
+        "tags": [
+          "cliff"
+        ]
+      },
+      {
+        "id": "cliff-e-552",
+        "label": "Cliff edge",
+        "shape": "rectangle",
+        "position": [
+          400,
           384
         ],
         "size": [
@@ -6962,6 +7068,38 @@
         "size": [
           16,
           1
+        ],
+        "tags": [
+          "cliff"
+        ]
+      },
+      {
+        "id": "cliff-e-597",
+        "label": "Cliff edge",
+        "shape": "rectangle",
+        "position": [
+          352,
+          368
+        ],
+        "size": [
+          1,
+          16
+        ],
+        "tags": [
+          "cliff"
+        ]
+      },
+      {
+        "id": "cliff-e-600",
+        "label": "Cliff edge",
+        "shape": "rectangle",
+        "position": [
+          400,
+          368
+        ],
+        "size": [
+          1,
+          16
         ],
         "tags": [
           "cliff"
@@ -8836,7 +8974,7 @@
       0,
       0,
       0,
-      0,
+      1,
       1,
       1,
       0,
@@ -8881,9 +9019,9 @@
       1,
       1,
       1,
-      1,
-      1,
-      1,
+      0,
+      0,
+      0,
       1,
       1,
       1,
@@ -8929,9 +9067,9 @@
       1,
       1,
       1,
-      1,
-      1,
-      1,
+      0,
+      0,
+      0,
       1,
       1,
       1,
@@ -10611,6 +10749,9 @@
       0,
       0,
       0,
+      1,
+      1,
+      1,
       0,
       0,
       0,
@@ -10656,12 +10797,9 @@
       0,
       0,
       0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
+      2,
+      2,
+      2,
       0,
       0,
       0,
@@ -11790,12 +11928,7 @@
       0,
       0
     ],
-    "ladders": [
-      {
-        "x": 23,
-        "y": 10
-      }
-    ]
+    "ladders": []
   },
   "metadata": {
     "locationType": "Outdoor",
