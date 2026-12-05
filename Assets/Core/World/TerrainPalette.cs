@@ -13,6 +13,25 @@ namespace Core.World
         [Tooltip("Tint of a material's outermost texel where it lies over a material stacked lower.")]
         public Color rimTint = new(0.72f, 0.74f, 0.86f, 1);
 
+        [Header("Farmland")]
+        [Tooltip("Tilled soil, laid out like a definition's tiles: 16 px tall, 16 px wide variants. Import with Read/Write enabled.")]
+        public Texture2D tilledTiles;
+
+        [Tooltip("Watered soil, laid out like the tilled tiles.")]
+        public Texture2D wateredTiles;
+
+        [Tooltip("Tint of a tilled bed's outermost texel where it meets untilled ground.")]
+        public Color farmlandEdgeTint = new(0.6f, 0.55f, 0.55f, 1);
+
+        /// <summary>Whether a ground material can be tilled into farmland.</summary>
+        public bool IsFarmable(GroundMaterial material)
+        {
+            foreach (var definition in definitions)
+                if (definition && definition.material == material)
+                    return definition.farmable;
+            throw new InvalidOperationException($"Terrain palette '{name}' has no definition for {material}.");
+        }
+
         /// <summary>The definitions by material, checked to cover every material once with readable art.</summary>
         public TerrainDefinition[] ByMaterial()
         {
@@ -28,6 +47,8 @@ namespace Core.World
                 if (definition.patchTiles && (!definition.patchTiles.isReadable || definition.patchTiles.height != GroundPainter.TileSize
                     || definition.patchTiles.width % GroundPainter.TileSize != 0))
                     throw new InvalidOperationException($"Terrain definition '{definition.name}' needs readable patch tiles, 16 px tall and a multiple of 16 wide.");
+                if (definition.farmable && (!tilledTiles || !wateredTiles))
+                    throw new InvalidOperationException($"Terrain palette '{name}' needs tilled and watered tiles, as {definition.material} is farmable.");
                 foreach (var scatter in definition.scatter)
                     if (!scatter.stamps || !scatter.stamps.isReadable || scatter.stamps.width % scatter.stamps.height != 0)
                         throw new InvalidOperationException($"Terrain definition '{definition.name}' needs readable stamps, square and side by side.");

@@ -22,3 +22,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6e88a5e0ee77c5f42be1ad3b6a8092ec, type: 2}
   - {fileID: 11400000, guid: e036fb58706ca8d4c94b179f3021d243, type: 2}
   rimTint: {r: 0.72, g: 0.74, b: 0.86, a: 1}
+  tilledTiles: {fileID: 2800000, guid: d88f7975a163a5b4eb23ff1d6e13b794, type: 3}
+  wateredTiles: {fileID: 2800000, guid: 0d29aed14e529874e88c4f1c34c2d71c, type: 3}
+  farmlandEdgeTint: {r: 0.6, g: 0.55, b: 0.55, a: 1}

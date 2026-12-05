@@ -4,7 +4,7 @@ namespace Core.World
 {
     /// <summary>
     /// Paints a world's flat ground once, when it loads, into a texture with one texel per world texel (16 per tile) that
-    /// the land and the cliff lips show (<see cref="Scenery.CreateLand"/>). Each texel takes:
+    /// the land and the cliff lips show (<see cref="GroundCanvas"/>). Each texel takes:
     /// - its material: the material map's cell, overlapped by any neighbouring cell stacked higher (later in
     ///   <see cref="GroundMaterial"/>) up to about <see cref="Reach"/> texels away, in two-texel bumps, so borders are ragged
     ///   but chunky;
@@ -22,19 +22,6 @@ namespace Core.World
         public const float Reach = 2.5f;
 
         private const int TexelsPerCell = TileSize / GroundMaterialMap.CellsPerTile;
-
-        public static Texture2D Paint(GroundMaterialMap materials, TerrainPalette palette, int seed)
-        {
-            var texture = new Texture2D(materials.Width * TexelsPerCell, materials.Height * TexelsPerCell, TextureFormat.RGBA32, false)
-            {
-                name = "Painted ground",
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-            texture.SetPixels32(PaintPixels(materials, palette, seed));
-            texture.Apply(false, true);
-            return texture;
-        }
 
         /// <summary>The painted ground's texels, row-major from the south-west corner.</summary>
         public static Color32[] PaintPixels(GroundMaterialMap materials, TerrainPalette palette, int seed)
@@ -68,7 +55,7 @@ namespace Core.World
                     > Threshold(definition.patchAmount);
                 var art = patch ? definition.patchTiles : definition.tiles;
                 var variants = art.width / TileSize;
-                var variant = (int)(Hash(x / TileSize * 7 + own, y / TileSize * 7 + own) * variants) % variants;
+                var variant = Variant(x / TileSize, y / TileSize, own, variants);
                 var colour = (patch ? patchTiles : tiles)[own][(y % TileSize) * art.width + variant * TileSize + x % TileSize];
                 if (Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1))
                     colour = new Color32((byte)(colour.r * rim.r / 255), (byte)(colour.g * rim.g / 255), (byte)(colour.b * rim.b / 255), 255);
@@ -85,6 +72,10 @@ namespace Core.World
                         seed + (int)definition.material * 211 + i * 31);
             return pixels;
         }
+
+        /// <summary>The variant of a material's tiles a world tile takes, picked by hash.</summary>
+        public static int Variant(int tileX, int tileY, int material, int variants) =>
+            (int)(Hash(tileX * 7 + material, tileY * 7 + material) * variants) % variants;
 
         /// <summary>The material at a texel: its cell's, or a higher-stacked neighbouring cell's within its ragged reach.</summary>
         private static GroundMaterial MaterialAt(GroundMaterialMap materials, int x, int y)

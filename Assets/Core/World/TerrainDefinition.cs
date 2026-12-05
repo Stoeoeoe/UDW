@@ -12,6 +12,9 @@ namespace Core.World
     {
         public GroundMaterial material;
 
+        [Tooltip("Whether the material can be tilled into farmland.")]
+        public bool farmable;
+
         [Tooltip("The material's tiles: 16 px tall, made of 16 px wide variants; every tile of ground takes one at random. " +
                  "Import with Read/Write enabled.")]
         public Texture2D tiles;

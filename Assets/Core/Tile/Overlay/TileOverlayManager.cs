@@ -109,7 +109,7 @@ namespace Core.Tile.Overlay
 
         private void SetTile(OverlayTileResult result)
         {
-            var overlayTilemap = _mapManager.OverlayTilemap;
+            var overlayTilemap = _mapManager.OverlayTilemapFor(result.Coordinates);
             if (!overlayTilemap) return;
 
             var cellPos = new Vector3Int(result.Coordinates.x, result.Coordinates.y, 0);
@@ -119,12 +119,10 @@ namespace Core.Tile.Overlay
 
         private void ClearOverlay()
         {
-            var overlayTilemap = _mapManager.OverlayTilemap;
-            if (!overlayTilemap) return;
-
             foreach (var pos in _activeTilePositions)
             {
-                overlayTilemap.SetTile(new Vector3Int(pos.x, pos.y, 0), null);
+                var overlayTilemap = _mapManager.OverlayTilemapFor(pos);
+                if (overlayTilemap) overlayTilemap.SetTile(new Vector3Int(pos.x, pos.y, 0), null);
             }
             _activeTilePositions.Clear();
         }

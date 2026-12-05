@@ -1,4 +1,5 @@
 using Core.Catalogs;
+using Core.World;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,9 +26,6 @@ namespace Core.Spawning
         private Transform _stagingRoot;
         private Transform _locationRoot;
         private string _locationId;
-
-        /// <summary>Raised for each object placed into the current location, whether spawned or restored.</summary>
-        public event Action<SpawnedObject> Materialized;
 
         /// <summary>Objects currently spawned in this location, including those restored from a save.</summary>
         public IReadOnlyCollection<SpawnedObject> SpawnedObjects => _instances.Values;
@@ -142,11 +140,11 @@ namespace Core.Spawning
             var prefab = Resolve(state.prefabId);
             var template = state.authored ? _placements[id].template : prefab;
             var instance = _resolver.Instantiate(template, state.position, state.rotation, _stagingRoot);
+            // It stands on the ground: in a location with heights its sprites stand upright on the terrain.
+            if (!instance.TryGetComponent<GroundObject>(out _)) instance.gameObject.AddComponent<GroundObject>();
             instance.Bind(this, id, state);
             _instances.Add(id, instance); // OnEnable may remove itself during reparenting.
             instance.transform.SetParent(_locationRoot, true);
-            // OnEnable may have removed it already, as above.
-            if (instance) Materialized?.Invoke(instance);
             return instance;
         }
 

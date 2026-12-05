@@ -28,7 +28,6 @@ namespace Core.World
     {
         [Inject] private WorldMapGenerator _generator;
         [Inject] private CharacterManager _characters;
-        [Inject] private WorldObjectSpawner _spawner;
 
         [Tooltip("Namespaced map ID other systems (routines, Lua) see for this location.")]
         [SerializeField] private string mapId = "base:generated_world";
@@ -124,6 +123,13 @@ namespace Core.World
         public TerrainHeightField Heights { get; private set; }
 
         private TerrainGround _ground;
+        private GroundCanvas _groundCanvas;
+
+        /// <summary>Whether ground of a material can be tilled into farmland.</summary>
+        internal bool IsFarmable(GroundMaterial material) => terrainPalette.IsFarmable(material);
+
+        /// <summary>Shows a tile of the location as untilled, tilled or watered farmland.</summary>
+        internal void ShowFarmland(Vector2Int tile, bool tilled, bool watered) => _groundCanvas.SetFarmland(tile, tilled, watered);
         private List<Collider2D> _ledges;
 
         private WorldLook _look;
@@ -243,6 +249,9 @@ namespace Core.World
             _scenery.CreateEnclosure(WalkableArea.Find(Maps, blocked), blocked);
             if (baked != null) _scenery.CreateShoreCollision(Heights);
             _ground = new TerrainGround(Heights, Maps.Ladders, CliffMeshBuilder.Aprons(cliffCurves, Heights, cliff));
+            // Objects on the ground, such as forage, crops and drops, stand upright on the terrain (GroundObject), and the
+            // pointer finds the ground it points at.
+            GroundSurface.Current = new GroundSurface(Heights, spriteMaterial, origin, pixelCamera);
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
             var map = gameObject.AddComponent<VulcanusImportedMap>();
@@ -314,8 +323,8 @@ namespace Core.World
         private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, TerrainHeightField heights,
             GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
         {
-            var land = scenery.CreateLand(heights, materials, terrainPalette, generation.seed, landMaterial,
-                baked != null ? Scenery.SeaLevel : null);
+            _groundCanvas = new GroundCanvas(materials, terrainPalette, generation.seed);
+            var land = scenery.CreateLand(heights, materials, _groundCanvas, landMaterial, baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
             var cliffCurves = scenery.CreateCliffs(land, heights, cliff, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1);
             if (baked != null) scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
@@ -374,30 +383,12 @@ namespace Core.World
         {
             this.Subscribe<MainCharacterChangedEvent>();
             this.Subscribe<CharacterLocationEvent>();
-            _spawner.Materialized += StandUpright;
         }
 
         private void OnDisable()
         {
             this.Unsubscribe<MainCharacterChangedEvent>();
             this.Unsubscribe<CharacterLocationEvent>();
-            _spawner.Materialized -= StandUpright;
-        }
-
-        /// <summary>
-        /// Stands every sprite of a spawned object, such as a forage pickup, upright on the terrain on its bottom edge
-        /// (<see cref="UprightSprite"/>), since its art is drawn for the top-down view. Each sprite must sit on a child of
-        /// the object, which keeps the ground point.
-        /// </summary>
-        private void StandUpright(SpawnedObject spawned)
-        {
-            foreach (var sprite in spawned.GetComponentsInChildren<SpriteRenderer>(true))
-            {
-                if (sprite.transform == spawned.transform)
-                    throw new InvalidOperationException($"Spawned object '{spawned.name}' draws its sprite on its root; the world stands sprites upright on a child.");
-                if (!sprite.TryGetComponent<UprightSprite>(out var upright)) upright = sprite.gameObject.AddComponent<UprightSprite>();
-                upright.Bind(Heights, spriteMaterial, MapManager.TileVisualOffset, onBottomEdge: true);
-            }
         }
 
         private void Start()
@@ -428,6 +419,7 @@ namespace Core.World
             _bound.Clear();
             _look?.Dispose();
             _scenery?.Dispose();
+            GroundSurface.Current = null;
         }
 
         public void OnEvent(MainCharacterChangedEvent e)

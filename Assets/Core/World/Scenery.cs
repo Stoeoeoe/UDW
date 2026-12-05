@@ -38,13 +38,12 @@ namespace Core.World
 
         /// <summary>
         /// The land, drawn by the land shader from a height field on one flat quad covering the land's screen area: the
-        /// ground painted from the material map with the palette's terrain definitions (<see cref="GroundPainter"/>), and
-        /// behind the cliff meshes (<see cref="CreateCliffs"/>) the ground in front of each face, filling any gap.
+        /// painted ground (<see cref="GroundCanvas"/>), and behind the cliff meshes (<see cref="CreateCliffs"/>) the ground
+        /// in front of each face, filling any gap. The scenery takes over the ground's texture and destroys it.
         /// </summary>
         /// <returns>The land object.</returns>
-        /// <param name="seed">Picks the scattered detail.</param>
         /// <param name="seaLevel">Height of the sea's surface in levels, below which ground is drawn plain; none without a sea.</param>
-        public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, TerrainPalette palette, int seed,
+        public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, GroundCanvas ground,
             Material landMaterial, float? seaLevel = null)
         {
             if (heights.Width != _maps.Width * TerrainHeightField.TexelsPerTile
@@ -56,7 +55,7 @@ namespace Core.World
 
             var heightMap = heights.CreateTexture();
             var materialMap = materials.CreateTexture();
-            var painted = GroundPainter.Paint(materials, palette, seed);
+            var painted = ground.Texture;
             var material = new Material(landMaterial);
             material.SetTexture("_HeightMap", heightMap);
             material.SetTexture("_MaterialMap", materialMap);

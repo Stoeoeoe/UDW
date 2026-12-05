@@ -13,8 +13,14 @@ MonoBehaviour:
   m_Name: ForestFloor
   m_EditorClassIdentifier: Assembly-CSharp::Core.World.TerrainDefinition
   material: 5
+  farmable: 1
   tiles: {fileID: 2800000, guid: 2f56c3a1ea2c7c447aec5e58ed84e2d2, type: 3}
+  patchTiles: {fileID: 0}
+  patchSize: 5
+  patchAmount: 0.3
   scatter:
   - stamps: {fileID: 2800000, guid: 5148a7215fbfeaa4d987b98f4234ed58, type: 3}
     perTile: 0.5
     edgeClearance: 1
+    clumpSize: 0
+    clumpAmount: 0

@@ -1,5 +1,6 @@
 using System;
 using Core.Events;
+using Core.World;
 using Interaction;
 using UnityEngine;
 using VContainer;
@@ -8,6 +9,8 @@ using VContainer.Unity;
 namespace Plants
 {
     /// <summary>Scene view of a saved crop; updates its visuals and picking target as crop state changes.</summary>
+    // A crop stands on the ground: in a location with heights its sprites stand upright on the terrain.
+    [RequireComponent(typeof(GroundObject))]
     public class FarmablePlant : MonoBehaviour, IEventListener<PlantGrowthEvent>, IEventListener<PlantConditionChangedEvent>,
         IEventListener<PlantHarvestedEvent>, IEventListener<PlantRemovedEvent>
     {

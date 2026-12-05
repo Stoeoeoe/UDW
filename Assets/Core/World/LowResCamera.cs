@@ -33,6 +33,7 @@ namespace Core.World
         private UnityEngine.Camera _camera;
         private RenderTexture _target;
         private RawImage _output;
+        private Vector2 _snappedFocus;
 
         private void Awake()
         {
@@ -59,6 +60,7 @@ namespace Core.World
             EnsureTarget(width, height);
 
             var snapped = new Vector2(Snap(Focus.x), Snap(Focus.y));
+            _snappedFocus = snapped;
             Aim(_camera, snapped, width, height, depthRange);
 
             // Place the image by its corner on whole screen pixels, moved against the sub-texel remainder.
@@ -114,6 +116,24 @@ namespace Core.World
             _target.Create();
             _camera.targetTexture = _target;
             _output.texture = _target;
+        }
+
+        /// <summary>
+        /// The point of the view plane shown at a screen position: x as on the ground, y as the ground's y plus its height
+        /// (see the class summary), in world units.
+        /// </summary>
+        public Vector2 ScreenToView(Vector2 screenPosition)
+        {
+            var rect = _output.rectTransform;
+            var texels = (screenPosition - rect.anchoredPosition) / PixelRatio - rect.sizeDelta / (2f * PixelRatio);
+            return _snappedFocus + texels / PixelsPerUnit;
+        }
+
+        /// <summary>The screen position showing a point of the view plane (<see cref="ScreenToView"/>).</summary>
+        public Vector2 ViewToScreen(Vector2 view)
+        {
+            var rect = _output.rectTransform;
+            return rect.anchoredPosition + rect.sizeDelta / 2f + (view - _snappedFocus) * (PixelsPerUnit * PixelRatio);
         }
 
         /// <summary>The overlay canvas showing the low-resolution image.</summary>

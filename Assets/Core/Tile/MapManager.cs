@@ -43,7 +43,9 @@ namespace Core.Tile
         private Tilemap _plowedTilemap;
         private Tilemap _irrigatedTilemap;
 
-        // A generated location supplies its tiles as maps instead of an imported map's tilemaps.
+        // A generated location supplies its tiles as maps instead of an imported map's tilemaps, and paints farmland
+        // into its ground instead of tilemaps.
+        private GeneratedLocation _generated;
         private WorldMaps _generatedMaps;
         private GroundMaterialMap _generatedMaterials;
 
@@ -94,6 +96,35 @@ namespace Core.Tile
         // TODO: Rework
         public Dictionary<Vector2Int, PlaceableItem> Items = new();
         public Tilemap OverlayTilemap { get; private set; }
+
+        /// <summary>On ground with heights, one overlay tilemap per level, raised to it.</summary>
+        private readonly List<Tilemap> _levelOverlays = new();
+
+        /// <summary>
+        /// The overlay tilemap a tile's marks go on. On a generated location's ground, which has heights, there is one per
+        /// level, raised to it (and pulled a hair towards the camera, so it draws over the ground), so a mark lies on its
+        /// tile's top, drawn with the world's sprite material; elsewhere it is the one <see cref="OverlayTilemap"/>.
+        /// </summary>
+        public Tilemap OverlayTilemapFor(Vector2Int coordinates)
+        {
+            if (_generatedMaps == null) return OverlayTilemap;
+            var level = _generatedMaps.LevelAt(Mathf.Clamp(coordinates.x, 0, _generatedMaps.Width - 1),
+                Mathf.Clamp(coordinates.y, 0, _generatedMaps.Height - 1));
+            while (_levelOverlays.Count <= level)
+            {
+                const float pull = 0.05f;
+                var overlay = EnsureTilemap(null, $"Overlay (level {_levelOverlays.Count})", 999, 0.5f, create: true);
+                var overlayRenderer = overlay.GetComponent<TilemapRenderer>();
+                overlayRenderer.sortingLayerName = "Above";
+                // The 3D view draws the world's sprite material, which fades by dither.
+                overlayRenderer.sharedMaterial = GroundSurface.Current.SpriteMaterial;
+                // Height h shows h higher on screen; tiles are drawn half a tile below their cell.
+                overlay.transform.localPosition = new Vector3(0, TileVisualOffset.y - pull, -_levelOverlays.Count - pull);
+                _levelOverlays.Add(overlay);
+            }
+
+            return _levelOverlays[level];
+        }
 
         #region Initialization
 
@@ -314,7 +345,7 @@ namespace Core.Tile
         public void PlowTile(TileData tile)
         {
             if (!tile.TryPlow()) return;
-            SetTileAt(_plowedTilemap, tile.Coordinates, plowedFarmlandTile);
+            ShowFarmland(tile.Coordinates, plowed: true, tile.FarmlandData.IsIrrigated);
             UpdateFarmlandState(tile.Coordinates, plowed: true);
         }
 
@@ -322,8 +353,7 @@ namespace Core.Tile
         {
             if (!tile.IsFarmable) return;
             tile.FarmlandData?.Unplow();
-            SetTileAt(_plowedTilemap, tile.Coordinates, null);
-            SetTileAt(_irrigatedTilemap, tile.Coordinates, null);
+            ShowFarmland(tile.Coordinates, plowed: false, irrigated: false);
             UpdateFarmlandState(tile.Coordinates, plowed: false, irrigated: false);
         }
 
@@ -331,7 +361,7 @@ namespace Core.Tile
         {
             if (!tile.IsFarmable || tile.FarmlandData is not { IsPlowed: true }) return;
             tile.TryWater();
-            SetTileAt(_irrigatedTilemap, tile.Coordinates, irrigatedFarmlandTile);
+            ShowFarmland(tile.Coordinates, plowed: true, irrigated: true);
             UpdateFarmlandState(tile.Coordinates, irrigated: true);
         }
 
@@ -339,13 +369,21 @@ namespace Core.Tile
         {
             if (!tile.IsFarmable) return;
             tile.DryOut();
-            SetTileAt(_irrigatedTilemap, tile.Coordinates, null);
+            ShowFarmland(tile.Coordinates, tile.FarmlandData is { IsPlowed: true }, irrigated: false);
             UpdateFarmlandState(tile.Coordinates, irrigated: false);
         }
 
-        private void SetTileAt(Tilemap tilemap, Vector2Int coordinates, TileBase tile)
+        /// <summary>Shows a tile's farmland: painted into a generated location's ground, or on the farmland tilemaps.</summary>
+        private void ShowFarmland(Vector2Int coordinates, bool plowed, bool irrigated)
         {
-            tilemap?.SetTile(new Vector3Int(coordinates.x, coordinates.y, 0), tile);
+            if (_generated)
+            {
+                _generated.ShowFarmland(coordinates, plowed, irrigated);
+                return;
+            }
+
+            _plowedTilemap?.SetTile(new Vector3Int(coordinates.x, coordinates.y, 0), plowed ? plowedFarmlandTile : null);
+            _irrigatedTilemap?.SetTile(new Vector3Int(coordinates.x, coordinates.y, 0), irrigated ? irrigatedFarmlandTile : null);
         }
 
         private void UpdateFarmlandState(Vector2Int coords, bool? plowed = null, bool? irrigated = null)
@@ -441,8 +479,10 @@ namespace Core.Tile
             // A prior callback may already have watered the tile for the new day.
             if (_gameState.World.TryGet<FarmlandState>(e.LocationId, e.ObjectId, out var state)
                 && state.irrigated) return;
-            GetTileDataAtCoordinates(position)?.DryOut();
-            SetTileAt(_irrigatedTilemap, position, null);
+            var tile = GetTileDataAtCoordinates(position);
+            if (tile == null) return;
+            tile.DryOut();
+            ShowFarmland(position, tile.FarmlandData is { IsPlowed: true }, irrigated: false);
         }
 
         private void InitializeMap()
@@ -458,9 +498,10 @@ namespace Core.Tile
 
         private bool LoadTilemapReferences()
         {
-            var generated = FindFirstObjectByType<GeneratedLocation>();
-            _generatedMaps = generated ? generated.Maps : null;
-            _generatedMaterials = generated ? generated.Materials : null;
+            _levelOverlays.Clear();
+            _generated = FindFirstObjectByType<GeneratedLocation>();
+            _generatedMaps = _generated ? _generated.Maps : null;
+            _generatedMaterials = _generated ? _generated.Materials : null;
             _currentMap = FindFirstObjectByType<VulcanusImportedMap>();
             if (_currentMap != null)
             {
@@ -485,8 +526,11 @@ namespace Core.Tile
                 OverlayTilemap = FindTilemap(mapRoot, "Overlay");
             }
 
-            _plowedTilemap = EnsureTilemap(_plowedTilemap, "FarmLand_Plowed", 10, 0.5f);
-            _irrigatedTilemap = EnsureTilemap(_irrigatedTilemap, "FarmLand_Irrigated", 11, 0.5f);
+            if (!_generated)
+            {
+                _plowedTilemap = EnsureTilemap(_plowedTilemap, "FarmLand_Plowed", 10, 0.5f);
+                _irrigatedTilemap = EnsureTilemap(_irrigatedTilemap, "FarmLand_Irrigated", 11, 0.5f);
+            }
             OverlayTilemap = EnsureTilemap(OverlayTilemap, "Overlay", 999, 0.5f);
             OverlayTilemap.GetComponent<TilemapRenderer>().sortingLayerName = "Above";
 
@@ -504,7 +548,7 @@ namespace Core.Tile
             return parent?.MMFindDeepChildDepthFirst(name)?.GetComponent<Tilemap>();
         }
 
-        private Tilemap EnsureTilemap(Tilemap tilemap, string tilemapName, int sortOrder, float alpha)
+        private Tilemap EnsureTilemap(Tilemap tilemap, string tilemapName, int sortOrder, float alpha, bool create = false)
         {
             if (tilemap != null)
                 return tilemap;
@@ -513,7 +557,7 @@ namespace Core.Tile
             if (grid == null)
                 return null;
 
-            var existing = FindTilemap(grid.transform.parent, tilemapName);
+            var existing = create ? null : FindTilemap(grid.transform.parent, tilemapName);
             if (existing != null)
                 return existing;
 
@@ -580,13 +624,14 @@ namespace Core.Tile
             }
         }
 
-        /// <summary>One cell per map tile; generated ground has no farmland or freshwater yet.</summary>
+        /// <summary>One cell per map tile, farmable where the location's terrain palette says its main material is; no freshwater yet.</summary>
         private void BuildGeneratedTileDataCache()
         {
             for (var y = 0; y < _generatedMaps.Height; y++)
             for (var x = 0; x < _generatedMaps.Width; x++)
             {
-                var terrainType = _generatedMaterials.MainAt(x, y) switch
+                var material = _generatedMaterials.MainAt(x, y);
+                var terrainType = material switch
                 {
                     GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
                     GroundMaterial.Sand => TerrainType.Sand,
@@ -599,7 +644,10 @@ namespace Core.Tile
                 if (!_terrainDataByType.TryGetValue(terrainType, out var terrainData))
                     throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
                 var coords = new Vector2Int(x, y);
-                _tileDataCache.Add(coords, new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords)));
+                var tile = new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords),
+                    isFarmable: _generated.IsFarmable(material));
+                if (tile.IsFarmable) tile.TryEnableFarmland();
+                _tileDataCache.Add(coords, tile);
             }
         }
 
@@ -679,17 +727,9 @@ namespace Core.Tile
                 var tile = GetTileDataAtCoordinates(coords);
                 if (tile == null || !tile.IsFarmable) continue;
 
-                if (state.plowed)
-                {
-                    tile.FarmlandData?.Plow();
-                    SetTileAt(_plowedTilemap, coords, plowedFarmlandTile);
-                }
-
-                if (state.irrigated && state.plowed)
-                {
-                    tile.FarmlandData?.Irrigate();
-                    SetTileAt(_irrigatedTilemap, coords, irrigatedFarmlandTile);
-                }
+                if (state.plowed) tile.TryPlow();
+                if (state.irrigated && state.plowed) tile.TryWater();
+                ShowFarmland(coords, state.plowed, state.irrigated && state.plowed);
             }
         }
 

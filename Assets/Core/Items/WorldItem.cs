@@ -1,5 +1,6 @@
 using Character;
 using Core.Inventory;
+using Core.World;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -85,6 +86,8 @@ namespace Core.Items
         /// <summary>Called by spawners/loot systems to configure after Instantiate.</summary>
         public void Initialize(ItemDefinition itemDefinition, int qty)
         {
+            // A drop stands on the ground: in a location with heights its sprite stands upright on the terrain.
+            if (!TryGetComponent<GroundObject>(out _)) gameObject.AddComponent<GroundObject>();
             item = itemDefinition;
             quantity = qty;
             Setup();

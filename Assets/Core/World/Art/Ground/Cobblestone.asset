@@ -13,5 +13,9 @@ MonoBehaviour:
   m_Name: Cobblestone
   m_EditorClassIdentifier: Assembly-CSharp::Core.World.TerrainDefinition
   material: 7
+  farmable: 0
   tiles: {fileID: 2800000, guid: 60860e3177ed0074ab50ed1a22b80b0e, type: 3}
+  patchTiles: {fileID: 0}
+  patchSize: 5
+  patchAmount: 0.3
   scatter: []

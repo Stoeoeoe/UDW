@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core.World;
 using UnityEngine;
 
 namespace Core.Tile.TileHighlight
@@ -29,7 +30,19 @@ namespace Core.Tile.TileHighlight
             foreach (var tile in _tiles)
             {
                 var highlight = Instantiate(_tileHighlightPrefab, transform, false);
-                highlight.transform.position = tile.WorldPosition;
+                var position = (Vector3)tile.WorldPosition;
+                // On ground with heights the highlight lies on the tile's top, pulled towards the camera along (0, -1, -1),
+                // which keeps its place on screen but draws it over the ground, and takes the world's sprite material,
+                // which the 3D view draws.
+                if (GroundSurface.Current is { } ground)
+                {
+                    foreach (var sprite in highlight.GetComponentsInChildren<SpriteRenderer>(true))
+                        sprite.sharedMaterial = ground.SpriteMaterial;
+                    const float pull = 0.05f;
+                    position.y -= pull;
+                    position.z = -ground.Heights.GroundHeight(tile.Coordinates + new Vector2(0.5f, 0.5f)) - pull;
+                }
+                highlight.transform.position = position;
                 // highlight.transform.localPosition = Vector3.zero;
                 _highlights.Add(highlight);
             }

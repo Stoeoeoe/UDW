@@ -163,9 +163,12 @@ namespace Interaction.Pointer
             var mouseScreenPos = Mouse.current.position.ReadValue();
             if (!IsMouseOverGame(mouseScreenPos)) return;
 
-            var worldPos = Camera.main.ScreenToWorldPoint(mouseScreenPos);
-
-            var tileData = _mapManager.GetTileDataAtWorldPosition(worldPos);
+            // On ground with heights the pointer points at the ground shown under it; elsewhere at the flat world.
+            var ground = GroundSurface.Current;
+            Vector2 worldPos = ground != null ? ground.ScreenToGround(mouseScreenPos) : Camera.main.ScreenToWorldPoint(mouseScreenPos);
+            var tileData = ground != null
+                ? _mapManager.GetTileDataAtCoordinates(ground.TileAt(worldPos))
+                : _mapManager.GetTileDataAtWorldPosition(worldPos);
             if (tileData != CurrentTileDataUnderPointer)
             {
                 CurrentTileDataUnderPointer = tileData;
