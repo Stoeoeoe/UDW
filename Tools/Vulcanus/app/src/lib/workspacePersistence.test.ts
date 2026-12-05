@@ -55,7 +55,7 @@ describe('workspacePersistence', () => {
     window.localStorage.clear();
   });
 
-  it('restores persisted tabs and active tab for a project', () => {
+  it('restores persisted tabs and active tab for a project after a restart', () => {
     const tabs: WorkspaceTab[] = [
       {
         id: 'location:map-1',
@@ -94,6 +94,8 @@ describe('workspacePersistence', () => {
       activeTabId: tabs[1].id,
       expandedNodeIds: ['group:locations', 'group:tilesets'],
     });
+    // Restarting the editor clears its session storage; the tabs must survive that.
+    window.sessionStorage.clear();
 
     const restored = restoreWorkspaceSession(projectPath, {
       maps: [mapWithoutVariations],

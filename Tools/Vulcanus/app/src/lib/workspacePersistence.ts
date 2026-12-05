@@ -23,7 +23,7 @@ interface WorkspaceNavigation {
   recentResourceKeys: string[];
 }
 
-/** Local editor preferences, kept separate from session-only tabs and exported project files. */
+/** Local editor preferences, kept apart from the open tabs and from exported project files. */
 export function persistWorkspaceNavigation(
   projectPath: string,
   navigation: WorkspaceNavigation,
@@ -90,9 +90,10 @@ export function persistWorkspaceSession(
       expandedNodeIds: state.expandedNodeIds,
     };
 
-    window.sessionStorage.setItem(getStorageKey(projectPath), JSON.stringify(payload));
+    // Kept in local storage, so the open tabs come back when the editor restarts.
+    window.localStorage.setItem(getStorageKey(projectPath), JSON.stringify(payload));
   } catch {
-    // Ignore session storage failures.
+    // Restoring tabs is optional when local storage is unavailable.
   }
 }
 
@@ -103,7 +104,7 @@ export function restoreWorkspaceSession(
   if (typeof window === 'undefined') return null;
 
   try {
-    const raw = window.sessionStorage.getItem(getStorageKey(projectPath));
+    const raw = window.localStorage.getItem(getStorageKey(projectPath));
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as Partial<PersistedWorkspaceSession>;
