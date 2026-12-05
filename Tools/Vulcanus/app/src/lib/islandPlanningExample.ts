@@ -48,6 +48,7 @@ export function wildernessExample(namespace: string) {
         shoreRise: 1.4,
         minimumPlateau: 16,
         beachWidth: { min: 2, max: 6 },
+        sandyLowland: false,
       },
       pathStyles: [
         { option: 'shortest', weight: 4 },

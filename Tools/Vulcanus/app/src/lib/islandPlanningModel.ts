@@ -535,6 +535,11 @@ const islandGeographySettings = z.strictObject({
       description:
         'How far sand reaches inland from the water over land at sea level, varying along the coast between these widths. Shore cliffs have no beach.',
     }),
+  sandyLowland: z.boolean().meta({
+    title: 'Sand on all land at sea level',
+    description:
+      'On, every tile at sea level is sand, so grass starts on the first raised level. Off, sand reaches inland only as far as the beach width and grass grows behind it.',
+  }),
 });
 
 export const defaultIslandGeography = {
@@ -543,6 +548,7 @@ export const defaultIslandGeography = {
   shoreRise: 1.4,
   minimumPlateau: 16,
   beachWidth: { min: 2, max: 6 },
+  sandyLowland: false,
 } as const;
 
 const ridgeLength = z.int().min(20).max(80);

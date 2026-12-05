@@ -343,6 +343,22 @@ describe('gameplay-first island generation', () => {
     expect(sand({ min: 0, max: 0 })).toEqual([]);
   });
 
+  it('covers all land at sea level with sand when sandy lowland is on, and only the beach when it is off', () => {
+    const { specification, resources } = wilderness();
+    const [candidate] = generateIslandCandidates(specification, resources, [42]);
+    const { width, height, elevation } = candidate;
+    const geography = specification.intent.geography!;
+    const ground = (sandyLowland: boolean) =>
+      islandGroundCoverGrid(width, height, elevation!, { ...geography, beachWidth: { min: 1, max: 1 }, sandyLowland }, 42);
+    const lowland = elevation!.flatMap((level, cell) => (level === 0 ? [cell] : []));
+    const on = ground(true);
+    const off = ground(false);
+    expect(lowland.every((cell) => on[cell] === 'sand')).toBe(true);
+    expect(lowland.some((cell) => off[cell] !== 'sand')).toBe(true);
+    // Raised land keeps its cover either way.
+    expect(elevation!.every((level, cell) => level === 0 || on[cell] === off[cell])).toBe(true);
+  });
+
   it('keeps every level whole where routes cross ramps on gentler relief', () => {
     const { specification, resources } = wilderness();
     Object.assign(specification.intent.geography!, { relief: 2, shoreRise: 0.6 });

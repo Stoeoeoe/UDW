@@ -403,7 +403,7 @@ export function islandGroundCoverGrid(
   const beach = islandBeach(width, height, elevation, settings.beachWidth, seed);
   return elevation.map((level, cell) => {
     if (level < 0) return level >= -2 ? 'shallows' : 'sea';
-    if (beach.has(cell)) return 'sand';
+    if (beach.has(cell) || (level === 0 && settings.sandyLowland)) return 'sand';
     // Cliff edges keep the ground around them; the game draws cliffs from the relief.
     if (settings.relief > 2 && level >= settings.relief * 0.85) return 'rock';
     const dry = moisture({ x: cell % width, y: Math.floor(cell / width) }) - level * 0.012 < dryThreshold;
