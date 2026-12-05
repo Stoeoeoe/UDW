@@ -34,7 +34,13 @@ namespace Core.World
         /// <summary>The tiles the island's trees stand on.</summary>
         public IReadOnlyList<Vector2Int> Trees { get; }
 
-        /// <param name="treeObjectId">The Vulcanus object the world draws as trees; the island may place no other.</param>
+        /// <summary>Collision-free objects drawn at their exact ground points in island coordinates.</summary>
+        public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint)> Decorations { get; }
+
+        /// <summary>Names and ground points of generated features awaiting their final assets.</summary>
+        public IReadOnlyList<(string Name, Vector2 GroundPoint)> Placeholders { get; }
+
+        /// <param name="treeObjectId">The Vulcanus object that uses the tree renderer and blocks its tile.</param>
         public BakedIsland(VulcanusImportedMap map, IReadOnlyList<IslandGround> ground, string treeObjectId)
         {
             if (!map.HasRelief)
@@ -68,25 +74,40 @@ namespace Core.World
             }
             RoundSandEdges(Materials, map.Width, map.Height);
 
-            var landings = map.GetComponentsInChildren<VulcanusMapAnchor>(true)
-                .Where(anchor => anchor.Tags.Contains("island-landing")).ToArray();
+            var anchors = map.GetComponentsInChildren<VulcanusMapAnchor>(true);
+            var landings = anchors.Where(anchor => anchor.Tags.Contains("island-landing")).ToArray();
             if (landings.Length != 1)
                 throw new InvalidOperationException($"Map '{map.MapId}' needs one island landing anchor, not {landings.Length}.");
             // Anchors stand at the middle of their tile's drawn sprite, which sits half a tile below the logical cell.
             Landing = Vector2Int.FloorToInt((Vector2)landings[0].transform.localPosition - MapManager.TileVisualOffset);
+            Placeholders = anchors.Where(anchor => anchor.Tags.Contains("island-placeholder"))
+                .Select(anchor => (anchor.AnchorName, (Vector2)anchor.transform.localPosition - MapManager.TileVisualOffset))
+                .ToArray();
 
             // An object stands on the tile whose drawn bottom edge lies nearest its bottom centre.
             var trees = new List<Vector2Int>();
+            var decorations = new List<(Sprite Sprite, Vector2 GroundPoint)>();
             foreach (var placed in map.PlacedObjects)
             {
-                if (placed.objectId != treeObjectId)
-                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}', which the 3D world cannot draw; only '{treeObjectId}' trees.");
-                var tile = Vector2Int.FloorToInt(placed.position - MapManager.TileVisualOffset + new Vector2(0, 0.5f));
+                var groundPoint = placed.position - MapManager.TileVisualOffset + Vector2.up * 0.5f;
+                var tile = Vector2Int.FloorToInt(groundPoint);
                 if (tile.x < 0 || tile.y < 0 || tile.x >= map.Width || tile.y >= map.Height || Maps.LevelAt(tile.x, tile.y) == 0)
-                    throw new InvalidOperationException($"Map '{map.MapId}' places a tree at {tile.x},{tile.y}, off the island.");
-                trees.Add(tile);
+                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' at {tile.x},{tile.y}, off the island.");
+                if (placed.objectId == treeObjectId)
+                {
+                    trees.Add(tile);
+                    continue;
+                }
+
+                if (!placed.asset || !placed.asset.Prefab ||
+                    !placed.asset.Prefab.TryGetComponent<SpriteRenderer>(out var renderer) || !renderer.sprite)
+                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' without an imported sprite.");
+                if (placed.asset.Prefab.TryGetComponent<Collider2D>(out _))
+                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' with collision. Island decorations must be walkable.");
+                decorations.Add((renderer.sprite, groundPoint));
             }
             Trees = trees;
+            Decorations = decorations;
         }
 
         /// <summary>How far the sand edge wanders, as a share of the blend between two tiles (below 0.5).</summary>

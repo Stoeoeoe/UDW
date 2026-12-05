@@ -505,7 +505,7 @@ namespace Core.Tile.Editor.Vulcanus
                 ApplyObjectSorting(instance, layer.ZOrder);
                 placedObjects.Add(new VulcanusImportedMap.PlacedObject
                 {
-                    objectId = inst.ObjectId, position = instance.transform.localPosition,
+                    objectId = inst.ObjectId, position = instance.transform.localPosition, asset = placed,
                 });
             }
         }

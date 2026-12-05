@@ -135,6 +135,12 @@ function resolve(
         const catalog = kind === 'object' ? resources.objectIds : resources.entityIds;
         if (!catalog.has(id)) throw new Error(`${definition.id} refers to missing ${kind} ${id}.`);
       }
+      if (request.placement.kind === 'population' && request.placement.distribution.kind === 'site') {
+        for (const { object } of request.placement.distribution.scenery ?? []) {
+          if (!resources.objectIds.has(object))
+            throw new Error(`${request.id} scenery refers to missing object ${object}.`);
+        }
+      }
       const constraints = [...(definition.constraints ?? []), ...(request.constraints ?? [])];
       if (new Set(constraints.map(({ id }) => id)).size !== constraints.length)
         throw new Error(

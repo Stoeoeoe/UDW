@@ -21,7 +21,7 @@ import {
 
 type Draft = Record<string, unknown>;
 type Option = { value: string; label: string };
-type OptionSource = 'definition' | 'request' | 'endpoint' | 'asset';
+type OptionSource = 'definition' | 'request' | 'endpoint' | 'asset' | 'scenery-object';
 
 interface FormSchema {
   title?: string;
@@ -442,8 +442,11 @@ function SchemaField({
             .options('definition', entry)
             .find(({ value }) => value === definition)?.label;
           const itemLabel = schema['x-item-label'];
+          const labelOptions = itemLabel && item.properties?.[itemLabel]?.['x-options'];
+          const itemValue = itemLabel ? text(entry[itemLabel]) : '';
           const heading = itemLabel
-            ? words(text(entry[itemLabel]))
+            ? (labelOptions && context.options(labelOptions, entry).find(({ value }) => value === itemValue)?.label)
+              || (labelOptions ? itemValue : words(itemValue))
             : display && entry.id
               ? `${display} · ${entry.id}`
               : display || text(entry.id);

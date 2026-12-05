@@ -628,7 +628,8 @@ namespace Core.Tile.Editor
         {
             var map = ImportMap();
             var objects = map.transform.Find("Furniture");
-            var sprite = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(_objectPath).Prefab.GetComponent<SpriteRenderer>().sprite;
+            var asset = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(_objectPath);
+            var sprite = asset.Prefab.GetComponent<SpriteRenderer>().sprite;
             Assert.That(objects.childCount, Is.EqualTo(2));
             Assert.That(objects.GetChild(0).localPosition, Is.EqualTo(new Vector3(1.5f, 2f, 0f) + (Vector3)Core.Tile.MapManager.TileVisualOffset));
             foreach (Transform obj in objects)
@@ -644,6 +645,7 @@ namespace Core.Tile.Editor
                 ("test:chair", (Vector2)objects.GetChild(0).localPosition),
                 ("test:chair", (Vector2)objects.GetChild(1).localPosition),
             }), "The map lists its placed objects by ID and bottom centre.");
+            Assert.That(map.PlacedObjects.Select(placed => placed.asset), Is.EqualTo(new[] { asset, asset }));
         }
 
         [TestCase(true)]

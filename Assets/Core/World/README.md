@@ -261,9 +261,10 @@ the water surface over the sea profile's beach slope, so sand runs on under the 
 drawn shore, where the height field drops below the sea level, like the cliffs' collision, and the navigation
 grid blocks the water tiles, so nothing walks or drops into the sea. The player
 starts at the anchor tagged `island-landing`. The map importer lists every placed Vulcanus object on the map
-(`VulcanusImportedMap.PlacedObjects`, ID and bottom centre); the island draws each as a tree like the generated
-world's, on the tile whose drawn bottom edge lies nearest its bottom centre, and blocks that tile for routes. Any
-other object, or a tree off the island, fails the location. The island's authored entities, such as forage spots,
+(`VulcanusImportedMap.PlacedObjects`, with the object asset and bottom centre). Trees use the generated world's
+tree renderer and block their tiles for routes. Collision-free objects such as the forage hub's wildflowers and
+loose rocks use their imported sprites, standing upright at the authored pixel positions on the terrain. Objects
+off the island and decorations with collision fail location setup. The island's authored entities, such as forage spots,
 are the location's persistent entities, so the spawner places them as on an imported map.
 
 Everything the spawner places in the location (`WorldObjectSpawner.Materialized`), such as forage spots and their

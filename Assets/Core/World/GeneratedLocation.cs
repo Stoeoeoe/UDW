@@ -224,6 +224,11 @@ namespace Core.World
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
             _scenery.CreateLadders(Heights, ladderSprite, spriteMaterial);
             _scenery.CreateTrees(treeTiles, Heights, tree, treeGroundPixel, treeProxy, hybridMaterial);
+            if (baked != null)
+            {
+                _scenery.CreateDecorations(baked.Decorations, Heights, spriteMaterial);
+                _scenery.CreatePlaceholders(baked.Placeholders, Heights);
+            }
             if (!island) _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
 
             // The identity other systems look up for the current map; its tiles come from the maps above.

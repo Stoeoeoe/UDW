@@ -12,7 +12,7 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
     '--disable-gpu',
   ]);
   try {
-    const folders = ['island-elements', 'island-specifications', 'objects', 'entities'];
+    const folders = ['island-elements', 'island-specifications', 'objects', 'entities', 'tilesets', 'assets'];
     await Promise.all(folders.map((folder) => mkdir(path.join(projectDir, folder))));
     const elements = await readdir(path.join(source, 'island-elements'));
     await Promise.all(
@@ -20,7 +20,11 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
         'vulcan.vproj',
         'island-specifications/wilderness-island.island-specification.json',
         'objects/tree.object.json',
+        'objects/wildflower.object.json',
+        'objects/loose-rock.object.json',
         'entities/foraging-spot.entity.json',
+        'tilesets/villagetileset.vts',
+        'assets/VillageTileset.aseprite',
         ...elements
           .filter((file) => file.endsWith('.json'))
           .map((file) => `island-elements/${file}`),
@@ -48,6 +52,7 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
     await window.getByRole('button', { name: 'Generate preview', exact: true }).click();
     const preview = window.getByRole('img', { name: 'Candidate terrain, landing, trail and placements' });
     await expect(window.getByRole('combobox', { name: 'Geography view' })).toHaveValue('elevation');
+    await expect(window.getByText(/of 5 scenery objects placed/)).toBeVisible();
     await expect(window.getByText('Inland Ridge reaches elevation 10 of its preferred 10.', { exact: true }).first()).toBeVisible();
     const elevation = await preview.evaluate((element: HTMLCanvasElement) => element.toDataURL());
     await window.getByText('Enabled', { exact: true }).click();
@@ -58,6 +63,13 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
     await window.getByText('Enabled', { exact: true }).click();
     await regenerate.click();
     await expect.poll(() => preview.evaluate((element: HTMLCanvasElement) => element.toDataURL())).toBe(elevation);
+    await node('forage').click();
+    const eastOffset = window.getByRole('spinbutton', { name: 'East offset (tiles)' }).first();
+    await expect(eastOffset).toHaveValue('1.75');
+    await eastOffset.fill('1.5');
+    await expect(window.getByText('Preview is out of date. Regenerate to see your changes.')).toBeVisible();
+    await window.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(eastOffset).toHaveValue('1.75');
     await node('trail').getByText('Road Network', { exact: true }).dblclick();
     await expect(node('forage')).toContainText('Forage Hub');
     const stone = node('segment:stone-road');

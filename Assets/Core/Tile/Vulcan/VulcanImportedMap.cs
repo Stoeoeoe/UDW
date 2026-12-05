@@ -48,12 +48,13 @@ namespace Core.Tile.Vulcanus
         [Tooltip("The map's swell travel direction, from its location metadata; zero keeps the water profile's own.")]
         [SerializeField] private Vector2 swellDirection;
 
-        /// <summary>A Vulcanus object placed on the map: its ID and the map-local position of its bottom centre.</summary>
+        /// <summary>A Vulcanus object placed on the map, with the map-local position of its bottom centre.</summary>
         [Serializable]
         public struct PlacedObject
         {
             public string objectId;
             public Vector2 position;
+            public VulcanusObjectAsset asset;
         }
 
         [SerializeField] private PlacedObject[] placedObjects = Array.Empty<PlacedObject>();

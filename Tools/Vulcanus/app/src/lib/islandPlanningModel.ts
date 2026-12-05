@@ -290,6 +290,16 @@ export const islandElementSchema = z.strictObject({
   }),
 });
 
+const siteScenery = z.array(z.strictObject({
+  object: resourceId.meta({ title: 'Map object', 'x-options': 'scenery-object' }),
+  east: z.number().meta({ title: 'East offset (tiles)' }),
+  north: z.number().meta({ title: 'North offset (tiles)' }),
+})).optional().meta({
+  title: 'Scenery around the first site',
+  'x-item': 'scenery object',
+  'x-item-label': 'object',
+});
+
 const distribution = z
   .discriminatedUnion('kind', [
     z
@@ -299,6 +309,7 @@ const distribution = z
           .describe(
             'Plan sites before terrain generation. Reachability applies to every site. A trail referring to this request uses its first site as the endpoint.',
           ),
+        scenery: siteScenery,
       })
       .meta({ title: 'Planned site' }),
     z

@@ -3,6 +3,7 @@ using System.Linq;
 using Core.Tile;
 using Core.Tile.Vulcanus;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -119,11 +120,83 @@ namespace Core.World.Editor
         }
 
         [Test]
-        public void AnObjectOtherThanTheTreeFails()
+        public void ADecorationWithoutAnImportedSpriteFails()
         {
             _map.SetPlacedObjects(new[] { Placed("test:bush", new Vector2Int(2, 2)) });
             var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
-            Assert.That(error.Message, Does.Contain("places object 'test:bush'"));
+            Assert.That(error.Message, Does.Contain("places object 'test:bush' without an imported sprite"));
+        }
+
+        [Test]
+        public void AnUnfinishedHugeStoneShowsItsNameOnTheIsland()
+        {
+            var anchor = new GameObject("huge-stone").AddComponent<VulcanusMapAnchor>();
+            anchor.transform.SetParent(_root.transform, false);
+            anchor.transform.localPosition = new Vector2(2.5f, 3.5f) + MapManager.TileVisualOffset;
+            anchor.Configure("huge-stone", "Huge Stone", Vector2.zero, new[] { "island-placeholder" });
+
+            var island = new BakedIsland(_map, Ground, Tree);
+            Assert.That(island.Landing, Is.EqualTo(new Vector2Int(1, 0)));
+            Assert.That(island.Placeholders.Single(), Is.EqualTo(("Huge Stone", new Vector2(2.5f, 3.5f))));
+
+            var scenery = new Scenery(island.Maps, MapManager.TileVisualOffset, _root.transform);
+            scenery.CreatePlaceholders(island.Placeholders, new TerrainHeightField(island.Maps, 42));
+            var marker = _root.transform.Find("Huge Stone/Marker").GetComponent<TextMesh>();
+            Assert.That((Color32)marker.color, Is.EqualTo(new Color32(255, 32, 154, 255)));
+            Assert.That(marker.font.HasCharacter(marker.text[0]), Is.True);
+            Assert.That((Vector2)marker.transform.position, Is.EqualTo(new Vector2(2.5f, 3.5f) + MapManager.TileVisualOffset));
+            var label = _root.transform.Find("Huge Stone/Label").GetComponent<TextMesh>();
+            Assert.That(label.text, Is.EqualTo("Huge Stone"));
+            Assert.That(_root.GetComponentsInChildren<Collider2D>(), Is.Empty);
+        }
+
+        [TestCase("wildflower")]
+        [TestCase("loose-rock")]
+        public void ForageSceneryStandsBetweenTilesWithoutBlockingTheIsland(string name)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(
+                $"Assets/Vulcan/0204project/objects/{name}.object.json");
+            Assert.That(asset, Is.Not.Null);
+            var placed = Placed(asset.ObjectId, new Vector2Int(2, 3));
+            placed.position += new Vector2(0.25f, -0.125f);
+            placed.asset = asset;
+            _map.SetPlacedObjects(new[] { placed });
+
+            var island = new BakedIsland(_map, Ground, Tree);
+            var decoration = island.Decorations.Single();
+            Assert.That(decoration.GroundPoint, Is.EqualTo(new Vector2(2.75f, 3.4375f)));
+            Assert.That(island.Trees, Is.Empty);
+
+            var material = new Material(Shader.Find("World/Sprite"));
+            try
+            {
+                var scenery = new Scenery(island.Maps, MapManager.TileVisualOffset, _root.transform);
+                var heights = new TerrainHeightField(island.Maps, 42);
+                scenery.CreateDecorations(island.Decorations, heights, material);
+                var renderer = _root.GetComponentInChildren<SpriteRenderer>();
+                Assert.That(renderer.sprite, Is.SameAs(asset.Prefab.GetComponent<SpriteRenderer>().sprite));
+                Assert.That(renderer.GetComponent<UprightSprite>().GroundPoint,
+                    Is.EqualTo(decoration.GroundPoint + MapManager.TileVisualOffset));
+                Assert.That(renderer.transform.position.z, Is.EqualTo(-2f));
+                Assert.That(_root.GetComponentsInChildren<Collider2D>(), Is.Empty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(material);
+            }
+        }
+
+        [Test]
+        public void ACollidingObjectCannotBecomeIslandDecoration()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(
+                "Assets/Vulcan/0204project/objects/tree.object.json");
+            Assert.That(asset, Is.Not.Null);
+            var placed = Placed(asset.ObjectId, new Vector2Int(2, 3));
+            placed.asset = asset;
+            _map.SetPlacedObjects(new[] { placed });
+            var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
+            Assert.That(error.Message, Does.Contain("places object 'base:tree' with collision"));
         }
 
         [Test]
@@ -131,7 +204,7 @@ namespace Core.World.Editor
         {
             _map.SetPlacedObjects(new[] { Placed(Tree, new Vector2Int(0, 2)) });
             var error = Assert.Throws<InvalidOperationException>(() => new BakedIsland(_map, Ground, Tree));
-            Assert.That(error.Message, Does.Contain("tree at 0,2, off the island"));
+            Assert.That(error.Message, Does.Contain("places object 'test:tree' at 0,2, off the island"));
         }
 
         [Test]

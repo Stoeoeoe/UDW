@@ -6,6 +6,7 @@ import type { EntityType, Tileset } from '../types/schema';
 import { bakeIslandMap, islandBakeSurfaceOptions } from './islandMapBake';
 import type { IslandElementDefinition, IslandSpecification } from './islandPlanningModel';
 import { islandRoadSurface } from './islandRoadSurface';
+import { islandSiteScenery } from './islandSiteScenery';
 import { generateIslandCandidates } from './islandPlanner';
 import { wildernessExample } from './islandPlanningExample';
 import { serializeMap, deserializeMap } from './mapMigration';
@@ -35,10 +36,36 @@ describe('baking a curated Wilderness Island', () => {
       'stone-road',
     ].map((id) => fixture<IslandElementDefinition>(`island-elements/${id}.island-element.json`));
     const object = fixture<ObjectDefinition>('objects/tree.object.json');
+    const decorations = ['wildflower', 'loose-rock'].map((id) =>
+      fixture<ObjectDefinition>(`objects/${id}.object.json`),
+    );
     const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
     const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
-    const resources = { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]) };
-    const [candidate] = generateIslandCandidates(specification, resources, [42]);
+    const resources = {
+      definitions,
+      objectIds: new Set([object, ...decorations].map(({ id }) => id)),
+      entityIds: new Set([entity.id]),
+    };
+    const islands = generateIslandCandidates(specification, resources, [42, 44]);
+    const candidate = islands.find(({ provenance }) => provenance.seed === 42)!;
+    const otherSeed = islands.find(({ provenance }) => provenance.seed === 44)!;
+    const plain = structuredClone(specification);
+    const forage = plain.intent.requests.find(({ id }) => id === 'forage')!;
+    if (forage.placement.kind !== 'population' || forage.placement.distribution.kind !== 'site')
+      throw new Error('Expected the authored forage sites.');
+    delete forage.placement.distribution.scenery;
+    const [undecorated] = generateIslandCandidates(plain, resources, [42]);
+    expect(candidate.terrain).toEqual(undecorated.terrain);
+    expect(candidate.instances).toEqual(undecorated.instances);
+    expect(otherSeed.status).toBe('valid');
+    const firstSite = candidate.instances.find(({ request }) => request === 'forage')!.anchor;
+    const otherSite = otherSeed.instances.find(({ request }) => request === 'forage')!.anchor;
+    expect(firstSite).not.toEqual(otherSite);
+    for (const [island, site] of [[candidate, firstSite], [otherSeed, otherSite]] as const) {
+      const scenery = islandSiteScenery(island);
+      expect(scenery[0].position).toEqual({ x: site.x + 1.75, y: site.y + 2.25 });
+      expect(scenery.filter(({ placed }) => placed).length).toBeGreaterThan(1);
+    }
     const withoutRidge = structuredClone(specification);
     withoutRidge.intent.landforms!.find(({ id }) => id === 'inland-ridge')!.enabled = false;
     const [baseline] = generateIslandCandidates(withoutRidge, resources, [42]);
@@ -82,7 +109,7 @@ describe('baking a curated Wilderness Island', () => {
       tileSize: 16,
       baseTileset: tileset,
       tilesets: new Map([[tileset.id, tileset]]),
-      objects: [object],
+      objects: [object, ...decorations],
       entityTypes: [entity],
       palette: {
         sea: 'lakewater',
@@ -99,12 +126,37 @@ describe('baking a curated Wilderness Island', () => {
       ...options,
       palette: { ...options.palette, 'road:stone_road': 'dark_grass' },
     });
+    const scenery = islandSiteScenery(candidate).filter(({ placed }) => placed);
+    const bakedScenery = map.layers.flatMap(({ objectInstances }) => objectInstances ?? [])
+      .filter(({ id }) => id.startsWith('scenery.'));
+    expect(bakedScenery).toEqual(scenery.map(({ id, object, position }) => ({
+      id,
+      objectId: object,
+      x: position.x * 16,
+      y: (candidate.height - 1 - position.y) * 16 - 1,
+    })));
+    expect(bakedScenery.some(({ x, y }) => x % 16 !== 0 || y % 16 !== 0)).toBe(true);
+    expect(() => bakeIslandMap(record, {
+      ...options,
+      palette: { ...options.palette, 'road:stone_road': 'dark_grass' },
+      objects: [object, { ...object, id: decorations[0].id }, decorations[1]],
+    })).toThrow(/map object without collision/);
     const paved = grid.indexOf('road:stone_road');
     expect(
       map.layers[0].terrainData![map.height - 1 - Math.floor(paved / map.width)][paved % map.width],
     ).toBe('dark_grass');
-    const paths = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).spatialPrimitives!
-      .paths!;
+    const spatial = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).spatialPrimitives!;
+    const placeholders = spatial.anchors!.filter(({ tags }) => tags?.includes('island-placeholder'));
+    expect(placeholders.map(({ name }) => name)).toEqual(expect.arrayContaining([
+      'Huge Stone', 'Loose stone', 'Wild bush',
+    ]));
+    expect(placeholders).toHaveLength(candidate.instances.filter(({ request }) =>
+      ['huge_stone', 'stones', 'bushes'].includes(request),
+    ).length);
+    const { anchor } = candidate.instances.find(({ request }) => request === 'huge_stone')!;
+    expect(placeholders.find(({ name }) => name === 'Huge Stone')?.position)
+      .toEqual([(anchor.x + 0.5) * 16, (candidate.height - anchor.y - 0.5) * 16]);
+    const paths = spatial.paths!;
     expect(paths.map(({ width }) => width)).toEqual([1, 2, 1]);
     expect(paths[0].points.at(-1)).toEqual(paths[1].points[0]);
     expect(paths[1].points[0]).toEqual(paths[2].points[0]);

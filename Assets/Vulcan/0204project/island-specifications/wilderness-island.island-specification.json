@@ -90,7 +90,14 @@
         "placement": {
           "kind": "population",
           "distribution": {
-            "kind": "site"
+            "kind": "site",
+            "scenery": [
+              { "object": "base:wildflower", "east": 1.75, "north": 2.25 },
+              { "object": "base:wildflower", "east": 2.25, "north": 2.75 },
+              { "object": "base:loose-rock", "east": 2.75, "north": 1.75 },
+              { "object": "base:wildflower", "east": -1.75, "north": 2.25 },
+              { "object": "base:loose-rock", "east": -2.5, "north": 2.75 }
+            ]
           },
           "preferredGround": "grass"
         },

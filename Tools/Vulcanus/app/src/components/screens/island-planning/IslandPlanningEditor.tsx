@@ -46,6 +46,7 @@ import {
 } from '../../../lib/islandPlanningModel';
 import { generateIslandCandidates, validateIslandCandidate } from '../../../lib/islandPlanner';
 import { providesPlannedLandAccess } from '../../../lib/islandFeatureRegistry';
+import { isIslandSceneryObject } from '../../../lib/islandSiteScenery';
 import {
   createRoadNetwork,
   removeTrailDestination,
@@ -137,6 +138,7 @@ function useIslandFormContext(
   specification?: IslandSpecification,
 ): IslandFormContext {
   const objects = useEditorStore((state) => state.objects);
+  const tilesets = useEditorStore((state) => state.tilesets);
   const entities = useEditorStore((state) => state.entityTypes);
   const definitions = useEditorStore((state) => state.islandElements);
   const specifications = useEditorStore((state) => state.islandSpecifications);
@@ -155,6 +157,10 @@ function useIslandFormContext(
         return owner.kind === 'object'
           ? objects.map(({ id, name }) => ({ value: id, label: name }))
           : entities.map(({ id, displayName }) => ({ value: id, label: displayName }));
+      if (source === 'scenery-object')
+        return objects
+          .filter((object) => isIslandSceneryObject(object, tilesets.get(object.tilesetId)))
+          .map(({ id, name }) => ({ value: id, label: name }));
       return [
         ...new Set(
           requests

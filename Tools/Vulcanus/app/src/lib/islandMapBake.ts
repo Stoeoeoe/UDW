@@ -21,6 +21,7 @@ import { convertLayerDataToEncoded } from './tileRef';
 import { createTileRef } from './tileUtils';
 import { islandRoadSurface, resolveRoadStyle } from './islandRoadSurface';
 import { roadStyles } from './islandTrailEndpoints';
+import { islandSiteScenery, isIslandSceneryObject } from './islandSiteScenery';
 
 const islandBakeSurfaces = {
   sea: { label: 'Open water', suggested: ['sea', 'water', 'lakewater'] },
@@ -246,8 +247,17 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
         }),
       );
     }
-    const asset = definition.placement.kind === 'population' && definition.placement.asset;
-    if (!asset) continue;
+    if (definition.placement.kind !== 'population') continue;
+    const { asset } = definition.placement;
+    if (!asset) {
+      anchors.push({
+        id: instanceId,
+        name: definition.name,
+        position: center(instance.anchor),
+        tags: ['island-placeholder'],
+      });
+      continue;
+    }
     if (asset.kind === 'entity') {
       const type = entityIndex.get(asset.id)!;
       const properties = Object.fromEntries(
@@ -262,20 +272,35 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       });
       continue;
     }
-    const object = objectIndex.get(asset.id)!;
+    placeObject(instanceId, asset.id, instance.anchor);
+  }
+  for (const { id, placement } of requests.values()) {
+    if (placement.kind !== 'population' || placement.distribution.kind !== 'site') continue;
+    for (const { object: objectId } of placement.distribution.scenery ?? []) {
+      const object = objectIndex.get(objectId)!;
+      if (!isIslandSceneryObject(object, tilesets.get(object.tilesetId)))
+        throw new Error(`${id} scenery needs a valid map object without collision: ${objectId}.`);
+    }
+  }
+  for (const { id, object, position, placed } of islandSiteScenery(candidate)) {
+    if (placed) placeObject(id, object, position, true);
+  }
+
+  function placeObject(instanceId: string, objectId: string, position: Tile, roundPixels = false) {
+    const object = objectIndex.get(objectId)!;
     const tileset = tilesets.get(object.tilesetId);
-    const dimensions = getObjectDimensions(objectIndex, asset.id);
+    const dimensions = getObjectDimensions(objectIndex, objectId);
     if (
       !tileset ||
       !dimensions ||
       object.tiles.some(({ tileIndex }) => tileIndex < 0 || tileIndex >= tileset.tileCount)
     )
-      throw new Error(`Object ${asset.id} needs a valid tileset and tile references.`);
+      throw new Error(`Object ${objectId} needs a valid tileset and tile references.`);
     if (!tilesetRefs.includes(tileset.id)) tilesetRefs.push(tileset.id);
-    const [x, y] = center(instance.anchor);
+    const [x, y] = center(position);
     const placed = {
       id: instanceId,
-      objectId: asset.id,
+      objectId,
       x: x - (dimensions.width * tileSize) / 2,
       y: 0,
     };
@@ -283,6 +308,10 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       y +
       tileSize / 2 -
       computeObjectInstanceSortDepth(objectIndex, tilesets, scenery, placed, tileSize);
+    if (roundPixels) {
+      placed.x = Math.round(placed.x);
+      placed.y = Math.round(placed.y);
+    }
     objectInstances.push(placed);
   }
 

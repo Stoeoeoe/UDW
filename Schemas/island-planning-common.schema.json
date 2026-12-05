@@ -415,6 +415,20 @@
                         "kind": {
                           "type": "string",
                           "const": "site"
+                        },
+                        "scenery": {
+                          "type": "array",
+                          "description": "Decorative map objects offset from the first planned site. Positive offsets go east and north.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "object": { "$ref": "#/definitions/resourceId" },
+                              "east": { "type": "number" },
+                              "north": { "type": "number" }
+                            },
+                            "required": ["object", "east", "north"],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [

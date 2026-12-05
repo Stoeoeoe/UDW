@@ -11,6 +11,7 @@ import {
   type IslandRelief,
 } from '../../../lib/islandRelief';
 import { islandRoadSurface } from '../../../lib/islandRoadSurface';
+import { islandSiteScenery } from '../../../lib/islandSiteScenery';
 
 const groundColors = {
   sea: '#244765',
@@ -141,6 +142,7 @@ export function IslandCandidatePreview({
   const [showReachability, setShowReachability] = useState(false);
   const [view, setView] = useState(initialView);
   const { elevation, slopes, ladders } = candidate;
+  const scenery = useMemo(() => islandSiteScenery(candidate), [candidate]);
   const geography = candidate.provenance.specification.intent.geography;
   const ground = useMemo(
     () =>
@@ -258,6 +260,13 @@ export function IslandCandidatePreview({
         cell(anchor.x, anchor.y, color, 2);
       }
     }
+    context.fillStyle = colors[6];
+    for (const { position, placed } of scenery) {
+      if (!placed) continue;
+      context.beginPath();
+      context.arc((position.x + 0.5) * scale, (height - position.y - 0.5) * scale, 1.8, 0, Math.PI * 2);
+      context.fill();
+    }
     if (network) {
       context.strokeStyle = colors[10];
       context.lineWidth = 2;
@@ -274,11 +283,17 @@ export function IslandCandidatePreview({
     populationColors,
     roadSurface,
     routes,
+    scenery,
     view,
   ]);
 
   return (
     <VStack align="stretch" spacing={3}>
+      {scenery.length > 0 && (
+        <Text fontSize="sm">
+          {scenery.filter(({ placed }) => placed).length} of {scenery.length} scenery objects placed (pale dots)
+        </Text>
+      )}
       {elevation && (
         <Select
           aria-label="Geography view"

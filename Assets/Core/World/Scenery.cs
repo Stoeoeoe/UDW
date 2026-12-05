@@ -285,6 +285,55 @@ namespace Core.World
             }
         }
 
+        public void CreateDecorations(IEnumerable<(Sprite Sprite, Vector2 GroundPoint)> decorations, IGroundHeight ground,
+            Material spriteMaterial)
+        {
+            foreach (var (sprite, groundPoint) in decorations)
+            {
+                var root = new GameObject(sprite.name);
+                root.transform.SetParent(_parent, false);
+                root.transform.position = Origin + groundPoint;
+                var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
+                visual.transform.SetParent(root.transform, false);
+                visual.GetComponent<SpriteRenderer>().sprite = sprite;
+                visual.GetComponent<UprightSprite>().Bind(ground, spriteMaterial, Origin);
+            }
+        }
+
+        public void CreatePlaceholders(IReadOnlyList<(string Name, Vector2 GroundPoint)> placeholders, IGroundHeight ground)
+        {
+            if (placeholders.Count == 0) return;
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            foreach (var (name, groundPoint) in placeholders)
+            {
+                var root = new GameObject(name);
+                root.transform.SetParent(_parent, false);
+                var position = Origin + groundPoint;
+                root.transform.SetPositionAndRotation(new Vector3(position.x, position.y, -ground.GroundHeight(groundPoint)),
+                    Quaternion.Euler(-90, 0, 0));
+                CreateText(root.transform, "Marker", "■", new Color32(255, 32, 154, 255), 48, 0);
+                CreateText(root.transform, "Label", name, Color.white, 32, 0.625f);
+            }
+
+            void CreateText(Transform parent, string objectName, string value, Color color, int fontSize, float height)
+            {
+                var child = new GameObject(objectName, typeof(MeshRenderer), typeof(TextMesh));
+                child.transform.SetParent(parent, false);
+                child.transform.localPosition = Vector3.up * height;
+                var text = child.GetComponent<TextMesh>();
+                text.font = font;
+                text.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                text.anchor = TextAnchor.LowerCenter;
+                text.alignment = TextAlignment.Center;
+                text.color = color;
+                text.fontSize = fontSize;
+                text.characterSize = 0.2f;
+                text.richText = false;
+                text.text = value;
+            }
+        }
+
         public void CreateHouse(HouseSpec spec, int level, Texture2D kit, Material houseMaterial)
         {
             var texture = HouseBuilder.ComposeTexture(kit, spec);

@@ -31,6 +31,10 @@ Open **Trail Surface** from the archetype graph to see its subgraph. **Create tr
 
 In the 0204 project, choose **Create wilderness example**. The command adds six element definitions and a specification to the current project namespace. The pine references the existing `base:tree` object, and the forage site references the existing `base:foraging-spot` entity. Loose stones and bushes are placement definitions with footprints for the planner preview. Assign an object or entity reference to tie one to authored scenery. When the concept is ready, switch to **Candidates** and generate from seed 42 to try the example. Choose a candidate and save it. **Curate candidate** reruns planner validation against the stored layout and current asset IDs before saving the curation decision.
 
+On a feature with **Planned site** distribution, use **Scenery around the first site** to add collision-free map objects. East and north offsets accept fractional tiles. Wilderness Island uses this to group wildflowers and loose rocks around the first forage site, where the roads meet. The arrangement follows that site across seeds. Preview marks placed scenery with pale dots. A piece is skipped when its position lands on water, a ramp, a route corridor, or an occupied tile. Quick test and candidate baking place the objects on the map's editable scenery layer.
+
+When a population element has no map object or entity assigned, baking writes a named placeholder anchor wherever the element was placed. Unity's GeneratedLocation draws a hot-pink marker and the element name there. This marks the Huge Stone, wild bushes and loose stones while their art is being authored. Assign an asset to the element and rebake to use it in place of the marker.
+
 ## Editing elevation
 
 A visible Elevation layer draws a shaded face on the low side of every cliff, even while editing another layer. Selecting Elevation also tints the ground by level. Use the layer's visibility toggle to hide both.
