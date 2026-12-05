@@ -243,9 +243,15 @@
         "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
         "width": { "type": "integer", "minimum": 1, "maximum": 5 },
         "routing": { "enum": ["shortest", "winding"] },
-        "coverage": { "type": "number", "minimum": 0, "maximum": 1 }
+        "coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "bend": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How much the road curves: 0 keeps straight runs with small rounded corners; higher widens the curves and lets straight stretches wander."
+        }
       },
-      "required": ["terrain", "color", "width", "routing", "coverage"],
+      "required": ["terrain", "color", "width", "routing", "coverage", "bend"],
       "additionalProperties": false
     },
     "roadPosition": {
@@ -264,7 +270,8 @@
         "position": { "$ref": "#/definitions/roadPosition" },
         "width": { "type": "integer", "minimum": 1, "maximum": 5 },
         "routing": { "enum": ["shortest", "winding"] },
-        "coverage": { "type": "number", "minimum": 0, "maximum": 1 }
+        "coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "bend": { "type": "number", "minimum": 0, "maximum": 1 }
       },
       "required": ["from", "to"],
       "additionalProperties": false

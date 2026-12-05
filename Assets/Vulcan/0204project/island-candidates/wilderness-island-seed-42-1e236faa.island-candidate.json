@@ -422,7 +422,8 @@
               "color": "#b66639",
               "width": 1,
               "routing": "winding",
-              "coverage": 0.65
+              "coverage": 0.65,
+              "bend": 0.7
             }
           }
         },
@@ -440,7 +441,8 @@
               "color": "#9babb6",
               "width": 2,
               "routing": "shortest",
-              "coverage": 1
+              "coverage": 1,
+              "bend": 0.2
             }
           }
         }

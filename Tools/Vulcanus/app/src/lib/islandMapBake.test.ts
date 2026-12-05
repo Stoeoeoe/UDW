@@ -93,7 +93,7 @@ describe('baking a curated Wilderness Island', () => {
       ),
     );
     const roads = islandRoadSurface(candidate);
-    expect([...roads.values()].map((road) => road?.terrain)).toEqual(
+    expect([...roads.cells.values()].map((road) => road?.terrain)).toEqual(
       expect.arrayContaining(['dirt', 'stone_road', undefined]),
     );
     const id = 'base:wilderness-typed-roads';
@@ -102,7 +102,7 @@ describe('baking a curated Wilderness Island', () => {
       name: 'Wilderness Typed Roads',
       candidate: { ...candidate, curated: true },
     };
-    const { grid } = islandBakeSurfaceOptions(record);
+    const { grid, roadGrid } = islandBakeSurfaceOptions(record);
     const options = {
       id,
       name: record.name,
@@ -141,10 +141,14 @@ describe('baking a curated Wilderness Island', () => {
       palette: { ...options.palette, 'road:stone_road': 'dark_grass' },
       objects: [object, { ...object, id: decorations[0].id }, decorations[1]],
     })).toThrow(/map object without collision/);
-    const paved = grid.indexOf('road:stone_road');
-    expect(
-      map.layers[0].terrainData![map.height - 1 - Math.floor(paved / map.width)][paved % map.width],
-    ).toBe('dark_grass');
+    // Roads lie in their own layer above the ground, which keeps its cover under them.
+    const paved = roadGrid.indexOf('road:stone_road');
+    const row = map.height - 1 - Math.floor(paved / map.width);
+    const roadLayer = map.layers.find(({ id }) => id === 'island-roads')!;
+    expect(roadLayer.terrainData![row][paved % map.width]).toBe('dark_grass');
+    expect(grid[paved]).not.toMatch(/^road:/);
+    expect(map.layers[0].terrainData![row][paved % map.width]).toBe(options.palette[grid[paved] as 'grass']);
+    expect(roadLayer.terrainData!.flat().filter((cell) => cell === null).length).toBeGreaterThan(0);
     const spatial = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).spatialPrimitives!;
     const placeholders = spatial.anchors!.filter(({ tags }) => tags?.includes('island-placeholder'));
     expect(placeholders.map(({ name }) => name)).toEqual(expect.arrayContaining([
@@ -156,11 +160,18 @@ describe('baking a curated Wilderness Island', () => {
     const { anchor } = candidate.instances.find(({ request }) => request === 'huge_stone')!;
     expect(placeholders.find(({ name }) => name === 'Huge Stone')?.position)
       .toEqual([(anchor.x + 0.5) * 16, (candidate.height - anchor.y - 0.5) * 16]);
+    // Styled roads export their painted curve: the patchy dirt tracks in several stretches, the paved road in one
+    // that runs between the centres of its end tiles.
     const paths = spatial.paths!;
-    expect(paths.map(({ width }) => width)).toEqual([1, 2, 1]);
-    expect(paths[0].points.at(-1)).toEqual(paths[1].points[0]);
-    expect(paths[1].points[0]).toEqual(paths[2].points[0]);
-    expect(paths[1].tags).toContain('surface:stone_road');
+    const stone = paths.filter(({ tags }) => tags.includes('surface:stone_road'));
+    const dirt = paths.filter(({ tags }) => tags.includes('surface:dirt'));
+    expect(stone).toHaveLength(1);
+    expect(stone[0].width).toBe(2);
+    expect(dirt.length).toBeGreaterThan(2);
+    expect(dirt.every(({ width }) => width === 1)).toBe(true);
+    const ends = [stone[0].points[0], stone[0].points.at(-1)!];
+    expect(ends.flat().every((value) => value % 1 === 0.5)).toBe(true);
+    expect(paths.flatMap(({ points }) => points).some(([x, y]) => x % 0.5 !== 0 || y % 0.5 !== 0)).toBe(true);
   });
 
   it('converts the seed 42 forage hub into editable terrain, road paths and linked map assets', () => {

@@ -19,8 +19,8 @@ import { findMatchingTiles, getTerrainCornersFromTerrainData } from './terrainUt
 import { computeObjectInstanceSortDepth, getObjectDimensions, indexObjects } from './mapObjects';
 import { convertLayerDataToEncoded } from './tileRef';
 import { createTileRef } from './tileUtils';
-import { islandRoadSurface, resolveRoadStyle } from './islandRoadSurface';
-import { roadStyles } from './islandTrailEndpoints';
+import { islandRoadSurface } from './islandRoadSurface';
+import { roadConnectionKey } from './islandTrailEndpoints';
 import { islandSiteScenery, isIslandSceneryObject } from './islandSiteScenery';
 
 const islandBakeSurfaces = {
@@ -36,6 +36,11 @@ const islandBakeSurfaces = {
 export type IslandBakeSurface = keyof typeof islandBakeSurfaces | `road:${string}`;
 export type IslandBakePalette = Partial<Record<IslandBakeSurface, string>>;
 
+/**
+ * The surface of every tile, split into the ground and the roads above it. Styled roads keep the ground cover under
+ * them in the ground grid; the tiles their painted curve mostly covers take the road's surface in the road grid.
+ * Unstyled trails stay dirt in the ground.
+ */
 export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource) {
   const { width, height, elevation, terrain, provenance } = candidate;
   const settings = provenance.specification.intent.geography;
@@ -43,27 +48,28 @@ export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource)
     settings && elevation
       ? islandGroundCoverGrid(width, height, elevation, settings, provenance.seed)
       : undefined;
-  const roads = islandRoadSurface(candidate);
+  const { cells, roads } = islandRoadSurface(candidate);
   const options = new Map<IslandBakeSurface, { label: string; suggested: string[] }>(
     Object.entries(islandBakeSurfaces) as [
       IslandBakeSurface,
       { label: string; suggested: string[] },
     ][],
   );
-  const grid = terrain.map((value, cell): IslandBakeSurface => {
-    const road = roads.get(cell);
-    if (road) {
-      if (road.terrain === 'dirt') return 'dirt';
-      const key = `road:${road.terrain}` as const;
-      options.set(key, { label: road.name, suggested: [road.terrain] });
-      return key;
-    }
-    return value === 2 && road !== null
+  const grid = terrain.map((value, cell): IslandBakeSurface =>
+    value === 2 && !cells.has(cell)
       ? 'dirt'
-      : (ground?.[cell] ?? (value === 0 ? 'sea' : 'grass'));
+      : (ground?.[cell] ?? (value === 0 ? 'sea' : 'grass')),
+  );
+  const roadGrid = terrain.map((_, cell): IslandBakeSurface | undefined => {
+    const road = cells.get(cell);
+    if (!road) return undefined;
+    if (road.terrain === 'dirt') return 'dirt';
+    const key = `road:${road.terrain}` as const;
+    options.set(key, { label: road.name, suggested: [road.terrain] });
+    return key;
   });
-  const used = new Set(grid);
-  return { grid, surfaces: [...options].filter(([id]) => used.has(id)) };
+  const used = new Set<IslandBakeSurface | undefined>([...grid, ...roadGrid]);
+  return { grid, roadGrid, roads, surfaces: [...options].filter(([id]) => used.has(id)) };
 }
 
 export function islandBakeTerrainIds(tileset: Tileset): string[] {
@@ -132,7 +138,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
   if (candidate.status !== 'valid')
     throw new Error('The curated island must still pass validation before baking.');
   const { width, height, elevation, provenance } = candidate;
-  const { grid, surfaces } = islandBakeSurfaceOptions({ ...record, candidate });
+  const { grid, roadGrid, roads, surfaces } = islandBakeSurfaceOptions({ ...record, candidate });
   const validTerrain = islandBakeTerrainIds(baseTileset);
   for (const [surface, { label }] of surfaces) {
     if (!validTerrain.includes(palette[surface] ?? ''))
@@ -142,37 +148,47 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
   const terrainData = Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => palette[grid[(height - 1 - y) * width + x]]!),
   );
-  const choices = new Map<string, number[]>();
-  const random = randomStream(provenance.seed, 'map-tiles');
-  const terrainTiles = terrainData.map((row, y) =>
-    row.map((terrain, x) => {
-      const corners = getTerrainCornersFromTerrainData(terrainData, x, y);
-      const sameTerrainCount = corners.filter((corner) => corner === terrain).length;
-      const suitableCorners =
-        sameTerrainCount >= 2
-          ? corners
-          : ([terrain, terrain, terrain, terrain] as [string, string, string, string]);
-      const matching = (sample: typeof corners) => {
-        const key = JSON.stringify(sample);
-        let ids = choices.get(key);
-        if (!ids) {
-          ids = findMatchingTiles(baseTileset, sample).filter(
-            (index) => index < baseTileset.tileCount,
-          );
-          choices.set(key, ids);
-        }
-        return ids;
-      };
-      const exact = matching(suitableCorners);
-      const tiles = exact.length ? exact : matching([terrain, terrain, terrain, terrain]);
-      const weights = tiles.map(
-        (index) => Math.max(0, baseTileset.tiles[index].probability ?? 0) || 1,
-      );
-      let draw = random() * weights.reduce((total, weight) => total + weight, 0);
-      const index = tiles.find((_, i) => (draw -= weights[i]) < 0) ?? tiles[tiles.length - 1];
-      return createTileRef(baseTileset.id, index);
+  const roadData = Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => {
+      const surface = roadGrid[(height - 1 - y) * width + x];
+      return surface ? palette[surface]! : null;
     }),
   );
+  const choices = new Map<string, number[]>();
+  const random = randomStream(provenance.seed, 'map-tiles');
+  const pickTiles = (data: (string | null)[][]) =>
+    data.map((row, y) =>
+      row.map((terrain, x) => {
+        if (terrain === null) return null;
+        const corners = getTerrainCornersFromTerrainData(data, x, y);
+        const sameTerrainCount = corners.filter((corner) => corner === terrain).length;
+        const suitableCorners =
+          sameTerrainCount >= 2
+            ? corners
+            : ([terrain, terrain, terrain, terrain] as [string, string, string, string]);
+        const matching = (sample: typeof corners) => {
+          const key = JSON.stringify(sample);
+          let ids = choices.get(key);
+          if (!ids) {
+            ids = findMatchingTiles(baseTileset, sample).filter(
+              (index) => index < baseTileset.tileCount,
+            );
+            choices.set(key, ids);
+          }
+          return ids;
+        };
+        const exact = matching(suitableCorners);
+        const tiles = exact.length ? exact : matching([terrain, terrain, terrain, terrain]);
+        const weights = tiles.map(
+          (index) => Math.max(0, baseTileset.tiles[index].probability ?? 0) || 1,
+        );
+        let draw = random() * weights.reduce((total, weight) => total + weight, 0);
+        const index = tiles.find((_, i) => (draw -= weights[i]) < 0) ?? tiles[tiles.length - 1];
+        return createTileRef(baseTileset.id, index);
+      }),
+    );
+  const terrainTiles = pickTiles(terrainData);
+  const roadTiles = pickTiles(roadData);
 
   const tilesetRefs = [baseTileset.id];
   const scenery: Layer = {
@@ -189,7 +205,6 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
   const entities: EntityInstance[] = [];
   const anchors: Anchor[] = [];
   const paths: Path[] = [];
-  const styles = roadStyles(provenance.definitions);
   const definitions = new Map(
     provenance.definitions.map((definition) => [definition.id, definition]),
   );
@@ -215,37 +230,41 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     }
     if (instance.geometry === 'line') {
       const placement = requests.get(instance.request)!.placement;
-      const segments =
-        instance.roadSegments?.map((segment) => {
-          const resource = segment.style ? styles.get(segment.style)! : undefined;
-          const style = resource && resolveRoadStyle(segment, resource);
-          return {
-            name: `${resource ? `${resource.name} · ` : ''}${segment.from} → ${segment.to}`,
-            centerline: segment.centerline,
-            width: style?.width,
-            terrain: style?.terrain,
-          };
-        }) ??
-        (instance.centerline
-          ? [
-              {
-                name: definition.name,
-                centerline: instance.centerline,
-                width: undefined,
-                terrain: undefined,
-              },
-            ]
-          : []);
-      segments.forEach((segment, index) =>
+      const trailWidth = placement.kind === 'trail' ? placement.width : undefined;
+      // Styled roads export their painted curve, one path per stretch, in map tile units with y running south.
+      // Unstyled trails keep their routed tiles.
+      const routed = (id: string, name: string, centerline: Tile[]) =>
         paths.push({
-          id: `${instanceId}-${index + 1}`,
-          name: segment.name,
-          points: segment.centerline.map(mapTile),
+          id,
+          name,
+          points: centerline.map(mapTile),
           closed: false,
-          width: segment.width ?? (placement.kind === 'trail' ? placement.width : undefined),
-          tags: ['island-road', ...(segment.terrain ? [`surface:${segment.terrain}`] : [])],
-        }),
-      );
+          width: trailWidth,
+          tags: ['island-road'],
+        });
+      if (!instance.roadSegments) {
+        if (instance.centerline) routed(`${instanceId}-1`, definition.name, instance.centerline);
+      } else {
+        instance.roadSegments.forEach((segment, index) => {
+          const id = `${instanceId}-${index + 1}`;
+          const key = `${instance.request}/${roadConnectionKey(segment)}`;
+          const road = segment.style ? roads.find((candidateRoad) => candidateRoad.key === key) : undefined;
+          if (!road) {
+            routed(id, `${segment.from} → ${segment.to}`, segment.centerline);
+            return;
+          }
+          road.stretches.forEach((stretch, part) =>
+            paths.push({
+              id: road.stretches.length > 1 ? `${id}-${part + 1}` : id,
+              name: `${road.surface.name} · ${road.from} → ${road.to}`,
+              points: stretch.map(({ x, y }) => [x, height - y]),
+              closed: false,
+              width: road.surface.width,
+              tags: ['island-road', `surface:${road.surface.terrain}`],
+            }),
+          );
+        });
+      }
     }
     if (definition.placement.kind !== 'population') continue;
     const { asset } = definition.placement;
@@ -333,6 +352,23 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       terrainData,
       data: convertLayerDataToEncoded(terrainTiles, tilesetRefs),
     },
+    ...(roadGrid.some(Boolean)
+      ? [
+          {
+            id: 'island-roads',
+            name: 'Roads',
+            kind: 'terrain' as const,
+            visible: true,
+            locked: false,
+            opacity: 1,
+            // Over the ground by its place in the layer list; scenery sorts by its own z order.
+            zOrder: terrainDefinition?.zIndex ?? 0,
+            definitionId: terrainDefinition?.id,
+            terrainData: roadData,
+            data: convertLayerDataToEncoded(roadTiles, tilesetRefs),
+          },
+        ]
+      : []),
     ...(objectInstances.length ? [{ ...scenery, objectInstances }] : []),
   ];
   if (relief) layers.push(createElevationLayer(layers));

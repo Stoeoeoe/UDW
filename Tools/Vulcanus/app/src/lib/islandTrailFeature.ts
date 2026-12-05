@@ -5,6 +5,7 @@ import type { Tile } from './islandPlanningModel';
 import { adjacentIslandCells, isCliffEdge } from './islandRelief';
 import { createRoadNetwork, roadConnectionKey } from './islandTrailEndpoints';
 import { resolveRoadStyle } from './islandRoadSurface';
+import { curveRoom } from './islandRoadCurve';
 
 export const trailFeature = registerIslandFeature({
   kind: 'trail',
@@ -44,7 +45,8 @@ export const trailFeature = registerIslandFeature({
           from: a,
           to: [b],
           surface: 'land',
-          width: style?.width ?? width,
+          // A styled road reserves room on both sides for its curve to swing (see curveRoom).
+          width: style ? style.width + 2 * curveRoom(style.bend) : width,
           routing: style?.routing,
         };
       }),
@@ -132,6 +134,7 @@ export const trailFeature = registerIslandFeature({
           segment.width === connection.width &&
           segment.routing === connection.routing &&
           segment.coverage === connection.coverage &&
+          segment.bend === connection.bend &&
           (!connection.style ||
             (segment.corridor?.every((tile) => corridor.has(index(tile))) &&
               line.every((tile) =>

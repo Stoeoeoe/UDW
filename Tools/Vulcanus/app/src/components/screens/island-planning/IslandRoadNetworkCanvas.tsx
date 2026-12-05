@@ -494,6 +494,7 @@ function RoadNetworkWorkspace({
                           width: undefined,
                           routing: undefined,
                           coverage: undefined,
+                          bend: undefined,
                           position: undefined,
                         },
                   );
@@ -569,6 +570,25 @@ function RoadNetworkWorkspace({
                     onChange={(event) =>
                       editLink({
                         coverage: event.target.value ? event.target.valueAsNumber : undefined,
+                      })
+                    }
+                  />
+                </FormControl>
+                <FormControl as="label" w="auto">
+                  <FieldLabel as="span">Bend</FieldLabel>
+                  <Input
+                    size="xs"
+                    w="74px"
+                    type="number"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    aria-label="Road bend"
+                    placeholder={String(styles.get(selectedLink.style)?.bend ?? '')}
+                    value={selectedLink.bend ?? ''}
+                    onChange={(event) =>
+                      editLink({
+                        bend: event.target.value ? event.target.valueAsNumber : undefined,
                       })
                     }
                   />

@@ -10,7 +10,8 @@
       "color": "#9babb6",
       "width": 2,
       "routing": "shortest",
-      "coverage": 1
+      "coverage": 1,
+      "bend": 0.2
     }
   }
 }

@@ -164,7 +164,7 @@ export function IslandCandidatePreview({
   const roadSurface = useMemo(() => islandRoadSurface(candidate), [candidate]);
   const roadColors = useMemo(() => {
     const result = new Map<string, string>();
-    for (const road of roadSurface.values()) if (road) result.set(road.name, road.color);
+    for (const { surface } of roadSurface.roads) result.set(surface.name, surface.color);
     return result;
   }, [roadSurface]);
   const colors = useToken('colors', [
@@ -209,9 +209,9 @@ export function IslandCandidatePreview({
       );
     };
     terrain.forEach((value, i) => {
-      const road = roadSurface.get(i);
-      const painted = value === 2 && road !== null && !routes;
-      let color = value === 0 ? water : painted ? (road?.color ?? dirt) : land;
+      // Styled roads draw as curves below; their tiles show the ground under them.
+      const painted = value === 2 && !roadSurface.cells.has(i) && !routes;
+      let color = value === 0 ? water : painted ? dirt : land;
       if (elevation && ground) {
         const level = elevation[i];
         if (view === 'elevation')
@@ -223,6 +223,22 @@ export function IslandCandidatePreview({
     if (elevation) {
       drawCliffEdges(context, { width, elevation, slopes }, height, scale);
       drawRampsAndLadders(context, { width, slopes: slopes!, ladders: ladders! }, height, scale);
+    }
+    if (!routes && view !== 'elevation') {
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      for (const { surface, stretches } of roadSurface.roads) {
+        context.strokeStyle = surface.color;
+        context.lineWidth = surface.width * scale;
+        for (const stretch of stretches) {
+          context.beginPath();
+          stretch.forEach(({ x, y }, i) => {
+            if (i === 0) context.moveTo(x * scale, (height - y) * scale);
+            else context.lineTo(x * scale, (height - y) * scale);
+          });
+          context.stroke();
+        }
+      }
     }
     if (network) drawRoutes(context, candidate, network, scale, colors[11]);
     if (highlightedRoad) {

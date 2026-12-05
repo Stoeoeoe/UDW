@@ -234,6 +234,11 @@ const roadCoverage = z.number().min(0).max(1).meta({
   title: 'Surface coverage',
   description: 'How much of the road to paint. Lower values create gaps and 1 paints continuously.',
 });
+const roadBend = z.number().min(0).max(1).meta({
+  title: 'Bend',
+  description:
+    'How much the road curves. 0 keeps straight runs with small rounded corners; higher values widen the curves at corners and let straight stretches wander gently.',
+});
 const roadStyle = z.strictObject({
   terrain: localId.meta({
     title: 'Terrain type',
@@ -246,6 +251,7 @@ const roadStyle = z.strictObject({
   width: roadWidth,
   routing: roadRouting,
   coverage: roadCoverage,
+  bend: roadBend,
 }).meta({ title: 'Road style' });
 export type RoadStyle = z.infer<typeof roadStyle>;
 
@@ -364,6 +370,7 @@ const roadConnection = z.strictObject({
   width: roadWidth.optional(),
   routing: roadRouting.optional(),
   coverage: roadCoverage.optional(),
+  bend: roadBend.optional(),
 });
 const roadNetworkSchema = z.strictObject({
   anchors: z
