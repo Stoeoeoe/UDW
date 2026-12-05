@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Core.World
 {
-    /// <summary>The terrain definitions a world's ground is painted with, one for each ground material. Proof of concept.</summary>
+    /// <summary>The terrain definitions a world's ground is painted with, one for each ground material.</summary>
     [CreateAssetMenu(menuName = "World/Terrain Palette")]
     public sealed class TerrainPalette : ScriptableObject
     {

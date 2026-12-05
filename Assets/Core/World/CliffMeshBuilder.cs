@@ -6,7 +6,7 @@ namespace Core.World
 {
     /// <summary>
     /// Builds cliffs as meshes along traced outlines (<see cref="CliffOutlines"/>), in map units from the maps' south-west
-    /// corner, height towards the camera (-Z). Proof of concept. Each outline gets:
+    /// corner, height towards the camera (-Z). Each outline gets:
     /// - a wall one level tall, textured with the definition's strip along its length. Walls facing east or west lean out
     ///   at their foot, so they show on screen; walls facing north are hidden behind their top and left out;
     /// - a cap on the higher ground along the top edge, drawn as the ground there with an outline and a lip;
@@ -71,7 +71,8 @@ namespace Core.World
                     if ((segmentNormal.y < 0.35f || Mathf.Abs(segmentNormal.x) > 0.6f) && topA + topB - bottomA - bottomB > 0.04f)
                     {
                         var down = Point(footA, bottomA) - Point(a, topA);
-                        var wallNormal = Vector3.Cross(down, Point(b, topB) - Point(a, topA)).normalized;
+                        // Facing the lower ground, on the right of the outline's direction.
+                        var wallNormal = Vector3.Cross(Point(b, topB) - Point(a, topA), down).normalized;
                         // A wall tapering beside a ramp is plain side rock: the strip's mossy top would run down its
                         // slanted edge.
                         // A wall under a taller cliff's wall takes the body strip (3), so only the top level has what grows

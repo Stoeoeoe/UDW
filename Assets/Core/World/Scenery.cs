@@ -37,15 +37,15 @@ namespace Core.World
         }
 
         /// <summary>
-        /// The land, tops and cliff faces, drawn by the land shader from a height field on one flat quad covering the
-        /// land's screen area. Tops take the ground painted from the material map with the palette's terrain definitions
-        /// (<see cref="GroundPainter"/>); faces take the cliff sheet (top face on the left half, body face on the right).
+        /// The land, drawn by the land shader from a height field on one flat quad covering the land's screen area: the
+        /// ground painted from the material map with the palette's terrain definitions (<see cref="GroundPainter"/>), and
+        /// behind the cliff meshes (<see cref="CreateCliffs"/>) the ground in front of each face, filling any gap.
         /// </summary>
         /// <returns>The land object.</returns>
         /// <param name="seed">Picks the scattered detail.</param>
         /// <param name="seaLevel">Height of the sea's surface in levels, below which ground is drawn plain; none without a sea.</param>
         public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, TerrainPalette palette, int seed,
-            Texture2D cliffTiles, Material landMaterial, float? seaLevel = null)
+            Material landMaterial, float? seaLevel = null)
         {
             if (heights.Width != _maps.Width * TerrainHeightField.TexelsPerTile
                 || heights.Height != _maps.Height * TerrainHeightField.TexelsPerTile)
@@ -61,7 +61,6 @@ namespace Core.World
             material.SetTexture("_HeightMap", heightMap);
             material.SetTexture("_MaterialMap", materialMap);
             material.SetTexture("_PaintedGround", painted);
-            material.SetTexture("_CliffTiles", cliffTiles);
             material.SetFloat("_TopLevel", heights.TopLevel);
             material.SetFloat("_SeaLevel", seaLevel ?? -1);
 
@@ -80,19 +79,17 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Cliffs as meshes along the terrain's smoothed outlines (<see cref="CliffOutlines"/>, proof of concept), in place
-        /// of the edge art the land shader draws on tops; its own faces stay behind the walls. The lips along their tops
-        /// show the land's painted ground.
+        /// Cliffs as meshes along the terrain's smoothed outlines (<see cref="CliffOutlines"/>, <see cref="CliffMeshBuilder"/>).
+        /// The lips along their tops show the land's painted ground.
         /// </summary>
         /// <param name="lowestLevel">The lowest level whose drops become cliffs.</param>
-        /// <returns>The traced outlines, which collision follows too (<see cref="CreateCurveCollision"/>).</returns>
-        public List<CliffCurve> CreateMeshCliffs(GameObject land, TerrainHeightField heights, CliffDefinition definition,
+        /// <returns>The traced outlines, which collision follows too (<see cref="CreateCliffCollision"/>).</returns>
+        public List<CliffCurve> CreateCliffs(GameObject land, TerrainHeightField heights, CliffDefinition definition,
             Material cliffMaterial, Material shadowMaterial, int lowestLevel)
         {
             if (!definition.face || !definition.side)
                 throw new ArgumentException("The cliff definition needs its wall strip and side rock.", nameof(definition));
             var landMaterial = land.GetComponent<MeshRenderer>().sharedMaterial;
-            landMaterial.SetFloat("_EdgeMarks", 0);
 
             var curves = CliffOutlines.Trace(heights, _maps, lowestLevel);
             var mesh = CliffMeshBuilder.Build(curves, heights, definition);
@@ -115,14 +112,15 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Cliff collision along the cliff meshes' outlines (proof of concept), in place of <see cref="CreateCliffCollision"/>
-        /// and <see cref="CreateLedges"/>: drops of one level become one-way ledges, solid from the lower ground, taller
-        /// drops solid walls, and the map's border stays solid. Collision runs along each wall's foot, so a leaning wall
+        /// Cliff collision along the cliff meshes' outlines: drops of one level become one-way ledges, solid from the
+        /// lower ground so nothing walks into the face, open from the higher ground so a character drops down; taller
+        /// drops become solid walls, and the map's border is solid. Each group of ledges holds those whose high side lies
+        /// one way, with a <see cref="PlatformEffector2D"/> whose solid side faces the low ground. Collision runs along each wall's foot, so a leaning wall
         /// keeps characters off the rock it shows on the lower ground. Only the top outline of stacked drops collides, and
         /// a ladder's face stays open. Beside a ramp, a wall collides where it drops more than half a level.
         /// </summary>
         /// <returns>The ledges, which a jump passes over.</returns>
-        public List<Collider2D> CreateCurveCollision(IReadOnlyList<CliffCurve> curves, TerrainHeightField heights,
+        public List<Collider2D> CreateCliffCollision(IReadOnlyList<CliffCurve> curves, TerrainHeightField heights,
             CliffDefinition definition)
         {
             const float texel = 1f / TerrainHeightField.TexelsPerTile;
@@ -142,8 +140,15 @@ namespace Core.World
                 List<Vector2> run = null;
                 var runKind = -1;
                 for (var i = 0; i < segments; i++)
+                // A straightened outline may run in one segment past a ladder or a change of drop, so each is judged in
+                // pieces of at most a quarter tile.
+                for (var piece = 0; piece < Pieces(i); piece++)
                 {
-                    Vector2 a = curve.Points[i] * texel, b = curve.Points[(i + 1) % count] * texel;
+                    var pieces = Pieces(i);
+                    Vector2 start = curve.Points[i] * texel, end = curve.Points[(i + 1) % count] * texel;
+                    Vector2 a = Vector2.Lerp(start, end, (float)piece / pieces), b = Vector2.Lerp(start, end, (float)(piece + 1) / pieces);
+                    Vector2 footA = Vector2.Lerp(feet[i], feet[(i + 1) % count], (float)piece / pieces),
+                        footB = Vector2.Lerp(feet[i], feet[(i + 1) % count], (float)(piece + 1) / pieces);
                     var middle = (a + b) * 0.5f;
                     var low = new Vector2(b.y - a.y, a.x - b.x).normalized;
                     // The ground behind sits above this level under a taller cliff's wall; beside a ramp it sits lower.
@@ -157,13 +162,16 @@ namespace Core.World
                         : low.x < 0 ? 2 : 3;
                     if (kind != runKind)
                     {
-                        run = kind < 0 ? null : new List<Vector2> { feet[i] };
+                        run = kind < 0 ? null : new List<Vector2> { footA };
                         if (run != null) runs.Add((kind, run));
                         runKind = kind;
                     }
 
-                    run?.Add(feet[(i + 1) % count]);
+                    run?.Add(footB);
                 }
+
+                int Pieces(int segment) => Mathf.Max(1, Mathf.CeilToInt(
+                    Vector2.Distance(curve.Points[segment], curve.Points[(segment + 1) % count]) * texel / 0.25f));
             }
 
             foreach (var (kind, points) in runs)
@@ -204,84 +212,6 @@ namespace Core.World
                         return true;
                 return false;
             }
-        }
-
-        /// <summary>
-        /// Collision along every cliff taller than one level and around the map. Cliffs one level high get one-way
-        /// ledges instead (<see cref="CreateLedges"/>), so a character may drop down them.
-        /// </summary>
-        public void CreateCliffCollision(TerrainHeightField heights)
-        {
-            var collision = new GameObject("Cliff collision");
-            collision.transform.SetParent(_parent, false);
-            collision.transform.position = Origin;
-            AddEdges(collision, heights, static (a, b) =>
-                float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b) || Mathf.Abs(a - b) > OneLevel);
-        }
-
-        /// <summary>
-        /// One-way walls along every cliff one level high: solid from the lower ground, so nothing walks or slides into
-        /// the face, open from the higher ground, so a character still drops down. They follow the smoothed outlines in
-        /// steps of one collision cell and leave a ladder's face open. Each group holds the edges whose high side lies
-        /// one way, with a <see cref="PlatformEffector2D"/> whose solid side faces the low ground.
-        /// </summary>
-        /// <returns>The edge colliders, which a jump passes over.</returns>
-        public List<Collider2D> CreateLedges(TerrainHeightField heights)
-        {
-            const int cellsPerTile = TerrainHeightField.TexelsPerTile / CollisionCell;
-            int width = heights.Width / CollisionCell, height = heights.Height / CollisionCell;
-            float HeightAt(int x, int y) =>
-                heights.Heights[(y * CollisionCell + CollisionCell / 2) * heights.Width + x * CollisionCell + CollisionCell / 2];
-            bool Ledge(float high, float low) => high - low > 0.5f && high - low <= OneLevel;
-            var ladderFaces = new HashSet<Vector2Int>();
-            foreach (var foot in _maps.Ladders)
-                for (var x = 0; x < cellsPerTile; x++)
-                    ladderFaces.Add(new Vector2Int(foot.x * cellsPerTile + x, (foot.y + 1) * cellsPerTile));
-
-            // By the side the high ground lies on: north, south, east, west.
-            var groups = new[] { new List<(Vector2Int, Vector2Int)>(), new List<(Vector2Int, Vector2Int)>(),
-                new List<(Vector2Int, Vector2Int)>(), new List<(Vector2Int, Vector2Int)>() };
-            for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
-            {
-                if (x > 0)
-                {
-                    float west = HeightAt(x - 1, y), east = HeightAt(x, y);
-                    var edge = (new Vector2Int(x, y), new Vector2Int(x, y + 1));
-                    if (Ledge(east, west)) groups[2].Add(edge);
-                    else if (Ledge(west, east)) groups[3].Add(edge);
-                }
-
-                if (y > 0 && !ladderFaces.Contains(new Vector2Int(x, y)))
-                {
-                    float south = HeightAt(x, y - 1), north = HeightAt(x, y);
-                    var edge = (new Vector2Int(x, y), new Vector2Int(x + 1, y));
-                    if (Ledge(north, south)) groups[0].Add(edge);
-                    else if (Ledge(south, north)) groups[1].Add(edge);
-                }
-            }
-
-            // The effector's solid side, turned from up, towards the low ground.
-            var names = new[] { "north", "south", "east", "west" };
-            var turns = new[] { 180f, 0f, 90f, -90f };
-            var ledges = new List<Collider2D>();
-            for (var i = 0; i < groups.Length; i++)
-            {
-                var holder = new GameObject($"Ledges (high to the {names[i]})");
-                holder.transform.SetParent(_parent, false);
-                holder.transform.position = Origin;
-                foreach (var edge in AddPolylines(holder, groups[i]))
-                {
-                    edge.usedByEffector = true;
-                    ledges.Add(edge);
-                }
-                var effector = holder.AddComponent<PlatformEffector2D>();
-                effector.useOneWay = true;
-                effector.surfaceArc = 180;
-                effector.rotationalOffset = turns[i];
-            }
-
-            return ledges;
         }
 
         /// <summary>Height of the sea's surface, in levels: one texel below the lowest land, so a beach meets the water.</summary>

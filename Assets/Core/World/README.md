@@ -38,27 +38,45 @@ ramp outlines keep to the tile edges, so the walls beside it run straight.
 `Scenery.CreateLand` draws all of it with one flat quad and the `World/Land` shader. Each pixel walks
 the height field along its view ray from the nearest candidate to the farthest and shows the first surface it meets:
 since height h at ground (x, y) shows at screen (x, y + h), the pixel at screen texel (x, s) looks at ground texels
-(x, s - k) at height k, and the first one standing at least k tall is visible. Standing exactly k tall, it shows its top;
-standing taller, its south face, unless the ground south of it rises with it, as on a ramp. Faces therefore follow any
-outline, straight or diagonal, one texel per pixel. The pixel writes the depth of what it shows, so sprites and houses
-sort against the land as before.
+(x, s - k) at height k, and the first one standing at least k tall is visible. Standing exactly k tall, it shows its top
+and writes its depth, so sprites and houses sort against the land. Standing taller, it would show its south face: the
+cliff meshes draw those, so the land fills such a pixel with the ground in front of the face, set back six texels in
+depth behind any wall nearby, which keeps stray rock from peeking out where a wall and the height field differ by a texel
+or two. North ramps on paved ground (gravel or cobblestone) are drawn as stone steps over the painted paving: a dark
+riser with a shadow line at its foot, a light nosing, then the tread, one step per four texels of height. They are the
+same walkable ramp underneath. Height steps of up to 1.5 texels per texel count as ramps, not drops. Every texel is traced
+for cast shadow through the height field and the occluders.
 
-Cliff edges are drawn as an art layer in the style of top-down cliff tilesets: a dark outline and a light lip along
-drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south face, a
-rock band from the cliff sheet with a dark outer line where lower ground meets higher ground to its east or west (the
-projection shows those faces edge-on), and a shadow band at the foot of a face. North ramps on paved ground (gravel or
-cobblestone) are drawn as stone steps over the painted paving: a dark riser with a shadow line at its foot, a
-light nosing, then the tread, one step per four texels of height. They are the same walkable ramp underneath. Height steps of up to 1.5 texels per
-texel count as ramps, not drops. Faces take the cliff sheet's top face along their top edge and its body below; a face
-whose higher side lies to the west takes the away tint. Every texel is traced for cast shadow through the height field
-and the occluders.
+### Cliffs
 
-Collision comes from the height field too (`CreateCliffCollision`): an edge wherever two neighbouring cells of four by
-four texels differ by more than half a level, and around the map, chained into one edge collider per polyline. Only cliffs
-taller than one level are solid. Cliffs one level high get one-way ledges instead (`CreateLedges`): edge colliders with a
-`PlatformEffector2D`, grouped by the side the high ground lies on, solid from the low ground and open from the high
-ground, so nothing walks or slides into a face from below but a character still walks off from above. A ladder's face is
-left open. A jump passes them: its path check skips them and the character's collider ignores them while it is in the
+Cliffs are meshes along the terrain's outlines (`Scenery.CreateCliffs`), drawn with the location's `CliffDefinition`.
+`CliffOutlines` traces every level's outline along the texel borders of the height field, with the higher ground on the
+left, then straightens it (stair steps of up to two texels become straight runs), rebuilds each run from the slopes pixel
+art draws cleanly (straight, 1:3, 1:2, 1:1 and their steeper mirrors) and rounds the corners only. On an island, cliffs
+start at the drops onto the beach; the beach meets the sea without one.
+
+`CliffMeshBuilder` puts along each outline:
+
+- a wall one level tall. Walls facing south stand upright and take the definition's face strip, a random 16 px block
+  for every 16 screen columns, laid out by screen column so pixels stay upright on any curve. Walls facing east or west
+  lean out at their foot (Lean Texels) so they show on screen, and take the side rock, laid out by screen texel. Walls
+  facing north are hidden and left out. A wall with another below it (a tall cliff) takes the body strip; beside a ramp
+  a wall's top and foot follow the ground, so it tapers, in side rock. The growth layer hangs over the top edge of every
+  wall but the lower ones of a tall cliff. Walls are lit by the way they face (east is the away tint) and take no cast
+  shadow, which falls on the ground below;
+- a lip on the higher ground along the top edge, showing the painted ground from a few texels further in;
+- one-pixel outlines along every top edge and every wall's foot (the outer edge of a leaning wall), in the definition's
+  outline tint, and a foot shadow under walls facing south.
+
+Everything is pulled a little towards the camera along (0, -1, -1), which keeps its place on screen but sorts it in front
+of the land drawn at the same spot. Ladders stand a little in front of their face.
+
+Collision follows the same outlines at each wall's foot (`Scenery.CreateCliffCollision`): drops of one level are one-way
+ledges, edge colliders with a `PlatformEffector2D` grouped by the side the high ground lies on, solid from the low ground
+and open from the high ground, so nothing walks into a face from below but a character still walks off from above.
+Taller drops are solid, and so is the map's border. A ladder's face is left open. The ground under a leaning wall counts as
+the cliff top for movement (`CliffMeshBuilder.Aprons`, read by `TerrainGround`), so walking off the top drops a character
+at the wall's foot and a jump never lands inside the rock. A jump passes them: its path check skips them and the character's collider ignores them while it is in the
 air. Land a character could reach by dropping or jumping but never walk out of (outside the `WalkableArea`, the largest
 area joined by `WorldMaps.CanStep`, with water, trees and the house blocked) is walled off (`CreateEnclosure`).
 A character walks off one-level cliffs from the high side
@@ -74,9 +92,8 @@ without losing that speed, so running jumps further than walking, passing one-le
 stopping short of anything solid on the way, and lands wherever it ends up, up to one level higher
 (`UprightSprite.Leap`). Standing still, on a ladder, or with only higher ground ahead, it hops in place. A jump pressed up to 0.15 s too early, still in the air, happens as soon as it can (jump buffer); one pressed up to 0.1 s after walking off a cliff edge still takes off from the edge (coyote time). The camera leads in the direction the character moves, by 0.06 s of its movement and at most 0.6 tiles, easing over in about 0.8 s (tunable under Lead on the camera's `CameraFollow`). In the air during a jump or hop it holds the `Jumping` pose (for now the first frame of the run). Landing from a jump or drop plays the character's `Land` animation (a quick kneel) and sprays dust out to both sides; landing from a hop in place plays `LandLight` (a crouch). Touchdown plays the landing sound (Movement effects on the location), triggered a moment early (0.08 s) since audio starts a little late: louder and a little lower after a jump or drop than after a hop, slightly varied in pitch each time. The camera can dip on landing (Landing dip on the camera's `CameraFollow`, off by default). Starting to walk or run cuts the pose short. Running kicks up a small puff behind the feet at every footstep, and
 turning around from a fast run a skid puff. How strongly the ground dusts up is set per ground material under Movement effects on
-the location (dirt strongest, grass weakest); it scales the opacity of every puff, and 0 raises none. Both clips are put together by `MemaoPngImporter` from the atlas's Downed and Pickup frames. Taller cliffs and the map border are solid. Ramps
-climb less than that per cell, so they stay open and characters walk up them; cliffs follow the smoothed outlines in
-steps of one cell. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
+the location (dirt strongest, grass weakest); it scales the opacity of every puff, and 0 raises none. Both clips are put together by `MemaoPngImporter` from the atlas's Downed and Pickup frames. Ramps have no
+cliff along them, so characters walk up them. Upright sprites stand on an `IGroundHeight`: in the generated location the height field, so
 characters and trees rise along ramps texel by texel; in the noise demo the tile levels. `TerrainMovement` also steers the character's
 `Controller2D` (`Steer`) to keep its on-screen speed constant on ramps: climbing m levels per tile along a
 direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided by that length (two thirds up or down a
@@ -201,6 +218,15 @@ The house is drawn with `World/Lit` (stepped light, per-texel shadow test starte
 its volume (walls up to the eave, then the roof) to the occluder field, so it casts and receives shadows like
 everything else. The POC levels the footprint and a one-tile margin before building the terrain.
 
+## Island preview
+
+**Tools > World > Island Preview** shows the island of the open scene's generated location outside play mode, as the
+game draws it (`GeneratedLocation.BuildIslandPreview`, the same scenery build the location uses): land, sea, cliffs,
+trees and objects, without collision, characters or spawned objects, through the world's sheared low-res camera
+(`LowResCamera.Aim`). Drag to look around, scroll to zoom. It rebuilds when the island's map or anything under
+`Assets/Core/World` reimports or is edited, such as a terrain definition, and steps aside while the game plays. Unity
+imports a map saved in Vulcanus once its window gets focus.
+
 ## Generated location (integration)
 
 `Assets/Scenes/GeneratedLocation.unity` runs the real game on a generated world: press Play and the level manager
@@ -303,9 +329,9 @@ the profile's beach slope near the shore, which shows the sand shelf beneath it.
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error.
 - The noise demo's ground has no grass/dirt transition tiles. Plateau edges are shader marks, not edge art.
-- The ground tiles are placeholders. The grass overhang of the cliff top face ignores the material above it. Stone,
-  gravel and cobblestone use the dirt footstep sound.
-- `Art/CliffTiles.png` is a placeholder rock cliff: top tile on the left, body tile on the right.
+- The ground tiles and scatter stamps are placeholders. Stone, gravel and cobblestone use the dirt footstep sound.
+- The cliff art (`Art/CliffRock*.png`, `Art/CliffGrowth.png`) is generated placeholder art. Where a wall facing south
+  turns into a side band, the two textures meet with a seam; corner pieces would close it.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
 - In the generated location sprites are shadowed from the tile level map, not the height field. Only north ramps on

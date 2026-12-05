@@ -5,7 +5,7 @@ namespace Core.World
 {
     /// <summary>
     /// How one ground material looks when the ground is painted (<see cref="GroundPainter"/>): its tiles, and detail
-    /// scattered over it. Proof of concept.
+    /// scattered over it.
     /// </summary>
     [CreateAssetMenu(menuName = "World/Terrain Definition")]
     public sealed class TerrainDefinition : ScriptableObject

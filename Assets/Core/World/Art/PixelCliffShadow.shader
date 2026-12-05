@@ -1,5 +1,5 @@
 // Darkens what lies under cliff outlines and foot shadows (CliffMeshBuilder, submesh 1): outlines (UV y below 1) by the
-// outline tint, shadows by the shadow tint, where the vertex alpha is at least a half. Proof of concept.
+// outline tint, shadows by the shadow tint, where the vertex alpha is at least a half.
 Shader "World/Cliff Shadow"
 {
     Properties

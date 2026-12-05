@@ -234,7 +234,9 @@ MonoBehaviour:
     rampWidth: 3
   landMaterial: {fileID: 2100000, guid: af54b7026a2568642b4807d663636f30, type: 2}
   terrainPalette: {fileID: 11400000, guid: 1578b9f0a366276479574a0bcb6fac58, type: 2}
-  cliffTiles: {fileID: 2800000, guid: 707912a96d137004991ac79e69864732, type: 3}
+  cliff: {fileID: 11400000, guid: 7f1f34aeedfaf9e41bc4a3e1d702e70b, type: 2}
+  cliffMaterial: {fileID: 2100000, guid: d5fd3ceef3806124ea2d0f45d426c30b, type: 2}
+  cliffShadowMaterial: {fileID: 2100000, guid: 506a4ec907481d0498d64e07b15169d1, type: 2}
   shadowPerLevel: {x: 0, y: 0.3}
   awayTint: {r: 0.72, g: 0.72, b: 0.9, a: 1}
   shadowTint: {r: 0.52, g: 0.55, b: 0.8, a: 1}

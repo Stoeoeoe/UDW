@@ -4,7 +4,7 @@ namespace Core.World
 {
     /// <summary>
     /// How a kind of cliff is drawn as meshes along the terrain's outlines (<see cref="CliffOutlines"/>): a wall textured
-    /// with a strip, a lip and outline along its top edge, and a shadow at its foot. Proof of concept.
+    /// with a strip, a lip and outline along its top edge, and a shadow at its foot.
     /// </summary>
     [CreateAssetMenu(menuName = "World/Cliff Definition")]
     public sealed class CliffDefinition : ScriptableObject

@@ -9,6 +9,7 @@ using Core.Tile;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
 using UnityEngine;
+using UnityEngine.Serialization;
 using VContainer;
 
 namespace Core.World
@@ -71,12 +72,11 @@ namespace Core.World
         [SerializeField] private Material landMaterial;
         [Tooltip("The terrain definitions the ground is painted with, one for each ground material.")]
         [SerializeField] private TerrainPalette terrainPalette;
-        [Tooltip("Cliff sheet: top face on the left half, body face on the right.")]
-        [SerializeField] private Texture2D cliffTiles;
 
-        [Header("Mesh cliffs (proof of concept)")]
-        [Tooltip("Draw cliffs as meshes along smoothed outlines with this definition, instead of the land shader's edge art.")]
-        [SerializeField] private CliffDefinition meshCliffs;
+        [Header("Cliffs")]
+        [Tooltip("How the cliffs, drawn as meshes along the terrain's smoothed outlines, look.")]
+        [FormerlySerializedAs("meshCliffs")]
+        [SerializeField] private CliffDefinition cliff;
         [Tooltip("Material with the World/Cliff shader.")]
         [SerializeField] private Material cliffMaterial;
         [Tooltip("Material with the World/Cliff Shadow shader.")]
@@ -136,6 +136,21 @@ namespace Core.World
         /// <summary>The island baked in Vulcanus the location plays, if any.</summary>
         internal VulcanusImportedMap Island => island;
 
+        /// <summary>
+        /// For play tests: a world laid out in code, which a location waking while it is set plays instead of its island
+        /// or generated world, without a sea or house. The test sets it before entering Play Mode and clears it after.
+        /// </summary>
+        internal static TestCourse Course { get; set; }
+
+        /// <summary>A world laid out in code for play tests (<see cref="Course"/>): its maps, its trees and where the player starts.</summary>
+        internal sealed class TestCourse
+        {
+            public WorldMaps Maps;
+            public GroundMaterialMap Materials;
+            public IReadOnlyList<Vector2Int> Trees = Array.Empty<Vector2Int>();
+            public Vector2 Spawn;
+        }
+
         /// <summary>The camera the location is shown through.</summary>
         internal LowResCamera PixelCamera => pixelCamera;
 
@@ -152,7 +167,16 @@ namespace Core.World
             BakedIsland baked = null;
             AuthoredTerrain authored = null;
             Vector2? spawnPosition;
-            if (island)
+            var course = Course;
+            if (course != null)
+            {
+                Maps = course.Maps;
+                Materials = course.Materials;
+                treeTiles.AddRange(course.Trees);
+                blocked.AddRange(course.Trees);
+                spawnPosition = course.Spawn;
+            }
+            else if (island)
             {
                 if (!seaProfile || !oceanMaterial)
                     throw new InvalidOperationException("The generated location needs a sea profile and ocean material for its island.");
@@ -214,17 +238,11 @@ namespace Core.World
                 preview.transform.position = origin;
                 preview.GetComponent<TerrainPreview>().Show(Heights, Materials, terrainPreviewMaterial, land, pixelCamera);
             }
-            if (cliffCurves != null) _ledges = _scenery.CreateCurveCollision(cliffCurves, Heights, meshCliffs);
-            else
-            {
-                _scenery.CreateCliffCollision(Heights);
-                _ledges = _scenery.CreateLedges(Heights);
-            }
+            _ledges = _scenery.CreateCliffCollision(cliffCurves, Heights, cliff);
             // Nothing drops or jumps onto land it could not walk away from, such as a pocket a tree closes off.
             _scenery.CreateEnclosure(WalkableArea.Find(Maps, blocked), blocked);
             if (baked != null) _scenery.CreateShoreCollision(Heights);
-            _ground = new TerrainGround(Heights, Maps.Ladders,
-                cliffCurves != null ? CliffMeshBuilder.Aprons(cliffCurves, Heights, meshCliffs) : null);
+            _ground = new TerrainGround(Heights, Maps.Ladders, CliffMeshBuilder.Aprons(cliffCurves, Heights, cliff));
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
             var map = gameObject.AddComponent<VulcanusImportedMap>();
@@ -232,7 +250,7 @@ namespace Core.World
                 authoredTerrain ? authoredTerrain.MapName : mapId, Maps.Width, Maps.Height, LowResCamera.PixelsPerUnit);
             map.SetNavigationCostGrid(BuildNavigationGrid(Maps, blocked));
             // The island's authored entities, such as forage spots, are spawned like an imported map's.
-            if (island) map.SetPersistentEntities(island.PersistentEntities.ToArray());
+            if (baked != null) map.SetPersistentEntities(island.PersistentEntities.ToArray());
             if (authoredTerrain)
             {
                 map.SetPersistentEntities(authoredTerrain.PersistentEntities.ToArray());
@@ -263,9 +281,10 @@ namespace Core.World
 
         private void Validate()
         {
-            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !terrainPalette || !cliffTiles || !spriteMaterial
+            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !terrainPalette || !cliff || !cliffMaterial
+                || !cliffShadowMaterial || !spriteMaterial
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial)
-                throw new InvalidOperationException("The generated location needs its map ID, camera, terrain palette, cliff tiles, materials, tree, house kit, ladder and air shadow.");
+                throw new InvalidOperationException("The generated location needs its map ID, camera, terrain palette, cliff definition, materials, tree, house kit, ladder and air shadow.");
         }
 
         /// <summary>The terrain's height field; on an island, sand slopes on from the beach under the shallow water.</summary>
@@ -282,25 +301,23 @@ namespace Core.World
         {
             var occluders = new OccluderField(maps);
             foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
-            if (!island) occluders.AddHouse(house, houseLevel);
+            if (!island && Course == null) occluders.AddHouse(house, houseLevel);
             return occluders;
         }
 
         /// <summary>
-        /// Everything drawn: the land, cliffs (meshes when <see cref="meshCliffs"/> is set), the island's sea, ladders,
+        /// Everything drawn: the land, the cliffs, the island's sea, ladders,
         /// trees, the island's decorations and placeholders, or the house. The location and the editor's island preview
         /// both build it, so the preview shows what the game does.
         /// </summary>
-        /// <returns>The land, and the cliff outlines when cliffs are meshes.</returns>
+        /// <returns>The land, and the cliff outlines.</returns>
         private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, TerrainHeightField heights,
             GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
         {
-            var land = scenery.CreateLand(heights, materials, terrainPalette, generation.seed, cliffTiles, landMaterial,
+            var land = scenery.CreateLand(heights, materials, terrainPalette, generation.seed, landMaterial,
                 baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
-            var cliffCurves = meshCliffs
-                ? scenery.CreateMeshCliffs(land, heights, meshCliffs, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1)
-                : null;
+            var cliffCurves = scenery.CreateCliffs(land, heights, cliff, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1);
             if (baked != null) scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
             scenery.CreateLadders(heights, ladderSprite, spriteMaterial);
@@ -310,7 +327,7 @@ namespace Core.World
                 scenery.CreateDecorations(baked.Decorations, heights, spriteMaterial);
                 scenery.CreatePlaceholders(baked.Placeholders, heights);
             }
-            if (!island) scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
+            if (!island && Course == null) scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
             return (land, cliffCurves);
         }
 

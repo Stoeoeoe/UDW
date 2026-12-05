@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Core.World.Editor
+{
+    public class GroundPainterTests
+    {
+        private readonly List<Object> _created = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var created in _created) Object.DestroyImmediate(created);
+            _created.Clear();
+        }
+
+        /// <summary>Tiles of one colour per variant, so a painted texel tells which material and variant it shows.</summary>
+        private Texture2D Tiles(params Color32[] variants)
+        {
+            var texture = new Texture2D(16 * variants.Length, 16, TextureFormat.RGBA32, false);
+            var pixels = new Color32[texture.width * 16];
+            for (var y = 0; y < 16; y++)
+            for (var x = 0; x < texture.width; x++)
+                pixels[y * texture.width + x] = variants[x / 16];
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            _created.Add(texture);
+            return texture;
+        }
+
+        /// <summary>One 4 px stamp, filled with the colour.</summary>
+        private Texture2D Stamp(Color32 colour)
+        {
+            var texture = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            texture.SetPixels32(Enumerable.Repeat(colour, 16).ToArray());
+            texture.Apply();
+            _created.Add(texture);
+            return texture;
+        }
+
+        /// <summary>A palette whose material i is the grey (i * 20, i * 20, i * 20), with no rim tint.</summary>
+        private TerrainPalette Palette(Action<TerrainDefinition> grass = null)
+        {
+            var palette = ScriptableObject.CreateInstance<TerrainPalette>();
+            palette.rimTint = Color.white;
+            var definitions = new List<TerrainDefinition>();
+            foreach (GroundMaterial material in Enum.GetValues(typeof(GroundMaterial)))
+            {
+                var definition = ScriptableObject.CreateInstance<TerrainDefinition>();
+                definition.material = material;
+                definition.tiles = Tiles(Grey(material));
+                if (material == GroundMaterial.Grass) grass?.Invoke(definition);
+                definitions.Add(definition);
+                _created.Add(definition);
+            }
+
+            palette.definitions = definitions.ToArray();
+            _created.Add(palette);
+            return palette;
+        }
+
+        private static Color32 Grey(GroundMaterial material) => new((byte)((int)material * 20), (byte)((int)material * 20), (byte)((int)material * 20), 255);
+
+        private static Color32[] Paint(GroundMaterialMap materials, TerrainPalette palette, int seed = 1) =>
+            GroundPainter.PaintPixels(materials, palette, seed);
+
+        [Test]
+        public void AMaterialStackedHigherReachesARaggedFewTexelsIntoItsNeighbourButNotTheOtherWay()
+        {
+            // Sand in the west half, grass (stacked higher) in the east half, the border at texel 32.
+            var materials = new GroundMaterialMap(4, 1);
+            materials.FillTiles(new RectInt(0, 0, 2, 1), GroundMaterial.Sand);
+            materials.FillTiles(new RectInt(2, 0, 2, 1), GroundMaterial.Grass);
+
+            var pixels = Paint(materials, Palette());
+
+            var grassIntoSand = 0;
+            for (var y = 0; y < 16; y++)
+            {
+                for (var x = 0; x < 32; x++)
+                    if (pixels[y * 64 + x].Equals(Grey(GroundMaterial.Grass)))
+                    {
+                        Assert.That(32 - x, Is.LessThanOrEqualTo(Mathf.CeilToInt(GroundPainter.Reach)), "Within its reach.");
+                        grassIntoSand++;
+                    }
+
+                for (var x = 32; x < 64; x++)
+                    Assert.That(pixels[y * 64 + x], Is.EqualTo(Grey(GroundMaterial.Grass)), "Sand never reaches over grass.");
+            }
+
+            Assert.That(grassIntoSand, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void EveryTileTakesOneOfItsMaterialsVariantsAndBordersOverLowerMaterialsTakeTheRimTint()
+        {
+            Color32 light = new(200, 200, 200, 255), dark = new(160, 160, 160, 255);
+            var palette = Palette(grass => grass.tiles = Tiles(light, dark));
+            palette.rimTint = new Color(0.5f, 0.5f, 0.5f);
+            var materials = new GroundMaterialMap(8, 8);
+            materials.FillTiles(new RectInt(0, 0, 8, 8), GroundMaterial.Grass);
+            materials.FillTiles(new RectInt(3, 3, 2, 2), GroundMaterial.Sand);
+
+            var pixels = Paint(materials, palette);
+
+            // Away from the sand, each tile is wholly one variant, and both variants occur.
+            var seen = new HashSet<Color32>();
+            foreach (var (tx, ty) in new[] { (0, 0), (7, 0), (0, 7), (7, 7), (1, 6), (6, 1) })
+            {
+                var colour = pixels[ty * 16 * 128 + tx * 16];
+                Assert.That(colour.Equals(light) || colour.Equals(dark), Is.True);
+                for (var y = 0; y < 16; y++)
+                for (var x = 0; x < 16; x++)
+                    Assert.That(pixels[(ty * 16 + y) * 128 + tx * 16 + x], Is.EqualTo(colour));
+                seen.Add(colour);
+            }
+
+            Assert.That(seen, Has.Count.EqualTo(2));
+            // Grass texels touching the sand are darkened by the rim tint.
+            var rimmed = pixels.Count(pixel => pixel.Equals(new Color32(100, 100, 100, 255)) || pixel.Equals(new Color32(80, 80, 80, 255)));
+            Assert.That(rimmed, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void PatchesCoverRoughlyTheirAmountOfTheMaterial()
+        {
+            Color32 dry = new(250, 200, 0, 255);
+            int Covered(float amount)
+            {
+                var palette = Palette(grass =>
+                {
+                    grass.patchTiles = Tiles(dry);
+                    grass.patchSize = 3;
+                    grass.patchAmount = amount;
+                });
+                var materials = new GroundMaterialMap(48, 48);
+                materials.FillTiles(new RectInt(0, 0, 48, 48), GroundMaterial.Grass);
+                return Paint(materials, palette).Count(pixel => pixel.Equals(dry));
+            }
+
+            const int all = 48 * 48 * 256;
+            Assert.That(Covered(0), Is.EqualTo(0));
+            Assert.That(Covered(1), Is.EqualTo(all));
+            Assert.That(Covered(0.3f) / (float)all, Is.EqualTo(0.3f).Within(0.12f));
+        }
+
+        [Test]
+        public void ScatterStaysOnItsMaterialClearOfOthersAndOnlyInClumps()
+        {
+            Color32 flower = new(255, 0, 255, 255);
+            var materials = new GroundMaterialMap(24, 24);
+            materials.FillTiles(new RectInt(0, 0, 24, 24), GroundMaterial.Grass);
+            materials.FillTiles(new RectInt(0, 0, 12, 24), GroundMaterial.Sand);
+
+            TerrainPalette Scattering(float clumpSize, float clumpAmount) => Palette(grass => grass.scatter = new[]
+            {
+                new TerrainScatter { stamps = Stamp(flower), perTile = 2, edgeClearance = 3, clumpSize = clumpSize, clumpAmount = clumpAmount },
+            });
+
+            var even = Paint(materials, Scattering(0, 0));
+            var flowers = Enumerable.Range(0, even.Length).Where(i => even[i].Equals(flower)).ToArray();
+            Assert.That(flowers, Is.Not.Empty);
+            // The grass starts at x = 192; stamps keep three texels clear of the sand, whatever the ragged border.
+            Assert.That(flowers.All(i => i % 384 >= 192), Is.True);
+
+            Assert.That(Paint(materials, Scattering(2, 0)).Count(pixel => pixel.Equals(flower)), Is.EqualTo(0), "No clumps, no flowers.");
+            var clumped = Paint(materials, Scattering(2, 0.3f)).Count(pixel => pixel.Equals(flower));
+            Assert.That(clumped, Is.GreaterThan(0).And.LessThan(flowers.Length));
+
+            Assert.That(Paint(materials, Scattering(0, 0)), Is.EqualTo(even), "The same seed paints the same ground.");
+        }
+
+        [Test]
+        public void APaletteMissingAMaterialFails()
+        {
+            var palette = Palette();
+            palette.definitions = palette.definitions.Where(definition => definition.material != GroundMaterial.Mud).ToArray();
+
+            var error = Assert.Throws<InvalidOperationException>(() => palette.ByMaterial());
+            Assert.That(error.Message, Does.Contain("Mud"));
+        }
+    }
+}

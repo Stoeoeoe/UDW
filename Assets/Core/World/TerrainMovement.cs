@@ -120,7 +120,7 @@ namespace Core.World
         /// <summary>Where the character's feet were the last time it was steered, in map coordinates.</summary>
         private Vector2 _lastFeet;
 
-        /// <summary>The one-way ledges along one-level cliffs (<see cref="Scenery.CreateLedges"/>), which jumps pass.</summary>
+        /// <summary>The one-way ledges along one-level cliffs (<see cref="Scenery.CreateCliffCollision"/>), which jumps pass.</summary>
         private IReadOnlyList<Collider2D> _ledges;
 
         /// <summary>

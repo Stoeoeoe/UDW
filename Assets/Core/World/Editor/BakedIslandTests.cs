@@ -92,16 +92,18 @@ namespace Core.World.Editor
             Assert.That(error.Message, Does.Contain("no material for terrain 'grass'"));
         }
 
-        [Test]
-        public void TheBeachEdgeWandersAcrossTheTileLineWhileTilesKeepTheirGround()
+        /// <summary>
+        /// A wider island: a beach across its south half and grass across its north half, the grass
+        /// <paramref name="grassRise"/> levels higher; returns the cells either side of the tile line that crossed it.
+        /// </summary>
+        private (GroundMaterialMap Materials, int Crossed) BeachAndGrass(int grassRise)
         {
-            // A wider island: a beach across its south half, grass across its north half.
             _map.Configure("test:island", "Island", 16, 8, 16);
-            var levels = Enumerable.Range(0, 128).Select(i => i / 16 < 4 ? 0 : 1).ToArray();
+            var levels = Enumerable.Range(0, 128).Select(i => i / 16 < 4 ? 0 : grassRise).ToArray();
             _map.SetRelief(levels, new TileSlope[128], Array.Empty<Vector2Int>());
             _map.SetTerrainCells(Enumerable.Range(0, 128).Select(i => new VulcanusImportedMap.TerrainCell
             {
-                x = i % 16, y = i / 16, terrainId = levels[i] == 0 ? "sand" : "grass",
+                x = i % 16, y = i / 16, terrainId = i / 16 < 4 ? "sand" : "grass",
             }).ToArray());
             _map.SetPlacedObjects(Array.Empty<VulcanusImportedMap.PlacedObject>());
             var materials = new BakedIsland(_map, Ground, Tree).Materials;
@@ -110,7 +112,22 @@ namespace Core.World.Editor
             var border = 4 * cells; // The first row of cells on the grass side.
             var sandOverLine = Enumerable.Range(0, 16 * cells).Count(x => materials.At(x, border) == GroundMaterial.Sand);
             var grassUnderLine = Enumerable.Range(0, 16 * cells).Count(x => materials.At(x, border - 1) == GroundMaterial.Grass);
-            Assert.That(sandOverLine + grassUnderLine, Is.GreaterThan(0), "The edge leaves the tile line.");
+            return (materials, sandOverLine + grassUnderLine);
+        }
+
+        [Test]
+        public void SandNeverClimbsOverACliff()
+        {
+            Assert.That(BeachAndGrass(1).Crossed, Is.EqualTo(0), "Grass a level above the beach keeps to its tiles.");
+        }
+
+        [Test]
+        public void TheBeachEdgeWandersAcrossTheTileLineWhileTilesKeepTheirGround()
+        {
+            var (materials, crossed) = BeachAndGrass(0);
+            const int cells = GroundMaterialMap.CellsPerTile;
+            var border = 4 * cells;
+            Assert.That(crossed, Is.GreaterThan(0), "The edge leaves the tile line.");
             Assert.That(materials.At(0, border + 2), Is.EqualTo(GroundMaterial.Grass), "Half a tile in, the ground is the tile's own.");
             for (var x = 0; x < 16; x++)
             {

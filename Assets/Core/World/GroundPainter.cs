@@ -4,7 +4,7 @@ namespace Core.World
 {
     /// <summary>
     /// Paints a world's flat ground once, when it loads, into a texture with one texel per world texel (16 per tile) that
-    /// the land and the cliff lips show (<see cref="Scenery.CreateLand"/>). Proof of concept. Each texel takes:
+    /// the land and the cliff lips show (<see cref="Scenery.CreateLand"/>). Each texel takes:
     /// - its material: the material map's cell, overlapped by any neighbouring cell stacked higher (later in
     ///   <see cref="GroundMaterial"/>) up to about <see cref="Reach"/> texels away, in two-texel bumps, so borders are ragged
     ///   but chunky;
@@ -24,6 +24,20 @@ namespace Core.World
         private const int TexelsPerCell = TileSize / GroundMaterialMap.CellsPerTile;
 
         public static Texture2D Paint(GroundMaterialMap materials, TerrainPalette palette, int seed)
+        {
+            var texture = new Texture2D(materials.Width * TexelsPerCell, materials.Height * TexelsPerCell, TextureFormat.RGBA32, false)
+            {
+                name = "Painted ground",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixels32(PaintPixels(materials, palette, seed));
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        /// <summary>The painted ground's texels, row-major from the south-west corner.</summary>
+        public static Color32[] PaintPixels(GroundMaterialMap materials, TerrainPalette palette, int seed)
         {
             var definitions = palette.ByMaterial();
             int width = materials.Width * TexelsPerCell, height = materials.Height * TexelsPerCell;
@@ -69,16 +83,7 @@ namespace Core.World
                 for (var i = 0; i < definition.scatter.Length; i++)
                     Scatter(definition.material, definition.scatter[i], material, pixels, width, height, random,
                         seed + (int)definition.material * 211 + i * 31);
-
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
-            {
-                name = "Painted ground",
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            return texture;
+            return pixels;
         }
 
         /// <summary>The material at a texel: its cell's, or a higher-stacked neighbouring cell's within its ragged reach.</summary>

@@ -1,4 +1,4 @@
-// Draws cliff meshes (CliffMeshBuilder). Proof of concept. Walls take the cliff strip, by screen column and texels up the
+// Draws cliff meshes (CliffMeshBuilder). Walls take the cliff strip, by screen column and texels up the
 // wall; caps take the painted ground (GroundPainter) a little further in, with a light lip inside the outline strip drawn
 // over their outermost texel. Walls are lit by the way they face
 // and take no cast shadow; caps take the baked shadow like the land's tops.

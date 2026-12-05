@@ -23,7 +23,7 @@ namespace Core.World
     }
 
     /// <summary>
-    /// Traces the terrain's cliffs from its height field as smooth curves. Proof of concept: every level's outline is
+    /// Traces the terrain's cliffs from its height field as smooth curves: every level's outline is
     /// followed along the texel borders, then straightened (stair steps become diagonals), made of runs at slopes pixel
     /// art draws cleanly, and its corners rounded.
     /// Beside ramps, the walls taper with the ramp; across a ramp's surface there is none.
