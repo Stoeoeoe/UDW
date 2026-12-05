@@ -210,7 +210,7 @@ export function IslandCandidatePreview({
     };
     terrain.forEach((value, i) => {
       // Styled roads draw as curves below; their tiles show the ground under them.
-      const painted = value === 2 && !roadSurface.cells.has(i) && !routes;
+      const painted = value === 2 && roadSurface.trails.has(i) && !routes;
       let color = value === 0 ? water : painted ? dirt : land;
       if (elevation && ground) {
         const level = elevation[i];

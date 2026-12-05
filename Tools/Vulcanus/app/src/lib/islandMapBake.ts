@@ -51,7 +51,7 @@ export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource)
     settings && elevation
       ? islandGroundCoverGrid(width, height, elevation, settings, provenance.seed)
       : undefined;
-  const { cells, roads } = islandRoadSurface(candidate);
+  const { cells, roads, trails } = islandRoadSurface(candidate);
   const options = new Map<IslandBakeSurface, { label: string; suggested: string[] }>(
     Object.entries(islandBakeSurfaces) as [
       IslandBakeSurface,
@@ -59,7 +59,7 @@ export function islandBakeSurfaceOptions({ candidate }: IslandCandidateResource)
     ][],
   );
   const grid = terrain.map((value, cell): IslandBakeSurface =>
-    value === 2 && !cells.has(cell)
+    value === 2 && trails.has(cell)
       ? 'dirt'
       : (ground?.[cell] ?? (value === 0 ? 'sea' : 'grass')),
   );

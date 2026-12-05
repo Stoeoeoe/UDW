@@ -111,6 +111,8 @@ describe('baking a curated Wilderness Island', () => {
       candidate: { ...candidate, curated: true },
     };
     const { grid, roadGrid } = islandBakeSurfaceOptions(record);
+    // Dirt in the ground lies only on placed trails without a style, never left over from planning.
+    expect(grid.every((surface, cell) => surface !== 'dirt' || roads.trails.has(cell))).toBe(true);
     const options = {
       id,
       name: record.name,

@@ -27,7 +27,7 @@ export interface IslandRoad {
 }
 
 /**
- * The island's styled roads as curves, and the surface of each tile. A tile the painted road covers for the most part
+ * The island's styled roads as curves, the surface of each tile, and the tiles of trails without a style. A tile the painted road covers for the most part
  * takes the road's surface. The rest of a styled road's corridor maps to null: its ground shows, under the curve's
  * edge and in its gaps. Tiles off styled roads are missing.
  */
@@ -83,7 +83,16 @@ export function islandRoadSurface(candidate: IslandCandidate) {
       roads.push({ key, from: segment.from, to: segment.to, surface, stretches: curve.stretches });
     }
   }
-  return { cells, roads };
+  // Trails without a style stay dirt tiles in the ground: the corridors of placed trails, apart from styled roads.
+  // Dirt anywhere else, such as an abandoned planning attempt's route, is not a trail.
+  const trails = new Set<number>();
+  for (const instance of instances)
+    if (instance.geometry === 'line')
+      for (const point of instance.corridor) {
+        const index = tileIndex(point, width);
+        if (!cells.has(index)) trails.add(index);
+      }
+  return { cells, roads, trails };
 }
 
 /** How far a tile's middle lies from the nearest painted point of a road. */
