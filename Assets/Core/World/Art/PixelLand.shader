@@ -6,8 +6,7 @@
 // the pixel shows its top; if it stands taller the pixel shows its south face, so faces follow any outline, straight or
 // diagonal, one texel per pixel. The pixel writes the depth of what it shows.
 //
-// Tops take their material from the material map (stacked with ragged borders, see GroundMaterialMap) and their texels
-// from the ground sheet by screen texel. Faces take the cliff sheet: its top face along the top edge, its body below.
+// Tops take their colour from the painted ground (GroundPainter), which holds every material, variant and border. Faces take the cliff sheet: its top face along the top edge, its body below.
 // Edge art in the style of top-down cliff tilesets marks the height changes on the tops: a dark outline and a light lip
 // along drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south
 // face, a rock band with a dark outer line where lower ground meets higher ground to its east or west (the projection
@@ -20,13 +19,12 @@ Shader "World/Land"
     {
         [NoScaleOffset] _HeightMap ("Height field (set at runtime)", 2D) = "black" {}
         [NoScaleOffset] _MaterialMap ("Material map (set at runtime)", 2D) = "black" {}
-        [NoScaleOffset] _GroundTiles ("Ground sheet (set at runtime)", 2D) = "white" {}
+        [NoScaleOffset] _PaintedGround ("Painted ground (set at runtime)", 2D) = "white" {}
         [NoScaleOffset] _CliffTiles ("Cliff sheet (set at runtime)", 2D) = "white" {}
         _TopLevel ("Highest level (set at runtime)", Float) = 0
         _SeaLevel ("Sea level in levels, or below 0 without a sea (set at runtime)", Float) = -1
         _GrassSwayPixels ("Seagrass tip travel (pixels)", Range(0, 6)) = 3
         _GrassSwayPeriod ("Seagrass sway period (seconds)", Range(1, 12)) = 3.8
-        _RimTint ("Rim tint (material borders over lower materials)", Color) = (0.72, 0.74, 0.86, 1)
         _LipTint ("Lip tint (top of a drop)", Color) = (1.35, 1.35, 1.2, 1)
         _OutlineTint ("Outline tint (border of a drop)", Color) = (0.32, 0.34, 0.5, 1)
         _EdgeMarks ("Edge art on tops (0 where cliff meshes draw it)", Float) = 1
@@ -48,14 +46,9 @@ Shader "World/Land"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "World.hlsl"
 
-            // Must match GroundMaterialMap.CellsPerTile and the number of GroundMaterial values.
+            // Must match GroundMaterialMap.CellsPerTile.
             #define CELLS_PER_TILE 4
             #define TEXELS_PER_CELL (16 / CELLS_PER_TILE)
-            #define MATERIAL_COUNT 8
-            // Must match Scenery.GroundTileVariations.
-            #define VARIATIONS 4
-            // Texels a material reaches into a neighbouring cell stacked lower, at most.
-            #define REACH 2.5
             // Widths in texels of the edge art: the lip includes the outline, the side band its outer line.
             #define LIP_TEXELS 3
             #define SIDE_TEXELS 6
@@ -71,12 +64,11 @@ Shader "World/Land"
 
             TEXTURE2D(_HeightMap);
             TEXTURE2D(_MaterialMap);
-            TEXTURE2D(_GroundTiles);
+            TEXTURE2D(_PaintedGround);
             TEXTURE2D(_CliffTiles);
             float _TopLevel;
             float _SeaLevel;
             float _GrassSwayPixels, _GrassSwayPeriod;
-            half4 _RimTint;
             half4 _LipTint;
             half4 _OutlineTint;
             float _EdgeMarks;
@@ -131,28 +123,6 @@ Shader "World/Land"
                 return (int)round(LOAD_TEXTURE2D(_MaterialMap, cell).r * 255);
             }
 
-            // The material covering a ground texel.
-            int MaterialAtTexel(int2 texel)
-            {
-                int2 cell = int2(floor(float2(texel) / TEXELS_PER_CELL));
-                int material = MaterialAt(cell);
-                // Two-texel bumps with a one-texel nudge keep the border ragged but chunky.
-                float reach = REACH * (0.65 * PixelHash(texel >> 1) + 0.35 * PixelHash(texel + 7919));
-                float2 center = texel + 0.5;
-                [unroll]
-                for (int dy = -1; dy <= 1; dy++)
-                [unroll]
-                for (int dx = -1; dx <= 1; dx++)
-                {
-                    int neighbour = MaterialAt(cell + int2(dx, dy));
-                    if (neighbour <= material) continue;
-                    float2 low = (cell + int2(dx, dy)) * TEXELS_PER_CELL;
-                    float2 gap = max(max(low - center, center - (low + TEXELS_PER_CELL)), 0);
-                    if (length(gap) < reach) material = neighbour;
-                }
-                return material;
-            }
-
             // Whether a point (ground texel, height in texels) is in cast shadow: marches towards the sun through the
             // height field and the occluders until the ray rises above the highest land.
             bool InShadow(float2 ground, float height)
@@ -184,12 +154,10 @@ Shader "World/Land"
             // A stone step texel. A north ramp climbs half a texel per ground texel and shows one and a half screen
             // rows per ground texel, so each screen row climbs a third of a texel: the height under this pixel is the
             // texel's height less a third of how far the pixel lies below its top.
-            half3 StairColor(int2 screenTexel, float height, float below)
+            half3 StairColor(half3 stone, float height, float below)
             {
                 float climbed = height - below / 3;
                 float phase = frac(climbed / STAIR_RISE);
-                int2 atlas = int2(0, (MATERIAL_COUNT - 1 - MATERIAL_COBBLESTONE) * 16) + (screenTexel & 15);
-                half3 stone = LOAD_TEXTURE2D(_GroundTiles, atlas).rgb;
                 if (phase < 0.09) return stone * _OutlineTint.rgb;
                 if (phase < 0.34) return stone * _PixelAwayTint.rgb;
                 if (phase < 0.42) return saturate(stone * _LipTint.rgb);
@@ -242,20 +210,12 @@ Shader "World/Land"
 
             half3 TopColor(int2 ground, int2 screenTexel, float height, float below)
             {
-                int material = MaterialAtTexel(ground);
-                // Carry the beach grain down the sloping shelf. Its speckles stay on the sand as the wash exposes it.
-                bool shelf = height < _SeaLevel * 16;
-                int2 artTexel = shelf ? ground + int2(0, 16) : screenTexel;
-                int2 tile = artTexel >> 4;
-                int variation = (int)(PixelHash(tile * 7 + material) * VARIATIONS) % VARIATIONS;
-                int2 atlas = int2(variation * 16, (MATERIAL_COUNT - 1 - material) * 16) + (artTexel & 15);
-                half3 color = LOAD_TEXTURE2D(_GroundTiles, atlas).rgb;
-                if (shelf) return Seabed(ground, _SeaLevel * 16 - height, color);
-                bool rim = MaterialAtTexel(ground + int2(1, 0)) < material || MaterialAtTexel(ground - int2(1, 0)) < material
-                    || MaterialAtTexel(ground + int2(0, 1)) < material || MaterialAtTexel(ground - int2(0, 1)) < material;
-                if (rim) color *= _RimTint.rgb;
+                half3 color = LOAD_TEXTURE2D(_PaintedGround, clamp(ground, int2(0, 0), MapTexels() - 1)).rgb;
+                // The beach's sand runs on down the sloping shelf under the sea.
+                if (height < _SeaLevel * 16) return Seabed(ground, _SeaLevel * 16 - height, color);
+                int material = MaterialAt(ground / TEXELS_PER_CELL);
                 bool stairs = (material == MATERIAL_GRAVEL || material == MATERIAL_COBBLESTONE) && OnNorthRamp(ground);
-                if (_EdgeMarks < 0.5) return stairs ? StairColor(screenTexel, height, below) : color;
+                if (_EdgeMarks < 0.5) return stairs ? StairColor(color, height, below) : color;
 
                 // Edge art. Drops: the nearest lower texel to the north, east or west (south drops show their face).
                 float lip = 99;
@@ -294,8 +254,7 @@ Shader "World/Land"
                 for (int f = 1; f <= FOOT_TEXELS; f++)
                     if (HeightNear(ground + int2(0, f)) > height + STEP * f) return color * _PixelShadowTint.rgb;
 
-                if ((material == MATERIAL_GRAVEL || material == MATERIAL_COBBLESTONE) && OnNorthRamp(ground))
-                    return StairColor(screenTexel, height, below);
+                if (stairs) return StairColor(color, height, below);
                 return color;
             }
 

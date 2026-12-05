@@ -36,18 +36,15 @@ namespace Core.World
             _owned.Clear();
         }
 
-        /// <summary>Sample tiles per ground material in the ground sheet.</summary>
-        public const int GroundTileVariations = 4;
-
         /// <summary>
         /// The land, tops and cliff faces, drawn by the land shader from a height field on one flat quad covering the
-        /// land's screen area. Tops take the material map and the ground sheet (one row of
-        /// <see cref="GroundTileVariations"/> 16 px sample tiles per material, in <see cref="GroundMaterial"/> order from
-        /// the top); faces take the cliff sheet (top face on the left half, body face on the right).
+        /// land's screen area. Tops take the ground painted from the material map with the palette's terrain definitions
+        /// (<see cref="GroundPainter"/>); faces take the cliff sheet (top face on the left half, body face on the right).
         /// </summary>
         /// <returns>The land object.</returns>
+        /// <param name="seed">Picks the scattered detail.</param>
         /// <param name="seaLevel">Height of the sea's surface in levels, below which ground is drawn plain; none without a sea.</param>
-        public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, Texture2D groundTiles,
+        public GameObject CreateLand(TerrainHeightField heights, GroundMaterialMap materials, TerrainPalette palette, int seed,
             Texture2D cliffTiles, Material landMaterial, float? seaLevel = null)
         {
             if (heights.Width != _maps.Width * TerrainHeightField.TexelsPerTile
@@ -57,18 +54,13 @@ namespace Core.World
                 || materials.Height != _maps.Height * GroundMaterialMap.CellsPerTile)
                 throw new ArgumentException("The material map must cover the world maps.", nameof(materials));
 
-            const int size = LowResCamera.PixelsPerUnit;
-            if (groundTiles.width != GroundTileVariations * size || groundTiles.height != GroundMaterialMap.MaterialCount * size)
-                throw new ArgumentException(
-                    $"The ground sheet must hold {GroundTileVariations} tiles for each of the {GroundMaterialMap.MaterialCount} materials.",
-                    nameof(groundTiles));
-
             var heightMap = heights.CreateTexture();
             var materialMap = materials.CreateTexture();
+            var painted = GroundPainter.Paint(materials, palette, seed);
             var material = new Material(landMaterial);
             material.SetTexture("_HeightMap", heightMap);
             material.SetTexture("_MaterialMap", materialMap);
-            material.SetTexture("_GroundTiles", groundTiles);
+            material.SetTexture("_PaintedGround", painted);
             material.SetTexture("_CliffTiles", cliffTiles);
             material.SetFloat("_TopLevel", heights.TopLevel);
             material.SetFloat("_SeaLevel", seaLevel ?? -1);
@@ -81,6 +73,7 @@ namespace Core.World
             mesh.RecalculateBounds();
             _owned.Add(heightMap);
             _owned.Add(materialMap);
+            _owned.Add(painted);
             _owned.Add(material);
             _owned.Add(mesh);
             return Create("Land", mesh, material, null);
@@ -88,33 +81,32 @@ namespace Core.World
 
         /// <summary>
         /// Cliffs as meshes along the terrain's smoothed outlines (<see cref="CliffOutlines"/>, proof of concept), in place
-        /// of the edge art the land shader draws on tops; its own faces stay behind the walls.
+        /// of the edge art the land shader draws on tops; its own faces stay behind the walls. The lips along their tops
+        /// show the land's painted ground.
         /// </summary>
         /// <param name="lowestLevel">The lowest level whose drops become cliffs.</param>
         /// <returns>The traced outlines, which collision follows too (<see cref="CreateCurveCollision"/>).</returns>
-        public List<CliffCurve> CreateMeshCliffs(GameObject land, TerrainHeightField heights, GroundMaterialMap materials,
-            Texture2D groundTiles, CliffDefinition definition, Material cliffMaterial, Material shadowMaterial, int lowestLevel)
+        public List<CliffCurve> CreateMeshCliffs(GameObject land, TerrainHeightField heights, CliffDefinition definition,
+            Material cliffMaterial, Material shadowMaterial, int lowestLevel)
         {
             if (!definition.face || !definition.side)
                 throw new ArgumentException("The cliff definition needs its wall strip and side rock.", nameof(definition));
-            land.GetComponent<MeshRenderer>().sharedMaterial.SetFloat("_EdgeMarks", 0);
+            var landMaterial = land.GetComponent<MeshRenderer>().sharedMaterial;
+            landMaterial.SetFloat("_EdgeMarks", 0);
 
             var curves = CliffOutlines.Trace(heights, _maps, lowestLevel);
             var mesh = CliffMeshBuilder.Build(curves, heights, definition);
-            var materialMap = materials.CreateTexture();
             var material = new Material(cliffMaterial);
             material.SetTexture("_Face", definition.face);
             material.SetTexture("_Side", definition.side);
             material.SetTexture("_Body", definition.body ? definition.body : definition.face);
             material.SetTexture("_Growth", definition.growth ? definition.growth : Texture2D.blackTexture);
-            material.SetTexture("_MaterialMap", materialMap);
-            material.SetTexture("_GroundTiles", groundTiles);
+            material.SetTexture("_PaintedGround", landMaterial.GetTexture("_PaintedGround"));
             material.SetColor("_LipTint", definition.lipTint);
             material.SetColor("_OutlineTint", definition.outlineTint);
             var outlines = new Material(shadowMaterial);
             outlines.SetColor("_OutlineTint", definition.outlineTint);
             _owned.Add(mesh);
-            _owned.Add(materialMap);
             _owned.Add(material);
             _owned.Add(outlines);
             var cliffs = Create("Cliffs", mesh, material, null);

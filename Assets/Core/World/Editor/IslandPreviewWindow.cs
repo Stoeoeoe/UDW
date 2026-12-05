@@ -12,7 +12,8 @@ namespace Core.World.Editor
     /// Shows the island of the open scene's generated location outside play mode, drawn as in the game: its scenery is
     /// built in a preview scene (<see cref="GeneratedLocation.BuildIslandPreview"/>) and rendered through the world's
     /// sheared low-res camera. Drag to look around, scroll to zoom. It rebuilds when the island's map or the world's art
-    /// reimports, so a map saved in Vulcanus shows here once Unity has imported it.
+    /// reimports, so a map saved in Vulcanus shows here once Unity has imported it, and when an asset of the world's,
+    /// such as a terrain definition, is edited.
     /// </summary>
     public sealed class IslandPreviewWindow : EditorWindow
     {
@@ -37,13 +38,30 @@ namespace Core.World.Editor
         private void OnEnable()
         {
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            ObjectChangeEvents.changesPublished += OnObjectsChanged;
             Rebuild();
         }
 
         private void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            ObjectChangeEvents.changesPublished -= OnObjectsChanged;
             Teardown();
+        }
+
+        // Editing an asset, such as a terrain definition in the inspector, does not reimport it.
+        private void OnObjectsChanged(ref ObjectChangeEventStream stream)
+        {
+            for (var i = 0; i < stream.length; i++)
+            {
+                if (stream.GetEventType(i) != ObjectChangeKind.ChangeAssetObjectProperties) continue;
+                stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
+                if (AssetDatabase.GUIDToAssetPath(change.guid).StartsWith(ArtFolder, StringComparison.Ordinal))
+                {
+                    ScheduleRebuild();
+                    return;
+                }
+            }
         }
 
         // The game owns the world's shader globals in play mode; the preview steps aside and comes back after.

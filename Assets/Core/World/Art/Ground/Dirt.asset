@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4704c12676226244092fcd335cf886a8, type: 3}
+  m_Name: Dirt
+  m_EditorClassIdentifier: Assembly-CSharp::Core.World.TerrainDefinition
+  material: 1
+  tiles: {fileID: 2800000, guid: 17d07e4baff2cb24e892d548bbeec37a, type: 3}
+  patchTiles: {fileID: 0}
+  patchSize: 5
+  patchAmount: 0.3
+  scatter:
+  - stamps: {fileID: 2800000, guid: 942c4ce3aa55acc4192ce9a74e1b30d3, type: 3}
+    perTile: 0.9
+    edgeClearance: 1
+    clumpSize: 1.5
+    clumpAmount: 0.4

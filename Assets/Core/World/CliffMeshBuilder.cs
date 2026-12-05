@@ -17,8 +17,8 @@ namespace Core.World
     /// foot of every wall, which for a leaning wall is its outer edge.
     /// UV0 holds (texels along the outline, texels across: up a wall or in from the edge, 0 for a wall, 1 for a cap, 2
     /// for a wall of plain side rock or 3 for a wall under a taller cliff's wall); in
-    /// submesh 1, its y is 0 on outlines and 2 on shadows. UV1 holds the point, in map units, a cap takes its ground
-    /// material from: a little further in, so ground from below the drop never shows on its top.
+    /// submesh 1, its y is 0 on outlines and 2 on shadows. UV1 holds how far in, in map units, a cap takes its ground
+    /// from: a little further in than where it lies, so ground from below the drop never shows on its top.
     /// </summary>
     public static class CliffMeshBuilder
     {
@@ -99,8 +99,8 @@ namespace Core.World
                             Point(b - nb * (capB / TexelsPerUnit), level), Point(b, level), Vector3.back,
                             new Vector3(ua, 0, 1), new Vector3(ua, capA, 1), new Vector3(ub, capB, 1), new Vector3(ub, 0, 1),
                             Color.white);
-                        Vector2 sampleA = a - na * ((definition.capTexels + 2) / TexelsPerUnit),
-                            sampleB = b - nb * ((definition.capTexels + 2) / TexelsPerUnit);
+                        Vector2 sampleA = -na * ((definition.capTexels + 2) / TexelsPerUnit),
+                            sampleB = -nb * ((definition.capTexels + 2) / TexelsPerUnit);
                         samples[^4] = samples[^3] = sampleA;
                         samples[^2] = samples[^1] = sampleB;
                         AddLine(a, b, level, level, -segmentNormal);

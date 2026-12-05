@@ -69,8 +69,8 @@ namespace Core.World
         [Header("Terrain")]
         [Tooltip("Material with the World/Land shader.")]
         [SerializeField] private Material landMaterial;
-        [Tooltip("Ground sheet: one row of sample tiles per ground material, in material order from the top.")]
-        [SerializeField] private Texture2D groundTiles;
+        [Tooltip("The terrain definitions the ground is painted with, one for each ground material.")]
+        [SerializeField] private TerrainPalette terrainPalette;
         [Tooltip("Cliff sheet: top face on the left half, body face on the right.")]
         [SerializeField] private Texture2D cliffTiles;
 
@@ -263,9 +263,9 @@ namespace Core.World
 
         private void Validate()
         {
-            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
+            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !terrainPalette || !cliffTiles || !spriteMaterial
                 || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial)
-                throw new InvalidOperationException("The generated location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
+                throw new InvalidOperationException("The generated location needs its map ID, camera, terrain palette, cliff tiles, materials, tree, house kit, ladder and air shadow.");
         }
 
         /// <summary>The terrain's height field; on an island, sand slopes on from the beach under the shallow water.</summary>
@@ -295,12 +295,11 @@ namespace Core.World
         private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, TerrainHeightField heights,
             GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
         {
-            var land = scenery.CreateLand(heights, materials, groundTiles, cliffTiles, landMaterial,
+            var land = scenery.CreateLand(heights, materials, terrainPalette, generation.seed, cliffTiles, landMaterial,
                 baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
             var cliffCurves = meshCliffs
-                ? scenery.CreateMeshCliffs(land, heights, materials, groundTiles, meshCliffs, cliffMaterial, cliffShadowMaterial,
-                    baked != null ? 2 : 1)
+                ? scenery.CreateMeshCliffs(land, heights, meshCliffs, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1)
                 : null;
             if (baked != null) scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.

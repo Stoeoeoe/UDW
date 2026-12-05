@@ -1,6 +1,6 @@
 // Draws cliff meshes (CliffMeshBuilder). Proof of concept. Walls take the cliff strip, by screen column and texels up the
-// wall; caps take the ground a little further in like the land's tops do (material map and ground sheet by screen
-// texel), with a light lip inside the outline strip drawn over their outermost texel. Walls are lit by the way they face
+// wall; caps take the painted ground (GroundPainter) a little further in, with a light lip inside the outline strip drawn
+// over their outermost texel. Walls are lit by the way they face
 // and take no cast shadow; caps take the baked shadow like the land's tops.
 Shader "World/Cliff"
 {
@@ -10,8 +10,7 @@ Shader "World/Cliff"
         [NoScaleOffset] _Side ("Side rock (set at runtime)", 2D) = "white" {}
         [NoScaleOffset] _Body ("Body strip (set at runtime)", 2D) = "white" {}
         [NoScaleOffset] _Growth ("Growth over the top edge (set at runtime)", 2D) = "black" {}
-        [NoScaleOffset] _MaterialMap ("Material map (set at runtime)", 2D) = "black" {}
-        [NoScaleOffset] _GroundTiles ("Ground sheet (set at runtime)", 2D) = "white" {}
+        [NoScaleOffset] _PaintedGround ("Painted ground (set at runtime)", 2D) = "white" {}
         _LipTint ("Lip tint (set at runtime)", Color) = (1.35, 1.35, 1.2, 1)
         _OutlineTint ("Outline tint (set at runtime)", Color) = (0.32, 0.34, 0.5, 1)
     }
@@ -32,17 +31,12 @@ Shader "World/Cliff"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "World.hlsl"
 
-            // Must match GroundMaterialMap and Scenery.GroundTileVariations, as in the land shader.
-            #define CELLS_PER_TILE 4
-            #define MATERIAL_COUNT 8
-            #define VARIATIONS 4
 
             TEXTURE2D(_Face);
             TEXTURE2D(_Side);
             TEXTURE2D(_Body);
             TEXTURE2D(_Growth);
-            TEXTURE2D(_MaterialMap);
-            TEXTURE2D(_GroundTiles);
+            TEXTURE2D(_PaintedGround);
             half4 _LipTint;
             half4 _OutlineTint;
 
@@ -119,21 +113,13 @@ Shader "World/Cliff"
                 return facing.x > 0.5 ? color * _PixelAwayTint.rgb : color;
             }
 
-            half3 CapColor(float across, float3 positionWS, float2 sample)
+            half3 CapColor(float across, float3 positionWS, float2 inward)
             {
-                float2 map = positionWS.xy - _WorldOrigin.xy;
-                // The material comes from a little further in, so ground from below the drop never shows on the top.
-                int2 ground = int2(floor(sample * 16));
-                // Height shows as much higher on screen; the ground sheet is laid out by screen texel.
-                int2 screenTexel = int2(floor(float2(map.x, map.y - positionWS.z) * 16));
+                // The ground comes from a little further in, so ground from below the drop never shows on the top.
                 uint width, height;
-                _MaterialMap.GetDimensions(width, height);
-                int2 cell = clamp(ground / (16 / CELLS_PER_TILE), int2(0, 0), int2(width - 1, height - 1));
-                int material = (int)round(LOAD_TEXTURE2D(_MaterialMap, cell).r * 255);
-                int2 tile = screenTexel >> 4;
-                int variation = (int)(PixelHash(tile * 7 + material) * VARIATIONS) % VARIATIONS;
-                int2 atlas = int2(variation * 16, (MATERIAL_COUNT - 1 - material) * 16) + (screenTexel & 15);
-                half3 color = LOAD_TEXTURE2D(_GroundTiles, atlas).rgb;
+                _PaintedGround.GetDimensions(width, height);
+                int2 ground = clamp(int2(floor((positionWS.xy - _WorldOrigin.xy + inward) * 16)), int2(0, 0), int2(width - 1, height - 1));
+                half3 color = LOAD_TEXTURE2D(_PaintedGround, ground).rgb;
                 // The outermost texel is left to the outline strip drawn over it.
                 if (across >= 1) color = saturate(color * _LipTint.rgb);
                 return PixelInCastShadow(positionWS.xy) ? color * _PixelShadowTint.rgb : color;

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0336a3ad6f729264a9306fbfc886d45d, type: 3}
+  m_Name: TerrainPalette
+  m_EditorClassIdentifier: Assembly-CSharp::Core.World.TerrainPalette
+  definitions:
+  - {fileID: 11400000, guid: 287311c3ce3e03b44b8c6ca6cdd4c621, type: 2}
+  - {fileID: 11400000, guid: 9436b497f81564e4cafe11793f0a3d8a, type: 2}
+  - {fileID: 11400000, guid: 49215cc54033ef44999593dc067164f3, type: 2}
+  - {fileID: 11400000, guid: 9b167605f74d9024a858787042cfd8df, type: 2}
+  - {fileID: 11400000, guid: 5a5ba9beb1b5ad044bafa9345594d24d, type: 2}
+  - {fileID: 11400000, guid: c2d988d2fab605c48942f13d94c2f522, type: 2}
+  - {fileID: 11400000, guid: 6e88a5e0ee77c5f42be1ad3b6a8092ec, type: 2}
+  - {fileID: 11400000, guid: e036fb58706ca8d4c94b179f3021d243, type: 2}
+  rimTint: {r: 0.72, g: 0.74, b: 0.86, a: 1}

@@ -47,7 +47,7 @@ Cliff edges are drawn as an art layer in the style of top-down cliff tilesets: a
 drops to the north, east and west (measured as distances, so corners round off), a one-texel lip above a south face, a
 rock band from the cliff sheet with a dark outer line where lower ground meets higher ground to its east or west (the
 projection shows those faces edge-on), and a shadow band at the foot of a face. North ramps on paved ground (gravel or
-cobblestone) are drawn as stone steps from the cobblestone sample tile: a dark riser with a shadow line at its foot, a
+cobblestone) are drawn as stone steps over the painted paving: a dark riser with a shadow line at its foot, a
 light nosing, then the tread, one step per four texels of height. They are the same walkable ramp underneath. Height steps of up to 1.5 texels per
 texel count as ramps, not drops. Faces take the cliff sheet's top face along their top edge and its body below; a face
 whose higher side lies to the west takes the away tint. Every texel is traced for cast shadow through the height field
@@ -123,8 +123,7 @@ a north, an east and a west ramp and a ladder up its south face. A cobbled path 
 stairs.
 
 Ramps rising east or west shear into one-texel diagonal steps. A ramp rising north covers one and a half tiles of
-screen per tile, so the land shader takes its sample tiles by screen texel and still draws one texel per pixel; material
-borders stay in ground texels and so are stretched on such a ramp. The level map carries each tile's slope in its green
+screen per tile, so its painted ground (see Ground materials) is stretched on screen there. The level map carries each tile's slope in its green
 channel.
 
 ### Ground materials
@@ -135,14 +134,15 @@ dry low ground, forest floor in woods, grass elsewhere). Grass dominates; the ot
 noise peaks. The location adds a cobbled yard in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
 gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
 
-The land shader decides per top texel which material covers it, then takes that texel from the material's sample
-tile. Materials are stacked in the enum's order: next to a cell stacked
-higher, a texel is taken over by that material within a ragged reach of up to 2.5 texels, so borders are crisp texel
-steps that do not follow the cell grid. Texels that border a material stacked lower are darkened by the rim tint.
-
-`Art/GroundTiles.png` is the ground sheet: one row per material in enum order from the top, four 16 px sample tiles per
-row. Every world tile picks one of the four by hash. Borders and rims stay procedural, so a sample tile only needs to
-repeat with itself. The current tiles are generated placeholders.
+The ground is painted once when the location loads (`GroundPainter`, proof of concept) into a texture with one texel
+per world texel, which the land shader and the cliff lips show. The location's **Terrain Palette** holds one
+`TerrainDefinition` per material (`Art/Ground`): its tiles, 16 px variants of which every world tile picks one by
+hash, and detail scattered over it. Materials are stacked in the enum's order: next to a cell stacked higher, a texel is
+taken over by that material within a ragged reach of up to 2.5 texels, so borders are crisp texel steps that do not
+follow the cell grid. Texels that border a material stacked lower take the palette's rim tint. Then each definition's
+scatter stamps its detail (tufts and flowers on grass, pebbles on dirt, shells on sand, twigs on forest floor) at random
+spots where the material covers the stamp and a margin around it. Tiles and stamps are generated placeholders, split
+from the old ground sheet `Art/GroundTiles.png`.
 
 ## Lighting
 
