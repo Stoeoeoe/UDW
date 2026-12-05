@@ -33,10 +33,10 @@ namespace Core.World
             Watered,
         }
 
-        public GroundCanvas(GroundMaterialMap materials, TerrainPalette palette, int seed)
+        public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed)
         {
             _palette = palette;
-            _ground = GroundPainter.PaintPixels(materials, palette, seed);
+            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed);
             _pixels = (Color32[])_ground.Clone();
             _width = materials.Width * TileSize / GroundMaterialMap.CellsPerTile;
             _height = materials.Height * TileSize / GroundMaterialMap.CellsPerTile;

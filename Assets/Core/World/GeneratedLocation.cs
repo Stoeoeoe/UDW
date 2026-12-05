@@ -243,7 +243,7 @@ namespace Core.World
             _scenery = new Scenery(Maps, origin, transform);
             _footprint = _scenery.CreateFootprintSprite();
             Heights = CreateHeights(Maps, baked != null);
-            var (land, cliffCurves) = BuildScenery(_scenery, Heights, Materials, baked, treeTiles, houseLevel);
+            var (land, cliffCurves) = BuildScenery(_scenery, Maps, Heights, Materials, baked, treeTiles, houseLevel);
             if (terrainPreview)
             {
                 var preview = new GameObject("Terrain preview", typeof(TerrainPreview));
@@ -327,10 +327,10 @@ namespace Core.World
         /// both build it, so the preview shows what the game does.
         /// </summary>
         /// <returns>The land, and the cliff outlines.</returns>
-        private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, TerrainHeightField heights,
+        private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, WorldMaps maps, TerrainHeightField heights,
             GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
         {
-            _groundCanvas = new GroundCanvas(materials, terrainPalette, generation.seed);
+            _groundCanvas = new GroundCanvas(materials, maps, heights, terrainPalette, generation.seed);
             var land = scenery.CreateLand(heights, materials, _groundCanvas, landMaterial, baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
             var cliffCurves = scenery.CreateCliffs(land, heights, cliff, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1);
@@ -367,7 +367,7 @@ namespace Core.World
             var origin = MapManager.TileVisualOffset;
             var look = new WorldLook(baked.Maps, CreateOccluders(baked.Maps, baked.Trees, 0), shadowPerLevel, awayTint, shadowTint, origin);
             var scenery = new Scenery(baked.Maps, origin, parent);
-            BuildScenery(scenery, CreateHeights(baked.Maps, true), baked.Materials, baked, baked.Trees, 0);
+            BuildScenery(scenery, baked.Maps, CreateHeights(baked.Maps, true), baked.Materials, baked, baked.Trees, 0);
             centre = origin + new Vector2(baked.Maps.Width, baked.Maps.Height) * 0.5f;
             return new PreviewParts(look, scenery);
         }

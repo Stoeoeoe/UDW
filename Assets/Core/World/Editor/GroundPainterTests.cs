@@ -65,8 +65,12 @@ namespace Core.World.Editor
 
         private static Color32 Grey(GroundMaterial material) => new((byte)((int)material * 20), (byte)((int)material * 20), (byte)((int)material * 20), 255);
 
-        private static Color32[] Paint(GroundMaterialMap materials, TerrainPalette palette, int seed = 1) =>
-            GroundPainter.PaintPixels(materials, palette, seed);
+        /// <summary>Paints the materials on flat ground, or on the given levels.</summary>
+        private static Color32[] Paint(GroundMaterialMap materials, TerrainPalette palette, int seed = 1, WorldMaps maps = null)
+        {
+            maps ??= new WorldMaps(materials.Width / GroundMaterialMap.CellsPerTile, materials.Height / GroundMaterialMap.CellsPerTile);
+            return GroundPainter.PaintPixels(materials, maps, new TerrainHeightField(maps, seed), palette, seed);
+        }
 
         [Test]
         public void AMaterialStackedHigherReachesARaggedFewTexelsIntoItsNeighbourButNotTheOtherWay()
@@ -93,6 +97,33 @@ namespace Core.World.Editor
             }
 
             Assert.That(grassIntoSand, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void GroundKeepsToItsLevelWhereARoundedPlateauEdgeLeavesTheTileBorders()
+        {
+            // A sand plateau one level up on grass, which is stacked higher and so would reach ragged into the sand.
+            var maps = new WorldMaps(6, 6);
+            var materials = new GroundMaterialMap(6, 6);
+            materials.FillTiles(new RectInt(0, 0, 6, 6), GroundMaterial.Grass);
+            var plateau = new RectInt(2, 2, 3, 2);
+            materials.FillTiles(plateau, GroundMaterial.Sand);
+            foreach (var tile in plateau.allPositionsWithin) maps.Levels[maps.Index(tile.x, tile.y)] = 1;
+            var heights = new TerrainHeightField(maps, 1);
+
+            var pixels = GroundPainter.PaintPixels(materials, maps, heights, Palette(), 1);
+
+            var movedOff = 0;
+            for (var y = 0; y < heights.Height; y++)
+            for (var x = 0; x < heights.Width; x++)
+            {
+                var high = heights.Heights[y * heights.Width + x] >= 1;
+                if (high != plateau.Contains(new Vector2Int(x / 16, y / 16))) movedOff++;
+                Assert.AreEqual(Grey(high ? GroundMaterial.Sand : GroundMaterial.Grass), pixels[y * heights.Width + x],
+                    $"Texel {x},{y} at level {(high ? 1 : 0)}");
+            }
+
+            Assert.Greater(movedOff, 0, "The plateau's outline should leave the tile borders somewhere, or the test proves nothing.");
         }
 
         [Test]

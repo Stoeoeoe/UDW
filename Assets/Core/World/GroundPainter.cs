@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Core.World
@@ -7,7 +8,9 @@ namespace Core.World
     /// the land and the cliff lips show (<see cref="GroundCanvas"/>). Each texel takes:
     /// - its material: the material map's cell, overlapped by any neighbouring cell stacked higher (later in
     ///   <see cref="GroundMaterial"/>) up to about <see cref="Reach"/> texels away, in two-texel bumps, so borders are ragged
-    ///   but chunky;
+    ///   but chunky. Ground keeps to its level: where the smoothed outline of a plateau (<see cref="TerrainHeightField"/>)
+    ///   draws a texel at another level than its tile's, the texel takes the ground of the nearest neighbouring tile at
+    ///   that level, and borders are ragged only between cells at the texel's level, so a cliff is always a clean edge;
     /// - the texel of that material's tile, a variant picked per tile, or of its patch tile where the material's patch
     ///   noise is high: patches have ragged two-texel edges like material borders;
     /// - the palette's rim tint where it borders a material stacked lower.
@@ -24,15 +27,21 @@ namespace Core.World
         private const int TexelsPerCell = TileSize / GroundMaterialMap.CellsPerTile;
 
         /// <summary>The painted ground's texels, row-major from the south-west corner.</summary>
-        public static Color32[] PaintPixels(GroundMaterialMap materials, TerrainPalette palette, int seed)
+        /// <param name="maps">The world's tile levels and slopes, which the height field was built from.</param>
+        /// <param name="heights">The drawn height of every texel.</param>
+        public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
+            TerrainPalette palette, int seed)
         {
+            if (maps.Width * GroundMaterialMap.CellsPerTile != materials.Width || maps.Height * GroundMaterialMap.CellsPerTile != materials.Height
+                || heights.Width != maps.Width * TileSize || heights.Height != maps.Height * TileSize)
+                throw new ArgumentException("The ground's materials, maps and heights must cover the same world.");
             var definitions = palette.ByMaterial();
             int width = materials.Width * TexelsPerCell, height = materials.Height * TexelsPerCell;
 
             var material = new byte[width * height];
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
-                material[y * width + x] = (byte)MaterialAt(materials, x, y);
+                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y);
 
             var tiles = new Color32[definitions.Length][];
             var patchTiles = new Color32[definitions.Length][];
@@ -77,29 +86,85 @@ namespace Core.World
         public static int Variant(int tileX, int tileY, int material, int variants) =>
             (int)(Hash(tileX * 7 + material, tileY * 7 + material) * variants) % variants;
 
-        /// <summary>The material at a texel: its cell's, or a higher-stacked neighbouring cell's within its ragged reach.</summary>
-        private static GroundMaterial MaterialAt(GroundMaterialMap materials, int x, int y)
+        /// <summary>
+        /// The material at a texel: the cell of the tile whose ground shows there (<see cref="SourceTile"/>), or a
+        /// higher-stacked neighbouring cell at the texel's level within its ragged reach.
+        /// </summary>
+        private static GroundMaterial MaterialAt(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, int x, int y)
         {
+            var level = DrawnLevel(maps, heights, x, y);
+            var source = SourceTile(maps, x, y, level);
+            const int cells = GroundMaterialMap.CellsPerTile;
+            var material = materials.At(
+                Mathf.Clamp(x / TexelsPerCell, source.x * cells, source.x * cells + cells - 1),
+                Mathf.Clamp(y / TexelsPerCell, source.y * cells, source.y * cells + cells - 1));
+
             int cellX = x / TexelsPerCell, cellY = y / TexelsPerCell;
-            var material = Cell(cellX, cellY);
             var reach = Reach * (0.65f * Hash(x >> 1, y >> 1) + 0.35f * Hash(x + 7919, y + 7919));
             float centreX = x + 0.5f, centreY = y + 0.5f;
             for (var dy = -1; dy <= 1; dy++)
             for (var dx = -1; dx <= 1; dx++)
             {
-                var neighbour = Cell(cellX + dx, cellY + dy);
+                int nx = cellX + dx, ny = cellY + dy;
+                if (nx < 0 || ny < 0 || nx >= materials.Width || ny >= materials.Height) continue;
+                if (maps.LevelAt(nx / cells, ny / cells) != level) continue;
+                var neighbour = materials.At(nx, ny);
                 if (neighbour <= material) continue;
-                float lowX = (cellX + dx) * TexelsPerCell, lowY = (cellY + dy) * TexelsPerCell;
+                float lowX = nx * TexelsPerCell, lowY = ny * TexelsPerCell;
                 var gapX = Mathf.Max(Mathf.Max(lowX - centreX, centreX - (lowX + TexelsPerCell)), 0);
                 var gapY = Mathf.Max(Mathf.Max(lowY - centreY, centreY - (lowY + TexelsPerCell)), 0);
                 if (Mathf.Sqrt(gapX * gapX + gapY * gapY) < reach) material = neighbour;
             }
 
             return material;
+        }
 
-            // Cells outside the map repeat the nearest edge cell.
-            GroundMaterial Cell(int cx, int cy) =>
-                materials.At(Mathf.Clamp(cx, 0, materials.Width - 1), Mathf.Clamp(cy, 0, materials.Height - 1));
+        /// <summary>
+        /// The level a texel is drawn at: its height on flat ground. Ramps, and the seabed's shelf, keep their tile's level.
+        /// </summary>
+        private static int DrawnLevel(WorldMaps maps, TerrainHeightField heights, int x, int y)
+        {
+            int tileX = x / TileSize, tileY = y / TileSize;
+            var height = heights.Heights[y * heights.Width + x];
+            return maps.SlopeAt(tileX, tileY) != TileSlope.Flat || height != Mathf.Floor(height)
+                ? maps.LevelAt(tileX, tileY)
+                : (int)height;
+        }
+
+        /// <summary>
+        /// The tile whose ground shows at a texel: its own where it is drawn at its tile's level; elsewhere, where a
+        /// smoothed outline moves a plateau's edge off the tile border, the nearest of the eight tiles around at the drawn
+        /// level. A texel drawn between levels (a top blended from taller tiles) takes the nearest of the lowest taller ones.
+        /// </summary>
+        private static Vector2Int SourceTile(WorldMaps maps, int x, int y, int level)
+        {
+            int tileX = x / TileSize, tileY = y / TileSize;
+            if (maps.LevelAt(tileX, tileY) == level) return new Vector2Int(tileX, tileY);
+            float centreX = x + 0.5f, centreY = y + 0.5f;
+            var best = new Vector2Int(-1, -1);
+            int bestLevel = int.MaxValue;
+            var bestDistance = float.MaxValue;
+            for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                int nx = tileX + dx, ny = tileY + dy;
+                if (nx < 0 || ny < 0 || nx >= maps.Width || ny >= maps.Height) continue;
+                var neighbourLevel = maps.LevelAt(nx, ny);
+                if (neighbourLevel < level) continue;
+                var gapX = Mathf.Max(Mathf.Max(nx * TileSize - centreX, centreX - (nx + 1) * TileSize), 0);
+                var gapY = Mathf.Max(Mathf.Max(ny * TileSize - centreY, centreY - (ny + 1) * TileSize), 0);
+                var distance = gapX * gapX + gapY * gapY;
+                if (neighbourLevel < bestLevel || neighbourLevel == bestLevel && distance < bestDistance)
+                {
+                    best = new Vector2Int(nx, ny);
+                    bestLevel = neighbourLevel;
+                    bestDistance = distance;
+                }
+            }
+
+            if (best.x < 0)
+                throw new InvalidOperationException($"Texel {x},{y} is drawn at level {level}, but no tile around it reaches that level.");
+            return best;
         }
 
         /// <summary>
