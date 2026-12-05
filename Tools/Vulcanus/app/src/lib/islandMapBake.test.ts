@@ -24,14 +24,14 @@ describe('baking a curated Wilderness Island', () => {
     const specification = fixture<IslandSpecification>(
       'island-specifications/wilderness-island.island-specification.json',
     );
-    // The test needs a paved road beside the dirt tracks; the island itself only uses dirt tracks.
+    // The test needs a paved road beside patchy dirt tracks with gaps; the island itself uses game trails.
     const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
     if (trail.placement.kind !== 'trail' || !trail.placement.roadNetwork)
       throw new Error('Expected the Wilderness road network.');
-    Object.assign(trail.placement.roadNetwork.connections.find(({ to }) => to === 'huge_stone')!, {
-      id: 'stone-road',
-      style: 'base:stone-road',
-    });
+    for (const connection of trail.placement.roadNetwork.connections)
+      Object.assign(connection, connection.to === 'huge_stone'
+        ? { id: 'stone-road', style: 'base:stone-road' }
+        : { style: 'base:dirt-track' });
     const definitions = [
       'wilderness-beach',
       'wilderness-forage',
@@ -41,6 +41,7 @@ describe('baking a curated Wilderness Island', () => {
       'wilderness-bush',
       'huge_stone',
       'dirt-track',
+      'game-trail',
       'stone-road',
     ].map((id) => fixture<IslandElementDefinition>(`island-elements/${id}.island-element.json`));
     const object = fixture<ObjectDefinition>('objects/tree.object.json');

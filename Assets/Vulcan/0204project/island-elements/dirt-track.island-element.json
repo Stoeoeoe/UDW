@@ -11,7 +11,8 @@
       "width": 1,
       "routing": "winding",
       "coverage": 0.65,
-      "bend": 0.7
+      "bend": 0.7,
+      "look": "worn"
     }
   }
 }

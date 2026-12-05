@@ -230,6 +230,8 @@ export function IslandCandidatePreview({
       for (const { surface, stretches } of roadSurface.roads) {
         context.strokeStyle = surface.color;
         context.lineWidth = surface.width * scale;
+        // Patchy trails show faintly, as in the game.
+        context.globalAlpha = surface.look === 'patchy' ? 0.55 : 1;
         for (const stretch of stretches) {
           context.beginPath();
           stretch.points.forEach(({ x, y }, i) => {
@@ -240,6 +242,7 @@ export function IslandCandidatePreview({
         }
       }
     }
+    context.globalAlpha = 1;
     if (network) drawRoutes(context, candidate, network, scale, colors[11]);
     if (highlightedRoad) {
       context.beginPath();

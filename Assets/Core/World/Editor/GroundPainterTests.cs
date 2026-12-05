@@ -183,6 +183,39 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void APatchyTrailBreaksIntoBarePatchesAndTroddenGrass()
+        {
+            var maps = new WorldMaps(10, 5);
+            var materials = new GroundMaterialMap(10, 5);
+            materials.FillTiles(new RectInt(0, 0, 10, 5), GroundMaterial.Grass);
+            var heights = new TerrainHeightField(maps, 1);
+            var trail = new GroundRoad(new[] { new Vector2(0, 2.5f), new Vector2(10, 2.5f) }, 1.5f, GroundMaterial.Dirt, patchy: true);
+
+            var pixels = GroundPainter.PaintPixels(materials, maps, heights, Palette(), 1, new[] { trail });
+
+            // Each texel is untouched grass, a bare patch of dirt or trodden grass, which is lighter, drier grass.
+            var grass = Grey(GroundMaterial.Grass);
+            int bare = 0, trodden = 0, middle = 0;
+            for (var y = 0; y < heights.Height; y++)
+            for (var x = 16; x < heights.Width - 16; x++)
+            {
+                var pixel = pixels[y * heights.Width + x];
+                var isGrass = pixel.Equals(grass);
+                var isBare = pixel.r <= Grey(GroundMaterial.Dirt).r + 2;
+                if (Mathf.Abs(y + 0.5f - 40) > 12 + 5) Assert.IsTrue(isGrass, $"Texel {x},{y} beyond the trail is patched");
+                if (Mathf.Abs(y + 0.5f - 40) >= 6) continue;
+                middle++;
+                if (isBare) bare++;
+                else if (!isGrass) trodden++;
+            }
+
+            Assert.Greater(bare, 0, "Some of the trail's middle should be worn through to bare ground.");
+            Assert.Greater(trodden, 0, "Some of the trail should be trodden grass.");
+            Assert.Greater(bare + trodden, middle / 3, "Most of the trail's middle should be trodden.");
+            Assert.Less(bare + trodden, middle, "The trail should break into patches, not run solid.");
+        }
+
+        [Test]
         public void EveryTileTakesOneOfItsMaterialsVariantsAndBordersOverLowerMaterialsTakeTheRimTint()
         {
             Color32 light = new(200, 200, 200, 255), dark = new(160, 160, 160, 255);

@@ -249,9 +249,13 @@
           "minimum": 0,
           "maximum": 1,
           "description": "How much the road curves: 0 keeps straight runs with small rounded corners; higher widens the curves and lets straight stretches wander."
+        },
+        "look": {
+          "enum": ["worn", "patchy"],
+          "description": "Worn path: a solid trodden surface. Patchy trail: broken into irregular patches, subdued towards the ground."
         }
       },
-      "required": ["terrain", "color", "width", "routing", "coverage", "bend"],
+      "required": ["terrain", "color", "width", "routing", "coverage", "bend", "look"],
       "additionalProperties": false
     },
     "roadPosition": {

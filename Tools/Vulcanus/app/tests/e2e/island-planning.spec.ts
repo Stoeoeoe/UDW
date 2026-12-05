@@ -94,7 +94,7 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
     await window.getByRole('button', { name: 'Quick layout' }).click();
     await window.getByRole('menuitem', { name: 'Direct from entrance' }).click();
     await expect(canvas.getByTestId('rf__edge-huge_stone/landing')).toHaveCount(1);
-    await expect(canvas.getByTestId('rf__edge-landing-track')).toContainText('Dirt Track');
+    await expect(canvas.getByTestId('rf__edge-landing-track')).toContainText('Game Trail');
     await expect(stoneWire).toHaveCount(0);
     await window.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(stoneWire).toHaveCount(1);

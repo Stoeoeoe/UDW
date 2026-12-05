@@ -269,6 +269,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
                 `surface:${palette[roadSurfaceKey(road.surface.terrain)]}`,
                 ...(stretch.fadesIn ? ['fades-in'] : []),
                 ...(stretch.fadesOut ? ['fades-out'] : []),
+                ...(road.surface.look === 'patchy' ? ['look:patchy'] : []),
               ],
             }),
           );

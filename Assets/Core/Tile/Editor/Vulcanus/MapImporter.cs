@@ -219,7 +219,7 @@ namespace Core.Tile.Editor.Vulcanus
 
         /// <summary>
         /// A baked island's painted roads: paths tagged <c>island-road</c> with the terrain they were baked with as a
-        /// <c>surface:</c> tag, and <c>fades-in</c> or <c>fades-out</c> on ends that meet a gap. Their points, in tile units with y running south, are turned to run north from the
+        /// <c>surface:</c> tag, and <c>fades-in</c> or <c>fades-out</c> on ends that meet a gap and <c>look:patchy</c> on patchy trails. Their points, in tile units with y running south, are turned to run north from the
         /// south-west corner. Trails without a surface are dirt tiles in the ground and are not painted as curves.
         /// </summary>
         private static VulcanusImportedMap.RoadPath[] ImportRoads(List<PathDto> paths, string mapId, int height)
@@ -240,6 +240,7 @@ namespace Core.Tile.Editor.Vulcanus
                     terrainId = surface.Substring(SurfaceTagPrefix.Length),
                     fadesIn = path.Tags.Contains("fades-in"),
                     fadesOut = path.Tags.Contains("fades-out"),
+                    patchy = path.Tags.Contains("look:patchy"),
                 });
             }
             return roads.ToArray();

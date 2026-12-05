@@ -211,19 +211,19 @@
                 "from": "landing",
                 "to": "forage",
                 "id": "landing-track",
-                "style": "base:dirt-track"
+                "style": "base:game-trail"
               },
               {
                 "from": "forage",
                 "to": "huge_stone",
                 "id": "stone-track",
-                "style": "base:dirt-track"
+                "style": "base:game-trail"
               },
               {
                 "from": "forage",
                 "to": "forage-2",
                 "id": "forage-track",
-                "style": "base:dirt-track"
+                "style": "base:game-trail"
               }
             ]
           },

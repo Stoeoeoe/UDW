@@ -239,6 +239,11 @@ const roadBend = z.number().min(0).max(1).meta({
   description:
     'How much the road curves. 0 keeps straight runs with small rounded corners; higher values widen the curves at corners and let straight stretches wander gently.',
 });
+const roadLook = z.enum(['worn', 'patchy']).meta({
+  title: 'Look',
+  description:
+    'Worn path: a solid trodden surface with soft edges. Patchy trail: broken into irregular patches, subdued towards the ground, for faint wilderness trails.',
+});
 const roadStyle = z.strictObject({
   terrain: localId.meta({
     title: 'Terrain type',
@@ -252,6 +257,7 @@ const roadStyle = z.strictObject({
   routing: roadRouting,
   coverage: roadCoverage,
   bend: roadBend,
+  look: roadLook,
 }).meta({ title: 'Road style' });
 export type RoadStyle = z.infer<typeof roadStyle>;
 

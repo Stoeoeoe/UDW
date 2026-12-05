@@ -11,10 +11,11 @@ namespace Core.World
     ///   but chunky. Ground keeps to its level: where the smoothed outline of a plateau (<see cref="TerrainHeightField"/>)
     ///   draws a texel at another level than its tile's, the texel takes the ground of the nearest neighbouring tile at
     ///   that level, and borders are ragged only between cells at the texel's level, so a cliff is always a clean edge;
-    /// - over that, the material of any road (<see cref="GroundRoad"/>) whose curve passes within half its width, with a
-    ///   edge that swells a little along the road, lets grass tufts reach over it and blends into the ground by noise,
-    ///   fading out where the road meets a gap, only where the texel lies at
-    ///   the level of the road beside it, so a road never spills over a cliff (<see cref="PaintRoad"/>);
+    /// - over that, the material of any road (<see cref="GroundRoad"/>) whose curve passes within half its width, only
+    ///   where the texel lies at the level of the road beside it, so a road never spills over a cliff
+    ///   (<see cref="PaintRoad"/>): an edge that swells a little along the road, lets grass tufts reach over it and blends
+    ///   into the ground by noise, fading out where the road meets a gap. Patchy trails instead tint the ground in
+    ///   scattered patches (<see cref="PaintPatch"/>);
     /// - the texel of that material's tile, a variant picked per tile, or of its patch tile where the material's patch
     ///   noise is high: patches have ragged two-texel edges like material borders;
     /// - the palette's rim tint where it borders a material stacked lower, and on roads their wear (<see cref="WearRoad"/>).
@@ -76,6 +77,17 @@ namespace Core.World
                 if (Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1))
                     colour = new Color32((byte)(colour.r * rim.r / 255), (byte)(colour.g * rim.g / 255), (byte)(colour.b * rim.b / 255), 255);
                 if (roadMarks != null && roadMarks.Across[index] <= 1) colour = WearRoad(colour, roadMarks, index, x, y);
+                if (roadMarks != null && roadMarks.Patch[index] != RoadMarks.NoPatch)
+                {
+                    // Bare patches show the road's surface outright; trodden patches are the ground, flattened: lighter,
+                    // drier and with a hint of the surface. Each patch has its own shade.
+                    var trodden = roadMarks.Patch[index];
+                    var troddenArt = definitions[trodden].tiles;
+                    var surface = tiles[trodden][(y % TileSize) * troddenArt.width
+                        + Variant(x / TileSize, y / TileSize, trodden, troddenArt.width / TileSize) * TileSize + x % TileSize];
+                    colour = roadMarks.Bare[index] ? surface : Flatten(colour, surface);
+                    colour = Scale(colour, roadMarks.Shade[index]);
+                }
                 pixels[index] = colour;
 
                 bool Lower(int nx, int ny) =>
@@ -138,6 +150,13 @@ namespace Core.World
             public readonly float[] FromEdge;
             /// <summary>Whether the road is wide enough, a tile and a half, to show a worn middle and ruts.</summary>
             public readonly bool[] Wide;
+            /// <summary>The material of a patchy trail's patch over the texel; <see cref="NoPatch"/> elsewhere.</summary>
+            public readonly byte[] Patch;
+            public const byte NoPatch = byte.MaxValue;
+            /// <summary>Whether the patch is worn through to bare ground, rather than trodden grass.</summary>
+            public readonly bool[] Bare;
+            /// <summary>Each patch's own shade, so the patches read as a patchwork.</summary>
+            public readonly float[] Shade;
 
             public RoadMarks(int count)
             {
@@ -145,6 +164,10 @@ namespace Core.World
                 Along = new float[count];
                 FromEdge = new float[count];
                 Wide = new bool[count];
+                Patch = new byte[count];
+                Array.Fill(Patch, NoPatch);
+                Bare = new bool[count];
+                Shade = new float[count];
                 Array.Fill(Across, float.MaxValue);
             }
         }
@@ -160,6 +183,16 @@ namespace Core.World
         private const float EdgeBlend = 1.25f;
         /// <summary>Texels over which a road fades into the ground where it meets a gap.</summary>
         private const float FadeLength = 1.5f * TileSize;
+        /// <summary>Texels between the middles of a patchy trail's patches.</summary>
+        private const int PatchSpacing = 5;
+        /// <summary>Chance that a patch in a patchy trail's middle is trodden; it falls off towards the edges.</summary>
+        private const float PatchChance = 0.9f;
+        /// <summary>Patches nearer the middle than this share of the half width may be worn through to bare ground.</summary>
+        private const float BareReach = 0.6f;
+        /// <summary>Chance that a patch near the middle is worn through to bare ground.</summary>
+        private const float BareChance = 0.75f;
+        /// <summary>How much a patch's shade varies either way.</summary>
+        private const float PatchShade = 0.05f;
         /// <summary>Share of edge stretches with a grass tuft.</summary>
         private const float TuftChance = 0.3f;
 
@@ -174,7 +207,7 @@ namespace Core.World
         {
             int width = heights.Width, height = heights.Height;
             var half = road.Width * TileSize / 2;
-            var reach = half * (1 + RoadWidthVariation) + EdgeBlend + 1;
+            var reach = half * (1 + RoadWidthVariation) + EdgeBlend + PatchSpacing + 1;
             var total = 0f;
             for (var i = 1; i < road.Points.Length; i++) total += Vector2.Distance(road.Points[i - 1], road.Points[i]) * TileSize;
             var start = 0f;
@@ -201,6 +234,11 @@ namespace Core.World
                     if (Hash(Mathf.FloorToInt(along / TuftSpacing), side * 7919) < TuftChance) edge -= TuftReach;
                     // The edge blends into the ground: across a band either side of it, each texel takes the road the
                     // more often the further in it lies, by per-texel noise with a little two-texel grain.
+                    if (road.Patchy)
+                    {
+                        PaintPatch(x, y, a, segment, lengthSquared, edge, road, marks, maps, heights);
+                        continue;
+                    }
                     var blend = (Hash(x, y) * 0.6f + Hash(x >> 1, y >> 1) * 0.4f) * 2 - 1;
                     // How far the road has faded towards a gap, from 1 in full to 0 at the gap.
                     var fade = Mathf.Min(road.FadesIn ? along / FadeLength : 1, road.FadesOut ? (total - along) / FadeLength : 1);
@@ -224,6 +262,44 @@ namespace Core.World
         }
 
         /// <summary>
+        /// A texel of a patchy trail: the trail is broken into Voronoi cells about <see cref="PatchSpacing"/> texels across,
+        /// each trodden or not as a whole, more likely the nearer its middle lies to the trail's. Near the middle a trodden
+        /// cell may be worn through to bare ground; elsewhere it is trodden grass. Either way the texel keeps its ground
+        /// material, so the ground keeps its edges and detail, and each cell gets its own shade.
+        /// </summary>
+        private static void PaintPatch(int x, int y, Vector2 a, Vector2 segment, float lengthSquared, float edge,
+            GroundRoad road, RoadMarks marks, WorldMaps maps, TerrainHeightField heights)
+        {
+            // The nearest cell middle, jittered on a grid.
+            int gx = x / PatchSpacing, gy = y / PatchSpacing;
+            var middle = Vector2.zero;
+            var nearestCell = Vector2Int.zero;
+            var best = float.MaxValue;
+            for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                int cx = gx + dx, cy = gy + dy;
+                var point = new Vector2((cx + Hash(cx, cy * 31 + 7)) * PatchSpacing, (cy + Hash(cx * 17 + 3, cy)) * PatchSpacing);
+                var distance = (point - new Vector2(x + 0.5f, y + 0.5f)).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                middle = point;
+                nearestCell = new Vector2Int(cx, cy);
+            }
+
+            var onCurve = a + segment * Mathf.Clamp01(Vector2.Dot(middle - a, segment) / lengthSquared);
+            var fromMiddle = Vector2.Distance(middle, onCurve) / edge;
+            if (fromMiddle > 1 || Hash(nearestCell.x + 9173, nearestCell.y + 4241) > PatchChance * (1 - fromMiddle * fromMiddle)) return;
+            int width = heights.Width;
+            int nx = Mathf.Clamp((int)onCurve.x, 0, width - 1), ny = Mathf.Clamp((int)onCurve.y, 0, heights.Height - 1);
+            if (DrawnLevel(maps, heights, x, y) != DrawnLevel(maps, heights, nx, ny)) return;
+            var index = y * width + x;
+            marks.Patch[index] = (byte)road.Material;
+            marks.Bare[index] = fromMiddle < BareReach && Hash(nearestCell.x + 613, nearestCell.y + 2297) < BareChance;
+            marks.Shade[index] = 1 + (Hash(nearestCell.x + 71, nearestCell.y + 997) * 2 - 1) * PatchShade;
+        }
+
+        /// <summary>
         /// A road texel's wear, kept faint so the surface stays calm: a slightly darker rim along its edge and, on roads a
         /// tile and a half wide or more, a lighter worn middle and two ruts that break off here and there.
         /// </summary>
@@ -236,9 +312,20 @@ namespace Core.World
             if (across < 0.3f && Hash(x, y) < 0.75f) return Scale(colour, 1.05f);
             return colour;
 
-            static Color32 Scale(Color32 c, float f) => new((byte)Mathf.Min(255, c.r * f), (byte)Mathf.Min(255, c.g * f),
-                (byte)Mathf.Min(255, c.b * f), c.a);
         }
+
+        /// <summary>
+        /// Ground flattened by feet: a little lighter towards a neutral earth tone, not yellow, so grass does not turn
+        /// olive, and a third of the way to the surface beneath.
+        /// </summary>
+        private static Color32 Flatten(Color32 ground, Color32 surface)
+        {
+            var lighter = Color32.Lerp(ground, new Color32(176, 164, 140, 255), 0.15f);
+            return Color32.Lerp(lighter, surface, 0.35f);
+        }
+
+        private static Color32 Scale(Color32 c, float f) => new((byte)Mathf.Min(255, c.r * f), (byte)Mathf.Min(255, c.g * f),
+            (byte)Mathf.Min(255, c.b * f), c.a);
 
         /// <summary>Smooth value noise in [0, 1] along one axis.</summary>
         private static float Smooth(float t, int salt)

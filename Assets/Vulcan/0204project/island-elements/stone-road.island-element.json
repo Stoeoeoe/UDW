@@ -11,7 +11,8 @@
       "width": 2,
       "routing": "shortest",
       "coverage": 1,
-      "bend": 0.2
+      "bend": 0.2,
+      "look": "worn"
     }
   }
 }

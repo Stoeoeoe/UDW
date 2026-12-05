@@ -30,6 +30,8 @@ namespace Core.Tile.Vulcanus
             public string terrainId;
             /// <summary>Whether the road's start or end meets a gap in it, where it fades into the ground.</summary>
             public bool fadesIn, fadesOut;
+            /// <summary>Whether the road is a patchy trail, broken into patches over the ground, rather than a worn path.</summary>
+            public bool patchy;
         }
 
         [SerializeField] private string mapId;

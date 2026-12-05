@@ -105,7 +105,7 @@ namespace Core.World
                 ? material
                 : throw new InvalidOperationException($"Island ground has no material for road terrain '{terrainId}' of map '{map.MapId}'.");
             Roads = map.Roads.Select(road =>
-                new GroundRoad(road.points, road.width, RoadMaterial(road.terrainId), road.fadesIn, road.fadesOut)).ToArray();
+                new GroundRoad(road.points, road.width, RoadMaterial(road.terrainId), road.fadesIn, road.fadesOut, road.patchy)).ToArray();
             var roadTiles = new Dictionary<Vector2Int, GroundMaterial>();
             foreach (var cell in map.RoadCells) roadTiles[new Vector2Int(cell.x, cell.y)] = RoadMaterial(cell.terrainId);
             RoadTiles = roadTiles;
