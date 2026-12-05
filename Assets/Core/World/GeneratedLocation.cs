@@ -74,6 +74,14 @@ namespace Core.World
         [Tooltip("Cliff sheet: top face on the left half, body face on the right.")]
         [SerializeField] private Texture2D cliffTiles;
 
+        [Header("Mesh cliffs (proof of concept)")]
+        [Tooltip("Draw cliffs as meshes along smoothed outlines with this definition, instead of the land shader's edge art.")]
+        [SerializeField] private CliffDefinition meshCliffs;
+        [Tooltip("Material with the World/Cliff shader.")]
+        [SerializeField] private Material cliffMaterial;
+        [Tooltip("Material with the World/Cliff Shadow shader.")]
+        [SerializeField] private Material cliffShadowMaterial;
+
         [Header("Look")]
         [SerializeField] private Vector2 shadowPerLevel = new(0f, 0.3f);
         [SerializeField] private Color awayTint = new(0.72f, 0.72f, 0.9f);
@@ -125,12 +133,15 @@ namespace Core.World
         private readonly Dictionary<GameCharacter, (TerrainMovement Movement, MovementEffects Effects)> _bound = new();
         private CameraFollow _follow;
 
+        /// <summary>The island baked in Vulcanus the location plays, if any.</summary>
+        internal VulcanusImportedMap Island => island;
+
+        /// <summary>The camera the location is shown through.</summary>
+        internal LowResCamera PixelCamera => pixelCamera;
+
         private void Awake()
         {
-            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
-                || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial
-)
-                throw new InvalidOperationException("The generated location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
+            Validate();
             effects.Validate();
             if (authoredTerrain && (island || slopeShowcase))
                 throw new InvalidOperationException("Choose one terrain source: Authored Terrain, Island, or Slope Showcase.");
@@ -191,19 +202,11 @@ namespace Core.World
             }
 
             var origin = MapManager.TileVisualOffset;
-            var occluders = new OccluderField(Maps);
-            foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
-            if (!island) occluders.AddHouse(house, houseLevel);
-            _look = new WorldLook(Maps, occluders, shadowPerLevel, awayTint, shadowTint, origin);
-
+            _look = new WorldLook(Maps, CreateOccluders(Maps, treeTiles, houseLevel), shadowPerLevel, awayTint, shadowTint, origin);
             _scenery = new Scenery(Maps, origin, transform);
             _footprint = _scenery.CreateFootprintSprite();
-            Heights = new TerrainHeightField(Maps, generation.seed);
-            // Sand slopes on from the beach under the island's shallow water, as far as the sea fades in over it.
-            if (baked != null)
-                Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), seaProfile.oceanBeachSlopePixels, 1);
-            var land = _scenery.CreateLand(Heights, Materials, groundTiles, cliffTiles, landMaterial,
-                baked != null ? Scenery.SeaLevel : null);
+            Heights = CreateHeights(Maps, baked != null);
+            var (land, cliffCurves) = BuildScenery(_scenery, Heights, Materials, baked, treeTiles, houseLevel);
             if (terrainPreview)
             {
                 var preview = new GameObject("Terrain preview", typeof(TerrainPreview));
@@ -211,25 +214,17 @@ namespace Core.World
                 preview.transform.position = origin;
                 preview.GetComponent<TerrainPreview>().Show(Heights, Materials, terrainPreviewMaterial, land, pixelCamera);
             }
-            _scenery.CreateCliffCollision(Heights);
-            _ledges = _scenery.CreateLedges(Heights);
+            if (cliffCurves != null) _ledges = _scenery.CreateCurveCollision(cliffCurves, Heights, meshCliffs);
+            else
+            {
+                _scenery.CreateCliffCollision(Heights);
+                _ledges = _scenery.CreateLedges(Heights);
+            }
             // Nothing drops or jumps onto land it could not walk away from, such as a pocket a tree closes off.
             _scenery.CreateEnclosure(WalkableArea.Find(Maps, blocked), blocked);
-            if (baked != null)
-            {
-                _scenery.CreateSea(Heights, seaProfile, oceanMaterial, island.SwellDirection);
-                _scenery.CreateShoreCollision(Heights);
-            }
-            _ground = new TerrainGround(Heights, Maps.Ladders);
-            // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
-            _scenery.CreateLadders(Heights, ladderSprite, spriteMaterial);
-            _scenery.CreateTrees(treeTiles, Heights, tree, treeGroundPixel, treeProxy, hybridMaterial);
-            if (baked != null)
-            {
-                _scenery.CreateDecorations(baked.Decorations, Heights, spriteMaterial);
-                _scenery.CreatePlaceholders(baked.Placeholders, Heights);
-            }
-            if (!island) _scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
+            if (baked != null) _scenery.CreateShoreCollision(Heights);
+            _ground = new TerrainGround(Heights, Maps.Ladders,
+                cliffCurves != null ? CliffMeshBuilder.Aprons(cliffCurves, Heights, meshCliffs) : null);
 
             // The identity other systems look up for the current map; its tiles come from the maps above.
             var map = gameObject.AddComponent<VulcanusImportedMap>();
@@ -264,6 +259,99 @@ namespace Core.World
             _follow = pixelCamera.GetComponent<CameraFollow>();
             if (!_follow) throw new InvalidOperationException("The generated location's camera needs a camera follow.");
             pixelCamera.Focus = new Vector2(Maps.Width, Maps.Height) * 0.5f;
+        }
+
+        private void Validate()
+        {
+            if (string.IsNullOrWhiteSpace(mapId) || !pixelCamera || !landMaterial || !groundTiles || !cliffTiles || !spriteMaterial
+                || !hybridMaterial || !tree || !houseKit || !houseMaterial || !ladderSprite || airShadows == null || airShadows.Length == 0 || !shadowMaterial)
+                throw new InvalidOperationException("The generated location needs its map ID, camera, ground and cliff tiles, materials, tree, house kit, ladder and air shadow.");
+        }
+
+        /// <summary>The terrain's height field; on an island, sand slopes on from the beach under the shallow water.</summary>
+        private TerrainHeightField CreateHeights(WorldMaps maps, bool sea)
+        {
+            var heights = new TerrainHeightField(maps, generation.seed);
+            // Sand slopes on from the beach under the island's shallow water, as far as the sea fades in over it.
+            if (sea) heights.RaiseShelf(ShoreDistances.Measure(heights, Scenery.SeaShoreRange), seaProfile.oceanBeachSlopePixels, 1);
+            return heights;
+        }
+
+        /// <summary>The trees' and the house's stand-ins for casting shadows.</summary>
+        private OccluderField CreateOccluders(WorldMaps maps, IEnumerable<Vector2Int> treeTiles, int houseLevel)
+        {
+            var occluders = new OccluderField(maps);
+            foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
+            if (!island) occluders.AddHouse(house, houseLevel);
+            return occluders;
+        }
+
+        /// <summary>
+        /// Everything drawn: the land, cliffs (meshes when <see cref="meshCliffs"/> is set), the island's sea, ladders,
+        /// trees, the island's decorations and placeholders, or the house. The location and the editor's island preview
+        /// both build it, so the preview shows what the game does.
+        /// </summary>
+        /// <returns>The land, and the cliff outlines when cliffs are meshes.</returns>
+        private (GameObject Land, List<CliffCurve> CliffCurves) BuildScenery(Scenery scenery, TerrainHeightField heights,
+            GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
+        {
+            var land = scenery.CreateLand(heights, materials, groundTiles, cliffTiles, landMaterial,
+                baked != null ? Scenery.SeaLevel : null);
+            // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
+            var cliffCurves = meshCliffs
+                ? scenery.CreateMeshCliffs(land, heights, materials, groundTiles, meshCliffs, cliffMaterial, cliffShadowMaterial,
+                    baked != null ? 2 : 1)
+                : null;
+            if (baked != null) scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
+            // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
+            scenery.CreateLadders(heights, ladderSprite, spriteMaterial);
+            scenery.CreateTrees(treeTiles, heights, tree, treeGroundPixel, treeProxy, hybridMaterial);
+            if (baked != null)
+            {
+                scenery.CreateDecorations(baked.Decorations, heights, spriteMaterial);
+                scenery.CreatePlaceholders(baked.Placeholders, heights);
+            }
+            if (!island) scenery.CreateHouse(house, houseLevel, houseKit, houseMaterial);
+            return (land, cliffCurves);
+        }
+
+        /// <summary>
+        /// Builds the island's scenery under <paramref name="parent"/> outside play mode, for the editor's island preview:
+        /// what the location draws, without collision, characters or spawned objects.
+        /// </summary>
+        /// <param name="centre">The middle of the island, where the preview starts looking.</param>
+        /// <returns>What to dispose when the preview goes: the scenery's assets and the shader globals' textures.</returns>
+        internal IDisposable BuildIslandPreview(Transform parent, out Vector2 centre)
+        {
+            Validate();
+            if (!island) throw new InvalidOperationException("The island preview shows the location's Island; set one.");
+            if (!seaProfile || !oceanMaterial)
+                throw new InvalidOperationException("The generated location needs a sea profile and ocean material for its island.");
+            var baked = new BakedIsland(island, islandGround, tree.ObjectId);
+            var origin = MapManager.TileVisualOffset;
+            var look = new WorldLook(baked.Maps, CreateOccluders(baked.Maps, baked.Trees, 0), shadowPerLevel, awayTint, shadowTint, origin);
+            var scenery = new Scenery(baked.Maps, origin, parent);
+            BuildScenery(scenery, CreateHeights(baked.Maps, true), baked.Materials, baked, baked.Trees, 0);
+            centre = origin + new Vector2(baked.Maps.Width, baked.Maps.Height) * 0.5f;
+            return new PreviewParts(look, scenery);
+        }
+
+        private sealed class PreviewParts : IDisposable
+        {
+            private readonly WorldLook _look;
+            private readonly Scenery _scenery;
+
+            public PreviewParts(WorldLook look, Scenery scenery)
+            {
+                _look = look;
+                _scenery = scenery;
+            }
+
+            public void Dispose()
+            {
+                _scenery.Dispose();
+                _look.Dispose();
+            }
         }
 
         private void OnEnable()

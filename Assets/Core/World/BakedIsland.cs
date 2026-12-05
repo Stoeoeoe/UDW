@@ -72,7 +72,7 @@ namespace Core.World
                     throw new InvalidOperationException($"Island ground has no material for terrain '{cell.terrainId}' of map '{map.MapId}'.");
                 Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), material);
             }
-            RoundSandEdges(Materials, map.Width, map.Height);
+            RoundSandEdges(Materials, Maps);
 
             var anchors = map.GetComponentsInChildren<VulcanusMapAnchor>(true);
             var landings = anchors.Where(anchor => anchor.Tags.Contains("island-landing")).ToArray();
@@ -118,10 +118,12 @@ namespace Core.World
         /// the sand of the four tiles around it, blended by its distance to their centres plus a little noise, outweighs
         /// the rest, so corners round off, stair steps turn into curves and the edge wanders. A cell that loses sand takes
         /// the material of the nearest tile without it. Only cells within about a quarter tile of a sand edge change, so a
-        /// tile keeps the main material gameplay reads, unless it is a lone tile of sand or of something else.
+        /// tile keeps the main material gameplay reads, unless it is a lone tile of sand or of something else. Land at
+        /// another level counts as the cell's own tile, so sand never climbs over a cliff onto the ground above or below.
         /// </summary>
-        private static void RoundSandEdges(GroundMaterialMap materials, int width, int height)
+        private static void RoundSandEdges(GroundMaterialMap materials, WorldMaps maps)
         {
+            int width = maps.Width, height = maps.Height;
             const int cells = GroundMaterialMap.CellsPerTile;
             var tiles = new GroundMaterial[width * height];
             for (var y = 0; y < height; y++)
@@ -136,7 +138,9 @@ namespace Core.World
                 float u = (cx + 0.5f) / cells - 0.5f, v = (cy + 0.5f) / cells - 0.5f;
                 int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
                 float fx = u - x0, fy = v - y0;
-                var corners = new[] { TileAt(x0, y0), TileAt(x0 + 1, y0), TileAt(x0, y0 + 1), TileAt(x0 + 1, y0 + 1) };
+                int ownX = cx / cells, ownY = cy / cells;
+                var own = tiles[ownY * width + ownX];
+                var corners = new[] { Corner(x0, y0), Corner(x0 + 1, y0), Corner(x0, y0 + 1), Corner(x0 + 1, y0 + 1) };
                 var sandCorners = corners.Count(material => material == GroundMaterial.Sand);
                 if (sandCorners is 0 or 4) continue;
                 float Sand(int i) => corners[i] == GroundMaterial.Sand ? 1 : 0;
@@ -157,6 +161,15 @@ namespace Core.World
                     if (distance < best) (best, nearest) = (distance, i);
                 }
                 materials.Set(cx, cy, corners[nearest]);
+
+                // A tile across a cliff counts as the cell's own; the sea and the shore it meets still blend.
+                GroundMaterial Corner(int x, int y)
+                {
+                    int tx = Mathf.Clamp(x, 0, width - 1), ty = Mathf.Clamp(y, 0, height - 1);
+                    var sameGround = maps.Sea[maps.Index(tx, ty)] || maps.Sea[maps.Index(ownX, ownY)]
+                        || maps.LevelAt(tx, ty) == maps.LevelAt(ownX, ownY);
+                    return sameGround ? TileAt(x, y) : own;
+                }
             }
         }
 

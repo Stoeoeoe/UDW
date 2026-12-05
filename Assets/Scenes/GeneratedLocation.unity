@@ -199,6 +199,7 @@ MonoBehaviour:
   mapId: base:generated_world
   pixelCamera: {fileID: 1461704966}
   slopeShowcase: 0
+  authoredTerrain: {fileID: 0}
   island: {fileID: -1993857688457990891, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
   islandGround:
   - terrainId: sand
@@ -234,7 +235,10 @@ MonoBehaviour:
   landMaterial: {fileID: 2100000, guid: af54b7026a2568642b4807d663636f30, type: 2}
   groundTiles: {fileID: 2800000, guid: e35c6cea3cdf061418b4cf58e18c66dd, type: 3}
   cliffTiles: {fileID: 2800000, guid: 707912a96d137004991ac79e69864732, type: 3}
-  shadowPerLevel: {x: 0, y: 0.3}
+  meshCliffs: {fileID: 11400000, guid: 7f1f34aeedfaf9e41bc4a3e1d702e70b, type: 2}
+  cliffMaterial: {fileID: 2100000, guid: d5fd3ceef3806124ea2d0f45d426c30b, type: 2}
+  cliffShadowMaterial: {fileID: 2100000, guid: 506a4ec907481d0498d64e07b15169d1, type: 2}
+  shadowPerLevel: {x: 0, y: -0.1}
   awayTint: {r: 0.72, g: 0.72, b: 0.9, a: 1}
   shadowTint: {r: 0.52, g: 0.55, b: 0.8, a: 1}
   spriteMaterial: {fileID: 2100000, guid: c684f511939120d468997b248490943e, type: 2}
@@ -268,6 +272,7 @@ MonoBehaviour:
     - material: 7
       strength: 0.6
     footstepDust: 0.7
+    footprintSurfaces: 00y
     landSound: {fileID: 8300000, guid: 6ad9bcb736e3729488f3d59cef8bbc22, type: 3}
     heavyLandVolume: 0.5
     lightLandVolume: 0.25

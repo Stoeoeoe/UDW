@@ -29,6 +29,7 @@ Shader "World/Land"
         _RimTint ("Rim tint (material borders over lower materials)", Color) = (0.72, 0.74, 0.86, 1)
         _LipTint ("Lip tint (top of a drop)", Color) = (1.35, 1.35, 1.2, 1)
         _OutlineTint ("Outline tint (border of a drop)", Color) = (0.32, 0.34, 0.5, 1)
+        _EdgeMarks ("Edge art on tops (0 where cliff meshes draw it)", Float) = 1
     }
 
     SubShader
@@ -78,6 +79,7 @@ Shader "World/Land"
             half4 _RimTint;
             half4 _LipTint;
             half4 _OutlineTint;
+            float _EdgeMarks;
 
             struct Attributes
             {
@@ -252,6 +254,8 @@ Shader "World/Land"
                 bool rim = MaterialAtTexel(ground + int2(1, 0)) < material || MaterialAtTexel(ground - int2(1, 0)) < material
                     || MaterialAtTexel(ground + int2(0, 1)) < material || MaterialAtTexel(ground - int2(0, 1)) < material;
                 if (rim) color *= _RimTint.rgb;
+                bool stairs = (material == MATERIAL_GRAVEL || material == MATERIAL_COBBLESTONE) && OnNorthRamp(ground);
+                if (_EdgeMarks < 0.5) return stairs ? StairColor(screenTexel, height, below) : color;
 
                 // Edge art. Drops: the nearest lower texel to the north, east or west (south drops show their face).
                 float lip = 99;
@@ -339,12 +343,25 @@ Shader "World/Land"
                 float3 positionWS = top
                     ? float3(_WorldOrigin.xy + (ground + 0.5) / 16, -height / 16)
                     : float3(_WorldOrigin.xy + float2(ground.x + 0.5, ground.y) / 16, -(height - below + 0.5) / 16);
+                // With cliff meshes the face only fills gaps: it sits six texels deeper, behind any wall near it, as cliff
+                // outlines stray up to four texels from the height field.
+                if (!top && _EdgeMarks < 0.5) positionWS.y += 6.0 / 16;
                 float4 clip = TransformWorldToHClip(positionWS);
                 depth = clip.z / clip.w;
 
-                half3 color = top ? TopColor(ground, screenTexel, height, below) : FaceColor(ground, screenTexel, below);
+                // With cliff meshes, faces are theirs: where the land's own face shows past a wall, it shows the ground at
+                // its foot instead, so no stray rock peeks out.
+                half3 color = top ? TopColor(ground, screenTexel, height, below)
+                    : _EdgeMarks < 0.5 ? TopColor(ground - int2(0, 1), screenTexel, HeightNear(ground - int2(0, 1)), 0)
+                    : FaceColor(ground, screenTexel, below);
                 float shadowHeight = top ? height : height - below;
                 float2 shadowGround = top ? ground + 0.5 : float2(ground.x + 0.5, ground.y - 0.1);
+                // A face only filling a gap behind cliff meshes shows the ground in front of it, shadowed like that ground.
+                if (!top && _EdgeMarks < 0.5)
+                {
+                    shadowGround = ground - int2(0, 1) + 0.5;
+                    shadowHeight = HeightNear(ground - int2(0, 1));
+                }
                 if (InShadow(shadowGround, shadowHeight)) color *= _PixelShadowTint.rgb;
                 return half4(color, 1);
             }

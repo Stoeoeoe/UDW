@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0af6ac8ea1190134889bd1131f738671, type: 3}
+  m_Name: RockCliff
+  m_EditorClassIdentifier: Assembly-CSharp::Core.World.CliffDefinition
+  face: {fileID: 2800000, guid: 2cadb523bebdfb146af6678b69852b35, type: 3}
+  growth: {fileID: 2800000, guid: 4ba86549046d1c349a05fd627aeb02b7, type: 3}
+  body: {fileID: 2800000, guid: 71678a015e476b040af67027d878393c, type: 3}
+  side: {fileID: 2800000, guid: 41441a8ed449ad248918e581aa6e485e, type: 3}
+  leanTexels: 6
+  capTexels: 3
+  southCapTexels: 1
+  footShadowTexels: 3
+  lipTint: {r: 1.35, g: 1.35, b: 1.2, a: 1}
+  outlineTint: {r: 0.6, g: 0.62, b: 0.76, a: 1}
