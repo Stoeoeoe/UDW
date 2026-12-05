@@ -49,9 +49,10 @@ namespace Core.World
 
         public void Dispose()
         {
-            UnityEngine.Object.Destroy(_shadowMap);
-            UnityEngine.Object.Destroy(_levelMap);
-            UnityEngine.Object.Destroy(_occluderMap);
+            // Outside play mode (the editor's island preview) only immediate destruction is allowed.
+            foreach (var texture in new UnityEngine.Object[] { _shadowMap, _levelMap, _occluderMap })
+                if (Application.isPlaying) UnityEngine.Object.Destroy(texture);
+                else UnityEngine.Object.DestroyImmediate(texture);
         }
 
         /// <summary>Green value marking a sea tile in the level map, in place of its slope (World.hlsl reads it).</summary>

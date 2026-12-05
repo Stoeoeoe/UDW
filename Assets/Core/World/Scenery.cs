@@ -29,7 +29,10 @@ namespace Core.World
 
         public void Dispose()
         {
-            foreach (var owned in _owned) UnityEngine.Object.Destroy(owned);
+            // Outside play mode (the editor's island preview) only immediate destruction is allowed.
+            foreach (var owned in _owned)
+                if (Application.isPlaying) UnityEngine.Object.Destroy(owned);
+                else UnityEngine.Object.DestroyImmediate(owned);
             _owned.Clear();
         }
 

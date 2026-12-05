@@ -59,19 +59,7 @@ namespace Core.World
             EnsureTarget(width, height);
 
             var snapped = new Vector2(Snap(Focus.x), Snap(Focus.y));
-            var halfWidth = width * 0.5f / PixelsPerUnit;
-            var halfHeight = height * 0.5f / PixelsPerUnit;
-
-            // View space: x right, y up on screen (y + h with h = -z), -z away from the camera along (0, 1, 1).
-            var view = new Matrix4x4(
-                new Vector4(1, 0, 0, 0),
-                new Vector4(0, 1, -1, 0),
-                new Vector4(0, -1, -1, 0),
-                new Vector4(-snapped.x, -snapped.y, snapped.y - depthRange, 1));
-            // The point at view origin, so position-based shading sees where the camera actually is.
-            _camera.transform.position = new Vector3(snapped.x, snapped.y - depthRange * 0.5f, -depthRange * 0.5f);
-            _camera.worldToCameraMatrix = view;
-            _camera.projectionMatrix = Matrix4x4.Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, 0, depthRange * 2);
+            Aim(_camera, snapped, width, height, depthRange);
 
             // Place the image by its corner on whole screen pixels, moved against the sub-texel remainder.
             var shift = (Focus - snapped) * (PixelsPerUnit * PixelRatio);
@@ -82,7 +70,27 @@ namespace Core.World
                 Mathf.Round((Screen.height - height * PixelRatio) * 0.5f - shift.y));
         }
 
-        private static float Snap(float value) => Mathf.Round(value * PixelsPerUnit) / PixelsPerUnit;
+        /// <summary>
+        /// Points a camera at a focus (snapped to whole texels) with the world's sheared projection, for a target of the
+        /// given size in texels. The editor's island preview aims its own camera with it.
+        /// </summary>
+        public static void Aim(UnityEngine.Camera camera, Vector2 snappedFocus, int width, int height, float depthRange)
+        {
+            var halfWidth = width * 0.5f / PixelsPerUnit;
+            var halfHeight = height * 0.5f / PixelsPerUnit;
+            // View space: x right, y up on screen (y + h with h = -z), -z away from the camera along (0, 1, 1).
+            var view = new Matrix4x4(
+                new Vector4(1, 0, 0, 0),
+                new Vector4(0, 1, -1, 0),
+                new Vector4(0, -1, -1, 0),
+                new Vector4(-snappedFocus.x, -snappedFocus.y, snappedFocus.y - depthRange, 1));
+            // The point at view origin, so position-based shading sees where the camera actually is.
+            camera.transform.position = new Vector3(snappedFocus.x, snappedFocus.y - depthRange * 0.5f, -depthRange * 0.5f);
+            camera.worldToCameraMatrix = view;
+            camera.projectionMatrix = Matrix4x4.Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, 0, depthRange * 2);
+        }
+
+        public static float Snap(float value) => Mathf.Round(value * PixelsPerUnit) / PixelsPerUnit;
 
         private static int Even(int value) => value + (value & 1);
 
