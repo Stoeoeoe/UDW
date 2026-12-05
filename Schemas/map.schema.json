@@ -129,7 +129,8 @@
             "entity",
             "terrain",
             "water",
-            "elevation"
+            "elevation",
+            "building"
           ]
         },
         "visible": {
@@ -194,6 +195,13 @@
             "$ref": "#/$defs/MapObjectInstance"
           }
         },
+        "buildings": {
+          "type": "array",
+          "description": "Buildings placed on a building layer.",
+          "items": {
+            "$ref": "#/$defs/BuildingInstance"
+          }
+        },
         "terrainPalette": {
           "type": "array",
           "description": "Unique terrain IDs used in this layer (sorted). Present only when terrain data uses palette encoding.",
@@ -230,6 +238,29 @@
           "items": {
             "$ref": "#/$defs/EntityInstance"
           }
+        }
+      }
+    },
+    "BuildingInstance": {
+      "type": "object",
+      "required": ["id", "buildingId", "x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
+        },
+        "buildingId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
+        },
+        "x": {
+          "type": "integer",
+          "description": "Column of the footprint's north-west cell."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Row of the footprint's north-west cell."
         }
       }
     },

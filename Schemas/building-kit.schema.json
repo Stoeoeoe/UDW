@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "building-kit.schema.json",
+  "title": "Building kit",
+  "description": "Reference to a modular 3D building kit manifest (*.kit.json).",
+  "type": "object",
+  "required": [
+    "formatVersion",
+    "id",
+    "name",
+    "source"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "formatVersion": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$",
+      "description": "Stable namespaced ID, for example base:mediterranean."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "source": {
+      "type": "string",
+      "pattern": "\\.[jJ][sS][oO][nN]$",
+      "description": "Project-relative path of the 3D kit manifest."
+    },
+    "folderPath": {
+      "type": "string"
+    }
+  }
+}

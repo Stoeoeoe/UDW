@@ -34,6 +34,8 @@ import { createShopSlice, ShopSlice } from './slices/shopSlice';
 import { createQuestSlice, QuestSlice } from './slices/questSlice';
 import { createObjectSlice, ObjectSlice } from './slices/objectSlice';
 import { createIslandConceptSlice, IslandConceptSlice } from './slices/islandConceptSlice';
+import { createBuildingKitSlice, BuildingKitSlice } from './slices/buildingKitSlice';
+import { createBuildingSlice, BuildingSlice } from './slices/buildingSlice';
 import { createRoutineSlice, RoutineSlice } from './slices/routineSlice';
 import { createItemClassSlice, ItemClassSlice } from './slices/itemClassSlice';
 import { createEmotionSlice, EmotionSlice } from './slices/emotionSlice';
@@ -42,6 +44,7 @@ import { createEntityTypeSlice, EntityTypeSlice } from './slices/entityTypeSlice
 import { createLayerDefinitionSlice, LayerDefinitionSlice } from './slices/layerDefinitionSlice';
 import { createToolSlice, ToolSlice } from './slices/toolSlice';
 import { createTilePaintSlice, TilePaintSlice } from './slices/tilePaintSlice';
+import { createMapBuildingSlice, MapBuildingSlice } from './slices/mapBuildingSlice';
 import { createWaterSlice, WaterSlice } from './slices/waterSlice';
 import { createTilesetSlice, TilesetSlice } from './slices/tilesetSlice';
 import { createEntityInstanceSlice, EntityInstanceSlice } from './slices/entityInstanceSlice';
@@ -69,6 +72,8 @@ export interface EditorStore
     QuestSlice,
     ObjectSlice,
     IslandConceptSlice,
+    BuildingKitSlice,
+    BuildingSlice,
     ItemClassSlice,
     EmotionSlice,
     TerrainSlice,
@@ -76,6 +81,7 @@ export interface EditorStore
     LayerDefinitionSlice,
     ToolSlice,
     TilePaintSlice,
+    MapBuildingSlice,
     WaterSlice,
     TilesetSlice,
     EntityInstanceSlice,
@@ -296,6 +302,16 @@ export function runEditorHistoryCommand(
     else state.redoQuest(activeDocument.questId);
     return true;
   }
+  if (activeDocument?.kind === 'building-kit') {
+    if (command === 'undo') state.undoBuildingKit(activeDocument.kitId);
+    else state.redoBuildingKit(activeDocument.kitId);
+    return true;
+  }
+  if (activeDocument?.kind === 'building') {
+    if (command === 'undo') state.undoBuilding(activeDocument.buildingId);
+    else state.redoBuilding(activeDocument.buildingId);
+    return true;
+  }
   if (activeDocument?.kind === 'routine') {
     if (command === 'undo') state.undoRoutine(activeDocument.routineId);
     else state.redoRoutine(activeDocument.routineId);
@@ -349,6 +365,8 @@ export const useEditorStore = create<EditorStore>()(
           ...createQuestSlice(set, get, {} as never),
           ...createObjectSlice(set, get, {} as never),
           ...createIslandConceptSlice(set, get, {} as never),
+          ...createBuildingKitSlice(set, get, {} as never),
+          ...createBuildingSlice(set, get, {} as never),
           ...createItemClassSlice(set, get, {} as never),
           ...createEmotionSlice(set, get, {} as never),
           ...createTerrainSlice(set, get, {} as never),
@@ -356,6 +374,7 @@ export const useEditorStore = create<EditorStore>()(
           ...createLayerDefinitionSlice(set, get, {} as never),
           ...createToolSlice(set, get, {} as never),
           ...createTilePaintSlice(set, get, {} as never),
+          ...createMapBuildingSlice(set, get, {} as never),
           ...createWaterSlice(set, get, {} as never),
           ...createTilesetSlice(set, get, {} as never),
           ...createEntityInstanceSlice(set, get, {} as never),
@@ -394,6 +413,8 @@ export const useEditorStore = create<EditorStore>()(
             get().resetQuests();
             get().resetObjects();
             get().resetIslandConcepts();
+            get().resetBuildingKits();
+            get().resetBuildings();
             project = normalizeProject(project);
             withHistorySuppressed(
               () =>
@@ -432,6 +453,8 @@ export const useEditorStore = create<EditorStore>()(
             get().resetQuests();
             get().resetObjects();
             get().resetIslandConcepts();
+            get().resetBuildingKits();
+            get().resetBuildings();
             for (const timeoutId of pendingTilesetSaves.values()) clearTimeout(timeoutId);
             pendingTilesetSaves.clear();
 

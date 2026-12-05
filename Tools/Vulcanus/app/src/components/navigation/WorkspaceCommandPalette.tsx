@@ -42,6 +42,7 @@ const FILTER_OPTIONS: Array<{ id: CommandPaletteFilter; label: string }> = [
   { id: 'shops', label: 'Shops' },
   { id: 'quests', label: 'Quests' },
   { id: 'objects', label: 'Objects' },
+  { id: 'buildings', label: 'Buildings' },
   { id: 'routines', label: 'Routines' },
   { id: 'dialogues', label: 'Dialogues' },
   { id: 'cutscenes', label: 'Cutscenes' },

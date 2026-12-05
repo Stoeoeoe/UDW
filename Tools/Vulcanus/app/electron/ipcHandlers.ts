@@ -267,11 +267,13 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     return data; // Electron will serialize this as a Buffer/Uint8Array
   });
 
-  ipcMain.handle('app:select-asset', async () => {
+  ipcMain.handle('app:select-asset', async (_event, kitManifestOnly?: boolean) => {
     if (!win) return null;
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Select Sprite Asset',
-      filters: [{ name: 'Sprites', extensions: ['png', 'jpg', 'jpeg', 'ase', 'aseprite'] }],
+      title: kitManifestOnly ? 'Select Building Kit' : 'Select Sprite Asset',
+      filters: kitManifestOnly
+        ? [{ name: 'Building kit manifests', extensions: ['json'] }]
+        : [{ name: 'Sprites', extensions: ['png', 'jpg', 'jpeg', 'ase', 'aseprite'] }],
       properties: ['openFile'],
     });
 

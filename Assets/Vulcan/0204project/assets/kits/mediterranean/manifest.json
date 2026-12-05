@@ -1,0 +1,2135 @@
+{
+  "version": 1,
+  "pixelsPerTile": 16,
+  "unitsPerTile": 1,
+  "upAxis": "Y",
+  "geometryCatalog": "geometry/catalog.glb",
+  "geometry": [
+    {
+      "id": "exterior_wall",
+      "file": "geometry/exterior_wall.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.0,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4000000059604645
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "interior_wall",
+      "file": "geometry/interior_wall.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.10000000149011612
+        ],
+        [
+          2.0,
+          3.0,
+          0.10000000149011612
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.20000000298023224
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "wall_l_corner",
+      "file": "geometry/wall_l_corner.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -1.5
+        ],
+        [
+          1.5,
+          3.0,
+          1.5
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        3.0,
+        3.0
+      ],
+      "triangles": 20,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "wall_t_junction",
+      "file": "geometry/wall_t_junction.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -1.2000000476837158
+        ],
+        [
+          2.0,
+          3.0,
+          1.2000000476837158
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        2.4000000953674316
+      ],
+      "triangles": 28,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "wall_end_pier",
+      "file": "geometry/wall_end_pier.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -0.6000000238418579,
+          0.0,
+          -0.30000001192092896
+        ],
+        [
+          0.6000000238418579,
+          3.0,
+          0.30000001192092896
+        ]
+      ],
+      "sizeTiles": [
+        1.2000000476837158,
+        3.0,
+        0.6000000238418579
+      ],
+      "triangles": 20,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "half_wall",
+      "file": "geometry/half_wall.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          1.5,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        1.5,
+        0.4000000059604645
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "parapet",
+      "file": "geometry/parapet.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.25
+        ],
+        [
+          2.0,
+          1.0,
+          0.25
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        1.0,
+        0.5
+      ],
+      "triangles": 28,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "gable_wall",
+      "file": "geometry/gable_wall.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.9000000953674316,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.9000000953674316,
+        0.4000000059604645
+      ],
+      "triangles": 16,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "doorway",
+      "file": "geometry/doorway.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.0,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4000000059604645
+      ],
+      "triangles": 28,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "window_opening",
+      "file": "geometry/window_opening.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.0,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4000000059604645
+      ],
+      "triangles": 32,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "wide_entrance",
+      "file": "geometry/wide_entrance.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.0,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4000000059604645
+      ],
+      "triangles": 28,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "arched_doorway",
+      "file": "geometry/arched_doorway.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.0,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4000000059604645
+      ],
+      "triangles": 64,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "arched_window",
+      "file": "geometry/arched_window.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          3.0,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4000000059604645
+      ],
+      "triangles": 68,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "wall_niche",
+      "file": "geometry/wall_niche.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -0.30000001192092896
+        ],
+        [
+          1.5,
+          3.0,
+          0.30000001192092896
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        3.0,
+        0.6000000238418579
+      ],
+      "triangles": 64,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "arcade",
+      "file": "geometry/arcade.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -1.2000000476837158,
+          0.0,
+          -0.25
+        ],
+        [
+          1.2000000476837158,
+          3.0,
+          0.25
+        ]
+      ],
+      "sizeTiles": [
+        2.4000000953674316,
+        3.0,
+        0.5
+      ],
+      "triangles": 64,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "buttress",
+      "file": "geometry/buttress.glb",
+      "material": "plaster_cream",
+      "bounds": [
+        [
+          -0.699999988079071,
+          0.0,
+          -0.4000000059604645
+        ],
+        [
+          0.699999988079071,
+          3.0,
+          0.4000000059604645
+        ]
+      ],
+      "sizeTiles": [
+        1.399999976158142,
+        3.0,
+        0.800000011920929
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "wall"
+    },
+    {
+      "id": "floor_slab",
+      "file": "geometry/floor_slab.glb",
+      "material": "limestone_paving",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -2.0
+        ],
+        [
+          2.0,
+          0.20000000298023224,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.20000000298023224,
+        4.0
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "foundation",
+      "file": "geometry/foundation.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -2.0999999046325684,
+          0.0,
+          -2.0999999046325684
+        ],
+        [
+          2.0999999046325684,
+          0.8999999761581421,
+          2.0999999046325684
+        ]
+      ],
+      "sizeTiles": [
+        4.199999809265137,
+        0.8999999761581421,
+        4.199999809265137
+      ],
+      "triangles": 28,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "stepped_plinth",
+      "file": "geometry/stepped_plinth.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -2.200000047683716,
+          0.0,
+          -2.200000047683716
+        ],
+        [
+          2.200000047683716,
+          0.699999988079071,
+          2.200000047683716
+        ]
+      ],
+      "sizeTiles": [
+        4.400000095367432,
+        0.699999988079071,
+        4.400000095367432
+      ],
+      "triangles": 44,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "flat_roof",
+      "file": "geometry/flat_roof.glb",
+      "material": "roof_lime",
+      "bounds": [
+        [
+          -2.200000047683716,
+          0.0,
+          -2.200000047683716
+        ],
+        [
+          2.200000047683716,
+          0.30000001192092896,
+          2.200000047683716
+        ]
+      ],
+      "sizeTiles": [
+        4.400000095367432,
+        0.30000001192092896,
+        4.400000095367432
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "shed_roof",
+      "file": "geometry/shed_roof.glb",
+      "material": "roof_terracotta",
+      "bounds": [
+        [
+          -2.200000047683716,
+          0.0,
+          -2.200000047683716
+        ],
+        [
+          2.200000047683716,
+          1.399999976158142,
+          2.200000047683716
+        ]
+      ],
+      "sizeTiles": [
+        4.400000095367432,
+        1.399999976158142,
+        4.400000095367432
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "gable_roof",
+      "file": "geometry/gable_roof.glb",
+      "material": "roof_terracotta",
+      "bounds": [
+        [
+          -2.200000047683716,
+          0.0,
+          -2.200000047683716
+        ],
+        [
+          2.200000047683716,
+          1.600000023841858,
+          2.200000047683716
+        ]
+      ],
+      "sizeTiles": [
+        4.400000095367432,
+        1.600000023841858,
+        4.400000095367432
+      ],
+      "triangles": 20,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "hip_roof",
+      "file": "geometry/hip_roof.glb",
+      "material": "roof_terracotta",
+      "bounds": [
+        [
+          -2.200000047683716,
+          0.0,
+          -2.200000047683716
+        ],
+        [
+          2.200000047683716,
+          1.5,
+          2.200000047683716
+        ]
+      ],
+      "sizeTiles": [
+        4.400000095367432,
+        1.5,
+        4.400000095367432
+      ],
+      "triangles": 20,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "barrel_vault",
+      "file": "geometry/barrel_vault.glb",
+      "material": "roof_terracotta",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        2.0,
+        4.0
+      ],
+      "triangles": 132,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "dome",
+      "file": "geometry/dome.glb",
+      "material": "roof_terracotta",
+      "bounds": [
+        [
+          -1.7913323640823364,
+          0.0,
+          -1.7913329601287842
+        ],
+        [
+          1.7913323640823364,
+          1.791332483291626,
+          1.7913329601287842
+        ]
+      ],
+      "sizeTiles": [
+        3.582664728164673,
+        1.791332483291626,
+        3.5826659202575684
+      ],
+      "triangles": 1148,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "doric_column",
+      "file": "geometry/doric_column.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -0.5,
+          0.0,
+          -0.5
+        ],
+        [
+          0.5,
+          3.0,
+          0.5
+        ]
+      ],
+      "sizeTiles": [
+        1.0,
+        3.0,
+        1.0
+      ],
+      "triangles": 340,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "ionic_column",
+      "file": "geometry/ionic_column.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -0.6499999761581421,
+          0.0,
+          -0.5
+        ],
+        [
+          0.6499999761581421,
+          3.0,
+          0.5
+        ]
+      ],
+      "sizeTiles": [
+        1.2999999523162842,
+        3.0,
+        1.0
+      ],
+      "triangles": 404,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "square_pillar",
+      "file": "geometry/square_pillar.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -0.44999998807907104,
+          0.0,
+          -0.44999998807907104
+        ],
+        [
+          0.44999998807907104,
+          3.0,
+          0.44999998807907104
+        ]
+      ],
+      "sizeTiles": [
+        0.8999999761581421,
+        3.0,
+        0.8999999761581421
+      ],
+      "triangles": 44,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "stairs",
+      "file": "geometry/stairs.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -0.699999988079071,
+          0.0,
+          -1.2000000476837158
+        ],
+        [
+          0.699999988079071,
+          1.5,
+          1.2000000476837158
+        ]
+      ],
+      "sizeTiles": [
+        1.399999976158142,
+        1.5,
+        2.4000000953674316
+      ],
+      "triangles": 52,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "balcony",
+      "file": "geometry/balcony.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -0.699999988079071
+        ],
+        [
+          1.5,
+          1.2000000476837158,
+          0.699999988079071
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        1.2000000476837158,
+        1.399999976158142
+      ],
+      "triangles": 144,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "pergola",
+      "file": "geometry/pergola.glb",
+      "material": "timber",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -1.5
+        ],
+        [
+          1.5,
+          2.799999952316284,
+          1.5
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        2.799999952316284,
+        3.0
+      ],
+      "triangles": 240,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "pediment",
+      "file": "geometry/pediment.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          2.0,
+          1.2999999523162842,
+          0.20000000298023224
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        1.2999999523162842,
+        0.4000000059604645
+      ],
+      "triangles": 24,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "roof_ridge",
+      "file": "geometry/roof_ridge.glb",
+      "material": "roof_terracotta",
+      "bounds": [
+        [
+          -0.30000001192092896,
+          0.0,
+          -2.0
+        ],
+        [
+          0.30000001192092896,
+          0.30000001192092896,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        0.6000000238418579,
+        0.30000001192092896,
+        4.0
+      ],
+      "triangles": 84,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "roof"
+    },
+    {
+      "id": "eave_trim",
+      "file": "geometry/eave_trim.glb",
+      "material": "timber",
+      "bounds": [
+        [
+          -0.20000000298023224,
+          0.0,
+          -2.0
+        ],
+        [
+          0.20000000298023224,
+          0.4000000059604645,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        0.4000000059604645,
+        0.4000000059604645,
+        4.0
+      ],
+      "triangles": 20,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "ramp",
+      "file": "geometry/ramp.glb",
+      "material": "stone_trim",
+      "bounds": [
+        [
+          -1.2000000476837158,
+          0.0,
+          -0.699999988079071
+        ],
+        [
+          1.2000000476837158,
+          1.2000000476837158,
+          0.699999988079071
+        ]
+      ],
+      "sizeTiles": [
+        2.4000000953674316,
+        1.2000000476837158,
+        1.399999976158142
+      ],
+      "triangles": 8,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "timber_beam",
+      "file": "geometry/timber_beam.glb",
+      "material": "timber",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.15000000596046448
+        ],
+        [
+          2.0,
+          0.4000000059604645,
+          0.15000000596046448
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.4000000059604645,
+        0.30000001192092896
+      ],
+      "triangles": 12,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "diagonal_brace",
+      "file": "geometry/diagonal_brace.glb",
+      "material": "timber",
+      "bounds": [
+        [
+          -1.0499999523162842,
+          0.0,
+          -0.15000000596046448
+        ],
+        [
+          1.0499999523162842,
+          2.0999999046325684,
+          0.15000000596046448
+        ]
+      ],
+      "sizeTiles": [
+        2.0999999046325684,
+        2.0999999046325684,
+        0.30000001192092896
+      ],
+      "triangles": 16,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "railing",
+      "file": "geometry/railing.glb",
+      "material": "timber",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -0.15000000596046448
+        ],
+        [
+          1.5,
+          1.2000000476837158,
+          0.15000000596046448
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        1.2000000476837158,
+        0.30000001192092896
+      ],
+      "triangles": 144,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    },
+    {
+      "id": "canopy",
+      "file": "geometry/canopy.glb",
+      "material": "canopy_striped",
+      "bounds": [
+        [
+          -1.2999999523162842,
+          0.0,
+          -0.8500000238418579
+        ],
+        [
+          1.2999999523162842,
+          2.0999999046325684,
+          0.8500000238418579
+        ]
+      ],
+      "sizeTiles": [
+        2.5999999046325684,
+        2.0999999046325684,
+        1.7000000476837158
+      ],
+      "triangles": 60,
+      "origin": "bottom-center",
+      "uv": "face-planar; one repeat per two tiles",
+      "category": "structure"
+    }
+  ],
+  "materials": [
+    {
+      "id": "plaster_white",
+      "category": "wall",
+      "file": "materials/plaster_white.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "plaster_cream",
+      "category": "wall",
+      "file": "materials/plaster_cream.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "plaster_ochre",
+      "category": "wall",
+      "file": "materials/plaster_ochre.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "plaster_terracotta",
+      "category": "wall",
+      "file": "materials/plaster_terracotta.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "plaster_blue",
+      "category": "wall",
+      "file": "materials/plaster_blue.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "adobe_plaster",
+      "category": "wall",
+      "file": "materials/adobe_plaster.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "limestone_rubble",
+      "category": "wall",
+      "file": "materials/limestone_rubble.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "sandstone_rubble",
+      "category": "wall",
+      "file": "materials/sandstone_rubble.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "ashlar_limestone",
+      "category": "wall",
+      "file": "materials/ashlar_limestone.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "ashlar_grey",
+      "category": "wall",
+      "file": "materials/ashlar_grey.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "fired_brick",
+      "category": "wall",
+      "file": "materials/fired_brick.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "mudbrick",
+      "category": "wall",
+      "file": "materials/mudbrick.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "wood_vertical",
+      "category": "wall",
+      "file": "materials/wood_vertical.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "marble_white",
+      "category": "wall",
+      "file": "materials/marble_white.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "earth_packed",
+      "category": "floor",
+      "file": "materials/earth_packed.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "sand_compacted",
+      "category": "floor",
+      "file": "materials/sand_compacted.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "stone_flagstones",
+      "category": "floor",
+      "file": "materials/stone_flagstones.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "limestone_paving",
+      "category": "floor",
+      "file": "materials/limestone_paving.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "terracotta_floor",
+      "category": "floor",
+      "file": "materials/terracotta_floor.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "wood_floor",
+      "category": "floor",
+      "file": "materials/wood_floor.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "mosaic_geometric",
+      "category": "floor",
+      "file": "materials/mosaic_geometric.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "marble_floor",
+      "category": "floor",
+      "file": "materials/marble_floor.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_terracotta",
+      "category": "roof",
+      "file": "materials/roof_terracotta.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_terracotta_dark",
+      "category": "roof",
+      "file": "materials/roof_terracotta_dark.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_stone",
+      "category": "roof",
+      "file": "materials/roof_stone.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_earth",
+      "category": "roof",
+      "file": "materials/roof_earth.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_lime",
+      "category": "roof",
+      "file": "materials/roof_lime.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_reed",
+      "category": "roof",
+      "file": "materials/roof_reed.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_thatch",
+      "category": "roof",
+      "file": "materials/roof_thatch.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "canopy_striped",
+      "category": "roof",
+      "file": "materials/canopy_striped.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "canopy_plain",
+      "category": "roof",
+      "file": "materials/canopy_plain.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "timber",
+      "category": "structure",
+      "file": "materials/timber.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "stone_trim",
+      "category": "structure",
+      "file": "materials/stone_trim.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "repeatTiles": [
+        2,
+        2
+      ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    }
+  ],
+  "sprites": [
+    {
+      "id": "door_plank",
+      "category": "door",
+      "file": "details/door_plank.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1.0,
+        2.0
+      ],
+      "anchorPixels": [
+        8.0,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_blue",
+      "category": "door",
+      "file": "details/door_blue.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1.0,
+        2.0
+      ],
+      "anchorPixels": [
+        8.0,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_double",
+      "category": "door",
+      "file": "details/door_double.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "sizeTiles": [
+        2.0,
+        2.0
+      ],
+      "anchorPixels": [
+        16.0,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_arch",
+      "category": "door",
+      "file": "details/door_arch.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1.0,
+        2.0
+      ],
+      "anchorPixels": [
+        8.0,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_warehouse",
+      "category": "door",
+      "file": "details/door_warehouse.png",
+      "pixels": [
+        32,
+        40
+      ],
+      "sizeTiles": [
+        2.0,
+        2.5
+      ],
+      "anchorPixels": [
+        16.0,
+        39
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "gate_arch",
+      "category": "door",
+      "file": "details/gate_arch.png",
+      "pixels": [
+        32,
+        40
+      ],
+      "sizeTiles": [
+        2.0,
+        2.5
+      ],
+      "anchorPixels": [
+        16.0,
+        39
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_small",
+      "category": "window",
+      "file": "details/window_small.png",
+      "pixels": [
+        12,
+        12
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75
+      ],
+      "anchorPixels": [
+        6.0,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_rect",
+      "category": "window",
+      "file": "details/window_rect.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1.0,
+        1.25
+      ],
+      "anchorPixels": [
+        8.0,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_shutters",
+      "category": "window",
+      "file": "details/window_shutters.png",
+      "pixels": [
+        24,
+        20
+      ],
+      "sizeTiles": [
+        1.5,
+        1.25
+      ],
+      "anchorPixels": [
+        12.0,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice",
+      "category": "window",
+      "file": "details/window_lattice.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1.0,
+        1.25
+      ],
+      "anchorPixels": [
+        8.0,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_bars",
+      "category": "window",
+      "file": "details/window_bars.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8.0,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lit",
+      "category": "window",
+      "file": "details/window_lit.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1.0,
+        1.25
+      ],
+      "anchorPixels": [
+        8.0,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "vent_narrow",
+      "category": "window",
+      "file": "details/vent_narrow.png",
+      "pixels": [
+        10,
+        12
+      ],
+      "sizeTiles": [
+        0.625,
+        0.75
+      ],
+      "anchorPixels": [
+        5.0,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "trim_stone",
+      "category": "ornament",
+      "file": "details/trim_stone.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2.0,
+        0.5
+      ],
+      "anchorPixels": [
+        0,
+        0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "frieze_meander",
+      "category": "ornament",
+      "file": "details/frieze_meander.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2.0,
+        0.5
+      ],
+      "anchorPixels": [
+        0,
+        0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "frieze_diamond",
+      "category": "ornament",
+      "file": "details/frieze_diamond.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2.0,
+        0.5
+      ],
+      "anchorPixels": [
+        0,
+        0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_crack",
+      "category": "decal",
+      "file": "details/plaster_crack.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1.0,
+        1.5
+      ],
+      "anchorPixels": [
+        8.0,
+        12.0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "exposed_masonry",
+      "category": "decal",
+      "file": "details/exposed_masonry.png",
+      "pixels": [
+        24,
+        16
+      ],
+      "sizeTiles": [
+        1.5,
+        1.0
+      ],
+      "anchorPixels": [
+        12.0,
+        8.0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "moss_patch",
+      "category": "decal",
+      "file": "details/moss_patch.png",
+      "pixels": [
+        24,
+        12
+      ],
+      "sizeTiles": [
+        1.5,
+        0.75
+      ],
+      "anchorPixels": [
+        12.0,
+        6.0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "wall_stain",
+      "category": "decal",
+      "file": "details/wall_stain.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1.0,
+        1.5
+      ],
+      "anchorPixels": [
+        8.0,
+        12.0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "amphora",
+      "category": "clutter",
+      "file": "details/amphora.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1.0,
+        1.5
+      ],
+      "anchorPixels": [
+        8.0,
+        23
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "clay_jar",
+      "category": "clutter",
+      "file": "details/clay_jar.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8.0,
+        15
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "crate",
+      "category": "clutter",
+      "file": "details/crate.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8.0,
+        15
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "basket",
+      "category": "clutter",
+      "file": "details/basket.png",
+      "pixels": [
+        16,
+        12
+      ],
+      "sizeTiles": [
+        1.0,
+        0.75
+      ],
+      "anchorPixels": [
+        8.0,
+        11
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "potted_plant",
+      "category": "clutter",
+      "file": "details/potted_plant.png",
+      "pixels": [
+        20,
+        28
+      ],
+      "sizeTiles": [
+        1.25,
+        1.75
+      ],
+      "anchorPixels": [
+        10.0,
+        27
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "wall_lamp",
+      "category": "clutter",
+      "file": "details/wall_lamp.png",
+      "pixels": [
+        12,
+        18
+      ],
+      "sizeTiles": [
+        0.75,
+        1.125
+      ],
+      "anchorPixels": [
+        6.0,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "hanging_banner",
+      "category": "clutter",
+      "file": "details/hanging_banner.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1.0,
+        1.5
+      ],
+      "anchorPixels": [
+        8.0,
+        23
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "table",
+      "category": "furniture",
+      "file": "details/table.png",
+      "pixels": [
+        32,
+        24
+      ],
+      "sizeTiles": [
+        2.0,
+        1.5
+      ],
+      "anchorPixels": [
+        16.0,
+        23
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "stool",
+      "category": "furniture",
+      "file": "details/stool.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8.0,
+        15
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "bench",
+      "category": "furniture",
+      "file": "details/bench.png",
+      "pixels": [
+        32,
+        20
+      ],
+      "sizeTiles": [
+        2.0,
+        1.25
+      ],
+      "anchorPixels": [
+        16.0,
+        19
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "bed",
+      "category": "furniture",
+      "file": "details/bed.png",
+      "pixels": [
+        24,
+        32
+      ],
+      "sizeTiles": [
+        1.5,
+        2.0
+      ],
+      "anchorPixels": [
+        12.0,
+        31
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "shelf",
+      "category": "furniture",
+      "file": "details/shelf.png",
+      "pixels": [
+        24,
+        32
+      ],
+      "sizeTiles": [
+        1.5,
+        2.0
+      ],
+      "anchorPixels": [
+        12.0,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    }
+  ],
+  "notes": [
+    "Sprite anchor pixels use top-left image coordinates.",
+    "Wall sprites are surface-aligned; billboard sprites are camera-facing.",
+    "Mesh UVs are planar prototype UVs and may have seams, especially on curved meshes."
+  ]
+}

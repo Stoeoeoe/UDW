@@ -7,6 +7,8 @@ import {
   FiFilm,
   FiGrid,
   FiHexagon,
+  FiHome,
+  FiLayers,
   FiMap,
   FiSun,
   FiMessageSquare,
@@ -41,6 +43,8 @@ export const documentPresentation: Record<
   shop: { layout: 'form', icon: FiShoppingBag },
   quest: { layout: 'canvas', icon: FiStar },
   object: { layout: 'canvas', icon: FiHexagon },
+  'building-kit': { layout: 'canvas', icon: FiLayers },
+  building: { layout: 'canvas', icon: FiHome },
   routine: { layout: 'sequence', icon: FiClock },
   dialogue: { layout: 'sequence', icon: FiMessageSquare },
   dialogues: { layout: 'sequence', icon: FiMessageSquare },
@@ -78,6 +82,10 @@ export function documentTitle(document: WorkspaceDocument, state: EditorStore): 
       return state.islandElements.find(({ id }) => id === document.elementId)?.name ?? document.label;
     case 'island-specification':
       return state.islandSpecifications.find(({ id }) => id === document.specificationId)?.name ?? document.label;
+    case 'building-kit':
+      return state.buildingKits.find((k) => k.id === document.kitId)?.name ?? document.label;
+    case 'building':
+      return state.buildings.find((b) => b.id === document.buildingId)?.name ?? document.label;
     case 'dialogue':
       return state.dialogues.get(document.dialogueId)?.name ?? document.label;
     case 'cutscene':

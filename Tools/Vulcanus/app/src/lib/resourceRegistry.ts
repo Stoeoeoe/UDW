@@ -50,6 +50,8 @@ export interface ResourceDocuments {
   'dialogue-runtime': DialogueDocument;
   'dialogue-i18n': DialogueI18nExport;
   object: import('../types/object').ObjectDefinition;
+  'building-kit': import('../types/building').BuildingKit;
+  building: import('../types/building').Building;
 }
 export type ResourceDocumentKind = keyof ResourceDocuments;
 export type ResourceFolder =
@@ -68,7 +70,9 @@ export type ResourceFolder =
   | 'entities'
   | 'dialogues'
   | 'cutscenes'
-  | 'objects';
+  | 'objects'
+  | 'kits'
+  | 'buildings';
 
 export interface ResourceDefinition<K extends ResourceDocumentKind = ResourceDocumentKind> {
   kind: K;
@@ -125,6 +129,10 @@ function normalizeLayer(layer: Layer, prefix: string): Layer {
     objectInstances: collection(layer.objectInstances, (instance) => ({
       ...localDefinition(instance),
       objectId: resourceReference(instance.objectId, prefix),
+    })),
+    buildings: collection(layer.buildings, (instance) => ({
+      ...localDefinition(instance),
+      buildingId: qualifyResourceId(instance.buildingId, prefix),
     })),
     terrainData: layer.terrainData?.map((row) =>
       row.map((id) => (typeof id === 'string' ? localReference(id) : id)),
@@ -430,6 +438,32 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
       ...object,
       id: qualifyResourceId(object.id, prefix),
       tilesetId: resourceReference(object.tilesetId, prefix),
+    }),
+  },
+  'building-kit': {
+    kind: 'building-kit',
+    folder: 'kits',
+    extension: '.kit.json',
+    schemaFile: 'building-kit.schema.json',
+    idScope: 'resource',
+    normalize: (kit, prefix) => ({ ...kit, id: qualifyResourceId(kit.id, prefix) }),
+  },
+  building: {
+    kind: 'building',
+    folder: 'buildings',
+    extension: '.building.json',
+    schemaFile: 'building.schema.json',
+    idScope: 'resource',
+    normalize: (building, prefix) => ({
+      ...building,
+      id: qualifyResourceId(building.id, prefix),
+      kit: resourceReference(building.kit, prefix),
+      interiorMapId: resourceReference(building.interiorMapId, prefix),
+      floors: building.floors.map((floor) => ({
+        ...floor,
+        rooms: collection(floor.rooms, localDefinition),
+        openings: collection(floor.openings, localDefinition),
+      })),
     }),
   },
   'quest-i18n': {

@@ -32,6 +32,8 @@ function filterCommandPaletteMatch(
       return match.resource.type === 'quest';
     case 'objects':
       return match.resource.type === 'object';
+    case 'buildings':
+      return match.resource.type === 'building' || match.resource.type === 'building-kit';
     case 'routines':
       return match.resource.type === 'routine';
     case 'cutscenes':
@@ -52,6 +54,8 @@ export function useCommandPalette() {
   const shops = useEditorStore((state) => state.shops);
   const quests = useEditorStore((state) => state.quests);
   const objects = useEditorStore((state) => state.objects);
+  const buildingKits = useEditorStore((state) => state.buildingKits);
+  const buildings = useEditorStore((state) => state.buildings);
   const routines = useEditorStore((state) => state.routines);
   const dialogues = useEditorStore((state) => state.dialogues);
   const cutscenes = useEditorStore((s) => s.cutscenes);
@@ -77,6 +81,8 @@ export function useCommandPalette() {
         shops,
         quests,
         objects,
+        buildingKits,
+        buildings,
         routines,
         dialogues: Array.from(dialogues.values()),
         cutscenes,
@@ -93,6 +99,8 @@ export function useCommandPalette() {
       shops,
       quests,
       objects,
+      buildingKits,
+      buildings,
       routines,
       tilesets,
     ],

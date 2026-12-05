@@ -273,6 +273,38 @@ export function listIslandArchetypeDescriptors(
   }));
 }
 
+export function listBuildingKitDescriptors(
+  kits: import('../types/building').BuildingKit[],
+): ResourceDescriptor[] {
+  return kits.map((kit) => ({
+    type: 'building-kit',
+    kind: 'building-kit',
+    id: kit.id,
+    name: kit.name,
+    folderPath: normalizeFolderPath(kit.folderPath),
+    document: createEditorResourceDocument({ type: 'building-kit', id: kit.id, name: kit.name }),
+    saveUnitId: getEditorResourceSaveUnitId('building-kit', kit.id),
+  }));
+}
+
+export function listBuildingDescriptors(
+  buildings: import('../types/building').Building[],
+): ResourceDescriptor[] {
+  return buildings.map((building) => ({
+    type: 'building',
+    kind: 'building',
+    id: building.id,
+    name: building.name,
+    folderPath: normalizeFolderPath(building.folderPath),
+    document: createEditorResourceDocument({
+      type: 'building',
+      id: building.id,
+      name: building.name,
+    }),
+    saveUnitId: getEditorResourceSaveUnitId('building', building.id),
+  }));
+}
+
 export interface AllResourceDescriptors {
   locations: ResourceDescriptor[];
   tilesets: ResourceDescriptor[];
@@ -283,6 +315,8 @@ export interface AllResourceDescriptors {
   quests: ResourceDescriptor[];
   objects: ResourceDescriptor[];
   islandElements: ResourceDescriptor[];
+  buildingKits: ResourceDescriptor[];
+  buildings: ResourceDescriptor[];
   routines: ResourceDescriptor[];
   dialogues: ResourceDescriptor[];
   cutscenes: ResourceDescriptor[];
@@ -299,6 +333,8 @@ export function buildAllResourceDescriptors(state: {
   quests?: import('../types/quest').Quest[];
   objects?: import('../types/object').ObjectDefinition[];
   islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
+  buildingKits?: import('../types/building').BuildingKit[];
+  buildings?: import('../types/building').Building[];
   routines: Routine[];
   dialogues: Map<string, DialogueDocument>;
   cutscenes?: import('../types/cutscene').Cutscene[];
@@ -316,6 +352,8 @@ export function buildAllResourceDescriptors(state: {
     quests: listQuestDescriptors(state.quests ?? []),
     objects: listObjectDescriptors(state.objects ?? []),
     islandElements: listIslandElementDescriptors(state.islandElements ?? []),
+    buildingKits: listBuildingKitDescriptors(state.buildingKits ?? []),
+    buildings: listBuildingDescriptors(state.buildings ?? []),
     routines: listRoutineDescriptors(state.routines, state.characters),
     dialogues: listDialogueDescriptors(Array.from(state.dialogues.values())),
     cutscenes: listCutsceneDescriptors(
@@ -350,6 +388,8 @@ export function canCreateResourceKind(
   | 'quest'
   | 'object'
   | 'island-element'
+  | 'building-kit'
+  | 'building'
   | 'dialogue'
   | 'cutscene'
   | 'music' {
@@ -364,6 +404,8 @@ export function canCreateResourceKind(
     kind === 'quest' ||
     kind === 'object' ||
     kind === 'island-element' ||
+    kind === 'building-kit' ||
+    kind === 'building' ||
     kind === 'dialogue' ||
     kind === 'cutscene' ||
     kind === 'music'
@@ -398,6 +440,12 @@ export async function setResourceFolderPath(
       break;
     case 'object':
       store.updateObject(id, { folderPath: normalizedFolderPath });
+      break;
+    case 'building-kit':
+      store.updateBuildingKit(id, { folderPath: normalizedFolderPath });
+      break;
+    case 'building':
+      store.updateBuilding(id, { folderPath: normalizedFolderPath });
       break;
     case 'routine':
       store.updateRoutine(id, { folderPath: normalizedFolderPath });
@@ -468,6 +516,10 @@ function listDescriptorsForKind(
       return listIslandElementDescriptors(state.islandElements);
     case 'island-specification':
       return listIslandArchetypeDescriptors(state.islandSpecifications);
+    case 'building-kit':
+      return listBuildingKitDescriptors(state.buildingKits);
+    case 'building':
+      return listBuildingDescriptors(state.buildings);
     case 'routine':
       return listRoutineDescriptors(state.routines, state.characters);
     case 'dialogue':

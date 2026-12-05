@@ -35,6 +35,12 @@ import {
   indexObjects,
 } from '../../../lib/mapObjects';
 import type { Map as GameMap, Tileset } from '../../../types/schema';
+import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
+import {
+  footprintCollisionCells,
+  placementOrigin,
+  placementRefusal,
+} from '../../../lib/buildings/mapPlacement';
 import type { ToolType } from '../../../types/editor';
 
 interface UseMapRendererProps {
@@ -385,6 +391,26 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     [...currentMap.layers]
       .sort((a, b) => a.zOrder - b.zOrder)
       .forEach((layer) => {
+        if (layer.visible && layer.kind === 'building') {
+          const { buildings } = useEditorStore.getState();
+          for (const instance of layer.buildings ?? []) {
+            const building = buildings.find((entry) => entry.id === instance.buildingId);
+            if (!building) continue;
+            for (const cell of footprintCollisionCells(building, instance)) {
+              const x = cell.x * tileSize;
+              const y = cell.y * tileSize;
+              const polygon = [
+                quantizeOverlayPoint(x, y),
+                quantizeOverlayPoint(x + tileSize, y),
+                quantizeOverlayPoint(x + tileSize, y + tileSize),
+                quantizeOverlayPoint(x, y + tileSize),
+              ];
+              fillPolygons.push(polygon);
+              addPolygonSegments(mergedSegments, polygon);
+            }
+          }
+          return;
+        }
         if (
           !layer.visible ||
           (layer.kind !== 'visual' && layer.kind !== 'terrain' && layer.kind !== 'object')
@@ -789,6 +815,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       tilesets,
       objects,
       selectedObjectInstanceId,
+      selectedBuildingInstanceId,
       previewSeason,
       loadedSprites,
     } = useEditorStore.getState();
@@ -805,6 +832,10 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     [...currentMap.layers]
       .sort((a, b) => a.zOrder - b.zOrder)
       .forEach((layer) => {
+        if (layer.visible && layer.kind === 'building') {
+          tileContainer.addChild(buildingLayerView(layer, selectedBuildingInstanceId, tileSize));
+          return;
+        }
         if (
           !layer.visible ||
           (layer.kind !== 'visual' && layer.kind !== 'terrain' && layer.kind !== 'object')
@@ -1348,11 +1379,22 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     }
 
     const selectedLayer = currentMap?.layers.find((layer) => layer.id === selectedLayerId);
-    if (activeTool === 'elevationBrush' && currentMap?.relief && selectedLayer?.kind === 'elevation') {
+    if (
+      activeTool === 'elevationBrush' &&
+      currentMap?.relief &&
+      selectedLayer?.kind === 'elevation'
+    ) {
       if (!hoveredTile || !selectedLayer.visible || selectedLayer.locked) return;
       const { width, height, relief } = currentMap;
       for (const { x, y } of circularBrush(hoveredTile.x, hoveredTile.y, elevationRadius + 1)) {
-        if (x < 0 || x >= width || y < 0 || y >= height || relief.levels[(height - 1 - y) * width + x] < 0) continue;
+        if (
+          x < 0 ||
+          x >= width ||
+          y < 0 ||
+          y >= height ||
+          relief.levels[(height - 1 - y) * width + x] < 0
+        )
+          continue;
         hoverGraphics.rect(x * tileSize, y * tileSize, tileSize, tileSize);
       }
       hoverGraphics.fill({ color: 0xffffff, alpha: 0.22 });
@@ -1420,6 +1462,22 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
 
     const selectedLayer = currentMap?.layers.find((layer) => layer.id === selectedLayerId);
     const isObjectLayer = selectedLayer?.kind === 'object';
+
+    if (selectedLayer?.kind === 'building') {
+      previewContainer.alpha = 1;
+      const { buildings, paletteBuildingId, maps } = useEditorStore.getState();
+      const building = buildings.find((entry) => entry.id === paletteBuildingId);
+      if (activeTool !== 'buildingPlace' || !building || !hoveredTile || !currentMap) return;
+      previewContainer.addChild(
+        buildingGhost(
+          building,
+          placementOrigin(building, hoveredTile),
+          !!activeVariationId || !!placementRefusal(maps, currentMap, building),
+          tileSize,
+        ),
+      );
+      return;
+    }
 
     if (
       activeTool === 'anchorPlace' ||

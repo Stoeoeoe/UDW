@@ -21,7 +21,9 @@ import {
   renameEditorResourceDocument,
 } from '../../lib/editorResourceTypes';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useResolvedKitsStore } from '../../store/useResolvedKitsStore';
 import { qualifyResourceId } from '../../lib/resourceIds';
+import { newBuilding } from '../../lib/buildings/newBuilding';
 import { ResourceKind, WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
 
 export interface ContextMenuState {
@@ -46,6 +48,8 @@ interface WorkspaceContextMenuProps {
       | 'quest'
       | 'object'
       | 'island-element'
+      | 'building-kit'
+      | 'building'
       | 'dialogue'
       | 'cutscene',
     folderPath: string,
@@ -137,7 +141,16 @@ export const WorkspaceContextMenu: React.FC<WorkspaceContextMenuProps> = ({
 };
 
 export const CreateNewResourceDialog: React.FC<{
-  kind: 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object' | 'island-element';
+  kind:
+    | 'character'
+    | 'entity'
+    | 'item'
+    | 'shop'
+    | 'cutscene'
+    | 'object'
+    | 'island-element'
+    | 'building-kit'
+    | 'building';
   folderPath: string;
   onClose: () => void;
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
@@ -160,6 +173,10 @@ export const CreateNewResourceDialog: React.FC<{
         return useEditorStore.getState().objects.map((object) => object.id);
       case 'island-element':
         return useEditorStore.getState().islandElements.map(({ id }) => id);
+      case 'building-kit':
+        return useEditorStore.getState().buildingKits.map((kit) => kit.id);
+      case 'building':
+        return useEditorStore.getState().buildings.map((building) => building.id);
     }
   }, [kind]);
 
@@ -218,7 +235,9 @@ export const CreateNewResourceDialog: React.FC<{
             tags: [],
             placement: { kind: 'population', footprint: 1, clearance: 0, blocksWalking: false },
           });
-          onOpenDocument(createEditorResourceDocument({ type: kind, id: element.id, name }), { pin: true });
+          onOpenDocument(createEditorResourceDocument({ type: kind, id: element.id, name }), {
+            pin: true,
+          });
           break;
         }
         case 'object': {
@@ -234,6 +253,25 @@ export const CreateNewResourceDialog: React.FC<{
             folderPath,
           });
           onOpenDocument(createEditorResourceDocument({ type: 'object', id, name }), {
+            pin: true,
+          });
+          break;
+        }
+        case 'building-kit':
+          // The manifest is chosen in the kit editor.
+          await store.addBuildingKit({ formatVersion: 1, id, name, source: '', folderPath });
+          onOpenDocument(createEditorResourceDocument({ type: 'building-kit', id, name }), {
+            pin: true,
+          });
+          break;
+        case 'building': {
+          const kitId = store.buildingKits[0]?.id;
+          const resolved = kitId && useResolvedKitsStore.getState().kits[kitId];
+          const kit = resolved && resolved.status === 'ready' ? resolved.kit : undefined;
+          await store.addBuilding(
+            newBuilding(id, name, folderPath, kitId, kit?.floors[0]),
+          );
+          onOpenDocument(createEditorResourceDocument({ type: 'building', id, name }), {
             pin: true,
           });
           break;
@@ -287,6 +325,8 @@ function buildMenuItems(
       | 'quest'
       | 'object'
       | 'island-element'
+      | 'building-kit'
+      | 'building'
       | 'dialogue'
       | 'cutscene',
     folderPath: string,
@@ -299,8 +339,12 @@ function buildMenuItems(
   const canRenameLeaf = canRenameEditorResourceDocument(node.document);
   const canRenameFolder = Boolean(node.kind === 'folder' && resourceKind && folderPathForNode);
   const canDeleteLeaf = canDeleteEditorResourceDocument(node.document);
-  const canMoveLeaf = Boolean(node.document && resourceKind
-    && resourceKind !== 'island-element' && resourceKind !== 'island-specification');
+  const canMoveLeaf = Boolean(
+    node.document &&
+    resourceKind &&
+    resourceKind !== 'island-element' &&
+    resourceKind !== 'island-specification',
+  );
   const canReveal = canRevealEditorResourceDocument(node.document);
 
   if ((node.kind === 'group' || node.kind === 'folder') && canCreate) {
@@ -321,6 +365,8 @@ function buildMenuItems(
             | 'quest'
             | 'object'
             | 'island-element'
+            | 'building-kit'
+            | 'building'
             | 'dialogue'
             | 'cutscene',
           folderPathForNode,

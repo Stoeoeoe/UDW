@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../Schemas/building-kit.schema.json",
+  "formatVersion": 1,
+  "id": "base:mediterranean",
+  "name": "Mediterranean",
+  "source": "assets/kits/mediterranean/manifest.json"
+}

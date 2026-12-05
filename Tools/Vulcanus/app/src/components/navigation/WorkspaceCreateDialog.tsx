@@ -115,10 +115,9 @@ export const WorkspaceCreateDialog: React.FC<{
         isOpen
         onClose={onClose}
         onImported={(cueId) => {
-          onOpenDocument(
-            createEditorResourceDocument({ type: 'music', id: cueId, name: cueId }),
-            { pin: true },
-          );
+          onOpenDocument(createEditorResourceDocument({ type: 'music', id: cueId, name: cueId }), {
+            pin: true,
+          });
           onClose();
         }}
       />
@@ -148,7 +147,18 @@ export const WorkspaceCreateDialog: React.FC<{
 
   return (
     <CreateNewResourceDialog
-      kind={state.kind as 'character' | 'entity' | 'item' | 'shop' | 'cutscene' | 'object' | 'island-element'}
+      kind={
+        state.kind as
+          | 'character'
+          | 'entity'
+          | 'item'
+          | 'shop'
+          | 'cutscene'
+          | 'object'
+          | 'island-element'
+          | 'building-kit'
+          | 'building'
+      }
       folderPath={state.folderPath}
       onClose={onClose}
       onOpenDocument={onOpenDocument}

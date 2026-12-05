@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:terrace-house",
+  "name": "Terrace House",
+  "kit": "base:mediterranean",
+  "width": 6,
+  "depth": 5,
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        { "id": "room", "at": { "x": 2, "y": 2 }, "name": "Room", "floor": "limestone_paving" }
+      ],
+      "openings": [{ "id": "entrance", "kind": "door", "x": 3, "y": 4 }]
+    }
+  ],
+  "roof": { "kind": "front-gable" }
+}

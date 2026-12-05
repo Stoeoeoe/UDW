@@ -371,6 +371,72 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     getFolderPath: (id) =>
       useEditorStore.getState().quests.find((q) => q.id === id)?.folderPath ?? '',
   },
+  'building-kit': {
+    id: 'building-kit',
+    documentDefinition: resourceRegistry['building-kit'],
+    label: 'Kit',
+    collectionLabel: 'Kits',
+    editorIcon: 'kits',
+    createFlow: 'simple',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'building-kit:',
+    accentColor: 'teal.300',
+    tint: 'teal.900',
+    hoverTint: 'teal.800',
+    rowGradient: 'linear(to-r, teal.900, transparent)',
+    headerGradient: 'linear(to-r, teal.900, transparent)',
+    canCreate: true,
+    canRename: true,
+    canEditMetadata: false,
+    canDelete: true,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) =>
+      `kits/${fileSystem.resolveFilename('kits', resourceFileKey('building-kit', id))}`,
+    renameResource: async (id, name) => {
+      useEditorStore.getState().updateBuildingKit(id, { name });
+    },
+    deleteResource: async (id) => {
+      await useEditorStore.getState().deleteBuildingKit(id);
+    },
+    deleteRefusal: (id) => {
+      const users = useEditorStore.getState().buildings.filter((building) => building.kit === id);
+      return users.length
+        ? `The kit is used by ${users.map((building) => building.name).join(', ')}. Choose another kit for them first.`
+        : null;
+    },
+    getFolderPath: (id) =>
+      useEditorStore.getState().buildingKits.find((kit) => kit.id === id)?.folderPath ?? '',
+  },
+  building: {
+    id: 'building',
+    documentDefinition: resourceRegistry.building,
+    label: 'Building',
+    collectionLabel: 'Buildings',
+    editorIcon: 'buildings',
+    createFlow: 'simple',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'building:',
+    accentColor: 'teal.300',
+    tint: 'teal.900',
+    hoverTint: 'teal.800',
+    rowGradient: 'linear(to-r, teal.900, transparent)',
+    headerGradient: 'linear(to-r, teal.900, transparent)',
+    canCreate: true,
+    canRename: true,
+    canEditMetadata: false,
+    canDelete: true,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) =>
+      `buildings/${fileSystem.resolveFilename('buildings', resourceFileKey('building', id))}`,
+    renameResource: async (id, name) => {
+      useEditorStore.getState().updateBuilding(id, { name });
+    },
+    deleteResource: async (id) => {
+      await useEditorStore.getState().deleteBuilding(id);
+    },
+    getFolderPath: (id) =>
+      useEditorStore.getState().buildings.find((building) => building.id === id)?.folderPath ?? '',
+  },
   'island-specification': {
     id: 'island-specification',
     documentDefinition: resourceRegistry['island-specification'],
@@ -669,6 +735,10 @@ export function getEditorResourceDocumentId(
       return document.elementId;
     case 'island-specification':
       return document.specificationId;
+    case 'building-kit':
+      return document.kitId;
+    case 'building':
+      return document.buildingId;
     case 'routine':
       return document.routineId;
     case 'cutscene':
@@ -814,6 +884,10 @@ export function createEditorResourceDocument(
       return { kind: 'island-element', elementId: resource.id, label: resource.name, saveUnitId };
     case 'island-specification':
       return { kind: 'island-specification', specificationId: resource.id, label: resource.name, saveUnitId };
+    case 'building-kit':
+      return { kind: 'building-kit', kitId: resource.id, label: resource.name, saveUnitId };
+    case 'building':
+      return { kind: 'building', buildingId: resource.id, label: resource.name, saveUnitId };
     case 'routine':
       return { kind: 'routine', routineId: resource.id, label: resource.name, saveUnitId };
     case 'cutscene':
@@ -843,6 +917,8 @@ export function getEditorResourceTypeFromDocument(
     case 'object':
     case 'island-element':
     case 'island-specification':
+    case 'building-kit':
+    case 'building':
     case 'dialogue':
     case 'cutscene':
     case 'music':

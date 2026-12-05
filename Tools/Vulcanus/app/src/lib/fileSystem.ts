@@ -281,6 +281,22 @@ export class FileSystemManager {
     );
   }
 
+  async loadAllBuildingKits(): Promise<import('../types/building').BuildingKit[]> {
+    return this.readDirectory<import('../types/building').BuildingKit>(
+      resourceRegistry['building-kit'].folder,
+      resourceRegistry['building-kit'].extension,
+      true,
+    );
+  }
+
+  async loadAllBuildings(): Promise<import('../types/building').Building[]> {
+    return this.readDirectory<import('../types/building').Building>(
+      resourceRegistry.building.folder,
+      resourceRegistry.building.extension,
+      true,
+    );
+  }
+
   /** Load quest sources; localization sidecars are exports, not quest documents. */
   async loadAllQuests(): Promise<import('../types/quest').Quest[]> {
     return this.readDirectory<import('../types/quest').Quest>(
@@ -425,9 +441,9 @@ export class FileSystemManager {
     }
   }
 
-  async selectAsset(): Promise<string | null> {
+  async selectAsset(kitManifestOnly = false): Promise<string | null> {
     if (this.isElectron()) {
-      return await window.ipcRenderer.invoke('app:select-asset');
+      return await window.ipcRenderer.invoke('app:select-asset', kitManifestOnly);
     }
     return null; // Browser should use standard <input type="file">
   }

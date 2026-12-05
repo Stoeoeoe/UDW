@@ -13,6 +13,8 @@ export const editorResourceTypeIds = [
   'object',
   'island-element',
   'island-specification',
+  'building-kit',
+  'building',
   'dialogue',
   'cutscene',
   'music',

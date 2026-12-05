@@ -45,6 +45,8 @@ export function useWorkspaceInit() {
   const objects = useEditorStore((state) => state.objects);
   const islandElements = useEditorStore((state) => state.islandElements);
   const islandSpecifications = useEditorStore((state) => state.islandSpecifications);
+  const buildingKits = useEditorStore((state) => state.buildingKits);
+  const buildings = useEditorStore((state) => state.buildings);
   const routines = useEditorStore((state) => state.routines);
   const dialogues = useEditorStore((state) => state.dialogues);
   const cutscenes = useEditorStore((s) => s.cutscenes);
@@ -77,6 +79,8 @@ export function useWorkspaceInit() {
         objects,
         islandElements,
         islandSpecifications,
+        buildingKits,
+        buildings,
         routines,
         dialogues: Array.from(dialogues.values()),
         cutscenes,
@@ -95,6 +99,8 @@ export function useWorkspaceInit() {
       objects,
       islandElements,
       islandSpecifications,
+      buildingKits,
+      buildings,
       routines,
       dialogues,
       cutscenes,
@@ -157,6 +163,8 @@ export function useWorkspaceInit() {
       objects,
       islandElements,
       islandSpecifications,
+      buildingKits,
+      buildings,
       routines,
       dialogues: Array.from(dialogues.values()),
       cutscenes,
@@ -201,6 +209,8 @@ export function useWorkspaceInit() {
     objects,
     islandElements,
     islandSpecifications,
+    buildingKits,
+    buildings,
     routines,
     dialogues,
     cutscenes,
@@ -229,6 +239,8 @@ export function useWorkspaceInit() {
         objects,
         islandElements,
         islandSpecifications,
+        buildingKits,
+        buildings,
         routines,
         dialogues: Array.from(dialogues.values()),
         cutscenes,
@@ -258,6 +270,8 @@ export function useWorkspaceInit() {
     objects,
     islandElements,
     islandSpecifications,
+    buildingKits,
+    buildings,
     routines,
     dialogues,
     cutscenes,

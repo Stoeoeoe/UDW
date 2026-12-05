@@ -207,6 +207,7 @@ export const DEFAULT_TOOL_BY_KIND: Record<Layer['kind'], ToolType> = {
   entity: 'entitySelect',
   water: 'waterBrush',
   elevation: 'elevationBrush',
+  building: 'buildingSelect',
 };
 
 export const VALID_TOOLS_BY_KIND: Record<Layer['kind'], ToolType[]> = {
@@ -219,6 +220,7 @@ export const VALID_TOOLS_BY_KIND: Record<Layer['kind'], ToolType[]> = {
   entity: ['entitySelect', 'entityPlace', 'entityDelete'],
   water: ['waterBrush', 'waterErase', 'waterFlow', 'waterFlowErase'],
   elevation: ['elevationBrush', 'elevationRamp', 'elevationLadder', 'elevationErase'],
+  building: ['buildingSelect', 'buildingPlace'],
 };
 
 export function getPreferredSelectedLayerId(map: GameMap | null): string | null {
