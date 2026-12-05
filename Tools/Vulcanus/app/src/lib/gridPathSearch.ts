@@ -19,6 +19,8 @@ export function searchGrid(
   reached: (cell: number) => boolean,
   estimate: (x: number, y: number) => number,
   diagonals = false,
+  /** What a diagonal step costs as a multiple of its cell's price; its true length by default. */
+  diagonalCost = Math.SQRT2,
 ): { cells: number[]; totalCost: number } | null {
   const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
   const step = (x: number, y: number, from: number) =>
@@ -62,7 +64,7 @@ export function searchGrid(
         (step(cx + dx, cy, current) === Infinity || step(cx, cy + dy, current) === Infinity)
       )
         continue;
-      const candidate = cost.get(current)! + price * (diagonal ? Math.SQRT2 : 1);
+      const candidate = cost.get(current)! + price * (diagonal ? diagonalCost : 1);
       const known = cost.get(next);
       if (known !== undefined && known <= candidate) continue;
       cost.set(next, candidate);

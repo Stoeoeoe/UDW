@@ -83,6 +83,9 @@ export function isMapEdge({ x, y }: Tile, width: number, height: number) {
   return x === 0 || y === 0 || x === width - 1 || y === height - 1;
 }
 
+/** What a direct land route's diagonal step costs, against 1 for a straight step and about 1.41 for its true length. */
+const DiagonalStep = 1.6;
+
 export const generateGeography: GeographyAdapter = ({
   width,
   height,
@@ -145,6 +148,9 @@ export const generateGeography: GeographyAdapter = ({
     };
     if (!canUse(from)) return;
     const targetsSet = new Set(targets);
+    // Direct routes pay a premium on diagonals, so they run straight where that is nearly as short; winding routes,
+    // which already wander by their cost field, take diagonals at their true length.
+    const diagonalStep = routing === 'winding' ? Math.SQRT2 : DiagonalStep;
     const path = searchGrid(
       [from.x, from.y],
       width,
@@ -166,13 +172,26 @@ export const generateGeography: GeographyAdapter = ({
       (x, y) =>
         to === 'open-water'
           ? Math.min(x, y, width - 1 - x, height - 1 - y)
-          : to.reduce(
-              (minimum, point) => Math.min(minimum, Math.abs(x - point.x) + Math.abs(y - point.y)),
-              Infinity,
-            ),
+          : to.reduce((minimum, point) => {
+              const dx = Math.abs(x - point.x);
+              const dy = Math.abs(y - point.y);
+              // On land a diagonal step stands in for two straight ones.
+              const diagonal = water ? 0 : Math.min(dx, dy);
+              return Math.min(minimum, dx + dy - diagonal * (2 - diagonalStep));
+            }, Infinity),
+      // Land routes may step diagonally, so they cut across in long diagonal runs instead of turning in L shapes.
+      !water,
+      diagonalStep,
     );
     if (!path) return;
-    const centerline = path.cells.map((cell) => ({ x: cell % width, y: Math.floor(cell / width) }));
+    // A diagonal step becomes two straight steps, so routes still walk one tile at a time.
+    const centerline: Tile[] = [];
+    for (const cell of path.cells) {
+      const point = { x: cell % width, y: Math.floor(cell / width) };
+      const last = centerline[centerline.length - 1];
+      if (last && last.x !== point.x && last.y !== point.y) centerline.push({ x: point.x, y: last.y });
+      centerline.push(point);
+    }
     const corridor = new Map<number, Tile>();
     for (const point of centerline) {
       for (let dy = -Math.floor(span / 2); dy < Math.ceil(span / 2); dy++) {
