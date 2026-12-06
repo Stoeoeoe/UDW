@@ -236,6 +236,39 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void TillingPaintsABedThatWateringDarkensAndUntillingRestores()
+        {
+            var maps = new WorldMaps(4, 4);
+            var materials = new GroundMaterialMap(4, 4);
+            materials.FillTiles(new RectInt(0, 0, 4, 4), GroundMaterial.Grass);
+            var palette = Palette();
+            Color32 tilled = new(150, 90, 40, 255), watered = new(90, 50, 20, 255);
+            palette.tilledTiles = Tiles(tilled);
+            palette.wateredTiles = Tiles(watered);
+            palette.farmlandEdgeTint = new Color32(128, 128, 128, 255);
+            var canvas = new GroundCanvas(materials, maps, new TerrainHeightField(maps, 1), palette, 1, Array.Empty<GroundRoad>());
+            _created.Add(canvas.Texture);
+            var before = canvas.Texture.GetPixels32();
+            Color32 At(int x, int y) => canvas.Texture.GetPixel(x, y);
+
+            canvas.SetFarmland(new Vector2Int(1, 1), true, false);
+            Assert.AreEqual(tilled, At(24, 24), "The tile's middle shows tilled soil.");
+            Assert.AreEqual(new Color32(75, 45, 20, 255), At(16, 24), "Its side meeting untilled ground takes the edge tint.");
+            Assert.AreEqual(before[24 * 64 + 40], At(40, 24), "The tile beside it is untouched.");
+
+            // A tilled neighbour joins the bed: the side between them loses its edge.
+            canvas.SetFarmland(new Vector2Int(2, 1), true, false);
+            Assert.AreEqual(tilled, At(31, 24));
+
+            canvas.SetFarmland(new Vector2Int(1, 1), true, true);
+            Assert.AreEqual(watered, At(24, 24));
+
+            canvas.SetFarmland(new Vector2Int(1, 1), false, false);
+            canvas.SetFarmland(new Vector2Int(2, 1), false, false);
+            CollectionAssert.AreEqual(before, canvas.Texture.GetPixels32(), "Untilling brings the ground back as painted.");
+        }
+
+        [Test]
         public void EveryTileTakesOneOfItsMaterialsVariantsAndBordersOverLowerMaterialsTakeTheRimTint()
         {
             Color32 light = new(200, 200, 200, 255), dark = new(160, 160, 160, 255);

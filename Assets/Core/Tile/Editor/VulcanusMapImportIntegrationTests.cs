@@ -203,6 +203,46 @@ namespace Core.Tile.Editor
             Assert.That(map.SwellDirection, Is.EqualTo(new Vector2(1, 1).normalized), "The island's sea takes the map's swell.");
         }
 
+        [Test]
+        public void BakedIslandRoadsImportApartFromTheGroundWithTheirCurvesAndFades()
+        {
+            _mapJson["layers"] = JArray.Parse(@"[
+                {'id':'island-terrain','name':'Terrain','kind':'terrain','data':[[0]],'terrainData':[['grass','grass','grass','grass']],'terrainPalette':['grass']},
+                {'id':'island-roads','name':'Roads','kind':'terrain','data':[[0]],'terrainData':[[null,'dirt',null,null]]}
+            ]");
+            _mapJson["spatialPrimitives"]["paths"] = JArray.Parse(@"[
+                {'id':'road-1','name':'Track','points':[[0.5,1.25],[3,0.5]],'closed':false,'width':1,
+                 'tags':['island-road','surface:dirt','fades-out','look:patchy']},
+                {'id':'trail-1','name':'Trail','points':[[0,0],[1,1]],'closed':false,'width':2,'tags':['island-road']},
+                {'id':'other','name':'Patrol','points':[[0,0],[1,1]],'closed':false,'tags':[]}
+            ]");
+            var map = ImportMap();
+
+            // Only the road with a surface is a painted curve; its points turn to run north from the south-west corner.
+            var road = map.Roads.Single();
+            Assert.That(road.terrainId, Is.EqualTo("dirt"));
+            Assert.That(road.width, Is.EqualTo(1));
+            Assert.That(road.points, Is.EqualTo(new[] { new Vector2(0.5f, 2.75f), new Vector2(3, 3.5f) }));
+            Assert.That(road.fadesOut && road.patchy && !road.fadesIn, Is.True);
+            // The roads layer's tiles stay apart from the ground's.
+            Assert.That(map.RoadCells.Select(cell => (cell.x, cell.y, cell.terrainId)), Is.EqualTo(new[] { (1, 3, "dirt") }));
+            Assert.That(map.TerrainCells.All(cell => cell.terrainId == "grass"), Is.True);
+        }
+
+        [Test]
+        public void DrawnWaterKeepsItsMaskForTheIsland()
+        {
+            UseDrawnWaterMap(2, 2, TwoLakes());
+            var map = ImportMap();
+
+            var mask = map.DrawnWaterMasks.Single();
+            Assert.That((mask.width, mask.height), Is.EqualTo((32, 32)));
+            var values = mask.Decode();
+            Assert.That(values[3 * 32 + 5], Is.EqualTo(1));
+            Assert.That(values[3 * 32 + 20], Is.EqualTo(2));
+            Assert.That(values[1 * 32 + 1], Is.EqualTo(0));
+        }
+
         [TestCase("levels", "relief levels and slopes for all 16 tiles")]
         [TestCase("slope", "unknown relief slope 5 at tile 2,0")]
         [TestCase("ladder", "ladder at 0,3 with no tile above it")]

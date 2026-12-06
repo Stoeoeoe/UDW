@@ -5,6 +5,7 @@ using Core.Tile.Vulcanus;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 using Object = UnityEngine.Object;
 
 namespace Core.World.Editor
@@ -83,6 +84,95 @@ namespace Core.World.Editor
             Assert.That(island.Maps.CanStep(new Vector2Int(1, 2), new Vector2Int(1, 3)), Is.True);
             Assert.That(island.Maps.CanStep(new Vector2Int(3, 1), new Vector2Int(3, 2)), Is.True);
             Assert.That(island.Maps.CanStep(new Vector2Int(2, 1), new Vector2Int(2, 2)), Is.False);
+        }
+
+        [Test]
+        public void RoadsLieOverTheGroundAndTheirTilesTakeTheRoadsMaterial()
+        {
+            _map.SetRoads(
+                new[] { new VulcanusImportedMap.RoadPath { points = new[] { new Vector2(2.5f, 2.5f), new Vector2(3.5f, 3.5f) }, width = 1, terrainId = "sand", fadesOut = true } },
+                new[] { new VulcanusImportedMap.TerrainCell { x = 2, y = 3, terrainId = "sand" } });
+
+            var island = new BakedIsland(_map, Ground, Tree);
+
+            var road = island.Roads.Single();
+            Assert.AreEqual(GroundMaterial.Sand, road.Material);
+            Assert.IsTrue(road.FadesOut);
+            Assert.IsFalse(road.FadesIn);
+            // The road tile takes the road's material for gameplay; the ground under it keeps its cover.
+            Assert.AreEqual(GroundMaterial.Sand, island.RoadTiles[new Vector2Int(2, 3)]);
+            Assert.AreEqual(GroundMaterial.Grass, island.Materials.MainAt(2, 3));
+        }
+
+        [Test]
+        public void ARoadWithoutAGroundMaterialFails()
+        {
+            _map.SetRoads(
+                new[] { new VulcanusImportedMap.RoadPath { points = new[] { Vector2.zero, Vector2.one }, width = 1, terrainId = "cobbles" } },
+                Array.Empty<VulcanusImportedMap.TerrainCell>());
+
+            Assert.That(() => new BakedIsland(_map, Ground, Tree),
+                Throws.InvalidOperationException.With.Message.Contains("road terrain 'cobbles'"));
+        }
+
+        [Test]
+        public void APondsMostlyWaterTilesAreFreshAndItsWaterIsMapped()
+        {
+            var layer = DrawnWaterLayer();
+            var fresh = ScriptableObject.CreateInstance<VulcanusTile>();
+            fresh.Configure(-1, "fresh", null, TerrainType.Invalid, null, VulcanusCollisionKind.Full,
+                new[] { new VulcanusTile.VulcanusTileProperty { key = "isFreshwater", jsonValue = "true" } });
+            layer.SetTile(new Vector3Int(2, 3, 0), fresh);
+            // The pond's pixels: tile (2, 3), the top row of the mask, filled.
+            var values = new byte[64 * 64];
+            for (var row = 0; row < 16; row++)
+            for (var x = 32; x < 48; x++)
+                values[row * 64 + x] = 1;
+            _map.SetDrawnWater(new[] { layer }, new[] { Mask(values) });
+
+            var island = new BakedIsland(_map, Ground, Tree);
+
+            CollectionAssert.Contains(island.Freshwater, new Vector2Int(2, 3));
+            CollectionAssert.Contains(island.Water, new Vector2Int(2, 3));
+            Assert.AreEqual(1, island.PondCount);
+            // The world's pixels run from the south: tile (2, 3) holds the pond, the tile below is dry.
+            Assert.AreEqual(1, island.PondWater[(3 * 16 + 5) * 64 + 2 * 16 + 5]);
+            Assert.AreEqual(0, island.PondWater[(2 * 16 + 5) * 64 + 2 * 16 + 5]);
+            Object.DestroyImmediate(fresh);
+        }
+
+        [Test]
+        public void APondMustLieOnFlatLandAtOneLevel()
+        {
+            var island = new BakedIsland(_map, Ground, Tree);
+
+            // The top row stands at level 2 (one up from the bake); the ramp's upper half is not flat.
+            Assert.AreEqual(2, BakedIsland.PondLevel(new[] { new Vector2Int(2, 3), new Vector2Int(3, 3) }, island.Maps, "pond"));
+            Assert.That(() => BakedIsland.PondLevel(new[] { new Vector2Int(2, 3), new Vector2Int(1, 2) }, island.Maps, "pond"),
+                Throws.InvalidOperationException.With.Message.Contains("off flat land at one level"));
+            Assert.That(() => BakedIsland.PondLevel(new[] { new Vector2Int(2, 3), new Vector2Int(0, 3) }, island.Maps, "pond"),
+                Throws.InvalidOperationException);
+        }
+
+        private Tilemap DrawnWaterLayer()
+        {
+            var grid = new GameObject("Grid", typeof(Grid));
+            grid.transform.SetParent(_root.transform, false);
+            var layer = new GameObject("Ponds", typeof(Tilemap));
+            layer.transform.SetParent(grid.transform, false);
+            return layer.GetComponent<Tilemap>();
+        }
+
+        /// <summary>A drawn water mask of the map's 64 × 64 pixels, run-length encoded as the map importer stores it.</summary>
+        private static VulcanusImportedMap.DrawnWaterMask Mask(byte[] values)
+        {
+            var runs = new System.Collections.Generic.List<int>();
+            foreach (var value in values)
+            {
+                if (runs.Count > 0 && runs[^2] == value) runs[^1]++;
+                else runs.AddRange(new[] { (int)value, 1 });
+            }
+            return new VulcanusImportedMap.DrawnWaterMask { width = 64, height = 64, runs = runs.ToArray() };
         }
 
         [Test]
