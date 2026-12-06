@@ -1,0 +1,18 @@
+{
+  "id": "base:wilderness-suzanne",
+  "name": "Suzanne",
+  "tags": [
+    "suzanne"
+  ],
+  "placement": {
+    "kind": "population",
+    "footprint": 3,
+    "clearance": 0,
+    "blocksWalking": true,
+    "asset": {
+      "kind": "entity",
+      "id": "base:suzanne"
+    }
+  },
+  "$schema": "../../../../Schemas/island-element.schema.json"
+}

@@ -43,6 +43,7 @@ describe('baking a curated Wilderness Island', () => {
       'dirt-track',
       'game-trail',
       'wilderness-pond',
+      'wilderness-suzanne',
       'stone-road',
     ].map((id) => fixture<IslandElementDefinition>(`island-elements/${id}.island-element.json`));
     const object = fixture<ObjectDefinition>('objects/tree.object.json');
@@ -50,15 +51,16 @@ describe('baking a curated Wilderness Island', () => {
       fixture<ObjectDefinition>(`objects/${id}.object.json`),
     );
     const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
+    const suzanne = fixture<EntityType>('entities/suzanne.entity.json');
     const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
     const resources = {
       definitions,
       objectIds: new Set([object, ...decorations].map(({ id }) => id)),
-      entityIds: new Set([entity.id]),
+      entityIds: new Set([entity.id, suzanne.id]),
     };
-    const islands = generateIslandCandidates(specification, resources, [42, 44]);
+    const islands = generateIslandCandidates(specification, resources, [42, 7]);
     const candidate = islands.find(({ provenance }) => provenance.seed === 42)!;
-    const otherSeed = islands.find(({ provenance }) => provenance.seed === 44)!;
+    const otherSeed = islands.find(({ provenance }) => provenance.seed === 7)!;
     const plain = structuredClone(specification);
     const forage = plain.intent.requests.find(({ id }) => id === 'forage')!;
     if (forage.placement.kind !== 'population' || forage.placement.distribution.kind !== 'site')
@@ -122,7 +124,7 @@ describe('baking a curated Wilderness Island', () => {
       baseTileset: tileset,
       tilesets: new Map([[tileset.id, tileset]]),
       objects: [object, ...decorations],
-      entityTypes: [entity],
+      entityTypes: [entity, suzanne],
       palette: {
         sea: 'lakewater',
         shallows: 'lakewater',
@@ -174,6 +176,19 @@ describe('baking a curated Wilderness Island', () => {
       .toEqual([(anchor.x + 0.5) * 16, (candidate.height - anchor.y - 0.5) * 16]);
     // Styled roads export their painted curve: the patchy dirt tracks in several stretches, the paved road in one
     // that runs between the centres of its end tiles.
+    // Every island has exactly one Suzanne: a planned site that blocks walking over a 5 x 5 footprint around her anchor
+    // (her four-tile body fits inside), baked as an entity at the anchor's tile centre.
+    const suzannes = candidate.instances.filter(({ request }) => request === 'suzanne');
+    expect(suzannes).toHaveLength(1);
+    expect(suzannes[0].blocksWalking).toBe(true);
+    expect(suzannes[0].footprint).toHaveLength(25);
+    const baked = map.entities.filter(({ typeId }) => typeId === 'base:suzanne');
+    expect(baked).toEqual([
+      expect.objectContaining({
+        position: [(suzannes[0].anchor.x + 0.5) * 16, (candidate.height - suzannes[0].anchor.y - 0.5) * 16],
+      }),
+    ]);
+    expect(otherSeed.instances.filter(({ request }) => request === 'suzanne')).toHaveLength(1);
     // The pond lies on level ground and bakes as a drawn freshwater body with its water and bank profiles.
     const pond = candidate.instances.find(({ request }) => request === 'pond')!;
     expect(pond.outline!.length).toBeGreaterThan(2);
