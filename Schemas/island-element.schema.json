@@ -95,6 +95,31 @@
             "kind"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A freshwater pond on flat ground, which refills watering cans.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "pond"
+            },
+            "waterType": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Name of the game's water profile the pond is drawn with, such as Lake_1."
+            },
+            "bankProfile": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Name of the game's bank profile drawn around the pond, such as River_1."
+            }
+          },
+          "required": [
+            "kind",
+            "waterType"
+          ],
+          "additionalProperties": false
         }
       ]
     },

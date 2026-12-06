@@ -224,6 +224,18 @@ export function IslandCandidatePreview({
       drawCliffEdges(context, { width, elevation, slopes }, height, scale);
       drawRampsAndLadders(context, { width, slopes: slopes!, ladders: ladders! }, height, scale);
     }
+    // Ponds, filled along their shorelines.
+    context.fillStyle = water;
+    for (const { outline } of instances) {
+      if (!outline) continue;
+      context.beginPath();
+      outline.forEach(({ x, y }, i) => {
+        if (i === 0) context.moveTo(x * scale, (height - y) * scale);
+        else context.lineTo(x * scale, (height - y) * scale);
+      });
+      context.closePath();
+      context.fill();
+    }
     if (!routes && view !== 'elevation') {
       context.lineCap = 'round';
       context.lineJoin = 'round';

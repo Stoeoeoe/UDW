@@ -18,6 +18,8 @@ export interface IslandFeaturePlan {
   reserve: Tile[];
   landAccess?: Tile;
   connection?: GeographyConnection;
+  /** Ground the island levels to one height for the feature, such as a pond and its margin. */
+  level?: Tile[];
 }
 
 type FeatureProposal =
@@ -31,6 +33,8 @@ interface FeaturePlanningContext {
   width: number;
   height: number;
   inside: (tile: Tile) => boolean;
+  /** Whether no earlier placement holds or keeps clear the tile. */
+  free: (tile: Tile) => boolean;
   landAccessFor: (request: string, site?: number) => Tile | undefined;
   roadStyles: ReturnType<typeof roadStyles>;
   random: (key: string) => () => number;

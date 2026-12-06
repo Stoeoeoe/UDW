@@ -287,6 +287,22 @@ export const islandElementSchema = z.strictObject({
           roadStyle: roadStyle.optional(),
         })
         .meta({ title: 'Trail' }),
+      z
+        .strictObject({
+          kind: z
+            .literal('pond')
+            .describe('Places a freshwater pond on flat ground, which refills watering cans.'),
+          waterType: z.string().trim().min(1).meta({
+            title: 'Water profile',
+            description: 'Name of the game’s water profile the pond is drawn with, such as Lake_1.',
+            'x-initial': 'Lake_1',
+          }),
+          bankProfile: z.string().trim().min(1).optional().meta({
+            title: 'Bank profile',
+            description: 'Name of the game’s bank profile drawn around the pond, such as River_1. Omit for no bank.',
+          }),
+        })
+        .meta({ title: 'Pond' }),
     ])
     .meta({
       title: 'Placement',
@@ -397,6 +413,7 @@ const roadNetworkSchema = z.strictObject({
 export type RoadNetwork = z.infer<typeof roadNetworkSchema>;
 export type RoadConnection = z.infer<typeof roadConnection>;
 
+const pondSize = z.int().min(2).max(10);
 export const islandRequestSchema = z.strictObject({
   id: localId.describe(
     'Unique local ID within the archetype. Use it in trail endpoints and constraint targets, such as landing or forage.',
@@ -485,6 +502,26 @@ export const islandRequestSchema = z.strictObject({
           }),
         })
         .meta({ title: 'Trail' }),
+      z
+        .strictObject({
+          kind: z
+            .literal('pond')
+            .describe('Plan one freshwater pond on ground the island levels for it, clear of sites and paths.'),
+          size: z
+            .strictObject({
+              min: pondSize.meta({ title: 'Smallest' }),
+              max: pondSize.meta({ title: 'Largest' }),
+            })
+            .refine(({ min, max }) => min <= max, {
+              message: 'The smallest pond cannot be larger than the largest.',
+            })
+            .meta({
+              title: 'Size (tiles across)',
+              description: 'How many tiles across the pond is, picked by the seed between these sizes.',
+              'x-initial': { min: 3, max: 5 },
+            }),
+        })
+        .meta({ title: 'Pond' }),
       z
         .strictObject({
           kind: z
@@ -785,6 +822,7 @@ export const islandPlacementGeometry = {
   population: 'point',
   beach: 'area',
   trail: 'line',
+  pond: 'area',
 } as const;
 
 const instance = z.strictObject({
@@ -806,6 +844,8 @@ const instance = z.strictObject({
     .max(128)
     .optional(),
   boat: tile.optional(),
+  // A pond's shoreline, in tile units from the south-west corner, closed from its last point to its first.
+  outline: z.array(z.strictObject({ x: z.number(), y: z.number() })).min(3).optional(),
   blocksWalking: z.boolean(),
 });
 

@@ -350,6 +350,7 @@ function layoutAttempt(
   ) => void)[] = [];
   const reserved = new Set<number>();
   const footprints = new Set<number>();
+  const levelled: Tile[][] = [];
   const walking = new Set<number>();
   const relaxed = attempt > 0 && attempt >= Math.ceil(provenance.budget / 2);
   const random = (key: string) => randomStream(provenance.seed, `${attempt}/${key}`);
@@ -371,6 +372,7 @@ function layoutAttempt(
   function addFeature(requestId: string, plan: IslandFeaturePlan) {
     requirements.push({ request: requestId, ...plan.requirements });
     plan.reserve.forEach((point) => reserved.add(index(point)));
+    if (plan.level) levelled.push(plan.level);
     if (plan.landAccess) endpoints.set(requestId, [plan.landAccess]);
     add(byId.get(requestId)!, plan.instance);
   }
@@ -384,6 +386,7 @@ function layoutAttempt(
           width,
           height,
           inside,
+          free: (point) => !reserved.has(index(point)) && !footprints.has(index(point)),
           roadStyles: island.roadStyles,
           landAccessFor: (id, site = 0) => {
             const anchor = endpoints.get(id)?.[site];
@@ -556,6 +559,7 @@ function layoutAttempt(
       landing: instances
         .filter(({ boat }) => boat !== undefined)
         .flatMap(({ clearance }) => clearance),
+      levelled,
       routes: routes.filter(
         (route, i): route is GeographyRoute => route !== undefined && connections[i].surface !== 'water',
       ),

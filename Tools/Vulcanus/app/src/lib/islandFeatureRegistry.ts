@@ -1,11 +1,13 @@
 import { beachFeature } from './islandBeachFeature';
 import type { IslandFeatureKind, IslandFeatureModule } from './islandFeatureModule';
 import type { ElementRequest } from './islandPlanningModel';
+import { pondFeature } from './islandPondFeature';
 import { trailFeature } from './islandTrailFeature';
 
 const modules: { [K in IslandFeatureKind]: IslandFeatureModule<K> } = {
   beach: beachFeature,
   trail: trailFeature,
+  pond: pondFeature,
 };
 
 export function providesPlannedLandAccess({ placement }: ElementRequest): boolean {

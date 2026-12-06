@@ -413,6 +413,28 @@
             },
             {
               "type": "object",
+              "description": "One freshwater pond on ground the island levels for it, clear of sites and paths.",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "pond"
+                },
+                "size": {
+                  "type": "object",
+                  "description": "How many tiles across the pond is; min must not exceed max.",
+                  "properties": {
+                    "min": { "type": "integer", "minimum": 2, "maximum": 10 },
+                    "max": { "type": "integer", "minimum": 2, "maximum": 10 }
+                  },
+                  "required": ["min", "max"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["kind", "size"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
               "properties": {
                 "kind": {
                   "type": "string",
@@ -713,6 +735,17 @@
                 "$ref": "#/definitions/tile"
               }
             ]
+          },
+          "outline": {
+            "type": "array",
+            "description": "A pond's shoreline in tile units from the south-west corner, closed from its last point to its first.",
+            "minItems": 3,
+            "items": {
+              "type": "object",
+              "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+              "required": ["x", "y"],
+              "additionalProperties": false
+            }
           },
           "blocksWalking": {
             "type": "boolean"

@@ -10,7 +10,8 @@ import type {
   Path,
   Tileset,
 } from '../types/schema';
-import type { IslandCandidateResource, Tile } from './islandPlanningModel';
+import type { IslandCandidateResource, IslandElementDefinition, Tile } from './islandPlanningModel';
+import { insideOutline } from './islandPondFeature';
 import { validateIslandCandidate } from './islandPlanner';
 import { randomStream } from './islandGeography';
 import { islandGroundCoverGrid } from './islandRelief';
@@ -379,6 +380,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
           },
         ]
       : []),
+    ...pondLayer(candidate, definitions, terrainDefinition?.zIndex ?? 0),
     ...(objectInstances.length ? [{ ...scenery, objectInstances }] : []),
   ];
   if (relief) layers.push(createElevationLayer(layers));
@@ -400,4 +402,63 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       description: `Baked from ${record.id}, ${provenance.specification.name}, seed ${provenance.seed}.`,
     },
   };
+}
+
+/**
+ * The island's ponds as a drawn water layer, as if painted in the map editor: one freshwater body per pond, its
+ * outline filled at the map's pixel resolution, with the pond element's water and bank profiles.
+ */
+function pondLayer(
+  candidate: IslandCandidateResource['candidate'],
+  definitions: Map<string, IslandElementDefinition>,
+  zOrder: number,
+): Layer[] {
+  const ponds = candidate.instances.filter(({ outline }) => outline);
+  if (!ponds.length) return [];
+  const { width, height } = candidate;
+  const pixels = 16;
+  const mask = new Array<number>(width * pixels * height * pixels).fill(0);
+  ponds.forEach(({ outline }, body) => {
+    const xs = outline!.map(({ x }) => x);
+    const ys = outline!.map(({ y }) => y);
+    const left = Math.max(0, Math.floor(Math.min(...xs) * pixels));
+    const right = Math.min(width * pixels - 1, Math.ceil(Math.max(...xs) * pixels));
+    // Mask rows run from the top; island y runs north.
+    const top = Math.max(0, Math.floor((height - Math.max(...ys)) * pixels));
+    const bottom = Math.min(height * pixels - 1, Math.ceil((height - Math.min(...ys)) * pixels));
+    for (let row = top; row <= bottom; row++)
+      for (let column = left; column <= right; column++)
+        if (insideOutline({ x: (column + 0.5) / pixels, y: height - (row + 0.5) / pixels }, outline!))
+          mask[row * width * pixels + column] = body + 1;
+  });
+  const rle: number[] = [];
+  for (const value of mask) {
+    if (rle.length && rle[rle.length - 2] === value) rle[rle.length - 1]++;
+    else rle.push(value, 1);
+  }
+  return [
+    {
+      id: 'island-ponds',
+      name: 'Ponds',
+      kind: 'water',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      zOrder,
+      sortingLayer: 'ground',
+      waterBodies: ponds.map(({ id, definition }) => {
+        const placement = definitions.get(definition)!.placement;
+        if (placement.kind !== 'pond') throw new Error(`${id} needs a pond definition.`);
+        return {
+          id: id.replace(/[^a-z0-9_-]/gi, '-'),
+          name: definitions.get(definition)!.name,
+          waterType: placement.waterType,
+          isFreshwater: true,
+          ...(placement.bankProfile && { bankProfile: placement.bankProfile }),
+          flow: [],
+        };
+      }),
+      waterMask: { width: width * pixels, height: height * pixels, rle },
+    },
+  ];
 }

@@ -133,6 +133,7 @@ export function buildIslandElevation({
   terrain,
   settings,
   landing,
+  levelled,
   routes,
   random,
   seed,
@@ -143,6 +144,8 @@ export function buildIslandElevation({
   terrain: TerrainCell[];
   settings: Settings;
   landing: Tile[];
+  /** Areas levelled to one height, such as ponds and their margins. */
+  levelled: readonly Tile[][];
   routes: readonly GeographyRoute[];
   random: () => number;
   seed: number;
@@ -197,6 +200,17 @@ export function buildIslandElevation({
       elevation[cell] = 0;
       settled.add(cell);
     }
+  // Each levelled area takes the height most of its land already has, so it sits into the land around it.
+  for (const area of levelled) {
+    const cells = area.map((point) => tileIndex(point, width)).filter((cell) => terrain[cell] !== 0);
+    const counts = new Map<number, number>();
+    for (const cell of cells) counts.set(Math.max(0, elevation[cell]), (counts.get(Math.max(0, elevation[cell])) ?? 0) + 1);
+    const [level] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best), [0, -1]);
+    for (const cell of cells) {
+      elevation[cell] = level;
+      settled.add(cell);
+    }
+  }
   const slopes: number[] = elevation.map(() => islandSlope.flat);
   const ladders: Tile[] = [];
   // Lay the routes outwards from settled ground, starting at the landing, so each route meets the ground before it

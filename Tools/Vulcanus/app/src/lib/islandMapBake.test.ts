@@ -42,6 +42,7 @@ describe('baking a curated Wilderness Island', () => {
       'huge_stone',
       'dirt-track',
       'game-trail',
+      'wilderness-pond',
       'stone-road',
     ].map((id) => fixture<IslandElementDefinition>(`island-elements/${id}.island-element.json`));
     const object = fixture<ObjectDefinition>('objects/tree.object.json');
@@ -173,6 +174,25 @@ describe('baking a curated Wilderness Island', () => {
       .toEqual([(anchor.x + 0.5) * 16, (candidate.height - anchor.y - 0.5) * 16]);
     // Styled roads export their painted curve: the patchy dirt tracks in several stretches, the paved road in one
     // that runs between the centres of its end tiles.
+    // The pond lies on level ground and bakes as a drawn freshwater body with its water and bank profiles.
+    const pond = candidate.instances.find(({ request }) => request === 'pond')!;
+    expect(pond.outline!.length).toBeGreaterThan(2);
+    expect(candidate.diagnostics).toContainEqual(
+      expect.objectContaining({ id: 'pond-level', outcome: 'satisfied' }),
+    );
+    const pondLevels = new Set(
+      [...pond.footprint, ...pond.clearance].map(({ x, y }) => candidate.elevation![y * candidate.width + x]),
+    );
+    expect(pondLevels.size).toBe(1);
+    const ponds = map.layers.find(({ id }) => id === 'island-ponds')!;
+    expect(ponds.kind).toBe('water');
+    expect(ponds.waterBodies).toEqual([
+      expect.objectContaining({ waterType: 'Lake_1', bankProfile: 'River_1', isFreshwater: true }),
+    ]);
+    const rle = ponds.waterMask!.rle;
+    const waterPixels = rle.reduce((sum, value, i) => (i % 2 === 0 && value === 1 ? sum + rle[i + 1] : sum), 0);
+    expect(waterPixels).toBeGreaterThan(16 * 16 * 3);
+    expect(rle.reduce((sum, value, i) => (i % 2 ? sum + value : sum), 0)).toBe(map.width * map.height * 256);
     const paths = spatial.paths!;
     // Each path names the terrain its road was baked with.
     const stone = paths.filter(({ tags }) => tags.includes('surface:dark_grass'));

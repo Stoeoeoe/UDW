@@ -72,7 +72,9 @@ function FeatureCard({ data: { request, title }, selected }: NodeProps<FeatureNo
   const detail =
     placement.kind === 'population'
       ? distributions[placement.distribution.kind]
-      : `${placement.width} tiles wide`;
+      : placement.kind === 'pond'
+        ? `${placement.size.min}–${placement.size.max} tiles across`
+        : `${placement.width} tiles wide`;
   const trail = placement.kind === 'trail';
   const relationship = request.constraints?.some(
     (constraint) =>
@@ -229,7 +231,7 @@ export function IslandCompositionCanvas(props: Props) {
   );
 }
 
-const categories = { beach: 'Landings', population: 'Populations', trail: 'Trails' };
+const categories = { beach: 'Landings', population: 'Populations', trail: 'Trails', pond: 'Water' };
 type Choice = GraphChoice & ({ definition: IslandElementDefinition } | { landform: 'ridge' });
 
 function CompositionWorkspace({
