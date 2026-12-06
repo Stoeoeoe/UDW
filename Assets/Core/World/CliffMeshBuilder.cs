@@ -62,12 +62,14 @@ namespace Core.World
                     // The wall, unless it faces mostly north: walls facing east or west a little north still lean into view.
                     // Its top and foot follow the ground on either side within this level's band, so beside a ramp it
                     // tapers; the strip stays anchored to its top edge.
-                    Vector2 footA = a + na * Lean(na, definition), footB = b + nb * Lean(nb, definition);
                     // Read along both the point's and the segment's normal: at a sharp corner the point's can point astray.
                     float topA = Mathf.Max(Top(a, na, level), Top(a, segmentNormal, level)),
                         topB = Mathf.Max(Top(b, nb, level), Top(b, segmentNormal, level));
                     float bottomA = Mathf.Min(Bottom(a, na, topA, level), Bottom(a, segmentNormal, topA, level)),
                         bottomB = Mathf.Min(Bottom(b, nb, topB, level), Bottom(b, segmentNormal, topB, level));
+                    // The lean grows with the wall's height, so a wall tapering beside a ramp narrows to a point.
+                    Vector2 footA = a + na * (Lean(na, definition) * Mathf.Clamp01(topA - bottomA)),
+                        footB = b + nb * (Lean(nb, definition) * Mathf.Clamp01(topB - bottomB));
                     if ((segmentNormal.y < 0.35f || Mathf.Abs(segmentNormal.x) > 0.6f) && topA + topB - bottomA - bottomB > 0.04f)
                     {
                         var down = Point(footA, bottomA) - Point(a, topA);

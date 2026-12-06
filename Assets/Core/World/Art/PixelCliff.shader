@@ -102,8 +102,9 @@ Shader "World/Cliff"
                 half3 color = kind == 2 || abs(facing.x) > 0.5 ? SideTexel(screenTexel)
                     : kind == 3 ? StripTexel(_Body, screenTexel.x, uv.y).rgb
                     : StripTexel(_Face, screenTexel.x, uv.y).rgb;
-                // Growth hangs over the top edge of every wall but the lower ones of a tall cliff.
-                if (kind != 3)
+                // Growth hangs over the top edge of face strips facing south. Side walls are seen almost edge-on, where it
+                // would fill them; the lower walls of a tall cliff and plain side rock have none.
+                if (kind == 0 && abs(facing.x) <= 0.5)
                 {
                     half4 growth = StripTexel(_Growth, screenTexel.x, uv.y);
                     if (growth.a > 0.5) color = growth.rgb;
