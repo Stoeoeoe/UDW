@@ -257,6 +257,15 @@ The house is drawn with `World/Lit` (stepped light, per-texel shadow test starte
 its volume (walls up to the eave, then the roof) to the occluder field, so it casts and receives shadows like
 everything else. The POC levels the footprint and a one-tile margin before building the terrain.
 
+A 3D model that is not a house (the Suzanne test object) stands on the ground through `GroundMesh`: `GroundObject.Stand` sets
+the mesh's parent upright (height along -Z) at the ground height under the object, and `Spin` turns it about its up axis.
+It is lit by `World/Model` (the texture, three light steps, the world's cast shadows and, if set, lines where the surface turns
+edge-on) and shown by `ModelSprite`, which keeps it from shimmering as it turns: a second camera with the same sheared
+projection renders the model alone, on the `ModelCapture` layer (the world's camera leaves that layer out), at
+`supersample` times the world's resolution, and an upright quad at the south edge of the model's footprint shrinks the image to world
+pixels by averaging (`World/Model Sprite`), keeps pixels the model mostly fills and outlines them. The model sorts against the
+world as one sprite. Textures need their empty areas filled with border colour, as mipmaps blend them.
+
 ## Island preview
 
 **Tools > World > Island Preview** shows the island of the open scene's generated location outside play mode, as the

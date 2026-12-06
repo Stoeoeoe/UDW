@@ -9,7 +9,8 @@ namespace Core.World
     /// whose ground has height is loaded (<see cref="GroundSurface.Current"/>), every sprite below the object stands upright on
     /// the terrain on its bottom edge (<see cref="UprightSprite"/>), since its art is drawn for the top-down view; sprites
     /// it gets later, such as a crop's next growth stage, stand up as they arrive. Elsewhere it does nothing. Each sprite
-    /// must sit on a child of the object, which keeps the ground point.
+    /// must sit on a child of the object, which keeps the ground point. A 3D mesh stands on the ground through a
+    /// <see cref="GroundMesh"/> on a child.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GroundObject : MonoBehaviour
@@ -37,6 +38,7 @@ namespace Core.World
         {
             var ground = GroundSurface.Current;
             if (ground == null) return;
+            foreach (var mesh in GetComponentsInChildren<GroundMesh>(true)) mesh.Bind(ground.Heights, ground.Origin);
             foreach (var sprite in GetComponentsInChildren<SpriteRenderer>(true))
             {
                 if (sprite.transform == transform)

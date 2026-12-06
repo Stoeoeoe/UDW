@@ -42,6 +42,7 @@ namespace Core.World
             _camera = GetComponent<UnityEngine.Camera>();
             _camera.orthographic = true;
             _camera.allowMSAA = false;
+            _camera.cullingMask &= ~ModelSprite.Mask;
             CreateOutput();
         }
 
