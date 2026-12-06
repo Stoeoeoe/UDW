@@ -1120,7 +1120,18 @@
       "opacity": 1,
       "zOrder": 4,
       "sortingLayer": "ground",
-      "entities": []
+      "entities": [
+        {
+          "id": "home_bed",
+          "typeId": "base:bed",
+          "position": [
+            32,
+            112
+          ],
+          "properties": {},
+          "layerId": "layer-1793949256895"
+        }
+      ]
     },
     {
       "id": "layer-1795335589180",
