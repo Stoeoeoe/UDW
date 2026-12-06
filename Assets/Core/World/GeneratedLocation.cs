@@ -49,6 +49,8 @@ namespace Core.World
 
         [Tooltip("Ocean water profile the island's sea is drawn with, such as Ocean_1.")]
         [SerializeField] private WaterProfile seaProfile;
+        [Tooltip("The island's ponds' water, a World/Pond material: still water in the look of the sea, timed by the sea profile.")]
+        [SerializeField] private Material pondMaterial;
 
         [Tooltip("Material with the World/Ocean shader.")]
         [SerializeField] private Material oceanMaterial;
@@ -339,14 +341,16 @@ namespace Core.World
             GroundMaterialMap materials, BakedIsland baked, IReadOnlyList<Vector2Int> treeTiles, int houseLevel)
         {
             _groundCanvas = new GroundCanvas(materials, maps, heights, terrainPalette, generation.seed,
-                baked?.Roads ?? Array.Empty<GroundRoad>());
+                baked?.Roads ?? Array.Empty<GroundRoad>(), baked?.PondWater);
             var land = scenery.CreateLand(heights, materials, _groundCanvas, landMaterial, baked != null ? Scenery.SeaLevel : null);
             // On an island the beach meets the sea without a cliff, so cliffs start at the drops onto the beach.
             var cliffCurves = scenery.CreateCliffs(land, heights, cliff, cliffMaterial, cliffShadowMaterial, baked != null ? 2 : 1);
             if (baked != null)
             {
                 scenery.CreateSea(heights, seaProfile, oceanMaterial, island.SwellDirection);
-                scenery.CreatePonds(island.DrawnWater, spriteMaterial);
+                if (island.DrawnWater.Count > 0 && !pondMaterial)
+                    throw new InvalidOperationException($"Island '{island.MapId}' has ponds; the generated location needs a pond material.");
+                scenery.CreatePonds(island.DrawnWater, baked.PondWater, baked.PondCount, pondMaterial, seaProfile);
             }
             // Ladders stand on the terrain at the foot of their face; only characters climb the raised ground.
             scenery.CreateLadders(heights, ladderSprite, spriteMaterial);

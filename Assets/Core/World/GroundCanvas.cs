@@ -35,10 +35,10 @@ namespace Core.World
         }
 
         public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
-            IReadOnlyList<GroundRoad> roads)
+            IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null)
         {
             _palette = palette;
-            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed, roads);
+            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed, roads, pondBeds);
             _pixels = (Color32[])_ground.Clone();
             _width = materials.Width * TileSize / GroundMaterialMap.CellsPerTile;
             _height = materials.Height * TileSize / GroundMaterialMap.CellsPerTile;

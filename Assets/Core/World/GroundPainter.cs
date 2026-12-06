@@ -18,6 +18,7 @@ namespace Core.World
     ///   scattered patches (<see cref="PaintPatch"/>);
     /// - the texel of that material's tile, a variant picked per tile, or of its patch tile where the material's patch
     ///   noise is high: patches have ragged two-texel edges like material borders;
+    /// - under ponds, mud for their beds, and around them banks of wet mud and damp grass (<see cref="PaintBanks"/>);
     /// - the palette's rim tint where it borders a material stacked lower, and on roads their wear (<see cref="WearRoad"/>).
     /// Then each definition's detail is stamped over its material, keeping clear of other materials, evenly or only where
     /// its clump noise is high.
@@ -35,8 +36,11 @@ namespace Core.World
         /// <param name="maps">The world's tile levels and slopes, which the height field was built from.</param>
         /// <param name="heights">The drawn height of every texel.</param>
         /// <param name="roads">Roads painted over the ground as curves.</param>
+        /// <param name="pondBeds">
+        /// Where ponds lie, one value per texel, 0 where dry; their beds are mud, which shows through the shallows.
+        /// </param>
         public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
-            TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads)
+            TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null)
         {
             if (maps.Width * GroundMaterialMap.CellsPerTile != materials.Width || maps.Height * GroundMaterialMap.CellsPerTile != materials.Height
                 || heights.Width != maps.Width * TileSize || heights.Height != maps.Height * TileSize)
@@ -48,8 +52,20 @@ namespace Core.World
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
                 material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y);
-            var roadMarks = roads.Count > 0 ? new RoadMarks(width * height) : null;
+            var roadMarks = roads.Count > 0 || pondBeds != null ? new RoadMarks(width * height) : null;
             foreach (var road in roads) PaintRoad(road, material, roadMarks, maps, heights);
+            if (pondBeds != null)
+            {
+                if (pondBeds.Length != material.Length) throw new ArgumentException("The pond beds must cover the world's texels.", nameof(pondBeds));
+                for (var i = 0; i < material.Length; i++)
+                {
+                    if (pondBeds[i] == 0) continue;
+                    material[i] = (byte)GroundMaterial.Mud;
+                    roadMarks.Across[i] = float.MaxValue;
+                    roadMarks.Patch[i] = RoadMarks.NoPatch;
+                }
+                PaintBanks(pondBeds, roadMarks, width, height);
+            }
 
             var tiles = new Color32[definitions.Length][];
             var patchTiles = new Color32[definitions.Length][];
@@ -87,6 +103,12 @@ namespace Core.World
                         + Variant(x / TileSize, y / TileSize, trodden, troddenArt.width / TileSize) * TileSize + x % TileSize];
                     colour = roadMarks.Bare[index] ? surface : Flatten(colour, surface);
                     colour = Scale(colour, roadMarks.Shade[index]);
+                }
+                if (roadMarks != null && roadMarks.Damp[index] > 0)
+                {
+                    // Damp ground: darker and a little greener.
+                    var dampened = new Color32((byte)(colour.r * 0.68f), (byte)(colour.g * 0.8f), (byte)(colour.b * 0.74f), colour.a);
+                    colour = Color32.Lerp(colour, dampened, roadMarks.Damp[index] / 0.38f);
                 }
                 pixels[index] = colour;
 
@@ -157,6 +179,8 @@ namespace Core.World
             public readonly bool[] Bare;
             /// <summary>Each patch's own shade, so the patches read as a patchwork.</summary>
             public readonly float[] Shade;
+            /// <summary>How damp the ground is beside a pond, darkening it, from 0.</summary>
+            public readonly float[] Damp;
 
             public RoadMarks(int count)
             {
@@ -168,6 +192,7 @@ namespace Core.World
                 Array.Fill(Patch, NoPatch);
                 Bare = new bool[count];
                 Shade = new float[count];
+                Damp = new float[count];
                 Array.Fill(Across, float.MaxValue);
             }
         }
@@ -258,6 +283,65 @@ namespace Core.World
                     marks.Wide[index] = road.Width >= 1.5f;
                 }
                 start += length;
+            }
+        }
+
+        /// <summary>Texels of wet mud along a pond's waterline, at its narrowest and as much again where it widens.</summary>
+        private const float WaterlineWidth = 1.5f;
+        private const float WaterlineSwell = 2f;
+        /// <summary>Texels of damp grass beyond the mud, at its narrowest and as much again where it widens.</summary>
+        private const float DampWidth = 5f;
+        private const float DampSwell = 4f;
+        /// <summary>Texels along the shore between the bank's turns in width.</summary>
+        private const float BankWidthSpacing = 20;
+
+        /// <summary>
+        /// A pond's bank, in bands that follow the shoreline: a thin ring of wet, dark mud at the waterline, then damp,
+        /// darker grass fading into the ground in two steps. Both bands swell and narrow smoothly along the shore, and the
+        /// step between them is grainy, so the bank reads as worn ground rather than a drawn ring. The ground keeps its
+        /// material and detail; the bands only darken it.
+        /// </summary>
+        private static void PaintBanks(byte[] water, RoadMarks marks, int width, int height)
+        {
+            // Each texel's distance to the nearest water, by two chamfer passes.
+            var distance = new float[water.Length];
+            for (var i = 0; i < water.Length; i++) distance[i] = water[i] != 0 ? 0 : float.MaxValue;
+            void Relax(int x, int y, int dx, int dy, float cost)
+            {
+                int nx = x + dx, ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height) return;
+                var index = y * width + x;
+                distance[index] = Mathf.Min(distance[index], distance[ny * width + nx] + cost);
+            }
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                Relax(x, y, -1, 0, 1); Relax(x, y, 0, -1, 1); Relax(x, y, -1, -1, 1.4f); Relax(x, y, 1, -1, 1.4f);
+            }
+            for (var y = height - 1; y >= 0; y--)
+            for (var x = width - 1; x >= 0; x--)
+            {
+                Relax(x, y, 1, 0, 1); Relax(x, y, 0, 1, 1); Relax(x, y, 1, 1, 1.4f); Relax(x, y, -1, 1, 1.4f);
+            }
+
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                var index = y * width + x;
+                var d = distance[index];
+                if (d == 0 || d > WaterlineWidth + WaterlineSwell + DampWidth + DampSwell + 1) continue;
+                // Smooth noise over the ground sets how wide the bands are here, so they swell and narrow along the shore.
+                var mud = WaterlineWidth + WaterlineSwell * Noise(x, y, BankWidthSpacing, 4021);
+                var damp = mud + DampWidth + DampSwell * Noise(x, y, BankWidthSpacing * 1.5f, 977);
+                var grain = (Hash(x >> 1, y >> 1) - 0.5f) * 1.5f;
+                if (d <= mud + grain * 0.5f)
+                {
+                    marks.Patch[index] = (byte)GroundMaterial.Mud;
+                    marks.Bare[index] = true;
+                    marks.Shade[index] = 0.82f;
+                }
+                else if (d <= damp + grain)
+                    marks.Damp[index] = d - mud < (damp - mud) * 0.45f + grain ? 0.38f : 0.2f;
             }
         }
 

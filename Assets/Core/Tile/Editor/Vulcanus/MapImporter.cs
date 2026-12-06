@@ -193,7 +193,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
-                mapComponent.SetDrawnWater(drawnWater.Keys.ToArray());
+                mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
                 mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
 
@@ -207,6 +207,20 @@ namespace Core.Tile.Editor.Vulcanus
                 Object.DestroyImmediate(mapRoot);
                 throw;
             }
+        }
+
+        /// <summary>A drawn water layer's mask, run-length encoded; empty for a layer without bodies.</summary>
+        private static VulcanusImportedMap.DrawnWaterMask DrawnWaterMask(List<DrawnWaterBody> bodies)
+        {
+            var mask = bodies.FirstOrDefault()?.Mask;
+            if (mask == null) return new VulcanusImportedMap.DrawnWaterMask { runs = Array.Empty<int>() };
+            var runs = new List<int>();
+            foreach (var value in mask.Values)
+            {
+                if (runs.Count > 0 && runs[^2] == value) runs[^1]++;
+                else runs.AddRange(new[] { (int)value, 1 });
+            }
+            return new VulcanusImportedMap.DrawnWaterMask { width = mask.Width, height = mask.Height, runs = runs.ToArray() };
         }
 
         // ── Roads ─────────────────────────────────────────────────────────────

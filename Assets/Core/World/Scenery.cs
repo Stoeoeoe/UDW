@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
 using UnityEngine;
@@ -339,14 +340,22 @@ namespace Core.World
             }
         }
 
+        /// <summary>Distance from a pond's shore, in pixels, beyond which its water is all the same depth.</summary>
+        public const float PondShoreRange = 24;
+
         /// <summary>
-        /// The island's ponds: copies of its drawn water layers (<see cref="VulcanusImportedMap.DrawnWater"/>) on a grid at
-        /// the logical cells, so their gameplay tiles block the way and mark freshwater as on imported maps. Each body's
-        /// surface and bank lies flat a hair above the ground of its level (<see cref="BakedIsland.PondLevel"/>), like
-        /// tile marks, so the land does not hide it. Banks are drawn with the world's sprite material, as other marks on
-        /// the ground are.
+        /// The island's ponds. Copies of its drawn water layers (<see cref="VulcanusImportedMap.DrawnWater"/>) sit on a grid at
+        /// the logical cells, so their gameplay tiles block the way and mark freshwater as on imported maps; their drawn
+        /// surfaces and banks are hidden, as the ground painter paints the banks into the ground. The water itself
+        /// is drawn in the sea's look by the pond material (World/Pond, still water without surf), over a muddy bed the ground painter
+        /// lays under it (<see cref="GroundPainter"/>): one mesh over each body's pixels
+        /// at its level (<see cref="BakedIsland.PondLevel(IEnumerable{Vector2Int}, WorldMaps, string)"/>), deepening with
+        /// the distance from its shore, at the sea profile's pixel size and animation rate.
         /// </summary>
-        public void CreatePonds(IReadOnlyList<Tilemap> layers, Material spriteMaterial)
+        /// <param name="water">The ponds' water (<see cref="BakedIsland.PondWater"/>).</param>
+        /// <param name="ponds">How many ponds the water holds.</param>
+        public void CreatePonds(IReadOnlyList<Tilemap> layers, byte[] water, int ponds, Material pondMaterial,
+            WaterProfile seaProfile)
         {
             if (layers.Count == 0) return;
             var grid = new GameObject("Ponds", typeof(Grid));
@@ -355,12 +364,99 @@ namespace Core.World
             {
                 var layer = UnityEngine.Object.Instantiate(source.gameObject, grid.transform, false);
                 layer.name = source.name;
-                foreach (Transform part in layer.transform)
-                {
-                    part.localPosition = new Vector3(0, 0, -BakedIsland.PondLevel(part.GetComponent<Tilemap>(), _maps) - 0.05f);
-                    if (!part.TryGetComponent<WaterBody>(out _)) part.GetComponent<TilemapRenderer>().sharedMaterial = spriteMaterial;
-                }
+                // The water is drawn below, and the banks are painted into the ground (GroundPainter); the layer's gameplay
+                // tiles stay.
+                foreach (Transform part in layer.transform) part.gameObject.SetActive(false);
             }
+            if (ponds == 0) return;
+
+            const int pixels = LowResCamera.PixelsPerUnit;
+            int width = _maps.Width * pixels, height = _maps.Height * pixels;
+            var distances = PondDistances(water, width, height);
+            _owned.Add(distances);
+            for (var pond = 1; pond <= ponds; pond++)
+            {
+                var id = (byte)pond;
+                var tiles = new HashSet<Vector2Int>();
+                for (var y = 0; y < height; y++)
+                for (var x = 0; x < width; x++)
+                    if (water[y * width + x] == id) tiles.Add(new Vector2Int(x / pixels, y / pixels));
+                if (tiles.Count == 0) continue;
+                var level = BakedIsland.PondLevel(tiles, _maps, $"pond {pond}");
+                var mesh = PondMesh(water, width, height, id, -level - 0.02f);
+                _owned.Add(mesh);
+                var properties = new MaterialPropertyBlock();
+                seaProfile.Apply(properties, pixels);
+                properties.SetTexture("_ShoreDistances", distances);
+                properties.SetFloat("_ShoreRange", PondShoreRange);
+                Create("Pond water", mesh, pondMaterial, properties);
+            }
+        }
+
+        /// <summary>
+        /// Each pond pixel's distance to the nearest dry pixel, capped at <see cref="PondShoreRange"/>; dry pixels are 0.
+        /// One texel per world pixel, as the ocean shader reads the sea's shore distances.
+        /// </summary>
+        private static Texture2D PondDistances(byte[] water, int width, int height)
+        {
+            // Two chamfer passes, a straight step costing 1 and a diagonal 1.4.
+            var distance = new float[water.Length];
+            for (var i = 0; i < water.Length; i++) distance[i] = water[i] == 0 ? 0 : PondShoreRange;
+            void Relax(int x, int y, int dx, int dy, float cost)
+            {
+                int nx = x + dx, ny = y + dy;
+                var neighbour = nx < 0 || ny < 0 || nx >= width || ny >= height ? 0 : distance[ny * width + nx];
+                var index = y * width + x;
+                distance[index] = Mathf.Min(distance[index], neighbour + cost);
+            }
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                if (water[y * width + x] == 0) continue;
+                Relax(x, y, -1, 0, 1); Relax(x, y, 0, -1, 1); Relax(x, y, -1, -1, 1.4f); Relax(x, y, 1, -1, 1.4f);
+            }
+            for (var y = height - 1; y >= 0; y--)
+            for (var x = width - 1; x >= 0; x--)
+            {
+                if (water[y * width + x] == 0) continue;
+                Relax(x, y, 1, 0, 1); Relax(x, y, 0, 1, 1); Relax(x, y, 1, 1, 1.4f); Relax(x, y, -1, 1, 1.4f);
+            }
+
+            var texture = new Texture2D(width, height, TextureFormat.RFloat, false, true)
+            {
+                name = "Pond shore distances",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixelData(distance, 0);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        /// <summary>A flat mesh over a pond body's pixels, one quad per run of them along each row, in tile units.</summary>
+        private static Mesh PondMesh(byte[] water, int width, int height, byte id, float z)
+        {
+            const float pixel = 1f / LowResCamera.PixelsPerUnit;
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                if (water[y * width + x] != id || (x > 0 && water[y * width + x - 1] == id)) continue;
+                var end = x;
+                while (end + 1 < width && water[y * width + end + 1] == id) end++;
+                var first = vertices.Count;
+                vertices.Add(new Vector3(x * pixel, y * pixel, z));
+                vertices.Add(new Vector3(x * pixel, (y + 1) * pixel, z));
+                vertices.Add(new Vector3((end + 1) * pixel, (y + 1) * pixel, z));
+                vertices.Add(new Vector3((end + 1) * pixel, y * pixel, z));
+                triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            }
+            var mesh = new Mesh { name = "Pond water", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         public void CreateDecorations(IEnumerable<(Sprite Sprite, Vector2 GroundPoint)> decorations, IGroundHeight ground,

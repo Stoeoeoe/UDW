@@ -34,6 +34,31 @@ namespace Core.Tile.Vulcanus
             public bool patchy;
         }
 
+        /// <summary>
+        /// A drawn water layer's mask at the map's pixel resolution: for each pixel, row-major from the top-left, 0 for
+        /// no water or a body's position in the layer plus one, run-length encoded as value and count pairs.
+        /// </summary>
+        [Serializable]
+        public struct DrawnWaterMask
+        {
+            public int width;
+            public int height;
+            public int[] runs;
+
+            /// <summary>The mask's values, one per pixel, row-major from the top-left.</summary>
+            public byte[] Decode()
+            {
+                var values = new byte[width * height];
+                var at = 0;
+                for (var i = 0; i < runs.Length; i += 2)
+                {
+                    Array.Fill(values, (byte)runs[i], at, runs[i + 1]);
+                    at += runs[i + 1];
+                }
+                return values;
+            }
+        }
+
         [SerializeField] private string mapId;
         [SerializeField] private string mapName;
         [SerializeField] private int width;
@@ -70,6 +95,8 @@ namespace Core.Tile.Vulcanus
         [Header("Water")]
         [Tooltip("The map's drawn water layers, each holding its bodies' surfaces and banks as children.")]
         [SerializeField] private Tilemap[] drawnWater = Array.Empty<Tilemap>();
+        [Tooltip("Each drawn water layer's mask, in the same order as its layers.")]
+        [SerializeField] private DrawnWaterMask[] drawnWaterMasks = Array.Empty<DrawnWaterMask>();
 
         [Tooltip("The map's swell travel direction, from its location metadata; zero keeps the water profile's own.")]
         [SerializeField] private Vector2 swellDirection;
@@ -135,7 +162,16 @@ namespace Core.Tile.Vulcanus
         /// cell that is mostly water, and its bodies' surfaces and banks as child tilemaps.
         /// </summary>
         public IReadOnlyList<Tilemap> DrawnWater => drawnWater;
-        public void SetDrawnWater(Tilemap[] layers) => drawnWater = layers;
+
+        /// <summary>Each drawn water layer's mask, in the order of <see cref="DrawnWater"/>.</summary>
+        public IReadOnlyList<DrawnWaterMask> DrawnWaterMasks => drawnWaterMasks;
+
+        public void SetDrawnWater(Tilemap[] layers, DrawnWaterMask[] masks)
+        {
+            if (layers.Length != masks.Length) throw new ArgumentException("Each drawn water layer needs its mask.");
+            drawnWater = layers;
+            drawnWaterMasks = masks;
+        }
 
         public Vector2 SwellDirection => swellDirection;
         public void SetSwellDirection(Vector2 direction) => swellDirection = direction;

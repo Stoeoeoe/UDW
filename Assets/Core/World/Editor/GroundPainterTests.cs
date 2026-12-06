@@ -216,6 +216,26 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void APondsBedIsMudWithoutTheGroundsDetail()
+        {
+            var maps = new WorldMaps(4, 4);
+            var materials = new GroundMaterialMap(4, 4);
+            materials.FillTiles(new RectInt(0, 0, 4, 4), GroundMaterial.Grass);
+            var heights = new TerrainHeightField(maps, 1);
+            var beds = new byte[heights.Width * heights.Height];
+            for (var y = 16; y < 48; y++)
+            for (var x = 16; x < 48; x++)
+                beds[y * heights.Width + x] = 1;
+            var flowers = Stamp(new Color32(255, 0, 255, 255));
+            var palette = Palette(grass => grass.scatter = new[] { new TerrainScatter { stamps = flowers, perTile = 4 } });
+
+            var pixels = GroundPainter.PaintPixels(materials, maps, heights, palette, 1, Array.Empty<GroundRoad>(), beds);
+
+            for (var i = 0; i < beds.Length; i++)
+                if (beds[i] != 0) Assert.AreEqual(Grey(GroundMaterial.Mud), pixels[i], $"Texel {i % heights.Width},{i / heights.Width} under the pond");
+        }
+
+        [Test]
         public void EveryTileTakesOneOfItsMaterialsVariantsAndBordersOverLowerMaterialsTakeTheRimTint()
         {
             Color32 light = new(200, 200, 200, 255), dark = new(160, 160, 160, 255);

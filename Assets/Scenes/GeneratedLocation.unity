@@ -215,6 +215,7 @@ MonoBehaviour:
   - terrainId: stone_road
     material: 7
   seaProfile: {fileID: 11400000, guid: 77659a698a2ff944ea8f74f96496376b, type: 2}
+  pondMaterial: {fileID: 2100000, guid: 1bf3b4767e244ba88084fa4905abb981, type: 2}
   oceanMaterial: {fileID: 2100000, guid: 10af24adce9381e4a8f84c5d9e10b3e7, type: 2}
   terrainPreview: 0
   terrainPreviewMaterial: {fileID: 2100000, guid: 562d36bb1e230184eb97beacfd0d8ac2, type: 2}

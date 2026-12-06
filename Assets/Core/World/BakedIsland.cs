@@ -35,6 +35,15 @@ namespace Core.World
         /// <summary>The tiles the roads mostly cover, with the road's material, which they take for gameplay.</summary>
         public IReadOnlyDictionary<Vector2Int, GroundMaterial> RoadTiles { get; }
 
+        /// <summary>
+        /// The ponds' water at the world's pixel resolution, row-major from the south-west corner: 0 where dry, else the
+        /// pond's number from 1, counting the bodies of every drawn water layer in turn.
+        /// </summary>
+        public byte[] PondWater { get; }
+
+        /// <summary>How many ponds <see cref="PondWater"/> holds.</summary>
+        public int PondCount { get; }
+
         /// <summary>The pond tiles of freshwater, which refill a watering can.</summary>
         public IReadOnlyList<Vector2Int> Freshwater { get; }
 
@@ -88,6 +97,7 @@ namespace Core.World
             }
             Water = water;
             Freshwater = freshwater;
+            (PondWater, PondCount) = ReadPondWater(map, Maps);
 
             // The seabed takes sand until the island has water drawn over it.
             Materials = new GroundMaterialMap(map.Width, map.Height);
@@ -146,6 +156,35 @@ namespace Core.World
             Decorations = decorations;
         }
 
+        /// <summary>The drawn water layers' masks as one pixel map of numbered ponds (<see cref="PondWater"/>).</summary>
+        private static (byte[] Water, int Count) ReadPondWater(VulcanusImportedMap map, WorldMaps maps)
+        {
+            const int pixels = LowResCamera.PixelsPerUnit;
+            int width = maps.Width * pixels, height = maps.Height * pixels;
+            var water = new byte[width * height];
+            var count = 0;
+            foreach (var mask in map.DrawnWaterMasks)
+            {
+                if (mask.runs.Length == 0) continue;
+                if (mask.width != width || mask.height != height)
+                    throw new InvalidOperationException($"Map '{map.MapId}' has a water mask of {mask.width}x{mask.height} pixels, not the map's {width}x{height}.");
+                var values = mask.Decode();
+                var highest = 0;
+                for (var row = 0; row < height; row++)
+                for (var x = 0; x < width; x++)
+                {
+                    var value = values[row * width + x];
+                    if (value == 0) continue;
+                    // Mask rows run from the top; the world's from the south.
+                    water[(height - 1 - row) * width + x] = (byte)(count + value);
+                    highest = Math.Max(highest, value);
+                }
+                count += highest;
+            }
+            if (count > byte.MaxValue) throw new InvalidOperationException($"Map '{map.MapId}' has more than {byte.MaxValue} ponds.");
+            return (water, count);
+        }
+
         /// <summary>
         /// The level a pond's surface or bank lies flat on. Ponds lie on flat land at one level, so the water stays level
         /// and its bank meets the ground all round.
@@ -153,17 +192,26 @@ namespace Core.World
         /// <param name="part">A body's surface or bank, a child tilemap of a drawn water layer.</param>
         public static int PondLevel(Tilemap part, WorldMaps maps)
         {
-            int? level = null;
+            var cells = new List<Vector2Int>();
             foreach (var cell in part.cellBounds.allPositionsWithin)
+                if (part.HasTile(cell)) cells.Add(new Vector2Int(cell.x, cell.y));
+            return PondLevel(cells, maps, part.name);
+        }
+
+        /// <summary>The level a pond's tiles lie flat on (<see cref="PondLevel(Tilemap, WorldMaps)"/>).</summary>
+        /// <param name="name">The pond part, for the error when its tiles are not flat at one level.</param>
+        public static int PondLevel(IEnumerable<Vector2Int> tiles, WorldMaps maps, string name)
+        {
+            int? level = null;
+            foreach (var cell in tiles)
             {
-                if (!part.HasTile(cell)) continue;
                 if (cell.x < 0 || cell.y < 0 || cell.x >= maps.Width || cell.y >= maps.Height || maps.Sea[maps.Index(cell.x, cell.y)]
                     || maps.SlopeAt(cell.x, cell.y) != TileSlope.Flat || (level ?? maps.LevelAt(cell.x, cell.y)) != maps.LevelAt(cell.x, cell.y))
                     throw new InvalidOperationException(
-                        $"Pond part '{part.name}' reaches tile {cell.x},{cell.y}, off flat land at one level. Ponds must lie on flat land at one level.");
+                        $"Pond part '{name}' reaches tile {cell.x},{cell.y}, off flat land at one level. Ponds must lie on flat land at one level.");
                 level = maps.LevelAt(cell.x, cell.y);
             }
-            return level ?? throw new InvalidOperationException($"Pond part '{part.name}' has no tiles.");
+            return level ?? throw new InvalidOperationException($"Pond part '{name}' has no tiles.");
         }
 
         /// <summary>How far the sand edge wanders, as a share of the blend between two tiles (below 0.5).</summary>

@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: PixelPond
+  m_Shader: {fileID: 4800000, guid: 2c28ae25ddb8ef640812e576e87edcaf, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ShoreDistances:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _RippleStrength: 0.6
+    m_Colors:
+    - _CausticColor: {r: 0.8, g: 1, b: 0.88, a: 0.35}
+    - _Caustics: {r: 1, g: 9, b: 9, a: 0.5}
+    - _DeepBands: {r: 14, g: 18, b: 0, a: 0}
+    - _DepthBands: {r: 2, g: 4, b: 7, a: 10}
+    - _EdgeColor: {r: 0.19999996, g: 0.15999997, b: 0.09999997, a: 0.35}
+    - _GlintColor: {r: 1, g: 1, b: 0.92, a: 1}
+    - _Water0: {r: 0.45, g: 0.75, b: 0.54999995, a: 0.35}
+    - _Water1: {r: 0.24999997, g: 0.62, b: 0.52, a: 0.55}
+    - _Water2: {r: 0.13999996, g: 0.5, b: 0.47999996, a: 0.72}
+    - _Water3: {r: 0.079999976, g: 0.39999998, b: 0.45, a: 0.85}
+    - _Water4: {r: 0.059999965, g: 0.31999996, b: 0.41999996, a: 0.93}
+    - _Water5: {r: 0.049999982, g: 0.25999996, b: 0.37999994, a: 0.98}
+    - _Water6: {r: 0.04, g: 0.21999997, b: 0.33999997, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
