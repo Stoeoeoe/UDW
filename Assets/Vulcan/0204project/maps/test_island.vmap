@@ -6083,20 +6083,20 @@
         {
           "id": "trees-15",
           "objectId": "base:tree",
-          "x": 216,
-          "y": 207
-        },
-        {
-          "id": "trees-16",
-          "objectId": "base:tree",
           "x": 456,
           "y": 319
         },
         {
+          "id": "trees-16",
+          "objectId": "base:tree",
+          "x": 232,
+          "y": 239
+        },
+        {
           "id": "trees-17",
           "objectId": "base:tree",
-          "x": 328,
-          "y": 271
+          "x": 184,
+          "y": 191
         },
         {
           "id": "scenery.forage.1",
@@ -6198,6 +6198,16 @@
       "position": [
         472,
         248
+      ],
+      "properties": {}
+    },
+    {
+      "id": "suzanne-0",
+      "typeId": "base:suzanne",
+      "label": "Suzanne",
+      "position": [
+        248,
+        280
       ],
       "properties": {}
     }
