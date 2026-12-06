@@ -11,31 +11,14 @@ import {
 import { fileSystem } from './fileSystem';
 import { useEditorStore } from '../store/useEditorStore';
 import { useAppSettingsStore } from '../store/useAppSettingsStore';
-import { WorkspaceDocument, WorkspaceTab } from '../types/workspace';
+import { WorkspaceTab } from '../types/workspace';
 import { addMissingDefinitionLayers, ensureNavigationLayer } from '../store/storeHelpers';
 import { deserializeMap } from './mapMigration';
 import { migrateMapToEncodedData } from './tileRef';
 import { Map as GameMap, Project, Tileset } from '../types/schema';
+import { registerWorkspaceTabSaveOverride, workspaceSaveOverrides } from './workspaceSaveOverrides';
 
-type WorkspaceSaveOverride = {
-  saveTab?: (tab: WorkspaceTab) => Promise<void>;
-  saveAll?: () => Promise<void>;
-  discardTab?: (tab: WorkspaceTab) => Promise<void>;
-};
-
-const workspaceSaveOverrides = new Map<WorkspaceDocument['kind'], WorkspaceSaveOverride>();
-
-export function registerWorkspaceTabSaveOverride(
-  kind: WorkspaceDocument['kind'],
-  override: WorkspaceSaveOverride,
-): () => void {
-  workspaceSaveOverrides.set(kind, override);
-  return () => {
-    if (workspaceSaveOverrides.get(kind) === override) {
-      workspaceSaveOverrides.delete(kind);
-    }
-  };
-}
+export { registerWorkspaceTabSaveOverride };
 
 export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
   if (!tab) return false;

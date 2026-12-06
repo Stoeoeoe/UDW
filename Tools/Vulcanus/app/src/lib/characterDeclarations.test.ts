@@ -130,17 +130,13 @@ describe('Unity character declaration and position handoff', () => {
       preview(s, { kind: 'setup' }).characters.find((a) => a.id === 'guest')?.position,
     ).toBeNull();
     expect(s.onStart![0].arguments.position).toEqual({ anchor: 'gone' });
-    expect(() =>
-      parseCutscene({
-        ...s,
-        onStart: [
-          {
-            ...spawn,
-            arguments: { ...spawn.arguments, position: { anchor: 'meeting', x: 1, y: 2 } },
-          },
-        ],
-      }),
-    ).toThrow();
+    // Arguments may also hold data tables, so a mixed shape parses; the action's position parameter rejects it.
+    s.onStart![0].arguments.position = { anchor: 'meeting', x: 1, y: 2 };
+    expect(
+      validateCutscene(s, actions, refs).some(
+        (d) => d.message === 'Choose integer map-pixel coordinates or a map anchor',
+      ),
+    ).toBe(true);
   });
   it('spawns with unknown facing, folds later effects, and restores the spawn point on completion/skip', () => {
     const s = scene();

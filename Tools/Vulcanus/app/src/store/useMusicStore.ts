@@ -7,7 +7,7 @@ import {
   type TrackTarget,
 } from '../lib/musicApi';
 import { useSaveStore } from '../lib/saveManager';
-import { registerWorkspaceTabSaveOverride } from '../lib/workspaceSaveActions';
+import { registerWorkspaceTabSaveOverride } from '../lib/workspaceSaveOverrides';
 import { useEditorStore } from './useEditorStore';
 
 interface CueDraft extends MusicCue {

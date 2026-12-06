@@ -204,7 +204,7 @@ namespace Interaction.Editor
                     Hop(_character).Complete(true);
                     var snapshot = PlayerInteractionContextSnapshot.Empty() with { SceneReady = true, Character = _character };
                     Set(context, "<CurrentSnapshot>k__BackingField", snapshot with { WorldInteractionBlocked = true });
-                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
                     InputSystem.Update();
                     Assert.That(input.InteractPressed, Is.True, "The fixture must deliver an actual Interact press.");
                     _character.GetAbility<CharacterOccupationAbility>().Tick();
@@ -213,7 +213,7 @@ namespace Interaction.Editor
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                     InputSystem.Update();
                     Set(context, "<CurrentSnapshot>k__BackingField", snapshot);
-                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
                     InputSystem.Update();
                     _character.GetAbility<CharacterOccupationAbility>().Tick();
                     Assert.That(_character.Occupation.Phase, Is.EqualTo(CharacterOccupation.OccupationPhase.Exiting));

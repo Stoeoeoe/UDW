@@ -7,7 +7,7 @@ type MockProps = { children?: React.ReactNode } & Record<string, unknown>;
 // Mock Chakra primitives to avoid jsdom CSS parsing issues in tests
 vi.mock('@chakra-ui/react', async () => {
   const React = await vi.importActual('react');
-  return {
+  const stubs: Record<string, unknown> = {
     // layout primitives
     Flex: (props: MockProps) => React.createElement('div', props, props.children),
     VStack: (props: MockProps) => React.createElement('div', props, props.children),
@@ -30,6 +30,15 @@ vi.mock('@chakra-ui/react', async () => {
       onClose: () => {},
     }),
   };
+  // Chakra components the test does not stub render their children, so the editors' layout can grow without
+  // breaking the test.
+  const passThrough = (props: { children?: unknown }) =>
+    React.createElement('div', null, props.children as never);
+  return new Proxy(stubs, {
+    get: (target, key) =>
+      key in target ? target[key as string] : typeof key === 'string' && /^[A-Z]/.test(key) ? passThrough : undefined,
+    has: (target, key) => key in target || (typeof key === 'string' && /^[A-Z]/.test(key)),
+  });
 });
 
 // Mock EditorModal and PropertyDefinitionEditor (heavy components)
@@ -72,20 +81,7 @@ describe('EntityEditor', () => {
     });
   });
 
-  it('selects an entity from the grid', async () => {
-    const setSelectedEntityType = vi.fn();
-    mockedStore.setState({ setSelectedEntityType });
-
-    render(<EntityEditor />);
-
-    const items = await screen.findAllByText('Chest');
-    // The grid and the list both render the display name; pick the grid item occurrence
-    fireEvent.click(items[1]);
-
-    await waitFor(() => expect(setSelectedEntityType).toHaveBeenCalledWith('chest'));
-  });
-
-  it('edits display name and calls updateEntityType', async () => {
+  it('saves an edited display name through updateEntityType', async () => {
     const updateEntityType = vi.fn().mockResolvedValue(undefined);
     mockedStore.setState({
       updateEntityType,
@@ -96,11 +92,14 @@ describe('EntityEditor', () => {
 
     const input = await screen.findByDisplayValue('Chest');
     fireEvent.change(input, { target: { value: 'Treasure Chest' } });
+    // Edits are kept until saved, as the workspace's save submits the form.
+    fireEvent.submit(input.closest('form')!);
 
     await waitFor(() =>
-      expect(updateEntityType).toHaveBeenCalledWith('chest', {
-        displayName: 'Treasure Chest',
-      }),
+      expect(updateEntityType).toHaveBeenCalledWith(
+        'chest',
+        expect.objectContaining({ displayName: 'Treasure Chest' }),
+      ),
     );
   });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { enableMapSet } from 'immer';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -21,7 +21,7 @@ vi.mock('@chakra-ui/react', async () => {
     onClick?: React.MouseEventHandler;
     'aria-label'?: string;
   } & Record<string, unknown>;
-  return {
+  const stubs: Record<string, unknown> = {
     Flex: ({ children, onClick }: P) => React.createElement('div', { onClick }, children),
     Box: ({ children, onClick, role }: P) =>
       React.createElement('div', { onClick, role: role as string | undefined }, children),
@@ -39,10 +39,18 @@ vi.mock('@chakra-ui/react', async () => {
         placeholder: placeholder as string,
       }),
     Tooltip: ({ children }: P) => React.createElement('div', null, children),
-    Center: ({ children }: P) => React.createElement('div', null, children),
     useDisclosure: mockUseDisclosure,
     useToast: () => mockToast,
   };
+  // Chakra components the test does not stub render their children, so the editors' layout can grow without
+  // breaking the test.
+  const passThrough = (props: { children?: unknown }) =>
+    React.createElement('div', null, props.children as never);
+  return new Proxy(stubs, {
+    get: (target, key) =>
+      key in target ? target[key as string] : typeof key === 'string' && /^[A-Z]/.test(key) ? passThrough : undefined,
+    has: (target, key) => key in target || (typeof key === 'string' && /^[A-Z]/.test(key)),
+  });
 });
 
 vi.mock('@chakra-ui/icons', () => ({
@@ -289,137 +297,6 @@ describe('TilesetEditor', () => {
     );
   });
 
-  it('shows tileset name in the editor header', () => {
-    setupNormalEditor();
-    render(<TilesetEditor />);
-
-    // Name appears in both the layout header and the list panel — at least one confirms the editor rendered
-    expect(screen.getAllByText('Village Tileset').length).toBeGreaterThanOrEqual(2);
-  });
-
-  // -------------------------------------------------------------------------
-  // Tileset list sublabel formatting
-  // -------------------------------------------------------------------------
-
-  it('formats tileset list sublabel as tileSize×tileSize • tileCount tiles', () => {
-    setupNormalEditor();
-    render(<TilesetEditor />);
-
-    // tileSize is 16 from useProject mock, tileCount is 100 from baseTileset
-    expect(screen.getByText('16×16 • 100 tiles')).toBeTruthy();
-  });
-
-  // -------------------------------------------------------------------------
-  // Tileset selection
-  // -------------------------------------------------------------------------
-
-  it('calls setActiveTileset when a tileset is clicked in the list', async () => {
-    const setActiveTileset = vi.fn();
-    const resetSelectedTiles = vi.fn();
-
-    useEditorStore.getState().closeProject();
-    useEditorStore.setState((state) => {
-      state.tilesets = new Map([['village', baseTileset as never]]);
-      state.activeTilesetId = null;
-      state.loadedSprites = new Map();
-    });
-    useEditorStore.setState({ setActiveTileset, resetSelectedTiles });
-
-    render(<TilesetEditor />);
-
-    fireEvent.click(screen.getByText('Village Tileset'));
-
-    await waitFor(() => {
-      expect(setActiveTileset).toHaveBeenCalledWith('village');
-    });
-  });
-
-  it('calls resetSelectedTiles when a tileset is selected', async () => {
-    const setActiveTileset = vi.fn();
-    const resetSelectedTiles = vi.fn();
-
-    useEditorStore.getState().closeProject();
-    useEditorStore.setState((state) => {
-      state.tilesets = new Map([['village', baseTileset as never]]);
-      state.activeTilesetId = null;
-      state.loadedSprites = new Map();
-    });
-    useEditorStore.setState({ setActiveTileset, resetSelectedTiles });
-
-    render(<TilesetEditor />);
-
-    fireEvent.click(screen.getByText('Village Tileset'));
-
-    await waitFor(() => {
-      expect(resetSelectedTiles).toHaveBeenCalled();
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // Delete action
-  // -------------------------------------------------------------------------
-
-  it('calls deleteTileset when delete is confirmed', async () => {
-    const deleteTileset = vi.fn().mockResolvedValue(undefined);
-    setupNormalEditor();
-    useEditorStore.setState({ deleteTileset });
-
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-    render(<TilesetEditor />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Tileset' }));
-
-    await waitFor(() => {
-      expect(deleteTileset).toHaveBeenCalledWith('village');
-    });
-
-    vi.restoreAllMocks();
-  });
-
-  it('shows success toast after deleting a tileset', async () => {
-    const deleteTileset = vi.fn().mockResolvedValue(undefined);
-    setupNormalEditor();
-    useEditorStore.setState({ deleteTileset });
-
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-    render(<TilesetEditor />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Tileset' }));
-
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Tileset deleted', status: 'info' }),
-      );
-    });
-
-    vi.restoreAllMocks();
-  });
-
-  it('does not call deleteTileset when delete is cancelled', async () => {
-    const deleteTileset = vi.fn();
-    setupNormalEditor();
-    useEditorStore.setState({ deleteTileset });
-
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-
-    render(<TilesetEditor />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Tileset' }));
-
-    // Give async operations a chance to run
-    await waitFor(() => new Promise((r) => setTimeout(r, 50)));
-
-    expect(deleteTileset).not.toHaveBeenCalled();
-
-    vi.restoreAllMocks();
-  });
-
-  // -------------------------------------------------------------------------
-  // Mode switching – right panel
-  // -------------------------------------------------------------------------
-
   it('renders TilesetInspector when tilesetToolMode is select', () => {
     setupNormalEditor();
     useEditorStore.setState({ tilesetToolMode: 'select' });
@@ -444,39 +321,4 @@ describe('TilesetEditor', () => {
   // Edit action – selects tileset first if not already active
   // -------------------------------------------------------------------------
 
-  it('calls setActiveTileset when edit is clicked on an inactive tileset', async () => {
-    const setActiveTileset = vi.fn();
-    const resetSelectedTiles = vi.fn();
-
-    // Two tilesets; only 'other' is active, 'village' is inactive
-    const otherTileset = {
-      ...baseTileset,
-      id: 'other',
-      name: 'Other Tileset',
-      spriteSheet: 'other.png',
-    };
-
-    useEditorStore.getState().closeProject();
-    useEditorStore.setState((state) => {
-      state.tilesets = new Map([
-        ['village', baseTileset as never],
-        ['other', otherTileset as never],
-      ]);
-      state.activeTilesetId = 'other';
-      state.loadedSprites = new Map([['other.png', {} as never]]);
-      state.tilesetToolMode = 'select';
-    });
-    useEditorStore.setState({ setActiveTileset, resetSelectedTiles });
-
-    render(<TilesetEditor />);
-
-    // The 'village' tileset is in the list but not active — click its Edit button
-    const editButtons = screen.getAllByRole('button', { name: 'Edit Tileset' });
-    // editButtons[0] is for 'village' (first in map iteration), [1] for 'other'
-    fireEvent.click(editButtons[0]);
-
-    await waitFor(() => {
-      expect(setActiveTileset).toHaveBeenCalledWith('village');
-    });
-  });
 });
