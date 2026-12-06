@@ -12,6 +12,8 @@ import type { BuildingKit } from '../../types/building';
 import { fileSystem } from '../../lib/fileSystem';
 import type { EditorStore } from '../useEditorStore';
 import { isKitManifestPath } from '../../lib/buildings/architectureKit';
+import { appearanceProblems, appearanceSchema } from '../../lib/buildings/kitAppearance';
+import { useResolvedKitsStore } from '../useResolvedKitsStore';
 
 type ImmerStateCreator<T> = StateCreator<
   EditorStore,
@@ -42,6 +44,14 @@ export function validateBuildingKit(kit: BuildingKit): string[] {
   const errors: string[] = [];
   if (!kit.name.trim()) errors.push('The kit needs a name.');
   if (!isKitManifestPath(kit.source)) errors.push('The kit needs a 3D kit manifest (.json).');
+  if (kit.appearance !== undefined) {
+    const result = appearanceSchema.safeParse(kit.appearance);
+    const store = useResolvedKitsStore.getState();
+    const loaded = store.kits[kit.id];
+    if (!result.success) errors.push(...result.error.issues.map((issue) => issue.message));
+    else if (loaded?.status === 'ready' && store.sources[kit.id] === kit.source)
+      errors.push(...appearanceProblems(result.data, loaded.kit));
+  }
   return errors;
 }
 

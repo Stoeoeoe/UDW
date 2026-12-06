@@ -12,7 +12,10 @@
       "rooms": [
         { "id": "room", "at": { "x": 2, "y": 2 }, "name": "Room", "floor": "limestone_paving" }
       ],
-      "openings": [{ "id": "entrance", "kind": "door", "x": 3, "y": 4 }]
+      "openings": [
+        { "id": "entrance", "kind": "door", "x": 3, "y": 4 },
+        { "id": "front-window", "kind": "window", "size": "small", "x": 1, "y": 4 }
+      ]
     }
   ],
   "roof": { "kind": "front-gable" }

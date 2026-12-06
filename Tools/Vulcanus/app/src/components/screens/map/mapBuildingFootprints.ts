@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Building } from '../../../types/building';
 import type { BuildingInstance, Layer } from '../../../types/schema';
-import { entranceColumn } from '../../../lib/buildings/mapPlacement';
+import { entranceColumn, exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import { useEditorStore } from '../../../store/useEditorStore';
 
 const SELECTION_COLOR = 0xffffff;
@@ -17,14 +17,15 @@ function footprint(
   showEntrance: boolean,
 ) {
   const view = new Graphics();
+  const { width, depth } = exteriorFootprint(building);
   view.position.set(origin.x * tileSize, origin.y * tileSize);
   view
-    .rect(0, 0, building.width * tileSize, building.depth * tileSize)
+    .rect(0, 0, width * tileSize, depth * tileSize)
     .stroke({ width: 2, color, alpha: 0.95 });
   const column = entranceColumn(building);
   if (showEntrance && column !== undefined)
     view
-      .rect(column * tileSize, (building.depth - 1) * tileSize, tileSize, tileSize)
+      .rect(column * tileSize, (depth - 1) * tileSize, tileSize, tileSize)
       .stroke({ width: 2, color: DOOR_COLOR, alpha: 0.95 });
   return view;
 }
@@ -37,11 +38,13 @@ export function buildingLayerView(
   const { buildings } = useEditorStore.getState();
   const placed = (layer.buildings ?? []).flatMap((instance) => {
     const building = buildings.find((entry) => entry.id === instance.buildingId);
-    return building ? [{ instance, building }] : [];
+    return building
+      ? [{ instance, building, bottom: instance.y + exteriorFootprint(building).depth }]
+      : [];
   });
   const container = new Container();
   placed
-    .sort((a, b) => a.instance.y + a.building.depth - (b.instance.y + b.building.depth))
+    .sort((a, b) => a.bottom - b.bottom)
     .forEach(({ instance, building }) => {
       const selected = instance.id === selectedInstanceId;
       container.addChild(

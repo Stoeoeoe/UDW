@@ -31,7 +31,7 @@ export function newBuilding(
         openings: [{ id: 'entrance', kind: 'door', x: Math.floor(width / 2), y: depth - 1 }],
       },
     ],
-    roof: { kind: 'front-gable' },
+    roof: { kind: 'side-gable' },
     folderPath,
   };
 }

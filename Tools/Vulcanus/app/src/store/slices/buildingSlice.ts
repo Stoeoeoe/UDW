@@ -13,6 +13,7 @@ import { planIssues, type PlanIssue } from '../../lib/buildings/validate';
 import { useResolvedKitsStore, type ResolvedKitState } from '../useResolvedKitsStore';
 import { fileSystem } from '../../lib/fileSystem';
 import type { EditorStore } from '../useEditorStore';
+import { appearanceProblems } from '../../lib/buildings/kitAppearance';
 
 type ImmerStateCreator<T> = StateCreator<
   EditorStore,
@@ -50,9 +51,12 @@ export function buildingIssues(
   const issues: PlanIssue[] = [];
   const add = (message: string) => issues.push({ message, floor: null, cells: [] });
   if (!building.name.trim()) add('The building needs a name.');
-  if (building.kit && !kits.some((kit) => kit.id === building.kit))
+  const document = kits.find((kit) => kit.id === building.kit);
+  if (building.kit && !document)
     add(`The kit ${building.kit} does not exist.`);
   else if (resolved?.status === 'error') add(`The kit cannot be read: ${resolved.error}`);
+  if (resolved?.status === 'ready' && document?.appearance)
+    appearanceProblems(document.appearance, resolved.kit).forEach(add);
   return [
     ...issues,
     ...planIssues(building, resolved?.status === 'ready' ? resolved.kit : undefined),

@@ -23,6 +23,7 @@ import { ArchitecturePreview } from './ArchitecturePreview';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
+import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
@@ -49,7 +50,13 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const update = useEditorStore((state) => state.updateBuilding);
   const kits = useEditorStore((state) => state.buildingKits);
   const resolved = useResolvedKitsStore((state) => state.kits[building.kit]);
-  const kit = resolved?.status === 'ready' ? resolved.kit : null;
+  const appearance = kits.find(({ id }) => id === building.kit)?.appearance;
+  const kit = useMemo(
+    () => resolved?.status === 'ready'
+      ? appearance ? { ...resolved.kit, appearance: appearanceSchema.parse(appearance) } : resolved.kit
+      : null,
+    [resolved, appearance],
+  );
   const [tool, setTool] = useState<PlanTool>('select');
   const [scale, setScale] = useState(3);
   const [selection, setSelection] = useState<PlanSelection>(null);
@@ -176,7 +183,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
             primary={plan}
             preview={
               kit ? (
-                <ArchitecturePreview building={building} kit={kit} />
+                <ArchitecturePreview building={building} kit={kit} floor={floor} />
               ) : (
                 <Text p={4} color="editorMutedText">
                   {resolved?.status === 'loading'

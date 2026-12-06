@@ -265,7 +265,9 @@ export function BuildingInspector({
         <CompactSelect
           aria-label="Kit"
           value={building.kit}
-          onChange={(e) => onChange({ ...building, kit: e.target.value })}
+          onChange={(event) =>
+            onChange({ ...building, kit: event.target.value, roof: { kind: building.roof.kind } })
+          }
         >
           <option value="">Choose a kit…</option>
           {kits.map((entry) => (
@@ -296,7 +298,10 @@ export function BuildingInspector({
           aria-label="Roof"
           value={building.roof.kind}
           onChange={(e) =>
-            onChange({ ...building, roof: { kind: e.target.value as BuildingRoofKind } })
+            onChange({
+              ...building,
+              roof: { ...building.roof, kind: e.target.value as BuildingRoofKind },
+            })
           }
         >
           {ROOF_KINDS.map((entry) => (
@@ -306,6 +311,29 @@ export function BuildingInspector({
           ))}
         </CompactSelect>
       </Field>
+      {kit && (
+        <Field label="Roof material">
+          <CompactSelect
+            aria-label="Roof material"
+            value={building.roof.material ?? ''}
+            onChange={(event) =>
+              onChange({
+                ...building,
+                roof: { ...building.roof, material: event.target.value || undefined },
+              })
+            }
+          >
+            <option value="">Kit default</option>
+            {kit.materials
+              .filter(({ category }) => category === 'roof')
+              .map(({ id }) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+          </CompactSelect>
+        </Field>
+      )}
       <Checkbox
         size="sm"
         isChecked={!!building.chimney}

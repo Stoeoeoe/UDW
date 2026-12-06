@@ -1397,6 +1397,24 @@
       "wrap": "repeat"
     },
     {
+      "id": "roof_slate_coarse",
+      "category": "roof",
+      "file": "materials/roof_slate_coarse.png",
+      "pixels": [64, 48],
+      "repeatTiles": [4, 3],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_verge_slate",
+      "category": "roof",
+      "file": "materials/roof_verge_slate.png",
+      "pixels": [16, 32],
+      "repeatTiles": [1, 2],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
       "id": "roof_earth",
       "category": "roof",
       "file": "materials/roof_earth.png",
@@ -1498,6 +1516,24 @@
         2,
         2
       ],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "ashlar_foundation",
+      "category": "structure",
+      "file": "materials/ashlar_foundation.png",
+      "pixels": [32, 32],
+      "repeatTiles": [2, 2],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "stone_dressed",
+      "category": "structure",
+      "file": "materials/stone_dressed.png",
+      "pixels": [32, 32],
+      "repeatTiles": [2, 2],
       "filter": "nearest",
       "wrap": "repeat"
     },
@@ -1648,6 +1684,56 @@
         6.0,
         11
       ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "vent_arch",
+      "category": "window",
+      "file": "details/vent_arch.png",
+      "pixels": [10, 12],
+      "sizeTiles": [0.625, 0.75],
+      "anchorPixels": [5, 11],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_arch_medium",
+      "category": "window",
+      "file": "details/window_arch_medium.png",
+      "pixels": [14, 20],
+      "sizeTiles": [0.875, 1.25],
+      "anchorPixels": [7, 19],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_arch_large",
+      "category": "window",
+      "file": "details/window_arch_large.png",
+      "pixels": [20, 26],
+      "sizeTiles": [1.25, 1.625],
+      "anchorPixels": [10, 25],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_arch_glazed",
+      "category": "window",
+      "file": "details/window_arch_glazed.png",
+      "pixels": [12, 12],
+      "sizeTiles": [0.75, 0.75],
+      "anchorPixels": [6, 11],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_glazed",
+      "category": "window",
+      "file": "details/window_glazed.png",
+      "pixels": [12, 12],
+      "sizeTiles": [0.75, 0.75],
+      "anchorPixels": [6, 11],
       "placement": "wall",
       "filter": "nearest"
     },

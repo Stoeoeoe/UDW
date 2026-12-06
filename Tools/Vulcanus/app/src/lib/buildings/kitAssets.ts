@@ -1,9 +1,11 @@
 import { fileSystem } from '../fileSystem';
 import type { BuildingKit } from '../../types/building';
 import { isKitManifestPath, parseArchitectureKit } from './architectureKit';
+import { appearanceSchema } from './kitAppearance';
 
 export async function loadKit(kit: BuildingKit) {
   if (!isKitManifestPath(kit.source)) throw new Error('Choose a 3D kit manifest (.json).');
+  if (kit.appearance !== undefined) appearanceSchema.parse(kit.appearance);
   const source = await fileSystem.loadAsset(kit.source);
   return parseArchitectureKit(kit.source, JSON.parse(await source.text()));
 }

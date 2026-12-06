@@ -3,5 +3,17 @@
   "formatVersion": 1,
   "id": "base:mediterranean",
   "name": "Mediterranean",
-  "source": "assets/kits/mediterranean/manifest.json"
+  "source": "assets/kits/mediterranean/manifest.json",
+  "appearance": {
+    "grade": {"saturation": 1.28, "contrast": 1.06, "outlinePixels": 1, "outlineColor": "#1d131c", "litEdgeMix": 0.34, "shadeEdgeMix": 0.19},
+    "sun": {"color": "#ffefd9", "intensity": 2.15, "x": -2, "y": 7, "z": -4.5},
+    "ambient": {"color": "#d3d7ff", "intensity": 0.77},
+    "bounce": {"color": "#ffdfb7", "intensity": 0.94, "x": 0, "y": 2, "z": 5},
+    "orbitSun": {"color": "#ffffff", "intensity": 1.6, "x": -3, "y": 5, "z": 1},
+    "orbitAmbient": {"color": "#ffffff", "intensity": 1.4},
+    "shadows": {"groundColor": "#332744", "groundOpacity": 0.48, "contactColor": "#2a1827", "contactOpacity": 0.64, "beamPixels": 7, "sillPixels": 5, "sidePixels": 4, "gableColor": "#7c6576", "gablePixels": 9, "ridgeColor": "#4f3a4c", "ridgePixels": 4, "ridgeOpacity": 0.74},
+    "roof": {"overhang": 0.2, "pitch": 1, "ridgeRiseRatio": 0.8125, "frontRidgeSize": 0.54, "sideRidgeSize": 1.23, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.02, "rearRake": false, "eavePixels": 3, "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8"},
+    "facade": {"plinthHeight": 0.5, "plinthDepthPixels": 2, "beamHeight": 0.25, "postPixels": 3, "trimProjection": 0.05, "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 1, "sillOverhangPixels": 4, "ventTint": "#ffffff"},
+    "pieces": {"door": "door_arch", "smallWindow": "window_arch_glazed", "window": "window_arch_medium", "largeWindow": "window_arch_large", "vent": "vent_arch", "roofMaterial": "roof_slate_coarse", "ridgeMaterial": "", "roofEdgeMaterial": "roof_verge_slate", "wall": "", "gableFill": "timber", "frame": "timber", "foundation": "ashlar_foundation", "trim": "stone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge"}
+  }
 }

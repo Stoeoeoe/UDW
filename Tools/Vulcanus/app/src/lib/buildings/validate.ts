@@ -4,6 +4,7 @@ import { buildGrid, innerWallCells, isFloor, isWall, type Grid } from './grid';
 import { findRegions, isRectangle, roomsByRegion } from './rooms';
 import { floorName, floorPlan, type FloorPlan } from './plan';
 import { architecturePlanProblems } from './architectureKit';
+import { stairPlanIssues } from './stairs';
 
 const duplicates = (ids: string[]) => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 
@@ -141,23 +142,7 @@ export function planIssues(building: Building, kit?: ArchitectureKit): PlanIssue
       add(prefix + issue.message, index, issue.cells);
   });
 
-  floors.forEach((floor, index) => {
-    const stairs = floor.stairsUp;
-    const top = index === floors.length - 1;
-    if (top && stairs)
-      add(`${floorName(index)} is the top floor; its stairs lead nowhere.`, index, [stairs]);
-    if (!top && !stairs)
-      add(`${floorName(index)} needs stairs up to ${floorName(index + 1).toLowerCase()}.`, index);
-    if (top || !stairs) return;
-    if (!isFloor(buildGrid(floorPlan(building, index)), stairs.x, stairs.y))
-      add(`${floorName(index)}: the stairs up are not on a floor cell.`, index, [stairs]);
-    if (!isFloor(buildGrid(floorPlan(building, index + 1)), stairs.x, stairs.y))
-      add(
-        `${floorName(index + 1)}: the stairs down at (${stairs.x}, ${stairs.y}) are not on a floor cell.`,
-        index + 1,
-        [stairs],
-      );
-  });
+  issues.push(...stairPlanIssues(building));
 
   if (building.chimney && (building.chimney.column < 1 || building.chimney.column > width - 2))
     add('The chimney must stand on a column between the outer walls.');

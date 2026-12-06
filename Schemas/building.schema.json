@@ -42,12 +42,12 @@
     "width": {
       "type": "integer",
       "minimum": 3,
-      "description": "Footprint width in tiles, outer walls included."
+      "description": "Interior plan width in tiles, outer walls included. The editor derives the smaller exterior footprint."
     },
     "depth": {
       "type": "integer",
       "minimum": 5,
-      "description": "Footprint depth in tiles, outer walls included."
+      "description": "Interior plan depth in tiles, outer walls included. The editor derives the smaller exterior footprint."
     },
     "floors": {
       "type": "array",
@@ -85,6 +85,11 @@
             "front-gable",
             "cross-gable"
           ]
+        },
+        "material": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Roof material ID from the building kit. The roof piece supplies the default."
         }
       }
     },
@@ -282,7 +287,7 @@
             "y"
           ],
           "additionalProperties": false,
-          "description": "The cell of the stairs up; the floor above has the stairs down on the same cell.",
+          "description": "The southern start cell of a two-cell stair rising north to a landing on the next floor.",
           "properties": {
             "x": {
               "type": "integer",

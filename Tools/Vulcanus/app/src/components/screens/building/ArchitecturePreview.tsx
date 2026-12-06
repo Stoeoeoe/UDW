@@ -12,35 +12,99 @@ import {
   type ShellPiece,
 } from '../../../lib/buildings/architectureKit';
 import { configurePixelArtTexture } from '../map/mapThreeUtils';
+import { stairPlanIssues } from '../../../lib/buildings/stairs';
+import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { buildingColorFilter, inkBuildingSilhouette } from '../../../lib/buildings/buildingArt';
+import type { KitAppearance } from '../../../lib/buildings/kitAppearance';
 
 const loader = new GLTFLoader();
 const unitPiece = (id: string): ShellPiece => ({ id, position: [0, 0, 0] });
 
-async function textureFor(kit: ArchitectureKit, id: string) {
-  const asset = kit.materials.find((entry) => entry.id === id);
-  if (!asset) throw new Error(`The kit has no material ${id}.`);
+async function textureFor(
+  kit: ArchitectureKit,
+  asset: ArchitectureKit['materials'][number] | ArchitectureKit['sprites'][number],
+) {
   const bitmap = await createImageBitmap(await fileSystem.loadAsset(kit.root + asset.file), {
     imageOrientation: 'flipY',
   });
+  if (bitmap.width !== asset.pixels[0] || bitmap.height !== asset.pixels[1]) {
+    bitmap.close();
+    throw new Error(
+      `Image ${asset.id} must be ${asset.pixels.join(' × ')} pixels as declared in the kit.`,
+    );
+  }
   const texture = new THREE.Texture(bitmap);
   configurePixelArtTexture(texture);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
+  if ('repeatTiles' in asset) {
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+  }
+  return texture;
+}
+
+/** Marks the transparent texels above the art in each column, such as the corners above an arch. */
+function shoulderMask(bitmap: ImageBitmap) {
+  const { width, height } = bitmap;
+  const context = new OffscreenCanvas(width, height).getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  const mask = new Uint8Array(width * height * 4);
+  // The bitmap is already flipped, so the last row is the top of the art.
+  for (let x = 0; x < width; x++)
+    for (let y = height - 1; y >= 0 && !pixels[4 * (y * width + x) + 3]; y--)
+      mask.fill(255, 4 * (y * width + x), 4 * (y * width + x) + 4);
+  const texture = new THREE.DataTexture(mask, width, height);
+  texture.magFilter = texture.minFilter = THREE.NearestFilter;
+  texture.channel = 1;
   texture.needsUpdate = true;
   return texture;
 }
 
-function gableGeometry([width, rise]: [number, number]) {
+function wallSpriteGeometry(
+  { pixels: [width, height], anchorPixels: [x, y] }: ArchitectureKit['sprites'][number],
+  density: number,
+  exteriorScaleX: number,
+) {
+  // Compensate for the exterior width so the sprite still covers one art pixel per texel.
+  const across = density * exteriorScaleX;
+  return new THREE.PlaneGeometry(width / across, height / density).translate(
+    (width / 2 - x) / across,
+    (y + 1 - height / 2) / density,
+    0,
+  );
+}
+
+function gableGeometry([width, rise]: [number, number], pixelsPerTile: number, shadows: KitAppearance['shadows']) {
+  const half = width / 2;
+  // Clip the rake shadow to the gable face, and fade it vertically away from both boards.
+  const shadowDrop = Math.min(shadows.gablePixels / pixelsPerTile, rise);
+  const innerHalf = half * (1 - shadowDrop / rise);
+  const shade = new THREE.Color(shadowDrop ? shadows.gableColor : '#ffffff');
+  const points = [
+    [-half, 0],
+    [half, 0],
+    [0, rise],
+    [-innerHalf, 0],
+    [innerHalf, 0],
+    [0, rise - shadowDrop],
+  ];
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute([-width / 2, 0, 0, width / 2, 0, 0, 0, rise, 0], 3),
+    new THREE.Float32BufferAttribute(points.flatMap(([x, y]) => [x, y, 0]), 3),
   );
   geometry.setAttribute(
     'uv',
-    new THREE.Float32BufferAttribute([0, 0, width / 2, 0, width / 4, rise / 2], 2),
+    new THREE.Float32BufferAttribute(points.flatMap(([x, y]) => [(x + half) / 2, y / 2]), 2),
   );
+  geometry.setAttribute(
+    'color',
+    new THREE.Float32BufferAttribute(
+      points.flatMap((_, i) => (i < 3 ? [shade.r, shade.g, shade.b] : [1, 1, 1])),
+      3,
+    ),
+  );
+  geometry.setIndex([0, 3, 5, 0, 5, 2, 2, 5, 1, 5, 4, 1, 3, 4, 5]);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -59,19 +123,111 @@ function scaleUvs(geometry: THREE.BufferGeometry, scale: NonNullable<ShellPiece[
   }
 }
 
+/** Give the two roof planes distinct tones that survive native-resolution rendering. */
+function colorRoof(geometry: THREE.BufferGeometry, roof: KitAppearance['roof']) {
+  const normals = geometry.getAttribute('normal');
+  const colors = new THREE.BufferAttribute(new Float32Array(3 * normals.count), 3);
+  const [underside, shade, light] = [roof.underside, roof.shadeFace, roof.lightFace].map(
+    (color) => new THREE.Color(color),
+  );
+  for (let i = 0; i < normals.count; i++) {
+    const color = normals.getY(i) <= 0.1 ? underside : normals.getX(i) > 0 ? shade : light;
+    colors.setXYZ(i, color.r, color.g, color.b);
+  }
+  geometry.setAttribute('color', colors);
+}
+
+/** Give edge faces, such as the vertical roof ends, their own material and texture coordinates. */
+function splitEdgeFaces(geometry: THREE.BufferGeometry, isEdge: (normal: THREE.Vector3) => boolean) {
+  const normals = geometry.getAttribute('normal');
+  const endFaces = new Uint8Array(normals.count);
+  const normal = new THREE.Vector3();
+  geometry.clearGroups();
+  for (let i = 0; i < normals.count; i += 3) {
+    const end = isEdge(normal.fromBufferAttribute(normals, i));
+    const material = end ? 1 : 0;
+    if (end) endFaces.fill(1, i, i + 3);
+    const group = geometry.groups.at(-1);
+    if (group?.materialIndex === material) group.count += 3;
+    else geometry.addGroup(i, 3, material);
+  }
+  geometry.userData.edgeFaces = endFaces;
+}
+
+function shadeRidge(
+  material: THREE.MeshLambertMaterial,
+  width: number,
+  shadows: KitAppearance['shadows'],
+) {
+  const tint = new THREE.Color(shadows.ridgeColor);
+  // A baked-in contact shadow on the slate stays seated against the cap in both camera views.
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.ridgeShadowWidth = { value: width };
+    shader.uniforms.ridgeShadowTint = { value: tint };
+    shader.uniforms.ridgeShadowOpacity = { value: shadows.ridgeOpacity };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRidge;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRidge = vec2(position.x, normal.y);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec2 vRidge;
+        uniform float ridgeShadowWidth;
+        uniform vec3 ridgeShadowTint;
+        uniform float ridgeShadowOpacity;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float contact = 1.0 - smoothstep(0.0, ridgeShadowWidth, abs(vRidge.x));
+        diffuseColor.rgb *= mix(vec3(1.0), ridgeShadowTint,
+          contact * ridgeShadowOpacity * step(0.1, vRidge.y));`);
+  };
+}
+
+function contactShadowMesh([width, height]: [number, number], shadows: KitAppearance['shadows']) {
+  const geometry = new THREE.PlaneGeometry(width, height, 1, 3);
+  const positions = geometry.getAttribute('position');
+  const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 4), 4);
+  for (let i = 0; i < positions.count; i++) {
+    const weight = positions.getY(i) / height + 0.5;
+    colors.setXYZW(i, 1, 1, 1, shadows.contactOpacity * weight ** 2);
+  }
+  geometry.setAttribute('color', colors);
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      color: shadows.contactColor,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+}
+
 async function loadArchitectureScene(
   kit: ArchitectureKit,
   pieces: ShellPiece[],
+  building: Building | undefined,
   isCurrent: () => boolean,
 ) {
   const scene = new THREE.Scene();
+  const { appearance } = kit;
+  const model = new THREE.Group();
+  scene.add(model);
+  const exteriorScale = new THREE.Vector3(1, 1, 1);
+  const exteriorOffset = new THREE.Vector3();
+  if (building) {
+    const { width, depth } = exteriorFootprint(building);
+    exteriorScale.set(width / building.width, 1, depth / building.depth);
+    exteriorOffset.set((building.width - width) / 2, 0, (depth - building.depth) / 2);
+  }
   const meshes = new Map<string, THREE.BufferGeometry>();
   const textures = new Map<string, THREE.Texture>();
+  const masks: THREE.Texture[] = [];
   const dispose = () => {
+    masks.forEach((mask) => mask.dispose());
     scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
-        object.material.dispose();
+        if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+        else object.material.dispose();
       }
     });
     meshes.forEach((geometry) => geometry.dispose());
@@ -80,12 +236,79 @@ async function loadArchitectureScene(
       texture.dispose();
     });
   };
+  const texture = async (asset: Parameters<typeof textureFor>[1]) => {
+    const key = 'repeatTiles' in asset ? `material:${asset.id}` : `sprite:${asset.id}`;
+    if (!textures.has(key)) textures.set(key, await textureFor(kit, asset));
+    return textures.get(key)!;
+  };
   try {
+    const hasRidge = pieces.some((piece) => piece.ridge);
     for (const piece of pieces) {
+      if (piece.contactShadow) {
+        const mesh = contactShadowMesh(piece.contactShadow, appearance.shadows);
+        mesh.position.fromArray(piece.position);
+        if (piece.roll) mesh.rotation.z = piece.roll;
+        if (piece.flat) mesh.rotation.x = -Math.PI / 2;
+        mesh.userData.exteriorOnly = true;
+        model.add(mesh);
+        continue;
+      }
+      if (piece.sprite && piece.shoulders) {
+        const sprite = kit.sprites.find(({ id }) => id === piece.id)!;
+        const materialAsset = kit.materials.find(({ id }) => id === piece.shoulders);
+        if (!materialAsset) throw new Error(`The kit has no material ${piece.shoulders}.`);
+        const art = await texture(sprite);
+        const map = await texture(materialAsset);
+        if (!isCurrent()) {
+          dispose();
+          return;
+        }
+        const mask = shoulderMask(art.image as ImageBitmap);
+        masks.push(mask);
+        const geometry = wallSpriteGeometry(sprite, kit.pixelsPerTile, exteriorScale.x);
+        geometry.setAttribute('uv1', geometry.getAttribute('uv').clone());
+        // Tile the material in world units in the orbit view; the game view reprojects it.
+        const positions = geometry.getAttribute('position');
+        const uv = geometry.getAttribute('uv');
+        for (let i = 0; i < uv.count; i++)
+          uv.setXY(i, positions.getX(i) / materialAsset.repeatTiles[0], positions.getY(i) / materialAsset.repeatTiles[1]);
+        const mesh = new THREE.Mesh(
+          geometry,
+          new THREE.MeshLambertMaterial({ map, alphaMap: mask, alphaTest: 0.5 }),
+        );
+        mesh.position.fromArray(piece.position);
+        mesh.userData.exteriorOnly = true;
+        mesh.userData.repeatTiles = materialAsset.repeatTiles;
+        model.add(mesh);
+        continue;
+      }
+      if (piece.sprite) {
+        const sprite = kit.sprites.find(({ id }) => id === piece.id)!;
+        const map = await texture(sprite);
+        if (!isCurrent()) {
+          dispose();
+          return;
+        }
+        const mesh = new THREE.Mesh(
+          wallSpriteGeometry(sprite, kit.pixelsPerTile, exteriorScale.x),
+          new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: piece.tint ?? 0xffffff }),
+        );
+        mesh.position.fromArray(piece.position);
+        mesh.userData.exteriorOnly = true;
+        model.add(mesh);
+        continue;
+      }
       const entry = kit.geometry.find(({ id }) => id === piece.id);
       if (!entry) throw new Error(`The kit has no piece ${piece.id}.`);
       const materialId = piece.material ?? entry.material;
-      if (!textures.has(materialId)) textures.set(materialId, await textureFor(kit, materialId));
+      const materialAsset = kit.materials.find(({ id }) => id === materialId);
+      if (!materialAsset) throw new Error(`The kit has no material ${materialId}.`);
+      const map = await texture(materialAsset);
+      const roofShading = piece.roof === true && piece.id === 'gable_roof' && !piece.ridge;
+      const edgeId = roofShading ? appearance.pieces.roofEdgeMaterial : piece.edgeMaterial;
+      const edgeAsset = edgeId ? kit.materials.find(({ id }) => id === edgeId) : undefined;
+      if (edgeId && !edgeAsset) throw new Error(`The kit has no edge material ${edgeId}.`);
+      const edgeMap = edgeAsset && await texture(edgeAsset);
       if (!piece.gable && !meshes.has(piece.id)) {
         const data = await (await fileSystem.loadAsset(kit.root + entry.file)).arrayBuffer();
         const gltf = await loader.parseAsync(data, '');
@@ -102,51 +325,207 @@ async function loadArchitectureScene(
         dispose();
         return;
       }
-      const geometry = piece.gable ? gableGeometry(piece.gable) : meshes.get(piece.id)!.clone();
+      const sourceGeometry = meshes.get(piece.id);
+      const geometry = piece.gable
+        ? gableGeometry(piece.gable, kit.pixelsPerTile, appearance.shadows)
+        : edgeAsset && sourceGeometry!.index ? sourceGeometry!.toNonIndexed() : sourceGeometry!.clone();
+      if (edgeAsset)
+        splitEdgeFaces(geometry, roofShading ? (normal) => Math.abs(normal.z) > 0.99 : (normal) => Math.abs(normal.y) < 0.5);
+      if (roofShading) colorRoof(geometry, appearance.roof);
       const material = new THREE.MeshLambertMaterial({
-        map: textures.get(materialId),
+        map,
         side: THREE.DoubleSide,
+        vertexColors: roofShading || Boolean(piece.gable),
       });
-      const mesh = new THREE.Mesh(geometry, material);
+      if (roofShading && hasRidge && appearance.shadows.ridgePixels && appearance.shadows.ridgeOpacity) {
+        const compactAcross = piece.turn ? exteriorScale.z : exteriorScale.x;
+        const nativeWidth = appearance.shadows.ridgePixels / kit.pixelsPerTile;
+        shadeRidge(material, nativeWidth / (piece.scale![0] * compactAcross), appearance.shadows);
+      }
+      const edge = edgeMap && new THREE.MeshLambertMaterial({
+        map: edgeMap,
+        side: THREE.DoubleSide,
+        vertexColors: roofShading,
+      });
+      const mesh = new THREE.Mesh(geometry, edge ? [material, edge] : material);
       mesh.position.fromArray(piece.position);
       if (piece.roof) mesh.userData.roof = true;
+      if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
+      mesh.userData.floor = piece.floor;
+      mesh.userData.repeatTiles = materialAsset.repeatTiles;
+      mesh.userData.frontGableRoof = roofShading && !piece.turn;
+      mesh.userData.sharedRoofUvs = roofShading || piece.ridge;
       if (piece.turn) mesh.rotation.y = (piece.turn * Math.PI) / 2;
+      if (piece.roll) mesh.rotation.z = piece.roll;
       if (piece.scale) {
         mesh.scale.fromArray(piece.scale);
         scaleUvs(geometry, piece.scale);
       }
-      scene.add(mesh);
+      if (edgeAsset) mesh.userData.edgeRepeat = edgeAsset.repeatTiles;
+      if (edgeAsset && roofShading) {
+        const across = piece.turn ? exteriorScale.z : exteriorScale.x;
+        const [roofSpan, roofHeight] = entry.sizeTiles;
+        mesh.userData.roofEdgeSlope =
+          (2 * roofHeight * appearance.roof.ridgeRiseRatio * mesh.scale.y) /
+          (roofSpan * mesh.scale.x * across);
+      }
+      model.add(mesh);
     }
 
-    scene.add(new THREE.AmbientLight(0xffffff, 1.4));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-3, 5, 1);
-    scene.add(sun);
-    return { scene, dispose };
+    if (building) {
+      // Bake the compact game's shingle layout once. Rotating the roof preserves its courses.
+      model.scale.copy(exteriorScale);
+      model.position.copy(exteriorOffset);
+      model.updateWorldMatrix(true, true);
+      for (const part of model.children) {
+        const mesh = part as THREE.Mesh;
+        if (mesh.userData.sharedRoofUvs)
+          mesh.geometry.setAttribute('uv', projectedExteriorUvs(mesh, exteriorScale.x));
+      }
+      model.scale.setScalar(1);
+      model.position.set(0, 0, 0);
+    }
+    const lights = new THREE.Group();
+    lights.add(new THREE.AmbientLight(appearance.orbitAmbient.color, appearance.orbitAmbient.intensity));
+    const sun = new THREE.DirectionalLight(appearance.orbitSun.color, appearance.orbitSun.intensity);
+    sun.position.set(appearance.orbitSun.x, appearance.orbitSun.y, appearance.orbitSun.z);
+    lights.add(sun);
+    scene.add(lights);
+    return { scene, model, lights, exteriorScale, exteriorOffset, house: Boolean(building), appearance, dispose };
   } catch (error) {
     dispose();
     throw error;
   }
 }
 
-function drawGameCamera(canvas: HTMLCanvasElement, scene: THREE.Scene) {
+type PreviewScene = NonNullable<Awaited<ReturnType<typeof loadArchitectureScene>>>;
+function lightGameHouse(
+  { scene, model, lights, appearance }: PreviewScene, bounds: THREE.Box3, direction: THREE.Vector3,
+) {
+  const { center, radius } = bounds.getBoundingSphere(new THREE.Sphere());
+  const sun = new THREE.DirectionalLight(appearance.sun.color, appearance.sun.intensity);
+  sun.position
+    .copy(center)
+    .addScaledVector(direction, (3 * radius) / direction.length());
+  sun.target.position.copy(center);
+  sun.castShadow = true;
+  const shadowCamera = sun.shadow.camera;
+  shadowCamera.left = shadowCamera.bottom = -radius;
+  shadowCamera.right = shadowCamera.top = radius;
+  shadowCamera.near = radius;
+  shadowCamera.far = radius * 5;
+  shadowCamera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.bias = -0.00015;
+  sun.shadow.normalBias = 0.02;
+  const ambient = new THREE.AmbientLight(appearance.ambient.color, appearance.ambient.intensity);
+  // Bounce from the path keeps the player-facing doorway readable in backlight.
+  const bounce = new THREE.DirectionalLight(appearance.bounce.color, appearance.bounce.intensity);
+  bounce.position.set(appearance.bounce.x, appearance.bounce.y, appearance.bounce.z);
+  const { groundColor, groundOpacity } = appearance.shadows;
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(
+      2 * radius * (1 + Math.abs(direction.x / direction.y)),
+      2 * radius * (1 + Math.abs(direction.z / direction.y)),
+    ),
+    new THREE.ShadowMaterial({ color: groundColor, opacity: groundOpacity }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(center.x, bounds.min.y - 0.002, center.z);
+  ground.receiveShadow = true;
+  lights.visible = false;
+  for (const part of model.children) {
+    part.castShadow = part.receiveShadow = Boolean(part.userData.repeatTiles);
+  }
+  scene.add(ambient, sun, sun.target, bounce, ground);
+  return () => {
+    scene.remove(ambient, sun, sun.target, bounce, ground);
+    lights.visible = true;
+    ground.geometry.dispose();
+    ground.material.dispose();
+    sun.shadow.dispose();
+  };
+}
+
+function projectedExteriorUvs(mesh: THREE.Mesh, exteriorScaleX: number) {
+  const vertex = new THREE.Vector3();
+  const positions = mesh.geometry.getAttribute('position');
+  const normals = mesh.geometry.getAttribute('normal');
+  const [repeatX, repeatY]: [number, number] = mesh.userData.repeatTiles;
+  const edgeFaces: Uint8Array | undefined = mesh.geometry.userData.edgeFaces;
+  const edgeRepeat: [number, number] | undefined = mesh.userData.edgeRepeat;
+  const roofEdgeSlope: number | undefined = mesh.userData.roofEdgeSlope;
+  const rotated = mesh.rotation.y !== 0;
+  const edgeCenter = rotated ? -mesh.matrixWorld.elements[14] : mesh.matrixWorld.elements[12];
+  const rakeSlope = Math.tan(mesh.rotation.z) / exteriorScaleX;
+  const projected = new THREE.BufferAttribute(new Float32Array(positions.count * 2), 2);
+  for (let i = 0; i < positions.count; i++) {
+    vertex.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+    const screenY = vertex.y - vertex.z;
+    const edge = edgeRepeat && edgeFaces?.[i] ? edgeRepeat : undefined;
+    if (edge && roofEdgeSlope !== undefined) {
+      const across = rotated ? -vertex.z : vertex.x;
+      const thickness = vertex.y + Math.abs(across - edgeCenter) * roofEdgeSlope;
+      projected.setXY(i, thickness / edge[0], across / edge[1]);
+    } else if (edge) {
+      projected.setXY(i, vertex.x / edge[0], screenY / edge[1]);
+    } else if (rakeSlope) {
+      // Sample one texel column along the board. Across a few pixels at a shallow pitch, plank
+      // seams and grain would step into stray lines parallel to the rake.
+      projected.setXY(i, 0.4, vertex.x / repeatY);
+    } else {
+      // The front-gable courses follow the slope while keeping native texels down the roof.
+      const v = mesh.userData.frontGableRoof && normals.getY(i) > 0.1 ? -vertex.z : screenY;
+      projected.setXY(i, vertex.x / repeatX, v / repeatY);
+    }
+  }
+  return projected;
+}
+
+function gameCameraUvs(model: THREE.Group) {
+  model.updateWorldMatrix(true, true);
+  const restore = model.children.flatMap((part) => {
+    const mesh = part as THREE.Mesh;
+    if (!mesh.userData.repeatTiles || mesh.userData.sharedRoofUvs) return [];
+    const original = mesh.geometry.getAttribute('uv');
+    mesh.geometry.setAttribute('uv', projectedExteriorUvs(mesh, model.scale.x));
+    return [() => mesh.geometry.setAttribute('uv', original)];
+  });
+  return () => restore.forEach((reset) => reset());
+}
+
+function drawGameCamera(
+  canvas: HTMLCanvasElement,
+  preview: PreviewScene,
+  pixelsPerTile: number,
+) {
+  const { scene, model, house, appearance } = preview;
+  const direction = new THREE.Vector3(appearance.sun.x, appearance.sun.y, appearance.sun.z);
   const viewBounds = new THREE.Box2();
   const bounds = new THREE.Box3().setFromObject(scene);
   viewBounds.expandByPoint(new THREE.Vector2(bounds.min.x, bounds.min.y - bounds.max.z));
   viewBounds.expandByPoint(new THREE.Vector2(bounds.max.x, bounds.max.y - bounds.min.z));
+  const houseHeight = bounds.max.y - bounds.min.y;
+  if (house) {
+    const cast = (-houseHeight * direction.z) / direction.y;
+    viewBounds.min.y -= Math.max(0, cast);
+    viewBounds.max.y += Math.max(0, -cast);
+  }
   const size = viewBounds.getSize(new THREE.Vector2()).addScalar(2);
+  if (house)
+    size.x += (2 * houseHeight * Math.abs(direction.x)) / direction.y;
   const focus = viewBounds
     .getCenter(new THREE.Vector2())
-    .multiplyScalar(16)
+    .multiplyScalar(pixelsPerTile)
     .round()
-    .divideScalar(16);
-  const width = Math.ceil(size.x * 16);
-  const height = Math.ceil(size.y * 16);
+    .divideScalar(pixelsPerTile);
+  const width = 2 * Math.ceil((size.x * pixelsPerTile) / 2);
+  const height = 2 * Math.ceil((size.y * pixelsPerTile) / 2);
   const camera = new THREE.OrthographicCamera(
-    -width / 32,
-    width / 32,
-    height / 32,
-    -height / 32,
+    -width / (2 * pixelsPerTile),
+    width / (2 * pixelsPerTile),
+    height / (2 * pixelsPerTile),
+    -height / (2 * pixelsPerTile),
     0,
     200,
   );
@@ -156,13 +535,33 @@ function drawGameCamera(canvas: HTMLCanvasElement, scene: THREE.Scene) {
   camera.matrixWorldAutoUpdate = false;
 
   const renderer = new THREE.WebGLRenderer({ alpha: true });
+  const restoreLighting = house ? lightGameHouse(preview, bounds, direction) : undefined;
   try {
-    renderer.setSize(width, height);
-    renderer.render(scene, camera);
+    renderer.shadowMap.enabled = house;
+    renderer.shadowMap.type = THREE.BasicShadowMap;
+    const restoreUvs = gameCameraUvs(model);
+    try {
+      renderer.setSize(width, height);
+      renderer.render(scene, camera);
+    } finally {
+      // Release the uploaded projected UV buffers before restoring the orbit coordinates.
+      for (const part of model.children) (part as THREE.Mesh).geometry.dispose();
+      restoreUvs();
+    }
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+    canvas.style.width = `${width * 2}px`;
+    canvas.style.height = `${height * 2}px`;
+    const context = canvas.getContext('2d')!;
+    if (house) context.filter = buildingColorFilter(appearance.grade);
+    context.drawImage(renderer.domElement, 0, 0);
+    if (house) {
+      const image = context.getImageData(0, 0, width, height);
+      inkBuildingSilhouette(image, appearance.grade);
+      context.putImageData(image, 0, 0);
+    }
   } finally {
+    restoreLighting?.();
     renderer.dispose();
     renderer.forceContextLoss();
   }
@@ -214,17 +613,29 @@ function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene) {
   return { render, dispose };
 }
 
-function setRoofVisible(scene: THREE.Scene, visible: boolean) {
-  for (const part of scene.children) if (part.userData.roof) part.visible = visible;
+function showBuilding({ model, exteriorScale, exteriorOffset }: PreviewScene, floor?: number) {
+  if (floor === undefined) {
+    model.scale.copy(exteriorScale);
+    model.position.copy(exteriorOffset);
+  } else {
+    model.scale.setScalar(1);
+    model.position.set(0, 0, 0);
+  }
+  for (const part of model.children)
+    part.visible =
+      floor === undefined ||
+      (!part.userData.roof && !part.userData.exteriorOnly && part.userData.floor <= floor);
 }
 
 export function ArchitecturePreview({
   kit,
   building,
+  floor = 0,
   pieceId,
 }: {
   kit: ArchitectureKit;
   building?: Building;
+  floor?: number;
   pieceId?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -232,10 +643,16 @@ export function ArchitecturePreview({
   const orbit = useRef<ReturnType<typeof mountOrbitView>>();
   const [mode, setMode] = useState<'game' | 'orbit'>('game');
   const [showRoof, setShowRoof] = useState(true);
-  const [scene, setScene] = useState<THREE.Scene>();
+  const [preview, setPreview] = useState<PreviewScene>();
   const [error, setError] = useState('');
   const problems = useMemo(
-    () => (building ? architecturePlanProblems(building, kit) : []),
+    () =>
+      building
+        ? [
+            ...architecturePlanProblems(building, kit),
+            ...stairPlanIssues(building, false).map(({ message }) => message),
+          ]
+        : [],
     [building, kit],
   );
   const pieces = useMemo(() => {
@@ -244,12 +661,12 @@ export function ArchitecturePreview({
     return pieceId ? [unitPiece(pieceId)] : [];
   }, [building, kit, pieceId, problems]);
   useEffect(() => {
-    setScene(undefined);
+    setPreview(undefined);
     setError('');
     if (!pieces.length) return;
     let active = true;
     let dispose: (() => void) | undefined;
-    void loadArchitectureScene(kit, pieces, () => active)
+    void loadArchitectureScene(kit, pieces, building, () => active)
       .then((result) => {
         if (!result) return;
         if (!active) {
@@ -257,7 +674,7 @@ export function ArchitecturePreview({
           return;
         }
         dispose = result.dispose;
-        setScene(result.scene);
+        setPreview(result);
       })
       .catch((failure: unknown) => {
         if (active) setError(failure instanceof Error ? failure.message : String(failure));
@@ -266,31 +683,35 @@ export function ArchitecturePreview({
       active = false;
       dispose?.();
     };
-  }, [kit, pieces]);
+  }, [kit, pieces, building]);
   useEffect(() => {
-    if (!scene) return;
+    if (!preview) return;
     setError('');
     try {
       if (mode === 'orbit' && orbitHost.current) {
-        orbit.current = mountOrbitView(orbitHost.current, scene);
+        // Frame the full interior so the camera can stay in place while toggling the cutaway.
+        showBuilding(preview, 0);
+        orbit.current = mountOrbitView(orbitHost.current, preview.scene);
         return () => {
           orbit.current?.dispose();
           orbit.current = undefined;
         };
       }
       if (mode === 'game' && canvas.current) {
-        setRoofVisible(scene, true);
-        drawGameCamera(canvas.current, scene);
+        showBuilding(preview);
+        drawGameCamera(canvas.current, preview, kit.pixelsPerTile);
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
-  }, [mode, scene]);
+  }, [mode, preview, kit.pixelsPerTile]);
   useEffect(() => {
-    if (!scene || mode !== 'orbit') return;
-    setRoofVisible(scene, showRoof);
+    if (!preview || mode !== 'orbit') return;
+    showBuilding(preview, showRoof ? undefined : floor);
     orbit.current?.render();
-  }, [mode, scene, showRoof]);
+  }, [mode, preview, showRoof, floor]);
+
+  const exterior = building && exteriorFootprint(building);
 
   return (
     <Flex p={3} h="full" minH={0} direction="column" gap={2}>
@@ -310,6 +731,13 @@ export function ArchitecturePreview({
           3D orbit
         </Button>
       </ButtonGroup>
+      {building && exterior && (
+        <Text fontSize="xs" color="editorMutedText">
+          {mode === 'orbit' && !showRoof
+            ? `Interior · ${building.width} × ${building.depth} tiles`
+            : `Exterior · ${exterior.width} × ${exterior.depth} tiles`}
+        </Text>
+      )}
       {building && mode === 'orbit' && (
         <Button
           size="xs"
@@ -317,7 +745,13 @@ export function ArchitecturePreview({
           alignSelf="start"
           onClick={() => setShowRoof(!showRoof)}
         >
-          {showRoof ? 'Hide roof' : 'Show roof'}
+          {building.floors.length > 1
+            ? showRoof
+              ? 'Cutaway'
+              : 'Show whole building'
+            : showRoof
+              ? 'Hide roof'
+              : 'Show roof'}
         </Button>
       )}
       {problems.length > 0 ? (
@@ -330,7 +764,6 @@ export function ArchitecturePreview({
             as="canvas"
             ref={canvas}
             aria-label="Game camera preview"
-            width="full"
             style={{ imageRendering: 'pixelated' }}
           />
         </Box>

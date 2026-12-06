@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, Button, HStack, Text, VStack } from '@chakra-ui/react';
 import { FiFolder } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { chooseKitManifest } from '../../../lib/buildings/kitAssets';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
-import type { BuildingKit } from '../../../types/building';
+import type { Building, BuildingKit } from '../../../types/building';
+import { appearanceProblems, appearanceSchema, initialKitAppearance } from '../../../lib/buildings/kitAppearance';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { InspectorShell } from '../../common/InspectorShell';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { SectionLabel } from '../../common/Typography';
 import { ArchitecturePreview } from './ArchitecturePreview';
+import { KitAppearanceControls } from './KitAppearanceControls';
 
 export function BuildingKitEditor({ kitId }: { kitId: string }) {
   const kit = useEditorStore((state) => state.buildingKits.find((entry) => entry.id === kitId));
@@ -21,6 +23,17 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
   const update = useEditorStore((state) => state.updateBuildingKit);
   const projectPath = useEditorStore((state) => state.projectPath);
   const resolved = useResolvedKitsStore((state) => state.kits[kit.id]);
+  const buildings = useEditorStore((state) => state.buildings);
+  const assets = resolved?.status === 'ready' ? resolved.kit : undefined;
+  const appearance = useMemo(
+    () => assets && (kit.appearance ? appearanceSchema.parse(kit.appearance) : initialKitAppearance(assets)),
+    [assets, kit.appearance],
+  );
+  const previewKit = useMemo(
+    () => assets && appearance ? { ...assets, appearance } : undefined,
+    [assets, appearance],
+  );
+  const errors = assets && appearance ? appearanceProblems(appearance, assets) : [];
   const [sourceError, setSourceError] = useState('');
   const choose = async () => {
     setSourceError('');
@@ -55,6 +68,14 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
           {sourceError}
         </Text>
       )}
+      {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
+      {assets && appearance && (
+        <KitAppearanceControls
+          kit={assets}
+          appearance={appearance}
+          onChange={(next) => update(kit.id, { appearance: next })}
+        />
+      )}
     </InspectorShell>
   );
 
@@ -65,8 +86,8 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
       rightPanelDefaultSize={30}
       rightPanelMinSize={22}
       content={
-        resolved?.status === 'ready' ? (
-          <ArchitectureCatalog kit={resolved.kit} />
+        previewKit ? (
+          <ArchitectureCatalog kit={previewKit} houses={buildings.filter(({ kit: id }) => id === kit.id)} />
         ) : resolved?.status === 'error' ? (
           <Text p={4} role="alert" color="editorDangerText">
             {resolved.error}
@@ -81,12 +102,26 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
   );
 }
 
-function ArchitectureCatalog({ kit }: { kit: ArchitectureKit }) {
+function ArchitectureCatalog({ kit, houses }: { kit: ArchitectureKit; houses: Building[] }) {
   const [selected, setSelected] = useState('');
+  const [houseId, setHouseId] = useState(houses[0]?.id ?? '');
+  const house = houses.find(({ id }) => id === houseId);
   const piece = kit.geometry.find(({ id }) => id === selected) ?? kit.geometry[0];
   return (
     <VStack align="stretch" p={4} h="full" overflowY="auto">
-      <Field label="Architecture piece">
+      {houses.length > 0 && (
+        <Field label="Preview house">
+          <CompactSelect
+            aria-label="Preview house"
+            value={house?.id ?? ''}
+            onChange={(event) => setHouseId(event.target.value)}
+          >
+            <option value="">Kit piece</option>
+            {houses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </CompactSelect>
+        </Field>
+      )}
+      {!house && <Field label="Architecture piece">
         <CompactSelect
           aria-label="Architecture piece"
           value={piece?.id ?? ''}
@@ -98,10 +133,10 @@ function ArchitectureCatalog({ kit }: { kit: ArchitectureKit }) {
             </option>
           ))}
         </CompactSelect>
-      </Field>
-      {piece && (
+      </Field>}
+      {(house || piece) && (
         <Box flex="1" minH="32">
-          <ArchitecturePreview kit={kit} pieceId={piece.id} />
+          <ArchitecturePreview kit={kit} building={house} pieceId={piece?.id} />
         </Box>
       )}
       <SectionLabel>Materials</SectionLabel>

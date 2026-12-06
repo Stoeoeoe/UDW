@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import type { Building } from '../../../types/building';
-import { buildGrid, isFloor, isWall } from '../../../lib/buildings/grid';
+import { buildGrid, isWall } from '../../../lib/buildings/grid';
 import { findRegions, roomsByRegion } from '../../../lib/buildings/rooms';
 import { floorPlan, withFloor } from '../../../lib/buildings/plan';
+import { blockedStairCells, stairFlight } from '../../../lib/buildings/stairs';
 import type { PlanIssue } from '../../../lib/buildings/validate';
 import {
   addOpening,
@@ -77,7 +78,9 @@ export function PlanCanvas({
     (tool === 'wall' || tool === 'erase') && hover
       ? wallLine(plan, dragStart ?? hover, hover)
       : hover && tool !== 'select'
-        ? [tool === 'chimney' ? { x: hover.x, y: 0 } : hover]
+        ? tool === 'stairs'
+          ? stairFlight(hover).run
+          : [tool === 'chimney' ? { x: hover.x, y: 0 } : hover]
         : [];
   const refusal = !hover
     ? null
@@ -89,7 +92,10 @@ export function PlanCanvas({
 
   function stairsRefusal(cell: Cell): string | null {
     if (top) return 'The top floor has no stairs up; add a floor above first.';
-    if (!isFloor(grid, cell.x, cell.y)) return 'Stairs go on a floor cell.';
+    const upper = buildGrid(floorPlan(building, floor + 1));
+    const blocked = blockedStairCells(grid, upper, cell, stairsDown);
+    if (blocked.lower.length) return 'The stairs need two clear floor cells running north.';
+    if (blocked.upper.length) return 'Keep the stair opening and its north landing clear upstairs.';
     return null;
   }
 
@@ -121,8 +127,12 @@ export function PlanCanvas({
         opening.kind === 'door' ? BUILDING_PLAN_DOOR_HEX : BUILDING_PLAN_WINDOW_HEX,
       );
     if (building.chimney) outline([{ x: building.chimney.column, y: 0 }], BUILDING_PLAN_LABEL_HEX);
-    if (plan.stairsUp) outline([plan.stairsUp], BUILDING_PLAN_LABEL_HEX);
-    if (stairsDown) outline([stairsDown], BUILDING_PLAN_LABEL_HEX);
+    if (plan.stairsUp) outline(stairFlight(plan.stairsUp).run, BUILDING_PLAN_LABEL_HEX);
+    if (stairsDown) {
+      const { run, landing } = stairFlight(stairsDown);
+      outline(run, BUILDING_PLAN_LABEL_HEX);
+      outline([landing], BUILDING_PLAN_DOOR_HEX);
+    }
     for (const issue of issues)
       if (issue.floor === floor) outline(issue.cells, BUILDING_PLAN_PROBLEM_HEX);
 

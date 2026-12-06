@@ -115,11 +115,11 @@ describe('building plan validation', () => {
       'Floor 2 is the top floor; its stairs lead nowhere.',
     ]);
     expect(check2((b) => (b.floors[0].stairsUp = { x: 4, y: 3 }))).toEqual([
-      'Ground floor: the stairs up are not on a floor cell.',
+      'Ground floor: the stairs need two clear floor cells running north.',
     ]);
     expect(
       check2((b) => b.floors[1].innerWalls.push({ x: 1, y: 6, direction: 'east', length: 3 })),
-    ).toContain('Floor 2: the stairs down at (2, 6) are not on a floor cell.');
+    ).toContain('Floor 2: keep the stair opening and its north landing clear.');
     expect(
       check2((b) => b.floors[1].openings.push({ id: 'door-1', kind: 'door', x: 3, y: 7 })),
     ).toEqual([

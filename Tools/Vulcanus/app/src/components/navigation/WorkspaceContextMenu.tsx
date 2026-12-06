@@ -1,6 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Box, Divider, Portal, Text, VStack, useToast } from '@chakra-ui/react';
+import {
+  Box,
+  Divider,
+  FormControl,
+  FormErrorMessage,
+  FormHelperText,
+  Input,
+  Portal,
+  Select,
+  Text,
+  VStack,
+  useToast,
+} from '@chakra-ui/react';
 import { CreateItemDialog } from '../common/CreateItemDialog';
+import { FormLabel } from '../common/FormLabel';
 import {
   canCreateResourceKind,
   normalizeFolderPath,
@@ -24,6 +37,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../store/useResolvedKitsStore';
 import { qualifyResourceId } from '../../lib/resourceIds';
 import { newBuilding } from '../../lib/buildings/newBuilding';
+import { generateBuildingVariant } from '../../lib/buildings/buildingVariant';
 import { ResourceKind, WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
 
 export interface ContextMenuState {
@@ -156,6 +170,10 @@ export const CreateNewResourceDialog: React.FC<{
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
 }> = ({ kind, folderPath, onClose, onOpenDocument }) => {
   const store = useEditorStore.getState();
+  const [archetypeId, setArchetypeId] = React.useState('');
+  const [seed, setSeed] = React.useState('0');
+  const [generationError, setGenerationError] = React.useState('');
+  const archetypes = kind === 'building' ? Object.values(store.savedBuildings) : [];
 
   const existingIds = React.useMemo(() => {
     switch (kind) {
@@ -265,12 +283,32 @@ export const CreateNewResourceDialog: React.FC<{
           });
           break;
         case 'building': {
-          const kitId = store.buildingKits[0]?.id;
-          const resolved = kitId && useResolvedKitsStore.getState().kits[kitId];
-          const kit = resolved && resolved.status === 'ready' ? resolved.kit : undefined;
-          await store.addBuilding(
-            newBuilding(id, name, folderPath, kitId, kit?.floors[0]),
-          );
+          if (archetypeId) {
+            const archetype = useEditorStore.getState().savedBuildings[archetypeId];
+            const resolved = archetype && useResolvedKitsStore.getState().kits[archetype.kit];
+            if (!resolved || resolved.status !== 'ready') {
+              setGenerationError('The archetype needs a loaded 3D kit.');
+              return;
+            }
+            let variant;
+            try {
+              variant = generateBuildingVariant(
+                archetype,
+                resolved.kit,
+                seed.trim() ? Number(seed) : NaN,
+                { id, name, folderPath },
+              );
+            } catch (error) {
+              setGenerationError(error instanceof Error ? error.message : String(error));
+              return;
+            }
+            await store.addBuilding(variant);
+          } else {
+            const kitId = store.buildingKits[0]?.id;
+            const resolved = kitId && useResolvedKitsStore.getState().kits[kitId];
+            const kit = resolved && resolved.status === 'ready' ? resolved.kit : undefined;
+            await store.addBuilding(newBuilding(id, name, folderPath, kitId, kit?.floors[0]));
+          }
           onOpenDocument(createEditorResourceDocument({ type: 'building', id, name }), {
             pin: true,
           });
@@ -280,7 +318,7 @@ export const CreateNewResourceDialog: React.FC<{
 
       onClose();
     },
-    [folderPath, kind, onClose, onOpenDocument, store],
+    [archetypeId, folderPath, kind, onClose, onOpenDocument, seed, store],
   );
 
   return (
@@ -292,6 +330,46 @@ export const CreateNewResourceDialog: React.FC<{
       existingIds={existingIds}
       onClose={onClose}
       onSubmit={handleSubmit}
+      additionalFields={
+        archetypes.length > 0 && (
+          <>
+            <FormControl>
+              <FormLabel>House archetype</FormLabel>
+              <Select
+                size="sm"
+                value={archetypeId}
+                onChange={(event) => {
+                  setArchetypeId(event.target.value);
+                  setGenerationError('');
+                }}
+              >
+                <option value="">Start with a blank plan</option>
+                {archetypes.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </FormControl>
+            {archetypeId && (
+              <FormControl isInvalid={Boolean(generationError)}>
+                <FormLabel>Seed</FormLabel>
+                <Input
+                  size="sm"
+                  inputMode="numeric"
+                  value={seed}
+                  onChange={(event) => {
+                    setSeed(event.target.value);
+                    setGenerationError('');
+                  }}
+                />
+                <FormHelperText>The seed chooses a front window that fits the plan.</FormHelperText>
+                <FormErrorMessage>{generationError}</FormErrorMessage>
+              </FormControl>
+            )}
+          </>
+        )
+      }
     />
   );
 };

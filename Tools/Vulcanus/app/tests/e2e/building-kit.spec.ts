@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test';
 import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
+import { buildingColorFilter } from '../../src/lib/buildings/buildingArt.js';
 
-test('renders the terrace house and reopens a moved entrance with its original ID', async () => {
+test('edits the terrace house and generates a variant from its saved plan', async () => {
+  test.setTimeout(60_000);
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   for (const folder of ['assets/kits', 'buildings', 'kits'])
@@ -14,9 +16,21 @@ test('renders the terrace house and reopens a moved entrance with its original I
     { recursive: true },
   );
   const buildingPath = 'buildings/terrace-house.building.json';
-  for (const filename of ['vulcan.vproj', 'kits/mediterranean.kit.json', buildingPath])
+  const kitPath = 'kits/mediterranean.kit.json';
+  for (const filename of ['vulcan.vproj', kitPath, buildingPath])
     await copyFile(path.join(source, filename), path.join(project, filename));
+  const originalKit = JSON.parse(await readFile(path.join(project, kitPath), 'utf8'));
 
+  const readSavedHouse = async () => {
+    const contents = await readFile(path.join(project, buildingPath), 'utf8');
+    try {
+      return JSON.parse(contents);
+    } catch (error) {
+      // The editor can still be writing when a poll reads the file.
+      if (!(error instanceof SyntaxError)) throw error;
+      return undefined;
+    }
+  };
   const launch = (profile: string) =>
     launchApp([
       `--user-data-dir=${test.info().outputPath(profile)}`,
@@ -52,7 +66,25 @@ test('renders the terrace house and reopens a moved entrance with its original I
   try {
     const readPreview = await openHouse(editor);
     await expect.poll(readPreview).not.toBe('');
-    // The 6-tile shell should have a visible margin on both sides in the game projection.
+    await expect(window.getByText('Exterior · 4 × 2 tiles')).toBeVisible();
+    const ridgeWidth = await window.getByLabel('Game camera preview').evaluate(
+      (canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const pixels = new Uint32Array(
+          canvas.getContext('2d')!.getImageData(0, 0, width, height).data.buffer,
+        );
+        for (let y = 0; y < height; y++) {
+          const opaque = pixels
+            .subarray(y * width, (y + 1) * width)
+            .filter((pixel) => (pixel >>> 24) === 255);
+          if (opaque.length) return opaque.length;
+        }
+        return 0;
+      },
+    );
+    expect(ridgeWidth).toBeGreaterThan(0);
+    expect(ridgeWidth).toBeLessThan(16);
+    // The compact shell should have a visible margin on both sides in the game projection.
     await expect
       .poll(() =>
         window.getByLabel('Game camera preview').evaluate((canvas: HTMLCanvasElement) => {
@@ -60,17 +92,91 @@ test('renders the terrace house and reopens a moved entrance with its original I
           const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
           let left = width;
           let right = -1;
+          let bottom = -1;
+          let shadowBottom = -1;
           for (let i = 3; i < pixels.length; i += 4) {
             if (!pixels[i]) continue;
             const x = ((i - 3) / 4) % width;
+            const y = Math.floor((i - 3) / 4 / width);
+            if (pixels[i] < 255) {
+              shadowBottom = Math.max(shadowBottom, y);
+              continue;
+            }
             left = Math.min(left, x);
             right = Math.max(right, x);
+            bottom = Math.max(bottom, y);
           }
-          return left >= 12 && width - 1 - right >= 12 && Math.abs(left - (width - 1 - right)) <= 2;
+          return left >= 12 && Math.abs(left - (width - 1 - right)) <= 2 && shadowBottom > bottom;
         }),
       )
       .toBe(true);
+    // A 32-texel plaster repeat spans 32 native art pixels across the lintel and adjacent wall.
+    const hasNativeRepeat = await window.getByLabel('Game camera preview').evaluate(
+      (canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+        const pixels = new Uint32Array(data.buffer);
+        const left = width / 2 - 28;
+        for (let y = 0; y < height; y++) {
+          const row = pixels.subarray(y * width, (y + 1) * width);
+          const run = row.subarray(left, left + 24);
+          if (new Set(run).size < 3 || run.includes(0)) continue;
+          if (
+            run.every((pixel, x) => pixel === row[left + x + 32]) &&
+            run.some((pixel, x) => pixel !== row[left + x + 31])
+          )
+            return true;
+        }
+        return false;
+      },
+    );
+    expect(hasNativeRepeat).toBe(true);
     const before = await readPreview();
+    const referenceDoor = await readFile(
+      path.join(project, 'assets/kits/mediterranean/details/door_arch.png'),
+    );
+    const nativeDoor = await window.getByLabel('Game camera preview').evaluate(
+      async (canvas: HTMLCanvasElement, { source, filter }) => {
+        const bitmap = await createImageBitmap(await (await fetch(source)).blob());
+        const reference = document.createElement('canvas');
+        reference.width = bitmap.width;
+        reference.height = bitmap.height;
+        const context = reference.getContext('2d')!;
+        context.filter = filter;
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const door = context.getImageData(0, 0, reference.width, reference.height).data;
+        const rendered = canvas
+          .getContext('2d')!
+          .getImageData(0, 0, canvas.width, canvas.height).data;
+        const match = (index: number, x: number, y: number) => {
+          const pixel = index / 4;
+          const row = y + Math.floor(pixel / reference.width);
+          const column = x + (pixel % reference.width);
+          const offset = 4 * (row * canvas.width + column);
+          return [0, 1, 2].every(
+            (channel) => Math.abs(door[index + channel] - rendered[offset + channel]) <= 1,
+          );
+        };
+        // The recess shades the door's top and side edges, so compare its unshaded middle.
+        const inset = 6;
+        const opaque = Array.from(door.keys()).filter((index) => {
+          const column = (index / 4) % reference.width;
+          const row = Math.floor(index / 4 / reference.width);
+          return index % 4 === 0 && door[index + 3] === 255 &&
+            column >= inset && column < reference.width - inset && row >= inset;
+        });
+        for (let y = 0; y <= canvas.height - reference.height; y++)
+          for (let x = 0; x <= canvas.width - reference.width; x++)
+            if (opaque.every((index) => match(index, x, y))) return true;
+        return false;
+      },
+      {
+        source: `data:image/png;base64,${referenceDoor.toString('base64')}`,
+        filter: buildingColorFilter(originalKit.appearance.grade),
+      },
+    );
+    expect(nativeDoor).toBe(true);
     await window.getByRole('button', { name: '3D orbit', exact: true }).click();
     const orbit = window.getByLabel('3D orbit preview');
     const initialAngle = await orbit.screenshot();
@@ -84,6 +190,7 @@ test('renders the terrace house and reopens a moved entrance with its original I
     expect(await orbit.screenshot()).not.toEqual(initialAngle);
     const withRoof = await orbit.screenshot();
     await window.getByRole('button', { name: 'Hide roof', exact: true }).click();
+    await expect(window.getByText('Interior · 6 × 5 tiles')).toBeVisible();
     expect(await orbit.screenshot()).not.toEqual(withRoof);
     await window.getByRole('button', { name: 'Game camera', exact: true }).click();
     await expect.poll(readPreview).toBe(before);
@@ -109,22 +216,125 @@ test('renders the terrace house and reopens a moved entrance with its original I
     savedPreview = await readPreview();
     await window.keyboard.press('Control+s');
     await expect
-      .poll(
-        async () =>
-          JSON.parse(await readFile(path.join(project, buildingPath), 'utf8')).floors[0].openings,
-      )
+      .poll(async () => (await readSavedHouse())?.floors[0].openings)
       .toEqual([
         { id: 'entrance', kind: 'door', x: 2, y: 4 },
+        { id: 'front-window', kind: 'window', size: 'small', x: 1, y: 4 },
         { id: 'window-1', kind: 'window', size: 'medium', x: 4, y: 4 },
       ]);
   } finally {
     await editor.app.close();
   }
   const reopened = await launch('reopen-profile');
+  let twoStoreyHeight = 0;
   try {
     const readPreview = await openHouse(reopened);
     await expect.poll(readPreview).toBe(savedPreview);
+    const { window } = reopened;
+    const gamePreview = window.getByLabel('Game camera preview');
+    const previewHeight = () => gamePreview.evaluate((canvas: HTMLCanvasElement) => canvas.height);
+    const singleStoreyHeight = await previewHeight();
+    await window.getByRole('button', { name: 'Add floor', exact: true }).click();
+    await expect.poll(previewHeight).toBeGreaterThan(singleStoreyHeight);
+    twoStoreyHeight = await previewHeight();
+    await window.getByRole('button', { name: 'Ground floor', exact: true }).click();
+    await window.getByRole('button', { name: 'Stairs up (S)', exact: true }).click();
+    const plan = window.getByLabel('Building plan');
+    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
+    await plan.click({ position: { x: 2.5 * tile, y: 3.5 * tile } });
+    await window.keyboard.press('Control+s');
+    await expect
+      .poll(async () => (await readSavedHouse())?.floors[0].stairsUp)
+      .toEqual({ x: 2, y: 3 });
+    await window.getByRole('button', { name: '3D orbit', exact: true }).click();
+    const orbit = window.getByLabel('3D orbit preview');
+    await window.getByRole('button', { name: 'Cutaway', exact: true }).click();
+    const groundFloor = await orbit.screenshot();
+    await window.getByRole('button', { name: 'Floor 2', exact: true }).click();
+    expect(await orbit.screenshot()).not.toEqual(groundFloor);
   } finally {
     await reopened.app.close();
+  }
+
+  const finished = await launch('finished-profile');
+  try {
+    const readPreview = await openHouse(finished);
+    await expect.poll(readPreview).not.toBe('');
+    expect(
+      await finished.window.getByLabel('Game camera preview').evaluate(
+        (canvas: HTMLCanvasElement) => canvas.height,
+      ),
+    ).toBe(twoStoreyHeight);
+    await expect(finished.window.getByRole('button', { name: 'Floor 2', exact: true })).toBeVisible();
+
+    const source = await readSavedHouse();
+    await finished.window.getByRole('button', { name: 'Create Buildings', exact: true }).click();
+    await finished.window.getByLabel('Name', { exact: true }).fill('Terrace Variant');
+    await finished.window.getByLabel('House archetype').selectOption('base:terrace-house');
+    await finished.window.getByLabel('Seed').fill('42');
+    await finished.window.getByRole('button', { name: 'Create Building', exact: true }).click();
+    await expect(finished.window.getByRole('heading', { name: 'New Building' })).toHaveCount(0);
+    await expect.poll(readPreview).not.toBe('');
+    const variant = JSON.parse(
+      await readFile(path.join(project, 'buildings/terrace_variant.building.json'), 'utf8'),
+    );
+    expect(variant).toMatchObject({ id: 'base:terrace_variant', width: 6, depth: 5 });
+    expect(variant.floors[0].stairsUp).toEqual(source.floors[0].stairsUp);
+    expect(variant.floors[0].openings.slice(0, -1)).toEqual(source.floors[0].openings);
+    expect(variant.floors[0].openings.at(-1)).toMatchObject({ kind: 'window', y: 4 });
+    expect(await readSavedHouse()).toEqual(source);
+
+    const { window } = finished;
+    await window.getByRole('button', { name: 'Choose editor' }).click();
+    await window.getByRole('button', { name: 'Kits', exact: true }).click();
+    await window.getByText('Mediterranean', { exact: true }).first().dblclick();
+    await expect(window.getByLabel('Preview house')).toHaveValue('base:terrace-house');
+    await expect.poll(readPreview).not.toBe('');
+    const originalKitPreview = await readPreview();
+    const ridgeOpacity = window.getByRole('spinbutton', { name: 'Ridge contact shadow opacity' });
+    await ridgeOpacity.fill('0');
+    await ridgeOpacity.press('Enter');
+    await expect.poll(async () => {
+      const preview = await readPreview();
+      return preview !== '' && preview !== originalKitPreview;
+    }).toBe(true);
+    await ridgeOpacity.fill(String(originalKit.appearance.shadows.ridgeOpacity));
+    await ridgeOpacity.press('Enter');
+    await expect.poll(readPreview).toBe(originalKitPreview);
+    await window.getByRole('button', { name: 'Finish assets' }).click();
+    const roofEdge = window.getByLabel('Roof edge material');
+    await roofEdge.selectOption('');
+    await expect.poll(async () => {
+      const preview = await readPreview();
+      return preview !== '' && preview !== originalKitPreview;
+    }).toBe(true);
+    await roofEdge.selectOption(originalKit.appearance.pieces.roofEdgeMaterial);
+    await expect.poll(readPreview).toBe(originalKitPreview);
+    const shadowDepth = window.getByRole('spinbutton', { name: 'Gable shadow depth (pixels)' });
+    await shadowDepth.fill('0');
+    await shadowDepth.press('Enter');
+    await expect.poll(async () => {
+      const preview = await readPreview();
+      return preview !== '' && preview !== originalKitPreview;
+    }).toBe(true);
+    await window.keyboard.press('Control+s');
+    await expect.poll(async () => {
+      const text = await readFile(path.join(project, kitPath), 'utf8');
+      try {
+        return JSON.parse(text).appearance.shadows.gablePixels;
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        return undefined;
+      }
+    }).toBe(0);
+    await window.getByRole('button', { name: 'Choose editor' }).click();
+    await window.getByRole('button', { name: 'Buildings', exact: true }).click();
+    await window.getByText('Terrace House', { exact: true }).first().dblclick();
+    await expect.poll(async () => {
+      const preview = await readPreview();
+      return preview !== '' && preview !== originalKitPreview;
+    }).toBe(true);
+  } finally {
+    await finished.app.close();
   }
 });

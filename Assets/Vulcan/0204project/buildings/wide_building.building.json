@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:wide_building",
+  "name": "Wide Building",
+  "kit": "base:mediterranean",
+  "width": 18,
+  "depth": 7,
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "room-1",
+          "at": {
+            "x": 1,
+            "y": 1
+          },
+          "name": "Room",
+          "floor": "earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 3,
+          "y": 6
+        },
+        {
+          "id": "window-2",
+          "kind": "window",
+          "size": "large",
+          "x": 11,
+          "y": 6
+        },
+        {
+          "id": "window-3",
+          "kind": "window",
+          "size": "medium",
+          "x": 15,
+          "y": 6
+        },
+        {
+          "id": "window-4",
+          "kind": "window",
+          "size": "medium",
+          "x": 7,
+          "y": 6
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "kind": "front-gable"
+  },
+  "folderPath": ""
+}

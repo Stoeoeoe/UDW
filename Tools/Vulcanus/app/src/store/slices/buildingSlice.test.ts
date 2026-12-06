@@ -127,7 +127,7 @@ describe('building store', () => {
 });
 
 describe('new building', () => {
-  it('is a 6 × 5 shell with one room and a south entrance', () => {
+  it('is a 6 × 5 shell with one room, a south entrance and a side gable', () => {
     expect(newBuilding('base:hut', 'Hut', 'village')).toMatchObject({
       width: 6,
       depth: 5,
@@ -139,7 +139,7 @@ describe('new building', () => {
           openings: [{ id: 'entrance', kind: 'door', x: 3, y: 4 }],
         },
       ],
-      roof: { kind: 'front-gable' },
+      roof: { kind: 'side-gable' },
     });
   });
 });

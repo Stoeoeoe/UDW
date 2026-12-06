@@ -1,3 +1,5 @@
+import type { KitAppearance } from '../lib/buildings/kitAppearance';
+
 /**
  * Buildings and the kits they are built from. See docs/building-editor.md for the rules that turn a building into its
  * exterior and interior.
@@ -10,6 +12,7 @@ export interface BuildingKit {
   name: string;
   /** Project-relative path of the 3D kit manifest. */
   source: string;
+  appearance?: KitAppearance;
   folderPath?: string;
 }
 
@@ -45,7 +48,7 @@ export interface BuildingFloor {
   innerWalls: BuildingInnerWall[];
   rooms: BuildingRoom[];
   openings: BuildingOpening[];
-  /** The cell of the stairs up; the floor above has the stairs down on the same cell. */
+  /** The southern start cell of a two-cell stair rising north, with a landing at its head. */
   stairsUp?: { x: number; y: number };
 }
 
@@ -66,7 +69,7 @@ export interface Building {
   floors: BuildingFloor[];
   /** The column of the plan the chimney rises from. */
   chimney?: { column: number };
-  roof: { kind: BuildingRoofKind };
+  roof: { kind: BuildingRoofKind; material?: string };
   /** The map that is this building's interior. */
   interiorMapId?: string;
   folderPath?: string;

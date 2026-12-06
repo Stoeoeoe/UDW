@@ -35,6 +35,162 @@
       "pattern": "\\.[jJ][sS][oO][nN]$",
       "description": "Project-relative path of the 3D kit manifest."
     },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grade","sun","ambient","bounce","orbitSun","orbitAmbient","shadows","roof","facade","pieces"],
+      "properties": {
+        "grade": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["saturation","contrast","outlinePixels","outlineColor","litEdgeMix","shadeEdgeMix"],
+          "properties": {
+            "saturation": {"type":"number","minimum":0,"maximum":3},
+            "contrast": {"type":"number","minimum":0,"maximum":3},
+            "outlinePixels": {"type":"integer","minimum":0,"maximum":3},
+            "outlineColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "litEdgeMix": {"type":"number","minimum":0,"maximum":1},
+            "shadeEdgeMix": {"type":"number","minimum":0,"maximum":1}
+          }
+        },
+        "sun": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color","intensity","x","y","z"],
+          "properties": {
+            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "intensity": {"type":"number","minimum":0,"maximum":8},
+            "x": {"type":"number","minimum":-20,"maximum":20},
+            "y": {"type":"number","minimum":1,"maximum":20},
+            "z": {"type":"number","minimum":-20,"maximum":20}
+          }
+        },
+        "ambient": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color","intensity"],
+          "properties": {
+            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "intensity": {"type":"number","minimum":0,"maximum":8}
+          }
+        },
+        "bounce": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color","intensity","x","y","z"],
+          "properties": {
+            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "intensity": {"type":"number","minimum":0,"maximum":8},
+            "x": {"type":"number","minimum":-20,"maximum":20},
+            "y": {"type":"number","minimum":-20,"maximum":20},
+            "z": {"type":"number","minimum":-20,"maximum":20}
+          }
+        },
+        "orbitSun": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color","intensity","x","y","z"],
+          "properties": {
+            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "intensity": {"type":"number","minimum":0,"maximum":8},
+            "x": {"type":"number","minimum":-20,"maximum":20},
+            "y": {"type":"number","minimum":-20,"maximum":20},
+            "z": {"type":"number","minimum":-20,"maximum":20}
+          }
+        },
+        "orbitAmbient": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["color","intensity"],
+          "properties": {
+            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "intensity": {"type":"number","minimum":0,"maximum":8}
+          }
+        },
+        "shadows": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["groundColor","groundOpacity","contactColor","contactOpacity","beamPixels","sillPixels","gableColor","gablePixels"],
+          "properties": {
+            "groundColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "groundOpacity": {"type":"number","minimum":0,"maximum":1},
+            "contactColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "contactOpacity": {"type":"number","minimum":0,"maximum":1},
+            "beamPixels": {"type":"number","minimum":0,"maximum":32},
+            "sillPixels": {"type":"number","minimum":0,"maximum":32},
+            "sidePixels": {"type":"number","minimum":0,"maximum":32},
+            "gableColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "gablePixels": {"type":"number","minimum":0,"maximum":32},
+            "ridgeColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "ridgePixels": {"type":"number","minimum":0,"maximum":32},
+            "ridgeOpacity": {"type":"number","minimum":0,"maximum":1}
+          }
+        },
+        "roof": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["overhang","pitch","ridgeRiseRatio","frontRidgeSize","sideRidgeSize","rakePixels","rakeDepth","rakeProjection","eavePixels","lightFace","shadeFace","underside"],
+          "properties": {
+            "overhang": {"type":"number","minimum":0,"maximum":2},
+            "pitch": {"type":"number","minimum":0.25,"maximum":3},
+            "ridgeRiseRatio": {"type":"number","minimum":0,"maximum":1},
+            "frontRidgeSize": {"type":"number","minimum":0,"maximum":2},
+            "sideRidgeSize": {"type":"number","minimum":0,"maximum":2},
+            "rakePixels": {"type":"number","minimum":0,"maximum":32},
+            "rakeDepth": {"type":"number","minimum":0,"maximum":2},
+            "rakeProjection": {"type":"number","minimum":0,"maximum":2},
+            "rearRake": {"type":"boolean"},
+            "eavePixels": {"type":"number","minimum":0,"maximum":32},
+            "lightFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "shadeFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "underside": {"type":"string","pattern":"^#[\\da-f]{6}$"}
+          }
+        },
+        "facade": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plinthHeight","beamHeight","postPixels","trimProjection","stepDepthPixels","stepExtraWidthPixels","jambWidthPixels","jambDepthPixels","sillHeightPixels","sillDepthPixels","sillOverhangPixels","ventTint"],
+          "properties": {
+            "plinthHeight": {"type":"number","minimum":0,"maximum":2},
+            "plinthDepthPixels": {"type":"number","minimum":0,"maximum":32},
+            "beamHeight": {"type":"number","minimum":0,"maximum":2},
+            "postPixels": {"type":"number","minimum":0,"maximum":32},
+            "trimProjection": {"type":"number","minimum":0,"maximum":2},
+            "stepDepthPixels": {"type":"number","minimum":0,"maximum":32},
+            "stepExtraWidthPixels": {"type":"number","minimum":0,"maximum":32},
+            "jambWidthPixels": {"type":"number","minimum":0,"maximum":32},
+            "jambDepthPixels": {"type":"number","minimum":0,"maximum":32},
+            "sillHeightPixels": {"type":"number","minimum":0,"maximum":32},
+            "sillDepthPixels": {"type":"number","minimum":0,"maximum":32},
+            "sillOverhangPixels": {"type":"number","minimum":0,"maximum":32},
+            "ventTint": {"type":"string","pattern":"^#[\\da-f]{6}$"}
+          }
+        },
+        "pieces": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["door","smallWindow","window","vent","roofMaterial","wall","gableFill","frame","foundation","rake","eave","ridge"],
+          "properties": {
+            "door": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "smallWindow": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "window": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "largeWindow": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "vent": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "roofMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "ridgeMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "roofEdgeMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "wall": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "gableFill": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "frame": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "foundation": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "trim": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "rake": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "eave": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "ridge": {"type":"string","pattern":"^[a-z0-9_]*$"}
+          }
+        }
+      }
+    },
     "folderPath": {
       "type": "string"
     }

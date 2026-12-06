@@ -3,6 +3,7 @@ import type {
   BuildingInnerWall,
   BuildingOpening,
   BuildingRoom,
+  WindowSize,
 } from '../../types/building';
 import { buildGrid, innerWallCells, isFloor, isWall } from './grid';
 import { findRegions } from './rooms';
@@ -135,6 +136,7 @@ export function addOpening(
   kind: BuildingOpening['kind'],
   x: number,
   y: number,
+  size: WindowSize = 'medium',
 ): FloorPlan {
   const entrance =
     kind === 'door' &&
@@ -142,7 +144,7 @@ export function addOpening(
     !building.openings.some((opening) => opening.id === 'entrance');
   const id = entrance ? 'entrance' : nextId(building.openings, kind);
   const opening: BuildingOpening =
-    kind === 'window' ? { id, kind, size: 'medium', x, y } : { id, kind, x, y };
+    kind === 'window' ? { id, kind, size, x, y } : { id, kind, x, y };
   return { ...building, openings: [...building.openings, opening] };
 }
 
