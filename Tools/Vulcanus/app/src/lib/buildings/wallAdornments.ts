@@ -80,6 +80,8 @@ export function layoutWallAdornments({
       if (door) aboveEntrance(rule, door);
       continue;
     }
+    // Entrance details belong only on the wall with the entrance.
+    if (rule.mode === 'entrance' && entrance === undefined) continue;
     const near = rule.mode === 'entrance' ? entrance : undefined;
     const choices = rule.sprites.map((id) => sprites.find((art) => art.id === id)!);
     const random = randomStream(0, `${key}/rule/${rule.id}`);

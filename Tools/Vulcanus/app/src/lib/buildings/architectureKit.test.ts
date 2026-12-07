@@ -119,6 +119,36 @@ it('cuts holes through blocks, stacks storeys and opens the entrance on any side
   expect(door.turn).toBe(wallDirections.find((direction) => direction.side === 'east')!.turn);
 });
 
+it('dresses massing openings and keeps entrance details beside the entrance', () => {
+  const plan = chapel as Building;
+  const shell = assembleArchitectureShell(plan, kit);
+  const { pieces, facade } = kit.appearance;
+  const pixel = 1 / kit.pixelsPerTile;
+  const door = shell.filter(({ id, shoulders }) => id === pieces.door && !shoulders);
+  expect(door).toHaveLength(1);
+  const [doorX, doorBottom] = door[0].position;
+  expect(doorX).toBe(5.5);
+  // The door stands on a stone step and is framed by a proud surround.
+  expect(doorBottom + pixel).toBeGreaterThan(0);
+  expect(shell.some(({ material, position }) => material === pieces.foundation && position[0] === 5.5)).toBe(true);
+  expect(shell.filter(({ material, position }) => material === pieces.trim && Math.abs(position[0] - 5.5) < 1 && !position[1]))
+    .toHaveLength(2);
+  expect(shell.find(({ shoulders, id }) => shoulders && id === pieces.door)!.shoulders).toBe(pieces.trim);
+  // Every pinned window gets a sill, turned to its wall.
+  const sills = shell.filter(({ sill }) => sill);
+  expect(sills).toHaveLength(plan.massing!.windows!.length);
+  expect(sills.map(({ turn }) => turn)).toEqual(expect.arrayContaining([0, 1, -1]));
+  expect(facade.sillHeightPixels).toBeGreaterThan(0);
+  // The belfry front is too narrow for the entrance lamp beside the surround, and no other wall takes it.
+  expect(shell.some(({ id }) => id === 'wall_lamp')).toBe(false);
+  const wide = { ...plan, massing: { ...plan.massing!, blocks: plan.massing!.blocks.map((block) =>
+    block.id === 'belfry' ? { ...block, x: 3, width: 5 } : block),
+  windows: plan.massing!.windows!.filter(({ id }) => id === 'belfry-front') } };
+  const lamps = assembleArchitectureShell(wide, kit).filter(({ id }) => id === 'wall_lamp');
+  expect(lamps).toHaveLength(1);
+  expect(Math.abs(lamps[0].position[0] - 5.5)).toBeLessThan(1.5);
+});
+
 it('keeps the authored court open through the floor, deck, and compact collision', () => {
   const plan = courtyardHouse as Building;
   const courtKit = {

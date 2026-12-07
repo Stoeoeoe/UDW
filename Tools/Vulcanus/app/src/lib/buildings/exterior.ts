@@ -1,7 +1,8 @@
-import type { Building, BuildingArea, BuildingBlock, BuildingMassing } from '../../types/building';
+import type { Building, BuildingArea, BuildingBlock, BuildingMassing, CompassSide } from '../../types/building';
 import type { ArchitectureKit, ShellPiece } from './architectureKit';
 import { windowArt } from './architectureKit';
 import { insideArea, wallDirections } from './grid';
+import { layoutWallAdornments } from './wallAdornments';
 
 type Cell = { x: number; y: number };
 type Plane = { x: number; y: number; offset: number; eave: number; hipRunPerRise?: number };
@@ -75,7 +76,16 @@ function columns(massing: BuildingMassing, kit: ArchitectureKit) {
 
 export const exteriorTiles = (massing: BuildingMassing): Cell[] => [...cells(massing).values()];
 
-const openingsOf = ({ entrance, windows = [] }: BuildingMassing) => [{ ...entrance, bottom: 0 }, ...windows];
+/** The door stands on a stone step one floor slab high, rounded to whole art pixels. */
+function stepRiser(kit: ArchitectureKit) {
+  const { pieces, facade } = kit.appearance;
+  if (!facade.stepDepthPixels || !kit.materials.some(({ id }) => id === pieces.foundation)) return 0;
+  const slab = kit.geometry.find(({ id }) => id === 'floor_slab')!.sizeTiles[1];
+  return Math.round(slab * kit.pixelsPerTile) / kit.pixelsPerTile;
+}
+
+const openingsOf = ({ entrance, windows = [] }: BuildingMassing, kit?: ArchitectureKit) =>
+  [{ ...entrance, bottom: kit ? stepRiser(kit) : 0 }, ...windows];
 
 function openingArt(kit: ArchitectureKit, opening: ReturnType<typeof openingsOf>[number]) {
   return 'size' in opening ? windowArt(kit, opening.size) :
@@ -114,7 +124,7 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   if (!floors[0]?.openings.some(({ id, kind }) => id === entrance.id && kind === 'door'))
     problems.push(`Link the exterior entrance to the ground floor door ${entrance.id}.`);
   const occupied = new Map<string, [number, number][]>();
-  const openings = openingsOf(massing);
+  const openings = openingsOf(massing, kit);
   const planes = kit && columns(massing, kit);
   if (openings.length !== new Set(openings.map(({ id }) => id)).size)
     problems.push('Exterior opening IDs must be unique.');
@@ -223,7 +233,11 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   const { pieces, facade, shadows } = kit.appearance;
   const pixel = 1 / kit.pixelsPerTile;
   const postWidth = pieces.frame ? Math.min(0.5, facade.postPixels * pixel) : 0;
-  const openings = openingsOf(massing);
+  const openings = openingsOf(massing, kit).map((opening) => {
+    const art = openingArt(kit, opening)!;
+    return { ...opening, art, door: !('size' in opening), width: Math.min(1 - 2 * pixel, (art.pixels[0] - 2) * pixel),
+      head: opening.bottom + (art.pixels[1] - 1) * pixel };
+  });
   for (const { x, y, planes } of tiles.values()) {
     const corners = [{ x, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 }, { x: x + 1, y }];
     const patches = planeCrossings(planes.flat()).reduce(
@@ -264,17 +278,8 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
         if (start * end < -epsilon * epsilon) breaks.add(start / (start - end));
       }
       const gaps = openings.filter((opening) => opening.x === x && opening.y === y && opening.side === side)
-        .sort((left, right) => left.bottom - right.bottom).map((opening) => {
-        const sprite = openingArt(kit, opening)!;
-        const { bottom } = opening;
-        const width = Math.min(1 - 2 * pixel, (sprite.pixels[0] - 2) * pixel);
-        const head = bottom + (sprite.pixels[1] - 1) * pixel;
-        const center = mix(a, b, 0.5);
-        details.push({ id: sprite.id, position: [center.x - dx * pixel, bottom, center.y - depth - dy * pixel],
-          sprite: true, turn, exteriorOnly: true });
-        breaks.add(0.5 - width / 2).add(0.5 + width / 2);
-        return { bottom, head, width };
-      });
+        .sort((left, right) => left.bottom - right.bottom);
+      for (const { width } of gaps) breaks.add(0.5 - width / 2).add(0.5 + width / 2);
 
       const cuts = [...breaks].sort((a, b) => a - b);
       for (let i = 1; i < cuts.length; i++) {
@@ -357,6 +362,8 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
       }
     }
   }
+  for (const opening of openings) details.push(...dressOpening(kit, faceFrame(opening, depth), opening));
+  details.push(...adornWalls(building, kit, tiles, openings, depth));
   const surface = (id: string, geometry: Surface, material?: string, isRoof?: true): ShellPiece =>
     ({ id, material, position: [0, 0, 0], surface: geometry, roof: isRoof, exteriorOnly: true });
   return [surface('exterior-roof', roof, building.roof.material || pieces.roofMaterial, true),
@@ -364,4 +371,179 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
     ...(beam.vertices.length ? [surface('exterior-wall-beam', beam, pieces.frame)] : []),
     ...(posts.vertices.length ? [surface('exterior-wall-posts', posts, pieces.frame)] : []),
     ...(base.vertices.length ? [surface('exterior-base', base, pieces.foundation)] : []), ...details];
+}
+
+/** A tile edge seen from outside: its centre, the along direction (left to right) and the outward direction. */
+interface Face { center: Cell; along: Cell; out: Cell; turn: number; depth: number }
+
+function faceFrame({ x, y, side }: Cell & { side: CompassSide }, depth: number): Face {
+  const { dx, dy, turn } = wallDirections.find((direction) => direction.side === side)!;
+  return { center: { x: x + 0.5 + dx / 2, y: y + 0.5 + dy / 2 }, along: { x: dy, y: -dx }, out: { x: dx, y: dy }, turn, depth };
+}
+
+/** A point `along` from the face centre, `up` from the ground and `out` in front of the wall. */
+const onFace = ({ center, along: a, out: o, depth }: Face, along: number, up: number, out: number): ShellPiece['position'] =>
+  [center.x + a.x * along + o.x * out, up, center.y + a.y * along + o.y * out - depth];
+
+type DressedOpening = Cell & { side: CompassSide; bottom: number; head: number; width: number; door: boolean;
+  art: ArchitectureKit['sprites'][number] };
+
+/**
+ * The art one pixel behind the wall face, shaded by the head and reveals, with a stone step and surround at a door
+ * and a projecting sill under a window.
+ */
+function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, width, door }: DressedOpening): ShellPiece[] {
+  const { pieces, facade, shadows } = kit.appearance;
+  const pixel = 1 / kit.pixelsPerTile;
+  const [wallWidth, wallHeight, wallThickness] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
+  const stone = kit.materials.some(({ id }) => id === pieces.foundation);
+  const trim = pieces.trim || pieces.foundation;
+  const { turn } = face;
+  // The game camera draws depth upwards, so the art behind the face shows one pixel higher on a south face.
+  const rise = face.out.y > 0 ? pixel : 0;
+  const result: ShellPiece[] = [];
+  const block = (material: string, along: number, up: number, out: number, size: [number, number, number], sill?: true) =>
+    result.push({ id: 'exterior_wall', material, turn, sill, exteriorOnly: true, position: onFace(face, along, up, out),
+      scale: [size[0] / wallWidth, size[1] / wallHeight, size[2] / wallThickness] });
+  const shadeBelow = (along: number, top: number, span: number, height: number, out = 0.004) => {
+    if (height && shadows.contactOpacity)
+      result.push({ id: 'contact_shadow', turn, exteriorOnly: true, contactShadow: [span, height],
+        position: onFace(face, along, top - height / 2, out) });
+  };
+  // A quarter roll turns the downward fade sideways, away from the casting edge.
+  const shadeBeside = (edge: number, toward: -1 | 1, from: number, to: number, span: number, out = 0.004) => {
+    if (span && to > from && shadows.contactOpacity)
+      result.push({ id: 'contact_shadow', turn, roll: toward * Math.PI / 2, exteriorOnly: true,
+        contactShadow: [to - from, span], position: onFace(face, edge + toward * span / 2, (from + to) / 2, out) });
+  };
+  const side = shadows.sidePixels * pixel;
+  const back = -pixel + 0.004;
+  shadeBelow(0, head, width, side, back);
+  shadeBeside(-width / 2, 1, bottom, head, side, back);
+  shadeBeside(width / 2, -1, bottom, head, side, back);
+  const framed = door && stone && facade.jambWidthPixels > 0;
+  if (door && stone && bottom > 0) {
+    const stepWidth = width + facade.stepExtraWidthPixels * pixel;
+    const stepFront = facade.stepDepthPixels * pixel;
+    block(pieces.foundation, 0, 0, (stepFront - pixel) / 2, [stepWidth, bottom + 0.002, stepFront + pixel]);
+    // The nosing shades the riser, and the doorway shades the tread just in front of it.
+    shadeBelow(0, bottom, stepWidth, bottom, stepFront + 0.004);
+    if (shadows.contactOpacity)
+      result.push({ id: 'contact_shadow', turn, flat: true, exteriorOnly: true, contactShadow: [stepWidth, 2 * pixel],
+        position: onFace(face, 0, bottom + 0.004, 0) });
+  }
+  if (framed) {
+    // The surround stands proud of the wall. Its head is lifted by the projection so that, in the
+    // game camera, it meets the opening without covering the door.
+    const jamb = facade.jambWidthPixels * pixel;
+    const proud = facade.jambDepthPixels * pixel;
+    const top = head + rise + (face.out.y > 0 ? proud : 0);
+    const surround = (left: number, right: number, up: number, height: number) =>
+      block(trim, (left + right) / 2, up, (proud - pixel) / 2, [right - left, height, proud + pixel]);
+    surround(-width / 2 - jamb, -width / 2, 0, top);
+    surround(width / 2, width / 2 + jamb, 0, top);
+    surround(-width / 2 - jamb, width / 2 + jamb, top, jamb);
+    shadeBeside(-width / 2 - jamb, -1, 0, top, side);
+    shadeBeside(width / 2 + jamb, 1, 0, top, side);
+  }
+  if (!door && stone && facade.sillHeightPixels) {
+    const sill = width + facade.sillOverhangPixels * pixel;
+    const height = facade.sillHeightPixels * pixel;
+    const front = facade.trimProjection + facade.sillDepthPixels * pixel;
+    block(trim, 0, bottom - height, (front - pixel) / 2, [sill, height + 0.002, front + pixel], true);
+    shadeBelow(0, bottom - height, sill + pixel, shadows.sillPixels * pixel);
+  }
+  // The art's transparent bottom row drops below the threshold or sill.
+  result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: onFace(face, 0, bottom - pixel, -pixel) });
+  // At the wall face, the arch's open top corners show the wall or the surround.
+  result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: onFace(face, 0, bottom - pixel + rise, 0.003),
+    shoulders: framed ? trim : pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material });
+  return result;
+}
+
+/**
+ * Runs of wall standing on the ground with nothing in front of them, along one line. Courtyard runs face a hole.
+ */
+function wallRuns(massing: BuildingMassing, tiles: Map<string, Tile>) {
+  const runs = new Map<string, { side: CompassSide; courtyard: boolean; line: number; from: number; to: number; eave: number }>();
+  const edges = [...tiles.values()].flatMap(({ x, y, planes }) => wallDirections
+    .filter(({ dx, dy }) => !tiles.has(key(x + dx, y + dy)))
+    .map(({ side, dx, dy }) => {
+      const point = { x: x + 0.5 + dx / 2, y: y + 0.5 + dy / 2 };
+      return { side, courtyard: inHole(massing, x + dx, y + dy), line: dx ? point.x : point.y, at: dx ? y : x,
+        eave: exposed(planes, point).eave };
+    }))
+    .sort((a, b) => a.side.localeCompare(b.side) || a.line - b.line || a.at - b.at);
+  const result: { side: CompassSide; courtyard: boolean; line: number; from: number; to: number; eave: number }[] = [];
+  for (const edge of edges) {
+    const id = `${edge.side},${edge.courtyard},${edge.line}`;
+    const run = runs.get(id);
+    if (run && run.to === edge.at) {
+      run.to++;
+      run.eave = Math.min(run.eave, edge.eave);
+      continue;
+    }
+    const next = { side: edge.side, courtyard: edge.courtyard, line: edge.line, from: edge.at, to: edge.at + 1, eave: edge.eave };
+    runs.set(id, next);
+    result.push(next);
+  }
+  return result;
+}
+
+/** Kit adornment rules laid out along every wall run, clear of the openings and their dressing. */
+function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string, Tile>, openings: DressedOpening[],
+  depth: number): ShellPiece[] {
+  const { adornments, facade, pieces, shadows } = kit.appearance;
+  if (!adornments.rules.length && !adornments.weathering.strength) return [];
+  const massing = building.massing!;
+  const pixel = 1 / kit.pixelsPerTile;
+  const stone = kit.materials.some(({ id }) => id === pieces.foundation);
+  const frame = kit.materials.some(({ id }) => id === pieces.frame);
+  const corner = frame ? facade.postPixels : 1;
+  const result: ShellPiece[] = [];
+  for (const run of wallRuns(massing, tiles)) {
+    const { dx, dy, turn } = wallDirections.find(({ side }) => side === run.side)!;
+    // Positions along the run increase from the plan origin, so north and east walls read right to left.
+    const reverse = run.side === 'north' || run.side === 'east';
+    const alongSign = reverse ? -1 : 1;
+    const position = (along: number, up: number, out: number): ShellPiece['position'] => dx
+      ? [run.line + dx * out, up * pixel, along * pixel - depth]
+      : [along * pixel, up * pixel, run.line + dy * out - depth];
+    const onRun = openings.filter((opening) => opening.side === run.side &&
+      (dx ? opening.x + 0.5 + dx / 2 === run.line && opening.y >= run.from && opening.y < run.to
+        : opening.y + 0.5 + dy / 2 === run.line && opening.x >= run.from && opening.x < run.to));
+    const holes = onRun.map(({ x, y, width, bottom, head, door }) => {
+      const center = (dx ? y : x) + 0.5;
+      const margin = stone ? (door ? facade.jambWidthPixels : facade.sillOverhangPixels / 2) * pixel : 0;
+      return {
+        left: (center - width / 2 - margin) / pixel, right: (center + width / 2 + margin) / pixel,
+        bottom: bottom / pixel - (stone && !door ? facade.sillHeightPixels : 0),
+        top: head / pixel + (stone && door ? facade.jambDepthPixels + facade.jambWidthPixels : 0),
+      };
+    });
+    const entrance = onRun.find(({ door }) => door);
+    const top = run.eave - (frame ? facade.beamHeight : 0);
+    const { decorations, tint } = layoutWallAdornments({
+      key: `${building.id}/${run.side}/${run.line}/${run.from}`,
+      side: run.courtyard ? 'courtyard' : run.side, adornments, sprites: kit.sprites, openings: holes, reverse,
+      entrance: entrance && ((dx ? entrance.y : entrance.x) + 0.5) / pixel,
+      bounds: {
+        left: run.from / pixel + corner, right: run.to / pixel - corner,
+        bottom: stone ? facade.plinthHeight / pixel : 0, top: top / pixel - 1,
+      },
+    });
+    if (tint) result.push({ id: 'wall_weathering', wallTint: tint, turn, exteriorOnly: true,
+      position: position(tint.left + tint.width / 2, tint.bottom + tint.height / 2, 0.001) });
+    for (const { art, box } of decorations) {
+      const [ax, ay] = art.anchorPixels;
+      const along = (alongSign > 0 ? box.left : box.right) + alongSign * ax;
+      result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: position(along, box.top - ay - 1, 0.002) });
+      // Ornaments project from the wall and shade it just below. The art's bottom row is transparent.
+      if (art.category === 'ornament' && shadows.contactOpacity)
+        result.push({ id: 'contact_shadow', turn, exteriorOnly: true,
+          contactShadow: [(box.right - box.left) * pixel, shadows.sillPixels * pixel],
+          position: position((box.left + box.right) / 2, box.bottom + 1 - shadows.sillPixels / 2, 0.003) });
+    }
+  }
+  return result;
 }

@@ -451,6 +451,7 @@ async function loadArchitectureScene(
           new THREE.MeshLambertMaterial({ map, alphaMap: mask, alphaTest: 0.5 }),
         );
         mesh.position.fromArray(piece.position);
+        if (piece.turn) mesh.rotation.y = piece.turn * Math.PI / 2;
         mesh.userData.exteriorOnly = true;
         mesh.userData.repeatTiles = materialAsset.repeatTiles;
         addPiece(mesh, piece);
