@@ -109,7 +109,7 @@ it('cuts holes through blocks, stacks storeys and opens the entrance on any side
   expect(cells).toContainEqual({ x: origin.x + 3, y: origin.y + 1 });
   const walls = assembleArchitectureShell(court, kit).find(({ id }) => id === 'exterior-wall')!.surface!.vertices;
   const depth = 10;
-  expect(walls.some((x, i) => i % 3 === 0 && x === 4 && walls[i + 2] === 1 - depth)).toBe(true);
+  expect(walls.some((x, i) => i % 3 === 0 && x === 4 && walls[i + 2] === 2 - depth)).toBe(true);
   expect(validateBuildingPlan(withMassing({ holes: [{ id: 'cut', x: 0, y: 3, width: 11, depth: 3 }] }), kit))
     .toContain('Blocks must share a wall or overlap, and holes must not split them.');
 
@@ -147,6 +147,53 @@ it('dresses massing openings and keeps entrance details beside the entrance', ()
   const lamps = assembleArchitectureShell(wide, kit).filter(({ id }) => id === 'wall_lamp');
   expect(lamps).toHaveLength(1);
   expect(Math.abs(lamps[0].position[0] - 5.5)).toBeLessThan(1.5);
+});
+
+it('builds parapets, a front frieze and roof props on a flat massing block, and open rims round a hole', () => {
+  const desertKit = { ...parseArchitectureKit(middleEasternKit.source, manifest),
+    appearance: appearanceSchema.parse(middleEasternKit.appearance) };
+  const { pieces, roof: look } = desertKit.appearance;
+  const flat = (holes = false): Building => ({ ...(desertHouse as Building), width: 12, depth: 12,
+    floors: [{ ...(desertHouse as Building).floors[0], openings: [{ id: 'entrance', kind: 'door', x: 6, y: 11 }] }],
+    massing: { blocks: [{ id: 'main', x: 0, y: 0, width: 8, depth: 6, storeys: 1, roof: { kind: 'flat' } }],
+      ...(holes ? { holes: [{ id: 'court', x: 3, y: 2, width: 2, depth: 2 }] } : {}),
+      entrance: { id: 'entrance', x: 4, y: 5, side: 'south' } } });
+  const shell = assembleArchitectureShell(flat(), desertKit).filter(({ interiorOnly }) => !interiorOnly);
+  expect(shell.some(({ id }) => id === 'exterior-roof')).toBe(false);
+  expect(shell.find(({ id }) => id === 'exterior-deck')!.material).toBe(pieces.wall);
+  const [, wallHeight] = desertKit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
+  const parapets = shell.filter(({ roof, material, position }) => roof && material === pieces.wall && position[1] === wallHeight);
+  expect(parapets).toHaveLength(4);
+  const friezes = shell.filter(({ material }) => material === pieces.frieze);
+  expect(friezes).toHaveLength(1);
+  expect(friezes[0].position[2]).toBeGreaterThan(-0.1);
+  const merlonBase = wallHeight + look.parapetHeight + look.copingPixels / desertKit.pixelsPerTile;
+  expect(shell.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase).length).toBeGreaterThan(8);
+  expect(shell.some(({ castShadow, roof }) => castShadow && roof)).toBe(true);
+
+  const court = assembleArchitectureShell(flat(true), desertKit).filter(({ interiorOnly }) => !interiorOnly);
+  // The rims round the court have no merlons, no frieze, and reach across the corners they meet.
+  const rims = court.filter(({ roof, material, position }) => roof && material === pieces.wall && position[1] === wallHeight);
+  expect(rims).toHaveLength(8);
+  expect(court.filter(({ material }) => material === pieces.frieze)).toHaveLength(1);
+  expect(court.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase).length)
+    .toBe(shell.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase).length);
+  expect(court.some(({ id, turn }) => id === 'wall_lamp' && turn === 0)).toBe(true);
+});
+
+it('fills, rakes, caps and vents a front gable massing block', () => {
+  const plan: Building = { ...(house as Building), massing: {
+    blocks: [{ id: 'main', x: 0, y: 0, width: 4, depth: 2, storeys: 1, roof: { kind: 'gable', ridge: 'y', rise: 1.25 } }],
+    entrance: { id: 'entrance', x: 2, y: 1, side: 'south' } } };
+  const shell = assembleArchitectureShell(plan, kit).filter(({ interiorOnly }) => !interiorOnly);
+  const { pieces } = kit.appearance;
+  expect(shell.find(({ id }) => id === 'exterior-gable')!.material).toBe(pieces.gableFill);
+  const rakes = shell.filter(({ id }) => id === pieces.rake);
+  expect(rakes.map(({ roll }) => Math.sign(roll!)).sort()).toEqual([-1, 1]);
+  expect(rakes.every(({ position }) => position[2] > 0)).toBe(true);
+  const ridge = shell.find(({ ridge }) => ridge)!;
+  expect(ridge.position[0]).toBe(2);
+  expect(shell.some(({ id }) => id === pieces.vent)).toBe(true);
 });
 
 it('keeps the authored court open through the floor, deck, and compact collision', () => {

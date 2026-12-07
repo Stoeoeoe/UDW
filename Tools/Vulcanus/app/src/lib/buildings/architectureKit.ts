@@ -10,7 +10,7 @@ import { layoutWallAdornments, type WallTint } from './wallAdornments';
 import { assembleExterior, exteriorProblems } from './exterior';
 
 /** Art pixels of deck kept clear between roof props and any parapet. */
-const ROOF_PROP_CLEARANCE = 2;
+export const ROOF_PROP_CLEARANCE = 2;
 
 const asset = z.object({
   id: z.string().regex(/^[a-z0-9_]+$/),

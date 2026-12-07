@@ -1,6 +1,6 @@
 import type { Building, BuildingArea, BuildingBlock, BuildingMassing, CompassSide } from '../../types/building';
 import type { ArchitectureKit, ShellPiece } from './architectureKit';
-import { windowArt } from './architectureKit';
+import { ROOF_PROP_CLEARANCE, windowArt } from './architectureKit';
 import { insideArea, wallDirections } from './grid';
 import { layoutWallAdornments } from './wallAdornments';
 
@@ -225,7 +225,9 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   const tiles = columns(massing, kit);
   const depth = Math.max(...massing.blocks.map((area) => area.y + area.depth));
   const roof: Surface = { vertices: [], tiles: [] };
+  const deck: Surface = { vertices: [], tiles: [] };
   const wall: Surface = { vertices: [], tiles: [] };
+  const gable: Surface = { vertices: [], tiles: [] };
   const base: Surface = { vertices: [], tiles: [] };
   const beam: Surface = { vertices: [], tiles: [] };
   const posts: Surface = { vertices: [], tiles: [] };
@@ -247,6 +249,10 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
       const center = patch.reduce((a, b) => ({ x: a.x + b.x / patch.length, y: a.y + b.y / patch.length }), { x: 0, y: 0 });
       const plane = exposed(planes, center);
       const sideSlope = Math.abs(plane.x) > Math.abs(plane.y);
+      if (!plane.x && !plane.y) {
+        append(deck, patch.map((p) => [p.x, plane.offset, p.y - depth]), ([x, , z]) => [x, -z]);
+        continue;
+      }
       append(roof, patch.map((p) => [p.x, value(plane, p), p.y - depth]), ([x, h, z]) => {
         // Match the course elevation on both sides of each hip.
         if (plane.hipRunPerRise) return [sideSlope ? -z : x, (h - plane.eave) * plane.hipRunPerRise];
@@ -317,6 +323,9 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
           }
         };
         const plinth = pieces.foundation ? facade.plinthHeight : 0;
+        // On south faces the plinth stands proud so its lit top shows. Elsewhere the game camera would show
+        // the projection as a strip down the whole side.
+        const plinthFront = dy > 0 ? facade.trimProjection + facade.plinthDepthPixels * pixel : 0;
         const beamBottom = Math.max(plinth, upper.eave - facade.beamHeight);
         const middle = (cuts[i - 1] + cuts[i]) / 2;
         const cornerIndex = middle < postWidth ? 0 : middle > 1 - postWidth ? 1 : undefined;
@@ -334,14 +343,15 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
           panel(wall, Math.max(from, postTop), to);
         };
         const band = (from: number, to: number) => {
-          if (from < plinth) panel(base, from, Math.min(to, plinth));
+          if (from < plinth) panel(base, from, Math.min(to, plinth), plinthFront);
+          // Above the eave, a gable end is filled with the kit's gable material.
+          panel(gable, Math.max(from, upper.eave), to);
           if (!pieces.frame || beamBottom >= upper.eave) {
-            plaster(Math.max(from, plinth), to);
+            plaster(Math.max(from, plinth), Math.min(to, upper.eave));
             return;
           }
           plaster(Math.max(from, plinth), Math.min(to, beamBottom));
           panel(beam, Math.max(from, beamBottom), Math.min(to, upper.eave), facade.trimProjection);
-          panel(wall, Math.max(from, upper.eave), to);
           if (from >= beamBottom || to <= beamBottom || !shadows.contactOpacity) return;
           const shadowDepth = Math.min(shadows.beamPixels * pixel,
             beamBottom - Math.max(from, plinth, value(lower, left), value(lower, right)));
@@ -364,13 +374,17 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   }
   for (const opening of openings) details.push(...dressOpening(kit, faceFrame(opening, depth), opening));
   details.push(...adornWalls(building, kit, tiles, openings, depth));
-  const surface = (id: string, geometry: Surface, material?: string, isRoof?: true): ShellPiece =>
-    ({ id, material, position: [0, 0, 0], surface: geometry, roof: isRoof, exteriorOnly: true });
-  return [surface('exterior-roof', roof, building.roof.material || pieces.roofMaterial, true),
-    surface('exterior-wall', wall, pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material),
-    ...(beam.vertices.length ? [surface('exterior-wall-beam', beam, pieces.frame)] : []),
-    ...(posts.vertices.length ? [surface('exterior-wall-posts', posts, pieces.frame)] : []),
-    ...(base.vertices.length ? [surface('exterior-base', base, pieces.foundation)] : []), ...details];
+  details.push(...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth), ...gableDetails(building, kit, tiles, depth));
+  const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material;
+  const surface = (id: string, geometry: Surface, material?: string, isRoof?: true): ShellPiece[] =>
+    geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, roof: isRoof, exteriorOnly: true }] : [];
+  return [...surface('exterior-roof', roof, building.roof.material || pieces.roofMaterial, true),
+    ...surface('exterior-deck', deck, wallMaterial, true),
+    ...surface('exterior-gable', gable, kit.materials.some(({ id }) => id === pieces.gableFill) ? pieces.gableFill : wallMaterial),
+    ...surface('exterior-wall', wall, wallMaterial),
+    ...surface('exterior-wall-beam', beam, pieces.frame),
+    ...surface('exterior-wall-posts', posts, pieces.frame),
+    ...surface('exterior-base', base, pieces.foundation), ...details];
 }
 
 /** A tile edge seen from outside: its centre, the along direction (left to right) and the outward direction. */
@@ -543,6 +557,196 @@ function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string,
         result.push({ id: 'contact_shadow', turn, exteriorOnly: true,
           contactShadow: [(box.right - box.left) * pixel, shadows.sillPixels * pixel],
           position: position((box.left + box.right) / 2, box.bottom + 1 - shadows.sillPixels / 2, 0.003) });
+    }
+  }
+  return result;
+}
+
+/** An axis-aligned box of a kit material, in plan coordinates: x and y span the footprint, from `up` for `height`. */
+function box(kit: ArchitectureKit, material: string, [x0, x1]: [number, number], [y0, y1]: [number, number],
+  up: number, height: number, depth: number, extra: Partial<ShellPiece> = {}): ShellPiece {
+  const [wallWidth, wallHeight, wallThickness] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
+  return { id: 'exterior_wall', material, exteriorOnly: true, ...extra, position: [(x0 + x1) / 2, up, (y0 + y1) / 2 - depth],
+    scale: [(x1 - x0) / wallWidth, height / wallHeight, (y1 - y0) / wallThickness] };
+}
+
+/** The parapet rim's thickness: half the stock wall, in whole art pixels. */
+function parapetRim(kit: ArchitectureKit) {
+  const thickness = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles[2];
+  return Math.round(thickness / 2 * kit.pixelsPerTile) / kit.pixelsPerTile;
+}
+
+/**
+ * Parapets along every edge of a flat roof that drops away, with a coping, merlons and a frieze on the front.
+ * Runs gather edges on one line at one height. At an inside corner a run reaches across the rim of the run it meets.
+ */
+function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
+  const { roof: look, pieces, facade, shadows } = kit.appearance;
+  if (!look.parapetHeight) return [];
+  const pixel = 1 / kit.pixelsPerTile;
+  const rim = parapetRim(kit);
+  const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material;
+  const trim = pieces.trim || pieces.foundation;
+  const coping = kit.materials.some(({ id }) => id === trim) ? look.copingPixels * pixel : 0;
+  const frieze = kit.materials.some(({ id }) => id === pieces.frieze) ? Math.min(facade.friezePixels * pixel, look.parapetHeight) : 0;
+  const heightAt = (x: number, y: number, point: Cell) => {
+    const tile = tiles.get(key(x, y));
+    return tile ? value(exposed(tile.planes, point), point) : 0;
+  };
+  const edges = [...tiles.values()].flatMap(({ x, y, planes }) => {
+    const center = { x: x + 0.5, y: y + 0.5 };
+    const plane = exposed(planes, center);
+    if (plane.x || plane.y) return [];
+    return wallDirections.flatMap(({ side, dx, dy }) => {
+      const point = { x: center.x + dx / 2, y: center.y + dy / 2 };
+      if (heightAt(x + dx, y + dy, point) >= plane.offset - epsilon) return [];
+      return [{ side, dx, dy, x, y, height: plane.offset, line: dx ? point.x : point.y, at: dx ? y : x,
+        courtyard: inHole(massing, x + dx, y + dy) }];
+    });
+  }).sort((a, b) => a.side.localeCompare(b.side) || a.line - b.line || a.height - b.height || a.at - b.at);
+  type Edge = typeof edges[number];
+  const runs: (Edge & { to: number })[] = [];
+  for (const edge of edges) {
+    const last = runs[runs.length - 1];
+    if (last && last.side === edge.side && last.line === edge.line && last.height === edge.height &&
+      last.courtyard === edge.courtyard && last.to === edge.at) last.to++;
+    else runs.push({ ...edge, to: edge.at + 1 });
+  }
+  const result: ShellPiece[] = [];
+  for (const run of runs) {
+    const { dx, dy, height } = run;
+    // A tile diagonally outward beyond an end makes that end an inside corner.
+    const inside = (end: -1 | 1) => {
+      const along = end < 0 ? run.at - 1 : run.to;
+      const [x, y] = dx ? [run.x + dx, along] : [along, run.y + dy];
+      return tiles.has(key(x, y));
+    };
+    const ends = ([-1, 1] as const).map((end) => inside(end) ? rim : 0);
+    // A box from `inward` inside the edge to `outward` beyond it, along the run widened by `[before, after]`.
+    const strip = (material: string, inward: number, outward: number, up: number, tall: number, [before, after]: number[],
+      span: [number, number] = [run.at, run.to], extra?: Partial<ShellPiece>) => {
+      const across: [number, number] = (dx || dy) > 0 ? [run.line - inward, run.line + outward] : [run.line - outward, run.line + inward];
+      const along: [number, number] = [span[0] - before, span[1] + after];
+      return box(kit, material, dx ? across : along, dx ? along : across, up, tall, depth, { roof: true, ...extra });
+    };
+    result.push(strip(wallMaterial, rim, 0, height, look.parapetHeight, ends));
+    const top = height + look.parapetHeight;
+    // Only the outer front wall gets the coping overhang, the frieze and the coping's shadow.
+    const front = run.side === 'south' && !run.courtyard;
+    const overhang = front ? facade.trimProjection : 0;
+    if (coping) result.push(strip(trim, rim, overhang, top, coping, ends));
+    if (front && frieze) result.push(strip(pieces.frieze, rim, overhang, top - frieze, frieze, [0, 0]));
+    if (front && coping && shadows.beamPixels && shadows.contactOpacity)
+      result.push({ id: 'contact_shadow', roof: true, exteriorOnly: true,
+        contactShadow: [run.to - run.at, shadows.beamPixels * pixel],
+        position: [(run.at + run.to) / 2, top - shadows.beamPixels * pixel / 2, run.line + overhang + 0.004 - depth] });
+    if (look.merlonPixels && look.merlonHeightPixels && !inside(-1) && !inside(1)) {
+      // Merlons stand on the coping, evenly spaced and centred on the run, each with its own cap.
+      const size = look.merlonPixels * pixel;
+      const gap = look.merlonGapPixels * pixel;
+      const length = run.to - run.at;
+      const count = Math.max(1, Math.floor((length + gap) / (size + gap)));
+      const start = run.at + (length - count * size - (count - 1) * gap) / 2;
+      const up = top + coping;
+      const tall = look.merlonHeightPixels * pixel;
+      for (let i = 0; i < count; i++) {
+        const span: [number, number] = [start + i * (size + gap), start + i * (size + gap) + size];
+        result.push(strip(wallMaterial, rim, 0, up, tall, [0, 0], span));
+        if (coping) result.push(strip(trim, rim, 0, up + tall, coping, [0, 0], span));
+      }
+    }
+  }
+  return result;
+}
+
+/** Roof adornment rules stand props on each flat block's deck, clear of the parapets, holes and taller blocks. */
+function roofProps(building: Building, kit: ArchitectureKit, depth: number): ShellPiece[] {
+  const { adornments, shadows } = kit.appearance;
+  if (!adornments.rules.some(({ walls }) => walls.includes('roof'))) return [];
+  const massing = building.massing!;
+  const pixel = 1 / kit.pixelsPerTile;
+  const rim = parapetRim(kit);
+  const clear = ROOF_PROP_CLEARANCE;
+  const result: ShellPiece[] = [];
+  for (const block of massing.blocks.filter(({ roof }) => roof.kind === 'flat')) {
+    const deck = blockHeight(block, kit);
+    const south = block.y + block.depth;
+    // Layout boxes run east from the block's west edge and north from its south edge, in art pixels.
+    const area = ({ x, y, width, depth: rows }: BuildingArea, grow: number) => ({
+      left: (x - block.x - grow) / pixel - clear, right: (x + width - block.x + grow) / pixel + clear,
+      bottom: (south - y - rows - grow) / pixel - clear, top: (south - y + grow) / pixel + clear,
+    });
+    const covers = massing.blocks.filter((other) => other !== block && blockHeight(other, kit) > deck);
+    const { decorations } = layoutWallAdornments({
+      key: `${building.id}/roof/${block.id}`, side: 'roof', sprites: kit.sprites, reverse: false,
+      openings: [...(massing.holes ?? []).map((hole) => area(hole, rim)), ...covers.map((other) => area(other, 0))],
+      adornments: { ...adornments, weathering: { ...adornments.weathering, strength: 0 } },
+      bounds: { left: rim / pixel + clear, right: (block.width - rim) / pixel - clear,
+        bottom: rim / pixel + clear, top: (block.depth - rim) / pixel - clear },
+    });
+    for (const { art, box: place } of decorations) {
+      const x = block.x + (place.left + art.anchorPixels[0]) * pixel;
+      const z = south - (place.bottom + place.top) / 2 * pixel - depth;
+      result.push({ id: art.id, sprite: true, castShadow: true, roof: true, exteriorOnly: true, position: [x, deck, z] });
+      // The sun stands behind the house, so each prop's shadow falls forward from its base.
+      if (shadows.contactOpacity) {
+        const reach = art.pixels[0] / 4 * pixel;
+        result.push({ id: 'contact_shadow', flat: true, roof: true, exteriorOnly: true,
+          contactShadow: [(place.right - place.left) * pixel, reach],
+          position: [block.x + (place.left + place.right) / 2 * pixel, deck + 0.003, z + reach / 2] });
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * The ridge cap along each gable, rake boards up the gable ends facing the game camera, and the kit's vent in a
+ * front gable that stands clear of the blocks before it.
+ */
+function gableDetails(building: Building, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
+  const { roof: look, pieces, facade } = kit.appearance;
+  const pixel = 1 / kit.pixelsPerTile;
+  const result: ShellPiece[] = [];
+  const cap = kit.geometry.find(({ id }) => id === pieces.ridge);
+  const rake = kit.geometry.find(({ id }) => id === pieces.rake);
+  const vent = kit.sprites.find(({ id, placement }) => id === pieces.vent && placement === 'wall');
+  const roofMaterial = building.roof.material || pieces.roofMaterial;
+  for (const block of building.massing!.blocks) {
+    const { roof } = block;
+    if (roof.kind !== 'gable') continue;
+    const eave = blockHeight(block, kit);
+    const alongY = roof.ridge === 'y';
+    const span = alongY ? block.width : block.depth;
+    const length = alongY ? block.depth : block.width;
+    const size = alongY ? look.frontRidgeSize : look.sideRidgeSize;
+    if (cap && size) {
+      // Seat a narrow row of ridge tiles into the roof so it separates the slopes.
+      const [, capHeight, capLength] = cap.sizeTiles;
+      result.push({ id: cap.id, material: pieces.ridgeMaterial || roofMaterial, roof: true, ridge: true, exteriorOnly: true,
+        position: [block.x + (alongY ? span : length) / 2, eave + roof.rise - capHeight * size / 2,
+          block.y + (alongY ? length : span) / 2 - depth],
+        scale: [size, size, length / capLength], turn: alongY ? undefined : 1 });
+    }
+    if (!alongY) continue;
+    const ends = [{ line: block.y + block.depth, out: 1 }, ...(look.rearRake ? [{ line: block.y, out: -1 }] : [])];
+    for (const { line, out } of ends) {
+      if (rake && look.rakePixels && look.rakeDepth) {
+        const [beamLength, beamHeight, beamDepth] = rake.sizeTiles;
+        const run = span / 2;
+        const pitch = Math.atan2(roof.rise, run);
+        const board = look.rakePixels * pixel;
+        // Each board stands just proud of the gable face and shades the gable below it.
+        for (const side of [-1, 1])
+          result.push({ id: rake.id, roof: true, exteriorOnly: true, roll: -side * pitch,
+            position: [block.x + run + side * run / 2, eave + roof.rise / 2 - board * 0.6,
+              line + out * (look.rakeProjection + look.rakeDepth / 2) - depth],
+            scale: [Math.hypot(run, roof.rise) / beamLength, board / beamHeight, look.rakeDepth / beamDepth] });
+      }
+      const apex = Math.floor(block.x + span / 2);
+      if (out > 0 && vent && vent.pixels[1] * pixel < roof.rise && !tiles.has(key(apex, line)))
+        result.push({ id: vent.id, sprite: true, tint: facade.ventTint, exteriorOnly: true,
+          position: [block.x + span / 2, eave + (roof.rise - vent.pixels[1] * pixel) / 3, line + 0.002 - depth] });
     }
   }
   return result;
