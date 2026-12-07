@@ -18,13 +18,13 @@ import { ToolbarToggleButton } from '../../common/Toolbar';
 import { EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { PlanCanvas, type PlanSelection, type PlanTool } from './PlanCanvas';
-import { MassingCanvas } from './MassingCanvas';
+import { MassingCanvas, type MassingTool } from './MassingCanvas';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
 import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
-import { withNewBlock, withNewWindow, withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { withoutMassingItem } from '../../../lib/buildings/massingEdit';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
@@ -36,6 +36,13 @@ const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElem
   { tool: 'courtyard', label: 'Draw courtyard (Y)', key: 'y', icon: <FiSquare /> },
   { tool: 'footprint', label: 'Paint footprint (F)', key: 'f', icon: <FiSquare /> },
   { tool: 'cut-footprint', label: 'Erase footprint (X)', key: 'x', icon: <FiMinusSquare /> },
+];
+
+const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: React.ReactElement }[] = [
+  { tool: 'select', label: 'Select, move and resize (V)', key: 'v', icon: <FiMousePointer /> },
+  { tool: 'block', label: 'Draw block (B)', key: 'b', icon: <FiSquare /> },
+  { tool: 'hole', label: 'Draw hole (H)', key: 'h', icon: <FiMinusSquare /> },
+  { tool: 'window', label: 'Window (N)', key: 'n', icon: <FiWind /> },
 ];
 
 export function BuildingEditor({ buildingId }: { buildingId: string }) {
@@ -61,6 +68,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
     [resolved, appearance],
   );
   const [tool, setTool] = useState<PlanTool>('select');
+  const [massingTool, setMassingTool] = useState<MassingTool>('select');
   const [scale, setScale] = useState(3);
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
@@ -107,6 +115,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.target !== event.currentTarget) return; // Typing in a field.
     if (massingView) {
+      const shortcut = MASSING_TOOLS.find((entry) => entry.key === event.key.toLowerCase());
+      if (shortcut && !event.ctrlKey && !event.metaKey) setMassingTool(shortcut.tool);
       if (event.key === 'Delete' && selection && 'id' in selection) {
         const next = withoutMassingItem(building, selection.kind, selection.id);
         if (next) {
@@ -153,19 +163,15 @@ function BuildingWorkspace({ building }: { building: Building }) {
         </>}
       </HStack>
       <HStack px={4} pt={2} spacing={1}>
-        {massingView && <>
-          <Button size="xs" variant="outline" onClick={() => {
-            const added = withNewBlock(building);
-            change(added.building);
-            setSelection({ kind: 'block', id: added.id });
-          }}>Add block</Button>
-          <Button size="xs" variant="outline" onClick={() => {
-            const added = withNewWindow(building);
-            if (!added) return;
-            change(added.building);
-            setSelection({ kind: 'window', id: added.id });
-          }}>Add window</Button>
-        </>}
+        {massingView && MASSING_TOOLS.map((entry) => (
+          <ToolbarToggleButton
+            key={entry.tool}
+            label={entry.label}
+            icon={entry.icon}
+            isActive={massingTool === entry.tool}
+            onClick={() => setMassingTool(entry.tool)}
+          />
+        ))}
         {!massingView && tools.map((entry) => (
           <ToolbarToggleButton
             key={entry.tool}
@@ -191,7 +197,14 @@ function BuildingWorkspace({ building }: { building: Building }) {
       </HStack>
       <Box flex={1} overflow="auto">
         {massingView ? (
-          <MassingCanvas massing={massingView} scale={scale} selection={selection} onSelect={setSelection} />
+          <MassingCanvas
+            building={building}
+            tool={massingTool}
+            scale={scale}
+            selection={selection}
+            onSelect={setSelection}
+            onChange={(massing) => change({ ...building, massing })}
+          />
         ) : <PlanCanvas
           building={building}
           floor={floor}

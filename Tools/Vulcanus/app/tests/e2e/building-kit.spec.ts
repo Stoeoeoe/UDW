@@ -198,8 +198,8 @@ test('edits the terrace house massing and generates a variant from its saved pla
     // The exterior follows the massing: move its entrance and pin another window.
     await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
     const massing = window.getByLabel('Building massing');
-    // The 4 × 2 massing, with one tile of margin around it.
-    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
+    // The 6 tile wide plan bounds, with one tile of margin around them.
+    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 8);
     await massing.click({ position: { x: 3.5 * massingTile, y: 2.9 * massingTile } });
     const entranceX = window.getByLabel('X', { exact: true });
     await entranceX.fill('3');
@@ -211,7 +211,8 @@ test('edits the terrace house massing and generates a variant from its saved pla
       })
       .toBe(true);
     const movedDoor = await readPreview();
-    await window.getByRole('button', { name: 'Add window', exact: true }).click();
+    await window.getByRole('button', { name: 'Window (N)', exact: true }).click();
+    await massing.click({ position: { x: 1.1 * massingTile, y: 1.5 * massingTile } });
     await expect
       .poll(async () => {
         const preview = await readPreview();
@@ -226,7 +227,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
         entrance: { id: 'entrance', x: 3, y: 1, side: 'south' },
         windows: [
           { id: 'front-window', x: 1, y: 1, side: 'south', size: 'small' },
-          { id: 'window-2', x: 0, y: 1, side: 'south', size: 'medium' },
+          { id: 'window-2', x: 0, y: 0, side: 'west', size: 'medium' },
         ],
       });
   } finally {
@@ -244,7 +245,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
     await window.getByRole('button', { name: 'Add floor', exact: true }).click();
     await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
     const massing = window.getByLabel('Building massing');
-    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
+    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 8);
     await massing.click({ position: { x: 2 * massingTile, y: 1.5 * massingTile } });
     const storeys = window.getByLabel('Storeys', { exact: true });
     await storeys.fill('2');

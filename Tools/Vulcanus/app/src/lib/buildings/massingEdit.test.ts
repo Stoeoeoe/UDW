@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingMassing } from '../../types/building';
 import { farmhouse } from './farmhouse.fixture';
-import { labelAnchor, massingAt, roofLabel, withNewBlock, withNewWindow, withoutMassingItem } from './massingEdit';
+import {
+  areaHandle,
+  draggedArea,
+  draggedRectangle,
+  labelAnchor,
+  massingAt,
+  roofLabel,
+  wallEdgeAt,
+  withArea,
+  withDrawnArea,
+  withOpeningAt,
+  withoutMassingItem,
+  withWindowAt,
+} from './massingEdit';
 
 const massing: BuildingMassing = {
   blocks: [
@@ -40,14 +53,48 @@ describe('massing selection', () => {
 });
 
 describe('massing edits', () => {
-  it('adds a block beside the shell and a window on a free front tile, each with a new ID', () => {
-    const building = farmhouse();
-    const block = withNewBlock({ ...building, width: 9 });
-    expect(block.id).toBe('block-2');
-    expect(block.building.massing!.blocks[1]).toMatchObject({ x: 6, y: 0, width: 3, depth: 4 });
-    const window = withNewWindow(building)!;
-    expect(window.id).toBe('window-2');
-    expect(window.building.massing!.windows![1]).toMatchObject({ x: 0, y: 3, side: 'south' });
+  const bounds = { width: 8, depth: 6 };
+  const [hall, tower] = massing.blocks;
+
+  it('grabs the edges and corners of an area near them', () => {
+    expect(areaHandle(hall, { x: 6.1, y: 4.1 })).toEqual({ east: true, south: true });
+    expect(areaHandle(hall, { x: 3, y: 0.1 })).toEqual({ north: true });
+    expect(areaHandle(hall, { x: 3, y: 2 })).toBeNull();
+    expect(areaHandle(hall, { x: 7, y: 2 })).toBeNull();
+  });
+
+  it('moves and resizes areas by whole tiles inside the plan bounds', () => {
+    expect(draggedArea(tower, { x: 1.4, y: -0.6 }, bounds)).toMatchObject({ x: 3, y: 0, width: 2, depth: 2 });
+    expect(draggedArea(tower, { x: 10, y: 0 }, bounds)).toMatchObject({ x: 6, y: 1 });
+    expect(draggedArea(hall, { x: 5, y: 0 }, bounds, { east: true })).toMatchObject({ x: 0, width: 8 });
+    expect(draggedArea(hall, { x: 10, y: -1 }, bounds, { west: true, north: true }))
+      .toMatchObject({ x: 5, y: 0, width: 1, depth: 4 });
+    expect(draggedRectangle({ x: 3.5, y: 2.5 }, { x: 1.2, y: 0.4 }, bounds)).toEqual({ x: 1, y: 0, width: 3, depth: 3 });
+  });
+
+  it('finds the outer wall edge nearest a point', () => {
+    expect(wallEdgeAt(massing, { x: 2.5, y: 4.2 })).toEqual({ x: 2, y: 3, side: 'south' });
+    expect(wallEdgeAt(massing, { x: 6.3, y: 1.5 })).toEqual({ x: 5, y: 1, side: 'east' });
+    expect(wallEdgeAt(massing, { x: 1.5, y: 2 })).toBeNull();
+  });
+
+  it('carries the openings on a moved block along, but not on a resized one', () => {
+    const moved = withArea(massing, 'block', { ...hall, x: 1 });
+    expect(moved.entrance).toMatchObject({ x: 2, y: 3 });
+    expect(moved.windows![0]).toMatchObject({ x: 6, y: 2 });
+    expect(withArea(massing, 'block', { ...hall, width: 7 }).entrance).toEqual(massing.entrance);
+    expect(withArea(massing, 'block', { ...tower, x: 1 }).entrance).toEqual(massing.entrance);
+  });
+
+  it('moves openings onto wall edges and adds drawn blocks, holes and windows with new IDs', () => {
+    expect(withOpeningAt(massing, { kind: 'entrance' }, { x: 0, y: 1, side: 'west' }).entrance)
+      .toEqual({ id: 'entrance', x: 0, y: 1, side: 'west' });
+    const block = withDrawnArea(massing, 'block', { x: 6, y: 0, width: 2, depth: 2 });
+    expect(block.id).toBe('block-3');
+    expect(block.massing.blocks[2]).toEqual({ id: 'block-3', x: 6, y: 0, width: 2, depth: 2, storeys: 1, roof: hall.roof });
+    expect(withDrawnArea(massing, 'hole', { x: 0, y: 0, width: 1, depth: 1 }).id).toBe('hole-2');
+    const window = withWindowAt(massing, { x: 0, y: 1, side: 'west' });
+    expect(window.massing.windows![1]).toEqual({ id: 'window-2', x: 0, y: 1, side: 'west', size: 'medium', bottom: 1 });
   });
 
   it('removes blocks, holes and windows but keeps the last block', () => {

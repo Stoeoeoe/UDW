@@ -1,10 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
-import type { BlockRoof, BuildingArea, BuildingMassing, CompassSide } from '../../../types/building';
+import type { BlockRoof, Building, BuildingArea, BuildingMassing, CompassSide } from '../../../types/building';
 import { wallDirections } from '../../../lib/buildings/grid';
 import { exteriorTiles } from '../../../lib/buildings/exterior';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
-import { labelAnchor, massingAt, roofLabel } from '../../../lib/buildings/massingEdit';
+import {
+  areaHandle,
+  draggedArea,
+  draggedRectangle,
+  labelAnchor,
+  massingAt,
+  roofLabel,
+  wallEdgeAt,
+  withArea,
+  withDrawnArea,
+  withOpeningAt,
+  withWindowAt,
+  type AreaHandle,
+  type MassingItem,
+} from '../../../lib/buildings/massingEdit';
 import {
   BUILDING_PLAN_DOOR_HEX,
   BUILDING_PLAN_FLOOR_HEX,
@@ -20,26 +34,58 @@ type Point = { x: number; y: number };
 /** A window or the entrance: a tile and the side of it the opening faces. */
 type Marker = Point & { side: CompassSide };
 
+export type MassingTool = 'select' | 'block' | 'hole' | 'window';
+/** A drag in progress: moving or resizing an item, or drawing a new block or hole. */
+type Drag = { from: Point; to: Point } &
+  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle } | { kind: 'draw'; area: 'block' | 'hole' });
+
 const direction = (side: CompassSide) => wallDirections.find((entry) => entry.side === side)!;
+const sameSpot = (a: Marker, b: Marker) => a.x === b.x && a.y === b.y && a.side === b.side;
+const handleCursor = (handle: AreaHandle) =>
+  (handle.west || handle.east) && (handle.north || handle.south)
+    ? (handle.west ? handle.north : handle.south) ? 'nwse-resize' : 'nesw-resize'
+    : handle.west || handle.east ? 'ew-resize' : 'ns-resize';
 
 /**
  * The exterior seen from above in exterior tiles: each block with its roof shape and label, the merged outer walls,
  * holes, and the entrance and windows as bars on the walls they open.
  */
-export function MassingCanvas({ massing, scale, selection, onSelect }: {
-  massing: BuildingMassing;
+export function MassingCanvas({ building, tool, scale, selection, onSelect, onChange }: {
+  building: Building;
+  tool: MassingTool;
   scale: number;
   selection: PlanSelection;
   onSelect: (selection: PlanSelection) => void;
+  onChange: (massing: BuildingMassing) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<Point | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const saved = building.massing!;
+  const bounds = { width: building.width, depth: building.depth };
   const tile = 16 * scale;
-  // One empty tile around the blocks keeps the wall markers clear of the canvas edge.
+  // One empty tile around the plan bounds keeps the wall markers clear of the canvas edge.
   const margin = 1;
-  const { width, depth } = exteriorFootprint(massing);
-  const columns = width + 2 * margin;
-  const rows = depth + 2 * margin;
+  const footprint = exteriorFootprint(saved);
+  const columns = Math.max(bounds.width, footprint.width) + 2 * margin;
+  const rows = Math.max(bounds.depth, footprint.depth) + 2 * margin;
+
+  const selectedArea = (item: PlanSelection | MassingItem, within: BuildingMassing) =>
+    item?.kind === 'block' ? within.blocks.find(({ id }) => id === item.id)
+      : item?.kind === 'hole' ? within.holes?.find(({ id }) => id === item.id) : undefined;
+  /** The massing as the drag in progress would leave it, and the ID of a drawn item. */
+  const dragged = (current: Drag): { massing: BuildingMassing; id?: string } => {
+    if (current.kind === 'draw') return withDrawnArea(saved, current.area, draggedRectangle(current.from, current.to, bounds));
+    const { item } = current;
+    if (item.kind === 'block' || item.kind === 'hole') {
+      const by = { x: current.to.x - current.from.x, y: current.to.y - current.from.y };
+      return { massing: withArea(saved, item.kind, draggedArea(selectedArea(item, saved)!, by, bounds, current.handle)) };
+    }
+    const at = wallEdgeAt(saved, current.to);
+    return { massing: at ? withOpeningAt(saved, item, at) : saved };
+  };
+  const massing = drag ? dragged(drag).massing : saved;
+  const windowSpot = tool === 'window' && hover ? wallEdgeAt(massing, hover) : null;
 
   useEffect(() => {
     const context = ref.current!.getContext('2d')!;
@@ -49,6 +95,9 @@ export function MassingCanvas({ massing, scale, selection, onSelect }: {
     context.lineWidth = 1;
     for (let x = 0; x <= columns; x++) line(context, x * tile + 0.5, 0, x * tile + 0.5, rows * tile);
     for (let y = 0; y <= rows; y++) line(context, 0, y * tile + 0.5, columns * tile, y * tile + 0.5);
+    // The interior plan's bounds, which every block and hole stays inside.
+    context.lineWidth = 3;
+    context.strokeRect(at(0), at(0), bounds.width * tile, bounds.depth * tile);
 
     // Overlapping blocks read darker, so the joins between them stay visible.
     context.globalAlpha = 0.55;
@@ -104,6 +153,11 @@ export function MassingCanvas({ massing, scale, selection, onSelect }: {
     for (const window of massing.windows ?? [])
       marker(window, BUILDING_PLAN_WINDOW_HEX, 0.5, selection?.kind === 'window' && selection.id === window.id);
     marker(massing.entrance, BUILDING_PLAN_DOOR_HEX, 0.7, selection?.kind === 'entrance');
+    if (windowSpot) {
+      context.globalAlpha = 0.6;
+      marker(windowSpot, BUILDING_PLAN_WINDOW_HEX, 0.5, false);
+      context.globalAlpha = 1;
+    }
 
     context.font = `${Math.max(10, 4 * scale)}px sans-serif`;
     context.textAlign = 'center';
@@ -126,8 +180,7 @@ export function MassingCanvas({ massing, scale, selection, onSelect }: {
         });
     }
 
-    const selected = selection?.kind === 'block' ? massing.blocks.find(({ id }) => id === selection.id)
-      : selection?.kind === 'hole' ? massing.holes?.find(({ id }) => id === selection.id) : undefined;
+    const selected = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to, bounds) : selectedArea(selection, massing);
     if (selected) {
       context.strokeStyle = BUILDING_PLAN_SELECTION_HEX;
       context.lineWidth = 3;
@@ -139,22 +192,79 @@ export function MassingCanvas({ massing, scale, selection, onSelect }: {
     const rect = ref.current!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) / tile - margin, y: (event.clientY - rect.top) / tile - margin };
   };
+  const toItem = (item: MassingItem): PlanSelection => item.kind === 'entrance' ? item : { kind: item.kind, id: item.id };
+
+  const press = (point: Point) => {
+    if (tool === 'block' || tool === 'hole') return setDrag({ kind: 'draw', area: tool, from: point, to: point });
+    if (tool === 'window') {
+      const at = wallEdgeAt(saved, point);
+      if (!at) return;
+      const window = saved.windows?.find((entry) => sameSpot(entry, at));
+      if (window) return onSelect({ kind: 'window', id: window.id });
+      if (sameSpot(saved.entrance, at)) return onSelect({ kind: 'entrance' });
+      const added = withWindowAt(saved, at);
+      onChange(added.massing);
+      return onSelect({ kind: 'window', id: added.id });
+    }
+    const hit = massingAt(saved, point);
+    // The selected block's or hole's edges resize it, except where an opening sits on them.
+    const area = selectedArea(selection, saved);
+    const handle = area && hit?.kind !== 'window' && hit?.kind !== 'entrance' ? areaHandle(area, point) : null;
+    if (handle && selection && 'id' in selection && (selection.kind === 'block' || selection.kind === 'hole'))
+      return setDrag({ kind: 'move', item: { kind: selection.kind, id: selection.id }, handle, from: point, to: point });
+    onSelect(hit && toItem(hit));
+    if (hit) setDrag({ kind: 'move', item: hit, from: point, to: point });
+  };
+  const release = (point: Point) => {
+    if (!drag) return;
+    const result = dragged({ ...drag, to: point });
+    setDrag(null);
+    if (JSON.stringify(result.massing) === JSON.stringify(saved)) return;
+    onChange(result.massing);
+    if (drag.kind === 'draw') onSelect({ kind: drag.area, id: result.id! });
+  };
+
   const hovered = hover && massingAt(massing, hover);
-  const hoverText = !hover ? '' : hovered?.kind === 'entrance' ? 'Entrance'
-    : hovered ? `${hovered.kind === 'block' ? 'Block' : hovered.kind === 'hole' ? 'Hole' : 'Window'} ${'id' in hovered ? hovered.id : ''}`
-      : `(${Math.floor(hover.x)}, ${Math.floor(hover.y)})`;
+  const selectedHandle = tool === 'select' && hover && !drag ? (() => {
+    const area = selectedArea(selection, massing);
+    return area && hovered?.kind !== 'window' && hovered?.kind !== 'entrance' ? areaHandle(area, hover) : null;
+  })() : null;
+  const drawn = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to, bounds) : undefined;
+  const hoverText = drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth} at (${drawn.x}, ${drawn.y})`
+    : tool === 'block' ? 'Drag to draw a block inside the plan bounds.'
+    : tool === 'hole' ? 'Drag to cut a hole through the blocks.'
+    : tool === 'window' ? windowSpot ? `Add a window on the ${windowSpot.side} wall at (${windowSpot.x}, ${windowSpot.y})` : 'Click an outer wall to add a window.'
+    : selectedHandle ? 'Drag to resize.'
+    : !hover ? ''
+    : hovered?.kind === 'entrance' ? 'Entrance — drag it along the walls to move it.'
+    : hovered ? `${hovered.kind === 'block' ? 'Block' : hovered.kind === 'hole' ? 'Hole' : 'Window'} ${hovered.id} — drag to move it.`
+    : `(${Math.floor(hover.x)}, ${Math.floor(hover.y)})`;
+  const cursor = drag?.kind === 'move' && drag.handle ? handleCursor(drag.handle)
+    : selectedHandle ? handleCursor(selectedHandle)
+    : tool !== 'select' ? 'crosshair'
+    : drag || hovered ? 'move' : 'default';
 
   return (
     <Box p={4}>
-      <canvas
-        ref={ref}
-        aria-label="Building massing"
-        width={columns * tile}
-        height={rows * tile}
-        onPointerMove={(event) => setHover(pointAt(event))}
-        onPointerLeave={() => setHover(null)}
-        onPointerDown={(event) => onSelect(massingAt(massing, pointAt(event)))}
-      />
+      <Box as="span" display="inline-block" cursor={cursor}>
+        <canvas
+          ref={ref}
+          aria-label="Building massing"
+          width={columns * tile}
+          height={rows * tile}
+          onPointerMove={(event) => {
+            const point = pointAt(event);
+            setHover(point);
+            if (drag) setDrag({ ...drag, to: point });
+          }}
+          onPointerLeave={() => {
+            setHover(null);
+            setDrag(null);
+          }}
+          onPointerDown={(event) => press(pointAt(event))}
+          onPointerUp={(event) => release(pointAt(event))}
+        />
+      </Box>
       <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>
         {hoverText || 'Click a block, a hole, a window or the entrance to edit it.'}
       </Text>

@@ -109,8 +109,8 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect(window.getByText('Exterior · 11 × 10 tiles', { exact: true })).toBeVisible();
     await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
     const chapelMassing = window.getByLabel('Building massing');
-    // The 11 × 10 massing, with one tile of margin around it.
-    const massingTile = await chapelMassing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 13);
+    // The 17 tile wide plan bounds, with one tile of margin around them.
+    const massingTile = await chapelMassing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 19);
     await chapelMassing.click({ position: { x: 1.5 * massingTile, y: 5.5 * massingTile } });
     await expect(window.getByLabel('Roof', { exact: true })).toHaveValue('gable-x');
     await chapelMassing.click({ position: { x: 6.5 * massingTile, y: 9.5 * massingTile } });

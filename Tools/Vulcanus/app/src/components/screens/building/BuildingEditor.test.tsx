@@ -142,8 +142,10 @@ describe('building editor', () => {
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'large' } });
     expect(building().massing!.windows![0].size).toBe('large');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Window (N)' }));
+    fireEvent.pointerDown(massing(), at(0.1, 1.5));
     expect(screen.getByText('window-2')).toBeTruthy();
+    expect(building().massing!.windows![1]).toMatchObject({ x: 0, y: 1, side: 'west' });
     // Edits closer together than the history's merge window undo as one.
     const later = Date.now() + 1000;
     const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
@@ -151,6 +153,39 @@ describe('building editor', () => {
     expect(building().massing!.windows!.map(({ id }) => id)).toEqual(['window-1']);
     act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
     expect(building().massing!.windows!.map(({ id }) => id)).toEqual(['window-1', 'window-2']);
+    clock.mockRestore();
+  });
+
+  it('moves and resizes blocks and draws holes by dragging on the massing view', () => {
+    const shell = { ...start(), massing: farmhouse().massing };
+    useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    const massing = () => screen.getByLabelText('Building massing');
+    const at = (x: number, y: number) => ({ clientX: (x + 1) * 48, clientY: (y + 1) * 48 });
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now += 1000);
+
+    fireEvent.pointerDown(massing(), at(2.5, 1.5));
+    fireEvent.pointerMove(massing(), at(3, 2));
+    fireEvent.pointerUp(massing(), at(3.6, 1.4));
+    expect(building().massing!.blocks[0]).toMatchObject({ x: 1, y: 0, width: 6 });
+    // The entrance and window stand on the block's own tiles, so they move with it.
+    expect(building().massing!.entrance).toMatchObject({ x: 5, y: 3 });
+
+    fireEvent.pointerDown(massing(), at(7.1, 1.5));
+    fireEvent.pointerUp(massing(), at(8, 1.5));
+    expect(building().massing!.blocks[0]).toMatchObject({ x: 1, width: 7 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Draw hole (H)' }));
+    fireEvent.pointerDown(massing(), at(2.5, 1.5));
+    fireEvent.pointerUp(massing(), at(3.5, 1.5));
+    expect(building().massing!.holes).toEqual([{ id: 'hole-1', x: 2, y: 1, width: 2, depth: 1 }]);
+    expect(screen.getByText('Delete hole')).toBeTruthy();
+
+    act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
+    act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
+    expect(building().massing!.blocks[0]).toMatchObject({ x: 1, width: 6 });
     clock.mockRestore();
   });
 
