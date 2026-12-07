@@ -57,49 +57,81 @@
         "$ref": "#/definitions/BuildingFloor"
       }
     },
-    "exterior": {
+    "massing": {
       "type": "object",
+      "description": "The exterior's shape in exterior tiles: blocks merged into one shell, holes cut through them, the entrance and pinned windows. See Tools/Vulcanus/app/docs/building-grammar.md.",
       "additionalProperties": false,
-      "required": ["sections", "entrance"],
+      "required": ["blocks", "entrance"],
       "properties": {
-        "sections": {
+        "blocks": {
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "x", "y", "width", "depth", "height", "roof"],
+            "required": ["id", "x", "y", "width", "depth", "storeys", "roof"],
             "properties": {
               "id": {"type": "string", "minLength": 1},
               "x": {"type": "integer", "minimum": 0},
               "y": {"type": "integer", "minimum": 0},
               "width": {"type": "integer", "minimum": 1},
               "depth": {"type": "integer", "minimum": 1},
-              "height": {"type": "number", "exclusiveMinimum": 0},
+              "storeys": {"type": "integer", "minimum": 1},
+              "height": {"type": "number", "exclusiveMinimum": 0, "description": "Wall head in tiles. Without it, the kit's storey height times the storeys."},
               "widthRange": {
                 "type": "array", "minItems": 2, "maxItems": 2,
                 "items": {"type": "integer", "minimum": 1}
               },
               "roof": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["kind", "rise"],
-                "properties": {
-                  "kind": {"enum": ["flat", "gable-east", "gable-south", "hip"]},
-                  "rise": {"type": "number", "minimum": 0}
-                }
+                "oneOf": [
+                  {
+                    "type": "object", "additionalProperties": false, "required": ["kind"],
+                    "properties": {"kind": {"const": "flat"}}
+                  },
+                  {
+                    "type": "object", "additionalProperties": false, "required": ["kind", "ridge", "rise"],
+                    "properties": {
+                      "kind": {"const": "gable"},
+                      "ridge": {"enum": ["x", "y"], "description": "The axis the ridge runs along."},
+                      "rise": {"type": "number", "exclusiveMinimum": 0}
+                    }
+                  },
+                  {
+                    "type": "object", "additionalProperties": false, "required": ["kind", "rise"],
+                    "properties": {
+                      "kind": {"const": "hip"},
+                      "rise": {"type": "number", "exclusiveMinimum": 0}
+                    }
+                  }
+                ]
               }
+            }
+          }
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "x", "y", "width", "depth"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "x": {"type": "integer", "minimum": 0},
+              "y": {"type": "integer", "minimum": 0},
+              "width": {"type": "integer", "minimum": 1},
+              "depth": {"type": "integer", "minimum": 1}
             }
           }
         },
         "entrance": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "x", "y"],
+          "required": ["id", "x", "y", "side"],
           "properties": {
             "id": {"type": "string", "minLength": 1},
             "x": {"type": "integer", "minimum": 0},
-            "y": {"type": "integer", "minimum": 0}
+            "y": {"type": "integer", "minimum": 0},
+            "side": {"enum": ["north", "south", "east", "west"]}
           }
         },
         "windows": {

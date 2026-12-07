@@ -52,20 +52,20 @@ Massing replaces `wing`, `tower`, `courtyards`, `exterior.sections` and the rect
       "id": "nave",
       "x": 2, "y": 0, "width": 7, "depth": 8,
       "storeys": 1,                 // count; storey height comes from the kit
-      "height": 3.25,               // optional override in tiles, for halls and towers
-      "base": 0,                    // optional: starts on top of another block (in tiles)
+      "height": 3.25,               // optional wall head in tiles, for halls and towers
+      "base": 0,                    // planned: starts on top of another block (in tiles)
       "roof": { "kind": "gable", "ridge": "y", "rise": 2 },
-      "tags": ["hall"]              // free words kit rules can match, e.g. "tower", "hall"
+      "tags": ["hall"]              // planned: free words kit rules can match, e.g. "tower", "hall"
     }
   ],
   "holes": [
-    { "id": "court", "x": 4, "y": 4, "width": 4, "depth": 4, "tags": ["courtyard"] }
+    { "id": "court", "x": 4, "y": 4, "width": 4, "depth": 4 }
   ],
-  "entrance": { "x": 5, "y": 9, "side": "south" },
-  "openings": [
-    { "id": "belfry-west", "block": "belfry", "side": "west", "storey": 1, "at": 0.5, "piece": "smallWindow" }
+  "entrance": { "id": "entrance", "x": 5, "y": 9, "side": "south" },
+  "windows": [
+    { "id": "belfry-west", "x": 4, "y": 8, "side": "west", "size": "small", "bottom": 4.125 }
   ],
-  "features": [
+  "features": [                     // planned
     { "module": "belfry", "block": "belfry" }
   ]
 }
@@ -75,13 +75,13 @@ Rules for the mesher:
 
 - **Union.** Blocks merge into one shell. A wall face exists only where a block edge is not covered by another block of at least the same height. The chapel's nave and transept show this already.
 - **Holes.** A hole cuts through every block it overlaps. Its edge walls get the role `courtyard`. This replaces the courtyard code and works for any number of holes.
-- **Roof kinds:** `flat`, `gable`, `hip`, `shed` and `none`.
+- **Roof kinds:** `flat`, `gable` and `hip` exist. `shed` and `none` are planned.
   - `ridge` gives the gable's axis: `x` is today's `gable-east` and `side-gable`; `y` is `gable-south` and `front-gable`.
   - `shed` slopes down towards `side`.
   - `none` is for a block whose top is covered by a feature module.
   - A kit lists the kinds it allows, as `roof.kinds` does today.
 - **Entrance.** The entrance may be on any side. Its side becomes the wall role `front` for that block. The other faces of the same orientation are also `front`.
-- **Openings.** Windows are placed by the kit's facade rules (Part 2). Authors pin an opening only where they want one rule broken, as the chapel's belfry windows do. Interior doors and windows on the plan keep projecting onto the exterior as they do today.
+- **Windows.** Windows will be placed by the kit's facade rules (Part 2). `windows` pins a window where an author wants a rule broken, as the chapel's belfry windows do. Interior doors and windows on the plan keep projecting onto the exterior as they do today.
 
 ## Part 2: Kit rules
 
@@ -260,9 +260,9 @@ Each phase ends with all six buildings rendering, and with no legacy path left b
 
 Phases D and E are the "dream bigger" part. They need nothing beyond A–C, which is why A–C come first.
 
-## Open questions
+## Decisions (2026-12-07)
 
-1. **Coordinates.** Should blocks be authored in exterior tiles, as `exterior.sections` is today? Or should they be authored in interior tiles and squashed by the compact exterior mapping (2/3 width, 1/2 depth)?
-2. **Window placement.** Should facade rules place windows on their own (phase B)? Or should every window stay authored, with rules only dressing them?
-3. **The chapel's belfry.** Should the belfry become a kit module, or stay a plain tagged block with pinned windows?
-4. **Unity.** Is it right that Unity will consume the finished exterior (mesh or render), and never massing or rules? If Unity should read the building JSON later, the format needs a stable contract now.
+1. **Coordinates.** Blocks are authored in exterior tiles, as `exterior.sections` is today.
+2. **Window placement.** Facade rules place windows. A pinned opening overrides the rules where needed.
+3. **The chapel's belfry.** It becomes a kit module.
+4. **Stability.** The format is not a stable contract yet. It is free to change until stated otherwise.

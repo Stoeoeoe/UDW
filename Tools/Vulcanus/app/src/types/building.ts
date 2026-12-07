@@ -63,20 +63,37 @@ export interface BuildingArea {
   depth: number;
 }
 
-export interface BuildingSection extends BuildingArea {
+export type CompassSide = 'north' | 'south' | 'east' | 'west';
+
+/** A roof over one block. A gable's ridge runs along `ridge`; `rise` is the ridge height above the wall head. */
+export type BlockRoof =
+  | { kind: 'flat' }
+  | { kind: 'gable'; ridge: 'x' | 'y'; rise: number }
+  | { kind: 'hip'; rise: number };
+
+/** A box of the exterior, in exterior tiles. Blocks merge into one shell. */
+export interface BuildingBlock extends BuildingArea {
   id: string;
-  /** Elevation at the wall head in exterior tiles. */
-  height: number;
-  roof: { kind: 'flat' | 'gable-east' | 'gable-south' | 'hip'; rise: number };
-  /** Inclusive tile range sampled from an archetype. The section's west edge stays anchored. */
+  storeys: number;
+  /** Wall head in exterior tiles. Without it, the kit's storey height times `storeys`. */
+  height?: number;
+  roof: BlockRoof;
+  /** Inclusive tile range sampled from an archetype. The block's west edge stays anchored. */
   widthRange?: [number, number];
 }
 
-export interface BuildingExterior {
-  sections: BuildingSection[];
+/** An open area cut through every block it overlaps, such as a courtyard. */
+export interface BuildingHole extends BuildingArea {
+  id: string;
+}
+
+/** The exterior's shape: blocks, the holes cut through them, the entrance and pinned windows. */
+export interface BuildingMassing {
+  blocks: BuildingBlock[];
+  holes?: BuildingHole[];
   /** The map-facing threshold of the ground floor door with the same ID. */
-  entrance: { id: string; x: number; y: number };
-  windows?: { id: string; x: number; y: number; side: 'north' | 'south' | 'east' | 'west'; size: WindowSize; bottom: number }[];
+  entrance: { id: string; x: number; y: number; side: CompassSide };
+  windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number }[];
 }
 
 export type BuildingRoofKind = 'side-gable' | 'front-gable' | 'cross-gable' | 'flat';
@@ -120,7 +137,7 @@ export interface Building {
   width: number;
   depth: number;
   floors: BuildingFloor[];
-  exterior?: BuildingExterior;
+  massing?: BuildingMassing;
   wing?: BuildingWing;
   courtyards?: Courtyard[];
   tower?: BuildingTower;

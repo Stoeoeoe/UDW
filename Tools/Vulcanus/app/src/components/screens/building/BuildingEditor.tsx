@@ -64,7 +64,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const [scale, setScale] = useState(3);
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
-  const tools = TOOLS.filter(({ tool }) => building.exterior
+  const tools = TOOLS.filter(({ tool }) => building.massing
     ? tool !== 'courtyard' && tool !== 'chimney' : tool !== 'footprint' && tool !== 'cut-footprint');
   // Undo can take away the floor being shown.
   const floor = Math.min(shownFloor, building.floors.length - 1);
@@ -85,7 +85,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
     change({
       ...building,
       floors: [...building.floors, { innerWalls: [], rooms: [room], openings: [],
-        ...(building.exterior ? { footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] } : {}) }],
+        ...(building.massing ? { footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] } : {}) }],
     });
     showFloor(top + 1);
   };

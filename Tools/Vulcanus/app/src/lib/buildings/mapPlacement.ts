@@ -6,10 +6,10 @@ import { exteriorProblems, exteriorTiles } from './exterior';
 type Cell = { x: number; y: number };
 
 /** The exterior is two-thirds as wide and half as deep as the interior, in whole map tiles. */
-export function exteriorFootprint({ width, depth, exterior }: Pick<Building, 'width' | 'depth' | 'exterior'>) {
-  if (exterior) return {
-    width: Math.max(0, ...exterior.sections.map((area) => area.x + area.width)),
-    depth: Math.max(0, ...exterior.sections.map((area) => area.y + area.depth)),
+export function exteriorFootprint({ width, depth, massing }: Pick<Building, 'width' | 'depth' | 'massing'>) {
+  if (massing) return {
+    width: Math.max(0, ...massing.blocks.map((area) => area.x + area.width)),
+    depth: Math.max(0, ...massing.blocks.map((area) => area.y + area.depth)),
   };
   return {
     width: Math.max(2, Math.floor((width * 2) / 3)),
@@ -47,7 +47,7 @@ export function compactTower(building: Building) {
 }
 
 export function entranceRow(building: Building) {
-  if (building.exterior) return building.exterior.entrance.y;
+  if (building.massing) return building.massing.entrance.y;
   const { depth } = exteriorFootprint(building);
   return depth + (compactTower(building)?.depth ?? 0) - 1;
 }
@@ -66,7 +66,7 @@ function isCompactCourt(courts: Courtyard[], x: number, y: number) {
 }
 
 export function entranceColumn(building: Building) {
-  if (building.exterior) return building.exterior.entrance.x;
+  if (building.massing) return building.massing.entrance.x;
   const opening = southEntrance(building);
   if (opening) {
     const tower = compactTower(building);
@@ -110,7 +110,7 @@ export function placementRefusal(
   currentMap: GameMap,
   building: Building,
 ): string | null {
-  if (building.exterior) {
+  if (building.massing) {
     const [problem] = exteriorProblems(building);
     if (problem) return problem;
   }
@@ -134,7 +134,7 @@ export function footprintCollisionCells(building: Building, instance: BuildingIn
 }
 
 export function footprintCells(building: Building): Cell[] {
-  if (building.exterior) return exteriorTiles(building.exterior);
+  if (building.massing) return exteriorTiles(building.massing);
   const courts = (building.courtyards ?? []).map((court) => compactCourtyard(building, court));
   const cells: Cell[] = [];
   for (const section of exteriorSections(building))

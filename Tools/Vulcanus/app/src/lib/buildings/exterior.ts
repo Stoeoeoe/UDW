@@ -1,4 +1,4 @@
-import type { Building, BuildingExterior, BuildingSection } from '../../types/building';
+import type { Building, BuildingArea, BuildingBlock, BuildingMassing } from '../../types/building';
 import type { ArchitectureKit, ShellPiece } from './architectureKit';
 import { windowArt } from './architectureKit';
 import { insideArea, wallDirections } from './grid';
@@ -12,7 +12,16 @@ const key = (x: number, y: number) => `${x},${y}`;
 const value = (plane: Plane, point: Cell) => plane.x * point.x + plane.y * point.y + plane.offset;
 const ground: Plane = { x: 0, y: 0, offset: 0, eave: 0 };
 
-function slopes({ x, y, width, depth, height, roof }: BuildingSection): Plane[] {
+/** The wall head of a block: its own height, or one kit storey per storey with a slab between storeys. */
+export function blockHeight({ storeys, height }: BuildingBlock, kit: ArchitectureKit) {
+  if (height !== undefined) return height;
+  const size = (piece: string) => kit.geometry.find(({ id }) => id === piece)!.sizeTiles[1];
+  return storeys * size('exterior_wall') + (storeys - 1) * size('floor_slab');
+}
+
+function slopes(block: BuildingBlock, kit: ArchitectureKit): Plane[] {
+  const { x, y, width, depth, roof } = block;
+  const height = blockHeight(block, kit);
   if (roof.kind === 'flat') return [{ ...ground, offset: height, eave: height }];
   const dx = 2 * roof.rise / width;
   const dy = 2 * roof.rise / depth;
@@ -24,8 +33,7 @@ function slopes({ x, y, width, depth, height, roof }: BuildingSection): Plane[] 
     { x: 0, y: dy, offset: height - y * dy, eave: height },
     { x: 0, y: -dy, offset: height + (y + depth) * dy, eave: height },
   ];
-  if (roof.kind === 'gable-east') return south;
-  if (roof.kind === 'gable-south') return east;
+  if (roof.kind === 'gable') return roof.ridge === 'x' ? south : east;
   // A hip's shorter run sets the pitch, leaving a level ridge along the long axis.
   const pitch = Math.max(dx, dy);
   const hip = { eave: height, hipRunPerRise: 1 / pitch };
@@ -37,12 +45,24 @@ function slopes({ x, y, width, depth, height, roof }: BuildingSection): Plane[] 
   ];
 }
 
-function columns({ sections }: BuildingExterior) {
+const inHole = ({ holes = [] }: BuildingMassing, x: number, y: number) => holes.some((hole) => insideArea(hole, x, y));
+
+function cells(massing: BuildingMassing) {
+  const tiles = new Map<string, Cell>();
+  for (const { x: left, y: top, width, depth } of massing.blocks)
+    for (let y = top; y < top + depth; y++)
+      for (let x = left; x < left + width; x++)
+        if (!inHole(massing, x, y)) tiles.set(key(x, y), { x, y });
+  return tiles;
+}
+
+function columns(massing: BuildingMassing, kit: ArchitectureKit) {
   const tiles = new Map<string, Tile>();
-  for (const section of sections) {
-    const planes = slopes(section);
-    for (let y = section.y; y < section.y + section.depth; y++) {
-      for (let x = section.x; x < section.x + section.width; x++) {
+  for (const block of massing.blocks) {
+    const planes = slopes(block, kit);
+    for (let y = block.y; y < block.y + block.depth; y++) {
+      for (let x = block.x; x < block.x + block.width; x++) {
+        if (inHole(massing, x, y)) continue;
         const id = key(x, y);
         const existing = tiles.get(id);
         if (existing) existing.planes.push(planes);
@@ -53,11 +73,9 @@ function columns({ sections }: BuildingExterior) {
   return tiles;
 }
 
-export const exteriorTiles = (exterior: BuildingExterior): Cell[] =>
-  [...columns(exterior).values()].map(({ x, y }) => ({ x, y }));
+export const exteriorTiles = (massing: BuildingMassing): Cell[] => [...cells(massing).values()];
 
-const openingsOf = ({ entrance, windows = [] }: BuildingExterior) =>
-  [{ ...entrance, side: 'south' as const, bottom: 0 }, ...windows];
+const openingsOf = ({ entrance, windows = [] }: BuildingMassing) => [{ ...entrance, bottom: 0 }, ...windows];
 
 function openingArt(kit: ArchitectureKit, opening: ReturnType<typeof openingsOf>[number]) {
   return 'size' in opening ? windowArt(kit, opening.size) :
@@ -65,27 +83,30 @@ function openingArt(kit: ArchitectureKit, opening: ReturnType<typeof openingsOf>
 }
 
 export function exteriorProblems(building: Building, kit?: ArchitectureKit): string[] {
-  const { exterior, floors } = building;
-  if (!exterior) return [];
-  const { sections, entrance } = exterior;
-  if (!sections.length) return ['Add at least one exterior section.'];
-  if (sections.some(({ x, y, width, depth, height, roof }) =>
-    ![x, y, width, depth].every(Number.isInteger) || x < 0 || y < 0 || width < 1 || depth < 1 ||
-    x + width > building.width || y + depth > building.depth ||
-    !Number.isFinite(height) || height <= 0 || !Number.isFinite(roof.rise) ||
-    (roof.kind === 'flat' ? roof.rise !== 0 : roof.rise <= 0)))
-    return ['Exterior sections need tile-aligned footprints inside the interior plan bounds, a positive wall height, and a rise on pitched roofs.'];
+  const { massing, floors } = building;
+  if (!massing) return [];
+  const { blocks, holes = [], entrance } = massing;
+  if (!blocks.length) return ['Add at least one block.'];
+  const inBounds = ({ x, y, width, depth }: BuildingArea) =>
+    [x, y, width, depth].every(Number.isInteger) && x >= 0 && y >= 0 && width >= 1 && depth >= 1 &&
+    x + width <= building.width && y + depth <= building.depth;
+  if (blocks.some((block) => !inBounds(block) || !Number.isInteger(block.storeys) || block.storeys < 1 ||
+    (block.height !== undefined && !(Number.isFinite(block.height) && block.height > 0)) ||
+    (block.roof.kind !== 'flat' && !(Number.isFinite(block.roof.rise) && block.roof.rise > 0))))
+    return ['Blocks need tile-aligned footprints inside the interior plan bounds, at least one storey, a positive wall height, and a rise on pitched roofs.'];
+  if (!holes.every(inBounds)) return ['Holes need tile-aligned footprints inside the interior plan bounds.'];
 
   const problems: string[] = [];
-  const tiles = columns(exterior);
+  const tiles = cells(massing);
+  if (!tiles.size) return ['The holes leave no part of the blocks standing.'];
   const plan = floors[0]?.footprint;
   const interiorTileCount = plan ? Array.from({ length: building.depth }, (_, y) =>
     Array.from({ length: building.width }, (_, x) => plan.some((area) => insideArea(area, x, y))).filter(Boolean).length,
   ).reduce((sum, width) => sum + width, 0) : building.width * building.depth;
   if (tiles.size >= interiorTileCount) problems.push('The compact exterior must occupy fewer tiles than the interior.');
-  if (sections.length !== new Set(sections.map(({ id }) => id)).size)
-    problems.push('Exterior section IDs must be unique.');
-  for (const { id, x, width, widthRange } of sections) {
+  if (blocks.length + holes.length !== new Set([...blocks, ...holes].map(({ id }) => id)).size)
+    problems.push('Block and hole IDs must be unique.');
+  for (const { id, x, width, widthRange } of blocks) {
     if (widthRange && (!widthRange.every(Number.isInteger) || widthRange[0] < 1 ||
       widthRange[0] > width || widthRange[1] < width || x + widthRange[1] > building.width))
       problems.push(`The width range for ${id} must include its current width and fit inside the plan bounds.`);
@@ -93,7 +114,8 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   if (!floors[0]?.openings.some(({ id, kind }) => id === entrance.id && kind === 'door'))
     problems.push(`Link the exterior entrance to the ground floor door ${entrance.id}.`);
   const occupied = new Map<string, [number, number][]>();
-  const openings = openingsOf(exterior);
+  const openings = openingsOf(massing);
+  const planes = kit && columns(massing, kit);
   if (openings.length !== new Set(openings.map(({ id }) => id)).size)
     problems.push('Exterior opening IDs must be unique.');
   for (const opening of openings) {
@@ -104,7 +126,7 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
       problems.push(`Exterior opening ${opening.id} must face an open tile.`);
     else if (!Number.isFinite(opening.bottom) || opening.bottom < 0)
       problems.push(`Exterior opening ${opening.id} needs a nonnegative base height.`);
-    else if (kit) {
+    else if (kit && planes) {
       const sprite = openingArt(kit, opening);
       if (!sprite) {
         problems.push(`Exterior opening ${opening.id} needs a matching wall sprite in the kit.`);
@@ -113,7 +135,8 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
       const top = opening.bottom + (sprite.pixels[1] - 1) / kit.pixelsPerTile;
       const start = { x: opening.x + Number(dx > 0), y: opening.y + Number(dy > 0) };
       const end = { x: start.x + Math.abs(dy), y: start.y + Math.abs(dx) };
-      if ([start, end].some((point) => top > value(exposed(tile.planes, point), point)))
+      const { planes: roofs } = planes.get(key(opening.x, opening.y))!;
+      if ([start, end].some((point) => top > value(exposed(roofs, point), point)))
         problems.push(`Exterior opening ${opening.id} does not fit under the roof.`);
       const intervals = occupied.get(face) ?? [];
       if (intervals.some(([lo, hi]) => opening.bottom < hi && top > lo))
@@ -135,11 +158,11 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
       }
     }
   }
-  if (reached.size !== tiles.size) problems.push('Exterior sections must share a wall or overlap.');
+  if (reached.size !== tiles.size) problems.push('Blocks must share a wall or overlap, and holes must not split them.');
   return problems;
 }
 
-/** A section lies below all its roof planes. Overlapping sections meet at the uppermost roof. */
+/** A block lies below all its roof planes. Overlapping blocks meet at the uppermost roof. */
 function exposed(groups: Plane[][], point: Cell): Plane {
   let upper = ground;
   for (const planes of groups) {
@@ -188,9 +211,9 @@ function append(surface: Surface, polygon: Vertex[], uv: (v: Vertex) => [number,
 }
 
 export function assembleExterior(building: Building, kit: ArchitectureKit): ShellPiece[] {
-  const exterior = building.exterior!;
-  const tiles = columns(exterior);
-  const depth = Math.max(...exterior.sections.map((area) => area.y + area.depth));
+  const massing = building.massing!;
+  const tiles = columns(massing, kit);
+  const depth = Math.max(...massing.blocks.map((area) => area.y + area.depth));
   const roof: Surface = { vertices: [], tiles: [] };
   const wall: Surface = { vertices: [], tiles: [] };
   const base: Surface = { vertices: [], tiles: [] };
@@ -200,7 +223,7 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   const { pieces, facade, shadows } = kit.appearance;
   const pixel = 1 / kit.pixelsPerTile;
   const postWidth = pieces.frame ? Math.min(0.5, facade.postPixels * pixel) : 0;
-  const openings = openingsOf(exterior);
+  const openings = openingsOf(massing);
   for (const { x, y, planes } of tiles.values()) {
     const corners = [{ x, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 }, { x: x + 1, y }];
     const patches = planeCrossings(planes.flat()).reduce(

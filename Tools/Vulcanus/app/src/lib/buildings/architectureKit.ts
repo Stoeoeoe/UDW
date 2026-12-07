@@ -189,7 +189,7 @@ function exteriorOpenings(
 
 export function architecturePlanProblems(building: Building, kit: ArchitectureKit): string[] {
   const { kind } = building.roof;
-  const shellIds = ['floor_slab', 'exterior_wall', ...(building.exterior || kind === 'flat' ? [] : ['gable_roof'])];
+  const shellIds = ['floor_slab', 'exterior_wall', ...(building.massing || kind === 'flat' ? [] : ['gable_roof'])];
   const errors = shellIds
     .filter((id) => !kit.geometry.some((piece) => piece.id === id))
     .map((id) => `The kit is missing ${id}.`);
@@ -200,9 +200,9 @@ export function architecturePlanProblems(building: Building, kit: ArchitectureKi
     else if (compact.width < 1 || compact.depth < 1) errors.push('The courtyard needs at least one open map tile.');
   }
   if (!building.floors.length) return [...errors, 'The 3D house needs a floor.'];
-  if (!building.exterior && building.floors.some(({ footprint }) => footprint))
+  if (!building.massing && building.floors.some(({ footprint }) => footprint))
     errors.push('Painted floors need an authored compact exterior.');
-  if (!building.exterior && (kind === 'cross-gable' || !kit.appearance.roof.kinds.includes(kind)))
+  if (!building.massing && (kind === 'cross-gable' || !kit.appearance.roof.kinds.includes(kind)))
     errors.push(
       `Choose a ${kit.appearance.roof.kinds.map((name) => name.replace('-', ' ')).join(' or ')} roof for this kit.`,
     );
@@ -225,7 +225,7 @@ export function architecturePlanProblems(building: Building, kit: ArchitectureKi
   const wallHeight = kit.geometry.find(({ id }) => id === 'exterior_wall')?.sizeTiles[1];
   if (building.wing && building.floors.length) errors.push(...wingProblems(building, kit));
   if (building.tower) errors.push(...towerProblems(building, kit));
-  if (building.exterior) {
+  if (building.massing) {
     errors.push(...exteriorProblems(building, kit));
     if (building.wing || building.tower || building.courtyards?.length)
       errors.push('Draw attachments and courts in the authored footprint instead of using the rectangular plan options.');
@@ -1327,7 +1327,7 @@ export function assembleArchitectureShell(building: Building, kit: ArchitectureK
   const [, slabHeight] = kit.geometry.find(({ id }) => id === 'floor_slab')!.sizeTiles;
   const wallTop = building.floors.reduce((top, floor) => top + (floor.height ?? wallHeight) + slabHeight, -slabHeight);
   const pieces = building.floors.flatMap((_, index) => assembleFloor(building, index, kit));
-  if (building.exterior) return [...pieces.map((piece) => ({ ...piece, interiorOnly: true as const })),
+  if (building.massing) return [...pieces.map((piece) => ({ ...piece, interiorOnly: true as const })),
     ...assembleExterior(building, kit)];
   if (building.wing) pieces.push(...assembleWing(building, kit));
   if (building.tower) pieces.push(...assembleTower(building, kit, wallTop));

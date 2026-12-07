@@ -17,7 +17,7 @@ import { compactWing, footprintCollisionCells, placementOrigin } from './mapPlac
 import { generateBuildingVariant } from './buildingVariant';
 import { addOpening, openingRefusal } from './edit';
 import { floorPlan, withFloor } from './plan';
-import { buildGrid, footprintHeight, isFloor } from './grid';
+import { buildGrid, footprintHeight, isFloor, wallDirections } from './grid';
 import { findRegions } from './rooms';
 import { validateBuildingPlan } from './validate';
 import { appearanceProblems, appearanceSchema } from './kitAppearance';
@@ -81,10 +81,42 @@ it('builds the cross-shaped chapel with one nave, joined roofs, and a compact en
   const identity = { id: 'base:chapel-variant', name: 'Chapel variant' };
   const variant = generateBuildingVariant(plan, kit, 5, identity);
   expect(variant).toEqual(generateBuildingVariant(plan, kit, 5, identity));
-  expect(variant.exterior!.sections[1].width).not.toBe(plan.exterior!.sections[1].width);
-  expect(variant.exterior!.entrance).toEqual(plan.exterior!.entrance);
+  expect(variant.massing!.blocks[1].width).not.toBe(plan.massing!.blocks[1].width);
+  expect(variant.massing!.entrance).toEqual(plan.massing!.entrance);
   expect(variant.floors).toEqual(plan.floors);
   expect(validateBuildingPlan(variant, kit)).toEqual([]);
+});
+
+it('cuts holes through blocks, stacks storeys and opens the entrance on any side', () => {
+  const plan = chapel as Building;
+  const massing = plan.massing!;
+  const withMassing = (changes: Partial<typeof massing>): Building => ({ ...plan, massing: { ...massing, ...changes } });
+  const heights = (building: Building, id: string) =>
+    assembleArchitectureShell(building, kit).find((piece) => piece.id === id)!.surface!.vertices.filter((_, i) => i % 3 === 1);
+
+  const storeyed = withMassing({ blocks: massing.blocks.map((block) =>
+    block.id === 'nave' ? { ...block, storeys: 2, height: undefined } : block) });
+  expect(validateBuildingPlan(storeyed, kit)).toEqual([]);
+  const [, wall] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
+  const [, slab] = kit.geometry.find(({ id }) => id === 'floor_slab')!.sizeTiles;
+  expect(heights(storeyed, 'exterior-wall-beam')).toContain(2 * wall + slab);
+
+  const court = withMassing({ holes: [{ id: 'cloister', x: 4, y: 1, width: 2, depth: 2 }] });
+  expect(validateBuildingPlan(court, kit)).toEqual([]);
+  const origin = placementOrigin(court, { x: 0, y: 0 });
+  const cells = footprintCollisionCells(court, { ...origin, id: 'chapel', buildingId: court.id });
+  expect(cells).not.toContainEqual({ x: origin.x + 4, y: origin.y + 1 });
+  expect(cells).toContainEqual({ x: origin.x + 3, y: origin.y + 1 });
+  const walls = assembleArchitectureShell(court, kit).find(({ id }) => id === 'exterior-wall')!.surface!.vertices;
+  const depth = 10;
+  expect(walls.some((x, i) => i % 3 === 0 && x === 4 && walls[i + 2] === 1 - depth)).toBe(true);
+  expect(validateBuildingPlan(withMassing({ holes: [{ id: 'cut', x: 0, y: 3, width: 11, depth: 3 }] }), kit))
+    .toContain('Blocks must share a wall or overlap, and holes must not split them.');
+
+  const side = withMassing({ entrance: { ...massing.entrance, x: 6, y: 9, side: 'east' } });
+  expect(validateBuildingPlan(side, kit)).toEqual([]);
+  const door = assembleArchitectureShell(side, kit).find(({ id }) => id === kit.appearance.pieces.door)!;
+  expect(door.turn).toBe(wallDirections.find((direction) => direction.side === 'east')!.turn);
 });
 
 it('keeps the authored court open through the floor, deck, and compact collision', () => {

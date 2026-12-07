@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Button, Checkbox, HStack, Text, VStack } from '@chakra-ui/react';
 import type {
   Building,
-  BuildingExterior,
+  BuildingMassing,
   BuildingKit,
   BuildingOpening,
   BuildingRoofKind,
-  BuildingSection,
+  BlockRoof,
+  BuildingBlock,
   BuildingWing,
+  CompassSide,
   WindowSize,
 } from '../../../types/building';
 import { floorName, floorPlan, southEntrance, wingWindowCell, withFloor } from '../../../lib/buildings/plan';
@@ -100,7 +102,7 @@ export function BuildingInspector({
   const chimney = selection?.kind === 'chimney' ? building.chimney : undefined;
 
   const resizeTo = (width: number, depth: number) => {
-    if (building.exterior) {
+    if (building.massing) {
       onChange({ ...building, width, depth });
       return;
     }
@@ -116,30 +118,29 @@ export function BuildingInspector({
   const size = (min: number) => (draft: string) =>
     draft.trim() !== '' && Number.isInteger(Number(draft)) && Number(draft) >= min;
   const positive = (draft: string) => Number.isFinite(Number(draft)) && Number(draft) > 0;
-  const exterior = building.exterior;
-  const windows = exterior?.windows ?? [];
+  const massing = building.massing;
+  const windows = massing?.windows ?? [];
   const selectedWindow = windows.find(({ id }) => id === windowId);
-  const updateWindows = (windows: NonNullable<BuildingExterior['windows']>) => {
-    onChange({ ...building, exterior: { ...building.exterior!, windows } });
+  const updateWindows = (windows: NonNullable<BuildingMassing['windows']>) => {
+    onChange({ ...building, massing: { ...building.massing!, windows } });
   };
-  const changeWindow = (changes: Partial<NonNullable<BuildingExterior['windows']>[number]>) => {
+  const changeWindow = (changes: Partial<NonNullable<BuildingMassing['windows']>[number]>) => {
     updateWindows(windows.map((window) => window.id === windowId ? { ...window, ...changes } : window));
   };
   const startExterior = () => {
     const door = southEntrance(building)!;
     const bounds = exteriorFootprint(building);
-    const kind = building.roof.kind === 'side-gable' ? 'gable-east' :
-      building.roof.kind === 'flat' ? 'flat' : 'gable-south';
-    onChange({ ...building, exterior: {
-      sections: [{ id: 'main', x: 0, y: 0, ...bounds, height: kit!.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles[1],
-        roof: { kind, rise: kind === 'flat' ? 0 : 1 } }],
-      entrance: { id: door.id, x: entranceColumn(building)!, y: bounds.depth - 1 },
+    const roof: BlockRoof = building.roof.kind === 'flat' ? { kind: 'flat' } :
+      { kind: 'gable', ridge: building.roof.kind === 'side-gable' ? 'x' : 'y', rise: 1 };
+    onChange({ ...building, massing: {
+      blocks: [{ id: 'main', x: 0, y: 0, ...bounds, storeys: building.floors.length, roof }],
+      entrance: { id: door.id, x: entranceColumn(building)!, y: bounds.depth - 1, side: 'south' },
     }, floors: building.floors.map((level) => ({ ...level, footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] })) });
   };
-  const changeSection = (id: string, changes: Partial<BuildingSection>) => {
-    if (!exterior) return;
-    onChange({ ...building, exterior: { ...exterior, sections: exterior.sections.map((section) =>
-      section.id === id ? { ...section, ...changes } : section) } });
+  const changeBlock = (id: string, changes: Partial<BuildingBlock>) => {
+    if (!massing) return;
+    onChange({ ...building, massing: { ...massing, blocks: massing.blocks.map((block) =>
+      block.id === id ? { ...block, ...changes } : block) } });
   };
   const { wing } = building;
   const changeWing = (changes: Partial<BuildingWing>) => {
@@ -342,7 +343,7 @@ export function BuildingInspector({
           onCommit={(depth) => resizeTo(building.width, Number(depth))}
         />
       </HStack>
-      {exterior ? <>
+      {massing ? <>
         <SectionLabel>{floorName(floor)}</SectionLabel>
         <CommitField label="Wall height" type="number" value={String(plan.height ?? kit?.geometry.find(({ id }) => id === 'exterior_wall')?.sizeTiles[1] ?? '')}
           isValid={positive} onCommit={(height) => changePlan({ height: Number(height) })} />
@@ -351,61 +352,73 @@ export function BuildingInspector({
           value={area.height?.toString() ?? ''} isValid={(draft) => !draft.trim() || positive(draft)}
           onCommit={(height) => changePlan({ footprint: plan.footprint!.map((area, i) => i === index
             ? { ...area, height: height.trim() ? Number(height) : undefined } : area) })} />)}
-        <SectionLabel>Compact exterior</SectionLabel>
+        <SectionLabel>Massing</SectionLabel>
         <HStack align="flex-start">
           {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`Entrance ${axis.toUpperCase()}`}
-            type="number" value={String(exterior.entrance[axis])} isValid={size(0)}
-            onCommit={(value) => onChange({ ...building, exterior: { ...exterior, entrance: { ...exterior.entrance, [axis]: Number(value) } } })} />)}
+            type="number" value={String(massing.entrance[axis])} isValid={size(0)}
+            onCommit={(value) => onChange({ ...building, massing: { ...massing, entrance: { ...massing.entrance, [axis]: Number(value) } } })} />)}
+          <Field label="Entrance side">
+            <CompactSelect aria-label="Entrance side" value={massing.entrance.side} onChange={({ target }) =>
+              onChange({ ...building, massing: { ...massing, entrance: { ...massing.entrance, side: target.value as CompassSide } } })}>
+              {['north', 'south', 'east', 'west'].map((side) => <option key={side}>{side}</option>)}
+            </CompactSelect>
+          </Field>
         </HStack>
-        {exterior.sections.map((section) => <VStack key={section.id} align="stretch" spacing={1}>
+        {massing.blocks.map((block) => <VStack key={block.id} align="stretch" spacing={1}>
           <HStack justify="space-between">
-            <Text fontSize="sm">{section.id}</Text>
-            <Button size="xs" variant="ghost" isDisabled={exterior.sections.length === 1}
-              aria-label={`Remove section ${section.id}`}
-              onClick={() => onChange({ ...building, exterior: { ...exterior, sections: exterior.sections.filter(({ id }) => id !== section.id) } })}>
+            <Text fontSize="sm">{block.id}</Text>
+            <Button size="xs" variant="ghost" isDisabled={massing.blocks.length === 1}
+              aria-label={`Remove block ${block.id}`}
+              onClick={() => onChange({ ...building, massing: { ...massing, blocks: massing.blocks.filter(({ id }) => id !== block.id) } })}>
               Remove
             </Button>
           </HStack>
           {([['x', 'y'], ['width', 'depth']] as const).map((pair) => <HStack key={pair[0]} align="flex-start">
             {pair.map((field) => <CommitField key={field}
-              label={`${section.id} ${field}`} type="number" value={String(section[field])}
+              label={`${block.id} ${field}`} type="number" value={String(block[field])}
               isValid={size(field === 'x' || field === 'y' ? 0 : 1)}
-              onCommit={(value) => changeSection(section.id, { [field]: Number(value) })} />)}
+              onCommit={(value) => changeBlock(block.id, { [field]: Number(value) })} />)}
           </HStack>)}
           <HStack align="flex-start">
-            <CommitField label={`${section.id} height`} type="number" value={String(section.height)}
-              isValid={positive} onCommit={(height) => changeSection(section.id, { height: Number(height) })} />
-            {section.roof.kind !== 'flat' && <CommitField label={`${section.id} roof rise`} type="number" value={String(section.roof.rise)}
-              isValid={positive} onCommit={(rise) => changeSection(section.id, { roof: { ...section.roof, rise: Number(rise) } })} />}
+            <CommitField label={`${block.id} storeys`} type="number" value={String(block.storeys)}
+              isValid={size(1)} onCommit={(storeys) => changeBlock(block.id, { storeys: Number(storeys) })} />
+            <CommitField label={`${block.id} height`} type="number" value={block.height?.toString() ?? ''}
+              isValid={(draft) => !draft.trim() || positive(draft)}
+              onCommit={(height) => changeBlock(block.id, { height: height.trim() ? Number(height) : undefined })} />
           </HStack>
           <Field label="Roof profile">
-            <CompactSelect aria-label={`${section.id} roof profile`} value={section.roof.kind} onChange={({ target }) => {
-              const kind = target.value as BuildingSection['roof']['kind'];
-              changeSection(section.id, { roof: { kind, rise: kind === 'flat' ? 0 : section.roof.rise || 1 } });
-            }}>
+            <CompactSelect aria-label={`${block.id} roof profile`}
+              value={block.roof.kind === 'gable' ? `gable-${block.roof.ridge}` : block.roof.kind} onChange={({ target }) => {
+                const rise = block.roof.kind === 'flat' ? 1 : block.roof.rise;
+                const roofs: Record<string, BlockRoof> = { flat: { kind: 'flat' }, hip: { kind: 'hip', rise },
+                  'gable-x': { kind: 'gable', ridge: 'x', rise }, 'gable-y': { kind: 'gable', ridge: 'y', rise } };
+                changeBlock(block.id, { roof: roofs[target.value] });
+              }}>
               <option value="flat">Flat</option>
-              <option value="gable-south">Gable running north–south</option>
-              <option value="gable-east">Gable running east–west</option>
+              <option value="gable-y">Gable running north–south</option>
+              <option value="gable-x">Gable running east–west</option>
               <option value="hip">Hip</option>
             </CompactSelect>
           </Field>
-          <CommitField label={`${section.id} archetype width range`} value={section.widthRange?.join('–') ?? ''}
+          {block.roof.kind !== 'flat' && <CommitField label={`${block.id} roof rise`} type="number" value={String(block.roof.rise)}
+            isValid={positive} onCommit={(rise) => changeBlock(block.id, { roof: { ...block.roof, rise: Number(rise) } as BlockRoof })} />}
+          <CommitField label={`${block.id} archetype width range`} value={block.widthRange?.join('–') ?? ''}
             isValid={(draft) => {
               if (!draft.trim()) return true;
               const match = /^(\d+)\s*[-–]\s*(\d+)$/.exec(draft.trim());
-              return !!match && Number(match[1]) > 0 && Number(match[1]) <= section.width &&
-                Number(match[2]) >= section.width && section.x + Number(match[2]) <= building.width;
+              return !!match && Number(match[1]) > 0 && Number(match[1]) <= block.width &&
+                Number(match[2]) >= block.width && block.x + Number(match[2]) <= building.width;
             }} onCommit={(draft) => {
               const [min, max] = draft.split(/[-–]/).map(Number);
-              changeSection(section.id, { widthRange: draft.trim() ? [min, max] : undefined });
+              changeBlock(block.id, { widthRange: draft.trim() ? [min, max] : undefined });
             }} />
         </VStack>)}
         <Button size="xs" variant="outline" alignSelf="start" onClick={() => {
-          const main = exterior.sections[0];
-          let index = exterior.sections.length + 1;
-          while (exterior.sections.some(({ id }) => id === `section-${index}`)) index++;
-          onChange({ ...building, exterior: { ...exterior, sections: [...exterior.sections, { ...main, id: `section-${index}` }] } });
-        }}>Add exterior section</Button>
+          const main = massing.blocks[0];
+          let index = massing.blocks.length + 1;
+          while (massing.blocks.some(({ id }) => id === `block-${index}`)) index++;
+          onChange({ ...building, massing: { ...massing, blocks: [...massing.blocks, { ...main, id: `block-${index}` }] } });
+        }}>Add block</Button>
         <Field label="Exterior windows">
           <CompactSelect aria-label="Exterior windows" value={windowId} onChange={({ target }) => selectWindow(target.value)}>
             <option value="">Select a window</option>
@@ -441,9 +454,9 @@ export function BuildingInspector({
           }}>Remove exterior window</Button>
         </>}
         <Button size="xs" variant="outline" alignSelf="start" onClick={() => {
-          const cells = exteriorTiles(exterior);
+          const cells = exteriorTiles(massing);
           const cell = cells.find(({ x, y }) => !cells.some((other) => other.x === x && other.y === y + 1) &&
-            (x !== exterior.entrance.x || y !== exterior.entrance.y) &&
+            (x !== massing.entrance.x || y !== massing.entrance.y) &&
             !windows.some((window) => window.x === x && window.y === y && window.side === 'south'));
           if (!cell) return;
           let index = windows.length + 1;
@@ -455,7 +468,7 @@ export function BuildingInspector({
       </> : <>
       {kit?.geometry.some(({ id }) => id === 'exterior_wall') && southEntrance(building) &&
         !wing && !building.tower && !building.courtyards?.length && !building.chimney &&
-        <Button size="xs" variant="outline" alignSelf="start" onClick={startExterior}>Author compact exterior</Button>}
+        <Button size="xs" variant="outline" alignSelf="start" onClick={startExterior}>Author massing</Button>}
       <SectionLabel>East wing</SectionLabel>
       <Checkbox
         size="sm"
@@ -561,7 +574,7 @@ export function BuildingInspector({
         </>
       )}
       </>}
-      {kit && (exterior || building.roof.kind !== 'flat') && (
+      {kit && (massing || building.roof.kind !== 'flat') && (
         <Field label="Roof material">
           <CompactSelect
             aria-label="Roof material"
@@ -584,7 +597,7 @@ export function BuildingInspector({
           </CompactSelect>
         </Field>
       )}
-      {!exterior && <Checkbox
+      {!massing && <Checkbox
         size="sm"
         isChecked={!!building.chimney}
         onChange={(e) =>

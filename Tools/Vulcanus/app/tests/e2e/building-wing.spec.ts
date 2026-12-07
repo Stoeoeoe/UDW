@@ -124,7 +124,7 @@ test('paints wing windows and redraws a courtyard in the building editor', async
     });
     await window.getByText('Chapel with Bell Tower', { exact: true }).first().dblclick();
     await expect(window.getByText('Exterior · 11 × 10 tiles', { exact: true })).toBeVisible();
-    await expect(window.getByLabel('transept roof profile', { exact: true })).toHaveValue('gable-east');
+    await expect(window.getByLabel('transept roof profile', { exact: true })).toHaveValue('gable-x');
     await expect(window.getByLabel('belfry roof rise', { exact: true })).toHaveValue('1.25');
     await expect(window.getByLabel('belfry height', { exact: true })).toHaveValue('5.75');
     const chapel = window.getByLabel('Game camera preview');

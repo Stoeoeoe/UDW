@@ -321,7 +321,7 @@ async function loadArchitectureScene(
   scene.add(model);
   const exteriorScale = new THREE.Vector3(1, 1, 1);
   const exteriorOffset = new THREE.Vector3();
-  if (building && !building.exterior) {
+  if (building && !building.massing) {
     const { width, depth } = exteriorFootprint(building);
     exteriorScale.set(width / building.width, 1, depth / building.depth);
     exteriorOffset.set((building.width - width) / 2, 0, (depth - building.depth) / 2);
@@ -738,6 +738,8 @@ function drawGameCamera(
   const direction = new THREE.Vector3(appearance.sun.x, appearance.sun.y, appearance.sun.z);
   const viewBounds = new THREE.Box2();
   const bounds = new THREE.Box3();
+  // The orbit view may have rendered the model at interior scale. Measure at the current scale.
+  model.updateWorldMatrix(true, true);
   for (const part of model.children) {
     if (part.visible) bounds.union(new THREE.Box3().setFromObject(part));
   }
@@ -945,7 +947,7 @@ export function ArchitecturePreview({
     setError('');
     try {
       if (mode === 'orbit' && orbitHost.current) {
-        showBuilding(preview, building?.exterior ? undefined : 0);
+        showBuilding(preview, building?.massing ? undefined : 0);
         orbit.current = mountOrbitView(orbitHost.current, preview.scene);
         return () => {
           orbit.current?.dispose();
@@ -963,9 +965,9 @@ export function ArchitecturePreview({
   useEffect(() => {
     if (!preview || mode !== 'orbit') return;
     showBuilding(preview, showRoof ? undefined : floor);
-    if (building?.exterior) orbit.current?.frame();
+    if (building?.massing) orbit.current?.frame();
     else orbit.current?.render();
-  }, [mode, preview, showRoof, floor, building?.exterior]);
+  }, [mode, preview, showRoof, floor, building?.massing]);
 
   const exterior = building && exteriorFootprint(building);
   const wing = building && compactWing(building);
