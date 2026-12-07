@@ -13,6 +13,32 @@ const directed = light.extend({ x: direction, y: direction, z: direction }).refi
   'A directional light needs a direction.',
 );
 const assetId = z.string().regex(/^[a-z0-9_]*$/);
+/** Roof kinds a 3D kit can build. Each kit lists the ones its style offers. */
+export const KIT_ROOF_KINDS = ['front-gable', 'side-gable', 'flat'] as const;
+export const ADORNMENT_WALLS = ['south', 'north', 'west', 'east'] as const;
+export const ADORNMENT_MODES = ['scatter', 'weathered', 'entrance'] as const;
+const ruleId = z.string().regex(/^[a-z0-9_-]+$/);
+const distinct = (items: string[]) => new Set(items).size === items.length;
+const adornmentRule = z.strictObject({
+  id: ruleId,
+  name: z.string().trim().min(1),
+  sprites: z.array(assetId.min(1)).min(1).refine(distinct, 'Choose each sprite once.'),
+  walls: z.array(z.enum(ADORNMENT_WALLS)).min(1).refine(distinct, 'Choose each wall once.'),
+  mode: z.enum(ADORNMENT_MODES),
+  minHeight: z.number().int().nonnegative(),
+  maxHeight: z.number().int().nonnegative(),
+  chance: fraction,
+  count: z.number().int().min(1).max(16),
+}).refine(({ minHeight, maxHeight }) => minHeight <= maxHeight, 'Maximum height must be at least the minimum.')
+  .refine(({ mode, count, walls }) => mode !== 'entrance' || (count === 1 && walls.length === 1 && walls[0] === 'south'),
+    'An entrance rule places one detail on the front wall.');
+
+const defaultWeathering = { color: '#705b44', strength: 0, scalePixels: 16 };
+const wallWeathering = z.strictObject({
+  color, strength: fraction, scalePixels: z.number().int().min(2).max(128),
+});
+export type AdornmentRule = z.infer<typeof adornmentRule>;
+export type WallWeathering = z.infer<typeof wallWeathering>;
 
 export const appearanceSchema = z.strictObject({
   grade: z.strictObject({
@@ -38,6 +64,12 @@ export const appearanceSchema = z.strictObject({
     frontRidgeSize: distance, sideRidgeSize: distance, rakePixels: pixels,
     rakeDepth: distance, rakeProjection: distance,
     rearRake: z.boolean().default(defaults.roof.rearRake),
+    kinds: z.array(z.enum(KIT_ROOF_KINDS)).min(1).default(defaults.roof.kinds as typeof KIT_ROOF_KINDS[number][]),
+    parapetHeight: distance.default(defaults.roof.parapetHeight),
+    copingPixels: pixels.default(defaults.roof.copingPixels),
+    merlonPixels: pixels.default(defaults.roof.merlonPixels),
+    merlonGapPixels: pixels.default(defaults.roof.merlonGapPixels),
+    merlonHeightPixels: pixels.default(defaults.roof.merlonHeightPixels),
     eavePixels: pixels,
     lightFace: color, shadeFace: color, underside: color,
   }),
@@ -47,6 +79,7 @@ export const appearanceSchema = z.strictObject({
     trimProjection: distance, stepDepthPixels: pixels, stepExtraWidthPixels: pixels,
     jambWidthPixels: pixels, jambDepthPixels: pixels,
     sillHeightPixels: pixels, sillDepthPixels: pixels, sillOverhangPixels: pixels, ventTint: color,
+    friezePixels: pixels.default(defaults.facade.friezePixels),
   }),
   pieces: z.strictObject({
     door: assetId, smallWindow: assetId, window: assetId,
@@ -54,8 +87,13 @@ export const appearanceSchema = z.strictObject({
     roofMaterial: assetId, ridgeMaterial: assetId.default(defaults.pieces.ridgeMaterial),
     roofEdgeMaterial: assetId.default(defaults.pieces.roofEdgeMaterial),
     wall: assetId, gableFill: assetId, frame: assetId,
-    foundation: assetId, trim: assetId.default(defaults.pieces.trim), rake: assetId, eave: assetId, ridge: assetId,
+    foundation: assetId, trim: assetId.default(defaults.pieces.trim),
+    frieze: assetId.default(defaults.pieces.frieze), rake: assetId, eave: assetId, ridge: assetId,
   }),
+  adornments: z.strictObject({
+    rules: z.array(adornmentRule).refine((rules) => distinct(rules.map(({ id }) => id)), 'Adornment rule IDs must be unique.'),
+    weathering: wallWeathering,
+  }).default({ rules: [], weathering: defaultWeathering }),
 });
 export type KitAppearance = z.infer<typeof appearanceSchema>;
 export const defaultKitAppearance = appearanceSchema.parse(defaults);
@@ -64,14 +102,14 @@ export const pieceCatalogs = {
   door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites',
   roofMaterial: 'materials', ridgeMaterial: 'materials', roofEdgeMaterial: 'materials',
   wall: 'materials', gableFill: 'materials',
-  frame: 'materials', foundation: 'materials', trim: 'materials',
+  frame: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials',
   rake: 'geometry', eave: 'geometry', ridge: 'geometry',
 } as const;
 
 type AppearanceAssets = {
   geometry: { id: string }[];
   materials: { id: string; category: string }[];
-  sprites: { id: string; placement: string }[];
+  sprites: { id: string; placement: string; category: string }[];
 };
 
 export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof pieceCatalogs) {
@@ -83,13 +121,23 @@ export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof
     : assets[catalog];
 }
 
+export function wallAdornmentSprites<T extends AppearanceAssets['sprites'][number]>(sprites: T[]) {
+  return sprites.filter(({ placement, category }) =>
+    placement === 'wall' && (category === 'decal' || category === 'clutter' || category === 'ornament'));
+}
+
 export function appearanceProblems(appearance: KitAppearance, assets: AppearanceAssets) {
-  return Object.entries(appearance.pieces).flatMap(([field, id]) => {
+  const problems = Object.entries(appearance.pieces).flatMap(([field, id]) => {
     if (!id) return [];
     const found = availableKitPieces(assets, field as keyof typeof pieceCatalogs)
       .some((entry) => entry.id === id);
     return found ? [] : [`Appearance field ${field} references missing ${id}.`];
   });
+  const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
+  for (const rule of appearance.adornments.rules)
+    for (const id of rule.sprites)
+      if (!wallSprites.has(id)) problems.push(`Adornment ${rule.name} requires wall detail ${id}.`);
+  return problems;
 }
 
 export function initialKitAppearance(assets: AppearanceAssets): KitAppearance {

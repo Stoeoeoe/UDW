@@ -140,6 +140,12 @@
             "rakeDepth": {"type":"number","minimum":0,"maximum":2},
             "rakeProjection": {"type":"number","minimum":0,"maximum":2},
             "rearRake": {"type":"boolean"},
+            "kinds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["front-gable","side-gable","flat"]},"description":"Roof kinds this kit offers."},
+            "parapetHeight": {"type":"number","minimum":0,"maximum":2},
+            "copingPixels": {"type":"number","minimum":0,"maximum":32},
+            "merlonPixels": {"type":"number","minimum":0,"maximum":32},
+            "merlonGapPixels": {"type":"number","minimum":0,"maximum":32},
+            "merlonHeightPixels": {"type":"number","minimum":0,"maximum":32},
             "eavePixels": {"type":"number","minimum":0,"maximum":32},
             "lightFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "shadeFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
@@ -163,7 +169,46 @@
             "sillHeightPixels": {"type":"number","minimum":0,"maximum":32},
             "sillDepthPixels": {"type":"number","minimum":0,"maximum":32},
             "sillOverhangPixels": {"type":"number","minimum":0,"maximum":32},
-            "ventTint": {"type":"string","pattern":"^#[\\da-f]{6}$"}
+            "ventTint": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "friezePixels": {"type":"number","minimum":0,"maximum":32}
+          }
+        },
+        "adornments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rules", "weathering"],
+          "properties": {
+            "weathering": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["color", "strength", "scalePixels"],
+              "properties": {
+                "color": {"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+                "strength": {"type":"number","minimum":0,"maximum":1},
+                "scalePixels": {"type":"integer","minimum":2,"maximum":128}
+              }
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "name", "sprites", "walls", "mode", "minHeight", "maxHeight", "chance", "count"],
+                "properties": {
+                  "id": {"type":"string","pattern":"^[a-z0-9_-]+$"},
+                  "name": {"type":"string","minLength":1},
+                  "sprites": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9_]+$"}},
+                  "walls": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["south","north","west","east"]}},
+                  "mode": {"enum":["scatter","weathered","entrance"]},
+                  "minHeight": {"type":"integer","minimum":0},
+                  "maxHeight": {"type":"integer","minimum":0},
+                  "chance": {"type":"number","minimum":0,"maximum":1},
+                  "count": {"type":"integer","minimum":1,"maximum":16}
+                },
+                "if": {"properties":{"mode":{"const":"entrance"}}},
+                "then": {"properties":{"walls":{"const":["south"]},"count":{"const":1}}}
+              }
+            }
           }
         },
         "pieces": {
@@ -184,6 +229,7 @@
             "frame": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "foundation": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "trim": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "frieze": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "rake": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "eave": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "ridge": {"type":"string","pattern":"^[a-z0-9_]*$"}

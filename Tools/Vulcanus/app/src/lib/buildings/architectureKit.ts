@@ -4,8 +4,9 @@ import { buildGrid, isFloor, isWall, type Grid } from './grid';
 import { floorName, floorPlan } from './plan';
 import { findRegions, roomsByRegion } from './rooms';
 import { stairFlight, stairPlanIssues } from './stairs';
-import { exteriorFootprint } from './mapPlacement';
+import { compactWing, exteriorFootprint } from './mapPlacement';
 import { initialKitAppearance, type KitAppearance } from './kitAppearance';
+import { layoutWallAdornments, type WallTint } from './wallAdornments';
 
 const asset = z.object({
   id: z.string().regex(/^[a-z0-9_]+$/),
@@ -98,6 +99,8 @@ export interface ShellPiece {
   scale?: [number, number, number];
   /** A fitted gable cap above the stock wall bays, expressed as base width and ridge rise. */
   gable?: [number, number];
+  shedWall?: true;
+  wing?: true;
   sprite?: true;
   /**
    * Material that fills the transparent top corners of this sprite at the wall face, so
@@ -105,6 +108,7 @@ export interface ShellPiece {
    */
   shoulders?: string;
   tint?: string;
+  wallTint?: WallTint;
   /** Width and height of a localized ambient shadow on the front wall. */
   contactShadow?: [number, number];
   /** Lays the contact shadow on a horizontal surface, darkest towards the wall. */
@@ -115,7 +119,6 @@ export interface ShellPiece {
   floor?: number;
 }
 
-const shellIds = ['floor_slab', 'exterior_wall', 'gable_roof'] as const;
 const windowSizes: Record<WindowSize, { width: number; bottom: number; top: number }> = {
   small: { width: 0.5, bottom: 1.45, top: 2.05 },
   medium: { width: 0.85, bottom: 1.15, top: 2.15 },
@@ -163,12 +166,16 @@ function exteriorOpenings(
 }
 
 export function architecturePlanProblems(building: Building, kit: ArchitectureKit): string[] {
+  const { kind } = building.roof;
+  const shellIds = ['floor_slab', 'exterior_wall', ...(kind === 'flat' ? [] : ['gable_roof'])];
   const errors = shellIds
     .filter((id) => !kit.geometry.some((piece) => piece.id === id))
     .map((id) => `The kit is missing ${id}.`);
   if (!building.floors.length) return [...errors, 'The 3D house needs a floor.'];
-  if (building.roof.kind === 'cross-gable')
-    errors.push('Choose a front gable or a side gable for the 3D house.');
+  if (kind === 'cross-gable' || !kit.appearance.roof.kinds.includes(kind))
+    errors.push(
+      `Choose a ${kit.appearance.roof.kinds.map((name) => name.replace('-', ' ')).join(' or ')} roof for this kit.`,
+    );
   if (
     building.roof.material &&
     !kit.materials.some(({ id, category }) => id === building.roof.material && category === 'roof')
@@ -186,11 +193,42 @@ export function architecturePlanProblems(building: Building, kit: ArchitectureKi
   )
     errors.push('The kit is missing stairs.');
   const wallHeight = kit.geometry.find(({ id }) => id === 'exterior_wall')?.sizeTiles[1];
+  if (building.wing && building.floors.length) errors.push(...wingProblems(building, kit));
   building.floors.forEach((_, index) => {
     const prefix = building.floors.length > 1 ? `${floorName(index)}: ` : '';
     for (const problem of architectureFloorProblems(building, index, wallHeight))
       errors.push(prefix + problem);
   });
+  return errors;
+}
+
+function wingProblems(building: Building, kit: ArchitectureKit) {
+  const { wing, width, depth } = building;
+  if (!wing) return [];
+  const { offset, span, projection, passage } = wing;
+  const core = exteriorFootprint(building);
+  const compact = compactWing(building)!;
+  const errors: string[] = [];
+  if (![offset, span, projection, passage].every(Number.isInteger) ||
+      offset < 0 || span < 3 || projection < 2 || offset + span > depth)
+    errors.push('The wing needs at least three wall tiles and must fit along the east wall.');
+  const extent = (passage + 0.5) * core.depth / depth;
+  const clear = 0.425 * core.depth / depth;
+  const thickness = kit.geometry.find(({ id }) => id === 'exterior_wall')?.sizeTiles[2];
+  if (passage <= offset || passage >= offset + span - 1 || passage === 0 || passage >= depth - 1 ||
+      !isFloor(buildGrid(floorPlan(building, 0)), width - 2, passage))
+    errors.push('Put the wing passage between its corners next to a clear room tile.');
+  if (thickness !== undefined && span >= 3) {
+    const inset = thickness * compact.depth / span;
+    if (compact.width < 1 || extent - clear < compact.y + inset ||
+        extent + clear > compact.y + compact.depth - inset)
+      errors.push('The compact wing must leave room for the passage between its walls.');
+  }
+  if (building.floors[0].openings.some(({ x, y }) => x === width - 1 && y >= offset && y < offset + span))
+    errors.push('Move the east wall openings away from the wing.');
+  if (!wing.room.trim()) errors.push('Name the wing room.');
+  if (!kit.floors.includes(wing.floor)) errors.push(`The kit has no wing floor ${wing.floor}.`);
+  if (!kit.geometry.some(({ id }) => id === 'shed_roof')) errors.push('The kit is missing shed_roof.');
   return errors;
 }
 
@@ -267,9 +305,8 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
   const shaft = lowerStairs ? stairFlight(lowerStairs).run : [];
   const pieces: ShellPiece[] = [];
   const [wallWidth] = size('exterior_wall');
-  const frontGable = building.roof.kind === 'front-gable';
   const { facade, pieces: finish, shadows } = kit.appearance;
-  const trimOffset = frontGable ? facade.trimProjection : 0;
+  const trimOffset = facade.trimProjection;
   const stone = kit.materials.some(({ id }) => id === finish.foundation);
   const { width: outsideWidth, depth: outsideDepth } = exteriorFootprint(building);
   const pixelX = width / (outsideWidth * kit.pixelsPerTile);
@@ -381,21 +418,83 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
     }
     panel(cursor, end, 0, wallHeight);
   };
+  const plinth = index === 0 && stone ? facade.plinthHeight : 0;
+  const hasFrame = kit.materials.some(({ id }) => id === finish.frame);
+  // Under a flat roof the frieze runs along the parapet instead of the wall top.
+  const frieze = building.roof.kind !== 'flat' && kit.materials.some(({ id }) => id === finish.frieze)
+    ? facade.friezePixels * pixelY
+    : 0;
   for (const side of ['north', 'south', 'west', 'east'] as const) {
     const turn = side === 'west' || side === 'east' ? 1 : 0;
     const across =
       side === 'north' || side === 'west' ? halfWall : (turn ? width : depth) - halfWall;
+    const start = turn ? wallThickness : 0;
+    const end = turn ? depth - wallThickness : width;
+    const openings = exteriorOpenings(grid, floor.openings, side)
+      .map((span) => front.find((entry) => entry.span.id === span.id)?.span ?? span)
+      .sort((a, b) => a.start - b.start);
     wall(
-      'exterior_wall',
-      turn,
-      across,
-      turn ? wallThickness : 0,
-      turn ? depth - wallThickness : width,
-      wallThickness,
-      exteriorOpenings(grid, floor.openings, side)
-        .map((span) => front.find((entry) => entry.span.id === span.id)?.span ?? span)
-        .sort((a, b) => a.start - b.start),
+      'exterior_wall', turn, across, start, end, wallThickness,
+      side === 'east' && index === 0 && building.wing
+        ? [...openings, openingSpan({ id: '', kind: 'door', x: width - 1, y: building.wing.passage },
+          building.wing.passage + 0.5, true)].sort((a, b) => a.start - b.start)
+        : openings,
     );
+    const { adornments } = kit.appearance;
+    if (index !== 0 || (!adornments.rules.length && !adornments.weathering.strength)) continue;
+
+    const south = side === 'south';
+    const pixel = turn ? pixelZ : pixelX;
+    const wallBase = south ? plinth : 0;
+    const wallTop = wallHeight - (south ? (hasFrame ? facade.beamHeight : 0) + frieze : 0);
+    const corner = south && hasFrame ? facade.postPixels * pixel : pixel;
+    const outwardTurn = { south: 0, north: 2, west: -1, east: 1 }[side];
+    const alongSign = south || side === 'west' ? 1 : -1;
+    const holes = openings.map((span) => {
+      const door = floor.openings.find(({ id }) => id === span.id)!.kind === 'door';
+      const margin = south && stone
+        ? (door ? facade.jambWidthPixels : facade.sillOverhangPixels / 2) * pixel
+        : 0;
+      return {
+        left: (span.start - margin) / pixel, right: (span.end + margin) / pixel,
+        bottom: span.bottom / pixelY - (south && stone && !door ? facade.sillHeightPixels : 0),
+        top: span.top / pixelY + (south && stone && door ? facade.jambDepthPixels + facade.jambWidthPixels : 0),
+      };
+    });
+    if (side === 'east' && building.wing)
+      holes.push({
+        left: building.wing.offset / pixel, right: (building.wing.offset + building.wing.span) / pixel,
+        bottom: 0, top: wallTop / pixelY,
+      });
+    const position = (along: number, up: number, offset: number): ShellPiece['position'] => turn
+      ? [side === 'west' ? -offset : width + offset, up * pixelY, along * pixel - depth]
+      : [along * pixel, up * pixelY, south ? offset : -depth - offset];
+    const entrance = south
+      ? floor.openings.find((opening) => opening.kind === 'door' && exteriorSide(grid, opening) === side)!
+      : undefined;
+    const { decorations, tint } = layoutWallAdornments({
+      key: `${building.id}/${side}`, side, adornments, sprites: kit.sprites, openings: holes,
+      entrance: entrance && (entrance.x + 0.5) / pixel,
+      reverse: alongSign < 0,
+      bounds: {
+        left: (start + corner) / pixel, right: (end - corner) / pixel,
+        bottom: wallBase / pixelY, top: wallTop / pixelY - 1,
+      },
+    });
+    if (tint) {
+      pieces.push({
+        id: 'wall_weathering', wallTint: tint, turn: outwardTurn, exteriorOnly: true,
+        position: position(tint.left + tint.width / 2, tint.bottom + tint.height / 2, 0.001),
+      });
+    }
+    for (const { art, box } of decorations) {
+      const [ax, ay] = art.anchorPixels;
+      const along = (alongSign > 0 ? box.left : box.right) + alongSign * ax;
+      pieces.push({
+        id: art.id, position: position(along, box.top - ay - 1, 0.002),
+        turn: outwardTurn, sprite: true, exteriorOnly: true,
+      });
+    }
   }
 
   const detailBlock = (
@@ -436,7 +535,6 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
   const sideShadow = shadows.sidePixels * pixelX;
   const band = (material: string, left: number, right: number, y: number, height: number) =>
     detailBlock(material, (left + right) / 2, y, -halfWall + trimOffset, right - left, height, wallThickness);
-  const plinth = frontGable && index === 0 && stone ? facade.plinthHeight : 0;
   for (const { opening, art, center, span: { start, end, bottom, top } } of front) {
     const openWidth = end - start;
     const visibleTop = top - recessRise;
@@ -453,7 +551,7 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
     shadeBelow(center, visibleTop, openWidth, shadows.sidePixels * pixelY, back);
     shadeBeside(start, 1, bottom, visibleTop, sideShadow, back);
     shadeBeside(end, -1, bottom, visibleTop, sideShadow, back);
-    if (frontGable && stone) {
+    if (stone) {
       if (opening.kind === 'door') {
         const stepDepth = facade.stepDepthPixels * pixelZ;
         // The step runs back into the recess as the threshold, just above the floor slab.
@@ -510,7 +608,7 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
       exteriorOnly: true,
     });
     // At the wall face, raised by the recess so its texels line up with the art in the fixed view.
-    const framed = opening.kind === 'door' && frontGable && stone && facade.jambWidthPixels;
+    const framed = opening.kind === 'door' && stone && facade.jambWidthPixels;
     pieces.push({
       id: art.id,
       position: [center, baseHeight + bottom - pixelY + recessRise, 0.003],
@@ -519,34 +617,37 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
       exteriorOnly: true,
     });
   }
-  if (frontGable) {
-    if (plinth) {
-      const door = floor.openings.find(
-        (opening) => opening.kind === 'door' && exteriorSide(grid, opening) === 'south',
-      )!;
-      const { start, end } = spanOf(door);
-      const jamb = front.some((entry) => entry.opening === door) ? facade.jambWidthPixels * pixelX : 0;
-      // The plinth stands proud of the wall so its lit top edge shows in the fixed view.
-      const plinthFront = trimOffset + facade.plinthDepthPixels * pixelZ;
-      for (const [left, right] of [[0, start - jamb], [end + jamb, width]])
-        detailBlock(finish.foundation, (left + right) / 2, 0, (plinthFront - wallThickness) / 2,
-          right - left, plinth, wallThickness + plinthFront);
+  if (plinth) {
+    const door = floor.openings.find(
+      (opening) => opening.kind === 'door' && exteriorSide(grid, opening) === 'south',
+    )!;
+    const { start, end } = spanOf(door);
+    const jamb = front.some((entry) => entry.opening === door) ? facade.jambWidthPixels * pixelX : 0;
+    // The plinth stands proud of the wall so its lit top edge shows in the fixed view.
+    const plinthFront = trimOffset + facade.plinthDepthPixels * pixelZ;
+    for (const [left, right] of [[0, start - jamb], [end + jamb, width]])
+      detailBlock(finish.foundation, (left + right) / 2, 0, (plinthFront - wallThickness) / 2,
+        right - left, plinth, wallThickness + plinthFront);
+  }
+  if (hasFrame) {
+    const beam = Math.min(facade.beamHeight, wallHeight);
+    const post = Math.min(facade.postPixels * pixelX, width / 2);
+    if (beam) {
+      band(finish.frame, 0, width, wallHeight - beam, beam);
+      shadeBelow(width / 2, wallHeight - beam, width, shadows.beamPixels * pixelY);
     }
-    if (kit.materials.some(({ id }) => id === finish.frame)) {
-      const beam = Math.min(facade.beamHeight, wallHeight);
-      const post = Math.min(facade.postPixels * pixelX, width / 2);
-      if (beam) {
-        band(finish.frame, 0, width, wallHeight - beam, beam);
-        shadeBelow(width / 2, wallHeight - beam, width, shadows.beamPixels * pixelY);
-      }
-      const postHeight = wallHeight - beam - plinth;
-      if (post && postHeight > 0) {
-        band(finish.frame, 0, post, plinth, postHeight);
-        band(finish.frame, width - post, width, plinth, postHeight);
-        shadeBeside(post, 1, plinth, wallHeight - beam, sideShadow);
-        shadeBeside(width - post, -1, plinth, wallHeight - beam, sideShadow);
-      }
+    const postHeight = wallHeight - beam - plinth;
+    if (post && postHeight > 0) {
+      band(finish.frame, 0, post, plinth, postHeight);
+      band(finish.frame, width - post, width, plinth, postHeight);
+      shadeBeside(post, 1, plinth, wallHeight - beam, sideShadow);
+      shadeBeside(width - post, -1, plinth, wallHeight - beam, sideShadow);
     }
+  }
+  // A band of glazed tiles runs along the top of the front wall, below any beam.
+  if (frieze) {
+    const top = wallHeight - (hasFrame ? Math.min(facade.beamHeight, wallHeight) : 0);
+    band(finish.frieze, 0, width, top - frieze, frieze);
   }
 
   const interiorDoors = new Map(
@@ -586,6 +687,144 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
   return pieces.map((piece) => ({ ...piece, floor: index }));
 }
 
+/** A deck over the top storey, walled by a parapet with a stone coping. */
+function flatRoof(building: Building, kit: ArchitectureKit, wallTop: number): ShellPiece[] {
+  const { width, depth } = building;
+  const { roof: look, pieces: finish, facade, shadows } = kit.appearance;
+  const size = (id: string) => kit.geometry.find((piece) => piece.id === id)!.sizeTiles;
+  const [slabWidth, , slabDepth] = size('floor_slab');
+  const [wallWidth, wallHeight, wallThickness] = size('exterior_wall');
+  const wallMaterial = finish.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material;
+  const pixelY = 1 / kit.pixelsPerTile;
+  const pieces: ShellPiece[] = [{
+    id: 'floor_slab',
+    material: wallMaterial,
+    roof: true,
+    position: [width / 2, wallTop, -depth / 2],
+    scale: [width / slabWidth, 1, depth / slabDepth],
+  }];
+  // Box spans in footprint coordinates: x from the west wall, z from the south wall going north.
+  const ring = (material: string, bottom: number, height: number, front: number) => {
+    const t = wallThickness;
+    const boxes: [number, number, number, number][] = [
+      [0, width, -front, t],
+      [0, width, depth - t, depth],
+      [0, t, t, depth - t],
+      [width - t, width, t, depth - t],
+    ];
+    for (const [left, right, near, far] of boxes)
+      pieces.push({
+        id: 'exterior_wall',
+        material,
+        roof: true,
+        position: [(left + right) / 2, bottom, -(near + far) / 2],
+        scale: [(right - left) / wallWidth, height / wallHeight, (far - near) / wallThickness],
+      });
+  };
+  // A box in footprint coordinates, with z measured north from the front face.
+  const block = (material: string, x0: number, x1: number, z0: number, z1: number, y: number, h: number) =>
+    pieces.push({
+      id: 'exterior_wall',
+      material,
+      roof: true,
+      position: [(x0 + x1) / 2, y, -(z0 + z1) / 2],
+      scale: [(x1 - x0) / wallWidth, h / wallHeight, (z1 - z0) / wallThickness],
+    });
+  if (look.parapetHeight) ring(wallMaterial, wallTop, look.parapetHeight, 0);
+  const trim = finish.trim || finish.foundation;
+  const coping = look.copingPixels * pixelY;
+  const capped = coping && kit.materials.some(({ id }) => id === trim);
+  const merlon = look.merlonPixels && look.merlonHeightPixels;
+  if (merlon) {
+    // Merlons stand on the coping along every side, each with its own coping cap.
+    const exterior = exteriorFootprint(building);
+    const pixelX = width / (exterior.width * kit.pixelsPerTile);
+    const pixelZ = depth / (exterior.depth * kit.pixelsPerTile);
+    const bottom = wallTop + look.parapetHeight + (capped ? coping : 0);
+    const height = look.merlonHeightPixels * pixelY;
+    const t = wallThickness;
+    const along = (length: number, pixel: number) => {
+      const size = look.merlonPixels * pixel;
+      const gap = look.merlonGapPixels * pixel;
+      const count = Math.max(1, Math.floor((length + gap) / (size + gap)));
+      const start = (length - count * size - (count - 1) * gap) / 2;
+      return Array.from({ length: count }, (_, i) => start + i * (size + gap)).map((from) => [from, from + size]);
+    };
+    const merlonAt = (x0: number, x1: number, z0: number, z1: number) => {
+      block(wallMaterial, x0, x1, z0, z1, bottom, height);
+      if (capped) block(trim, x0, x1, z0, z1, bottom + height, coping);
+    };
+    for (const [a, b] of along(width, pixelX)) {
+      merlonAt(a, b, 0, t);
+      merlonAt(a, b, depth - t, depth);
+    }
+    for (const [a, b] of along(depth - 2 * t, pixelZ)) {
+      merlonAt(0, t, t + a, t + b);
+      merlonAt(width - t, width, t + a, t + b);
+    }
+  }
+  const frieze = Math.min(facade.friezePixels * pixelY, look.parapetHeight);
+  if (frieze && kit.materials.some(({ id }) => id === finish.frieze)) {
+    const top = wallTop + look.parapetHeight;
+    block(finish.frieze, 0, width, -facade.trimProjection, wallThickness, top - frieze, frieze);
+  }
+  if (capped) {
+    const top = wallTop + look.parapetHeight;
+    // The coping overhangs the front face and shades the parapet below it.
+    ring(trim, top, coping, facade.trimProjection);
+    const shade = shadows.beamPixels * pixelY;
+    if (shade && shadows.contactOpacity)
+      pieces.push({
+        id: 'contact_shadow',
+        position: [width / 2, top - shade / 2, 0.004],
+        contactShadow: [width, shade],
+        roof: true,
+        exteriorOnly: true,
+      });
+  }
+  return pieces;
+}
+
+function assembleWing(building: Building, kit: ArchitectureKit): ShellPiece[] {
+  const { width, depth, wing } = building;
+  const { offset, span, projection } = wing!;
+  const { pieces: finish, roof } = kit.appearance;
+  const wall = kit.geometry.find(({ id }) => id === 'exterior_wall')!;
+  const slab = kit.geometry.find(({ id }) => id === 'floor_slab')!;
+  const shed = kit.geometry.find(({ id }) => id === 'shed_roof')!;
+  const [wallWidth, wallHeight, thickness] = wall.sizeTiles;
+  const [slabWidth, slabHeight, slabDepth] = slab.sizeTiles;
+  const [roofWidth, roofHeight, roofDepth] = shed.sizeTiles;
+  const wallMaterial = finish.wall || wall.material;
+  const x = width + projection / 2;
+  const north = offset - depth;
+  const south = north + span;
+  const z = (north + south) / 2;
+  const roofScale = wallHeight * Math.min(roof.pitch / 3, 0.5) / roofHeight;
+  const eave = wallHeight - roofHeight * roofScale - 1 / kit.pixelsPerTile;
+  // The stock shed is 1.1 tiles of rise with a 0.3-tile fascia.
+  const rise = 1.1 * roofScale;
+  const shell: ShellPiece[] = [
+    { id: slab.id, material: wing!.floor, edgeMaterial: finish.foundation || wallMaterial,
+      position: [x, -slabHeight, z], scale: [projection / slabWidth, 1, span / slabDepth] },
+    { id: wall.id, material: wallMaterial, turn: 1,
+      position: [width + projection - thickness / 2, 0, z],
+      scale: [(span - 2 * thickness) / wallWidth, eave / wallHeight, 1] },
+    { id: shed.id, material: building.roof.material || finish.roofMaterial || shed.material, turn: 2, roof: true,
+      position: [x, eave, z], scale: [projection / roofWidth, roofScale, (span + 2 * roof.overhang) / roofDepth] },
+  ];
+  for (const side of [north, south]) {
+    const normal = side === north ? 1 : -1;
+    shell.push(
+      { id: wall.id, material: wallMaterial, position: [x, 0, side + normal * thickness / 2],
+        scale: [projection / wallWidth, eave / wallHeight, 1] },
+      { id: wall.id, material: wallMaterial, position: [x, eave, side + normal * 0.001],
+        gable: [projection, rise], shedWall: true, roof: true },
+    );
+  }
+  return shell.map((piece) => ({ ...piece, floor: 0, wing: true }));
+}
+
 /** Builds editor geometry from the floor plans. Drafts can show an upper floor before a stair is placed. */
 export function assembleArchitectureShell(building: Building, kit: ArchitectureKit): ShellPiece[] {
   const problems = [
@@ -597,11 +836,13 @@ export function assembleArchitectureShell(building: Building, kit: ArchitectureK
   const { roof: look, pieces: finish, facade } = kit.appearance;
   const [, wallHeight] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
   const [, slabHeight] = kit.geometry.find(({ id }) => id === 'floor_slab')!.sizeTiles;
+  const wallTop = (wallHeight + slabHeight) * (building.floors.length - 1) + wallHeight;
+  const pieces = building.floors.flatMap((_, index) => assembleFloor(building, index, kit));
+  if (building.wing) pieces.push(...assembleWing(building, kit));
+  if (building.roof.kind === 'flat') return [...pieces, ...flatRoof(building, kit, wallTop)];
   const [roofSpan, roofHeight, roofLength] = kit.geometry.find(
     ({ id }) => id === 'gable_roof',
   )!.sizeTiles;
-  const wallTop = (wallHeight + slabHeight) * (building.floors.length - 1) + wallHeight;
-  const pieces = building.floors.flatMap((_, index) => assembleFloor(building, index, kit));
   const sideGable = building.roof.kind === 'side-gable';
   const span = sideGable ? depth : width;
   const length = sideGable ? width : depth;

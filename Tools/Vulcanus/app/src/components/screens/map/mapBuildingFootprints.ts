@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Building } from '../../../types/building';
 import type { BuildingInstance, Layer } from '../../../types/schema';
-import { entranceColumn, exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { compactWing, entranceColumn, exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import { useEditorStore } from '../../../store/useEditorStore';
 
 const SELECTION_COLOR = 0xffffff;
@@ -18,10 +18,18 @@ function footprint(
 ) {
   const view = new Graphics();
   const { width, depth } = exteriorFootprint(building);
+  const wing = compactWing(building);
   view.position.set(origin.x * tileSize, origin.y * tileSize);
-  view
-    .rect(0, 0, width * tileSize, depth * tileSize)
-    .stroke({ width: 2, color, alpha: 0.95 });
+  if (wing) {
+    view.poly([
+      0, 0, width, 0, width, wing.y, width + wing.width, wing.y,
+      width + wing.width, wing.y + wing.depth, width, wing.y + wing.depth,
+      width, depth, 0, depth,
+    ].map((coordinate) => coordinate * tileSize));
+  } else {
+    view.rect(0, 0, width * tileSize, depth * tileSize);
+  }
+  view.stroke({ width: 2, color, alpha: 0.95 });
   const column = entranceColumn(building);
   if (showEntrance && column !== undefined)
     view

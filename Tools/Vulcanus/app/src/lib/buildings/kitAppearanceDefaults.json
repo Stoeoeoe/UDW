@@ -16,18 +16,20 @@
   },
   "roof": {
     "overhang": 0.2, "pitch": 1, "ridgeRiseRatio": 0.8125, "frontRidgeSize": 0.87,
-    "sideRidgeSize": 1.23, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.06, "rearRake": true, "eavePixels": 3,
+    "sideRidgeSize": 1.23, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.06, "rearRake": true,
+    "kinds": ["front-gable", "side-gable"], "parapetHeight": 0.5, "copingPixels": 2,
+    "merlonPixels": 0, "merlonGapPixels": 4, "merlonHeightPixels": 4, "eavePixels": 3,
     "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8"
   },
   "facade": {
     "plinthHeight": 0.5, "plinthDepthPixels": 0, "beamHeight": 0.25, "postPixels": 3, "trimProjection": 0.05,
     "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2,
     "jambDepthPixels": 2, "sillHeightPixels": 2,
-    "sillDepthPixels": 1, "sillOverhangPixels": 4, "ventTint": "#a09081"
+    "sillDepthPixels": 1, "sillOverhangPixels": 4, "ventTint": "#a09081", "friezePixels": 0
   },
   "pieces": {
     "door": "door_arch", "smallWindow": "window_glazed", "window": "window_rect", "largeWindow": "",
     "vent": "vent_narrow", "roofMaterial": "", "ridgeMaterial": "", "roofEdgeMaterial": "", "wall": "", "gableFill": "timber", "frame": "timber",
-    "foundation": "stone_trim", "trim": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge"
+    "foundation": "stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge"
   }
 }

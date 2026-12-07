@@ -13,9 +13,9 @@ import {
 } from '../../../lib/buildings/architectureKit';
 import { configurePixelArtTexture } from '../map/mapThreeUtils';
 import { stairPlanIssues } from '../../../lib/buildings/stairs';
-import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { compactWing, exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import { buildingColorFilter, inkBuildingSilhouette } from '../../../lib/buildings/buildingArt';
-import type { KitAppearance } from '../../../lib/buildings/kitAppearance';
+import { appearanceProblems, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 
 const loader = new GLTFLoader();
 const unitPiece = (id: string): ShellPiece => ({ id, position: [0, 0, 0] });
@@ -74,7 +74,9 @@ function wallSpriteGeometry(
   );
 }
 
-function gableGeometry([width, rise]: [number, number], pixelsPerTile: number, shadows: KitAppearance['shadows']) {
+function gableGeometry(
+  [width, rise]: [number, number], pixelsPerTile: number, shadows: KitAppearance['shadows'], shed = false,
+) {
   const half = width / 2;
   // Clip the rake shadow to the gable face, and fade it vertically away from both boards.
   const shadowDrop = Math.min(shadows.gablePixels / pixelsPerTile, rise);
@@ -91,7 +93,7 @@ function gableGeometry([width, rise]: [number, number], pixelsPerTile: number, s
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute(points.flatMap(([x, y]) => [x, y, 0]), 3),
+    new THREE.Float32BufferAttribute(points.flatMap(([x, y]) => [shed ? x - half * y / rise : x, y, 0]), 3),
   );
   geometry.setAttribute(
     'uv',
@@ -218,6 +220,7 @@ async function loadArchitectureScene(
     exteriorScale.set(width / building.width, 1, depth / building.depth);
     exteriorOffset.set((building.width - width) / 2, 0, (depth - building.depth) / 2);
   }
+  const wing = building && compactWing(building);
   const meshes = new Map<string, THREE.BufferGeometry>();
   const textures = new Map<string, THREE.Texture>();
   const masks: THREE.Texture[] = [];
@@ -244,11 +247,35 @@ async function loadArchitectureScene(
   try {
     const hasRidge = pieces.some((piece) => piece.ridge);
     for (const piece of pieces) {
+      const across = Math.abs(piece.turn ?? 0) === 1 ? exteriorScale.z : exteriorScale.x;
+      if (piece.wallTint) {
+        const { width, height, alpha } = piece.wallTint;
+        const pixels = new Uint8Array(4 * alpha.length);
+        alpha.forEach((value, index) => { pixels[4 * index + 1] = value; });
+        const mask = new THREE.DataTexture(pixels, width, height);
+        mask.needsUpdate = true;
+        masks.push(mask);
+        const weathering = appearance.adornments.weathering;
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(width / (kit.pixelsPerTile * across), height / kit.pixelsPerTile),
+          new THREE.MeshBasicMaterial({
+            color: weathering.color, opacity: weathering.strength, alphaMap: mask,
+            transparent: true, depthWrite: false,
+          }),
+        );
+        mesh.position.fromArray(piece.position);
+        mesh.rotation.y = (piece.turn ?? 0) * Math.PI / 2;
+        mesh.renderOrder = -1;
+        mesh.userData.exteriorOnly = true;
+        model.add(mesh);
+        continue;
+      }
       if (piece.contactShadow) {
         const mesh = contactShadowMesh(piece.contactShadow, appearance.shadows);
         mesh.position.fromArray(piece.position);
         if (piece.roll) mesh.rotation.z = piece.roll;
         if (piece.flat) mesh.rotation.x = -Math.PI / 2;
+        if (piece.roof) mesh.userData.roof = true;
         mesh.userData.exteriorOnly = true;
         model.add(mesh);
         continue;
@@ -290,10 +317,11 @@ async function loadArchitectureScene(
           return;
         }
         const mesh = new THREE.Mesh(
-          wallSpriteGeometry(sprite, kit.pixelsPerTile, exteriorScale.x),
+          wallSpriteGeometry(sprite, kit.pixelsPerTile, across),
           new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: piece.tint ?? 0xffffff }),
         );
         mesh.position.fromArray(piece.position);
+        if (piece.turn) mesh.rotation.y = piece.turn * Math.PI / 2;
         mesh.userData.exteriorOnly = true;
         model.add(mesh);
         continue;
@@ -327,7 +355,7 @@ async function loadArchitectureScene(
       }
       const sourceGeometry = meshes.get(piece.id);
       const geometry = piece.gable
-        ? gableGeometry(piece.gable, kit.pixelsPerTile, appearance.shadows)
+        ? gableGeometry(piece.gable, kit.pixelsPerTile, appearance.shadows, piece.shedWall)
         : edgeAsset && sourceGeometry!.index ? sourceGeometry!.toNonIndexed() : sourceGeometry!.clone();
       if (edgeAsset)
         splitEdgeFaces(geometry, roofShading ? (normal) => Math.abs(normal.z) > 0.99 : (normal) => Math.abs(normal.y) < 0.5);
@@ -354,7 +382,7 @@ async function loadArchitectureScene(
       mesh.userData.floor = piece.floor;
       mesh.userData.repeatTiles = materialAsset.repeatTiles;
       mesh.userData.frontGableRoof = roofShading && !piece.turn;
-      mesh.userData.sharedRoofUvs = roofShading || piece.ridge;
+      mesh.userData.sharedRoofUvs = roofShading || piece.ridge || piece.wing && piece.id === 'shed_roof';
       if (piece.turn) mesh.rotation.y = (piece.turn * Math.PI) / 2;
       if (piece.roll) mesh.rotation.z = piece.roll;
       if (piece.scale) {
@@ -369,6 +397,24 @@ async function loadArchitectureScene(
           (2 * roofHeight * appearance.roof.ridgeRiseRatio * mesh.scale.y) /
           (roofSpan * mesh.scale.x * across);
       }
+      if (wing && piece.wing) {
+        const full = building!.wing!;
+        const scaleX = wing.width / (full.projection * exteriorScale.x);
+        const scaleZ = wing.depth / (full.span * exteriorScale.z);
+        const originX = building!.width;
+        const originZ = full.offset - building!.depth;
+        const compactZ = wing.y / exteriorScale.z - building!.depth;
+        const position = mesh.position.clone();
+        position.x = originX + (position.x - originX) * scaleX;
+        position.z = compactZ + (position.z - originZ) * scaleZ;
+        const scale = mesh.scale.clone();
+        const sideways = piece.turn === 1;
+        scale.x *= sideways ? scaleZ : scaleX;
+        scale.z *= sideways ? scaleX : scaleZ;
+        mesh.userData.wingTransform = {
+          interiorPosition: mesh.position.clone(), interiorScale: mesh.scale.clone(), position, scale,
+        };
+      }
       model.add(mesh);
     }
 
@@ -376,6 +422,7 @@ async function loadArchitectureScene(
       // Bake the compact game's shingle layout once. Rotating the roof preserves its courses.
       model.scale.copy(exteriorScale);
       model.position.copy(exteriorOffset);
+      model.children.forEach((part) => fitWing(part, true));
       model.updateWorldMatrix(true, true);
       for (const part of model.children) {
         const mesh = part as THREE.Mesh;
@@ -384,6 +431,7 @@ async function loadArchitectureScene(
       }
       model.scale.setScalar(1);
       model.position.set(0, 0, 0);
+      model.children.forEach((part) => fitWing(part, false));
     }
     const lights = new THREE.Group();
     lights.add(new THREE.AmbientLight(appearance.orbitAmbient.color, appearance.orbitAmbient.intensity));
@@ -613,6 +661,13 @@ function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene) {
   return { render, dispose };
 }
 
+function fitWing(part: THREE.Object3D, compact: boolean) {
+  const wing = part.userData.wingTransform;
+  if (!wing) return;
+  part.position.copy(compact ? wing.position : wing.interiorPosition);
+  part.scale.copy(compact ? wing.scale : wing.interiorScale);
+}
+
 function showBuilding({ model, exteriorScale, exteriorOffset }: PreviewScene, floor?: number) {
   if (floor === undefined) {
     model.scale.copy(exteriorScale);
@@ -621,10 +676,12 @@ function showBuilding({ model, exteriorScale, exteriorOffset }: PreviewScene, fl
     model.scale.setScalar(1);
     model.position.set(0, 0, 0);
   }
-  for (const part of model.children)
+  for (const part of model.children) {
+    fitWing(part, floor === undefined);
     part.visible =
       floor === undefined ||
       (!part.userData.roof && !part.userData.exteriorOnly && part.userData.floor <= floor);
+  }
 }
 
 export function ArchitecturePreview({
@@ -649,6 +706,7 @@ export function ArchitecturePreview({
     () =>
       building
         ? [
+            ...appearanceProblems(kit.appearance, kit),
             ...architecturePlanProblems(building, kit),
             ...stairPlanIssues(building, false).map(({ message }) => message),
           ]
@@ -712,6 +770,7 @@ export function ArchitecturePreview({
   }, [mode, preview, showRoof, floor]);
 
   const exterior = building && exteriorFootprint(building);
+  const wing = building && compactWing(building);
 
   return (
     <Flex p={3} h="full" minH={0} direction="column" gap={2}>
@@ -734,8 +793,8 @@ export function ArchitecturePreview({
       {building && exterior && (
         <Text fontSize="xs" color="editorMutedText">
           {mode === 'orbit' && !showRoof
-            ? `Interior · ${building.width} × ${building.depth} tiles`
-            : `Exterior · ${exterior.width} × ${exterior.depth} tiles`}
+            ? `Interior · ${building.width} × ${building.depth} tiles${building.wing ? ` + ${building.wing.projection} × ${building.wing.span} wing` : ''}`
+            : `Exterior · ${exterior.width} × ${exterior.depth} tiles${wing ? ` + ${wing.width} × ${wing.depth} wing` : ''}`}
         </Text>
       )}
       {building && mode === 'orbit' && (

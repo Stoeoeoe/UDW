@@ -11,6 +11,25 @@ export function exteriorFootprint({ width, depth }: Pick<Building, 'width' | 'de
   };
 }
 
+export function compactWing(building: Building) {
+  const { wing } = building;
+  if (!wing) return undefined;
+  const { width, depth } = exteriorFootprint(building);
+  const y = Math.floor(wing.offset * depth / building.depth);
+  return {
+    x: width,
+    y,
+    width: Math.floor(wing.projection * width / building.width),
+    depth: Math.floor((wing.offset + wing.span) * depth / building.depth) - y,
+  };
+}
+
+export function exteriorSections(building: Building) {
+  const core = { x: 0, y: 0, ...exteriorFootprint(building) };
+  const wing = compactWing(building);
+  return wing ? [core, wing] : [core];
+}
+
 export function entranceColumn(building: Building) {
   const opening = building.floors[0]?.openings.find(
     (opening) => opening.kind === 'door' && opening.y === building.depth - 1,
@@ -30,13 +49,9 @@ export function buildingInstanceAt(
   return [...(layer.buildings ?? [])].reverse().find((instance) => {
     const building = buildings.find((entry) => entry.id === instance.buildingId);
     if (!building) return false;
-    const { width, depth } = exteriorFootprint(building);
-    return (
-      tile.x >= instance.x &&
-      tile.x < instance.x + width &&
-      tile.y >= instance.y &&
-      tile.y < instance.y + depth
-    );
+    return exteriorSections(building).some(({ x, y, width, depth }) =>
+      tile.x >= instance.x + x && tile.x < instance.x + x + width &&
+      tile.y >= instance.y + y && tile.y < instance.y + y + depth);
   });
 }
 
@@ -71,13 +86,14 @@ export function placementRefusal(
 
 /** Map overlay for blocked footprint cells and the entrance in the south row. */
 export function footprintCollisionCells(building: Building, instance: BuildingInstance): Cell[] {
-  const { width, depth } = exteriorFootprint(building);
+  const { depth } = exteriorFootprint(building);
   const door = entranceColumn(building);
   const cells: Cell[] = [];
-  for (let y = 0; y < depth; y++)
-    for (let x = 0; x < width; x++)
-      if (!(y === depth - 1 && x === door))
-        cells.push({ x: instance.x + x, y: instance.y + y });
+  for (const section of exteriorSections(building))
+    for (let y = section.y; y < section.y + section.depth; y++)
+      for (let x = section.x; x < section.x + section.width; x++)
+        if (!(y === depth - 1 && x === door))
+          cells.push({ x: instance.x + x, y: instance.y + y });
   return cells;
 }
 

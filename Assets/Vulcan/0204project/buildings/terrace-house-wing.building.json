@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:terrace-house-wing",
+  "name": "Terrace House with Storage Wing",
+  "kit": "base:mediterranean",
+  "width": 6,
+  "depth": 5,
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        { "id": "room", "at": { "x": 2, "y": 2 }, "name": "Room", "floor": "limestone_paving" }
+      ],
+      "openings": [
+        { "id": "entrance", "kind": "door", "x": 3, "y": 4 },
+        { "id": "front-window", "kind": "window", "size": "small", "x": 1, "y": 4 }
+      ]
+    }
+  ],
+  "wing": {
+    "offset": 0,
+    "span": 3,
+    "projection": 4,
+    "passage": 1,
+    "room": "Storage",
+    "floor": "wood_floor"
+  },
+  "roof": { "kind": "front-gable" }
+}

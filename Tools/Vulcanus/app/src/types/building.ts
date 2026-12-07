@@ -52,7 +52,17 @@ export interface BuildingFloor {
   stairsUp?: { x: number; y: number };
 }
 
-export type BuildingRoofKind = 'side-gable' | 'front-gable' | 'cross-gable';
+export type BuildingRoofKind = 'side-gable' | 'front-gable' | 'cross-gable' | 'flat';
+
+/** Ground-floor room projecting east of the main plan. Offset and span run south from its north edge. */
+export interface BuildingWing {
+  offset: number;
+  span: number;
+  projection: number;
+  passage: number;
+  room: string;
+  floor: string;
+}
 
 /**
  * A building: its floors' plans on one grid of `width × depth` cells (outer walls included), its roof and chimney. The
@@ -67,6 +77,7 @@ export interface Building {
   width: number;
   depth: number;
   floors: BuildingFloor[];
+  wing?: BuildingWing;
   /** The column of the plan the chimney rises from. */
   chimney?: { column: number };
   roof: { kind: BuildingRoofKind; material?: string };

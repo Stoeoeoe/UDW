@@ -57,6 +57,19 @@
         "$ref": "#/definitions/BuildingFloor"
       }
     },
+    "wing": {
+      "type": "object",
+      "required": ["offset", "span", "projection", "passage", "room", "floor"],
+      "additionalProperties": false,
+      "properties": {
+        "offset": {"type": "integer", "minimum": 0},
+        "span": {"type": "integer", "minimum": 3},
+        "projection": {"type": "integer", "minimum": 2},
+        "passage": {"type": "integer", "minimum": 1},
+        "room": {"type": "string", "pattern": "\\S"},
+        "floor": {"type": "string", "pattern": "^[a-z0-9_]+$"}
+      }
+    },
     "chimney": {
       "type": "object",
       "required": [
@@ -83,7 +96,8 @@
           "enum": [
             "side-gable",
             "front-gable",
-            "cross-gable"
+            "cross-gable",
+            "flat"
           ]
         },
         "material": {

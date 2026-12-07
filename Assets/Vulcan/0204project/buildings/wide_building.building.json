@@ -4,7 +4,7 @@
   "id": "base:wide_building",
   "name": "Wide Building",
   "kit": "base:mediterranean",
-  "width": 18,
+  "width": 19,
   "depth": 7,
   "floors": [
     {
@@ -28,24 +28,58 @@
           "y": 6
         },
         {
-          "id": "window-2",
+          "id": "window-1",
           "kind": "window",
-          "size": "large",
-          "x": 11,
+          "size": "medium",
+          "x": 9,
           "y": 6
         },
         {
           "id": "window-3",
           "kind": "window",
           "size": "medium",
-          "x": 15,
+          "x": 14,
+          "y": 6
+        }
+      ],
+      "stairsUp": {
+        "x": 1,
+        "y": 3
+      }
+    },
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "room-1",
+          "at": {
+            "x": 1,
+            "y": 1
+          },
+          "name": "Room",
+          "floor": "earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "window-1",
+          "kind": "window",
+          "size": "small",
+          "x": 2,
           "y": 6
         },
         {
-          "id": "window-4",
+          "id": "window-2",
+          "kind": "window",
+          "size": "small",
+          "x": 14,
+          "y": 6
+        },
+        {
+          "id": "window-3",
           "kind": "window",
           "size": "medium",
-          "x": 7,
+          "x": 9,
           "y": 6
         }
       ]

@@ -5,7 +5,7 @@ import { appDir, launchApp } from './helpers.js';
 import { buildingColorFilter } from '../../src/lib/buildings/buildingArt.js';
 
 test('edits the terrace house and generates a variant from its saved plan', async () => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   for (const folder of ['assets/kits', 'buildings', 'kits'])
@@ -291,6 +291,26 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     await expect(window.getByLabel('Preview house')).toHaveValue('base:terrace-house');
     await expect.poll(readPreview).not.toBe('');
     const originalKitPreview = await readPreview();
+    await window.getByRole('button', { name: 'Adornments and weathering' }).click();
+    await expect(window.getByRole('group', { name: 'Base moss' }).getByLabel('Placement'))
+      .toHaveValue('weathered');
+    const weather = window.getByRole('spinbutton', { name: 'Weathering strength' });
+    await weather.fill('0');
+    await weather.press('Enter');
+    await expect.poll(async () => {
+      const preview = await readPreview();
+      return preview !== '' && preview !== originalKitPreview;
+    }).toBe(true);
+    await weather.fill(String(originalKit.appearance.adornments.weathering.strength));
+    await weather.press('Enter');
+    await expect.poll(readPreview).toBe(originalKitPreview);
+    await window.getByRole('button', { name: 'Add wall detail' }).click();
+    const addedRule = window.getByRole('group', { name: 'Wall detail' });
+    await addedRule.getByLabel('Add sprite to pool').selectOption('wall_stain');
+    await expect(addedRule.getByText('wall_stain', { exact: true })).toBeVisible();
+    await addedRule.getByRole('button', { name: 'Remove rule' }).click();
+    await expect.poll(readPreview).toBe(originalKitPreview);
+    await window.getByRole('button', { name: 'Adornments and weathering' }).click();
     const ridgeOpacity = window.getByRole('spinbutton', { name: 'Ridge contact shadow opacity' });
     await ridgeOpacity.fill('0');
     await ridgeOpacity.press('Enter');

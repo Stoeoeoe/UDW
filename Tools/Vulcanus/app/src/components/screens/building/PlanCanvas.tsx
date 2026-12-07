@@ -69,6 +69,7 @@ export function PlanCanvas({
   const changePlan = (next: typeof plan) => onChange(withFloor(building, floor, next));
   const regions = useMemo(() => findRegions(grid), [grid]);
   const tile = 16 * scale;
+  const wing = ground ? building.wing : undefined;
   const entrance =
     ground && plan.openings.find((entry) => entry.kind === 'door' && entry.y === grid.depth - 1);
   const refusalAt = (kind: 'door' | 'window', cell: Cell) =>
@@ -115,6 +116,19 @@ export function PlanCanvas({
     for (let y = 0; y <= grid.depth; y++)
       line(context, 0, y * tile + 0.5, grid.width * tile, y * tile + 0.5);
 
+    if (wing) {
+      for (let y = 0; y < wing.span; y++) {
+        for (let x = 0; x < wing.projection; x++) {
+          const left = (grid.width + x) * tile;
+          const top = (wing.offset + y) * tile;
+          const wall = y === 0 || y === wing.span - 1 || x === wing.projection - 1;
+          context.fillStyle = wall ? BUILDING_PLAN_WALL_HEX : BUILDING_PLAN_FLOOR_HEX;
+          context.fillRect(left, top, tile, tile);
+          context.strokeRect(left + 0.5, top + 0.5, tile, tile);
+        }
+      }
+    }
+
     const outline = (cells: Cell[], color: string, width = 2) => {
       context.strokeStyle = color;
       context.lineWidth = width;
@@ -126,6 +140,7 @@ export function PlanCanvas({
         [opening],
         opening.kind === 'door' ? BUILDING_PLAN_DOOR_HEX : BUILDING_PLAN_WINDOW_HEX,
       );
+    if (wing) outline([{ x: grid.width - 1, y: wing.passage }], BUILDING_PLAN_DOOR_HEX);
     if (building.chimney) outline([{ x: building.chimney.column, y: 0 }], BUILDING_PLAN_LABEL_HEX);
     if (plan.stairsUp) outline(stairFlight(plan.stairsUp).run, BUILDING_PLAN_LABEL_HEX);
     if (stairsDown) {
@@ -140,6 +155,11 @@ export function PlanCanvas({
     context.font = `${Math.max(10, 4 * scale)}px sans-serif`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
+    if (wing) {
+      context.fillStyle = BUILDING_PLAN_LABEL_HEX;
+      context.fillText(wing.room, (grid.width + (wing.projection - 1) / 2) * tile,
+        (wing.offset + wing.span / 2) * tile, (wing.projection - 1) * tile);
+    }
     regions.regions.forEach((region, index) => {
       const room = roomsIn[index][0];
       if (!room) return;
@@ -211,7 +231,7 @@ export function PlanCanvas({
       <canvas
         ref={ref}
         aria-label="Building plan"
-        width={grid.width * tile}
+        width={(grid.width + (wing?.projection ?? 0)) * tile}
         height={grid.depth * tile}
         onPointerMove={(event) => setHover(cellAt(event))}
         onPointerLeave={() => {

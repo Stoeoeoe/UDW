@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:middle_eastern",
+  "name": "Middle Eastern",
+  "kit": "base:middle_eastern",
+  "width": 6,
+  "depth": 5,
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "room-1",
+          "at": {
+            "x": 1,
+            "y": 1
+          },
+          "name": "Room",
+          "floor": "earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "id": "front-window",
+          "kind": "window",
+          "size": "large",
+          "x": 1,
+          "y": 4
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "kind": "flat"
+  },
+  "folderPath": ""
+}

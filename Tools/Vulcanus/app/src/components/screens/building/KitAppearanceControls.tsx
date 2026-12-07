@@ -4,17 +4,19 @@ import {
 } from '@chakra-ui/react';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import {
-  appearanceSchema, availableKitPieces, pieceCatalogs, type KitAppearance,
+  appearanceSchema, availableKitPieces, KIT_ROOF_KINDS, pieceCatalogs, type KitAppearance,
 } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
+import { KitAdornmentControls } from './KitAdornmentControls';
 
-const groups: { key: keyof KitAppearance; label: string }[] = [
+type AppearanceGroup = Exclude<keyof KitAppearance, 'adornments'>;
+const groups: { key: AppearanceGroup; label: string }[] = [
   { key: 'shadows', label: 'Shadows and contact shading' },
   { key: 'sun', label: 'Game-camera sun' },
   { key: 'ambient', label: 'Game-camera ambient light' },
   { key: 'bounce', label: 'Foreground fill' },
   { key: 'grade', label: 'Color and outline' },
-  { key: 'roof', label: 'Roof and rake boards' },
+  { key: 'roof', label: 'Roof' },
   { key: 'facade', label: 'Façade and entrance' },
   { key: 'pieces', label: 'Finish assets' },
   { key: 'orbitSun', label: 'Orbit key light' },
@@ -33,10 +35,24 @@ const fieldNames: Record<string, string> = {
   foundation: 'Foundation material', trim: 'Sill and door surround material', rake: 'Rake board piece', eave: 'Eave trim piece',
   ridge: 'Ridge cap piece', roofMaterial: 'Default roof material', wall: 'Exterior wall material',
   roofEdgeMaterial: 'Roof edge material',
-  rearRake: 'Rear rake boards',
+  rearRake: 'Rear rake boards', kinds: 'Roof kinds', copingPixels: 'Coping height (pixels)',
+  merlonPixels: 'Merlon width (pixels)', merlonGapPixels: 'Merlon gap (pixels)',
+  merlonHeightPixels: 'Merlon height (pixels)', friezePixels: 'Frieze height (pixels)',
+  frieze: 'Frieze material',
   door: 'Door sprite', smallWindow: 'Small window sprite', window: 'Medium window sprite',
   largeWindow: 'Large window sprite', vent: 'Gable vent sprite',
 };
+
+// Settings that only apply to gable roofs, or only to flat roofs.
+const gableOnly = new Set([
+  'overhang', 'pitch', 'ridgeRiseRatio', 'frontRidgeSize', 'sideRidgeSize', 'rakePixels', 'rakeDepth',
+  'rakeProjection', 'rearRake', 'eavePixels', 'lightFace', 'shadeFace', 'underside',
+  'gableColor', 'gablePixels', 'ridgeColor', 'ridgePixels', 'ridgeOpacity', 'ventTint',
+  'vent', 'roofMaterial', 'ridgeMaterial', 'roofEdgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
+]);
+const flatOnly = new Set([
+  'parapetHeight', 'copingPixels', 'merlonPixels', 'merlonGapPixels', 'merlonHeightPixels',
+]);
 
 function labelFor(key: string) {
   const text = key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
@@ -49,15 +65,18 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
   onChange: (appearance: KitAppearance) => void;
 }) {
   const [error, setError] = useState('');
-  const change = (group: keyof KitAppearance, key: string, value: string | number | boolean) => {
-    const result = appearanceSchema.safeParse({
-      ...appearance,
-      [group]: { ...appearance[group], [key]: value },
-    });
-    setError(result.success ? '' : `${labelFor(key)}. ${result.error.issues[0].message}`);
+  const { kinds } = appearance.roof;
+  const shown = (key: string) =>
+    !(gableOnly.has(key) && kinds.every((kind) => kind === 'flat')) &&
+    !(flatOnly.has(key) && !kinds.includes('flat'));
+  const apply = (draft: KitAppearance, label: string) => {
+    const result = appearanceSchema.safeParse(draft);
+    setError(result.success ? '' : `${label}. ${result.error.issues[0].message}`);
     if (result.success) onChange(result.data);
     return result.success;
   };
+  const change = (group: AppearanceGroup, key: string, value: string | number | boolean | string[]) =>
+    apply({ ...appearance, [group]: { ...appearance[group], [key]: value } }, labelFor(key));
   return (
     <>
       {error && <Text role="alert" color="editorDangerText" fontSize="xs">{error}</Text>}
@@ -70,12 +89,12 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
             </AccordionButton>
             <AccordionPanel px={0}>
               <VStack align="stretch" spacing={2}>
-                {Object.entries(appearance[group]).map(([key, value]) => (
+                {Object.entries(appearance[group]).filter(([key]) => shown(key)).map(([key, value]) => (
                   <Field label={labelFor(key)} key={key}>
                     {group === 'pieces' ? (
                       <CompactSelect
                         aria-label={labelFor(key)}
-                        value={value}
+                        value={value as string}
                         onChange={(event) => change(group, key, event.target.value)}
                       >
                         <option value="">
@@ -89,6 +108,22 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
                           <option key={id} value={id}>{id}</option>
                         ))}
                       </CompactSelect>
+                    ) : Array.isArray(value) ? (
+                      <VStack align="start" spacing={1}>
+                        {KIT_ROOF_KINDS.map((kind) => (
+                          <Checkbox
+                            key={kind}
+                            size="sm"
+                            isChecked={value.includes(kind)}
+                            onChange={(event) =>
+                              change(group, key, event.target.checked
+                                ? [...value, kind]
+                                : value.filter((entry) => entry !== kind))}
+                          >
+                            {kind.replace('-', ' ')}
+                          </Checkbox>
+                        ))}
+                      </VStack>
                     ) : typeof value === 'boolean' ? (
                       <Checkbox
                         aria-label={labelFor(key)}
@@ -125,6 +160,19 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
             </AccordionPanel>
           </AccordionItem>
         ))}
+        <AccordionItem>
+          <AccordionButton px={0} fontSize="sm">
+            <Box flex={1} textAlign="left">Adornments and weathering</Box>
+            <AccordionIcon />
+          </AccordionButton>
+          <AccordionPanel px={0}>
+            <KitAdornmentControls
+              kit={kit}
+              settings={appearance.adornments}
+              onChange={(adornments) => apply({ ...appearance, adornments }, 'Adornments and weathering')}
+            />
+          </AccordionPanel>
+        </AccordionItem>
       </Accordion>
     </>
   );

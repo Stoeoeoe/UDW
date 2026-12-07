@@ -1529,6 +1529,33 @@
       "wrap": "repeat"
     },
     {
+      "id": "tile_frieze",
+      "category": "ornament",
+      "file": "materials/tile_frieze.png",
+      "pixels": [32, 16],
+      "repeatTiles": [2, 1],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "sandstone_ashlar",
+      "category": "structure",
+      "file": "materials/sandstone_ashlar.png",
+      "pixels": [32, 32],
+      "repeatTiles": [2, 2],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "sandstone_dressed",
+      "category": "structure",
+      "file": "materials/sandstone_dressed.png",
+      "pixels": [32, 32],
+      "repeatTiles": [2, 2],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
       "id": "stone_dressed",
       "category": "structure",
       "file": "materials/stone_dressed.png",
@@ -1694,6 +1721,66 @@
       "pixels": [10, 12],
       "sizeTiles": [0.625, 0.75],
       "anchorPixels": [5, 11],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "rain_spout",
+      "category": "ornament",
+      "file": "details/rain_spout.png",
+      "pixels": [6, 14],
+      "sizeTiles": [0.375, 0.875],
+      "anchorPixels": [3, 13],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_canopy",
+      "category": "ornament",
+      "file": "details/door_canopy.png",
+      "pixels": [24, 8],
+      "sizeTiles": [1.5, 0.5],
+      "anchorPixels": [12, 7],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_pointed_teal",
+      "category": "door",
+      "file": "details/door_pointed_teal.png",
+      "pixels": [16, 32],
+      "sizeTiles": [1.0, 2.0],
+      "anchorPixels": [8, 31],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice_small",
+      "category": "window",
+      "file": "details/window_lattice_small.png",
+      "pixels": [12, 12],
+      "sizeTiles": [0.75, 0.75],
+      "anchorPixels": [6, 11],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice_medium",
+      "category": "window",
+      "file": "details/window_lattice_medium.png",
+      "pixels": [14, 20],
+      "sizeTiles": [0.875, 1.25],
+      "anchorPixels": [7, 19],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice_large",
+      "category": "window",
+      "file": "details/window_lattice_large.png",
+      "pixels": [20, 26],
+      "sizeTiles": [1.25, 1.625],
+      "anchorPixels": [10, 25],
       "placement": "wall",
       "filter": "nearest"
     },
@@ -1905,6 +1992,26 @@
         0,
         0
       ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_hairline",
+      "category": "decal",
+      "file": "details/plaster_hairline.png",
+      "pixels": [10, 13],
+      "sizeTiles": [0.625, 0.8125],
+      "anchorPixels": [5, 12],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "moss_at_base",
+      "category": "decal",
+      "file": "details/moss_at_base.png",
+      "pixels": [18, 8],
+      "sizeTiles": [1.125, 0.5],
+      "anchorPixels": [9, 7],
       "placement": "wall",
       "filter": "nearest"
     },

@@ -5,6 +5,7 @@ import type {
   BuildingKit,
   BuildingOpening,
   BuildingRoofKind,
+  BuildingWing,
   WindowSize,
 } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
@@ -60,6 +61,7 @@ const ROOF_KINDS: { kind: BuildingRoofKind; label: string }[] = [
   { kind: 'side-gable', label: 'Side gable' },
   { kind: 'front-gable', label: 'Front gable' },
   { kind: 'cross-gable', label: 'Cross gable (over the entrance room)' },
+  { kind: 'flat', label: 'Flat with parapet' },
 ];
 
 export function BuildingInspector({
@@ -103,7 +105,11 @@ export function BuildingInspector({
     onSelect(null);
   };
   const size = (min: number) => (draft: string) =>
-    Number.isInteger(Number(draft)) && Number(draft) >= min;
+    draft.trim() !== '' && Number.isInteger(Number(draft)) && Number(draft) >= min;
+  const { wing } = building;
+  const changeWing = (changes: Partial<BuildingWing>) => {
+    if (wing) onChange({ ...building, wing: { ...wing, ...changes } });
+  };
 
   const problems = issues.length ? (
     <VStack align="stretch" spacing={1}>
@@ -293,6 +299,40 @@ export function BuildingInspector({
           onCommit={(depth) => resizeTo(building.width, Number(depth))}
         />
       </HStack>
+      <SectionLabel>East wing</SectionLabel>
+      <Checkbox
+        size="sm"
+        isChecked={Boolean(wing)}
+        isDisabled={!wing && !kit?.geometry.some(({ id }) => id === 'shed_roof')}
+        onChange={({ target }) => onChange({
+          ...building,
+          wing: target.checked
+            ? { offset: 0, span: 3, projection: 4, passage: 1, room: 'Storage', floor: defaultFloor }
+            : undefined,
+        })}
+      >
+        Attach ground-floor wing
+      </Checkbox>
+      {wing && (
+        <>
+          <CommitField label="Wing room" value={wing.room} isValid={(draft) => !!draft.trim()}
+            onCommit={(room) => changeWing({ room })} />
+          <Field label="Wing floor">
+            <CompactSelect aria-label="Wing floor" value={wing.floor}
+              onChange={({ target }) => changeWing({ floor: target.value })}>
+              {(kit?.floors.includes(wing.floor) ? kit.floors : [wing.floor, ...(kit?.floors ?? [])])
+                .map((material) => <option key={material} value={material}>{material}</option>)}
+            </CompactSelect>
+          </Field>
+          {([
+            ['offset', 'Offset from north', 0], ['span', 'Length along wall', 3],
+            ['projection', 'Projection from wall', 2], ['passage', 'Passage row from north', 1],
+          ] as const).map(([field, label, min]) => (
+            <CommitField key={field} label={label} type="number" value={String(wing[field])}
+              isValid={size(min)} onCommit={(draft) => changeWing({ [field]: Number(draft) })} />
+          ))}
+        </>
+      )}
       <Field label="Roof">
         <CompactSelect
           aria-label="Roof"
@@ -300,18 +340,26 @@ export function BuildingInspector({
           onChange={(e) =>
             onChange({
               ...building,
-              roof: { ...building.roof, kind: e.target.value as BuildingRoofKind },
+              // A flat roof is finished in the wall material, so it drops any roof material.
+              roof: e.target.value === 'flat'
+                ? { kind: 'flat' }
+                : { ...building.roof, kind: e.target.value as BuildingRoofKind },
             })
           }
         >
-          {ROOF_KINDS.map((entry) => (
+          {ROOF_KINDS.filter(
+            // A 3D kit offers its own roof kinds; keep the current choice visible so its problem shows.
+            ({ kind }) =>
+              kind === building.roof.kind ||
+              (kit ? (kit.appearance.roof.kinds as string[]).includes(kind) : kind !== 'flat'),
+          ).map((entry) => (
             <option key={entry.kind} value={entry.kind}>
               {entry.label}
             </option>
           ))}
         </CompactSelect>
       </Field>
-      {kit && (
+      {kit && building.roof.kind !== 'flat' && (
         <Field label="Roof material">
           <CompactSelect
             aria-label="Roof material"
