@@ -15,6 +15,14 @@
     "roof": {"overhang": 0.2, "pitch": 1, "ridgeRiseRatio": 0.8125, "frontRidgeSize": 0.54, "sideRidgeSize": 1.23, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.02, "rearRake": false, "kinds": ["flat"], "parapetHeight": 0.5, "copingPixels": 2, "eavePixels": 3, "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8", "merlonPixels": 4, "merlonGapPixels": 4, "merlonHeightPixels": 4},
     "facade": {"plinthHeight": 0.375, "plinthDepthPixels": 2, "beamHeight": 0, "postPixels": 0, "trimProjection": 0.05, "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 1, "sillOverhangPixels": 2, "ventTint": "#ffffff", "friezePixels": 6},
     "pieces": {"door": "door_pointed_teal", "smallWindow": "window_lattice_small", "window": "window_lattice_medium", "largeWindow": "window_lattice_large", "vent": "", "roofMaterial": "", "ridgeMaterial": "", "roofEdgeMaterial": "", "wall": "adobe_plaster", "gableFill": "", "frame": "", "foundation": "sandstone_ashlar", "trim": "sandstone_dressed", "rake": "", "eave": "", "ridge": "", "frieze": "tile_frieze"},
-    "adornments": {"rules": [{"id": "door-canopy", "name": "Door canopy", "sprites": ["door_canopy"], "walls": ["south"], "mode": "entrance", "minHeight": 32, "maxHeight": 33, "chance": 1, "count": 1}, {"id": "rain-spouts", "name": "Rain spouts", "sprites": ["rain_spout"], "walls": ["south"], "mode": "scatter", "minHeight": 27, "maxHeight": 27, "chance": 1, "count": 2}], "weathering": {"color": "#705b44", "strength": 0, "scalePixels": 16}}
+    "adornments": {
+      "rules": [
+        {"id": "door-canopy", "name": "Door canopy", "sprites": ["door_canopy"], "walls": ["south"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
+        {"id": "rain-spouts", "name": "Rain spouts", "sprites": ["rain_spout"], "walls": ["south"], "mode": "scatter", "minHeight": 33, "maxHeight": 33, "chance": 1, "count": 2},
+        {"id": "roof-clutter", "name": "Rooftop clutter", "sprites": ["roof_jars", "rolled_rug", "roof_basket"], "walls": ["roof"], "mode": "scatter", "minHeight": 6, "maxHeight": 32, "chance": 1, "count": 3},
+        {"id": "court-lamps", "name": "Courtyard lamps", "sprites": ["wall_lamp"], "walls": ["courtyard"], "mode": "scatter", "minHeight": 22, "maxHeight": 22, "chance": 1, "count": 1}
+      ],
+      "weathering": {"color": "#705b44", "strength": 0, "scalePixels": 16}
+    }
   }
 }

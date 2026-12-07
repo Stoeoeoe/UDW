@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:courtyard-house",
+  "name": "Courtyard House",
+  "kit": "base:middle_eastern",
+  "width": 12,
+  "depth": 12,
+  "courtyards": [{ "x": 4, "y": 4, "width": 4, "depth": 4 }],
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        { "id": "gallery", "at": { "x": 2, "y": 2 }, "name": "Gallery", "floor": "earth_packed" }
+      ],
+      "openings": [
+        { "id": "entrance", "kind": "door", "x": 6, "y": 11 },
+        { "id": "courtyard-door", "kind": "door", "x": 5, "y": 8 },
+        { "id": "front-window", "kind": "window", "size": "medium", "x": 3, "y": 11 },
+        { "id": "north-gallery-window", "kind": "window", "size": "small", "x": 5, "y": 3 },
+        { "id": "west-gallery-window", "kind": "window", "size": "small", "x": 3, "y": 5 }
+      ]
+    }
+  ],
+  "roof": { "kind": "flat" }
+}

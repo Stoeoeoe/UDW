@@ -1,9 +1,9 @@
 import { noiseField, randomStream } from '../islandGeography';
 import { seededRandom } from '../randomUtils';
 import type { ArchitectureKit } from './architectureKit';
-import type { ADORNMENT_WALLS, KitAppearance } from './kitAppearance';
+import { isEntranceMode, type AdornmentRule, type ADORNMENT_SURFACES, type KitAppearance } from './kitAppearance';
 
-type Wall = typeof ADORNMENT_WALLS[number];
+type Wall = typeof ADORNMENT_SURFACES[number];
 type Box = { left: number; right: number; bottom: number; top: number };
 type Sprite = ArchitectureKit['sprites'][number];
 
@@ -47,11 +47,39 @@ export function layoutWallAdornments({
   const dampness = (x: number, y: number) => noise({ x: x - left, y: y - bottom });
   const occupied = [...openings];
 
+  // Centred over the door, with heights counted up from the top of its reserved doorway. Sprites keep a
+  // transparent bottom texel row, which overlaps the frame so that a height of zero rests the detail on it.
+  const aboveEntrance = (rule: AdornmentRule, door: Box) => {
+    const random = randomStream(0, `${key}/rule/${rule.id}`);
+    if (random() >= rule.chance) return;
+    const first = Math.floor(random() * rule.sprites.length);
+    for (let i = 0; i < rule.sprites.length; i++) {
+      const art = sprites.find(({ id }) => id === rule.sprites[(first + i) % rule.sprites.length])!;
+      const [w, h] = art.pixels;
+      const x = Math.round(entrance! - w / 2);
+      for (let y = Math.round(door.top) - 1 + rule.minHeight; y <= Math.round(door.top) - 1 + rule.maxHeight; y++) {
+        const box = { left: x, right: x + w, bottom: y, top: y + h };
+        if (x < left || x + w > right || y + h > top) break;
+        if (occupied.some((area) => area !== door && overlaps(box, area, 1))) continue;
+        decorations.push({ art, box });
+        occupied.push(box);
+        return;
+      }
+    }
+  };
+
   // Reserve the entrance details first so weathering cannot crowd them out.
   const eligible = rules.filter((rule) => rule.walls.includes(side));
-  const ordered = [...eligible.filter(({ mode }) => mode === 'entrance'),
-    ...eligible.filter(({ mode }) => mode !== 'entrance')];
+  const ordered = [...eligible.filter(({ mode }) => isEntranceMode(mode)),
+    ...eligible.filter(({ mode }) => !isEntranceMode(mode))];
+  const door = entrance === undefined
+    ? undefined
+    : openings.find((area) => area.left <= entrance && entrance <= area.right);
   for (const rule of ordered) {
+    if (rule.mode === 'above-entrance') {
+      if (door) aboveEntrance(rule, door);
+      continue;
+    }
     const near = rule.mode === 'entrance' ? entrance : undefined;
     const choices = rule.sprites.map((id) => sprites.find((art) => art.id === id)!);
     const random = randomStream(0, `${key}/rule/${rule.id}`);
@@ -62,6 +90,8 @@ export function layoutWallAdornments({
       if (chance >= rule.chance) continue;
       for (let i = 0; i < choices.length; i++) {
         const art = choices[(first + i) % choices.length];
+        // On the roof the box is the prop's footprint on the deck. It is as deep as the sprite is tall,
+        // so in the fixed view a prop never stands in front of the one behind it.
         const [w, h] = art.pixels;
         let best: Box | undefined;
         let bestScore = -Infinity;

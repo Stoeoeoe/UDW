@@ -33,6 +33,9 @@ const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElem
   { tool: 'window', label: 'Window (N)', key: 'n', icon: <FiWind /> },
   { tool: 'stairs', label: 'Stairs up (S)', key: 's', icon: <FiChevronsUp /> },
   { tool: 'chimney', label: 'Chimney (C)', key: 'c', icon: <FiDroplet /> },
+  { tool: 'courtyard', label: 'Draw courtyard (Y)', key: 'y', icon: <FiSquare /> },
+  { tool: 'footprint', label: 'Paint footprint (F)', key: 'f', icon: <FiSquare /> },
+  { tool: 'cut-footprint', label: 'Erase footprint (X)', key: 'x', icon: <FiMinusSquare /> },
 ];
 
 export function BuildingEditor({ buildingId }: { buildingId: string }) {
@@ -61,6 +64,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const [scale, setScale] = useState(3);
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
+  const tools = TOOLS.filter(({ tool }) => building.exterior
+    ? tool !== 'courtyard' && tool !== 'chimney' : tool !== 'footprint' && tool !== 'cut-footprint');
   // Undo can take away the floor being shown.
   const floor = Math.min(shownFloor, building.floors.length - 1);
   const issues = useMemo(
@@ -79,7 +84,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
     const room = { id: 'room-1', at: { x: 1, y: 1 }, name: 'Room', floor: defaultFloor };
     change({
       ...building,
-      floors: [...building.floors, { innerWalls: [], rooms: [room], openings: [] }],
+      floors: [...building.floors, { innerWalls: [], rooms: [room], openings: [],
+        ...(building.exterior ? { footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] } : {}) }],
     });
     showFloor(top + 1);
   };
@@ -94,7 +100,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.target !== event.currentTarget) return; // Typing in a field.
-    const shortcut = TOOLS.find((entry) => entry.key === event.key.toLowerCase());
+    const shortcut = tools.find((entry) => entry.key === event.key.toLowerCase());
     if (shortcut && !event.ctrlKey && !event.metaKey) setTool(shortcut.tool);
     if (event.key === 'Delete' && selection?.kind === 'opening') {
       const openings = shownPlan.openings.filter((o) => o.id !== selection.id);
@@ -127,7 +133,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
         )}
       </HStack>
       <HStack px={4} pt={2} spacing={1}>
-        {TOOLS.map((entry) => (
+        {tools.map((entry) => (
           <ToolbarToggleButton
             key={entry.tool}
             label={entry.label}

@@ -1,10 +1,16 @@
-import type { Building } from '../../types/building';
+import type { Building, Courtyard } from '../../types/building';
 import type { BuildingInstance, Layer, Map as GameMap } from '../../types/schema';
+import { insideCourtyard, southEntrance, towerStart } from './plan';
+import { exteriorProblems, exteriorTiles } from './exterior';
 
 type Cell = { x: number; y: number };
 
 /** The exterior is two-thirds as wide and half as deep as the interior, in whole map tiles. */
-export function exteriorFootprint({ width, depth }: Pick<Building, 'width' | 'depth'>) {
+export function exteriorFootprint({ width, depth, exterior }: Pick<Building, 'width' | 'depth' | 'exterior'>) {
+  if (exterior) return {
+    width: Math.max(0, ...exterior.sections.map((area) => area.x + area.width)),
+    depth: Math.max(0, ...exterior.sections.map((area) => area.y + area.depth)),
+  };
   return {
     width: Math.max(2, Math.floor((width * 2) / 3)),
     depth: Math.max(2, Math.floor(depth / 2)),
@@ -24,17 +30,50 @@ export function compactWing(building: Building) {
   };
 }
 
-export function exteriorSections(building: Building) {
+function exteriorSections(building: Building) {
   const core = { x: 0, y: 0, ...exteriorFootprint(building) };
   const wing = compactWing(building);
-  return wing ? [core, wing] : [core];
+  const tower = compactTower(building);
+  return [core, ...(wing ? [wing] : []), ...(tower ? [tower] : [])];
+}
+
+export function compactTower(building: Building) {
+  const start = towerStart(building);
+  if (start === undefined || !building.tower) return undefined;
+  const core = exteriorFootprint(building);
+  const { width, depth } = exteriorFootprint(building.tower);
+  const center = (start + building.tower.width / 2) * core.width / building.width;
+  return { x: Math.round(center - width / 2), y: core.depth, width, depth };
+}
+
+export function entranceRow(building: Building) {
+  if (building.exterior) return building.exterior.entrance.y;
+  const { depth } = exteriorFootprint(building);
+  return depth + (compactTower(building)?.depth ?? 0) - 1;
+}
+export function compactCourtyard(building: Building, court: Courtyard): Courtyard {
+  const { width, depth } = exteriorFootprint(building);
+  const sx = width / building.width;
+  const sy = depth / building.depth;
+  const x = Math.ceil(court.x * sx);
+  const y = Math.ceil(court.y * sy);
+  return { x, y, width: Math.floor((court.x + court.width) * sx) - x,
+    depth: Math.floor((court.y + court.depth) * sy) - y };
+}
+
+function isCompactCourt(courts: Courtyard[], x: number, y: number) {
+  return courts.some((court) => insideCourtyard(court, x, y));
 }
 
 export function entranceColumn(building: Building) {
-  const opening = building.floors[0]?.openings.find(
-    (opening) => opening.kind === 'door' && opening.y === building.depth - 1,
-  );
+  if (building.exterior) return building.exterior.entrance.x;
+  const opening = southEntrance(building);
   if (opening) {
+    const tower = compactTower(building);
+    if (tower) {
+      const center = opening.x + 0.5 - towerStart(building)!;
+      return tower.x + Math.floor(center * tower.width / building.tower!.width);
+    }
     const { width } = exteriorFootprint(building);
     return Math.floor(((opening.x + 0.5) * width) / building.width);
   }
@@ -49,18 +88,16 @@ export function buildingInstanceAt(
   return [...(layer.buildings ?? [])].reverse().find((instance) => {
     const building = buildings.find((entry) => entry.id === instance.buildingId);
     if (!building) return false;
-    return exteriorSections(building).some(({ x, y, width, depth }) =>
-      tile.x >= instance.x + x && tile.x < instance.x + x + width &&
-      tile.y >= instance.y + y && tile.y < instance.y + y + depth);
+    return footprintCells(building).some(({ x, y }) => tile.x === x + instance.x && tile.y === y + instance.y);
   });
 }
 
 /** The footprint's north-west cell when the pointer is over the door. */
 export function placementOrigin(building: Building, pointer: Cell): Cell {
-  const { width, depth } = exteriorFootprint(building);
+  const { width } = exteriorFootprint(building);
   return {
     x: pointer.x - (entranceColumn(building) ?? Math.floor(width / 2)),
-    y: pointer.y - depth + 1,
+    y: pointer.y - entranceRow(building),
   };
 }
 
@@ -73,6 +110,10 @@ export function placementRefusal(
   currentMap: GameMap,
   building: Building,
 ): string | null {
+  if (building.exterior) {
+    const [problem] = exteriorProblems(building);
+    if (problem) return problem;
+  }
   if (!building.interiorMapId) return null;
   const placedOn = [currentMap, ...maps.filter((map) => map.id !== currentMap.id)].find((map) =>
     map.layers.some((layer) =>
@@ -86,14 +127,20 @@ export function placementRefusal(
 
 /** Map overlay for blocked footprint cells and the entrance in the south row. */
 export function footprintCollisionCells(building: Building, instance: BuildingInstance): Cell[] {
-  const { depth } = exteriorFootprint(building);
+  const doorRow = entranceRow(building);
   const door = entranceColumn(building);
+  return footprintCells(building).filter(({ x, y }) => y !== doorRow || x !== door)
+    .map(({ x, y }) => ({ x: instance.x + x, y: instance.y + y }));
+}
+
+export function footprintCells(building: Building): Cell[] {
+  if (building.exterior) return exteriorTiles(building.exterior);
+  const courts = (building.courtyards ?? []).map((court) => compactCourtyard(building, court));
   const cells: Cell[] = [];
   for (const section of exteriorSections(building))
     for (let y = section.y; y < section.y + section.depth; y++)
       for (let x = section.x; x < section.x + section.width; x++)
-        if (!(y === depth - 1 && x === door))
-          cells.push({ x: instance.x + x, y: instance.y + y });
+        if (!isCompactCourt(courts, x, y)) cells.push({ x, y });
   return cells;
 }
 

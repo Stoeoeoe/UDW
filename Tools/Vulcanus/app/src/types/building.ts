@@ -50,6 +50,33 @@ export interface BuildingFloor {
   openings: BuildingOpening[];
   /** The southern start cell of a two-cell stair rising north, with a landing at its head. */
   stairsUp?: { x: number; y: number };
+  /** Rectangles painted into the plan. Joining rectangles leaves their common edge open. */
+  footprint?: (BuildingArea & { height?: number })[];
+  /** Clear wall height above this floor, in tiles. */
+  height?: number;
+}
+
+export interface BuildingArea {
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+}
+
+export interface BuildingSection extends BuildingArea {
+  id: string;
+  /** Elevation at the wall head in exterior tiles. */
+  height: number;
+  roof: { kind: 'flat' | 'gable-east' | 'gable-south' | 'hip'; rise: number };
+  /** Inclusive tile range sampled from an archetype. The section's west edge stays anchored. */
+  widthRange?: [number, number];
+}
+
+export interface BuildingExterior {
+  sections: BuildingSection[];
+  /** The map-facing threshold of the ground floor door with the same ID. */
+  entrance: { id: string; x: number; y: number };
+  windows?: { id: string; x: number; y: number; side: 'north' | 'south' | 'east' | 'west'; size: WindowSize; bottom: number }[];
 }
 
 export type BuildingRoofKind = 'side-gable' | 'front-gable' | 'cross-gable' | 'flat';
@@ -62,6 +89,22 @@ export interface BuildingWing {
   passage: number;
   room: string;
   floor: string;
+}
+
+export interface Courtyard {
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+}
+
+/** A hipped entrance tower projecting from the nave's south wall. */
+export interface BuildingTower {
+  width: number;
+  depth: number;
+  levels: number;
+  roofMaterial?: string;
+  roofPitch?: number;
 }
 
 /**
@@ -77,7 +120,10 @@ export interface Building {
   width: number;
   depth: number;
   floors: BuildingFloor[];
+  exterior?: BuildingExterior;
   wing?: BuildingWing;
+  courtyards?: Courtyard[];
+  tower?: BuildingTower;
   /** The column of the plan the chimney rises from. */
   chimney?: { column: number };
   roof: { kind: BuildingRoofKind; material?: string };

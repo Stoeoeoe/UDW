@@ -1,0 +1,344 @@
+import type { Building, BuildingExterior, BuildingSection } from '../../types/building';
+import type { ArchitectureKit, ShellPiece } from './architectureKit';
+import { windowArt } from './architectureKit';
+import { insideArea, wallDirections } from './grid';
+
+type Cell = { x: number; y: number };
+type Plane = { x: number; y: number; offset: number; eave: number; hipRunPerRise?: number };
+type Tile = Cell & { planes: Plane[][] };
+
+const epsilon = 1e-7;
+const key = (x: number, y: number) => `${x},${y}`;
+const value = (plane: Plane, point: Cell) => plane.x * point.x + plane.y * point.y + plane.offset;
+const ground: Plane = { x: 0, y: 0, offset: 0, eave: 0 };
+
+function slopes({ x, y, width, depth, height, roof }: BuildingSection): Plane[] {
+  if (roof.kind === 'flat') return [{ ...ground, offset: height, eave: height }];
+  const dx = 2 * roof.rise / width;
+  const dy = 2 * roof.rise / depth;
+  const east = [
+    { x: dx, y: 0, offset: height - x * dx, eave: height },
+    { x: -dx, y: 0, offset: height + (x + width) * dx, eave: height },
+  ];
+  const south = [
+    { x: 0, y: dy, offset: height - y * dy, eave: height },
+    { x: 0, y: -dy, offset: height + (y + depth) * dy, eave: height },
+  ];
+  if (roof.kind === 'gable-east') return south;
+  if (roof.kind === 'gable-south') return east;
+  // A hip's shorter run sets the pitch, leaving a level ridge along the long axis.
+  const pitch = Math.max(dx, dy);
+  const hip = { eave: height, hipRunPerRise: 1 / pitch };
+  return [
+    { x: pitch, y: 0, offset: height - x * pitch, ...hip },
+    { x: -pitch, y: 0, offset: height + (x + width) * pitch, ...hip },
+    { x: 0, y: pitch, offset: height - y * pitch, ...hip },
+    { x: 0, y: -pitch, offset: height + (y + depth) * pitch, ...hip },
+  ];
+}
+
+function columns({ sections }: BuildingExterior) {
+  const tiles = new Map<string, Tile>();
+  for (const section of sections) {
+    const planes = slopes(section);
+    for (let y = section.y; y < section.y + section.depth; y++) {
+      for (let x = section.x; x < section.x + section.width; x++) {
+        const id = key(x, y);
+        const existing = tiles.get(id);
+        if (existing) existing.planes.push(planes);
+        else tiles.set(id, { x, y, planes: [planes] });
+      }
+    }
+  }
+  return tiles;
+}
+
+export const exteriorTiles = (exterior: BuildingExterior): Cell[] =>
+  [...columns(exterior).values()].map(({ x, y }) => ({ x, y }));
+
+const openingsOf = ({ entrance, windows = [] }: BuildingExterior) =>
+  [{ ...entrance, side: 'south' as const, bottom: 0 }, ...windows];
+
+function openingArt(kit: ArchitectureKit, opening: ReturnType<typeof openingsOf>[number]) {
+  return 'size' in opening ? windowArt(kit, opening.size) :
+    kit.sprites.find(({ id, placement }) => id === kit.appearance.pieces.door && placement === 'wall');
+}
+
+export function exteriorProblems(building: Building, kit?: ArchitectureKit): string[] {
+  const { exterior, floors } = building;
+  if (!exterior) return [];
+  const { sections, entrance } = exterior;
+  if (!sections.length) return ['Add at least one exterior section.'];
+  if (sections.some(({ x, y, width, depth, height, roof }) =>
+    ![x, y, width, depth].every(Number.isInteger) || x < 0 || y < 0 || width < 1 || depth < 1 ||
+    x + width > building.width || y + depth > building.depth ||
+    !Number.isFinite(height) || height <= 0 || !Number.isFinite(roof.rise) ||
+    (roof.kind === 'flat' ? roof.rise !== 0 : roof.rise <= 0)))
+    return ['Exterior sections need tile-aligned footprints inside the interior plan bounds, a positive wall height, and a rise on pitched roofs.'];
+
+  const problems: string[] = [];
+  const tiles = columns(exterior);
+  const plan = floors[0]?.footprint;
+  const interiorTileCount = plan ? Array.from({ length: building.depth }, (_, y) =>
+    Array.from({ length: building.width }, (_, x) => plan.some((area) => insideArea(area, x, y))).filter(Boolean).length,
+  ).reduce((sum, width) => sum + width, 0) : building.width * building.depth;
+  if (tiles.size >= interiorTileCount) problems.push('The compact exterior must occupy fewer tiles than the interior.');
+  if (sections.length !== new Set(sections.map(({ id }) => id)).size)
+    problems.push('Exterior section IDs must be unique.');
+  for (const { id, x, width, widthRange } of sections) {
+    if (widthRange && (!widthRange.every(Number.isInteger) || widthRange[0] < 1 ||
+      widthRange[0] > width || widthRange[1] < width || x + widthRange[1] > building.width))
+      problems.push(`The width range for ${id} must include its current width and fit inside the plan bounds.`);
+  }
+  if (!floors[0]?.openings.some(({ id, kind }) => id === entrance.id && kind === 'door'))
+    problems.push(`Link the exterior entrance to the ground floor door ${entrance.id}.`);
+  const occupied = new Map<string, [number, number][]>();
+  const openings = openingsOf(exterior);
+  if (openings.length !== new Set(openings.map(({ id }) => id)).size)
+    problems.push('Exterior opening IDs must be unique.');
+  for (const opening of openings) {
+    const { dx, dy } = wallDirections.find(({ side }) => side === opening.side)!;
+    const tile = tiles.get(key(opening.x, opening.y));
+    const face = `${opening.x},${opening.y},${opening.side}`;
+    if (!tile || tiles.has(key(opening.x + dx, opening.y + dy)))
+      problems.push(`Exterior opening ${opening.id} must face an open tile.`);
+    else if (!Number.isFinite(opening.bottom) || opening.bottom < 0)
+      problems.push(`Exterior opening ${opening.id} needs a nonnegative base height.`);
+    else if (kit) {
+      const sprite = openingArt(kit, opening);
+      if (!sprite) {
+        problems.push(`Exterior opening ${opening.id} needs a matching wall sprite in the kit.`);
+        continue;
+      }
+      const top = opening.bottom + (sprite.pixels[1] - 1) / kit.pixelsPerTile;
+      const start = { x: opening.x + Number(dx > 0), y: opening.y + Number(dy > 0) };
+      const end = { x: start.x + Math.abs(dy), y: start.y + Math.abs(dx) };
+      if ([start, end].some((point) => top > value(exposed(tile.planes, point), point)))
+        problems.push(`Exterior opening ${opening.id} does not fit under the roof.`);
+      const intervals = occupied.get(face) ?? [];
+      if (intervals.some(([lo, hi]) => opening.bottom < hi && top > lo))
+        problems.push(`Exterior openings overlap at (${opening.x}, ${opening.y}).`);
+      occupied.set(face, [...intervals, [opening.bottom, top]]);
+    }
+  }
+  const first = tiles.values().next().value!;
+  const reached = new Set([key(first.x, first.y)]);
+  const todo = [first];
+  for (let i = 0; i < todo.length; i++) {
+    const { x, y } = todo[i];
+    for (const { dx, dy } of wallDirections) {
+      const id = key(x + dx, y + dy);
+      const next = tiles.get(id);
+      if (next && !reached.has(id)) {
+        reached.add(id);
+        todo.push(next);
+      }
+    }
+  }
+  if (reached.size !== tiles.size) problems.push('Exterior sections must share a wall or overlap.');
+  return problems;
+}
+
+/** A section lies below all its roof planes. Overlapping sections meet at the uppermost roof. */
+function exposed(groups: Plane[][], point: Cell): Plane {
+  let upper = ground;
+  for (const planes of groups) {
+    const lower = planes.reduce((a, b) => value(a, point) <= value(b, point) ? a : b);
+    if (value(lower, point) > value(upper, point)) upper = lower;
+  }
+  return upper;
+}
+
+const mix = (a: Cell, b: Cell, t: number) => ({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+
+function split(points: Cell[], distance: (point: Cell) => number): Cell[][] {
+  const distances = points.map(distance);
+  if (!distances.some((d) => d < -epsilon) || !distances.some((d) => d > epsilon)) return [points];
+  const low: Cell[] = [];
+  const high: Cell[] = [];
+  points.forEach((point, i) => {
+    const next = (i + 1) % points.length;
+    const from = distances[i];
+    const to = distances[next];
+    if (from <= epsilon) low.push(point);
+    if (from >= -epsilon) high.push(point);
+    if ((from < -epsilon && to > epsilon) || (from > epsilon && to < -epsilon)) {
+      const intersection = mix(point, points[next], from / (from - to));
+      low.push(intersection);
+      high.push(intersection);
+    }
+  });
+  return [low, high];
+}
+
+function planeCrossings(planes: Plane[]) {
+  return planes.flatMap((a, i) => planes.slice(i + 1).map((b) => (point: Cell) => value(a, point) - value(b, point)));
+}
+
+type Surface = NonNullable<ShellPiece['surface']>;
+type Vertex = [x: number, height: number, z: number];
+
+function append(surface: Surface, polygon: Vertex[], uv: (v: Vertex) => [number, number]) {
+  for (let i = 1; i < polygon.length - 1; i++) {
+    for (const vertex of [polygon[0], polygon[i], polygon[i + 1]]) {
+      surface.vertices.push(...vertex);
+      surface.tiles.push(...uv(vertex));
+    }
+  }
+}
+
+export function assembleExterior(building: Building, kit: ArchitectureKit): ShellPiece[] {
+  const exterior = building.exterior!;
+  const tiles = columns(exterior);
+  const depth = Math.max(...exterior.sections.map((area) => area.y + area.depth));
+  const roof: Surface = { vertices: [], tiles: [] };
+  const wall: Surface = { vertices: [], tiles: [] };
+  const base: Surface = { vertices: [], tiles: [] };
+  const beam: Surface = { vertices: [], tiles: [] };
+  const posts: Surface = { vertices: [], tiles: [] };
+  const details: ShellPiece[] = [];
+  const { pieces, facade, shadows } = kit.appearance;
+  const pixel = 1 / kit.pixelsPerTile;
+  const postWidth = pieces.frame ? Math.min(0.5, facade.postPixels * pixel) : 0;
+  const openings = openingsOf(exterior);
+  for (const { x, y, planes } of tiles.values()) {
+    const corners = [{ x, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 }, { x: x + 1, y }];
+    const patches = planeCrossings(planes.flat()).reduce(
+      (regions, crossing) => regions.flatMap((region) => split(region, crossing)), [corners],
+    );
+    for (const patch of patches) {
+      const center = patch.reduce((a, b) => ({ x: a.x + b.x / patch.length, y: a.y + b.y / patch.length }), { x: 0, y: 0 });
+      const plane = exposed(planes, center);
+      const sideSlope = Math.abs(plane.x) > Math.abs(plane.y);
+      append(roof, patch.map((p) => [p.x, value(plane, p), p.y - depth]), ([x, h, z]) => {
+        // Match the course elevation on both sides of each hip.
+        if (plane.hipRunPerRise) return [sideSlope ? -z : x, (h - plane.eave) * plane.hipRunPerRise];
+        return [x, sideSlope ? -z : h - z];
+      });
+    }
+
+    for (const { side, dx, dy, turn } of wallDirections) {
+      const neighbour = tiles.get(key(x + dx, y + dy));
+      const other = neighbour?.planes ?? [];
+      const a = { x: x + (dx > 0 ? 1 : 0), y: y + (dy > 0 ? 1 : 0) };
+      const b = { x: a.x + Math.abs(dy), y: a.y + Math.abs(dx) };
+      const breaks = new Set([0, 1]);
+      // At a turn, the two quadrants beyond the end of the wall are either both
+      // occupied (an inside corner) or both empty (an outside corner).
+      const cornerHeights = (point: Cell, end: number) => {
+        const tx = x + end * Math.abs(dy);
+        const ty = y + end * Math.abs(dx);
+        const at = (column: Tile | undefined) => value(exposed(column?.planes ?? [], point), point);
+        const adjacent = at(tiles.get(key(tx, ty)));
+        const diagonal = at(tiles.get(key(tx + dx, ty + dy)));
+        return { insideTop: Math.min(adjacent, diagonal), outsideBase: Math.max(adjacent, diagonal) };
+      };
+      const endCorners = postWidth ? [cornerHeights(a, -1), cornerHeights(b, 1)] : undefined;
+      if (endCorners) breaks.add(postWidth).add(1 - postWidth);
+      for (const crossing of planeCrossings([...planes.flat(), ...other.flat()])) {
+        const start = crossing(a);
+        const end = crossing(b);
+        if (start * end < -epsilon * epsilon) breaks.add(start / (start - end));
+      }
+      const gaps = openings.filter((opening) => opening.x === x && opening.y === y && opening.side === side)
+        .sort((left, right) => left.bottom - right.bottom).map((opening) => {
+        const sprite = openingArt(kit, opening)!;
+        const { bottom } = opening;
+        const width = Math.min(1 - 2 * pixel, (sprite.pixels[0] - 2) * pixel);
+        const head = bottom + (sprite.pixels[1] - 1) * pixel;
+        const center = mix(a, b, 0.5);
+        details.push({ id: sprite.id, position: [center.x - dx * pixel, bottom, center.y - depth - dy * pixel],
+          sprite: true, turn, exteriorOnly: true });
+        breaks.add(0.5 - width / 2).add(0.5 + width / 2);
+        return { bottom, head, width };
+      });
+
+      const cuts = [...breaks].sort((a, b) => a - b);
+      for (let i = 1; i < cuts.length; i++) {
+        const left = mix(a, b, cuts[i - 1]);
+        const right = mix(a, b, cuts[i]);
+        const center = mix(left, right, 0.5);
+        const upper = exposed(planes, center);
+        const lower = exposed(other, center);
+        if (value(upper, center) <= value(lower, center) + epsilon) continue;
+        const panel = (surface: Surface, from: number, to: number, projection = 0, wrap = 0) => {
+          if (from >= to) return;
+          const heights = [left, right].map((p) => {
+            const low = Math.max(value(lower, p), from);
+            return [low, Math.max(low, Math.min(value(upper, p), to))];
+          });
+          if (heights.every(([lo, hi]) => hi - lo < epsilon)) return;
+          const polygon: Vertex[] = [
+            [left.x, heights[0][0], left.y - depth], [right.x, heights[1][0], right.y - depth],
+            [right.x, heights[1][1], right.y - depth], [left.x, heights[0][1], left.y - depth],
+          ];
+          const flip = side === 'north' || side === 'east';
+          const face = (vertices: Vertex[], endCap = false) => append(surface, flip ? vertices.reverse() : vertices,
+            ([x, h, z]) => [Boolean(dx) !== endCap ? z : x, h]);
+          const front = polygon.map(([x, h, z]): Vertex => [x + dx * projection, h, z + dy * projection]);
+          if (wrap) for (const index of wrap < 0 ? [0, 3] : [1, 2]) {
+            front[index][0] += wrap * Math.abs(dy) * projection;
+            front[index][2] += wrap * Math.abs(dx) * projection;
+          }
+          face(front.slice());
+          if (projection) {
+            face([polygon[0], polygon[1], front[1], front[0]]);
+            face([front[3], front[2], polygon[2], polygon[3]]);
+            face([polygon[0], front[0], front[3], polygon[3]], true);
+            face([front[1], polygon[1], polygon[2], front[2]], true);
+          }
+        };
+        const plinth = pieces.foundation ? facade.plinthHeight : 0;
+        const beamBottom = Math.max(plinth, upper.eave - facade.beamHeight);
+        const middle = (cuts[i - 1] + cuts[i]) / 2;
+        const cornerIndex = middle < postWidth ? 0 : middle > 1 - postWidth ? 1 : undefined;
+        const corner = cornerIndex === undefined ? undefined : endCorners?.[cornerIndex];
+        const plaster = (from: number, to: number) => {
+          if (!corner) {
+            panel(wall, from, to);
+            return;
+          }
+          const postTop = Math.min(to, beamBottom);
+          panel(posts, from, Math.min(postTop, corner.insideTop), facade.trimProjection);
+          const wrap = cuts[i - 1] === 0 ? -1 : cuts[i] === 1 ? 1 : 0;
+          panel(posts, Math.max(from, corner.outsideBase), postTop, facade.trimProjection, wrap);
+          panel(wall, Math.max(from, corner.insideTop), Math.min(to, corner.outsideBase, postTop));
+          panel(wall, Math.max(from, postTop), to);
+        };
+        const band = (from: number, to: number) => {
+          if (from < plinth) panel(base, from, Math.min(to, plinth));
+          if (!pieces.frame || beamBottom >= upper.eave) {
+            plaster(Math.max(from, plinth), to);
+            return;
+          }
+          plaster(Math.max(from, plinth), Math.min(to, beamBottom));
+          panel(beam, Math.max(from, beamBottom), Math.min(to, upper.eave), facade.trimProjection);
+          panel(wall, Math.max(from, upper.eave), to);
+          if (from >= beamBottom || to <= beamBottom || !shadows.contactOpacity) return;
+          const shadowDepth = Math.min(shadows.beamPixels * pixel,
+            beamBottom - Math.max(from, plinth, value(lower, left), value(lower, right)));
+          if (shadowDepth <= epsilon) return;
+          details.push({
+            id: 'contact_shadow', turn, exteriorOnly: true,
+            contactShadow: [Math.hypot(right.x - left.x, right.y - left.y), shadowDepth],
+            position: [center.x + dx * 0.002, beamBottom - shadowDepth / 2, center.y - depth + dy * 0.002],
+          });
+        };
+        let bottom = 0;
+        for (const gap of gaps) {
+          if (Math.abs(middle - 0.5) >= gap.width / 2) continue;
+          band(bottom, gap.bottom);
+          bottom = gap.head;
+        }
+        band(bottom, Infinity);
+      }
+    }
+  }
+  const surface = (id: string, geometry: Surface, material?: string, isRoof?: true): ShellPiece =>
+    ({ id, material, position: [0, 0, 0], surface: geometry, roof: isRoof, exteriorOnly: true });
+  return [surface('exterior-roof', roof, building.roof.material || pieces.roofMaterial, true),
+    surface('exterior-wall', wall, pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material),
+    ...(beam.vertices.length ? [surface('exterior-wall-beam', beam, pieces.frame)] : []),
+    ...(posts.vertices.length ? [surface('exterior-wall-posts', posts, pieces.frame)] : []),
+    ...(base.vertices.length ? [surface('exterior-base', base, pieces.foundation)] : []), ...details];
+}

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
 import house from '../../../../../../Assets/Vulcan/0204project/buildings/terrace-house.building.json';
 import wingHouse from '../../../../../../Assets/Vulcan/0204project/buildings/terrace-house-wing.building.json';
+import courtyardHouse from '../../../../../../Assets/Vulcan/0204project/buildings/courtyard-house.building.json';
+import chapel from '../../../../../../Assets/Vulcan/0204project/buildings/chapel.building.json';
 import kitDocument from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
 import desertHouse from '../../../../../../Assets/Vulcan/0204project/buildings/middle_eastern.building.json';
 import middleEasternKit from '../../../../../../Assets/Vulcan/0204project/kits/middle-eastern.kit.json';
@@ -13,13 +15,114 @@ import {
 } from './architectureKit';
 import { compactWing, footprintCollisionCells, placementOrigin } from './mapPlacement';
 import { generateBuildingVariant } from './buildingVariant';
+import { addOpening, openingRefusal } from './edit';
+import { floorPlan, withFloor } from './plan';
+import { buildGrid, footprintHeight, isFloor } from './grid';
+import { findRegions } from './rooms';
 import { validateBuildingPlan } from './validate';
 import { appearanceProblems, appearanceSchema } from './kitAppearance';
 import { farmhouse, twoStoreyFarmhouse } from './farmhouse.fixture';
 
 const kit = { ...parseArchitectureKit(kitDocument.source, manifest), appearance: appearanceSchema.parse(kitDocument.appearance) };
 
+it('builds the cross-shaped chapel with one nave, joined roofs, and a compact entrance', () => {
+  const plan = chapel as Building;
+  expect(validateBuildingPlan(plan, kit)).toEqual([]);
+  const grid = buildGrid(floorPlan(plan, 0));
+  const { regionAt } = findRegions(grid);
+  expect(isFloor(grid, 1, 8)).toBe(true);
+  expect(regionAt[8][1]).toBe(regionAt[8][15]);
+  expect(regionAt[8][1]).not.toBe(regionAt[19][8]);
+  expect(isFloor(grid, 1, 1)).toBe(false);
+  expect(footprintHeight(grid.footprint!, 1, 8, 3.25)).toBe(2.75);
+  expect(footprintHeight(grid.footprint!, 8, 8, 3.25)).toBe(3.25);
+  const blocked = withFloor(plan, 0, { ...floorPlan(plan, 0), openings: plan.floors[0].openings
+    .filter(({ id }) => id !== 'vestibule-passage') });
+  expect(validateBuildingPlan(blocked, kit)).toContain('Nave needs a route from the entrance.');
+  const shell = assembleArchitectureShell(plan, kit);
+  const roof = shell.find(({ id }) => id === 'exterior-roof')!.surface!.vertices;
+  const points = roof.filter((_, i) => i % 3 === 0).map((x, i) => [x, roof[3 * i + 1], roof[3 * i + 2]]);
+  expect(points.some(([x, h, z]) => x === 0 && h > 3.25 && z < -4)).toBe(true);
+  expect(Math.max(...points.map(([, h]) => h))).toBe(7);
+  const beam = shell.find(({ id }) => id === 'exterior-wall-beam')!;
+  expect(beam.material).toBe(kit.appearance.pieces.frame);
+  const band = beam.surface!.vertices;
+  expect(band.filter((_, i) => i % 3 === 1)).toEqual(expect.arrayContaining([3.25, 5.75]));
+  expect(shell.filter(({ contactShadow }) => contactShadow).map(({ turn }) => turn))
+    .toEqual(expect.arrayContaining([0, 1, -1, 2]));
+  const plain = assembleArchitectureShell(plan, { ...kit, appearance: { ...kit.appearance,
+    facade: { ...kit.appearance.facade, beamHeight: 0 },
+  } });
+  expect(plain.some(({ id }) => id === beam.id)).toBe(false);
+  const posts = shell.find(({ id }) => id === 'exterior-wall-posts')!;
+  expect(posts.material).toBe(kit.appearance.pieces.frame);
+  const vertices = posts.surface!.vertices;
+  const postPoints = vertices.filter((_, i) => i % 3 === 0).map((x, i) => [x, vertices[i * 3 + 1], vertices[i * 3 + 2]]);
+  const projection = kit.appearance.facade.trimProjection;
+  expect(postPoints).toContainEqual([4 - projection, 0.5, projection]);
+  expect(postPoints.some(([x, y, z]) => x === 2 && y === 0.5 && z === -7)).toBe(true);
+  expect(postPoints.some(([x, , z]) => x > 4.25 && x < 6.75 && z > 0)).toBe(false);
+  const noPosts = assembleArchitectureShell(plan, { ...kit, appearance: { ...kit.appearance,
+    facade: { ...kit.appearance.facade, postPixels: 0 },
+  } });
+  expect(noPosts.some(({ id }) => id === posts.id)).toBe(false);
+  // Roof faces from the two gables are cut at their actual intersection inside a tile.
+  expect(points.some(([x, h, z]) => x > 2 && x < 9 && z > -7 && z < -4 &&
+    !Number.isInteger(x) && h > 3.25)).toBe(true);
+  expect(shell.find(({ id }) => id === kit.appearance.pieces.door)?.position[0]).toBe(5.5);
+  const pointer = { x: 12, y: 8 };
+  const origin = placementOrigin(plan, pointer);
+  const cells = footprintCollisionCells(plan, { ...origin, id: 'chapel', buildingId: plan.id });
+  expect(cells).not.toContainEqual(pointer);
+  expect(cells).toContainEqual({ x: 11, y: 8 });
+  expect(cells).not.toContainEqual({ x: 10, y: 8 });
+  expect(cells).toContainEqual({ x: 7, y: 2 });
+  expect(cells).not.toContainEqual({ x: 7, y: 1 });
+  const identity = { id: 'base:chapel-variant', name: 'Chapel variant' };
+  const variant = generateBuildingVariant(plan, kit, 5, identity);
+  expect(variant).toEqual(generateBuildingVariant(plan, kit, 5, identity));
+  expect(variant.exterior!.sections[1].width).not.toBe(plan.exterior!.sections[1].width);
+  expect(variant.exterior!.entrance).toEqual(plan.exterior!.entrance);
+  expect(variant.floors).toEqual(plan.floors);
+  expect(validateBuildingPlan(variant, kit)).toEqual([]);
+});
+
+it('keeps the authored court open through the floor, deck, and compact collision', () => {
+  const plan = courtyardHouse as Building;
+  const courtKit = {
+    ...parseArchitectureKit(middleEasternKit.source, manifest),
+    appearance: appearanceSchema.parse(middleEasternKit.appearance),
+  };
+  expect(validateBuildingPlan(plan, courtKit)).toEqual([]);
+  const shell = assembleArchitectureShell(plan, courtKit);
+  const galleryWindows = shell.filter(({ id }) => id === courtKit.appearance.pieces.smallWindow);
+  expect(galleryWindows.map(({ turn }) => turn)).toEqual([0, 1]);
+  expect(shell.filter(({ sill }) => sill)).toHaveLength(3);
+  expect(shell.filter(({ id }) => id === 'wall_lamp')).toHaveLength(4);
+  const shaft = shell.filter(({ id }) => id === 'floor_slab');
+  const [slabWidth, , slabDepth] = courtKit.geometry.find(({ id }) => id === 'floor_slab')!.sizeTiles;
+  expect(shaft.some(({ roof }) => roof)).toBe(true);
+  expect(shaft.some(({ position: [x, , z], scale }) =>
+    Math.abs(x - 6) < slabWidth * scale![0] / 2 &&
+    Math.abs(z + 6) < slabDepth * scale![2] / 2)).toBe(false);
+  const instance = { id: 'court', buildingId: plan.id, x: 0, y: 0 };
+  expect(footprintCollisionCells(plan, instance)).not.toContainEqual({ x: 3, y: 2 });
+  expect(footprintCollisionCells(plan, instance)).toContainEqual({ x: 2, y: 2 });
+});
+
 describe('the Mediterranean terrace house', () => {
+  it('paints and removes the wing window through the ground-floor openings', () => {
+    const plan = structuredClone(wingHouse) as Building;
+    const floor = floorPlan(plan, 0);
+    const bare = { ...floor, openings: floor.openings.filter(({ id }) => id !== 'wing-window') };
+    expect(assembleArchitectureShell(withFloor(plan, 0, bare), kit).some(({ wing, sprite }) => wing && sprite)).toBe(false);
+    expect(openingRefusal(bare, 'window', 7, 2, true)).toBeNull();
+    const painted = withFloor(plan, 0, addOpening(bare, 'window', 7, 2, 'small'));
+    expect(validateBuildingPlan(painted, kit)).toEqual([]);
+    expect(assembleArchitectureShell(painted, kit)).toContainEqual(expect.objectContaining({
+      id: kit.appearance.pieces.smallWindow, wing: true, sprite: true,
+    }));
+  });
   it('connects the storage wing without moving the entrance or blocking the outside corner', () => {
     const plan = structuredClone(wingHouse) as Building;
     expect(validateBuildingPlan(plan, kit)).toEqual([]);
@@ -33,6 +136,16 @@ describe('the Mediterranean terrace house', () => {
     expect(cells).not.toContainEqual(pointer);
     const pieces = assembleArchitectureShell(plan, kit);
     expect(pieces).toContainEqual(expect.objectContaining({ id: 'shed_roof', wing: true, roof: true }));
+    expect(pieces).toContainEqual(expect.objectContaining({
+      id: 'shed_roof', edgeMaterial: kit.appearance.pieces.roofEdgeMaterial,
+    }));
+    expect(pieces).toContainEqual(expect.objectContaining({
+      id: kit.appearance.pieces.smallWindow, wing: true, sprite: true,
+    }));
+    expect(pieces.filter(({ wingWall }) => wingWall)).toHaveLength(5);
+    expect(pieces.filter(({ sill }) => sill).map(({ wing, material }) => [Boolean(wing), material])).toEqual([
+      [false, kit.appearance.pieces.trim], [true, kit.appearance.pieces.trim],
+    ]);
     expect(pieces).toContainEqual(expect.objectContaining({ id: 'floor_slab', material: 'wood_floor', wing: true }));
     const sharedWall = pieces.filter(({ id, position, wing }) =>
       id === 'exterior_wall' && !wing && Math.abs(position[0] - 5.8) < 0.0001 && position[2] === -3.5);
@@ -304,6 +417,13 @@ describe('the Mediterranean terrace house', () => {
     expect(stair.position).toEqual([2.5, 0, -2]);
     // Between storeys the slab edge continues the wall rather than the stone base.
     expect(upperSlabs.every(({ edgeMaterial }) => edgeMaterial === 'plaster_cream')).toBe(true);
+    // The ground floor's beam also covers the front of the upper slab, its grain running along it.
+    const { beamHeight } = kit.appearance.facade;
+    const beams = pieces.filter(({ material, alongGrain }) => material === 'timber' && alongGrain);
+    expect(beams.map(({ scale, floor }) => [floor, scale![1] * 3])).toEqual([
+      [0, expect.closeTo(beamHeight + slab.sizeTiles[1])],
+      [1, expect.closeTo(beamHeight)],
+    ]);
     expect(stairs.sizeTiles[1] * stair.scale![1]).toBeCloseTo(3.2);
     expect(pieces.find(({ gable }) => gable)?.position[1]).toBeCloseTo(6.2);
     expect(covers(2.5, -1.5)).toBe(false);
@@ -333,12 +453,50 @@ describe('the Middle Eastern house', () => {
     const merlonCaps = pieces.filter(({ material, roof, position }) =>
       material === 'sandstone_dressed' && roof && position[1] > 3 + 0.5 + 2 / 16);
     expect(merlonCaps.length).toBeGreaterThan(8);
-    // The kit's rules hang a canopy over the entrance and a rain spout under the roof.
+    // The kit's rules rest a canopy on the door surround's lintel and hang a rain spout under the roof.
     const canopy = pieces.find(({ id }) => id === 'door_canopy')!;
-    expect(canopy.position[0]).toBeCloseTo(3.5, 0);
+    const door = pieces.find(({ id }) => id === 'door_pointed_teal')!;
+    expect(canopy.position[0]).toBeCloseTo(door.position[0], 1);
+    const lintel = pieces.filter(({ material, roof, position: [x] }) =>
+      material === 'sandstone_dressed' && !roof && Math.abs(x - door.position[0]) < 0.01)
+      .sort((a, b) => b.position[1] - a.position[1])[0];
+    const lintelTop = lintel.position[1] + lintel.scale![1] * 3;
+    // The canopy's transparent bottom row overlaps the lintel by one art pixel.
+    expect(canopy.position[1]).toBeCloseTo(lintelTop - 1 / 16, 1);
     expect(pieces.some(({ id }) => id === 'rain_spout')).toBe(true);
+    // Roof rules stand clay jars, rugs and baskets on the deck, inside the parapet, each with a shadow in front.
+    const props = pieces.filter(({ id }) => ['roof_jars', 'rolled_rug', 'roof_basket'].includes(id));
+    expect(props.length).toBeGreaterThan(0);
+    const roofShadows = pieces.filter(({ id, roof, flat }) => id === 'contact_shadow' && roof && flat);
+    expect(roofShadows).toHaveLength(props.length);
+    for (const { position, roof } of props) {
+      expect(roof).toBe(true);
+      expect(position[1]).toBeGreaterThan(3);
+      expect(-position[2]).toBeGreaterThan(0.4);
+      expect(-position[2]).toBeLessThan(5 - 0.4);
+      expect(roofShadows.some(({ position: shadow }) =>
+        shadow[2] > position[2] && Math.abs(shadow[1] - position[1]) < 0.01)).toBe(true);
+    }
     // Gable-only kinds are not offered by this style.
     expect(architecturePlanProblems({ ...plan, roof: { kind: 'front-gable' } }, desertKit))
       .toContain('Choose a flat roof for this kit.');
+  });
+
+  it('keeps roof props off the courtyard parapet', () => {
+    const appearance = appearanceSchema.parse(middleEasternKit.appearance);
+    const desertKit = { ...parseArchitectureKit(middleEasternKit.source, manifest), appearance };
+    const plan = courtyardHouse as Building;
+    const pieces = assembleArchitectureShell(plan, desertKit);
+    const props = pieces.filter(({ id }) => ['roof_jars', 'rolled_rug', 'roof_basket'].includes(id));
+    expect(props.length).toBeGreaterThan(0);
+    const wall = 0.4;
+    for (const court of plan.courtyards!) {
+      const far = plan.depth - court.y;
+      for (const { position: [x, , z] } of props) {
+        const inside = x > court.x - wall && x < court.x + court.width + wall &&
+          -z > far - court.depth - wall && -z < far + wall;
+        expect(inside).toBe(false);
+      }
+    }
   });
 });

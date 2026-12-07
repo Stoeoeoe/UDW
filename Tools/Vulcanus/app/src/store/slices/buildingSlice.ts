@@ -55,14 +55,17 @@ export function buildingIssues(
   if (building.kit && !document)
     add(`The kit ${building.kit} does not exist.`);
   else if (resolved?.status === 'error') add(`The kit cannot be read: ${resolved.error}`);
-  if (resolved?.status === 'ready' && document?.appearance) {
+  let kit = resolved?.status === 'ready' ? resolved.kit : undefined;
+  if (kit && document?.appearance) {
     const parsed = appearanceSchema.safeParse(document.appearance);
-    if (parsed.success) appearanceProblems(parsed.data, resolved.kit).forEach(add);
-    else parsed.error.issues.forEach(({ message }) => add(message));
+    if (parsed.success) {
+      appearanceProblems(parsed.data, kit).forEach(add);
+      kit = { ...kit, appearance: parsed.data };
+    } else parsed.error.issues.forEach(({ message }) => add(message));
   }
   return [
     ...issues,
-    ...planIssues(building, resolved?.status === 'ready' ? resolved.kit : undefined),
+    ...planIssues(building, kit),
   ];
 }
 

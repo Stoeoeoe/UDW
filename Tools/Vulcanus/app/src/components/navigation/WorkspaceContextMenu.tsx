@@ -38,6 +38,7 @@ import { useResolvedKitsStore } from '../../store/useResolvedKitsStore';
 import { qualifyResourceId } from '../../lib/resourceIds';
 import { newBuilding } from '../../lib/buildings/newBuilding';
 import { generateBuildingVariant } from '../../lib/buildings/buildingVariant';
+import { appearanceSchema } from '../../lib/buildings/kitAppearance';
 import { ResourceKind, WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
 
 export interface ContextMenuState {
@@ -292,9 +293,10 @@ export const CreateNewResourceDialog: React.FC<{
             }
             let variant;
             try {
+              const appearance = useEditorStore.getState().buildingKits.find(({ id }) => id === archetype.kit)?.appearance;
               variant = generateBuildingVariant(
                 archetype,
-                resolved.kit,
+                appearance ? { ...resolved.kit, appearance: appearanceSchema.parse(appearance) } : resolved.kit,
                 seed.trim() ? Number(seed) : NaN,
                 { id, name, folderPath },
               );

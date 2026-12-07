@@ -5,9 +5,9 @@ import type {
   BuildingRoom,
   WindowSize,
 } from '../../types/building';
-import { buildGrid, innerWallCells, isFloor, isWall } from './grid';
+import { buildGrid, footprintEdges, innerWallCells, isFloor, isOpenAir, isWall } from './grid';
 import { findRegions } from './rooms';
-import { floorPlan, withFloor, type FloorPlan } from './plan';
+import { courtyardWallTurn, floorPlan, wingWindowCell, withFloor, type FloorPlan } from './plan';
 
 type Cell = { x: number; y: number };
 
@@ -22,13 +22,16 @@ const nextId = (taken: readonly { id: string }[], base: string) => {
  * to the inside of the outer walls.
  */
 export function wallLine(building: FloorPlan, start: Cell, end: Cell): Cell[] {
+  const grid = buildGrid(building);
   const horizontal = Math.abs(end.x - start.x) >= Math.abs(end.y - start.y);
   const from = horizontal ? Math.min(start.x, end.x) : Math.min(start.y, end.y);
   const to = horizontal ? Math.max(start.x, end.x) : Math.max(start.y, end.y);
   const cells: Cell[] = [];
   for (let i = from; i <= to; i++) {
     const cell = horizontal ? { x: i, y: start.y } : { x: start.x, y: i };
-    if (cell.x >= 1 && cell.y >= 1 && cell.x <= building.width - 2 && cell.y <= building.depth - 2)
+    const inside = building.footprint ? footprintEdges(grid, cell.x, cell.y).length === 0 :
+      cell.x >= 1 && cell.y >= 1 && cell.x <= building.width - 2 && cell.y <= building.depth - 2;
+    if (inside && !isOpenAir(grid, cell.x, cell.y))
       cells.push(cell);
   }
   return cells;
@@ -51,7 +54,8 @@ const asRun = (
  */
 export function reconcile(building: FloorPlan, defaultFloor: string): FloorPlan {
   const grid = buildGrid(building);
-  const openings = building.openings.filter((opening) => isWall(grid, opening.x, opening.y));
+  const openings = building.openings.filter((opening) =>
+    isWall(grid, opening.x, opening.y) || wingWindowCell(building, opening.x, opening.y));
   const moved = building.rooms.flatMap((room) => {
     if (isFloor(grid, room.at.x, room.at.y)) return [room];
     const next = [
@@ -87,8 +91,15 @@ export function reconcile(building: FloorPlan, defaultFloor: string): FloorPlan 
 /** Adds a wall along the cells (consecutive, along one axis). */
 export function addWall(building: FloorPlan, cells: Cell[], defaultFloor: string): FloorPlan {
   if (!cells.length) return building;
+  const runs = [[cells[0]]];
+  for (const cell of cells.slice(1)) {
+    const last = runs[runs.length - 1];
+    const previous = last[last.length - 1];
+    if (Math.abs(cell.x - previous.x) + Math.abs(cell.y - previous.y) === 1) last.push(cell);
+    else runs.push([cell]);
+  }
   return reconcile(
-    { ...building, innerWalls: [...building.innerWalls, asRun(cells)] },
+    { ...building, innerWalls: [...building.innerWalls, ...runs.map((run) => asRun(run))] },
     defaultFloor,
   );
 }
@@ -116,16 +127,25 @@ export function openingRefusal(
   ground: boolean,
 ): string | null {
   const grid = buildGrid(building);
+  if (wingWindowCell(building, x, y)) {
+    if (kind !== 'window') return 'Use the main entrance or the wing passage.';
+    return building.openings.some((opening) => opening.x === x && opening.y === y)
+      ? 'There is already an opening here.' : null;
+  }
   const south = building.depth - 1;
-  const outer = x === 0 || y === 0 || x === building.width - 1 || y === south;
+  const edges = footprintEdges(grid, x, y);
+  const outer = grid.footprint ? edges.length > 0 : x === 0 || y === 0 || x === building.width - 1 || y === south;
   if (!isWall(grid, x, y)) return `${kind === 'door' ? 'Doors' : 'Windows'} go in a wall.`;
-  if ((x === 0 || x === building.width - 1) && (y === 0 || y === south)) return 'Not on a corner.';
+  if (grid.footprint ? edges.length > 1 : (x === 0 || x === building.width - 1) && (y === 0 || y === south))
+    return 'Not on a corner.';
   if (building.openings.some((opening) => opening.x === x && opening.y === y))
     return 'There is already an opening here.';
+  if (courtyardWallTurn(building.courtyards, x, y) !== undefined)
+    return kind === 'door' && !ground ? 'Courtyard doors belong on the ground floor.' : null;
   if (kind === 'window' && !outer) return 'Windows go in an exterior wall.';
   if (kind === 'door' && outer && !ground)
     return 'Only the ground floor has a door to the outside.';
-  if (kind === 'door' && outer && y !== south)
+  if (kind === 'door' && outer && (grid.footprint ? edges[0].side !== 'south' : y !== south))
     return 'Only the south wall has a door to the outside.';
   return null;
 }
@@ -140,7 +160,7 @@ export function addOpening(
 ): FloorPlan {
   const entrance =
     kind === 'door' &&
-    y === building.depth - 1 &&
+    (building.footprint ? footprintEdges(building, x, y).some(({ side }) => side === 'south') : y === building.depth - 1) &&
     !building.openings.some((opening) => opening.id === 'entrance');
   const id = entrance ? 'entrance' : nextId(building.openings, kind);
   const opening: BuildingOpening =
@@ -171,6 +191,10 @@ function resizeFloor(
     return kept.map((piece) => asRun(piece, run.direction));
   });
   const openings = building.openings.flatMap((opening) => {
+    if (wingWindowCell(building, opening.x, opening.y))
+      return [{ ...opening, x: opening.x + width - building.width }];
+    if (courtyardWallTurn(building.courtyards, opening.x, opening.y) !== undefined)
+      return [opening];
     const moved = opening.y === oldSouth ? { ...opening, y: depth - 1 } : opening;
     const fits = moved.y === depth - 1 ? moved.x >= 1 && moved.x <= width - 2 : inside(moved);
     if (!fits) removed.push(`${opening.kind} ${opening.id}`);

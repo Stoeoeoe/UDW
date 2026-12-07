@@ -16,22 +16,28 @@ const assetId = z.string().regex(/^[a-z0-9_]*$/);
 /** Roof kinds a 3D kit can build. Each kit lists the ones its style offers. */
 export const KIT_ROOF_KINDS = ['front-gable', 'side-gable', 'flat'] as const;
 export const ADORNMENT_WALLS = ['south', 'north', 'west', 'east'] as const;
-export const ADORNMENT_MODES = ['scatter', 'weathered', 'entrance'] as const;
+/** Where a rule places details: one of the walls, or standing on a flat roof's deck. */
+export const ADORNMENT_SURFACES = [...ADORNMENT_WALLS, 'courtyard', 'roof'] as const;
+export const ADORNMENT_MODES = ['scatter', 'weathered', 'entrance', 'above-entrance'] as const;
+/** Modes that place a single detail by the front door. */
+export const isEntranceMode = (mode: typeof ADORNMENT_MODES[number]) => mode === 'entrance' || mode === 'above-entrance';
 const ruleId = z.string().regex(/^[a-z0-9_-]+$/);
 const distinct = (items: string[]) => new Set(items).size === items.length;
 const adornmentRule = z.strictObject({
   id: ruleId,
   name: z.string().trim().min(1),
   sprites: z.array(assetId.min(1)).min(1).refine(distinct, 'Choose each sprite once.'),
-  walls: z.array(z.enum(ADORNMENT_WALLS)).min(1).refine(distinct, 'Choose each wall once.'),
+  walls: z.array(z.enum(ADORNMENT_SURFACES)).min(1).refine(distinct, 'Choose each wall once.'),
   mode: z.enum(ADORNMENT_MODES),
   minHeight: z.number().int().nonnegative(),
   maxHeight: z.number().int().nonnegative(),
   chance: fraction,
   count: z.number().int().min(1).max(16),
 }).refine(({ minHeight, maxHeight }) => minHeight <= maxHeight, 'Maximum height must be at least the minimum.')
-  .refine(({ mode, count, walls }) => mode !== 'entrance' || (count === 1 && walls.length === 1 && walls[0] === 'south'),
-    'An entrance rule places one detail on the front wall.');
+  .refine(({ mode, count, walls }) => !isEntranceMode(mode) || (count === 1 && walls.length === 1 && walls[0] === 'south'),
+    'An entrance rule places one detail on the front wall.')
+  .refine(({ mode, walls }) => !walls.includes('roof') || (walls.length === 1 && mode === 'scatter'),
+    'A roof rule scatters details on the roof alone.');
 
 const defaultWeathering = { color: '#705b44', strength: 0, scalePixels: 16 };
 const wallWeathering = z.strictObject({
@@ -121,6 +127,11 @@ export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof
     : assets[catalog];
 }
 
+/** Props that stand upright on a flat roof's deck. */
+export function roofAdornmentSprites<T extends AppearanceAssets['sprites'][number]>(sprites: T[]) {
+  return sprites.filter(({ placement, category }) => placement === 'billboard' && category === 'clutter');
+}
+
 export function wallAdornmentSprites<T extends AppearanceAssets['sprites'][number]>(sprites: T[]) {
   return sprites.filter(({ placement, category }) =>
     placement === 'wall' && (category === 'decal' || category === 'clutter' || category === 'ornament'));
@@ -134,9 +145,13 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
     return found ? [] : [`Appearance field ${field} references missing ${id}.`];
   });
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
-  for (const rule of appearance.adornments.rules)
+  const roofSprites = new Set(roofAdornmentSprites(assets.sprites).map(({ id }) => id));
+  for (const rule of appearance.adornments.rules) {
+    const roof = rule.walls.includes('roof');
     for (const id of rule.sprites)
-      if (!wallSprites.has(id)) problems.push(`Adornment ${rule.name} requires wall detail ${id}.`);
+      if (!(roof ? roofSprites : wallSprites).has(id))
+        problems.push(`Adornment ${rule.name} requires ${roof ? 'roof prop' : 'wall detail'} ${id}.`);
+  }
   return problems;
 }
 

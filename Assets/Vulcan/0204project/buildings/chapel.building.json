@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:chapel",
+  "name": "Chapel with Bell Tower",
+  "kit": "base:mediterranean",
+  "width": 17,
+  "depth": 21,
+  "exterior": {
+    "sections": [
+      { "id": "nave", "x": 2, "y": 0, "width": 7, "depth": 8, "height": 3.25, "roof": { "kind": "gable-south", "rise": 2 } },
+      { "id": "transept", "x": 0, "y": 3, "width": 11, "depth": 3, "height": 3.25, "roof": { "kind": "gable-east", "rise": 1.5 }, "widthRange": [10, 12] },
+      { "id": "belfry", "x": 4, "y": 8, "width": 3, "depth": 2, "height": 5.75, "roof": { "kind": "hip", "rise": 1.25 } }
+    ],
+    "entrance": { "id": "entrance", "x": 5, "y": 9 },
+    "windows": [
+      { "id": "west-front-arch", "x": 3, "y": 7, "side": "south", "size": "large", "bottom": 0.875 },
+      { "id": "east-front-arch", "x": 7, "y": 7, "side": "south", "size": "large", "bottom": 0.875 },
+      { "id": "west-transept-arch", "x": 1, "y": 5, "side": "south", "size": "medium", "bottom": 1 },
+      { "id": "east-transept-arch", "x": 9, "y": 5, "side": "south", "size": "medium", "bottom": 1 },
+      { "id": "belfry-front", "x": 5, "y": 9, "side": "south", "size": "small", "bottom": 4.125 },
+      { "id": "belfry-west", "x": 4, "y": 8, "side": "west", "size": "small", "bottom": 4.125 },
+      { "id": "belfry-east", "x": 6, "y": 8, "side": "east", "size": "small", "bottom": 4.125 }
+    ]
+  },
+  "floors": [
+    {
+      "height": 3.25,
+      "footprint": [
+        { "x": 3, "y": 0, "width": 11, "depth": 17 },
+        { "x": 0, "y": 6, "width": 17, "depth": 5, "height": 2.75 },
+        { "x": 6, "y": 17, "width": 5, "depth": 4 }
+      ],
+      "innerWalls": [{ "x": 7, "y": 17, "direction": "east", "length": 3 }],
+      "rooms": [
+        { "id": "nave", "at": { "x": 8, "y": 7 }, "name": "Nave", "floor": "limestone_paving" },
+        { "id": "vestibule", "at": { "x": 8, "y": 19 }, "name": "Vestibule", "floor": "limestone_paving" }
+      ],
+      "openings": [
+        { "id": "entrance", "kind": "door", "x": 8, "y": 20 },
+        { "id": "vestibule-passage", "kind": "door", "x": 8, "y": 17 },
+        { "id": "west-front-arch", "kind": "window", "size": "large", "x": 4, "y": 16 },
+        { "id": "east-front-arch", "kind": "window", "size": "large", "x": 12, "y": 16 }
+      ]
+    }
+  ],
+  "roof": { "kind": "front-gable" }
+}

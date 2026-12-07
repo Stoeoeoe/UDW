@@ -1,7 +1,8 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Building } from '../../../types/building';
 import type { BuildingInstance, Layer } from '../../../types/schema';
-import { compactWing, entranceColumn, exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { entranceColumn, entranceRow, footprintCells } from '../../../lib/buildings/mapPlacement';
+import { wallDirections } from '../../../lib/buildings/grid';
 import { useEditorStore } from '../../../store/useEditorStore';
 
 const SELECTION_COLOR = 0xffffff;
@@ -17,23 +18,23 @@ function footprint(
   showEntrance: boolean,
 ) {
   const view = new Graphics();
-  const { width, depth } = exteriorFootprint(building);
-  const wing = compactWing(building);
   view.position.set(origin.x * tileSize, origin.y * tileSize);
-  if (wing) {
-    view.poly([
-      0, 0, width, 0, width, wing.y, width + wing.width, wing.y,
-      width + wing.width, wing.y + wing.depth, width, wing.y + wing.depth,
-      width, depth, 0, depth,
-    ].map((coordinate) => coordinate * tileSize));
-  } else {
-    view.rect(0, 0, width * tileSize, depth * tileSize);
+  const cells = footprintCells(building);
+  const occupied = new Set(cells.map(({ x, y }) => `${x},${y}`));
+  for (const { x, y } of cells) {
+    for (const { dx, dy } of wallDirections) {
+      if (occupied.has(`${x + dx},${y + dy}`)) continue;
+      const left = x + (dx > 0 ? 1 : 0);
+      const top = y + (dy > 0 ? 1 : 0);
+      view.moveTo(left * tileSize, top * tileSize)
+        .lineTo((left + Math.abs(dy)) * tileSize, (top + Math.abs(dx)) * tileSize);
+    }
   }
   view.stroke({ width: 2, color, alpha: 0.95 });
   const column = entranceColumn(building);
   if (showEntrance && column !== undefined)
     view
-      .rect(column * tileSize, (depth - 1) * tileSize, tileSize, tileSize)
+      .rect(column * tileSize, entranceRow(building) * tileSize, tileSize, tileSize)
       .stroke({ width: 2, color: DOOR_COLOR, alpha: 0.95 });
   return view;
 }
@@ -47,7 +48,7 @@ export function buildingLayerView(
   const placed = (layer.buildings ?? []).flatMap((instance) => {
     const building = buildings.find((entry) => entry.id === instance.buildingId);
     return building
-      ? [{ instance, building, bottom: instance.y + exteriorFootprint(building).depth }]
+      ? [{ instance, building, bottom: instance.y + entranceRow(building) + 1 }]
       : [];
   });
   const container = new Container();

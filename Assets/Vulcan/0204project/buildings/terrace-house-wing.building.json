@@ -14,7 +14,8 @@
       ],
       "openings": [
         { "id": "entrance", "kind": "door", "x": 3, "y": 4 },
-        { "id": "front-window", "kind": "window", "size": "small", "x": 1, "y": 4 }
+        { "id": "front-window", "kind": "window", "size": "small", "x": 1, "y": 4 },
+        { "id": "wing-window", "kind": "window", "size": "small", "x": 7, "y": 2 }
       ]
     }
   ],

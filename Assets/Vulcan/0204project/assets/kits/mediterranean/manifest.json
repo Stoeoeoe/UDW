@@ -1725,12 +1725,42 @@
       "filter": "nearest"
     },
     {
+      "id": "roof_jars",
+      "category": "clutter",
+      "file": "details/roof_jars.png",
+      "pixels": [13, 13],
+      "sizeTiles": [0.8125, 0.8125],
+      "anchorPixels": [6, 12],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "rolled_rug",
+      "category": "clutter",
+      "file": "details/rolled_rug.png",
+      "pixels": [15, 7],
+      "sizeTiles": [0.9375, 0.4375],
+      "anchorPixels": [7, 6],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "roof_basket",
+      "category": "clutter",
+      "file": "details/roof_basket.png",
+      "pixels": [11, 8],
+      "sizeTiles": [0.6875, 0.5],
+      "anchorPixels": [5, 7],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
       "id": "rain_spout",
       "category": "ornament",
       "file": "details/rain_spout.png",
-      "pixels": [6, 14],
-      "sizeTiles": [0.375, 0.875],
-      "anchorPixels": [3, 13],
+      "pixels": [6, 8],
+      "sizeTiles": [0.375, 0.5],
+      "anchorPixels": [3, 7],
       "placement": "wall",
       "filter": "nearest"
     },
@@ -1738,9 +1768,9 @@
       "id": "door_canopy",
       "category": "ornament",
       "file": "details/door_canopy.png",
-      "pixels": [24, 8],
-      "sizeTiles": [1.5, 0.5],
-      "anchorPixels": [12, 7],
+      "pixels": [20, 8],
+      "sizeTiles": [1.25, 0.5],
+      "anchorPixels": [10, 7],
       "placement": "wall",
       "filter": "nearest"
     },

@@ -1,12 +1,15 @@
 import { Box, Button, Checkbox, HStack, Text, VStack } from '@chakra-ui/react';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import {
-  ADORNMENT_MODES, ADORNMENT_WALLS, wallAdornmentSprites, type AdornmentRule, type KitAppearance,
+  ADORNMENT_MODES, ADORNMENT_SURFACES, isEntranceMode, roofAdornmentSprites, wallAdornmentSprites,
+  type AdornmentRule, type KitAppearance,
 } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 
-const modeNames = { scatter: 'Scatter', weathered: 'Cluster in damp areas', entrance: 'Beside entrance' };
-const wallNames = { south: 'Front', north: 'Rear', west: 'West', east: 'East' };
+const modeNames = {
+  scatter: 'Scatter', weathered: 'Cluster in damp areas', entrance: 'Beside entrance', 'above-entrance': 'Above entrance',
+};
+const wallNames = { south: 'Front', north: 'Rear', west: 'West', east: 'East', courtyard: 'Courtyard walls', roof: 'Roof' };
 
 function NumberField({ label, value, step = 1, onChange }: {
   label: string;
@@ -40,6 +43,7 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
   onChange: (settings: KitAppearance['adornments']) => boolean;
 }) {
   const sprites = wallAdornmentSprites(kit.sprites);
+  const roofSprites = roofAdornmentSprites(kit.sprites);
   const { rules, weathering } = settings;
   const changeRule = (id: string, updates: Partial<AdornmentRule>) => onChange({
     ...settings,
@@ -66,6 +70,18 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
       <Button size="xs" alignSelf="start" onClick={add} isDisabled={!sprites.length}>Add wall detail</Button>
       {rules.map((rule) => {
         const change = (updates: Partial<AdornmentRule>) => changeRule(rule.id, updates);
+        const roof = rule.walls.includes('roof');
+        const pool = roof ? roofSprites : sprites;
+        const heightLabel = roof ? 'depth from the front' : rule.mode === 'above-entrance' ? 'height above the door' : 'height';
+        // Roof props and wall details use different sprites, so switching surface restarts the pool.
+        const toggle = (wall: typeof ADORNMENT_SURFACES[number], checked: boolean) =>
+          (wall === 'roof') !== roof
+            ? checked && change(wall === 'roof'
+              ? { walls: ['roof'], mode: 'scatter', sprites: [roofSprites[0].id] }
+              : { walls: [wall], sprites: [sprites[0].id] })
+            : change({
+              walls: checked ? [...rule.walls, wall] : rule.walls.filter((entry) => entry !== wall),
+            });
         return (
           <Box as="fieldset" aria-label={rule.name} minW={0} key={rule.id} borderTopWidth="1px" pt={2}>
             <VStack align="stretch" spacing={2}>
@@ -81,20 +97,19 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
               <Field label="Placement">
                 <CompactSelect aria-label="Placement" value={rule.mode} onChange={({ target }) => {
                   const mode = target.value as AdornmentRule['mode'];
-                  change(mode === 'entrance' ? { mode, count: 1, walls: ['south'] } : { mode });
+                  change(isEntranceMode(mode) ? { mode, count: 1, walls: ['south'] } : { mode });
                 }}>
                   {ADORNMENT_MODES.map((mode) => <option key={mode} value={mode}>{modeNames[mode]}</option>)}
                 </CompactSelect>
               </Field>
-              {rule.mode !== 'entrance' && (
+              {!isEntranceMode(rule.mode) && (
                 <Field label="Walls">
                   <HStack wrap="wrap">
-                    {ADORNMENT_WALLS.map((wall) => (
+                    {ADORNMENT_SURFACES.map((wall) => (
                       <Checkbox key={wall} size="sm" isChecked={rule.walls.includes(wall)}
-                        isDisabled={rule.walls.length === 1 && rule.walls[0] === wall}
-                        onChange={({ target }) => change({
-                          walls: target.checked ? [...rule.walls, wall] : rule.walls.filter((entry) => entry !== wall),
-                        })}>{wallNames[wall]}</Checkbox>
+                        isDisabled={(rule.walls.length === 1 && rule.walls[0] === wall) ||
+                          (wall === 'roof' && !roofSprites.length)}
+                        onChange={({ target }) => toggle(wall, target.checked)}>{wallNames[wall]}</Checkbox>
                     ))}
                   </HStack>
                 </Field>
@@ -111,19 +126,19 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
                   <CompactSelect aria-label="Add sprite to pool" value="" onChange={({ target }) =>
                     change({ sprites: [...rule.sprites, target.value] })}>
                     <option value="" disabled>Add a sprite…</option>
-                    {sprites.filter(({ id }) => !rule.sprites.includes(id)).map(({ id }) => (
+                    {pool.filter(({ id }) => !rule.sprites.includes(id)).map(({ id }) => (
                       <option key={id} value={id}>{id}</option>
                     ))}
                   </CompactSelect>
                 </VStack>
               </Field>
-              <NumberField label="Minimum height (pixels)" value={rule.minHeight}
-                onChange={(minHeight) => change({ minHeight })} />
-              <NumberField label="Maximum height (pixels)" value={rule.maxHeight}
-                onChange={(maxHeight) => change({ maxHeight })} />
+              <NumberField label={`Minimum ${heightLabel} (pixels)`}
+                value={rule.minHeight} onChange={(minHeight) => change({ minHeight })} />
+              <NumberField label={`Maximum ${heightLabel} (pixels)`}
+                value={rule.maxHeight} onChange={(maxHeight) => change({ maxHeight })} />
               <NumberField label="Chance per attempt" value={rule.chance} step={0.05}
                 onChange={(chance) => change({ chance })} />
-              {rule.mode !== 'entrance' && (
+              {!isEntranceMode(rule.mode) && (
                 <NumberField label="Maximum per wall" value={rule.count}
                   onChange={(count) => change({ count })} />
               )}
