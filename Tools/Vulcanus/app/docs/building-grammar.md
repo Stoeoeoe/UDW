@@ -13,31 +13,19 @@ The construction code should know no archetypes. There should be no "wing", "tow
 
 ## Today
 
-There are two construction paths.
+Phase A is done except for block editing in the plan. There is one construction path:
 
-- **Legacy rectangular path:** `assembleFloor`, `assembleWing`, `assembleTower`, the courtyard branches, `flatRoof` and the per-kind gable code. It handles one rectangle plus fixed attachments:
-  - the wing is east only;
-  - the tower is south, with a hipped roof and a built-in belfry;
-  - the entrance must be on the south wall.
-- **`exterior.sections` path** in `exterior.ts`: a per-tile mesher for arbitrary boxes. Only the chapel uses it. It lacks:
-  - opening dressing;
-  - adornments;
-  - parapets;
-  - ridge and rake pieces;
-  - storey beams.
+- `architectureKit.ts` builds the full-size interior from the plan: slabs, walls cut by the openings, courtyard walls, inner walls and stairs.
+- `exterior.ts` meshes the exterior from the massing, with opening dressing, adornments, parapets, ridge, rake, eave trim, beams and posts.
 
-Style numbers live in code:
+All six base buildings have massing. The `wing`, `tower` and `chimney` fields, the top-level roof kind and the dead kit fields are gone. A kit's `roof.kinds` lists the block roof kinds it builds.
 
-- `windowSizes`;
-- the door profile;
-- the shed rise of 1.1;
-- `wingRoofFraction`;
-- the 0.425 factor.
+Still open:
 
-Other problems:
-
-- Opening dressing (jambs, sill, step, lintel, contact shadow) is written three to four times.
-- `chimney` is a schema field that is always refused.
+- Style numbers in code: `windowSizes` and the door profile cut the interior walls.
+- Interior courtyards stay on the plan, beside the massing hole that opens them outside. Authoring massing hides the courtyard tool.
+- An interior door into a courtyard has no exterior door on the massing.
+- The chapel's belfry is still a plain block, not a module.
 
 Unity does not read building or kit JSON yet; a search of the C# code finds no consumer. A format change therefore touches Vulcanus, its schemas and the six base buildings only.
 

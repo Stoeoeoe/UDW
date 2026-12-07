@@ -1,82 +1,23 @@
-import type { Building, Courtyard } from '../../types/building';
+import type { Building, BuildingMassing } from '../../types/building';
 import type { BuildingInstance, Layer, Map as GameMap } from '../../types/schema';
-import { insideCourtyard, southEntrance, towerStart } from './plan';
 import { exteriorProblems, exteriorTiles } from './exterior';
 
 type Cell = { x: number; y: number };
 
-/** The exterior is two-thirds as wide and half as deep as the interior, in whole map tiles. */
-export function exteriorFootprint({ width, depth, massing }: Pick<Building, 'width' | 'depth' | 'massing'>) {
-  if (massing) return {
-    width: Math.max(0, ...massing.blocks.map((area) => area.x + area.width)),
-    depth: Math.max(0, ...massing.blocks.map((area) => area.y + area.depth)),
-  };
+/** The massing's bounding box in map tiles. */
+export function exteriorFootprint({ blocks }: Pick<BuildingMassing, 'blocks'>) {
   return {
-    width: Math.max(2, Math.floor((width * 2) / 3)),
-    depth: Math.max(2, Math.floor(depth / 2)),
+    width: Math.max(0, ...blocks.map((area) => area.x + area.width)),
+    depth: Math.max(0, ...blocks.map((area) => area.y + area.depth)),
   };
-}
-
-export function compactWing(building: Building) {
-  const { wing } = building;
-  if (!wing) return undefined;
-  const { width, depth } = exteriorFootprint(building);
-  const y = Math.floor(wing.offset * depth / building.depth);
-  return {
-    x: width,
-    y,
-    width: Math.floor(wing.projection * width / building.width),
-    depth: Math.floor((wing.offset + wing.span) * depth / building.depth) - y,
-  };
-}
-
-function exteriorSections(building: Building) {
-  const core = { x: 0, y: 0, ...exteriorFootprint(building) };
-  const wing = compactWing(building);
-  const tower = compactTower(building);
-  return [core, ...(wing ? [wing] : []), ...(tower ? [tower] : [])];
-}
-
-export function compactTower(building: Building) {
-  const start = towerStart(building);
-  if (start === undefined || !building.tower) return undefined;
-  const core = exteriorFootprint(building);
-  const { width, depth } = exteriorFootprint(building.tower);
-  const center = (start + building.tower.width / 2) * core.width / building.width;
-  return { x: Math.round(center - width / 2), y: core.depth, width, depth };
 }
 
 export function entranceRow(building: Building) {
-  if (building.massing) return building.massing.entrance.y;
-  const { depth } = exteriorFootprint(building);
-  return depth + (compactTower(building)?.depth ?? 0) - 1;
-}
-export function compactCourtyard(building: Building, court: Courtyard): Courtyard {
-  const { width, depth } = exteriorFootprint(building);
-  const sx = width / building.width;
-  const sy = depth / building.depth;
-  const x = Math.ceil(court.x * sx);
-  const y = Math.ceil(court.y * sy);
-  return { x, y, width: Math.floor((court.x + court.width) * sx) - x,
-    depth: Math.floor((court.y + court.depth) * sy) - y };
-}
-
-function isCompactCourt(courts: Courtyard[], x: number, y: number) {
-  return courts.some((court) => insideCourtyard(court, x, y));
+  return building.massing?.entrance.y ?? 0;
 }
 
 export function entranceColumn(building: Building) {
-  if (building.massing) return building.massing.entrance.x;
-  const opening = southEntrance(building);
-  if (opening) {
-    const tower = compactTower(building);
-    if (tower) {
-      const center = opening.x + 0.5 - towerStart(building)!;
-      return tower.x + Math.floor(center * tower.width / building.tower!.width);
-    }
-    const { width } = exteriorFootprint(building);
-    return Math.floor(((opening.x + 0.5) * width) / building.width);
-  }
+  return building.massing?.entrance.x;
 }
 
 /** The topmost placed building whose footprint covers the tile, if any. */
@@ -94,9 +35,8 @@ export function buildingInstanceAt(
 
 /** The footprint's north-west cell when the pointer is over the door. */
 export function placementOrigin(building: Building, pointer: Cell): Cell {
-  const { width } = exteriorFootprint(building);
   return {
-    x: pointer.x - (entranceColumn(building) ?? Math.floor(width / 2)),
+    x: pointer.x - (entranceColumn(building) ?? 0),
     y: pointer.y - entranceRow(building),
   };
 }
@@ -110,10 +50,9 @@ export function placementRefusal(
   currentMap: GameMap,
   building: Building,
 ): string | null {
-  if (building.massing) {
-    const [problem] = exteriorProblems(building);
-    if (problem) return problem;
-  }
+  if (!building.massing) return `Author the massing of ${building.name} before placing it.`;
+  const [problem] = exteriorProblems(building);
+  if (problem) return problem;
   if (!building.interiorMapId) return null;
   const placedOn = [currentMap, ...maps.filter((map) => map.id !== currentMap.id)].find((map) =>
     map.layers.some((layer) =>
@@ -134,14 +73,7 @@ export function footprintCollisionCells(building: Building, instance: BuildingIn
 }
 
 export function footprintCells(building: Building): Cell[] {
-  if (building.massing) return exteriorTiles(building.massing);
-  const courts = (building.courtyards ?? []).map((court) => compactCourtyard(building, court));
-  const cells: Cell[] = [];
-  for (const section of exteriorSections(building))
-    for (let y = section.y; y < section.y + section.depth; y++)
-      for (let x = section.x; x < section.x + section.width; x++)
-        if (!isCompactCourt(courts, x, y)) cells.push({ x, y });
-  return cells;
+  return building.massing ? exteriorTiles(building.massing) : [];
 }
 
 export function createBuildingInstanceId(): string {

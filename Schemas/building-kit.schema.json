@@ -110,7 +110,7 @@
         "shadows": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["groundColor","groundOpacity","contactColor","contactOpacity","beamPixels","sillPixels","gableColor","gablePixels"],
+          "required": ["groundColor","groundOpacity","contactColor","contactOpacity","beamPixels","sillPixels"],
           "properties": {
             "groundColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "groundOpacity": {"type":"number","minimum":0,"maximum":1},
@@ -118,29 +118,22 @@
             "contactOpacity": {"type":"number","minimum":0,"maximum":1},
             "beamPixels": {"type":"number","minimum":0,"maximum":32},
             "sillPixels": {"type":"number","minimum":0,"maximum":32},
-            "sidePixels": {"type":"number","minimum":0,"maximum":32},
-            "gableColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "gablePixels": {"type":"number","minimum":0,"maximum":32},
-            "ridgeColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "ridgePixels": {"type":"number","minimum":0,"maximum":32},
-            "ridgeOpacity": {"type":"number","minimum":0,"maximum":1}
+            "sidePixels": {"type":"number","minimum":0,"maximum":32}
           }
         },
         "roof": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["overhang","pitch","ridgeRiseRatio","frontRidgeSize","sideRidgeSize","rakePixels","rakeDepth","rakeProjection","eavePixels","lightFace","shadeFace","underside"],
+          "required": ["overhang","frontRidgeSize","sideRidgeSize","rakePixels","rakeDepth","rakeProjection","eavePixels","lightFace","shadeFace","underside"],
           "properties": {
             "overhang": {"type":"number","minimum":0,"maximum":2},
-            "pitch": {"type":"number","minimum":0.25,"maximum":3},
-            "ridgeRiseRatio": {"type":"number","minimum":0,"maximum":1},
             "frontRidgeSize": {"type":"number","minimum":0,"maximum":2},
             "sideRidgeSize": {"type":"number","minimum":0,"maximum":2},
             "rakePixels": {"type":"number","minimum":0,"maximum":32},
             "rakeDepth": {"type":"number","minimum":0,"maximum":2},
             "rakeProjection": {"type":"number","minimum":0,"maximum":2},
             "rearRake": {"type":"boolean"},
-            "kinds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["front-gable","side-gable","flat"]},"description":"Roof kinds this kit offers."},
+            "kinds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["gable","hip","shed","flat"]},"description":"Block roof kinds this kit builds."},
             "parapetHeight": {"type":"number","minimum":0,"maximum":2},
             "copingPixels": {"type":"number","minimum":0,"maximum":32},
             "merlonPixels": {"type":"number","minimum":0,"maximum":32},
@@ -223,7 +216,6 @@
             "vent": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "roofMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "ridgeMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "roofEdgeMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "wall": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "gableFill": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "frame": {"type":"string","pattern":"^[a-z0-9_]*$"},

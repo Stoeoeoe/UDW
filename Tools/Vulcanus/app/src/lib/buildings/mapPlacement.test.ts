@@ -10,9 +10,17 @@ import {
 } from './mapPlacement';
 
 describe('placing buildings on maps', () => {
-  it('keeps the exterior smaller in both directions, including on the smallest plan', () => {
-    expect(exteriorFootprint(farmhouse())).toEqual({ width: 6, depth: 4 });
-    expect(exteriorFootprint({ width: 3, depth: 5 })).toEqual({ width: 2, depth: 2 });
+  it('measures the exterior around the massing blocks', () => {
+    expect(exteriorFootprint(farmhouse().massing!)).toEqual({ width: 6, depth: 4 });
+    const wing = { ...farmhouse().massing!.blocks[0], id: 'wing', x: 6, y: 1, width: 2, depth: 2 };
+    expect(exteriorFootprint({ blocks: [...farmhouse().massing!.blocks, wing] })).toEqual({ width: 8, depth: 4 });
+  });
+
+  it('refuses a building without massing, which has no exterior', () => {
+    const plan = { ...farmhouse(), massing: undefined };
+    expect(placementRefusal([], testMap('test:farm', [buildingLayer()]), plan)).toBe(
+      'Author the massing of Farmhouse before placing it.',
+    );
   });
 
   it('puts the door under the pointer, in the bottom row of the footprint', () => {

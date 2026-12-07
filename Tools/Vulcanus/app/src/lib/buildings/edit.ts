@@ -7,7 +7,7 @@ import type {
 } from '../../types/building';
 import { buildGrid, footprintEdges, innerWallCells, isFloor, isOpenAir, isWall } from './grid';
 import { findRegions } from './rooms';
-import { courtyardWallTurn, floorPlan, wingWindowCell, withFloor, type FloorPlan } from './plan';
+import { courtyardWallTurn, floorPlan, withFloor, type FloorPlan } from './plan';
 
 type Cell = { x: number; y: number };
 
@@ -54,8 +54,7 @@ const asRun = (
  */
 export function reconcile(building: FloorPlan, defaultFloor: string): FloorPlan {
   const grid = buildGrid(building);
-  const openings = building.openings.filter((opening) =>
-    isWall(grid, opening.x, opening.y) || wingWindowCell(building, opening.x, opening.y));
+  const openings = building.openings.filter((opening) => isWall(grid, opening.x, opening.y));
   const moved = building.rooms.flatMap((room) => {
     if (isFloor(grid, room.at.x, room.at.y)) return [room];
     const next = [
@@ -127,11 +126,6 @@ export function openingRefusal(
   ground: boolean,
 ): string | null {
   const grid = buildGrid(building);
-  if (wingWindowCell(building, x, y)) {
-    if (kind !== 'window') return 'Use the main entrance or the wing passage.';
-    return building.openings.some((opening) => opening.x === x && opening.y === y)
-      ? 'There is already an opening here.' : null;
-  }
   const south = building.depth - 1;
   const edges = footprintEdges(grid, x, y);
   const outer = grid.footprint ? edges.length > 0 : x === 0 || y === 0 || x === building.width - 1 || y === south;
@@ -191,8 +185,6 @@ function resizeFloor(
     return kept.map((piece) => asRun(piece, run.direction));
   });
   const openings = building.openings.flatMap((opening) => {
-    if (wingWindowCell(building, opening.x, opening.y))
-      return [{ ...opening, x: opening.x + width - building.width }];
     if (courtyardWallTurn(building.courtyards, opening.x, opening.y) !== undefined)
       return [opening];
     const moved = opening.y === oldSouth ? { ...opening, y: depth - 1 } : opening;
@@ -216,7 +208,7 @@ function resizeFloor(
 
 /**
  * The building at a new size, and what that removes on any floor. Openings in the south wall move with it; inner walls
- * are cut to the new inside; stairs and a chimney outside it go.
+ * are cut to the new inside; stairs outside it go.
  */
 export function resize(
   building: Building,
@@ -235,9 +227,5 @@ export function resize(
     removed.push(...floor.removed.map((entry) => entry + where));
     resized = withFloor(resized, index, floor.building);
   });
-  if (resized.chimney && resized.chimney.column > width - 2) {
-    removed.push('the chimney');
-    resized = { ...resized, chimney: undefined };
-  }
   return { building: resized, removed };
 }

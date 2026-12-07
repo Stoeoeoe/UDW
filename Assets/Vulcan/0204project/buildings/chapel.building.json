@@ -201,7 +201,5 @@
       ]
     }
   ],
-  "roof": {
-    "kind": "front-gable"
-  }
+  "roof": {}
 }

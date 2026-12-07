@@ -2,7 +2,7 @@ import type { Building, BuildingOpening } from '../../types/building';
 import type { ArchitectureKit } from './architectureKit';
 import { buildGrid, footprintEdges, innerWallCells, isFloor, isOpenAir, isWall, type Grid } from './grid';
 import { findRegions, isRectangle, roomsByRegion } from './rooms';
-import { courtyardWallTurn, floorName, floorPlan, wingWindowCell, type FloorPlan } from './plan';
+import { courtyardWallTurn, floorName, floorPlan, type FloorPlan } from './plan';
 import { architecturePlanProblems } from './architectureKit';
 import { stairPlanIssues } from './stairs';
 import { exteriorProblems } from './exterior';
@@ -90,7 +90,6 @@ function floorIssues(building: FloorPlan, ground: boolean): FloorIssue[] {
   for (const opening of building.openings) {
     const { x, y } = opening;
     const name = `${opening.kind === 'door' ? 'Door' : 'Window'} ${opening.id}`;
-    if (ground && opening.kind === 'window' && wingWindowCell(building, x, y)) continue;
     if (!isWall(grid, x, y)) {
       add(`${name} is not in a wall.`, [opening]);
       continue;
@@ -183,9 +182,6 @@ export function planIssues(building: Building, kit?: ArchitectureKit): PlanIssue
   });
 
   issues.push(...stairPlanIssues(building));
-
-  if (building.chimney && (building.chimney.column < 1 || building.chimney.column > width - 2))
-    add('The chimney must stand on a column between the outer walls.');
 
   if (!building.kit) add('Choose a kit.');
   if (!kit) exteriorProblems(building).forEach((problem) => add(problem));

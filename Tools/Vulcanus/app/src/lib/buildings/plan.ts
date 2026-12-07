@@ -1,27 +1,17 @@
 import type { Building, BuildingFloor, Courtyard } from '../../types/building';
 
 /** One floor's plan with the building's size: what the grid, rooms, validation and edits work on. */
-export type FloorPlan = BuildingFloor & Pick<Building, 'width' | 'depth' | 'wing' | 'courtyards'>;
+export type FloorPlan = BuildingFloor & Pick<Building, 'width' | 'depth' | 'courtyards'>;
 
 export const floorPlan = (building: Building, floor: number): FloorPlan => ({
   width: building.width,
   depth: building.depth,
   ...building.floors[floor],
-  wing: floor === 0 ? building.wing : undefined,
   courtyards: building.courtyards,
 });
 
-export function wingWindowCell({ width, wing }: Pick<FloorPlan, 'width' | 'wing'>, x: number, y: number) {
-  return !!wing && y === wing.offset + wing.span - 1 && x >= width && x < width + wing.projection - 1;
-}
-
 export function southEntrance(building: Pick<Building, 'floors' | 'depth'>) {
   return building.floors[0]?.openings.find((opening) => opening.kind === 'door' && opening.y === building.depth - 1);
-}
-
-export function towerStart(building: Building) {
-  const entrance = southEntrance(building);
-  return entrance && building.tower ? entrance.x - Math.floor(building.tower.width / 2) : undefined;
 }
 
 export const insideCourtyard = (court: NonNullable<Building['courtyards']>[number], x: number, y: number) =>
@@ -44,8 +34,7 @@ export function courtyardWallTurn(courtyards: Building['courtyards'], x: number,
   }
 }
 
-export function courtyardProblem(building: Pick<Building, 'width' | 'depth' | 'roof' | 'courtyards'>, court: Courtyard) {
-  if (building.roof.kind !== 'flat') return 'Courtyards need a flat roof.';
+export function courtyardProblem(building: Pick<Building, 'width' | 'depth' | 'courtyards'>, court: Courtyard) {
   const { x, y, width, depth } = court;
   if (![x, y, width, depth].every(Number.isInteger) || width < 2 || depth < 2 ||
       x < 3 || y < 3 || x + width > building.width - 3 || y + depth > building.depth - 3)

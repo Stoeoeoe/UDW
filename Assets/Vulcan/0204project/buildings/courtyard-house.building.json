@@ -6,21 +6,120 @@
   "kit": "base:middle_eastern",
   "width": 12,
   "depth": 12,
-  "courtyards": [{ "x": 4, "y": 4, "width": 4, "depth": 4 }],
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 8,
+        "depth": 6,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "holes": [
+      {
+        "id": "court",
+        "x": 3,
+        "y": 2,
+        "width": 2,
+        "depth": 2
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 4,
+      "y": 5,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "front-window",
+        "x": 2,
+        "y": 5,
+        "side": "south",
+        "size": "medium",
+        "bottom": 1.0625
+      },
+      {
+        "id": "north-gallery-window",
+        "x": 3,
+        "y": 1,
+        "side": "south",
+        "size": "small",
+        "bottom": 1.4375
+      },
+      {
+        "id": "west-gallery-window",
+        "x": 2,
+        "y": 2,
+        "side": "east",
+        "size": "small",
+        "bottom": 1.4375
+      }
+    ]
+  },
+  "courtyards": [
+    {
+      "x": 4,
+      "y": 4,
+      "width": 4,
+      "depth": 4
+    }
+  ],
   "floors": [
     {
       "innerWalls": [],
       "rooms": [
-        { "id": "gallery", "at": { "x": 2, "y": 2 }, "name": "Gallery", "floor": "earth_packed" }
+        {
+          "id": "gallery",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Gallery",
+          "floor": "earth_packed"
+        }
       ],
       "openings": [
-        { "id": "entrance", "kind": "door", "x": 6, "y": 11 },
-        { "id": "courtyard-door", "kind": "door", "x": 5, "y": 8 },
-        { "id": "front-window", "kind": "window", "size": "medium", "x": 3, "y": 11 },
-        { "id": "north-gallery-window", "kind": "window", "size": "small", "x": 5, "y": 3 },
-        { "id": "west-gallery-window", "kind": "window", "size": "small", "x": 3, "y": 5 }
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 6,
+          "y": 11
+        },
+        {
+          "id": "courtyard-door",
+          "kind": "door",
+          "x": 5,
+          "y": 8
+        },
+        {
+          "id": "front-window",
+          "kind": "window",
+          "size": "medium",
+          "x": 3,
+          "y": 11
+        },
+        {
+          "id": "north-gallery-window",
+          "kind": "window",
+          "size": "small",
+          "x": 5,
+          "y": 3
+        },
+        {
+          "id": "west-gallery-window",
+          "kind": "window",
+          "size": "small",
+          "x": 3,
+          "y": 5
+        }
       ]
     }
   ],
-  "roof": { "kind": "flat" }
+  "roof": {}
 }

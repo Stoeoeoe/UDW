@@ -20,10 +20,12 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = (() => context) as never;
 });
 
+// A plan before its massing is authored: the plan tools edit it freely.
 const start = (): Building => {
   const [ground] = farmhouse().floors;
   return {
     ...farmhouse(),
+    massing: undefined,
     floors: [{ innerWalls: [], rooms: [ground.rooms[0]], openings: [ground.openings[0]] }],
   };
 };

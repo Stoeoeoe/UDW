@@ -6,6 +6,37 @@
   "kit": "base:middle_eastern",
   "width": 6,
   "depth": 5,
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 2,
+      "y": 1,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "front-window",
+        "x": 0,
+        "y": 1,
+        "side": "south",
+        "size": "large",
+        "bottom": 0.8125
+      }
+    ]
+  },
   "floors": [
     {
       "innerWalls": [],
@@ -37,8 +68,6 @@
       ]
     }
   ],
-  "roof": {
-    "kind": "flat"
-  },
+  "roof": {},
   "folderPath": ""
 }

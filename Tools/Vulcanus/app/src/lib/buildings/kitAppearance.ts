@@ -13,8 +13,8 @@ const directed = light.extend({ x: direction, y: direction, z: direction }).refi
   'A directional light needs a direction.',
 );
 const assetId = z.string().regex(/^[a-z0-9_]*$/);
-/** Roof kinds a 3D kit can build. Each kit lists the ones its style offers. */
-export const KIT_ROOF_KINDS = ['front-gable', 'side-gable', 'flat'] as const;
+/** Block roof kinds a 3D kit can build. Each kit lists the ones its style offers. */
+export const KIT_ROOF_KINDS = ['gable', 'hip', 'shed', 'flat'] as const;
 export const ADORNMENT_WALLS = ['south', 'north', 'west', 'east'] as const;
 /** Where a rule places details: one of the walls, or standing on a flat roof's deck. */
 export const ADORNMENT_SURFACES = [...ADORNMENT_WALLS, 'courtyard', 'roof'] as const;
@@ -59,14 +59,11 @@ export const appearanceSchema = z.strictObject({
   orbitAmbient: light,
   shadows: z.strictObject({
     groundColor: color, groundOpacity: fraction, contactColor: color, contactOpacity: fraction,
-    beamPixels: pixels, sillPixels: pixels, gableColor: color, gablePixels: pixels,
+    beamPixels: pixels, sillPixels: pixels,
     sidePixels: pixels.default(defaults.shadows.sidePixels),
-    ridgeColor: color.default(defaults.shadows.ridgeColor),
-    ridgePixels: pixels.default(defaults.shadows.ridgePixels),
-    ridgeOpacity: fraction.default(defaults.shadows.ridgeOpacity),
   }),
   roof: z.strictObject({
-    overhang: distance, pitch: z.number().min(0.25).max(3), ridgeRiseRatio: fraction,
+    overhang: distance,
     frontRidgeSize: distance, sideRidgeSize: distance, rakePixels: pixels,
     rakeDepth: distance, rakeProjection: distance,
     rearRake: z.boolean().default(defaults.roof.rearRake),
@@ -91,7 +88,6 @@ export const appearanceSchema = z.strictObject({
     door: assetId, smallWindow: assetId, window: assetId,
     largeWindow: assetId.default(defaults.pieces.largeWindow), vent: assetId,
     roofMaterial: assetId, ridgeMaterial: assetId.default(defaults.pieces.ridgeMaterial),
-    roofEdgeMaterial: assetId.default(defaults.pieces.roofEdgeMaterial),
     wall: assetId, gableFill: assetId, frame: assetId,
     foundation: assetId, trim: assetId.default(defaults.pieces.trim),
     frieze: assetId.default(defaults.pieces.frieze), rake: assetId, eave: assetId, ridge: assetId,
@@ -106,7 +102,7 @@ export const defaultKitAppearance = appearanceSchema.parse(defaults);
 
 export const pieceCatalogs = {
   door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites',
-  roofMaterial: 'materials', ridgeMaterial: 'materials', roofEdgeMaterial: 'materials',
+  roofMaterial: 'materials', ridgeMaterial: 'materials',
   wall: 'materials', gableFill: 'materials',
   frame: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials',
   rake: 'geometry', eave: 'geometry', ridge: 'geometry',

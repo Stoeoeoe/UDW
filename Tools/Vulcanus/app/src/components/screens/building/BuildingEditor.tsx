@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Box, Button, ButtonGroup, Flex, HStack, Text } from '@chakra-ui/react';
 import {
   FiChevronsUp,
-  FiDroplet,
   FiLogIn,
   FiMinusSquare,
   FiMousePointer,
@@ -32,7 +31,6 @@ const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElem
   { tool: 'door', label: 'Door (D)', key: 'd', icon: <FiLogIn /> },
   { tool: 'window', label: 'Window (N)', key: 'n', icon: <FiWind /> },
   { tool: 'stairs', label: 'Stairs up (S)', key: 's', icon: <FiChevronsUp /> },
-  { tool: 'chimney', label: 'Chimney (C)', key: 'c', icon: <FiDroplet /> },
   { tool: 'courtyard', label: 'Draw courtyard (Y)', key: 'y', icon: <FiSquare /> },
   { tool: 'footprint', label: 'Paint footprint (F)', key: 'f', icon: <FiSquare /> },
   { tool: 'cut-footprint', label: 'Erase footprint (X)', key: 'x', icon: <FiMinusSquare /> },
@@ -65,7 +63,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
   const tools = TOOLS.filter(({ tool }) => building.massing
-    ? tool !== 'courtyard' && tool !== 'chimney' : tool !== 'footprint' && tool !== 'cut-footprint');
+    ? tool !== 'courtyard' : tool !== 'footprint' && tool !== 'cut-footprint');
   // Undo can take away the floor being shown.
   const floor = Math.min(shownFloor, building.floors.length - 1);
   const issues = useMemo(
@@ -105,10 +103,6 @@ function BuildingWorkspace({ building }: { building: Building }) {
     if (event.key === 'Delete' && selection?.kind === 'opening') {
       const openings = shownPlan.openings.filter((o) => o.id !== selection.id);
       change(withFloor(building, floor, { ...shownPlan, openings }));
-      setSelection(null);
-    }
-    if (event.key === 'Delete' && selection?.kind === 'chimney') {
-      change({ ...building, chimney: undefined });
       setSelection(null);
     }
   };

@@ -3,8 +3,7 @@ import { Box, Text } from '@chakra-ui/react';
 import type { Building, BuildingArea } from '../../../types/building';
 import { buildGrid, footprintEdges, innerWallCells, isOpenAir, isWall } from '../../../lib/buildings/grid';
 import { findRegions, roomsByRegion } from '../../../lib/buildings/rooms';
-import { courtyardProblem, floorPlan, insideCourtyard, towerStart, withFloor } from '../../../lib/buildings/plan';
-import { compactCourtyard } from '../../../lib/buildings/mapPlacement';
+import { courtyardProblem, floorPlan, insideCourtyard, withFloor } from '../../../lib/buildings/plan';
 import { blockedStairCells, stairFlight } from '../../../lib/buildings/stairs';
 import type { PlanIssue } from '../../../lib/buildings/validate';
 import {
@@ -27,11 +26,11 @@ import {
   BUILDING_PLAN_WINDOW_HEX,
 } from '../../../lib/editorColors';
 
-export type PlanTool = 'select' | 'wall' | 'erase' | 'door' | 'window' | 'stairs' | 'chimney' | 'courtyard' |
+export type PlanTool = 'select' | 'wall' | 'erase' | 'door' | 'window' | 'stairs' | 'courtyard' |
   'footprint' | 'cut-footprint';
 
 export type PlanSelection =
-  { kind: 'room'; id: string } | { kind: 'opening'; id: string } | { kind: 'chimney' } | null;
+  { kind: 'room'; id: string } | { kind: 'opening'; id: string } | null;
 
 type Cell = { x: number; y: number };
 const rectangle = (start: Cell, end: Cell) => ({
@@ -57,7 +56,7 @@ function subtract(area: BuildingArea & { height?: number }, cut: BuildingArea): 
 
 /**
  * One floor's plan, drawn as its interior will look (or as a schematic until the kit is read), with what the inside
- * cannot show on top: room names, doors, windows, stairs, the chimney's column, the selection, problems and the active
+ * cannot show on top: room names, doors, windows, stairs, the selection, problems and the active
  * tool's ghost.
  */
 export function PlanCanvas({
@@ -93,10 +92,6 @@ export function PlanCanvas({
   const changePlan = (next: typeof plan) => onChange(withFloor(building, floor, next));
   const regions = useMemo(() => findRegions(grid), [grid]);
   const tile = 16 * scale;
-  const wing = ground ? building.wing : undefined;
-  const canvasWidth = grid.width + (wing?.projection ?? 0);
-  const tower = ground ? building.tower : undefined;
-  const towerLeft = tower && towerStart(building);
   const southWall = ({ x, y }: Cell) => plan.footprint ? footprintEdges(grid, x, y).some(({ side }) => side === 'south') : y === grid.depth - 1;
   const entrance =
     ground && plan.openings.find((entry) => entry.kind === 'door' && southWall(entry));
@@ -109,8 +104,6 @@ export function PlanCanvas({
     if (!ground) return 'Draw courtyards on the ground floor.';
     const issue = courtyardProblem(building, open);
     if (issue) return issue;
-    const compact = compactCourtyard(building, open);
-    if (compact.width < 1 || compact.depth < 1) return 'Draw a courtyard large enough to stay open on the map.';
     if (building.floors.some((level) =>
       level.innerWalls.some((run) => innerWallCells(run).some(({ x, y }) => insideCourtyard(open, x, y))) ||
       (level.stairsUp && stairFlight(level.stairsUp).run.some(({ x, y }) => insideCourtyard(open, x, y)))))
@@ -125,7 +118,7 @@ export function PlanCanvas({
       : hover && tool !== 'select'
         ? tool === 'stairs'
           ? stairFlight(hover).run
-          : [tool === 'chimney' ? { x: hover.x, y: 0 } : hover]
+          : [hover]
         : [];
   const refusal = !hover
     ? null
@@ -161,31 +154,6 @@ export function PlanCanvas({
     for (let y = 0; y <= grid.depth; y++)
       line(context, 0, y * tile + 0.5, grid.width * tile, y * tile + 0.5);
 
-    if (wing) {
-      for (let y = 0; y < wing.span; y++) {
-        for (let x = 0; x < wing.projection; x++) {
-          const left = (grid.width + x) * tile;
-          const top = (wing.offset + y) * tile;
-          const wall = y === 0 || y === wing.span - 1 || x === wing.projection - 1;
-          context.fillStyle = wall ? BUILDING_PLAN_WALL_HEX : BUILDING_PLAN_FLOOR_HEX;
-          context.fillRect(left, top, tile, tile);
-          context.strokeRect(left + 0.5, top + 0.5, tile, tile);
-        }
-      }
-    }
-    if (tower && towerLeft !== undefined) {
-      for (let y = 0; y < tower.depth; y++) {
-        for (let x = 0; x < tower.width; x++) {
-          const left = (towerLeft + x) * tile;
-          const top = (grid.depth + y) * tile;
-          const wall = y === tower.depth - 1 || x === 0 || x === tower.width - 1;
-          context.fillStyle = wall ? BUILDING_PLAN_WALL_HEX : BUILDING_PLAN_FLOOR_HEX;
-          context.fillRect(left, top, tile, tile);
-          context.strokeRect(left + 0.5, top + 0.5, tile, tile);
-        }
-      }
-    }
-
     const outline = (cells: Cell[], color: string, width = 2) => {
       context.strokeStyle = color;
       context.lineWidth = width;
@@ -197,9 +165,6 @@ export function PlanCanvas({
         [opening],
         opening.kind === 'door' ? BUILDING_PLAN_DOOR_HEX : BUILDING_PLAN_WINDOW_HEX,
       );
-    if (wing) outline([{ x: grid.width - 1, y: wing.passage }], BUILDING_PLAN_DOOR_HEX);
-    if (tower && entrance) outline([{ x: entrance.x, y: grid.depth + tower.depth - 1 }], BUILDING_PLAN_DOOR_HEX);
-    if (building.chimney) outline([{ x: building.chimney.column, y: 0 }], BUILDING_PLAN_LABEL_HEX);
     if (plan.stairsUp) outline(stairFlight(plan.stairsUp).run, BUILDING_PLAN_LABEL_HEX);
     if (stairsDown) {
       const { run, landing } = stairFlight(stairsDown);
@@ -213,16 +178,6 @@ export function PlanCanvas({
     context.font = `${Math.max(10, 4 * scale)}px sans-serif`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    if (tower && towerLeft !== undefined) {
-      context.fillStyle = BUILDING_PLAN_LABEL_HEX;
-      context.fillText('Tower', (towerLeft + tower.width / 2) * tile,
-        (grid.depth + (tower.depth - 1) / 2) * tile, (tower.width - 1) * tile);
-    }
-    if (wing) {
-      context.fillStyle = BUILDING_PLAN_LABEL_HEX;
-      context.fillText(wing.room, (grid.width + (wing.projection - 1) / 2) * tile,
-        (wing.offset + wing.span / 2) * tile, (wing.projection - 1) * tile);
-    }
     regions.regions.forEach((region, index) => {
       const room = roomsIn[index][0];
       if (!room) return;
@@ -243,8 +198,6 @@ export function PlanCanvas({
       const opening = plan.openings.find((entry) => entry.id === selection.id);
       if (opening) outline([opening], BUILDING_PLAN_SELECTION_HEX, 3);
     }
-    if (selection?.kind === 'chimney' && building.chimney)
-      outline([{ x: building.chimney.column, y: 0 }], BUILDING_PLAN_SELECTION_HEX, 3);
 
     context.fillStyle = refusal ? BUILDING_PLAN_PROBLEM_HEX : BUILDING_PLAN_GHOST_HEX;
     context.globalAlpha = 0.45;
@@ -256,8 +209,7 @@ export function PlanCanvas({
     const rect = ref.current!.getBoundingClientRect();
     const x = Math.floor((event.clientX - rect.left) / tile);
     const y = Math.floor((event.clientY - rect.top) / tile);
-    return x >= 0 && y >= 0 && x < canvasWidth && y < grid.depth &&
-      (x < grid.width || (wing && y >= wing.offset && y < wing.offset + wing.span)) ? { x, y } : null;
+    return x >= 0 && y >= 0 && x < grid.width && y < grid.depth ? { x, y } : null;
   };
 
   const changeCourtyards = (courtyards: NonNullable<Building['courtyards']>) => {
@@ -273,8 +225,6 @@ export function PlanCanvas({
     if (tool === 'select') {
       const opening = plan.openings.find((o) => o.x === cell.x && o.y === cell.y);
       if (opening) return onSelect({ kind: 'opening', id: opening.id });
-      if (building.chimney && cell.y === 0 && cell.x === building.chimney.column)
-        return onSelect({ kind: 'chimney' });
       const region = regions.regionAt[cell.y][cell.x] ?? -1;
       const room = region >= 0 ? roomsByRegion(plan, regions).roomsIn[region][0] : undefined;
       return onSelect(room ? { kind: 'room', id: room.id } : null);
@@ -295,11 +245,7 @@ export function PlanCanvas({
       changePlan(next);
       onSelect({ kind: 'opening', id: next.openings[next.openings.length - 1].id });
     }
-    if (tool === 'stairs' && cell.x < grid.width && !stairsRefusal(cell)) changePlan({ ...plan, stairsUp: cell });
-    if (tool === 'chimney' && cell.x >= 1 && cell.x <= building.width - 2) {
-      onChange({ ...building, chimney: { column: cell.x } });
-      onSelect({ kind: 'chimney' });
-    }
+    if (tool === 'stairs' && !stairsRefusal(cell)) changePlan({ ...plan, stairsUp: cell });
   };
 
   return (
@@ -307,8 +253,8 @@ export function PlanCanvas({
       <canvas
         ref={ref}
         aria-label="Building plan"
-        width={canvasWidth * tile}
-        height={(grid.depth + (tower?.depth ?? 0)) * tile}
+        width={grid.width * tile}
+        height={grid.depth * tile}
         onPointerMove={(event) => setHover(cellAt(event))}
         onPointerLeave={() => {
           setHover(null);

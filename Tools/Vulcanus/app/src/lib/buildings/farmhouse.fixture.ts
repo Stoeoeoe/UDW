@@ -23,8 +23,12 @@ export const farmhouse = (): Building => ({
       ],
     },
   ],
-  chimney: { column: 2 },
-  roof: { kind: 'side-gable' },
+  massing: {
+    blocks: [{ id: 'main', x: 0, y: 0, width: 6, depth: 4, storeys: 1, roof: { kind: 'gable', ridge: 'x', rise: 1 } }],
+    entrance: { id: 'entrance', x: 4, y: 3, side: 'south' },
+    windows: [{ id: 'window-1', x: 1, y: 3, side: 'south', size: 'medium', bottom: 1.0625 }],
+  },
+  roof: {},
 });
 
 /** The farmhouse with an upper floor: one room under the roof, reached by stairs from the kitchen. */
@@ -40,5 +44,6 @@ export const twoStoreyFarmhouse = (): Building => {
         openings: [{ id: 'window-1', kind: 'window', size: 'small', x: 4, y: 7 }],
       },
     ],
+    massing: { ...ground.massing!, blocks: ground.massing!.blocks.map((block) => ({ ...block, storeys: 2 })) },
   };
 };

@@ -24,18 +24,15 @@ const groups: { key: AppearanceGroup; label: string }[] = [
 ];
 
 const fieldNames: Record<string, string> = {
-  x: 'Direction X', y: 'Direction Y', z: 'Direction Z', gablePixels: 'Gable shadow depth (pixels)',
+  x: 'Direction X', y: 'Direction Y', z: 'Direction Z',
   beamPixels: 'Beam shadow depth (pixels)', sillPixels: 'Sill shadow depth (pixels)',
   postPixels: 'Corner post width (pixels)',
   sidePixels: 'Side and reveal shadow width (pixels)',
   jambWidthPixels: 'Door surround width (pixels)', jambDepthPixels: 'Door surround projection (pixels)',
   sillDepthPixels: 'Sill projection (pixels)', plinthDepthPixels: 'Plinth projection (pixels)',
-  ridgePixels: 'Ridge contact shadow width (pixels)', ridgeColor: 'Ridge contact shadow tint',
-  ridgeOpacity: 'Ridge contact shadow opacity', ridgeMaterial: 'Ridge cap material',
-  gableColor: 'Gable shadow tint', gableFill: 'Gable material', frame: 'Frame and wall beam material',
+  ridgeMaterial: 'Ridge cap material', gableFill: 'Gable material', frame: 'Frame and wall beam material',
   foundation: 'Foundation material', trim: 'Sill and door surround material', rake: 'Rake board piece', eave: 'Eave trim piece',
   ridge: 'Ridge cap piece', roofMaterial: 'Default roof material', wall: 'Exterior wall material',
-  roofEdgeMaterial: 'Roof edge material',
   rearRake: 'Rear rake boards', kinds: 'Roof kinds', copingPixels: 'Coping height (pixels)',
   merlonPixels: 'Merlon width (pixels)', merlonGapPixels: 'Merlon gap (pixels)',
   merlonHeightPixels: 'Merlon height (pixels)', friezePixels: 'Frieze height (pixels)',
@@ -46,10 +43,10 @@ const fieldNames: Record<string, string> = {
 
 // Settings that only apply to gable roofs, or only to flat roofs.
 const gableOnly = new Set([
-  'overhang', 'pitch', 'ridgeRiseRatio', 'frontRidgeSize', 'sideRidgeSize', 'rakePixels', 'rakeDepth',
+  'overhang', 'frontRidgeSize', 'sideRidgeSize', 'rakePixels', 'rakeDepth',
   'rakeProjection', 'rearRake', 'eavePixels', 'lightFace', 'shadeFace', 'underside',
-  'gableColor', 'gablePixels', 'ridgeColor', 'ridgePixels', 'ridgeOpacity', 'ventTint',
-  'vent', 'roofMaterial', 'ridgeMaterial', 'roofEdgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
+  'ventTint',
+  'vent', 'roofMaterial', 'ridgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
 ]);
 const flatOnly = new Set([
   'parapetHeight', 'copingPixels', 'merlonPixels', 'merlonGapPixels', 'merlonHeightPixels',
@@ -99,7 +96,7 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
                         onChange={(event) => change(group, key, event.target.value)}
                       >
                         <option value="">
-                          {key === 'ridgeMaterial' || key === 'roofEdgeMaterial'
+                          {key === 'ridgeMaterial'
                             ? 'Match roof'
                             : key === 'roofMaterial' || key === 'wall'
                               ? 'Use mesh material'
@@ -121,7 +118,7 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
                                 ? [...value, kind]
                                 : value.filter((entry) => entry !== kind))}
                           >
-                            {kind.replace('-', ' ')}
+                            {kind}
                           </Checkbox>
                         ))}
                       </VStack>

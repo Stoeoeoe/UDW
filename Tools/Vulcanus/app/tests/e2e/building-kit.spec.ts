@@ -4,7 +4,7 @@ import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
 import { buildingColorFilter } from '../../src/lib/buildings/buildingArt.js';
 
-test('edits the terrace house and generates a variant from its saved plan', async () => {
+test('edits the terrace house massing and generates a variant from its saved plan', async () => {
   test.setTimeout(120_000);
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
@@ -110,22 +110,23 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
         }),
       )
       .toBe(true);
-    // A 32-texel plaster repeat spans 32 native art pixels across the lintel and adjacent wall.
+    // A 32-texel plaster repeat spans 32 native art pixels along a plain row of the front wall.
     const hasNativeRepeat = await window.getByLabel('Game camera preview').evaluate(
       (canvas: HTMLCanvasElement) => {
         const { width, height } = canvas;
         const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
         const pixels = new Uint32Array(data.buffer);
-        const left = width / 2 - 28;
         for (let y = 0; y < height; y++) {
           const row = pixels.subarray(y * width, (y + 1) * width);
-          const run = row.subarray(left, left + 24);
-          if (new Set(run).size < 3 || run.includes(0)) continue;
-          if (
-            run.every((pixel, x) => pixel === row[left + x + 32]) &&
-            run.some((pixel, x) => pixel !== row[left + x + 31])
-          )
-            return true;
+          for (let left = 0; left + 48 <= width; left++) {
+            const run = row.subarray(left, left + 16);
+            if (new Set(run).size < 3 || run.includes(0)) continue;
+            if (
+              run.every((pixel, x) => pixel === row[left + x + 32]) &&
+              run.some((pixel, x) => pixel !== row[left + x + 31])
+            )
+              return true;
+          }
         }
         return false;
       },
@@ -194,10 +195,10 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     expect(await orbit.screenshot()).not.toEqual(withRoof);
     await window.getByRole('button', { name: 'Game camera', exact: true }).click();
     await expect.poll(readPreview).toBe(before);
-    await window.getByRole('button', { name: 'Door (D)', exact: true }).click();
-    const plan = window.getByLabel('Building plan');
-    const tile = await plan.evaluate((element: HTMLCanvasElement) => element.width / 6);
-    await plan.click({ position: { x: tile * 2.5, y: tile * 4.5 } });
+    // The exterior follows the massing: move its entrance and pin another window.
+    const entranceX = window.getByLabel('Entrance X', { exact: true });
+    await entranceX.fill('3');
+    await entranceX.press('Enter');
     await expect
       .poll(async () => {
         const after = await readPreview();
@@ -205,8 +206,7 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
       })
       .toBe(true);
     const movedDoor = await readPreview();
-    await window.getByRole('button', { name: 'Window (N)', exact: true }).click();
-    await plan.click({ position: { x: tile * 4.5, y: tile * 4.5 } });
+    await window.getByRole('button', { name: 'Add exterior window', exact: true }).click();
     await expect
       .poll(async () => {
         const preview = await readPreview();
@@ -216,12 +216,14 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     savedPreview = await readPreview();
     await window.keyboard.press('Control+s');
     await expect
-      .poll(async () => (await readSavedHouse())?.floors[0].openings)
-      .toEqual([
-        { id: 'entrance', kind: 'door', x: 2, y: 4 },
-        { id: 'front-window', kind: 'window', size: 'small', x: 1, y: 4 },
-        { id: 'window-1', kind: 'window', size: 'medium', x: 4, y: 4 },
-      ]);
+      .poll(async () => (await readSavedHouse())?.massing)
+      .toMatchObject({
+        entrance: { id: 'entrance', x: 3, y: 1, side: 'south' },
+        windows: [
+          { id: 'front-window', x: 1, y: 1, side: 'south', size: 'small' },
+          { id: 'window-2', x: 0, y: 1, side: 'south', size: 'medium' },
+        ],
+      });
   } finally {
     await editor.app.close();
   }
@@ -235,6 +237,9 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     const previewHeight = () => gamePreview.evaluate((canvas: HTMLCanvasElement) => canvas.height);
     const singleStoreyHeight = await previewHeight();
     await window.getByRole('button', { name: 'Add floor', exact: true }).click();
+    const storeys = window.getByLabel('main storeys', { exact: true });
+    await storeys.fill('2');
+    await storeys.press('Enter');
     await expect.poll(previewHeight).toBeGreaterThan(singleStoreyHeight);
     twoStoreyHeight = await previewHeight();
     await window.getByRole('button', { name: 'Ground floor', exact: true }).click();
@@ -242,6 +247,10 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     const plan = window.getByLabel('Building plan');
     const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
     await plan.click({ position: { x: 2.5 * tile, y: 3.5 * tile } });
+    // Variants vary the block width within this range.
+    const range = window.getByLabel('main archetype width range', { exact: true });
+    await range.fill('3–5');
+    await range.press('Enter');
     await window.keyboard.press('Control+s');
     await expect
       .poll(async () => (await readSavedHouse())?.floors[0].stairsUp)
@@ -279,9 +288,9 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
       await readFile(path.join(project, 'buildings/terrace_variant.building.json'), 'utf8'),
     );
     expect(variant).toMatchObject({ id: 'base:terrace_variant', width: 6, depth: 5 });
-    expect(variant.floors[0].stairsUp).toEqual(source.floors[0].stairsUp);
-    expect(variant.floors[0].openings.slice(0, -1)).toEqual(source.floors[0].openings);
-    expect(variant.floors[0].openings.at(-1)).toMatchObject({ kind: 'window', y: 4 });
+    expect(variant.floors).toEqual(source.floors);
+    expect(variant.massing.entrance).toEqual(source.massing.entrance);
+    expect(variant.massing.blocks[0].width).not.toBe(source.massing.blocks[0].width);
     expect(await readSavedHouse()).toEqual(source);
 
     const { window } = finished;
@@ -311,28 +320,28 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     await addedRule.getByRole('button', { name: 'Remove rule' }).click();
     await expect.poll(readPreview).toBe(originalKitPreview);
     await window.getByRole('button', { name: 'Adornments and weathering' }).click();
-    const ridgeOpacity = window.getByRole('spinbutton', { name: 'Ridge contact shadow opacity' });
-    await ridgeOpacity.fill('0');
-    await ridgeOpacity.press('Enter');
+    const sideShadow = window.getByRole('spinbutton', { name: 'Side and reveal shadow width (pixels)' });
+    await sideShadow.fill('0');
+    await sideShadow.press('Enter');
     await expect.poll(async () => {
       const preview = await readPreview();
       return preview !== '' && preview !== originalKitPreview;
     }).toBe(true);
-    await ridgeOpacity.fill(String(originalKit.appearance.shadows.ridgeOpacity));
-    await ridgeOpacity.press('Enter');
+    await sideShadow.fill(String(originalKit.appearance.shadows.sidePixels));
+    await sideShadow.press('Enter');
     await expect.poll(readPreview).toBe(originalKitPreview);
     await window.getByRole('button', { name: 'Finish assets' }).click();
-    const roofEdge = window.getByLabel('Roof edge material');
-    await roofEdge.selectOption('');
+    const gableFill = window.getByLabel('Gable material');
+    await gableFill.selectOption('');
     await expect.poll(async () => {
       const preview = await readPreview();
       return preview !== '' && preview !== originalKitPreview;
     }).toBe(true);
-    await roofEdge.selectOption(originalKit.appearance.pieces.roofEdgeMaterial);
+    await gableFill.selectOption(originalKit.appearance.pieces.gableFill);
     await expect.poll(readPreview).toBe(originalKitPreview);
-    const shadowDepth = window.getByRole('spinbutton', { name: 'Gable shadow depth (pixels)' });
-    await shadowDepth.fill('0');
-    await shadowDepth.press('Enter');
+    const beamShadow = window.getByRole('spinbutton', { name: 'Beam shadow depth (pixels)' });
+    await beamShadow.fill('0');
+    await beamShadow.press('Enter');
     await expect.poll(async () => {
       const preview = await readPreview();
       return preview !== '' && preview !== originalKitPreview;
@@ -341,7 +350,7 @@ test('edits the terrace house and generates a variant from its saved plan', asyn
     await expect.poll(async () => {
       const text = await readFile(path.join(project, kitPath), 'utf8');
       try {
-        return JSON.parse(text).appearance.shadows.gablePixels;
+        return JSON.parse(text).appearance.shadows.beamPixels;
       } catch (error) {
         if (!(error instanceof SyntaxError)) throw error;
         return undefined;

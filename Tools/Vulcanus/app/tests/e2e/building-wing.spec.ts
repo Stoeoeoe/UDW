@@ -4,7 +4,7 @@ import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
 import type { Building } from '../../src/types/building';
 
-test('paints wing windows and redraws a courtyard in the building editor', async ({}, info) => {
+test('edits the wing house plan and the courtyard walls in the building editor', async ({}, info) => {
   test.setTimeout(90_000);
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   const project = info.outputPath('project');
@@ -30,7 +30,7 @@ test('paints wing windows and redraws a courtyard in the building editor', async
     await window.getByRole('button', { name: 'Choose editor' }).click();
     await window.getByRole('button', { name: 'Buildings', exact: true }).click();
     await window.getByText('Terrace House with Storage Wing', { exact: true }).first().dblclick();
-    await expect(window.getByText('Exterior · 4 × 2 tiles + 2 × 1 wing')).toBeVisible();
+    await expect(window.getByText('Exterior · 6 × 2 tiles')).toBeVisible();
     const game = window.getByLabel('Game camera preview');
     await expect.poll(() => game.evaluate((canvas: HTMLCanvasElement) => {
       const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -41,17 +41,18 @@ test('paints wing windows and redraws a courtyard in the building editor', async
     const orbit = window.getByLabel('3D orbit preview');
     const outside = await orbit.screenshot({ path: info.outputPath('wing-orbit.png') });
     await window.getByRole('button', { name: 'Hide roof', exact: true }).click();
-    await expect(window.getByText('Interior · 6 × 5 tiles + 4 × 3 wing')).toBeVisible();
+    await expect(window.getByText('Interior · 10 × 5 tiles')).toBeVisible();
     expect(await orbit.screenshot({ path: info.outputPath('wing-cutaway.png') })).not.toEqual(outside);
-    const name = window.getByLabel('Wing room', { exact: true });
+    const plan = window.getByLabel('Building plan');
+    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 10);
+    await plan.click({ position: { x: 7.5 * tile, y: 1.5 * tile } });
+    const name = window.getByLabel('Name', { exact: true });
     await name.fill('Pantry');
     await name.press('Enter');
     await window.keyboard.press('Control+s');
-    await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).wing.room)
+    await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).floors[0].rooms[1].name)
       .toBe('Pantry');
 
-    const plan = window.getByLabel('Building plan');
-    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 10);
     const windowCell = { x: 7.5 * tile, y: 2.5 * tile };
     await plan.click({ position: windowCell });
     await expect(window.getByLabel('Size', { exact: true })).toHaveValue('small');
@@ -69,7 +70,8 @@ test('paints wing windows and redraws a courtyard in the building editor', async
     await window.getByText('Courtyard House', { exact: true }).first().dblclick();
     await expect(window.getByText('Exterior · 8 × 6 tiles', { exact: true })).toBeVisible();
     await window.getByRole('button', { name: 'Zoom out', exact: true }).click();
-    await window.getByRole('button', { name: 'Draw courtyard (Y)', exact: true }).click();
+    // The massing's hole opens the court outside, so the plan's courtyard is not redrawn here.
+    await expect(window.getByRole('button', { name: 'Draw courtyard (Y)', exact: true })).toHaveCount(0);
     const courtTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 12);
     const readCourtyard = async (): Promise<Building | null> => {
       const contents = await readFile(path.join(project, 'buildings/courtyard-house.building.json'), 'utf8');
@@ -80,31 +82,12 @@ test('paints wing windows and redraws a courtyard in the building editor', async
         return null;
       }
     };
-    await plan.click({ position: { x: 5.5 * courtTile, y: 5.5 * courtTile } });
-    await window.keyboard.press('Control+s');
-    const savedCourts = async () => {
-      const saved = await readCourtyard();
-      return saved ? saved.courtyards ?? [] : null;
-    };
-    await expect.poll(savedCourts).toEqual([]);
-    const bounds = (await plan.boundingBox())!;
-    await window.mouse.move(bounds.x + 4.5 * courtTile, bounds.y + 4.5 * courtTile);
-    await window.mouse.down();
-    await window.mouse.move(bounds.x + 8.5 * courtTile, bounds.y + 7.5 * courtTile, { steps: 4 });
-    await window.mouse.up();
-    await window.keyboard.press('Control+s');
-    await expect.poll(savedCourts).toEqual([{ x: 4, y: 4, width: 5, depth: 4 }]);
-    await window.getByRole('button', { name: 'Door (D)', exact: true }).click();
-    await plan.click({ position: { x: 5.5 * courtTile, y: 8.5 * courtTile } });
-    await window.keyboard.press('Control+s');
-    await expect.poll(async () => (await readCourtyard())?.floors[0].openings)
-      .toContainEqual({ id: 'door-1', kind: 'door', x: 5, y: 8 });
     await window.getByRole('button', { name: 'Window (N)', exact: true }).click();
-    await plan.click({ position: { x: 5.5 * courtTile, y: 3.5 * courtTile } });
+    await plan.click({ position: { x: 6.5 * courtTile, y: 3.5 * courtTile } });
     await window.getByLabel('Size', { exact: true }).selectOption('small');
     await window.keyboard.press('Control+s');
     await expect.poll(async () => (await readCourtyard())?.floors[0].openings)
-      .toContainEqual({ id: 'window-1', kind: 'window', size: 'small', x: 5, y: 3 });
+      .toContainEqual({ id: 'window-1', kind: 'window', size: 'small', x: 6, y: 3 });
     await window.getByRole('button', { name: '3D orbit', exact: true }).click();
     const courtyardOrbit = window.getByLabel('3D orbit preview');
     const view = (await courtyardOrbit.boundingBox())!;

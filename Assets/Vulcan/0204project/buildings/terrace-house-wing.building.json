@@ -4,28 +4,136 @@
   "id": "base:terrace-house-wing",
   "name": "Terrace House with Storage Wing",
   "kit": "base:mediterranean",
-  "width": 6,
+  "width": 10,
   "depth": 5,
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "gable",
+          "ridge": "y",
+          "rise": 1.25
+        }
+      },
+      {
+        "id": "wing",
+        "x": 4,
+        "y": 0,
+        "width": 2,
+        "depth": 1,
+        "storeys": 1,
+        "height": 2,
+        "roof": {
+          "kind": "shed",
+          "side": "east",
+          "rise": 0.75
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 2,
+      "y": 1,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "front-window",
+        "x": 1,
+        "y": 1,
+        "side": "south",
+        "size": "small",
+        "bottom": 1.4375
+      },
+      {
+        "id": "wing-window",
+        "x": 5,
+        "y": 0,
+        "side": "south",
+        "size": "small",
+        "bottom": 0.875
+      }
+    ]
+  },
   "floors": [
     {
-      "innerWalls": [],
+      "innerWalls": [
+        {
+          "x": 5,
+          "y": 1,
+          "direction": "south",
+          "length": 1
+        }
+      ],
       "rooms": [
-        { "id": "room", "at": { "x": 2, "y": 2 }, "name": "Room", "floor": "limestone_paving" }
+        {
+          "id": "room",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Room",
+          "floor": "limestone_paving"
+        },
+        {
+          "id": "storage",
+          "at": {
+            "x": 7,
+            "y": 1
+          },
+          "name": "Storage",
+          "floor": "wood_floor"
+        }
       ],
       "openings": [
-        { "id": "entrance", "kind": "door", "x": 3, "y": 4 },
-        { "id": "front-window", "kind": "window", "size": "small", "x": 1, "y": 4 },
-        { "id": "wing-window", "kind": "window", "size": "small", "x": 7, "y": 2 }
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "id": "front-window",
+          "kind": "window",
+          "size": "small",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "id": "wing-window",
+          "kind": "window",
+          "size": "small",
+          "x": 7,
+          "y": 2
+        },
+        {
+          "id": "wing-passage",
+          "kind": "door",
+          "x": 5,
+          "y": 1
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 6,
+          "depth": 5
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "width": 5,
+          "depth": 3
+        }
       ]
     }
   ],
-  "wing": {
-    "offset": 0,
-    "span": 3,
-    "projection": 4,
-    "passage": 1,
-    "room": "Storage",
-    "floor": "wood_floor"
-  },
-  "roof": { "kind": "front-gable" }
+  "roof": {}
 }

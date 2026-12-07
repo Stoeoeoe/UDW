@@ -65,11 +65,13 @@ export interface BuildingArea {
 
 export type CompassSide = 'north' | 'south' | 'east' | 'west';
 
-/** A roof over one block. A gable's ridge runs along `ridge`; `rise` is the ridge height above the wall head. */
+/** A roof over one block. A gable's ridge runs along `ridge`; `rise` is the roof's height above the wall head. */
 export type BlockRoof =
   | { kind: 'flat' }
   | { kind: 'gable'; ridge: 'x' | 'y'; rise: number }
-  | { kind: 'hip'; rise: number };
+  | { kind: 'hip'; rise: number }
+  /** A lean-to falling towards `side`, where its eave is. */
+  | { kind: 'shed'; side: CompassSide; rise: number };
 
 /** A box of the exterior, in exterior tiles. Blocks merge into one shell. */
 export interface BuildingBlock extends BuildingArea {
@@ -96,18 +98,6 @@ export interface BuildingMassing {
   windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number }[];
 }
 
-export type BuildingRoofKind = 'side-gable' | 'front-gable' | 'cross-gable' | 'flat';
-
-/** Ground-floor room projecting east of the main plan. Offset and span run south from its north edge. */
-export interface BuildingWing {
-  offset: number;
-  span: number;
-  projection: number;
-  passage: number;
-  room: string;
-  floor: string;
-}
-
 export interface Courtyard {
   x: number;
   y: number;
@@ -115,18 +105,9 @@ export interface Courtyard {
   depth: number;
 }
 
-/** A hipped entrance tower projecting from the nave's south wall. */
-export interface BuildingTower {
-  width: number;
-  depth: number;
-  levels: number;
-  roofMaterial?: string;
-  roofPitch?: number;
-}
-
 /**
- * A building: its floors' plans on one grid of `width × depth` cells (outer walls included), its roof and chimney. The
- * 3D shell uses the same tile dimensions as the plan.
+ * A building: its floors' plans on one grid of `width × depth` cells (outer walls included), and the massing blocks
+ * that build its compact exterior.
  */
 export interface Building {
   formatVersion: 1;
@@ -138,12 +119,8 @@ export interface Building {
   depth: number;
   floors: BuildingFloor[];
   massing?: BuildingMassing;
-  wing?: BuildingWing;
   courtyards?: Courtyard[];
-  tower?: BuildingTower;
-  /** The column of the plan the chimney rises from. */
-  chimney?: { column: number };
-  roof: { kind: BuildingRoofKind; material?: string };
+  roof: { material?: string };
   /** The map that is this building's interior. */
   interiorMapId?: string;
   folderPath?: string;

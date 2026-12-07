@@ -79,22 +79,20 @@ describe('building plan validation', () => {
     ).toEqual(['Only one door may be in the south wall; doors entrance and second are.']);
     expect(check((b) => b.floors[0].openings.shift())).toEqual([
       'The building needs an entrance: a door in the south wall.',
+      'Link the exterior entrance to the ground floor door entrance.',
     ]);
     expect(
       check((b) => b.floors[0].openings.push({ ...b.floors[0].openings[1], id: 'window-3' })),
     ).toEqual(['Openings window-1 and window-3 are on the same cell.']);
   });
 
-  it('checks a door that leads nowhere, the chimney, unique IDs and the kit', () => {
+  it('checks a door that leads nowhere, unique IDs and the kit', () => {
     // A door in a wall stub has the same room on every side.
     const lonely = check((b) => {
       b.floors[0].innerWalls.push({ x: 1, y: 4, direction: 'east', length: 1 });
       b.floors[0].openings.push({ id: 'stuck', kind: 'door', x: 1, y: 4 });
     });
     expect(lonely).toContain('Door stuck does not lead from one room to another.');
-    expect(check((b) => (b.chimney = { column: 8 }))).toEqual([
-      'The chimney must stand on a column between the outer walls.',
-    ]);
     expect(check((b) => (b.floors[0].openings[1].id = 'entrance'))).toEqual([
       'The opening ID entrance is used more than once.',
     ]);

@@ -1,11 +1,9 @@
 import type { Building } from '../../types/building';
 import { seededRandom } from '../randomUtils';
-import { architecturePlanProblems, type ArchitectureKit } from './architectureKit';
-import { addOpening, openingRefusal } from './edit';
-import { floorPlan, withFloor, type FloorPlan } from './plan';
+import type { ArchitectureKit } from './architectureKit';
 import { validateBuildingPlan } from './validate';
 
-/** Adds a seeded front window while keeping the archetype's rooms, entry and lot. */
+/** Varies the widths of the archetype's blocks within their width ranges, keeping its rooms and entry. */
 export function generateBuildingVariant(
   archetype: Building,
   kit: ArchitectureKit,
@@ -17,39 +15,21 @@ export function generateBuildingVariant(
   const issues = validateBuildingPlan(archetype, kit);
   if (issues.length) throw new Error(issues.join(' '));
 
-  if (archetype.massing) {
-    const massing = archetype.massing;
-    if (!massing.blocks.some(({ widthRange }) => widthRange && widthRange[1] > widthRange[0]))
-      throw new Error('Set a width range on a block to generate a different shape.');
-    const { interiorMapId: _interior, ...template } = archetype;
-    for (let attempt = 0; attempt < 16; attempt++) {
-      const blocks = massing.blocks.map((block, index) => {
-        if (!block.widthRange) return block;
-        const [min, max] = block.widthRange;
-        return { ...block, width: min + Math.floor(seededRandom(index, attempt, seed) * (max - min + 1)) };
-      });
-      if (blocks.every(({ width }, index) => width === massing.blocks[index].width)) continue;
-      const candidate = { ...template, massing: { ...massing, blocks }, ...identity };
-      if (!validateBuildingPlan(candidate, kit).length) return structuredClone(candidate);
-    }
-    throw new Error('No different exterior within the width ranges kept the plan and its openings valid.');
-  }
-
-  const plan = floorPlan(archetype, 0);
-  const front = plan.depth - 1;
-  const candidates: FloorPlan[] = [];
-  for (let column = 1; column < plan.width - 1; column++) {
-    if (openingRefusal(plan, 'window', column, front, true)) continue;
-    for (const size of ['small', 'medium', 'large'] as const) {
-      const candidate = addOpening(plan, 'window', column, front, size);
-      if (!architecturePlanProblems(withFloor(archetype, 0, candidate), kit).length)
-        candidates.push(candidate);
-    }
-  }
-  if (!candidates.length) throw new Error('This archetype has no room for another front window.');
-
-  const selected = candidates[Math.floor(seededRandom(0, 0, seed) * candidates.length)];
+  const massing = archetype.massing!;
+  if (!massing.blocks.some(({ widthRange }) => widthRange && widthRange[1] > widthRange[0]))
+    throw new Error('Set a width range on a block to generate a different shape.');
   // An authored interior map has a single return entrance. A new house needs its own link.
-  const { interiorMapId: _interior, ...template } = withFloor(archetype, 0, selected);
-  return { ...structuredClone(template), ...identity };
+  const template = { ...archetype };
+  delete template.interiorMapId;
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const blocks = massing.blocks.map((block, index) => {
+      if (!block.widthRange) return block;
+      const [min, max] = block.widthRange;
+      return { ...block, width: min + Math.floor(seededRandom(index, attempt, seed) * (max - min + 1)) };
+    });
+    if (blocks.every(({ width }, index) => width === massing.blocks[index].width)) continue;
+    const candidate = { ...template, massing: { ...massing, blocks }, ...identity };
+    if (!validateBuildingPlan(candidate, kit).length) return structuredClone(candidate);
+  }
+  throw new Error('No different exterior within the width ranges kept the plan and its openings valid.');
 }

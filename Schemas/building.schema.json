@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "building.schema.json",
   "title": "Building",
-  "description": "A building (*.building.json): its floors' plans, roof and chimney, from which its exterior and interiors are composed out of its kit's pieces; see Tools/Vulcanus/app/docs/building-editor.md.",
+  "description": "A building (*.building.json): its floors' plans and massing, from which its exterior and interiors are composed out of its kit's pieces; see Tools/Vulcanus/app/docs/building-editor.md.",
   "type": "object",
   "required": [
     "formatVersion",
@@ -42,12 +42,12 @@
     "width": {
       "type": "integer",
       "minimum": 3,
-      "description": "Interior plan width in tiles, outer walls included. The editor derives the smaller exterior footprint."
+      "description": "Interior plan width in tiles, outer walls included. The massing gives the smaller exterior."
     },
     "depth": {
       "type": "integer",
       "minimum": 5,
-      "description": "Interior plan depth in tiles, outer walls included. The editor derives the smaller exterior footprint."
+      "description": "Interior plan depth in tiles, outer walls included. The massing gives the smaller exterior."
     },
     "floors": {
       "type": "array",
@@ -102,6 +102,14 @@
                       "kind": {"const": "hip"},
                       "rise": {"type": "number", "exclusiveMinimum": 0}
                     }
+                  },
+                  {
+                    "type": "object", "additionalProperties": false, "required": ["kind", "side", "rise"],
+                    "properties": {
+                      "kind": {"const": "shed"},
+                      "side": {"enum": ["north", "south", "east", "west"], "description": "The side the roof falls towards, where its eave is."},
+                      "rise": {"type": "number", "exclusiveMinimum": 0}
+                    }
                   }
                 ]
               }
@@ -152,31 +160,6 @@
         }
       }
     },
-    "wing": {
-      "type": "object",
-      "required": ["offset", "span", "projection", "passage", "room", "floor"],
-      "additionalProperties": false,
-      "properties": {
-        "offset": {"type": "integer", "minimum": 0},
-        "span": {"type": "integer", "minimum": 3},
-        "projection": {"type": "integer", "minimum": 2},
-        "passage": {"type": "integer", "minimum": 1},
-        "room": {"type": "string", "pattern": "\\S"},
-        "floor": {"type": "string", "pattern": "^[a-z0-9_]+$"}
-      }
-    },
-    "tower": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["width", "depth", "levels"],
-      "properties": {
-        "width": {"type": "integer", "minimum": 3},
-        "depth": {"type": "integer", "minimum": 3},
-        "levels": {"type": "integer", "minimum": 1},
-        "roofMaterial": {"type": "string", "pattern": "^[a-z0-9_]+$"},
-        "roofPitch": {"type": "number", "minimum": 0.25, "maximum": 3}
-      }
-    },
     "courtyards": {
       "type": "array",
       "items": {
@@ -191,36 +174,10 @@
         }
       }
     },
-    "chimney": {
-      "type": "object",
-      "required": [
-        "column"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "column": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Column of the plan the chimney rises from."
-        }
-      }
-    },
     "roof": {
       "type": "object",
-      "required": [
-        "kind"
-      ],
       "additionalProperties": false,
       "properties": {
-        "kind": {
-          "type": "string",
-          "enum": [
-            "side-gable",
-            "front-gable",
-            "cross-gable",
-            "flat"
-          ]
-        },
         "material": {
           "type": "string",
           "minLength": 1,

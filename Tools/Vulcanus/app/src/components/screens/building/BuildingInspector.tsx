@@ -1,19 +1,16 @@
 import { useState } from 'react';
-import { Button, Checkbox, HStack, Text, VStack } from '@chakra-ui/react';
+import { Button, HStack, Text, VStack } from '@chakra-ui/react';
 import type {
   Building,
   BuildingMassing,
   BuildingKit,
   BuildingOpening,
-  BuildingRoofKind,
   BlockRoof,
   BuildingBlock,
-  BuildingWing,
   CompassSide,
   WindowSize,
 } from '../../../types/building';
-import { floorName, floorPlan, southEntrance, wingWindowCell, withFloor } from '../../../lib/buildings/plan';
-import { entranceColumn, exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { floorName, floorPlan, southEntrance, withFloor } from '../../../lib/buildings/plan';
 import { exteriorTiles } from '../../../lib/buildings/exterior';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
@@ -63,13 +60,6 @@ function CommitField({
 const localId = (taken: string[], current: string) => (draft: string) =>
   LOCAL_ID_PATTERN.test(draft) && (draft === current || !taken.includes(draft));
 
-const ROOF_KINDS: { kind: BuildingRoofKind; label: string }[] = [
-  { kind: 'side-gable', label: 'Side gable' },
-  { kind: 'front-gable', label: 'Front gable' },
-  { kind: 'cross-gable', label: 'Cross gable (over the entrance room)' },
-  { kind: 'flat', label: 'Flat with parapet' },
-];
-
 export function BuildingInspector({
   building,
   floor,
@@ -99,7 +89,6 @@ export function BuildingInspector({
     selection?.kind === 'room' ? plan.rooms.find((r) => r.id === selection.id) : undefined;
   const opening =
     selection?.kind === 'opening' ? plan.openings.find((o) => o.id === selection.id) : undefined;
-  const chimney = selection?.kind === 'chimney' ? building.chimney : undefined;
 
   const resizeTo = (width: number, depth: number) => {
     if (building.massing) {
@@ -129,12 +118,13 @@ export function BuildingInspector({
   };
   const startExterior = () => {
     const door = southEntrance(building)!;
-    const bounds = exteriorFootprint(building);
-    const roof: BlockRoof = building.roof.kind === 'flat' ? { kind: 'flat' } :
-      { kind: 'gable', ridge: building.roof.kind === 'side-gable' ? 'x' : 'y', rise: 1 };
+    // Start from a block two-thirds as wide and half as deep as the plan.
+    const width = Math.max(2, Math.floor(building.width * 2 / 3));
+    const depth = Math.max(2, Math.floor(building.depth / 2));
     onChange({ ...building, massing: {
-      blocks: [{ id: 'main', x: 0, y: 0, ...bounds, storeys: building.floors.length, roof }],
-      entrance: { id: door.id, x: entranceColumn(building)!, y: bounds.depth - 1, side: 'south' },
+      blocks: [{ id: 'main', x: 0, y: 0, width, depth, storeys: building.floors.length,
+        roof: { kind: 'gable', ridge: 'x', rise: 1 } }],
+      entrance: { id: door.id, x: Math.floor((door.x + 0.5) * width / building.width), y: depth - 1, side: 'south' },
     }, floors: building.floors.map((level) => ({ ...level, footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] })) });
   };
   const changeBlock = (id: string, changes: Partial<BuildingBlock>) => {
@@ -142,19 +132,6 @@ export function BuildingInspector({
     onChange({ ...building, massing: { ...massing, blocks: massing.blocks.map((block) =>
       block.id === id ? { ...block, ...changes } : block) } });
   };
-  const { wing } = building;
-  const changeWing = (changes: Partial<BuildingWing>) => {
-    if (!wing) return;
-    const next = { ...wing, ...changes };
-    const ground = floorPlan(building, 0);
-    const openings = ground.openings.map((opening) =>
-      wingWindowCell(ground, opening.x, opening.y) ? { ...opening, y: next.offset + next.span - 1 } : opening);
-    if (openings.some((opening, index) =>
-      wingWindowCell(ground, ground.openings[index].x, ground.openings[index].y) &&
-      !wingWindowCell({ width: building.width, wing: next }, opening.x, opening.y))) return;
-    onChange(withFloor({ ...building, wing: next }, 0, { ...ground, openings }));
-  };
-
   const problems = issues.length ? (
     <VStack align="stretch" spacing={1}>
       <SectionLabel>Problems</SectionLabel>
@@ -284,25 +261,6 @@ export function BuildingInspector({
     );
   }
 
-  if (chimney) {
-    return (
-      <InspectorShell
-        title="Chimney"
-        subtitle={`Column ${chimney.column}`}
-        onDelete={() => {
-          onChange({ ...building, chimney: undefined });
-          onSelect(null);
-        }}
-        deleteLabel="Remove chimney"
-      >
-        <Text fontSize="sm" color="editorMutedText">
-          Choose the Chimney tool and click another column to move it.
-        </Text>
-        {problems}
-      </InspectorShell>
-    );
-  }
-
   return (
     <InspectorShell title="Building" subtitle={building.id}>
       <CommitField
@@ -316,7 +274,7 @@ export function BuildingInspector({
           aria-label="Kit"
           value={building.kit}
           onChange={(event) =>
-            onChange({ ...building, kit: event.target.value, roof: { kind: building.roof.kind } })
+            onChange({ ...building, kit: event.target.value, roof: {} })
           }
         >
           <option value="">Choose a kit…</option>
@@ -388,16 +346,20 @@ export function BuildingInspector({
           </HStack>
           <Field label="Roof profile">
             <CompactSelect aria-label={`${block.id} roof profile`}
-              value={block.roof.kind === 'gable' ? `gable-${block.roof.ridge}` : block.roof.kind} onChange={({ target }) => {
+              value={block.roof.kind === 'gable' ? `gable-${block.roof.ridge}`
+                : block.roof.kind === 'shed' ? `shed-${block.roof.side}` : block.roof.kind} onChange={({ target }) => {
                 const rise = block.roof.kind === 'flat' ? 1 : block.roof.rise;
-                const roofs: Record<string, BlockRoof> = { flat: { kind: 'flat' }, hip: { kind: 'hip', rise },
-                  'gable-x': { kind: 'gable', ridge: 'x', rise }, 'gable-y': { kind: 'gable', ridge: 'y', rise } };
-                changeBlock(block.id, { roof: roofs[target.value] });
+                const [kind, axis] = target.value.split('-');
+                changeBlock(block.id, { roof: kind === 'flat' ? { kind: 'flat' } : kind === 'hip' ? { kind: 'hip', rise }
+                  : kind === 'gable' ? { kind: 'gable', ridge: axis as 'x' | 'y', rise }
+                  : { kind: 'shed', side: axis as CompassSide, rise } });
               }}>
               <option value="flat">Flat</option>
               <option value="gable-y">Gable running north–south</option>
               <option value="gable-x">Gable running east–west</option>
               <option value="hip">Hip</option>
+              {(['south', 'north', 'east', 'west'] as const).map((side) =>
+                <option key={side} value={`shed-${side}`}>Shed falling {side}</option>)}
             </CompactSelect>
           </Field>
           {block.roof.kind !== 'flat' && <CommitField label={`${block.id} roof rise`} type="number" value={String(block.roof.rise)}
@@ -465,116 +427,9 @@ export function BuildingInspector({
           updateWindows([...windows, { id, ...cell, side: 'south', size: 'medium', bottom: 1 }]);
           selectWindow(id);
         }}>Add exterior window</Button>
-      </> : <>
-      {kit?.geometry.some(({ id }) => id === 'exterior_wall') && southEntrance(building) &&
-        !wing && !building.tower && !building.courtyards?.length && !building.chimney &&
+      </> : kit?.geometry.some(({ id }) => id === 'exterior_wall') && southEntrance(building) &&
         <Button size="xs" variant="outline" alignSelf="start" onClick={startExterior}>Author massing</Button>}
-      <SectionLabel>East wing</SectionLabel>
-      <Checkbox
-        size="sm"
-        isChecked={Boolean(wing)}
-        isDisabled={!wing && !kit?.geometry.some(({ id }) => id === 'shed_roof')}
-        onChange={({ target }) => {
-          if (target.checked) {
-            onChange({
-              ...building,
-              wing: { offset: 0, span: 3, projection: 4, passage: 1, room: 'Storage', floor: defaultFloor },
-            });
-          } else {
-            const ground = floorPlan(building, 0);
-            const openings = ground.openings.filter(({ x, y }) => !wingWindowCell(ground, x, y));
-            if (openings.length < ground.openings.length && !confirm('Remove the wing and its windows?')) return;
-            onChange(withFloor({ ...building, wing: undefined }, 0, { ...ground, openings }));
-          }
-        }}
-      >
-        Attach ground-floor wing
-      </Checkbox>
-      {wing && (
-        <>
-          <CommitField label="Wing room" value={wing.room} isValid={(draft) => !!draft.trim()}
-            onCommit={(room) => changeWing({ room })} />
-          <Field label="Wing floor">
-            <CompactSelect aria-label="Wing floor" value={wing.floor}
-              onChange={({ target }) => changeWing({ floor: target.value })}>
-              {(kit?.floors.includes(wing.floor) ? kit.floors : [wing.floor, ...(kit?.floors ?? [])])
-                .map((material) => <option key={material} value={material}>{material}</option>)}
-            </CompactSelect>
-          </Field>
-          {([
-            ['offset', 'Offset from north', 0], ['span', 'Length along wall', 3],
-            ['projection', 'Projection from wall', 2], ['passage', 'Passage row from north', 1],
-          ] as const).map(([field, label, min]) => (
-            <CommitField key={field} label={label} type="number" value={String(wing[field])}
-              isValid={size(min)} onCommit={(draft) => changeWing({ [field]: Number(draft) })} />
-          ))}
-        </>
-      )}
-      <Field label="Roof">
-        <CompactSelect
-          aria-label="Roof"
-          value={building.roof.kind}
-          onChange={(e) =>
-            onChange({
-              ...building,
-              // A flat roof is finished in the wall material, so it drops any roof material.
-              roof: e.target.value === 'flat'
-                ? { kind: 'flat' }
-                : { ...building.roof, kind: e.target.value as BuildingRoofKind },
-            })
-          }
-        >
-          {ROOF_KINDS.filter(
-            // A 3D kit offers its own roof kinds; keep the current choice visible so its problem shows.
-            ({ kind }) =>
-              kind === building.roof.kind ||
-              (kit ? (kit.appearance.roof.kinds as string[]).includes(kind) : kind !== 'flat'),
-          ).map((entry) => (
-            <option key={entry.kind} value={entry.kind}>
-              {entry.label}
-            </option>
-          ))}
-        </CompactSelect>
-      </Field>
-      <SectionLabel>Entrance tower</SectionLabel>
-      <Checkbox size="sm" isChecked={!!building.tower}
-        isDisabled={!building.tower && (building.roof.kind !== 'front-gable' || !kit?.geometry.some(({ id }) => id === 'hip_roof'))}
-        onChange={({ target }) => onChange({
-          ...building,
-          tower: target.checked ? { width: 3, depth: 3, levels: 1 } : undefined,
-        })}>
-        Attach entrance tower
-      </Checkbox>
-      {building.tower && ([
-        ['width', 'Tower width', 3], ['depth', 'Tower depth', 3], ['levels', 'Levels above nave', 1],
-      ] as const).map(([field, label, min]) => (
-        <CommitField key={field} label={label} type="number" value={String(building.tower![field])}
-          isValid={(value) => size(min)(value) && (field !== 'levels' || Number(value) <= 3)}
-          onCommit={(value) => onChange({ ...building, tower: { ...building.tower!, [field]: Number(value) } })} />
-      ))}
-      {kit && building.tower && (
-        <>
-          <Field label="Tower roof material">
-            <CompactSelect aria-label="Tower roof material" value={building.tower.roofMaterial ?? ''}
-              onChange={({ target }) => onChange({
-                ...building, tower: { ...building.tower!, roofMaterial: target.value || undefined },
-              })}>
-              <option value="">Match nave</option>
-              {kit.materials.filter(({ category }) => category === 'roof').map(({ id }) => (
-                <option key={id} value={id}>{id}</option>
-              ))}
-            </CompactSelect>
-          </Field>
-          <CommitField label="Tower roof pitch" type="number"
-            value={building.tower.roofPitch?.toString() ?? ''}
-            isValid={(value) => value.trim() === '' || Number(value) >= 0.25 && Number(value) <= 3}
-            onCommit={(value) => onChange({
-              ...building, tower: { ...building.tower!, roofPitch: value.trim() === '' ? undefined : Number(value) },
-            })} />
-        </>
-      )}
-      </>}
-      {kit && (massing || building.roof.kind !== 'flat') && (
+      {kit && (
         <Field label="Roof material">
           <CompactSelect
             aria-label="Roof material"
@@ -597,18 +452,6 @@ export function BuildingInspector({
           </CompactSelect>
         </Field>
       )}
-      {!massing && <Checkbox
-        size="sm"
-        isChecked={!!building.chimney}
-        onChange={(e) =>
-          onChange({
-            ...building,
-            chimney: e.target.checked ? { column: Math.floor(building.width / 2) } : undefined,
-          })
-        }
-      >
-        Chimney
-      </Checkbox>}
       {problems}
     </InspectorShell>
   );
