@@ -196,7 +196,12 @@ test('edits the terrace house massing and generates a variant from its saved pla
     await window.getByRole('button', { name: 'Game camera', exact: true }).click();
     await expect.poll(readPreview).toBe(before);
     // The exterior follows the massing: move its entrance and pin another window.
-    const entranceX = window.getByLabel('Entrance X', { exact: true });
+    await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
+    const massing = window.getByLabel('Building massing');
+    // The 4 × 2 massing, with one tile of margin around it.
+    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
+    await massing.click({ position: { x: 3.5 * massingTile, y: 2.9 * massingTile } });
+    const entranceX = window.getByLabel('X', { exact: true });
     await entranceX.fill('3');
     await entranceX.press('Enter');
     await expect
@@ -206,7 +211,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
       })
       .toBe(true);
     const movedDoor = await readPreview();
-    await window.getByRole('button', { name: 'Add exterior window', exact: true }).click();
+    await window.getByRole('button', { name: 'Add window', exact: true }).click();
     await expect
       .poll(async () => {
         const preview = await readPreview();
@@ -237,20 +242,25 @@ test('edits the terrace house massing and generates a variant from its saved pla
     const previewHeight = () => gamePreview.evaluate((canvas: HTMLCanvasElement) => canvas.height);
     const singleStoreyHeight = await previewHeight();
     await window.getByRole('button', { name: 'Add floor', exact: true }).click();
-    const storeys = window.getByLabel('main storeys', { exact: true });
+    await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
+    const massing = window.getByLabel('Building massing');
+    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
+    await massing.click({ position: { x: 2 * massingTile, y: 1.5 * massingTile } });
+    const storeys = window.getByLabel('Storeys', { exact: true });
     await storeys.fill('2');
     await storeys.press('Enter');
     await expect.poll(previewHeight).toBeGreaterThan(singleStoreyHeight);
     twoStoreyHeight = await previewHeight();
+    // Variants vary the block width within this range.
+    const range = window.getByLabel('Archetype width range', { exact: true });
+    await range.fill('3–5');
+    await range.press('Enter');
+    await window.getByRole('button', { name: 'Interior plan', exact: true }).click();
     await window.getByRole('button', { name: 'Ground floor', exact: true }).click();
     await window.getByRole('button', { name: 'Stairs up (S)', exact: true }).click();
     const plan = window.getByLabel('Building plan');
     const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
     await plan.click({ position: { x: 2.5 * tile, y: 3.5 * tile } });
-    // Variants vary the block width within this range.
-    const range = window.getByLabel('main archetype width range', { exact: true });
-    await range.fill('3–5');
-    await range.press('Enter');
     await window.keyboard.press('Control+s');
     await expect
       .poll(async () => (await readSavedHouse())?.floors[0].stairsUp)

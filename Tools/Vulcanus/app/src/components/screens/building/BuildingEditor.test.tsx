@@ -122,6 +122,38 @@ describe('building editor', () => {
     expect(ground().rooms[0].name).toBe('Hall');
   });
 
+  it('selects massing items on the exterior view and edits, adds and deletes them', () => {
+    const shell = { ...start(), massing: farmhouse().massing };
+    useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    const massing = () => screen.getByLabelText('Building massing');
+    // Exterior tiles, with one tile of margin around the blocks.
+    const at = (x: number, y: number) => ({ clientX: (x + 1) * 48, clientY: (y + 1) * 48 });
+    fireEvent.pointerDown(massing(), at(2.5, 1.5));
+    const storeys = screen.getByLabelText('Storeys');
+    fireEvent.change(storeys, { target: { value: '2' } });
+    fireEvent.blur(storeys);
+    expect(building().massing!.blocks[0].storeys).toBe(2);
+
+    fireEvent.pointerDown(massing(), at(4.5, 3.9));
+    expect(screen.getByText('Door entrance')).toBeTruthy();
+    fireEvent.pointerDown(massing(), at(1.5, 3.9));
+    fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'large' } });
+    expect(building().massing!.windows![0].size).toBe('large');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add window' }));
+    expect(screen.getByText('window-2')).toBeTruthy();
+    // Edits closer together than the history's merge window undo as one.
+    const later = Date.now() + 1000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete window' }));
+    expect(building().massing!.windows!.map(({ id }) => id)).toEqual(['window-1']);
+    act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
+    expect(building().massing!.windows!.map(({ id }) => id)).toEqual(['window-1', 'window-2']);
+    clock.mockRestore();
+  });
+
   it('adds a floor above, with stairs up to it from the floor below', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Add floor' }));

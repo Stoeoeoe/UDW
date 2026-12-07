@@ -107,9 +107,17 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     });
     await window.getByText('Chapel with Bell Tower', { exact: true }).first().dblclick();
     await expect(window.getByText('Exterior · 11 × 10 tiles', { exact: true })).toBeVisible();
-    await expect(window.getByLabel('transept roof profile', { exact: true })).toHaveValue('gable-x');
-    await expect(window.getByLabel('belfry roof rise', { exact: true })).toHaveValue('1.25');
-    await expect(window.getByLabel('belfry height', { exact: true })).toHaveValue('5.75');
+    await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
+    const chapelMassing = window.getByLabel('Building massing');
+    // The 11 × 10 massing, with one tile of margin around it.
+    const massingTile = await chapelMassing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 13);
+    await chapelMassing.click({ position: { x: 1.5 * massingTile, y: 5.5 * massingTile } });
+    await expect(window.getByLabel('Roof', { exact: true })).toHaveValue('gable-x');
+    await chapelMassing.click({ position: { x: 6.5 * massingTile, y: 9.5 * massingTile } });
+    await expect(window.getByLabel('Roof rise', { exact: true })).toHaveValue('1.25');
+    await expect(window.getByLabel('Wall height', { exact: true })).toHaveValue('5.75');
+    await chapelMassing.screenshot({ path: info.outputPath('chapel-massing.png') });
+    await window.getByRole('button', { name: 'Interior plan', exact: true }).click();
     const chapel = window.getByLabel('Game camera preview');
     await expect.poll(() => chapel.evaluate((canvas: HTMLCanvasElement) =>
       canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(

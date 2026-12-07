@@ -18,11 +18,13 @@ import { ToolbarToggleButton } from '../../common/Toolbar';
 import { EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { PlanCanvas, type PlanSelection, type PlanTool } from './PlanCanvas';
+import { MassingCanvas } from './MassingCanvas';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
 import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
+import { withNewBlock, withNewWindow, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
@@ -62,6 +64,12 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const [scale, setScale] = useState(3);
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
+  const [view, setView] = useState<'plan' | 'massing'>('plan');
+  const massingView = view === 'massing' && building.massing;
+  const showView = (next: typeof view) => {
+    setView(next);
+    setSelection(null);
+  };
   const tools = TOOLS.filter(({ tool }) => building.massing
     ? tool !== 'courtyard' : tool !== 'footprint' && tool !== 'cut-footprint');
   // Undo can take away the floor being shown.
@@ -98,6 +106,16 @@ function BuildingWorkspace({ building }: { building: Building }) {
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.target !== event.currentTarget) return; // Typing in a field.
+    if (massingView) {
+      if (event.key === 'Delete' && selection && 'id' in selection) {
+        const next = withoutMassingItem(building, selection.kind, selection.id);
+        if (next) {
+          change(next);
+          setSelection(null);
+        }
+      }
+      return;
+    }
     const shortcut = tools.find((entry) => entry.key === event.key.toLowerCase());
     if (shortcut && !event.ctrlKey && !event.metaKey) setTool(shortcut.tool);
     if (event.key === 'Delete' && selection?.kind === 'opening') {
@@ -110,6 +128,13 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const plan = (
     <Flex direction="column" h="full" tabIndex={0} onKeyDown={onKeyDown} outline="none">
       <HStack px={4} pt={3} spacing={2}>
+        {building.massing && (
+          <ButtonGroup size="xs" isAttached variant="outline">
+            <Button isActive={view === 'plan'} onClick={() => showView('plan')}>Interior plan</Button>
+            <Button isActive={view === 'massing'} onClick={() => showView('massing')}>Exterior massing</Button>
+          </ButtonGroup>
+        )}
+        {!massingView && <>
         <ButtonGroup size="xs" isAttached variant="outline">
           {building.floors.map((_, index) => (
             <Button key={index} isActive={index === floor} onClick={() => showFloor(index)}>
@@ -125,9 +150,23 @@ function BuildingWorkspace({ building }: { building: Building }) {
             Remove top floor
           </Button>
         )}
+        </>}
       </HStack>
       <HStack px={4} pt={2} spacing={1}>
-        {tools.map((entry) => (
+        {massingView && <>
+          <Button size="xs" variant="outline" onClick={() => {
+            const added = withNewBlock(building);
+            change(added.building);
+            setSelection({ kind: 'block', id: added.id });
+          }}>Add block</Button>
+          <Button size="xs" variant="outline" onClick={() => {
+            const added = withNewWindow(building);
+            if (!added) return;
+            change(added.building);
+            setSelection({ kind: 'window', id: added.id });
+          }}>Add window</Button>
+        </>}
+        {!massingView && tools.map((entry) => (
           <ToolbarToggleButton
             key={entry.tool}
             label={entry.label}
@@ -151,7 +190,9 @@ function BuildingWorkspace({ building }: { building: Building }) {
         />
       </HStack>
       <Box flex={1} overflow="auto">
-        <PlanCanvas
+        {massingView ? (
+          <MassingCanvas massing={massingView} scale={scale} selection={selection} onSelect={setSelection} />
+        ) : <PlanCanvas
           building={building}
           floor={floor}
           issues={issues}
@@ -161,7 +202,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
           defaultFloor={defaultFloor}
           onChange={change}
           onSelect={setSelection}
-        />
+        />}
       </Box>
     </Flex>
   );
@@ -192,7 +233,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
                 </Text>
               )
             }
-            primaryLabel="Plan"
+            primaryLabel={massingView ? 'Massing' : 'Plan'}
             previewLabel="Preview"
           />
         }

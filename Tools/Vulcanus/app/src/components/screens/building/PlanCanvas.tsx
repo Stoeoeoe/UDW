@@ -29,8 +29,11 @@ import {
 export type PlanTool = 'select' | 'wall' | 'erase' | 'door' | 'window' | 'stairs' | 'courtyard' |
   'footprint' | 'cut-footprint';
 
+/** A room or opening of the plan, or an item of the massing. */
 export type PlanSelection =
-  { kind: 'room'; id: string } | { kind: 'opening'; id: string } | null;
+  | { kind: 'room' | 'opening' | 'block' | 'hole' | 'window'; id: string }
+  | { kind: 'entrance' }
+  | null;
 
 type Cell = { x: number; y: number };
 const rectangle = (start: Cell, end: Cell) => ({
