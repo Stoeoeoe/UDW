@@ -285,11 +285,10 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
         append(deck, patch.map((p) => [p.x, plane.offset, p.y - depth]), ([x, , z]) => [x, -z]);
         continue;
       }
-      append(roof, patch.map((p) => [p.x, value(plane, p), p.y - depth]), ([x, h, z]) => {
-        // Match the course elevation on both sides of each hip.
-        if (plane.hipRunPerRise) return [sideSlope ? -z : x, (h - plane.eave) * plane.hipRunPerRise];
-        return [x, sideSlope ? -z : h - z];
-      });
+      // Courses run up the slope as the game camera sees it. Every hip slope uses that rule, so the courses on both
+      // sides of each hip line meet.
+      append(roof, patch.map((p) => [p.x, value(plane, p), p.y - depth]), ([x, h, z]) =>
+        [x, sideSlope && !plane.hipRunPerRise ? -z : h - z]);
     }
 
     for (const { side, dx, dy, turn } of wallDirections) {
