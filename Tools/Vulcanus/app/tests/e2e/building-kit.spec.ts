@@ -196,7 +196,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
     await window.getByRole('button', { name: 'Game camera', exact: true }).click();
     await expect.poll(readPreview).toBe(before);
     // The exterior follows the massing: move its entrance and pin another window.
-    await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
+    await window.getByRole('button', { name: 'Exterior', exact: true }).click();
     const massing = window.getByLabel('Building massing');
     // The 6 tile wide plan bounds, with one tile of margin around them.
     const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 8);
@@ -266,7 +266,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
     const previewHeight = () => gamePreview.evaluate((canvas: HTMLCanvasElement) => canvas.height);
     const singleStoreyHeight = await previewHeight();
     await window.getByRole('button', { name: 'Add floor', exact: true }).click();
-    await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
+    await window.getByRole('button', { name: 'Exterior', exact: true }).click();
     const massing = window.getByLabel('Building massing');
     const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 8);
     await massing.click({ position: { x: 2 * massingTile, y: 1.5 * massingTile } });
@@ -279,7 +279,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
     const range = window.getByLabel('Archetype width range', { exact: true });
     await range.fill('3–5');
     await range.press('Enter');
-    await window.getByRole('button', { name: 'Interior plan', exact: true }).click();
+    await window.getByRole('button', { name: 'Interior', exact: true }).click();
     await window.getByRole('button', { name: 'Ground floor', exact: true }).click();
     await window.getByRole('button', { name: 'Stairs up (S)', exact: true }).click();
     const plan = window.getByLabel('Building plan');

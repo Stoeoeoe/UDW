@@ -6,6 +6,7 @@ import {
   openingRefusal,
   reconcile,
   resize,
+  turnBuilding,
   wallLine,
 } from './edit';
 import { farmhouse as farmhouseBuilding, twoStoreyFarmhouse } from './farmhouse.fixture';
@@ -13,6 +14,8 @@ import { floorPlan } from './plan';
 
 const farmhouse = () => floorPlan(farmhouseBuilding(), 0);
 import { validateBuildingPlan } from './validate';
+import { exteriorProblems } from './exterior';
+import type { Building } from '../../types/building';
 
 describe('editing a building', () => {
   it('draws a wall along the axis the drag moved most, inside the outer walls only', () => {
@@ -119,5 +122,54 @@ describe('editing a building', () => {
   it('leaves a valid building as it is', () => {
     expect(reconcile(farmhouse(), 'floor_boards')).toEqual(farmhouse());
     expect(validateBuildingPlan(farmhouseBuilding())).toEqual([]);
+  });
+});
+
+describe('turning a building', () => {
+  const turn = (building: Building) => {
+    const turned = turnBuilding(building);
+    if (typeof turned === 'string') throw new Error(turned);
+    return turned;
+  };
+
+  it('turns the plan and massing a quarter clockwise', () => {
+    const turned = turn(farmhouseBuilding());
+    expect([turned.width, turned.depth]).toEqual([8, 9]);
+    const [ground] = turned.floors;
+    expect(ground.innerWalls).toEqual([{ x: 1, y: 4, direction: 'east', length: 6 }]);
+    expect(ground.rooms.find(({ id }) => id === 'kitchen')!.at).toEqual({ x: 4, y: 2 });
+    expect(ground.openings.find(({ id }) => id === 'inner-door')).toMatchObject({ x: 2, y: 4 });
+    expect(turned.massing!.blocks[0]).toMatchObject({ x: 4, y: 0, width: 4, depth: 6, roof: { kind: 'gable', ridge: 'y' } });
+    expect(turned.massing!.windows![0]).toMatchObject({ x: 4, y: 1, side: 'west' });
+  });
+
+  it('moves the entrance back to the middle of the south wall, inside and out, and stays valid', () => {
+    const turned = turn(farmhouseBuilding());
+    expect(turned.floors[0].openings.find(({ id }) => id === 'entrance')).toMatchObject({ x: 3, y: 8 });
+    expect(turned.massing!.entrance).toMatchObject({ y: 5, side: 'south' });
+    expect([5, 6]).toContain(turned.massing!.entrance.x);
+    expect(validateBuildingPlan(turned)).toEqual([]);
+    expect(exteriorProblems(turned)).toEqual([]);
+  });
+
+  it('comes back to the same shape after four turns', () => {
+    const building = farmhouseBuilding();
+    const back = turn(turn(turn(turn(building))));
+    expect([back.width, back.depth]).toEqual([building.width, building.depth]);
+    expect(back.massing!.blocks).toEqual(building.massing!.blocks);
+    expect(back.floors[0].innerWalls).toEqual(building.floors[0].innerWalls);
+  });
+
+  it('turns lean-tos with the building and drops archetype width ranges', () => {
+    const building = farmhouseBuilding();
+    building.massing!.blocks = [{ ...building.massing!.blocks[0], roof: { kind: 'shed', side: 'east', rise: 1 }, widthRange: [5, 7] }];
+    const [block] = turn(building).massing!.blocks;
+    expect(block.roof).toEqual({ kind: 'shed', side: 'south', rise: 1 });
+    expect(block.widthRange).toBeUndefined();
+  });
+
+  it('refuses buildings with stairs and plans too narrow to stand deep enough', () => {
+    expect(turnBuilding(twoStoreyFarmhouse())).toMatch(/Stairs/);
+    expect(turnBuilding({ ...farmhouseBuilding(), width: 4 })).toMatch(/at least 5 tiles wide/);
   });
 });

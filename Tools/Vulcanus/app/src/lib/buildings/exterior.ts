@@ -63,6 +63,11 @@ function roofPlanes({ x, y, width, depth, roof }: BuildingBlock, height: number)
   ];
 }
 
+/** The height of a block's roof over a point in tiles, given its wall head: the lowest of its roof planes there. */
+export function roofHeightAt(block: BuildingBlock, head: number, point: Cell) {
+  return Math.min(...roofPlanes(block, head).map((plane) => value({ ...plane, eave: 0, girts: [] }, point)));
+}
+
 const inHole = ({ holes = [] }: BuildingMassing, x: number, y: number) => holes.some((hole) => insideArea(hole, x, y));
 
 function cells(massing: BuildingMassing) {
@@ -112,6 +117,15 @@ const openingsOf = ({ entrance, doors = [], windows = [] }: BuildingMassing, kit
 function openingArt(kit: ArchitectureKit, opening: ReturnType<typeof openingsOf>[number]) {
   return 'size' in opening ? windowArt(kit, opening.size) :
     kit.sprites.find(({ id, placement }) => id === kit.appearance.pieces.door && placement === 'wall');
+}
+
+/** Each exterior opening's face and the size of its art in tiles, without art when the kit has none for it. */
+export function exteriorOpeningFrames(massing: BuildingMassing, kit: ArchitectureKit) {
+  return openingsOf(massing, kit).map((opening) => {
+    const [width, height] = openingArt(kit, opening)?.pixels ?? [0, 0];
+    const kind = 'size' in opening ? 'window' as const : 'entrance' in opening ? 'entrance' as const : 'door' as const;
+    return { ...opening, kind, width: width / kit.pixelsPerTile, height: height / kit.pixelsPerTile };
+  });
 }
 
 export function exteriorProblems(building: Building, kit?: ArchitectureKit): string[] {

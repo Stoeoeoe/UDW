@@ -18,6 +18,11 @@ beforeAll(() => {
     { get: (_target, key) => (key === 'canvas' ? {} : () => undefined) },
   );
   HTMLCanvasElement.prototype.getContext = (() => context) as never;
+  // Nor layout: the canvas fits nothing to its pane and keeps the default zoom.
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
 });
 
 // A plan before its massing is authored: the plan tools edit it freely.
@@ -126,7 +131,7 @@ describe('building editor', () => {
     const shell = { ...start(), massing: farmhouse().massing };
     useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     const massing = () => screen.getByLabelText('Building massing');
     // Exterior tiles, with one tile of margin around the blocks.
     const at = (x: number, y: number) => ({ clientX: (x + 1) * 48, clientY: (y + 1) * 48 });
@@ -160,7 +165,7 @@ describe('building editor', () => {
     const shell = { ...start(), massing: farmhouse().massing };
     useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     const massing = () => screen.getByLabelText('Building massing');
     const at = (x: number, y: number) => ({ clientX: (x + 1) * 48, clientY: (y + 1) * 48 });
     let now = Date.now();
@@ -195,7 +200,7 @@ describe('building editor', () => {
     const shell = { ...plan, floors: [{ ...ground, openings: [...ground.openings, { id: 'back', kind: 'door' as const, x: 0, y: 2 }] }] };
     useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Door (D)' }));
     fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: 1.1 * 48, clientY: 2.5 * 48 });
     expect(building().massing!.doors).toEqual([{ id: 'back', x: 0, y: 1, side: 'west' }]);
@@ -204,16 +209,15 @@ describe('building editor', () => {
     expect(building().massing!.doors).toEqual([]);
   });
 
-  it("changes the selected block's roof with the toolbar buttons", () => {
+  it("changes the selected block's roof in the inspector", () => {
     const shell = { ...start(), massing: farmhouse().massing };
     useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
-    expect(screen.queryByRole('button', { name: 'Hip' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: 3.5 * 48, clientY: 2.5 * 48 });
-    fireEvent.click(screen.getByRole('button', { name: 'Hip' }));
+    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'hip' } });
     expect(building().massing!.blocks[0].roof).toEqual({ kind: 'hip', rise: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Shed S' }));
+    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shed-south' } });
     expect(building().massing!.blocks[0].roof).toEqual({ kind: 'shed', side: 'south', rise: 1 });
   });
 

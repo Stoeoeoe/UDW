@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Button, ButtonGroup, HStack, Text } from '@chakra-ui/react';
+import { Box, Button, ButtonGroup, Text } from '@chakra-ui/react';
 import type { Building, BuildingMassing } from '../../../types/building';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { blockHeight } from '../../../lib/buildings/exterior';
@@ -138,23 +138,13 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
   const block = shown && massing.blocks.find(({ id }) => id === shown.id);
   const describe = block && `${block.id}: wall ${heads.get(block.id)}` +
     (block.roof.kind === 'flat' ? ', flat roof' : `, roof rise ${block.roof.rise}`);
-  const hint = drag ? describe
-    : hovered?.handle === 'wall' ? `${describe} — drag to change the wall height.`
-    : hovered?.handle === 'roof' ? `${describe} — drag to change the roof rise.`
-    : hovered ? `${describe} — drag its wall head or roof peak.`
-    : 'Drag a wall head or a roof peak to change its height, in quarter tiles.';
 
   return (
     <Box px={4} pb={4}>
-      <HStack spacing={2} mb={2}>
-        <ButtonGroup size="xs" isAttached variant="outline">
-          <Button isActive={view === 'front'} onClick={() => setView('front')}>Front</Button>
-          <Button isActive={view === 'side'} onClick={() => setView('side')}>Side</Button>
-        </ButtonGroup>
-        <Text fontSize="xs" color="editorMutedText">
-          {view === 'front' ? 'Seen from the south, west on the left.' : 'Seen from the east, south on the left.'}
-        </Text>
-      </HStack>
+      <ButtonGroup size="xs" isAttached variant="outline" mb={2}>
+        <Button isActive={view === 'front'} title="Seen from the south" onClick={() => setView('front')}>Front</Button>
+        <Button isActive={view === 'side'} title="Seen from the east" onClick={() => setView('side')}>Side</Button>
+      </ButtonGroup>
       <Box as="span" display="inline-block"
         cursor={drag || hovered?.handle ? 'ns-resize' : hovered ? 'pointer' : 'default'}>
         <canvas
@@ -175,7 +165,7 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
           onPointerUp={(event) => release(pointAt(event))}
         />
       </Box>
-      <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>{hint}</Text>
+      <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>{describe}</Text>
     </Box>
   );
 }

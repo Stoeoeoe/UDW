@@ -11,6 +11,14 @@ test('edits the wing house plan and the courtyard walls in the building editor',
   for (const folder of ['assets/kits', 'buildings', 'kits', 'maps', 'tilesets'])
     await mkdir(path.join(project, folder), { recursive: true });
   const house = 'buildings/terrace-house-wing.building.json';
+  // A poll can catch the file while the save is still writing it.
+  const savedHouse = async () => {
+    try {
+      return JSON.parse(await readFile(path.join(project, house), 'utf8'));
+    } catch {
+      return undefined;
+    }
+  };
   for (const filename of [
     'vulcan.vproj', 'kits/mediterranean.kit.json', 'kits/middle-eastern.kit.json', house,
     'buildings/courtyard-house.building.json', 'buildings/chapel.building.json',
@@ -58,7 +66,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await name.fill('Pantry');
     await name.press('Enter');
     await window.keyboard.press('Control+s');
-    await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).floors[0].rooms[1].name)
+    await expect.poll(async () => (await savedHouse())?.floors[0].rooms[1].name)
       .toBe('Pantry');
 
     // Baking creates the interior map from the plan and links the building to it.
@@ -80,7 +88,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
       targetMapId: 'base:terrace-house-wing_interior', targetAnchorId: 'baked-door-entrance-arrival',
     })]);
     await window.keyboard.press('Control+s');
-    await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).interiorMapId)
+    await expect.poll(async () => (await savedHouse())?.interiorMapId)
       .toBe('base:terrace-house-wing_interior');
 
     const windowCell = { x: 7.5 * tile, y: 2.5 * tile };
@@ -93,8 +101,8 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await window.getByLabel('Size', { exact: true }).selectOption('small');
     await window.keyboard.press('Control+s');
     await expect.poll(async () => {
-      const saved = JSON.parse(await readFile(path.join(project, house), 'utf8'));
-      return saved.floors[0].openings.find(({ x, y }: { x: number; y: number }) => x === 7 && y === 2);
+      const saved = await savedHouse();
+      return saved?.floors[0].openings.find(({ x, y }: { x: number; y: number }) => x === 7 && y === 2);
     }).toMatchObject({ id: 'window-1', kind: 'window', size: 'small' });
 
     await window.getByText('Courtyard House', { exact: true }).first().dblclick();
@@ -136,7 +144,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     });
     await window.getByText('Chapel with Bell Tower', { exact: true }).first().dblclick();
     await expect(window.getByText('Exterior · 11 × 10 tiles', { exact: true })).toBeVisible();
-    await window.getByRole('button', { name: 'Exterior massing', exact: true }).click();
+    await window.getByRole('button', { name: 'Exterior', exact: true }).click();
     const chapelMassing = window.getByLabel('Building massing');
     // The 17 tile wide plan bounds, with one tile of margin around them.
     const massingTile = await chapelMassing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 19);
@@ -146,7 +154,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect(window.getByLabel('Roof rise', { exact: true })).toHaveValue('1.25');
     await expect(window.getByLabel('Wall height', { exact: true })).toHaveValue('5.75');
     await chapelMassing.screenshot({ path: info.outputPath('chapel-massing.png') });
-    await window.getByRole('button', { name: 'Interior plan', exact: true }).click();
+    await window.getByRole('button', { name: 'Interior', exact: true }).click();
     const chapel = window.getByLabel('Game camera preview');
     await expect.poll(() => chapel.evaluate((canvas: HTMLCanvasElement) =>
       canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(

@@ -308,9 +308,7 @@ export function PlanCanvas({
         }}
       />
       <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>
-        {refusal ?? (tool === 'courtyard'
-          ? 'Drag to draw a courtyard. Click inside one to remove it.'
-          : drawFootprint ? 'Drag to change this floor’s footprint.' : hover ? `(${hover.x}, ${hover.y})` : '')}
+        {refusal}
       </Text>
     </Box>
   );

@@ -6,19 +6,17 @@ import { exteriorTiles } from '../../../lib/buildings/exterior';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import {
   areaHandle,
-  draggedArea,
+  draggedMassing,
+  handleCursor,
   draggedRectangle,
   labelAnchor,
+  massingArea,
   massingAt,
+  placedOpening,
   roofLabel,
   unlinkedDoors,
   wallEdgeAt,
-  withArea,
-  withDoorAt,
-  withDrawnArea,
-  withOpeningAt,
-  withWindowAt,
-  type AreaHandle,
+  type MassingDrag as Drag,
   type MassingItem,
 } from '../../../lib/buildings/massingEdit';
 import {
@@ -37,19 +35,8 @@ type Point = { x: number; y: number };
 type Marker = Point & { side: CompassSide };
 
 export type MassingTool = 'select' | 'block' | 'hole' | 'window' | 'door';
-/** A drag in progress: moving or resizing an item, or drawing a new block or hole. */
-type Drag = { from: Point; to: Point } &
-  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle } | { kind: 'draw'; area: 'block' | 'hole' });
-
 const direction = (side: CompassSide) => wallDirections.find((entry) => entry.side === side)!;
-const sameSpot = (a: Marker, b: Marker) => a.x === b.x && a.y === b.y && a.side === b.side;
 const isOpening = (item: MassingItem | null) => item?.kind === 'window' || item?.kind === 'door' || item?.kind === 'entrance';
-const ITEM_NAMES = { block: 'Block', hole: 'Hole', window: 'Window', door: 'Door' } as const;
-const handleCursor = (handle: AreaHandle) =>
-  (handle.west || handle.east) && (handle.north || handle.south)
-    ? (handle.west ? handle.north : handle.south) ? 'nwse-resize' : 'nesw-resize'
-    : handle.west || handle.east ? 'ew-resize' : 'ns-resize';
-
 /**
  * The exterior seen from above in exterior tiles: each block with its roof shape and label, the merged outer walls,
  * holes, and the entrance and windows as bars on the walls they open.
@@ -74,20 +61,8 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
   const columns = Math.max(bounds.width, footprint.width) + 2 * margin;
   const rows = Math.max(bounds.depth, footprint.depth) + 2 * margin;
 
-  const selectedArea = (item: PlanSelection | MassingItem, within: BuildingMassing) =>
-    item?.kind === 'block' ? within.blocks.find(({ id }) => id === item.id)
-      : item?.kind === 'hole' ? within.holes?.find(({ id }) => id === item.id) : undefined;
-  /** The massing as the drag in progress would leave it, and the ID of a drawn item. */
-  const dragged = (current: Drag): { massing: BuildingMassing; id?: string } => {
-    if (current.kind === 'draw') return withDrawnArea(saved, current.area, draggedRectangle(current.from, current.to, bounds));
-    const { item } = current;
-    if (item.kind === 'block' || item.kind === 'hole') {
-      const by = { x: current.to.x - current.from.x, y: current.to.y - current.from.y };
-      return { massing: withArea(saved, item.kind, draggedArea(selectedArea(item, saved)!, by, bounds, current.handle)) };
-    }
-    const at = wallEdgeAt(saved, current.to);
-    return { massing: at ? withOpeningAt(saved, item, at) : saved };
-  };
+  const selectedArea = (item: PlanSelection | MassingItem, within: BuildingMassing) => massingArea(within, item);
+  const dragged = (current: Drag) => draggedMassing(saved, bounds, current);
   const massing = drag ? dragged(drag).massing : saved;
   const doorToLink = unlinkedDoors(building)[0];
   const placing = tool === 'window' || (tool === 'door' && doorToLink);
@@ -218,17 +193,10 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
     if (tool === 'block' || tool === 'hole') return setDrag({ kind: 'draw', area: tool, from: point, to: point });
     if (tool === 'window' || tool === 'door') {
       const at = wallEdgeAt(saved, point);
-      if (!at) return;
-      // An opening already on that edge is selected instead.
-      if (sameSpot(saved.entrance, at)) return onSelect({ kind: 'entrance' });
-      const door = saved.doors?.find((entry) => sameSpot(entry, at));
-      if (door) return onSelect({ kind: 'door', id: door.id });
-      const window = saved.windows?.find((entry) => sameSpot(entry, at));
-      if (window) return onSelect({ kind: 'window', id: window.id });
-      const added = tool === 'window' ? withWindowAt(saved, at) : withDoorAt(building, at);
-      if (!added) return;
-      onChange(added.massing);
-      return onSelect({ kind: tool, id: added.id });
+      const placed = at && placedOpening(building, tool, at);
+      if (!placed) return;
+      if (placed.massing) onChange(placed.massing);
+      return onSelect(toItem(placed.item));
     }
     const hit = massingAt(saved, point);
     // The selected block's or hole's edges resize it, except where an opening sits on them.
@@ -254,18 +222,10 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
     return area && !isOpening(hovered) ? areaHandle(area, hover) : null;
   })() : null;
   const drawn = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to, bounds) : undefined;
-  const hoverText = drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth} at (${drawn.x}, ${drawn.y})`
-    : tool === 'block' ? 'Drag to draw a block inside the plan bounds.'
-    : tool === 'hole' ? 'Drag to cut a hole through the blocks.'
-    : tool === 'window' ? spot ? `Add a window on the ${spot.side} wall at (${spot.x}, ${spot.y})` : 'Click an outer wall to add a window.'
-    : tool === 'door' ? !doorToLink ? 'Every ground floor door has an outside end. Add a door to the interior plan first.'
-      : spot ? `Add the outside end of door ${doorToLink.id} on the ${spot.side} wall at (${spot.x}, ${spot.y})`
-      : `Click a wall, such as one facing a hole, to add the outside end of door ${doorToLink.id}.`
-    : selectedHandle ? 'Drag to resize.'
-    : !hover ? ''
-    : hovered?.kind === 'entrance' ? 'Entrance — drag it along the walls to move it.'
-    : hovered ? `${ITEM_NAMES[hovered.kind]} ${hovered.id} — drag to move it.`
-    : `(${Math.floor(hover.x)}, ${Math.floor(hover.y)})`;
+  // Only what the pointer is doing right now: the size being drawn, or why the Door tool has nothing to place.
+  const hoverText = drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth}`
+    : tool === 'door' && !doorToLink ? 'Add a door to the interior plan first; this places its outside end.'
+    : '';
   const cursor = drag?.kind === 'move' && drag.handle ? handleCursor(drag.handle)
     : selectedHandle ? handleCursor(selectedHandle)
     : tool !== 'select' ? 'crosshair'
@@ -292,9 +252,7 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
           onPointerUp={(event) => release(pointAt(event))}
         />
       </Box>
-      <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>
-        {hoverText || 'Click a block, a hole, a window or the entrance to edit it.'}
-      </Text>
+      <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>{hoverText}</Text>
     </Box>
   );
 }

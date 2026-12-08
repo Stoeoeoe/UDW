@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, HStack, Text, VStack } from '@chakra-ui/react';
+import { FiRotateCw } from 'react-icons/fi';
+import { Button, HStack, Text, VStack, useToast } from '@chakra-ui/react';
 import type {
   Building,
   BuildingMassing,
@@ -15,10 +16,10 @@ import { floorName, floorPlan, southEntrance, withFloor } from '../../../lib/bui
 import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
-import { openingRefusal, resize } from '../../../lib/buildings/edit';
+import { openingRefusal, resize, turnBuilding, turnRefusal } from '../../../lib/buildings/edit';
 import { LOCAL_ID_PATTERN } from '../../../lib/resourceIds';
 import { InspectorShell } from '../../common/InspectorShell';
-import { CompactInput, CompactSelect, Field, ReadOnlyIdField } from '../../common/Fields';
+import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { SectionLabel } from '../../common/Typography';
 import type { PlanSelection } from './PlanCanvas';
 
@@ -29,12 +30,14 @@ function CommitField({
   isValid,
   onCommit,
   type = 'text',
+  placeholder,
 }: {
   label: string;
   value: string;
   isValid: (draft: string) => boolean;
   onCommit: (value: string) => void;
   type?: string;
+  placeholder?: string;
 }) {
   const [draft, setDraft] = useState(value);
   const [shown, setShown] = useState(value);
@@ -48,6 +51,7 @@ function CommitField({
       <CompactInput
         aria-label={label}
         type={type}
+        placeholder={placeholder}
         value={draft}
         isInvalid={!isValid(draft)}
         onChange={(e) => setDraft(e.target.value)}
@@ -108,6 +112,13 @@ export function BuildingInspector({
     draft.trim() !== '' && Number.isInteger(Number(draft)) && Number(draft) >= min;
   const positive = (draft: string) => Number.isFinite(Number(draft)) && Number(draft) > 0;
   const massing = building.massing;
+  const toast = useToast();
+  const turnRefused = turnRefusal(building);
+  const turn = () => {
+    const turned = turnBuilding(building, kit ?? undefined);
+    if (typeof turned === 'string') toast({ title: 'Cannot turn the building', description: turned, status: 'error' });
+    else onChange(turned);
+  };
   const changeMassing = (changes: Partial<BuildingMassing>) => onChange({ ...building, massing: { ...massing!, ...changes } });
   const startExterior = () => {
     const door = southEntrance(building)!;
@@ -211,7 +222,7 @@ export function BuildingInspector({
                 value={kind}
                 disabled={!!openingRefusal(others, kind, opening.x, opening.y, floor === 0)}
               >
-                {kind}
+                {kind === 'door' ? 'Door' : 'Window'}
               </option>
             ))}
           </CompactSelect>
@@ -241,9 +252,6 @@ export function BuildingInspector({
             onSelect({ kind: 'opening', id: next });
           }}
         />
-        <Field label="Cell">
-          <ReadOnlyIdField value={`(${opening.x}, ${opening.y})`} />
-        </Field>
         {problems}
       </InspectorShell>
     );
@@ -358,9 +366,6 @@ export function BuildingInspector({
             onCommit={(value) => changeDoor({ [axis]: Number(value) })} />)}
         </HStack>
         {sideField('Wall', exteriorDoor.side, (side) => changeDoor({ side }))}
-        <Text fontSize="xs" color="editorMutedText">
-          The outside end of the interior door {exteriorDoor.id}, such as a door onto a court.
-        </Text>
         {problems}
       </InspectorShell>
     );
@@ -377,38 +382,66 @@ export function BuildingInspector({
             onCommit={(value) => changeEntrance({ [axis]: Number(value) })} />)}
         </HStack>
         {sideField('Wall', entrance.side, (side) => changeEntrance({ side }))}
-        <Text fontSize="xs" color="editorMutedText">
-          The outside end of the interior door {entrance.id}. It anchors the building on the map.
-        </Text>
         {problems}
       </InspectorShell>
     );
   }
 
+  const stockWallHeight = kit?.geometry.find(({ id }) => id === 'exterior_wall')?.sizeTiles[1];
   return (
-    <InspectorShell title="Building" subtitle={building.id}>
+    <InspectorShell title="Building" subtitle={building.id} footerActions={
+      <Button size="xs" variant="outline" leftIcon={<FiRotateCw />} isDisabled={!!turnRefused} onClick={turn}
+        title={turnRefused ?? 'Turn the building a quarter clockwise; the entrance moves to the middle of the south wall'}>
+        Turn 90°
+      </Button>
+    }>
       <CommitField
         label="Name"
         value={building.name}
         isValid={(d) => !!d.trim()}
         onCommit={(name) => onChange({ ...building, name })}
       />
-      <Field label="Kit">
-        <CompactSelect
-          aria-label="Kit"
-          value={building.kit}
-          onChange={(event) =>
-            onChange({ ...building, kit: event.target.value, roof: {} })
-          }
-        >
-          <option value="">Choose a kit…</option>
-          {kits.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name}
-            </option>
-          ))}
-        </CompactSelect>
-      </Field>
+      <HStack align="flex-start">
+        <Field label="Kit">
+          <CompactSelect
+            aria-label="Kit"
+            value={building.kit}
+            onChange={(event) =>
+              onChange({ ...building, kit: event.target.value, roof: {} })
+            }
+          >
+            <option value="">Choose a kit…</option>
+            {kits.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </CompactSelect>
+        </Field>
+        {kit && (
+          <Field label="Roof material">
+            <CompactSelect
+              aria-label="Roof material"
+              value={building.roof.material ?? ''}
+              onChange={(event) =>
+                onChange({
+                  ...building,
+                  roof: { ...building.roof, material: event.target.value || undefined },
+                })
+              }
+            >
+              <option value="">Kit default</option>
+              {kit.materials
+                .filter(({ category }) => category === 'roof')
+                .map(({ id }) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+            </CompactSelect>
+          </Field>
+        )}
+      </HStack>
       <HStack align="flex-start">
         <CommitField
           label="Width"
@@ -426,42 +459,18 @@ export function BuildingInspector({
         />
       </HStack>
       {massing ? <>
-        <SectionLabel>{floorName(floor)}</SectionLabel>
-        <CommitField label="Wall height" type="number" value={String(plan.height ?? kit?.geometry.find(({ id }) => id === 'exterior_wall')?.sizeTiles[1] ?? '')}
+        <SectionLabel>{floorName(floor)} wall heights</SectionLabel>
+        <CommitField label="Walls" type="number" value={String(plan.height ?? stockWallHeight ?? '')}
           isValid={positive} onCommit={(height) => changePlan({ height: Number(height) })} />
-        {plan.footprint?.map((area, index) => <CommitField key={`${area.x},${area.y},${index}`}
-          label={`Height at (${area.x}, ${area.y}) · ${area.width} × ${area.depth}`} type="number"
-          value={area.height?.toString() ?? ''} isValid={(draft) => !draft.trim() || positive(draft)}
+        {/* A floor made of one area has nothing to set apart from the walls above. */}
+        {plan.footprint && plan.footprint.length > 1 && plan.footprint.map((area, index) => <CommitField
+          key={`${area.x},${area.y},${index}`}
+          label={`${area.width} × ${area.depth} at ${area.x}, ${area.y}`} type="number"
+          placeholder={String(plan.height ?? stockWallHeight ?? '')} value={area.height?.toString() ?? ''} isValid={(draft) => !draft.trim() || positive(draft)}
           onCommit={(height) => changePlan({ footprint: plan.footprint!.map((area, i) => i === index
             ? { ...area, height: height.trim() ? Number(height) : undefined } : area) })} />)}
-        <Text fontSize="xs" color="editorMutedText">
-          Choose Exterior massing above the canvas to edit the blocks, holes, windows and doors.
-        </Text>
       </> : kit?.geometry.some(({ id }) => id === 'exterior_wall') && southEntrance(building) &&
-        <Button size="xs" variant="outline" alignSelf="start" onClick={startExterior}>Author massing</Button>}
-      {kit && (
-        <Field label="Roof material">
-          <CompactSelect
-            aria-label="Roof material"
-            value={building.roof.material ?? ''}
-            onChange={(event) =>
-              onChange({
-                ...building,
-                roof: { ...building.roof, material: event.target.value || undefined },
-              })
-            }
-          >
-            <option value="">Kit default</option>
-            {kit.materials
-              .filter(({ category }) => category === 'roof')
-              .map(({ id }) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
-          </CompactSelect>
-        </Field>
-      )}
+        <Button size="xs" variant="outline" alignSelf="start" onClick={startExterior}>Add exterior massing</Button>}
       {problems}
     </InspectorShell>
   );

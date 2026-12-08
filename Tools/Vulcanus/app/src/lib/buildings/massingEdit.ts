@@ -122,6 +122,12 @@ export function areaHandle({ x, y, width, depth }: BuildingArea, point: Point): 
   return Object.keys(handle).length ? handle : null;
 }
 
+/** The resize cursor for the edges a handle grabs. */
+export const handleCursor = (handle: AreaHandle) =>
+  (handle.west || handle.east) && (handle.north || handle.south)
+    ? (handle.west ? handle.north : handle.south) ? 'nwse-resize' : 'nesw-resize'
+    : handle.west || handle.east ? 'ew-resize' : 'ns-resize';
+
 /** An area moved by whole tiles, or with its grabbed edges moved, kept inside the plan bounds and at least a tile. */
 export function draggedArea<T extends BuildingArea>(
   area: T, by: Point, bounds: { width: number; depth: number }, handle?: AreaHandle,
@@ -229,6 +235,46 @@ export function withDoorAt(building: Building, at: Marker) {
   if (!door) return;
   const massing = building.massing!;
   return { massing: { ...massing, doors: [...massing.doors ?? [], { id: door.id, ...at }] }, id: door.id };
+}
+
+/** A drag in progress on the massing: moving or resizing an item, or drawing a new block or hole. */
+export type MassingDrag = { from: Point; to: Point } &
+  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle } | { kind: 'draw'; area: 'block' | 'hole' });
+
+/** The block or hole an item names. */
+export const massingArea = (massing: BuildingMassing, item: { kind: string; id?: string } | null) =>
+  item?.kind === 'block' ? massing.blocks.find(({ id }) => id === item.id)
+    : item?.kind === 'hole' ? massing.holes?.find(({ id }) => id === item.id) : undefined;
+
+/** The massing as a drag would leave it, and the ID of a drawn block or hole. Openings move to the wall edge nearest. */
+export function draggedMassing(massing: BuildingMassing, bounds: { width: number; depth: number }, drag: MassingDrag):
+  { massing: BuildingMassing; id?: string } {
+  if (drag.kind === 'draw') return withDrawnArea(massing, drag.area, draggedRectangle(drag.from, drag.to, bounds));
+  const { item } = drag;
+  if (item.kind === 'block' || item.kind === 'hole') {
+    const by = { x: drag.to.x - drag.from.x, y: drag.to.y - drag.from.y };
+    return { massing: withArea(massing, item.kind, draggedArea(massingArea(massing, item)!, by, bounds, drag.handle)) };
+  }
+  const at = wallEdgeAt(massing, drag.to);
+  return { massing: at ? withOpeningAt(massing, item, at) : massing };
+}
+
+const sameSpot = (a: Marker, b: Marker) => a.x === b.x && a.y === b.y && a.side === b.side;
+
+/**
+ * What the Window or Door tool does on a wall edge: selects the opening already there, or adds a window or the outside
+ * end of the next unlinked door and selects it. Nothing when every door already has an outside end.
+ */
+export function placedOpening(building: Building, tool: 'window' | 'door', at: Marker):
+  { item: MassingItem; massing?: BuildingMassing } | undefined {
+  const massing = building.massing!;
+  if (sameSpot(massing.entrance, at)) return { item: { kind: 'entrance' } };
+  const door = massing.doors?.find((entry) => sameSpot(entry, at));
+  if (door) return { item: { kind: 'door', id: door.id } };
+  const window = massing.windows?.find((entry) => sameSpot(entry, at));
+  if (window) return { item: { kind: 'window', id: window.id } };
+  const added = tool === 'window' ? withWindowAt(massing, at) : withDoorAt(building, at);
+  return added && { item: { kind: tool, id: added.id }, massing: added.massing };
 }
 
 /** Roof shapes offered for a block, by the value its picker uses. */

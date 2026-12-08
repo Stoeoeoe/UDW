@@ -6,6 +6,8 @@ import type {
   WindowSize,
 } from '../../types/building';
 import { buildGrid, footprintEdges, innerWallCells, isFloor, isOpenAir, isWall } from './grid';
+import { exteriorProblems, exteriorTiles } from './exterior';
+import type { ArchitectureKit } from './architectureKit';
 import { findRegions } from './rooms';
 import { courtyardWallTurn, floorPlan, withFloor, type FloorPlan } from './plan';
 
@@ -228,4 +230,117 @@ export function resize(
     resized = withFloor(resized, index, floor.building);
   });
   return { building: resized, removed };
+}
+
+const TURNED_SIDE = { north: 'east', east: 'south', south: 'west', west: 'north' } as const;
+
+/** The building turned a quarter clockwise, its entrance still on the west side it turned to. */
+function turnedPlan(building: Building): Building {
+  const { depth } = building;
+  const cell = <T extends Cell>(at: T): T => ({ ...at, x: depth - 1 - at.y, y: at.x });
+  const area = <T extends { x: number; y: number; width: number; depth: number }>(box: T): T =>
+    ({ ...box, x: depth - box.y - box.depth, y: box.x, width: box.depth, depth: box.width });
+  const face = <T extends Cell & { side: keyof typeof TURNED_SIDE }>(at: T): T =>
+    ({ ...cell(at), side: TURNED_SIDE[at.side] });
+  const massing = building.massing;
+  return {
+    ...building,
+    width: building.depth,
+    depth: building.width,
+    floors: building.floors.map((floor) => ({
+      ...floor,
+      innerWalls: floor.innerWalls.map((wall): BuildingInnerWall => wall.direction === 'east'
+        ? { ...wall, x: depth - 1 - wall.y, y: wall.x, direction: 'south' }
+        : { ...wall, x: depth - wall.y - wall.length, y: wall.x, direction: 'east' }),
+      rooms: floor.rooms.map((room) => ({ ...room, at: cell(room.at) })),
+      openings: floor.openings.map(cell),
+      ...(floor.footprint && { footprint: floor.footprint.map(area) }),
+    })),
+    ...(massing && {
+      massing: {
+        ...massing,
+        blocks: massing.blocks.map((block) => ({
+          ...area(block),
+          widthRange: undefined,
+          roof: block.roof.kind === 'gable' ? { ...block.roof, ridge: block.roof.ridge === 'x' ? 'y' : 'x' }
+            : block.roof.kind === 'shed' ? { ...block.roof, side: TURNED_SIDE[block.roof.side] } : block.roof,
+        })),
+        ...(massing.holes && { holes: massing.holes.map(area) }),
+        entrance: face(massing.entrance),
+        ...(massing.doors && { doors: massing.doors.map(face) }),
+        ...(massing.windows && { windows: massing.windows.map(face) }),
+      },
+    }),
+    ...(building.courtyards && { courtyards: building.courtyards.map(area) }),
+  };
+}
+
+/** Nearest the middle first, then furthest south. */
+const byMiddle = (middle: number) => (a: Cell, b: Cell) =>
+  Math.abs(a.x - middle) - Math.abs(b.x - middle) || b.y - a.y;
+
+/** The building with its entrance door moved to the south outer wall cell nearest the middle, if there is one. */
+function withSouthDoor(building: Building, id: string): Building | undefined {
+  const plan = floorPlan(building, 0);
+  const others = { ...plan, openings: plan.openings.filter((opening) => opening.id !== id) };
+  const grid = buildGrid(others);
+  const cells: Cell[] = [];
+  for (let y = 1; y < plan.depth; y++)
+    for (let x = 1; x < plan.width - 1; x++) {
+      const south = grid.footprint ? footprintEdges(grid, x, y).some(({ side }) => side === 'south') : y === plan.depth - 1;
+      if (south && isFloor(grid, x, y - 1) && !openingRefusal(others, 'door', x, y, true)) cells.push({ x, y });
+    }
+  const [at] = cells.sort(byMiddle((plan.width - 1) / 2));
+  if (!at) return undefined;
+  const door = plan.openings.find((opening) => opening.id === id)!;
+  return withFloor(building, 0, { ...plan, openings: plan.openings.map((opening) => opening === door ? { ...door, ...at } : opening) });
+}
+
+/**
+ * The building with its entrance on a south face that opens onto the ground: the front-most nearest the middle that
+ * the exterior accepts, or the first of them when none does, for the user to move.
+ */
+function withSouthEntrance(building: Building, kit?: ArchitectureKit): Building | undefined {
+  const massing = building.massing!;
+  const inBlock = (x: number, y: number) => massing.blocks.some((block) =>
+    x >= block.x && x < block.x + block.width && y >= block.y && y < block.y + block.depth);
+  const others = [...(massing.doors ?? []), ...(massing.windows ?? [])];
+  const faces = exteriorTiles(massing).filter(({ x, y }) => !inBlock(x, y + 1) &&
+    !others.some((opening) => opening.x === x && opening.y === y && opening.side === 'south'));
+  const left = Math.min(...massing.blocks.map(({ x }) => x));
+  const right = Math.max(...massing.blocks.map(({ x, width }) => x + width));
+  const candidates = faces.sort(byMiddle((left + right - 1) / 2)).map(({ x, y }): Building =>
+    ({ ...building, massing: { ...massing, entrance: { ...massing.entrance, x, y, side: 'south' } } }));
+  return candidates.find((candidate) => !exteriorProblems(candidate, kit).length) ?? candidates[0];
+}
+
+/** Why a building cannot be turned at all, or null when it can. */
+export function turnRefusal(building: Building): string | null {
+  if (building.floors.some(({ stairsUp }) => stairsUp)) return 'Stairs only rise north, so remove them to turn the building.';
+  if (building.width < 5) return 'The building must be at least 5 tiles wide to turn: its width becomes its depth.';
+  return null;
+}
+
+/**
+ * The building turned a quarter clockwise, seen from above: its west side becomes its north side. Its plan, massing
+ * and courtyards turn with it; gable ridges swap axes and lean-tos fall towards the turned side. The entrance moves
+ * back to the middle of the south wall, inside and out, as the camera only sees south walls. A block's archetype
+ * width range measured its old width, so it is dropped. Returns why it cannot turn instead, when it cannot.
+ */
+export function turnBuilding(building: Building, kit?: ArchitectureKit): Building | string {
+  const refusal = turnRefusal(building);
+  if (refusal) return refusal;
+  let turned = turnedPlan(building);
+  const id = building.massing?.entrance.id ?? 'entrance';
+  if (turned.floors[0].openings.some((opening) => opening.id === id)) {
+    const moved = withSouthDoor(turned, id);
+    if (!moved) return 'The turned plan has no room for an entrance in its south wall.';
+    turned = moved;
+  }
+  if (turned.massing) {
+    const moved = withSouthEntrance(turned, kit);
+    if (!moved) return 'The turned exterior has no south wall for the entrance.';
+    turned = moved;
+  }
+  return turned;
 }

@@ -1,19 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, ButtonGroup, Flex, HStack, Text, useToast } from '@chakra-ui/react';
+import { Box, Button, ButtonGroup, Flex, Text, useToast } from '@chakra-ui/react';
+import { FiMinus, FiMousePointer, FiPlus, FiZoomIn, FiZoomOut } from 'react-icons/fi';
 import {
-  FiChevronsUp,
-  FiLogIn,
-  FiMinusSquare,
-  FiMousePointer,
-  FiSquare,
-  FiWind,
-  FiZoomIn,
-  FiZoomOut,
-} from 'react-icons/fi';
+  TbBorderOuter, TbBrush, TbDoor, TbEraser, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbWall, TbWindow,
+} from 'react-icons/tb';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { buildingIssues } from '../../../store/slices/buildingSlice';
 import { SplitEditorCanvas } from '../../common/SplitEditorCanvas';
+import { MassingView3D } from './MassingView3D';
 import { ToolbarToggleButton } from '../../common/Toolbar';
 import { EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
@@ -26,37 +21,31 @@ import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
 import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
-import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { withoutMassingItem } from '../../../lib/buildings/massingEdit';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
-  { tool: 'wall', label: 'Draw wall (W)', key: 'w', icon: <FiSquare /> },
-  { tool: 'erase', label: 'Erase wall (E)', key: 'e', icon: <FiMinusSquare /> },
-  { tool: 'door', label: 'Door (D)', key: 'd', icon: <FiLogIn /> },
-  { tool: 'window', label: 'Window (N)', key: 'n', icon: <FiWind /> },
-  { tool: 'stairs', label: 'Stairs up (S)', key: 's', icon: <FiChevronsUp /> },
-  { tool: 'courtyard', label: 'Draw courtyard (Y)', key: 'y', icon: <FiSquare /> },
-  { tool: 'footprint', label: 'Paint footprint (F)', key: 'f', icon: <FiSquare /> },
-  { tool: 'cut-footprint', label: 'Erase footprint (X)', key: 'x', icon: <FiMinusSquare /> },
+  { tool: 'wall', label: 'Draw wall (W)', key: 'w', icon: <TbWall /> },
+  { tool: 'erase', label: 'Erase wall (E)', key: 'e', icon: <TbEraser /> },
+  { tool: 'door', label: 'Door (D)', key: 'd', icon: <TbDoor /> },
+  { tool: 'window', label: 'Window (N)', key: 'n', icon: <TbWindow /> },
+  { tool: 'stairs', label: 'Stairs up (S)', key: 's', icon: <TbStairsUp /> },
+  { tool: 'courtyard', label: 'Draw courtyard (Y)', key: 'y', icon: <TbBorderOuter /> },
+  { tool: 'footprint', label: 'Paint footprint (F)', key: 'f', icon: <TbBrush /> },
+  { tool: 'cut-footprint', label: 'Erase footprint (X)', key: 'x', icon: <TbSquareOff /> },
 ];
 
 const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select, move and resize (V)', key: 'v', icon: <FiMousePointer /> },
-  { tool: 'block', label: 'Draw block (B)', key: 'b', icon: <FiSquare /> },
-  { tool: 'hole', label: 'Draw hole (H)', key: 'h', icon: <FiMinusSquare /> },
-  { tool: 'window', label: 'Window (N)', key: 'n', icon: <FiWind /> },
-  { tool: 'door', label: 'Door (D)', key: 'd', icon: <FiLogIn /> },
+  { tool: 'block', label: 'Draw block (B)', key: 'b', icon: <TbSquarePlus /> },
+  { tool: 'hole', label: 'Draw hole (H)', key: 'h', icon: <TbSquareRoundedMinus /> },
+  { tool: 'window', label: 'Window (N)', key: 'n', icon: <TbWindow /> },
+  { tool: 'door', label: 'Door (D)', key: 'd', icon: <TbDoor /> },
 ];
 
 /** Canvas zoom steps, in screen pixels per art pixel. */
 const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6];
 const DEFAULT_ZOOM = 3;
-
-/** Short roof names for the toolbar; each button's title gives the full name. */
-const ROOF_BUTTON_LABELS: Record<string, string> = {
-  flat: 'Flat', 'gable-x': 'Gable E–W', 'gable-y': 'Gable N–S', hip: 'Hip',
-  'shed-south': 'Shed S', 'shed-north': 'Shed N', 'shed-east': 'Shed E', 'shed-west': 'Shed W',
-};
 
 export function BuildingEditor({ buildingId }: { buildingId: string }) {
   const building = useEditorStore((state) =>
@@ -83,28 +72,43 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const [tool, setTool] = useState<PlanTool>('select');
   const [massingTool, setMassingTool] = useState<MassingTool>('select');
   const [scale, setScale] = useState(DEFAULT_ZOOM);
-  const canvasArea = useRef<HTMLDivElement>(null);
-  const fittedView = useRef<string | null>(null);
+  // The split view rebuilds the canvas pane when it switches between stacked and side by side, so the fit follows
+  // whichever element is mounted.
+  const [area, setArea] = useState<HTMLDivElement | null>(null);
+  const stopFitting = useRef(() => {});
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
   const [view, setView] = useState<'plan' | 'massing'>('plan');
+  const [massingIn3D, setMassingIn3D] = useState(false);
   const massingView = view === 'massing' && building.massing;
-  const showView = (next: typeof view) => {
+  const showView = (next: typeof view, in3D = massingIn3D) => {
     setView(next);
+    setMassingIn3D(in3D);
     setSelection(null);
   };
-  // Opening a building or switching views zooms out toward the pane's size: twice the zoom that would fit it all,
-  // up to the default zoom.
+  // Opening a building or switching views zooms to fit it all in the pane, up to the default zoom. It fits again as the pane settles into its size, until the user zooms.
+  const shownScale = useRef(scale);
+  shownScale.current = scale;
   useLayoutEffect(() => {
-    const area = canvasArea.current!;
-    // Before layout, such as in a hidden pane, there is nothing to fit.
-    if (fittedView.current === view || !area.clientWidth || !area.clientHeight) return;
-    fittedView.current = view;
-    const room = Math.min(area.clientWidth / area.scrollWidth, area.clientHeight / area.scrollHeight);
-    setScale(ZOOM_LEVELS.filter((level) => level <= Math.min(DEFAULT_ZOOM, 2 * scale * room)).at(-1) ?? ZOOM_LEVELS[0]);
-  }, [view, scale]);
-  const selectedBlock = massingView && selection?.kind === 'block'
-    ? massingView.blocks.find(({ id }) => id === selection.id) : undefined;
+    if (!area) return;
+    let zoomedByUser = false;
+    const fit = () => {
+      const canvases = [...area.querySelectorAll('canvas')];
+      // Before layout, such as in a hidden pane, there is nothing to fit.
+      if (zoomedByUser || !area.offsetWidth || !area.offsetHeight || !canvases.length) return;
+      const origin = area.getBoundingClientRect();
+      const right = Math.max(...canvases.map((canvas) => canvas.getBoundingClientRect().right)) - origin.left + area.scrollLeft;
+      const bottom = Math.max(...canvases.map((canvas) => canvas.getBoundingClientRect().bottom)) - origin.top + area.scrollTop;
+      const fits = shownScale.current * Math.min(area.offsetWidth / right, area.offsetHeight / bottom);
+      setScale(ZOOM_LEVELS.filter((level) => level <= Math.min(DEFAULT_ZOOM, fits)).at(-1) ?? ZOOM_LEVELS[0]);
+    };
+    fit();
+    // The border box, unlike the client box, keeps its size as scrollbars come and go with the zoom.
+    const observer = new ResizeObserver(fit);
+    observer.observe(area, { box: 'border-box' });
+    stopFitting.current = () => { zoomedByUser = true; };
+    return () => observer.disconnect();
+  }, [view, area]);
   const tools = TOOLS.filter(({ tool }) => building.massing
     ? tool !== 'courtyard' : tool !== 'footprint' && tool !== 'cut-footprint');
   // Undo can take away the floor being shown.
@@ -178,85 +182,70 @@ function BuildingWorkspace({ building }: { building: Building }) {
 
   const plan = (
     <Flex direction="column" h="full" tabIndex={0} onKeyDown={onKeyDown} outline="none">
-      <HStack px={4} pt={3} spacing={2}>
+      {/* A narrow pane wraps the buttons onto more lines rather than squeezing them. */}
+      <Flex px={4} pt={3} gap={2} wrap="wrap" align="center">
         {building.massing && (
           <ButtonGroup size="xs" isAttached variant="outline">
-            <Button isActive={view === 'plan'} onClick={() => showView('plan')}>Interior plan</Button>
-            <Button isActive={view === 'massing'} onClick={() => showView('massing')}>Exterior massing</Button>
-          </ButtonGroup>
-        )}
-        {!massingView && <>
-        <ButtonGroup size="xs" isAttached variant="outline">
-          {building.floors.map((_, index) => (
-            <Button key={index} isActive={index === floor} onClick={() => showFloor(index)}>
-              {floorName(index)}
+            <Button isActive={view === 'plan'} onClick={() => showView('plan')}>Interior</Button>
+            <Button isActive={view === 'massing' && !massingIn3D} onClick={() => showView('massing', false)}>Exterior</Button>
+            <Button isActive={view === 'massing' && massingIn3D} isDisabled={!kit} onClick={() => showView('massing', true)}>
+              Exterior 3D
             </Button>
-          ))}
-        </ButtonGroup>
-        <Button size="xs" variant="ghost" onClick={addFloor}>
-          Add floor
-        </Button>
-        {building.floors.length > 1 && (
-          <Button size="xs" variant="ghost" onClick={removeTopFloor}>
-            Remove top floor
-          </Button>
-        )}
-        </>}
-        <Box flex={1} />
-        <Button size="xs" variant="outline" onClick={() => void bake()} isLoading={baking}
-          isDisabled={!kit || issues.length > 0}
-          title={building.interiorMapId ? 'Rebake the baked floors and walls of the interior map' :
-            'Create the interior map from the plan'}>
-          Bake interior
-        </Button>
-      </HStack>
-      <HStack px={4} pt={2} spacing={1}>
-        {massingView && MASSING_TOOLS.map((entry) => (
-          <ToolbarToggleButton
-            key={entry.tool}
-            label={entry.label}
-            icon={entry.icon}
-            isActive={massingTool === entry.tool}
-            onClick={() => setMassingTool(entry.tool)}
-          />
-        ))}
-        {!massingView && tools.map((entry) => (
-          <ToolbarToggleButton
-            key={entry.tool}
-            label={entry.label}
-            icon={entry.icon}
-            isActive={tool === entry.tool}
-            onClick={() => setTool(entry.tool)}
-          />
-        ))}
-        {selectedBlock && (
-          <ButtonGroup size="xs" isAttached variant="outline" ml={2}>
-            {ROOF_CHOICES.map(({ value, label, kind }) => (
-              <Button key={value} title={label} isActive={roofChoice(selectedBlock.roof) === value}
-                isDisabled={!!kit && !kit.appearance.roof.kinds.includes(kind)}
-                onClick={() => change({ ...building, massing: { ...massingView!, blocks: massingView!.blocks.map((block) =>
-                  block === selectedBlock ? { ...block, roof: roofFromChoice(block.roof, value) } : block) } })}>
-                {ROOF_BUTTON_LABELS[value]}
-              </Button>
-            ))}
           </ButtonGroup>
         )}
+        {!massingView && (
+          <Flex align="center" gap={1}>
+            <ButtonGroup size="xs" isAttached variant="outline">
+              {building.floors.map((_, index) => (
+                <Button key={index} isActive={index === floor} onClick={() => showFloor(index)}>
+                  {floorName(index)}
+                </Button>
+              ))}
+            </ButtonGroup>
+            <ToolbarToggleButton label="Add floor" icon={<FiPlus />} onClick={addFloor} />
+            {building.floors.length > 1 && (
+              <ToolbarToggleButton label="Remove top floor" icon={<FiMinus />} onClick={removeTopFloor} />
+            )}
+          </Flex>
+        )}
+      </Flex>
+      <Flex px={4} pt={2} gap={1} wrap="wrap" align="center">
+        {(massingView ? MASSING_TOOLS : tools).map((entry) => (
+          <ToolbarToggleButton
+            key={entry.tool}
+            label={entry.label}
+            icon={entry.icon}
+            isActive={(massingView ? massingTool : tool) === entry.tool}
+            onClick={() => massingView ? setMassingTool(entry.tool as MassingTool) : setTool(entry.tool as PlanTool)}
+          />
+        ))}
         <Box flex={1} />
+        {!(massingView && massingIn3D) && <>
         <ToolbarToggleButton
           label="Zoom out"
           icon={<FiZoomOut />}
           isDisabled={scale <= ZOOM_LEVELS[0]}
-          onClick={() => setScale(ZOOM_LEVELS.filter((level) => level < scale).at(-1)!)}
+          onClick={() => {
+            stopFitting.current();
+            setScale(ZOOM_LEVELS.filter((level) => level < scale).at(-1)!);
+          }}
         />
         <ToolbarToggleButton
           label="Zoom in"
           icon={<FiZoomIn />}
           isDisabled={scale >= ZOOM_LEVELS.at(-1)!}
-          onClick={() => setScale(ZOOM_LEVELS.find((level) => level > scale)!)}
+          onClick={() => {
+            stopFitting.current();
+            setScale(ZOOM_LEVELS.find((level) => level > scale)!);
+          }}
         />
-      </HStack>
-      <Box ref={canvasArea} flex={1} overflow="auto">
-        {massingView ? (
+        </>}
+      </Flex>
+      <Box ref={setArea} flex={1} overflow="auto">
+        {massingView && massingIn3D && kit ? (
+          <MassingView3D building={building} kit={kit} tool={massingTool} selection={selection} onSelect={setSelection}
+            onChange={(massing) => change({ ...building, massing })} />
+        ) : massingView ? (
           <>
             <MassingCanvas
               building={building}
@@ -266,7 +255,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
               onSelect={setSelection}
               onChange={(massing) => change({ ...building, massing })}
             />
-            {kit ? (
+            {kit && (
               <MassingElevation
                 building={building}
                 kit={kit}
@@ -275,8 +264,6 @@ function BuildingWorkspace({ building }: { building: Building }) {
                 onSelect={setSelection}
                 onChange={(massing) => change({ ...building, massing })}
               />
-            ) : (
-              <Text px={4} fontSize="xs" color="editorMutedText">The elevation needs the building's kit to know its storey height.</Text>
             )}
           </>
         ) : <PlanCanvas
@@ -297,6 +284,12 @@ function BuildingWorkspace({ building }: { building: Building }) {
   return (
     <>
       <EditorHeaderActions>
+        <Button size="sm" variant="outline" onClick={() => void bake()} isLoading={baking}
+          isDisabled={!kit || issues.length > 0}
+          title={building.interiorMapId ? 'Rebake the baked floors and walls of the interior map' :
+            'Create the interior map from the plan'}>
+          Bake interior
+        </Button>
         <EditorValidationStatus
           errors={issues.map((issue) => issue.message)}
           onClick={() => setSelection(null)}

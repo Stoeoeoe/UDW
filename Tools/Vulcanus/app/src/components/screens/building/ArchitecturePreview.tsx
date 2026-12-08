@@ -548,12 +548,13 @@ function drawGameCamera(
   }
 }
 
-function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene) {
+/** A WebGL view of the scene in `host` that the user orbits by dragging; `frame` fits the camera to what shows. */
+export function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene, label = '3D orbit preview') {
   const camera = new THREE.PerspectiveCamera(40);
   camera.position.set(1, 0.75, 1);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   const canvas = renderer.domElement;
-  canvas.setAttribute('aria-label', '3D orbit preview');
+  canvas.setAttribute('aria-label', label);
   canvas.style.cssText = 'display:block;width:100%;height:100%;cursor:grab';
   renderer.setPixelRatio(window.devicePixelRatio);
   host.appendChild(canvas);
@@ -600,7 +601,7 @@ function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene) {
     renderer.forceContextLoss();
     canvas.remove();
   };
-  return { render, frame, dispose };
+  return { render, frame, dispose, camera, canvas, controls };
 }
 
 function showBuilding({ model }: PreviewScene, floor?: number) {
@@ -697,45 +698,43 @@ export function ArchitecturePreview({
 
   return (
     <Flex p={3} h="full" minH={0} direction="column" gap={2}>
-      <ButtonGroup size="xs" variant="outline" isAttached alignSelf="start">
-        <Button
-          aria-pressed={mode === 'game'}
-          isActive={mode === 'game'}
-          onClick={() => setMode('game')}
-        >
-          Game camera
-        </Button>
-        <Button
-          aria-pressed={mode === 'orbit'}
-          isActive={mode === 'orbit'}
-          onClick={() => setMode('orbit')}
-        >
-          3D orbit
-        </Button>
-      </ButtonGroup>
-      {building && exterior && (
-        <Text fontSize="xs" color="editorMutedText">
-          {mode === 'orbit' && !showRoof
-            ? `Interior · ${building.width} × ${building.depth} tiles`
-            : `Exterior · ${exterior.width} × ${exterior.depth} tiles`}
-        </Text>
-      )}
-      {building && mode === 'orbit' && (
-        <Button
-          size="xs"
-          variant="outline"
-          alignSelf="start"
-          onClick={() => setShowRoof(!showRoof)}
-        >
-          {building.floors.length > 1
-            ? showRoof
-              ? 'Cutaway'
-              : 'Show whole building'
-            : showRoof
-              ? 'Hide roof'
-              : 'Show roof'}
-        </Button>
-      )}
+      <Flex gap={2} wrap="wrap" align="center">
+        <ButtonGroup size="xs" variant="outline" isAttached>
+          <Button
+            aria-pressed={mode === 'game'}
+            isActive={mode === 'game'}
+            onClick={() => setMode('game')}
+          >
+            Game camera
+          </Button>
+          <Button
+            aria-pressed={mode === 'orbit'}
+            isActive={mode === 'orbit'}
+            onClick={() => setMode('orbit')}
+          >
+            3D orbit
+          </Button>
+        </ButtonGroup>
+        {building && mode === 'orbit' && (
+          <Button size="xs" variant="outline" onClick={() => setShowRoof(!showRoof)}>
+            {building.floors.length > 1
+              ? showRoof
+                ? 'Cutaway'
+                : 'Show whole building'
+              : showRoof
+                ? 'Hide roof'
+                : 'Show roof'}
+          </Button>
+        )}
+        <Box flex={1} />
+        {building && exterior && (
+          <Text fontSize="xs" color="editorMutedText">
+            {mode === 'orbit' && !showRoof
+              ? `Interior · ${building.width} × ${building.depth} tiles`
+              : `Exterior · ${exterior.width} × ${exterior.depth} tiles`}
+          </Text>
+        )}
+      </Flex>
       {problems.length > 0 ? (
         <Text>{problems.join(' ')}</Text>
       ) : mode === 'orbit' ? (
