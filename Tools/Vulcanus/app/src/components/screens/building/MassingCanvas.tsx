@@ -185,9 +185,12 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
       const cx = at(label.x);
       const cy = at(label.y);
       const storeys = `${block.storeys} ${block.storeys === 1 ? 'storey' : 'storeys'}`;
+      // Zoomed out, a small block keeps only the lines that fit, its ID first.
+      const fits = Math.max(1, Math.min(3, Math.floor(label.depth * tile / lineHeight)));
       [block.id, roofLabel(block.roof), block.height === undefined ? storeys : `${storeys}, ${block.height} high`]
+        .slice(0, fits)
         .forEach((text, index) => {
-          const y = cy + (index - 1) * lineHeight;
+          const y = cy + (index - (fits - 1) / 2) * lineHeight;
           const maxWidth = label.width * tile - 4;
           context.lineWidth = 3;
           context.strokeStyle = BUILDING_PLAN_WALL_HEX;

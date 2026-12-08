@@ -44,8 +44,8 @@ describe('massing selection', () => {
       { id: 'nave', x: 2, y: 0, width: 7, depth: 8, storeys: 1, roof: { kind: 'gable', ridge: 'y', rise: 1 } },
       { id: 'transept', x: 0, y: 3, width: 11, depth: 3, storeys: 1, roof: { kind: 'gable', ridge: 'x', rise: 1 } },
     ] };
-    expect(labelAnchor(cross, cross.blocks[0])).toEqual({ x: 5.5, y: 1.5, width: 7 });
-    expect(labelAnchor(cross, cross.blocks[1])).toEqual({ x: 5.5, y: 4.5, width: 11 });
+    expect(labelAnchor(cross, cross.blocks[0])).toEqual({ x: 5.5, y: 1.5, width: 7, depth: 3 });
+    expect(labelAnchor(cross, cross.blocks[1])).toEqual({ x: 5.5, y: 4.5, width: 11, depth: 3 });
   });
 
   it('names each roof by its shape and direction', () => {

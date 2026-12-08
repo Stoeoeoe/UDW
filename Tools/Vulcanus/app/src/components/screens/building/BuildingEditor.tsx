@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, Flex, HStack, Text } from '@chakra-ui/react';
 import {
   FiChevronsUp,
@@ -47,6 +47,10 @@ const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: Reac
   { tool: 'door', label: 'Door (D)', key: 'd', icon: <FiLogIn /> },
 ];
 
+/** Canvas zoom steps, in screen pixels per art pixel. */
+const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6];
+const DEFAULT_ZOOM = 3;
+
 /** Short roof names for the toolbar; each button's title gives the full name. */
 const ROOF_BUTTON_LABELS: Record<string, string> = {
   flat: 'Flat', 'gable-x': 'Gable E–W', 'gable-y': 'Gable N–S', hip: 'Hip',
@@ -77,7 +81,9 @@ function BuildingWorkspace({ building }: { building: Building }) {
   );
   const [tool, setTool] = useState<PlanTool>('select');
   const [massingTool, setMassingTool] = useState<MassingTool>('select');
-  const [scale, setScale] = useState(3);
+  const [scale, setScale] = useState(DEFAULT_ZOOM);
+  const canvasArea = useRef<HTMLDivElement>(null);
+  const fittedView = useRef<string | null>(null);
   const [selection, setSelection] = useState<PlanSelection>(null);
   const [shownFloor, setFloor] = useState(0);
   const [view, setView] = useState<'plan' | 'massing'>('plan');
@@ -86,6 +92,16 @@ function BuildingWorkspace({ building }: { building: Building }) {
     setView(next);
     setSelection(null);
   };
+  // Opening a building or switching views zooms out toward the pane's size: twice the zoom that would fit it all,
+  // up to the default zoom.
+  useLayoutEffect(() => {
+    const area = canvasArea.current!;
+    // Before layout, such as in a hidden pane, there is nothing to fit.
+    if (fittedView.current === view || !area.clientWidth || !area.clientHeight) return;
+    fittedView.current = view;
+    const room = Math.min(area.clientWidth / area.scrollWidth, area.clientHeight / area.scrollHeight);
+    setScale(ZOOM_LEVELS.filter((level) => level <= Math.min(DEFAULT_ZOOM, 2 * scale * room)).at(-1) ?? ZOOM_LEVELS[0]);
+  }, [view, scale]);
   const selectedBlock = massingView && selection?.kind === 'block'
     ? massingView.blocks.find(({ id }) => id === selection.id) : undefined;
   const tools = TOOLS.filter(({ tool }) => building.massing
@@ -207,17 +223,17 @@ function BuildingWorkspace({ building }: { building: Building }) {
         <ToolbarToggleButton
           label="Zoom out"
           icon={<FiZoomOut />}
-          isDisabled={scale <= 2}
-          onClick={() => setScale(scale - 1)}
+          isDisabled={scale <= ZOOM_LEVELS[0]}
+          onClick={() => setScale(ZOOM_LEVELS.filter((level) => level < scale).at(-1)!)}
         />
         <ToolbarToggleButton
           label="Zoom in"
           icon={<FiZoomIn />}
-          isDisabled={scale >= 6}
-          onClick={() => setScale(scale + 1)}
+          isDisabled={scale >= ZOOM_LEVELS.at(-1)!}
+          onClick={() => setScale(ZOOM_LEVELS.find((level) => level > scale)!)}
         />
       </HStack>
-      <Box flex={1} overflow="auto">
+      <Box ref={canvasArea} flex={1} overflow="auto">
         {massingView ? (
           <>
             <MassingCanvas

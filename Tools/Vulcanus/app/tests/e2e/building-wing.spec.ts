@@ -69,7 +69,6 @@ test('edits the wing house plan and the courtyard walls in the building editor',
 
     await window.getByText('Courtyard House', { exact: true }).first().dblclick();
     await expect(window.getByText('Exterior · 8 × 6 tiles', { exact: true })).toBeVisible();
-    await window.getByRole('button', { name: 'Zoom out', exact: true }).click();
     // The massing's hole opens the court outside, so the plan's courtyard is not redrawn here.
     await expect(window.getByRole('button', { name: 'Draw courtyard (Y)', exact: true })).toHaveCount(0);
     const courtTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 12);
@@ -142,7 +141,6 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await window.getByRole('button', { name: 'Hide roof', exact: true }).click();
     await expect(window.getByText('Interior · 17 × 21 tiles', { exact: true })).toBeVisible();
     await window.getByLabel('3D orbit preview').screenshot({ path: info.outputPath('chapel-cross-cutaway.png') });
-    await window.getByRole('button', { name: 'Zoom out', exact: true }).click();
     await window.getByRole('button', { name: 'Paint footprint (F)', exact: true }).click();
     const chapelTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 17);
     await plan.click({ position: { x: 2.5 * chapelTile, y: 5.5 * chapelTile } });

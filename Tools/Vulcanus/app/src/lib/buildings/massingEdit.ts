@@ -49,7 +49,7 @@ export function massingAt(massing: BuildingMassing, point: Point): MassingItem |
 
 /**
  * Where a block's label goes: the middle of its largest part not covered by a smaller block, so overlapping blocks
- * label different places. `width` is that part's width in tiles.
+ * label different places. `width` and `depth` are that part's size in tiles.
  */
 export function labelAnchor(massing: BuildingMassing, block: BuildingBlock) {
   const area = (entry: BuildingArea) => entry.width * entry.depth;
@@ -79,12 +79,12 @@ export function labelAnchor(massing: BuildingMassing, block: BuildingBlock) {
     }
     if (part.length > best.length) best = part;
   }
-  if (!best.length) return { x: block.x + block.width / 2, y: block.y + block.depth / 2, width: block.width };
+  if (!best.length) return { x: block.x + block.width / 2, y: block.y + block.depth / 2, width: block.width, depth: block.depth };
   const left = Math.min(...best.map(({ x }) => x));
   const right = Math.max(...best.map(({ x }) => x)) + 1;
   const top = Math.min(...best.map(({ y }) => y));
   const bottom = Math.max(...best.map(({ y }) => y)) + 1;
-  return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left };
+  return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, depth: bottom - top };
 }
 
 /** The first `prefix-n` not taken, counting from one more than the items already there. */
