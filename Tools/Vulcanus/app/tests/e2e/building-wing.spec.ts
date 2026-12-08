@@ -8,7 +8,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
   test.setTimeout(90_000);
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   const project = info.outputPath('project');
-  for (const folder of ['assets/kits', 'buildings', 'kits'])
+  for (const folder of ['assets/kits', 'buildings', 'kits', 'maps', 'tilesets'])
     await mkdir(path.join(project, folder), { recursive: true });
   const house = 'buildings/terrace-house-wing.building.json';
   for (const filename of [
@@ -52,6 +52,21 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await window.keyboard.press('Control+s');
     await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).floors[0].rooms[1].name)
       .toBe('Pantry');
+
+    // Baking creates the interior map from the plan and links the building to it.
+    await window.getByRole('button', { name: 'Bake interior', exact: true }).click();
+    await expect(window.getByText('Baked the interior into base:terrace-house-wing_interior.')).toBeVisible({ timeout: 30_000 });
+    const interior = JSON.parse(await readFile(path.join(project, 'maps/terrace-house-wing_interior.vmap'), 'utf8'));
+    expect(interior).toMatchObject({
+      floors: [{ id: 'floor_1', name: 'Ground floor' }],
+      tilesetRefs: ['base:terrace-house-wing_interior_tiles'],
+      metadata: { locationType: 'Indoor' },
+    });
+    expect(interior.layers.filter(({ id }: { id: string }) => id.startsWith('baked-')).map(({ id }: { id: string }) => id))
+      .toEqual(['baked-floor_1-floor', 'baked-floor_1-walls']);
+    await window.keyboard.press('Control+s');
+    await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).interiorMapId)
+      .toBe('base:terrace-house-wing_interior');
 
     const windowCell = { x: 7.5 * tile, y: 2.5 * tile };
     await plan.click({ position: windowCell });

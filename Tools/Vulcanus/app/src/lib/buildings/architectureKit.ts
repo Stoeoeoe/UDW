@@ -133,7 +133,8 @@ const windowSizes: Record<WindowSize, { width: number; bottom: number; top: numb
   large: { width: 1.2, bottom: 0.85, top: 2.3 },
 };
 
-function exteriorSide(grid: Grid, { x, y }: Pick<BuildingOpening, 'x' | 'y'>) {
+/** The outside wall an opening is in, if any. */
+export function exteriorSide(grid: Grid, { x, y }: Pick<BuildingOpening, 'x' | 'y'>) {
   if (x < 0 || x >= grid.width || y < 0 || y >= grid.depth) return;
   if (grid.footprint) {
     const edges = footprintEdges(grid, x, y);
@@ -293,8 +294,11 @@ function architectureFloorProblems(building: Building, index: number, wallHeight
   return errors;
 }
 
-/** One floor of the full-size interior: its slabs, walls cut by the openings, and stairs. */
-function assembleFloor(building: Building, index: number, kit: ArchitectureKit): ShellPiece[] {
+/**
+ * One floor of the full-size interior: its slabs, walls cut by the openings, and stairs. With `cutHeight`, as the
+ * game camera sees a room, only the walls along the north of a room stand full height; the others are cut down to it.
+ */
+function assembleFloor(building: Building, index: number, kit: ArchitectureKit, cutHeight?: number): ShellPiece[] {
   const { width, depth } = building;
   const floor = floorPlan(building, index);
   const grid = buildGrid(floor);
@@ -305,6 +309,7 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
   const [, stockWallHeight, wallThickness] = size('exterior_wall');
   const wallHeight = floor.height ?? stockWallHeight;
   const halfWall = wallThickness / 2;
+  const cut = (full: boolean, top: number) => (full || cutHeight === undefined ? top : Math.min(top, cutHeight));
   const baseHeight = building.floors.slice(0, index)
     .reduce((height, level) => height + (level.height ?? stockWallHeight) + slabHeight, 0);
   const lowerStairs = building.floors[index - 1]?.stairsUp;
@@ -352,10 +357,11 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
     thickness: number,
     openings: ReturnType<typeof openingSpan>[],
     bottom = 0,
-    top = wallHeight,
+    wallTop = wallHeight,
   ) => {
     const [sourceWidth, sourceHeight, sourceDepth] = size(id);
     const panel = (left: number, right: number, bottom: number, top: number) => {
+      top = Math.min(top, wallTop);
       if (right <= left || top <= bottom) return;
       const center = (left + right) / 2;
       pieces.push({
@@ -374,12 +380,12 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
     };
     let cursor = start;
     for (const opening of openings) {
-      panel(cursor, opening.start, bottom, top);
+      panel(cursor, opening.start, bottom, wallTop);
       panel(opening.start, opening.end, bottom, opening.bottom);
-      panel(opening.start, opening.end, opening.top, top);
+      panel(opening.start, opening.end, opening.top, wallTop);
       cursor = opening.end;
     }
-    panel(cursor, end, bottom, top);
+    panel(cursor, end, bottom, wallTop);
   };
   if (floor.footprint) {
     const heightAt = (x: number, y: number) => footprintHeight(floor.footprint!, x, y, wallHeight);
@@ -395,7 +401,8 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
           floor.openings.find((entry) => entry.x === x && entry.y === y);
         const span = opening ? openingSpan(opening, start + 0.5, true) : undefined;
         wall('exterior_wall', dx ? 1 : 0, across, start, start + 1, wallThickness,
-          span ? [{ ...span, start: Math.max(start, span.start), end: Math.min(start + 1, span.end) }] : [], bottom, top);
+          span ? [{ ...span, start: Math.max(start, span.start), end: Math.min(start + 1, span.end) }] : [], bottom,
+          cut(dy < 0, top));
       }
     }
   } else {
@@ -403,13 +410,14 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
       const turn = side === 'west' || side === 'east' ? 1 : 0;
       const across = side === 'north' || side === 'west' ? halfWall : (turn ? width : depth) - halfWall;
       wall('exterior_wall', turn, across, turn ? wallThickness : 0, turn ? depth - wallThickness : width, wallThickness,
-        exteriorOpenings(grid, floor.openings, side));
+        exteriorOpenings(grid, floor.openings, side), 0, cut(side === 'north', wallHeight));
     }
   }
   for (const court of floor.courtyards ?? [])
     for (const edge of courtyardWalls(court))
+      // The court's south side is the north wall of the room beyond it.
       wall('exterior_wall', Math.abs(edge.turn) === 1 ? 1 : 0, edge.cell + 0.5, edge.start, edge.end, 1,
-        courtyardOpenings(floor, edge));
+        courtyardOpenings(floor, edge), 0, cut(edge.turn === 2, wallHeight));
 
   const interiorOpenings = new Map(
     floor.openings
@@ -433,7 +441,9 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
       const far = turn ? right : bottom;
       const openings = opening?.kind === 'door'
         ? [openingSpan(opening, (turn ? y : x) + 0.5, true)] : [];
-      wall('interior_wall', turn, (near + far) / 2, from, to, far - near, openings);
+      // A wall cell with floor south of it is part of that room's north wall.
+      wall('interior_wall', turn, (near + far) / 2, from, to, far - near, openings, 0,
+        cut(isFloor(grid, x, y + 1), wallHeight));
     }
 
   if (floor.stairsUp) {
@@ -448,6 +458,16 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit):
   }
 
   return pieces.map((piece) => ({ ...piece, floor: index }));
+}
+
+/** One floor of the interior as the game camera shows it inside, with walls other than north walls cut down. */
+export function assembleInteriorCutaway(building: Building, kit: ArchitectureKit, index: number, cutHeight: number) {
+  const problems = [
+    ...architecturePlanProblems(building, kit),
+    ...stairPlanIssues(building, false).map(({ message }) => message),
+  ];
+  if (problems.length) throw new Error(problems.join(' '));
+  return assembleFloor(building, index, kit, cutHeight);
 }
 
 /** The full-size interior, shown in the cutaway, and the compact exterior built from the massing. */

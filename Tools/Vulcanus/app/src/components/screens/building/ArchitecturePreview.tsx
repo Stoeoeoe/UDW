@@ -175,7 +175,7 @@ function contactShadowMesh([width, height]: [number, number], shadows: KitAppear
   );
 }
 
-async function loadArchitectureScene(
+export async function loadArchitectureScene(
   kit: ArchitectureKit,
   pieces: ShellPiece[],
   building: Building | undefined,
@@ -186,6 +186,7 @@ async function loadArchitectureScene(
   const model = new THREE.Group();
   scene.add(model);
   const addPiece = (mesh: THREE.Mesh, piece: ShellPiece) => {
+    mesh.userData.pieceId = piece.id;
     if (piece.interiorOnly) mesh.userData.interiorOnly = true;
     if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
     model.add(mesh);
@@ -457,7 +458,7 @@ function projectedExteriorUvs(mesh: THREE.Mesh) {
   return projected;
 }
 
-function gameCameraUvs(model: THREE.Group) {
+export function gameCameraUvs(model: THREE.Group) {
   model.updateWorldMatrix(true, true);
   const restore = model.children.flatMap((part) => {
     const mesh = part as THREE.Mesh;

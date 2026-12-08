@@ -51,8 +51,8 @@ location loader).
 1. **Shell.** **Bake interior** creates the interior map on first use and links it with `interiorMapId`, then
    rebakes it on later uses. Each floor renders in cutaway through the game camera at 16 px per tile and is cut
    into a tileset generated for the building; identical tiles are stored once. Baked layers per floor: floor, and
-   walls sorted by depth (`pivotY` to the wall's ground contact), with solid tiles on wall cells. Map floors come
-   with this chunk.
+   walls sorted by depth (`pivotY` to the wall's ground contact), with solid wall cells. Map floors come with this
+   chunk.
 2. **Doors and stairs.** The entrance gets a trigger and an arrival anchor inside, and the building's door on the
    outside map leads in; stairs become links between floors.
 3. **Kit props as objects.** Each kit prop becomes an object resource, so it can be placed in the map editor.
@@ -61,7 +61,23 @@ location loader).
 5. **Hand dressing.** Take apart (baked props become hand props), redress a room completely (its rules off), and
    per-room rules on or off.
 
+### The shell bake
+
+- The button is in the building editor's toolbar. The map is `<building ID>_interior`, named "<building name>
+  interior"; its tileset is `<building ID>_interior_tiles`, with the sheet in `assets/interiors/`.
+- The cutaway keeps each room's north wall at full height: the building's north walls, inner wall cells with floor
+  south of them, and a court's south wall. The other walls are cut to half a tile.
+- The map is the plan plus rows above it for the tallest north wall to rise into. Each floor is drawn twice through
+  the game camera, the floor slabs alone and then the walls, which become the floor's `floor` and `walls` layers.
+- Walls are solid through baked collision rectangles, one per run of wall cells in a row. Doors between rooms stay
+  open; doors out of the building or onto a court stay closed until chunk 2 makes them lead somewhere.
+- Unity does not yet sort tiles by `pivotY` (it clamps the pivot to the tile), so the player draws over inner walls
+  they stand north of.
+
 ### Baked and hand content
+
+- Baked layers have IDs starting with `baked-`; baked collisions have the `baked` tag. Floors keep the names given
+  them in the map editor.
 
 - Baked layers and baked props are marked as baked, with the rule that placed each prop.
 - Regenerate rewrites only baked content, with the same or a new seed. Hand layers and hand props stay. Hand props

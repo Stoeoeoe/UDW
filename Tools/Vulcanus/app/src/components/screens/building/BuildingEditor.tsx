@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, ButtonGroup, Flex, HStack, Text } from '@chakra-ui/react';
+import { Box, Button, ButtonGroup, Flex, HStack, Text, useToast } from '@chakra-ui/react';
 import {
   FiChevronsUp,
   FiLogIn,
@@ -21,6 +21,7 @@ import { PlanCanvas, type PlanSelection, type PlanTool } from './PlanCanvas';
 import { MassingCanvas, type MassingTool } from './MassingCanvas';
 import { MassingElevation } from './MassingElevation';
 import { ArchitecturePreview } from './ArchitecturePreview';
+import { bakeInterior } from './bakeInterior';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
@@ -113,6 +114,20 @@ function BuildingWorkspace({ building }: { building: Building }) {
     [building, kits, resolved],
   );
   const defaultFloor = kit?.floors[0] ?? building.floors[0].rooms[0]?.floor ?? '';
+  const toast = useToast();
+  const [baking, setBaking] = useState(false);
+  const bake = async () => {
+    setBaking(true);
+    try {
+      const mapId = await bakeInterior(building, kit!);
+      toast({ title: `Baked the interior into ${mapId}.`, status: 'success', duration: 3000 });
+    } catch (failure) {
+      toast({ title: 'Bake failed', description: failure instanceof Error ? failure.message : String(failure),
+        status: 'error', duration: null, isClosable: true });
+    } finally {
+      setBaking(false);
+    }
+  };
   const change = (next: Building) => update(building.id, next);
   const shownPlan = floorPlan(building, floor);
   const showFloor = (index: number) => {
@@ -187,6 +202,13 @@ function BuildingWorkspace({ building }: { building: Building }) {
           </Button>
         )}
         </>}
+        <Box flex={1} />
+        <Button size="xs" variant="outline" onClick={() => void bake()} isLoading={baking}
+          isDisabled={!kit || issues.length > 0}
+          title={building.interiorMapId ? 'Rebake the baked floors and walls of the interior map' :
+            'Create the interior map from the plan'}>
+          Bake interior
+        </Button>
       </HStack>
       <HStack px={4} pt={2} spacing={1}>
         {massingView && MASSING_TOOLS.map((entry) => (
