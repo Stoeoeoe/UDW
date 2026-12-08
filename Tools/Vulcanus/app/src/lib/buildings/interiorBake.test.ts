@@ -7,9 +7,12 @@ import { appearanceSchema } from './kitAppearance';
 import { buildGrid } from './grid';
 import { floorPlan } from './plan';
 import { farmhouse, twoStoreyFarmhouse } from './farmhouse.fixture';
+import { testMap } from './mapPlacement.fixture';
 import {
   BAKED,
   bakeInteriorMap,
+  buildingPassages,
+  withBuildingDoors,
   INTERIOR_CUT_HEIGHT,
   interiorFrame,
   sliceInteriorTiles,
@@ -88,13 +91,14 @@ describe('wallCollisions', () => {
 });
 
 describe('bakeInteriorMap', () => {
+  const none = { anchors: [], triggers: [], links: [] };
   const layers = (data: number) => ['floor_1', 'floor_2'].flatMap((floor) =>
     (['floor', 'walls'] as const).map((part) => ({ floor, part, data: [[data]] })));
 
   it('creates an indoor map with a floor per building floor and its baked layers', () => {
     const building = twoStoreyFarmhouse();
     const frame = interiorFrame(building, kit);
-    const map = bakeInteriorMap({ building, frame, tilesetId: 'test:farmhouse_interior_tiles', layers: layers(0), collisions: [] });
+    const map = bakeInteriorMap({ building, frame, tilesetId: 'test:farmhouse_interior_tiles', layers: layers(0), collisions: [], passages: none });
     expect(map).toMatchObject({
       id: 'test:farmhouse_interior',
       name: 'Farmhouse interior',
@@ -114,7 +118,7 @@ describe('bakeInteriorMap', () => {
     const building = twoStoreyFarmhouse();
     const frame = interiorFrame(building, kit);
     const tilesetId = 'test:farmhouse_interior_tiles';
-    const first = bakeInteriorMap({ building, frame, tilesetId, layers: layers(0), collisions: [] });
+    const first = bakeInteriorMap({ building, frame, tilesetId, layers: layers(0), collisions: [], passages: none });
     const existing: GameMap = {
       ...first,
       tilesetRefs: ['test:props', tilesetId],
@@ -129,7 +133,7 @@ describe('bakeInteriorMap', () => {
       ] },
     };
     const wall = { id: 'new', shape: 'rectangle' as const, position: [0, 0] as [number, number], tags: [BAKED] };
-    const map = bakeInteriorMap({ building, existing, frame, tilesetId, layers: layers(1), collisions: [wall] });
+    const map = bakeInteriorMap({ building, existing, frame, tilesetId, layers: layers(1), collisions: [wall], passages: none });
     expect(map.floors).toEqual(existing.floors);
     expect(map.tilesetRefs).toEqual([tilesetId, 'test:props']);
     expect(map.layers.map(({ id }) => id)).toEqual([
@@ -141,5 +145,62 @@ describe('bakeInteriorMap', () => {
     expect(rugs.data![0][0]).toBe(1 << 16 | 4);
     expect([rugs.data!.length, rugs.data![0].length]).toEqual([frame.height, frame.width]);
     expect(map.spatialPrimitives!.collisions!.map(({ id }) => id)).toEqual(['counter', 'new']);
+  });
+});
+
+describe('buildingPassages', () => {
+  const T = 16;
+  const centre = (x: number, y: number) => [(x + 0.5) * T, (y + 0.5) * T];
+
+  it('leads through the door of a placed building both ways and opens it', () => {
+    const building = farmhouse();
+    const frame = interiorFrame(building, kit);
+    const placement = { map: { id: 'test:village' }, instance: { id: 'farm', buildingId: building.id, x: 10, y: 20 } };
+    const { inside, outside, openDoors } = buildingPassages(building, frame, T, 'test:farmhouse_interior', placement);
+    expect(openDoors).toEqual(['entrance']);
+    // The plan door is at (6, 7) on the south wall; the massing door at (4, 3) facing south.
+    const arrival = inside.anchors.find(({ id }) => id === 'baked-door-entrance-arrival')!;
+    expect(arrival).toMatchObject({ position: centre(6, 6 + frame.margin), facing: [0, -1], floor: 'floor_1' });
+    expect(inside.triggers[0]).toMatchObject({ position: [6 * T, (7 + frame.margin) * T], floor: 'floor_1' });
+    expect(inside.links[0]).toMatchObject({ targetMapId: 'test:village', targetAnchorId: outside!.anchors[0].id });
+    expect(outside!.anchors[0]).toMatchObject({ position: centre(14, 24), facing: [0, 1] });
+    expect(outside!.triggers[0]).toMatchObject({ position: [14 * T, 23 * T] });
+    expect(outside!.links[0]).toMatchObject({ targetMapId: 'test:farmhouse_interior', targetAnchorId: arrival.id });
+    expect(wallCollisions(building, frame, T, openDoors).some(({ position: [x, y] }) =>
+      x <= 6 * T && y === (7 + frame.margin) * T && x === 6 * T)).toBe(false);
+  });
+
+  it('keeps the doors closed for a building placed nowhere, and links the floors by the stairs', () => {
+    const building = twoStoreyFarmhouse();
+    const frame = interiorFrame(building, kit);
+    const { inside, outside, openDoors } = buildingPassages(building, frame, T, 'test:farmhouse_interior');
+    expect([outside, openDoors]).toEqual([undefined, []]);
+    // The flight starts at (2, 6) and rises north to (2, 5); its landing upstairs is (2, 4).
+    expect(inside.triggers.map(({ id, floor, position, size }) => [id, floor, position, size])).toEqual([
+      ['baked-stairs-0-up', 'floor_1', [2 * T, (5 + frame.margin) * T], [T, T]],
+      ['baked-stairs-0-down', 'floor_2', [2 * T, (5 + frame.margin) * T], [T, 2 * T]],
+    ]);
+    expect(inside.anchors.map(({ id, floor, position }) => [id, floor, position])).toEqual([
+      ['baked-stairs-0-landing', 'floor_2', centre(2, 4 + frame.margin)],
+      ['baked-stairs-0-foot', 'floor_1', centre(2, 7 + frame.margin)],
+    ]);
+    expect(inside.links.map(({ triggerId, targetMapId, targetAnchorId }) => [triggerId, targetMapId, targetAnchorId]))
+      .toEqual([
+        ['baked-stairs-0-up', 'test:farmhouse_interior', 'baked-stairs-0-landing'],
+        ['baked-stairs-0-down', 'test:farmhouse_interior', 'baked-stairs-0-foot'],
+      ]);
+  });
+
+  it("replaces only the building's own doors on the map it stands on", () => {
+    const building = farmhouse();
+    const frame = interiorFrame(building, kit);
+    const placement = { map: { id: 'test:village' }, instance: { id: 'farm', buildingId: building.id, x: 1, y: 1 } };
+    const { outside } = buildingPassages(building, frame, T, 'test:farmhouse_interior', placement);
+    const hand = { id: 'well', name: 'Well', position: [0, 0] as [number, number], tags: [] };
+    const village = { ...testMap('test:village'), spatialPrimitives: { anchors: [hand] } };
+    const once = withBuildingDoors(village, building, outside!);
+    const twice = withBuildingDoors(once, building, outside!);
+    expect(twice.spatialPrimitives!.anchors!.map(({ id }) => id)).toEqual(['well', outside!.anchors[0].id]);
+    expect(twice.locationLinks).toHaveLength(1);
   });
 });

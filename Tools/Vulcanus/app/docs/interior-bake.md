@@ -70,7 +70,14 @@ location loader).
 - The map is the plan plus rows above it for the tallest north wall to rise into. Each floor is drawn twice through
   the game camera, the floor slabs alone and then the walls, which become the floor's `floor` and `walls` layers.
 - Walls are solid through baked collision rectangles, one per run of wall cells in a row. Doors between rooms stay
-  open; doors out of the building or onto a court stay closed until chunk 2 makes them lead somewhere.
+  open; doors out of the building or onto a court are open when they lead somewhere.
+- Doors and stairs (chunk 2) are baked as ordinary triggers, arrival anchors and open links tagged `baked`. Each
+  door out of the massing (the entrance and any court door) gets a trigger on its plan door and an arrival anchor a
+  tile inside; on the map where the building is placed, a trigger on the door tile and an anchor a tile outside.
+  The bake writes both maps. A building placed nowhere keeps its doors closed. After placing or moving the
+  building, bake again.
+- Stairs link the floors on the same map: stepping onto the top of the flight goes up to the landing; upstairs,
+  stepping into the opening goes down to the cell south of the flight's foot. Arriving shows the anchor's floor.
 - Unity does not yet sort tiles by `pivotY` (it clamps the pivot to the tile), so the player draws over inner walls
   they stand north of.
 

@@ -19,6 +19,14 @@ test('edits the wing house plan and the courtyard walls in the building editor',
   await cp(path.join(source, 'assets/kits/mediterranean'), path.join(project, 'assets/kits/mediterranean'), {
     recursive: true,
   });
+  // A village with the wing house placed, so its baked doors lead in and out.
+  await writeFile(path.join(project, 'maps/village.vmap'), JSON.stringify({
+    id: 'base:village', name: 'Village', version: 1, width: 24, height: 16, baseTilesetId: '', tilesetRefs: [],
+    entities: [], layers: [{
+      id: 'buildings', name: 'Buildings', kind: 'building', visible: true, locked: false, opacity: 1, zOrder: 0,
+      buildings: [{ id: 'wing', buildingId: 'base:terrace-house-wing', x: 4, y: 6 }],
+    }],
+  }));
   const { app, window } = await launchApp([
     `--user-data-dir=${info.outputPath('profile')}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   ]);
@@ -64,6 +72,13 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     });
     expect(interior.layers.filter(({ id }: { id: string }) => id.startsWith('baked-')).map(({ id }: { id: string }) => id))
       .toEqual(['baked-floor_1-floor', 'baked-floor_1-walls']);
+    const exit = interior.locationLinks.find(({ tags }: { tags?: string[] }) => tags?.includes('baked'));
+    expect(exit).toMatchObject({ targetMapId: 'base:village', linkType: 'open' });
+    const village = JSON.parse(await readFile(path.join(project, 'maps/village.vmap'), 'utf8'));
+    expect(village.spatialPrimitives.anchors.map(({ id }: { id: string }) => id)).toContain(exit.targetAnchorId);
+    expect(village.locationLinks).toEqual([expect.objectContaining({
+      targetMapId: 'base:terrace-house-wing_interior', targetAnchorId: 'baked-door-entrance-arrival',
+    })]);
     await window.keyboard.press('Control+s');
     await expect.poll(async () => JSON.parse(await readFile(path.join(project, house), 'utf8')).interiorMapId)
       .toBe('base:terrace-house-wing_interior');
