@@ -17,6 +17,8 @@ import {
 import { LayerKind, SortingLayer } from '../../../types/schema';
 import { LAYER_ICONS } from './layerConstants';
 import { FieldLabel } from '../../common/Typography.tsx';
+import { useEditorStore } from '../../../store/useEditorStore';
+import { FloorOptions } from './MapFloorsSection';
 
 export interface LayerFormData {
   name: string;
@@ -24,6 +26,8 @@ export interface LayerFormData {
   zOrder: number;
   icon: string;
   sortingLayer: SortingLayer;
+  /** The floor the layer shows on; empty for every floor. Only on maps with floors. */
+  floor: string;
 }
 
 const SORTING_LAYER_OPTIONS: { value: SortingLayer; label: string; description: string }[] = [
@@ -63,6 +67,7 @@ export const LayerModal: React.FC<LayerModalProps> = ({
   isEditing,
   lockedKinds,
 }) => {
+  const floors = useEditorStore((state) => state.currentMap?.floors);
   const nameInputRef = React.useRef<HTMLInputElement>(null);
   const kindOptions =
     lockedKinds && lockedKinds.length > 0
@@ -194,6 +199,24 @@ export const LayerModal: React.FC<LayerModalProps> = ({
                   ) : null
                 }
               </form.Subscribe>
+
+              {floors?.length ? (
+                <form.Field name="floor">
+                  {(field) => (
+                    <FormControl>
+                      <FieldLabel>Floor</FieldLabel>
+                      <Select
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        size="sm"
+                        bg="gray.800"
+                      >
+                        <FloorOptions floors={floors} />
+                      </Select>
+                    </FormControl>
+                  )}
+                </form.Field>
+              ) : null}
 
               <form.Field name="icon">
                 {(field) => (

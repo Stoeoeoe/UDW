@@ -13,6 +13,7 @@
 
 import { Layer, Map as GameMap } from '../types/schema';
 import { createElevationLayer, validateMapRelief } from './mapElevation';
+import { validateMapFloors } from './mapFloors';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
 
@@ -191,5 +192,7 @@ export function deserializeMap(raw: WireMap): GameMap {
     validateMapRelief(raw.relief, raw.width, raw.height, raw.id);
     if (elevationCount === 0) layers.push(createElevationLayer(layers));
   }
-  return { ...(raw as unknown as GameMap), layers };
+  const map = { ...(raw as unknown as GameMap), layers };
+  validateMapFloors(map);
+  return map;
 }

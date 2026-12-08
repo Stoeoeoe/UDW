@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { anchorLabel } from '../../../lib/mapFloors';
 import {
   Alert,
   AlertIcon,
@@ -275,7 +276,7 @@ function SideEditor({
                   </option>
                   {(map.spatialPrimitives?.anchors ?? []).map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name}
+                      {anchorLabel(map, item)}
                     </option>
                   ))}
                 </CompactSelect>

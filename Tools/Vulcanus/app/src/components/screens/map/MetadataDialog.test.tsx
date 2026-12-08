@@ -10,6 +10,8 @@ const editor = vi.hoisted(() => ({
     id: 'test:room',
     name: 'Room',
     baseTilesetId: '',
+    layers: [],
+    entities: [],
     metadata: { locationType: 'Indoor', muteWeatherAudio: false, description: 'Keep this' },
   },
   activeVariationId: null,

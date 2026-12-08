@@ -4,6 +4,7 @@ import {
   resourceSchemaPath,
   normalizeResourceDocument,
 } from '../../lib/resourceRegistry';
+import { firstFloor, onShownFloor } from '../../lib/mapFloors';
 import {
   qualifyResourceId,
   assertUniqueResourceIds,
@@ -64,6 +65,11 @@ export interface MapSlice {
   currentMap: GameMap | null;
   currentMapPath: string | null;
   activeVariationId: string | null;
+  /** The floor the map editor shows, for a map with floors; null for a map without them. Not saved. */
+  shownFloor: string | null;
+  /** The current map as the shown floor shows it; the current map itself when it has no floors. */
+  shownMap: GameMap | null;
+  setShownFloor: (floor: string) => void;
   /** The season maps are drawn in, through season twin tilesets; null draws the base tilesets. Not saved. */
   previewSeason: Season | null;
 
@@ -91,7 +97,20 @@ export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
   currentMap: null,
   currentMapPath: null,
   activeVariationId: null,
+  shownFloor: null,
+  shownMap: null,
   previewSeason: null,
+
+  setShownFloor: (floor) =>
+    set((state) => {
+      state.shownFloor = floor;
+      // Selections on another floor would be hidden.
+      state.selectedAnchorId = null;
+      state.selectedTriggerId = null;
+      state.selectedLinkId = null;
+      state.selectedEntityId = null;
+      state.selectedEntityIds = new Set();
+    }),
 
   setPreviewSeason: (season) =>
     set((state) => {
@@ -112,6 +131,7 @@ export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
           );
           const enrichedMap = ensureNavigationLayer(withDefs);
           state.currentMap = castDraft(enrichedMap);
+          state.shownFloor = firstFloor(enrichedMap);
           state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', enrichedMap.id))}`;
           state.selectedLinkId = null;
           state.selectedAnchorId = null;
@@ -154,6 +174,7 @@ export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
 
           const enrichedMap = ensureNavigationLayer(map);
           state.currentMap = castDraft(enrichedMap);
+          state.shownFloor = firstFloor(enrichedMap);
           state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', enrichedMap.id))}`;
           state.activeVariationId = null;
           state.selectedEntityId = null;
@@ -458,7 +479,7 @@ export const createLocationLinkSlice: ImmerStateCreator<LocationLinkSlice> = (se
       const anchors = ensureAnchorCollection(state.currentMap);
       anchors.push(
         castDraft({
-          ...anchor,
+          ...onShownFloor(anchor, state.shownFloor),
           facing: normalizeFacing(anchor.facing ?? DEFAULT_LINK_FACING),
         }),
       );

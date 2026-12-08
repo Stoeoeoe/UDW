@@ -5,6 +5,7 @@ import {
   normalizeProject,
   normalizeResourceDocument,
 } from '../lib/resourceRegistry';
+import { firstFloor, floorView } from '../lib/mapFloors';
 import { create } from 'zustand';
 import { useWorkspaceStore } from './useWorkspaceStore';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
@@ -639,6 +640,18 @@ if ('ipcRenderer' in window) {
     runEditorHistoryCommand(command);
   });
 }
+
+// The shown map follows the current map and the shown floor. A floor removed from the map falls back to the first.
+useEditorStore.subscribe(
+  (state) => [state.currentMap, state.shownFloor] as const,
+  ([currentMap, shownFloor]) => {
+    const floor = currentMap?.floors?.some(({ id }) => id === shownFloor) ? shownFloor
+      : currentMap ? firstFloor(currentMap) : null;
+    if (floor !== shownFloor) useEditorStore.setState({ shownFloor: floor });
+    else useEditorStore.setState({ shownMap: currentMap && floorView(currentMap, floor) });
+  },
+  { equalityFn: (a, b) => a[0] === b[0] && a[1] === b[1], fireImmediately: true },
+);
 
 // ============================================================================
 // Auto-save subscription

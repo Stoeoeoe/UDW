@@ -153,7 +153,15 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("metadata")] public MapMetadataDto Metadata { get; set; }
         [JsonProperty("spatialPrimitives")] public SpatialPrimitivesDto SpatialPrimitives { get; set; }
         [JsonProperty("relief")] public MapReliefDto Relief { get; set; }
+        [JsonProperty("floors")] public List<MapFloorDto> Floors { get; set; } = new();
         [JsonProperty("folderPath")] public string FolderPath { get; set; } = "";
+    }
+
+    /// <summary>A floor of an interior map; the map's floors show one at a time.</summary>
+    internal class MapFloorDto
+    {
+        [JsonProperty("id")] public string Id { get; set; }
+        [JsonProperty("name")] public string Name { get; set; }
     }
 
     /// <summary>Ground shape of a baked island, one entry per tile at y * width + x with y = 0 the southern row.</summary>
@@ -195,6 +203,8 @@ namespace Core.Tile.Editor.Vulcanus
 
     internal class MapCollisionDto
     {
+        /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
+        [JsonProperty("floor")] public string Floor { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("label")] public string Label { get; set; }
         [JsonProperty("shape")] public string Shape { get; set; } = "rectangle";
@@ -207,6 +217,8 @@ namespace Core.Tile.Editor.Vulcanus
 
     internal class MapTriggerDto
     {
+        /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
+        [JsonProperty("floor")] public string Floor { get; set; }
         [JsonProperty("cutsceneId")] public string CutsceneId { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("label")] public string Label { get; set; }
@@ -220,6 +232,8 @@ namespace Core.Tile.Editor.Vulcanus
 
     internal class AnchorDto
     {
+        /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
+        [JsonProperty("floor")] public string Floor { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("name")] public string Name { get; set; }
         [JsonProperty("position")] public List<float> Position { get; set; }
@@ -230,6 +244,8 @@ namespace Core.Tile.Editor.Vulcanus
 
     internal class LayerDto
     {
+        /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
+        [JsonProperty("floor")] public string Floor { get; set; }
         [JsonProperty("id")] public string Id { get; set; } = "";
         [JsonProperty("name")] public string Name { get; set; } = "Layer";
         [JsonProperty("kind")] public string Kind { get; set; } = "visual";
@@ -312,6 +328,8 @@ namespace Core.Tile.Editor.Vulcanus
 
     internal class EntityInstanceDto
     {
+        /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
+        [JsonProperty("floor")] public string Floor { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("typeId")] public string TypeId { get; set; } = "";
         [JsonProperty("layerId")] public string LayerId { get; set; } = "";

@@ -1,4 +1,5 @@
 import React from 'react';
+import { FloorField } from './MapFloorsSection';
 import { Badge, Button, HStack, Text } from '@chakra-ui/react';
 import { FiZap } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -91,6 +92,7 @@ const TriggerInspectorContent: React.FC<{ trigger: MapTrigger }> = ({ trigger })
               onChange={(event) => update({ label: event.target.value || undefined })}
             />
           </Field>
+          <FloorField floor={trigger.floor} onChange={(floor) => update({ floor })} />
         </FieldStack>
       </InspectorSection>
 

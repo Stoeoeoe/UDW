@@ -336,13 +336,13 @@ export const MapViewportPixi: React.FC = () => {
     const unsubscribe = useEditorStore.subscribe((state, prevState) => {
       // Drawn water redraws on map changes (undo, load, commit) and live while painting.
       if (
-        state.currentMap !== prevState.currentMap ||
+        state.shownMap !== prevState.shownMap ||
         state.waterPaintRevision !== prevState.waterPaintRevision
       ) {
         renderWater();
       }
       if (
-        state.currentMap !== prevState.currentMap ||
+        state.shownMap !== prevState.shownMap ||
         state.selectedWaterBodyId !== prevState.selectedWaterBodyId ||
         state.selectedLayerId !== prevState.selectedLayerId ||
         state.waterStrokePreview !== prevState.waterStrokePreview ||
@@ -364,7 +364,7 @@ export const MapViewportPixi: React.FC = () => {
       ) {
         renderHover();
       }
-      const mapChanged = state.currentMap !== prevState.currentMap;
+      const mapChanged = state.shownMap !== prevState.shownMap;
       const variationChanged =
         state.activeVariationId !== prevState.activeVariationId ||
         state.previewSeason !== prevState.previewSeason;
@@ -372,13 +372,13 @@ export const MapViewportPixi: React.FC = () => {
       if (mapChanged || variationChanged) {
         // Check which sub-parts of the map changed to avoid unnecessary redraws
         const linksChanged =
-          state.currentMap?.locationLinks !== prevState.currentMap?.locationLinks;
+          state.shownMap?.locationLinks !== prevState.shownMap?.locationLinks;
         // Detect whether any tile layer DATA changed (not just entity positions)
         const tileDataChanged =
           variationChanged ||
           state.objects !== prevState.objects ||
-          state.currentMap?.layers?.some((layer, i) => {
-            const prev = prevState.currentMap?.layers?.[i];
+          state.shownMap?.layers?.some((layer, i) => {
+            const prev = prevState.shownMap?.layers?.[i];
             return (
               layer.data !== prev?.data ||
               layer.objectInstances !== prev?.objectInstances ||
@@ -388,17 +388,17 @@ export const MapViewportPixi: React.FC = () => {
               layer.visible !== prev?.visible
             );
           }) ||
-          state.currentMap?.layers?.length !== prevState.currentMap?.layers?.length ||
-          state.currentMap?.width !== prevState.currentMap?.width ||
-          state.currentMap?.height !== prevState.currentMap?.height;
+          state.shownMap?.layers?.length !== prevState.shownMap?.layers?.length ||
+          state.shownMap?.width !== prevState.shownMap?.width ||
+          state.shownMap?.height !== prevState.shownMap?.height;
 
         const triggersChanged =
-          state.currentMap?.spatialPrimitives?.triggers !==
-          prevState.currentMap?.spatialPrimitives?.triggers;
+          state.shownMap?.spatialPrimitives?.triggers !==
+          prevState.shownMap?.spatialPrimitives?.triggers;
 
         const collisionsChanged =
-          state.currentMap?.spatialPrimitives?.collisions !==
-          prevState.currentMap?.spatialPrimitives?.collisions;
+          state.shownMap?.spatialPrimitives?.collisions !==
+          prevState.shownMap?.spatialPrimitives?.collisions;
 
         if (linksChanged && !tileDataChanged && !triggersChanged && !collisionsChanged) {
           // Only links changed (e.g. link drag) — skip expensive tile/entity redraws
@@ -568,7 +568,7 @@ export const MapViewportPixi: React.FC = () => {
 
   useEffect(() => {
     if (!isReady || !viewport || !mapId || !selectedAnchorId) return;
-    const currentMap = useEditorStore.getState().currentMap;
+    const currentMap = useEditorStore.getState().shownMap;
     const anchor = currentMap?.spatialPrimitives?.anchors?.find(
       (item) => item.id === selectedAnchorId,
     );
@@ -656,7 +656,7 @@ export const MapViewportPixi: React.FC = () => {
           return;
         }
         const {
-          currentMap: map,
+          shownMap: map,
           selectedBuildingInstanceId,
           removeBuilding,
         } = useEditorStore.getState();
@@ -691,14 +691,14 @@ export const MapViewportPixi: React.FC = () => {
 
       // Tool shortcuts
       const state = useEditorStore.getState();
-      if (state.currentMap?.layers.find((layer) => layer.id === state.selectedLayerId)?.kind === 'elevation') {
+      if (state.shownMap?.layers.find((layer) => layer.id === state.selectedLayerId)?.kind === 'elevation') {
         if (e.key.toLowerCase() === 'b') state.setActiveTool('elevationBrush');
         if (e.key.toLowerCase() === 'e') state.setActiveTool('elevationErase');
         return;
       }
       if (e.key === 'v' || e.key === 'V') useEditorStore.getState().setActiveTool('select');
       if (e.key === 'b' || e.key === 'B') {
-        const { selectedLayerId, currentMap: cm } = useEditorStore.getState();
+        const { selectedLayerId, shownMap: cm } = useEditorStore.getState();
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (layer?.kind === 'object') {
           useEditorStore.getState().setActiveTool('objectPlace');
@@ -708,7 +708,7 @@ export const MapViewportPixi: React.FC = () => {
       }
       if (e.key === 'r' || e.key === 'R') useEditorStore.getState().setActiveTool('random');
       if (e.key === 'e' || e.key === 'E') {
-        const { selectedLayerId, currentMap: cm } = useEditorStore.getState();
+        const { selectedLayerId, shownMap: cm } = useEditorStore.getState();
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (!(layer?.kind === 'object')) {
           useEditorStore.getState().setActiveTool('erase');
@@ -717,7 +717,7 @@ export const MapViewportPixi: React.FC = () => {
       if (e.key === 't' || e.key === 'T') useEditorStore.getState().setActiveTool('terrain');
       if (e.key === 'g' || e.key === 'G') useEditorStore.getState().setDrawMode('flood');
       if (e.key === 'n' || e.key === 'N') {
-        const { selectedLayerId, currentMap: cm } = useEditorStore.getState();
+        const { selectedLayerId, shownMap: cm } = useEditorStore.getState();
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (layer?.kind === 'navigation') {
           useEditorStore.getState().setActiveTool('linkPlace');
@@ -730,14 +730,14 @@ export const MapViewportPixi: React.FC = () => {
         }
       }
       if (e.key === 'a' || e.key === 'A') {
-        const { selectedLayerId, currentMap: cm } = useEditorStore.getState();
+        const { selectedLayerId, shownMap: cm } = useEditorStore.getState();
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (layer?.kind === 'navigation') {
           useEditorStore.getState().setActiveTool('anchorPlace');
         }
       }
       if (e.key === 'm' || e.key === 'M') {
-        const { selectedLayerId, currentMap: cm } = useEditorStore.getState();
+        const { selectedLayerId, shownMap: cm } = useEditorStore.getState();
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (layer?.kind === 'navigation') {
           useEditorStore.getState().setActiveTool('select');
@@ -750,7 +750,7 @@ export const MapViewportPixi: React.FC = () => {
         }
       }
       if (e.key === 'x' || e.key === 'X') {
-        const { selectedLayerId, currentMap: cm } = useEditorStore.getState();
+        const { selectedLayerId, shownMap: cm } = useEditorStore.getState();
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (layer?.kind === 'object') {
           useEditorStore.getState().setActiveTool('objectDelete');

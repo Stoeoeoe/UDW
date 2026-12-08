@@ -1,0 +1,68 @@
+# Interior bake and map floors
+
+Status: design agreed 2026-12-08. Nothing here is built yet.
+
+A building's interior plan bakes into its interior map. The bake gives the shell; rules dress the rooms with
+props; everything stays editable by hand in the map editor, and regenerating keeps the hand work.
+
+## Map floors
+
+One interior map holds every floor of a building. An interior map can list **floors**; each floor shows its own
+layers, and the player sees only the floor they stand on. Floors are for interior maps only for now. They are not
+called levels, which already means relief `levels` (ground height on islands) and Unity's `LevelManager` (the
+location loader).
+
+### Data
+
+```jsonc
+// map
+"floors": [{ "id": "ground", "name": "Ground floor" }, { "id": "upper", "name": "Upper floor" }],
+// layer, anchor, trigger, entity: on one floor; without it, on every floor
+"floor": "upper"
+```
+
+- A map without `floors` works as today. A layer, anchor, trigger or entity without `floor` belongs to all floors.
+- All floors share the map's width, height and pixel coordinates, so stairs line up between floors.
+- Location links need no new field: a link targets an anchor, and the anchor's floor is where the player arrives.
+  Stairs are links whose source trigger and target anchor are on different floors of the same map, which Unity
+  already runs through `LevelManager.TransitionWithinCurrentLocation`.
+
+### Editor
+
+- Floors are added, renamed and removed in the map's metadata dialog, on indoor maps. A floor that still holds
+  something can't be removed, and a map with floors can't be switched to outdoor.
+- A floor switcher in the map editor shows one floor's layers at a time, plus the layers on every floor.
+- Layers, anchors, triggers and collisions have a Floor field to move them between floors.
+- New layers, anchors, triggers and entities go on the shown floor.
+- The link editor lists anchors with their floor, so a stair link can target the floor above.
+
+### Unity
+
+- The importer groups each floor's tilemaps, colliders, anchors and entities under one object per floor.
+- Arriving at an anchor activates its floor and deactivates the others, for drawing and collision.
+- NPC routines stay on one floor at first, the first floor, which alone goes into the navigation grid. Moving NPCs
+  between floors is STO-134.
+- Persistent entities (saved world objects) stay on every floor for now; the importer rejects one on a floor.
+
+## Interior bake
+
+### Chunks
+
+1. **Shell.** **Bake interior** creates the interior map on first use and links it with `interiorMapId`, then
+   rebakes it on later uses. Each floor renders in cutaway through the game camera at 16 px per tile and is cut
+   into a tileset generated for the building; identical tiles are stored once. Baked layers per floor: floor, and
+   walls sorted by depth (`pivotY` to the wall's ground contact), with solid tiles on wall cells. Map floors come
+   with this chunk.
+2. **Doors and stairs.** The entrance gets a trigger and an arrival anchor inside, and the building's door on the
+   outside map leads in; stairs become links between floors.
+3. **Kit props as objects.** Each kit prop becomes an object resource, so it can be placed in the map editor.
+4. **Furnishing rules.** Each kit defines room kinds and rules; plan rooms get a kind. Rebaking places props by
+   rule, and the building preview shows them.
+5. **Hand dressing.** Take apart (baked props become hand props), redress a room completely (its rules off), and
+   per-room rules on or off.
+
+### Baked and hand content
+
+- Baked layers and baked props are marked as baked, with the rule that placed each prop.
+- Regenerate rewrites only baked content, with the same or a new seed. Hand layers and hand props stay. Hand props
+  that end up in a wall, doorway or stair cell are reported, not removed.

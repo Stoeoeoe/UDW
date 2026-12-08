@@ -1,4 +1,5 @@
 import React from 'react';
+import { FloorField } from './MapFloorsSection';
 import { Badge, Button, HStack, Text } from '@chakra-ui/react';
 import { FiShield } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -154,6 +155,7 @@ const CollisionInspectorContent: React.FC<{ collision: MapCollision }> = ({ coll
               onChange={(e) => update({ label: e.target.value || undefined })}
             />
           </Field>
+          <FloorField floor={collision.floor} onChange={(floor) => update({ floor })} />
         </FieldStack>
       </InspectorSection>
 

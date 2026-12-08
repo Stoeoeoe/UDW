@@ -268,6 +268,64 @@ namespace Core.Tile.Editor
             Assert.That(messages.Any(message => message.Contains(expected)), Is.True, string.Join("\n", messages));
         }
 
+        private void AddFloors()
+        {
+            _mapJson["floors"] = JArray.Parse("[{'id':'ground','name':'Ground floor'},{'id':'upper','name':'Upper floor'}]");
+            _mapJson["layers"][1]["floor"] = "ground";
+            _mapJson["layers"].Last!.AddAfterSelf(JObject.Parse("{'name':'Upper tiles','kind':'visual','floor':'upper','data':[[0]]}"));
+            _mapJson["spatialPrimitives"]["anchors"].Last!.AddAfterSelf(
+                JObject.Parse("{'id':'landing','floor':'upper','position':[32,16],'facing':[0,1]}"));
+            _mapJson["spatialPrimitives"]["triggers"][0]["floor"] = "ground";
+        }
+
+        [Test]
+        public void FloorsImportAsRootsShowingTheFirstAndAnAnchorShowsItsFloor()
+        {
+            AddFloors();
+            var map = Object.Instantiate(ImportMap().gameObject);
+            _views.Add(map);
+            var floors = map.GetComponentsInChildren<MapFloor>(true);
+            Assert.That(floors.Select(floor => (floor.FloorId, floor.name, floor.gameObject.activeSelf)),
+                Is.EqualTo(new[] { ("ground", "Ground floor", true), ("upper", "Upper floor", false) }));
+            var ground = floors[0].transform;
+            var upper = floors[1].transform;
+            Assert.That(upper.GetComponentsInChildren<Tilemap>(true).Select(tilemap => tilemap.name), Is.EqualTo(new[] { "Upper tiles" }));
+            Assert.That(ground.GetComponentsInChildren<VulcanusMapTrigger>(true), Has.Length.EqualTo(1));
+            Assert.That(ground.Find("Furniture").childCount, Is.EqualTo(2));
+            // Without a floor, the terrain, the entry anchor and the entity stay on every floor.
+            var entry = map.GetComponentsInChildren<VulcanusMapAnchor>(true).Single(anchor => anchor.AnchorId == "entry");
+            Assert.That(entry.GetComponentInParent<MapFloor>(true), Is.Null);
+            Assert.That(map.transform.Find("Grid/Terrain"), Is.Not.Null);
+
+            var landing = upper.GetComponentsInChildren<VulcanusMapAnchor>(true).Single();
+            MapFloor.ShowFloorOf(landing);
+            Assert.That(floors.Select(floor => floor.gameObject.activeSelf), Is.EqualTo(new[] { false, true }));
+            MapFloor.ShowFloorOf(entry);
+            Assert.That(floors.Select(floor => floor.gameObject.activeSelf), Is.EqualTo(new[] { false, true }));
+        }
+
+        [TestCase("unknown", "names floor 'attic', which is not one of its floors")]
+        [TestCase("outdoor", "has floors, which only indoor maps can have")]
+        [TestCase("persistent", "puts persistent entity 'crate-1' on floor 'upper'")]
+        public void InvalidFloorsFailAtTheImportBoundary(string defect, string expected)
+        {
+            AddFloors();
+            switch (defect)
+            {
+                case "unknown": _mapJson["layers"][0]["floor"] = "attic"; break;
+                case "outdoor": _mapJson["metadata"]["locationType"] = "Outdoor"; break;
+                case "persistent": _mapJson["entities"][0]["floor"] = "upper"; break;
+            }
+            var messages = new List<string>();
+            Application.LogCallback capture = (message, stack, type) => messages.Add(message);
+            var previous = LogAssert.ignoreFailingMessages;
+            LogAssert.ignoreFailingMessages = true;
+            Application.logMessageReceived += capture;
+            try { WriteAndImport(_mapPath, _mapJson.ToString()); }
+            finally { Application.logMessageReceived -= capture; LogAssert.ignoreFailingMessages = previous; }
+            Assert.That(messages.Any(message => message.Contains(expected)), Is.True, string.Join("\n", messages));
+        }
+
         [Test]
         public void MapMusicUsesTheAuthoredCueAndPresetAcrossReimports()
         {

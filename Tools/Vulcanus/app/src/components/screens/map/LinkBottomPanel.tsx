@@ -6,7 +6,7 @@ import { useEditorStore } from '../../../store/useEditorStore';
 import PanelHeader from '../../common/PanelHeader';
 
 export const LinkBottomPanel: React.FC = () => {
-  const currentMap = useEditorStore((s) => s.currentMap);
+  const currentMap = useEditorStore((s) => s.shownMap);
   const maps = useEditorStore((s) => s.maps);
   const selectedLinkId = useEditorStore((s) => s.selectedLinkId);
   const selectLink = useEditorStore((s) => s.selectLink);

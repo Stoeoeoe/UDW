@@ -6,7 +6,7 @@ import { useEditorStore } from '../../../store/useEditorStore';
 import { mapHasDebugSpawnPoint } from '../../../lib/debugSpawn';
 
 export const AnchorBottomPanel: React.FC = () => {
-  const currentMap = useEditorStore((state) => state.currentMap);
+  const currentMap = useEditorStore((state) => state.shownMap);
   const projectTileSize = useEditorStore((state) => state.project?.tileSize ?? 16);
   const selectedAnchorId = useEditorStore((state) => state.selectedAnchorId);
   const addAnchor = useEditorStore((state) => state.addAnchor);

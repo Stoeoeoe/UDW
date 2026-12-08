@@ -416,7 +416,7 @@ export const MapTestModeView: React.FC = () => {
   const gameRef = useRef<Phaser.Game | null>(null);
   const [runtimeReady, setRuntimeReady] = useState(false);
 
-  const currentMap = useEditorStore((state) => state.currentMap);
+  const currentMap = useEditorStore((state) => state.shownMap);
   const activeVariationId = useEditorStore((state) => state.activeVariationId);
   const projectTileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
   const tilesets = useEditorStore((state) => state.tilesets);

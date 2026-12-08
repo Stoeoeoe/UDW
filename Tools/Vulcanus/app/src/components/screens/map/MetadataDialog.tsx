@@ -20,6 +20,7 @@ import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { EntityFormDialog } from '../common/EntityFormDialog';
 import { FormLabel } from '../../common/FormLabel';
 import { SectionLabel } from '../../common/Typography.tsx';
+import { MapFloorsSection } from './MapFloorsSection';
 
 interface MetadataDialogProps {
   isOpen: boolean;
@@ -143,10 +144,11 @@ export const MetadataDialog: React.FC<MetadataDialogProps> = ({ isOpen, onClose,
           value={currentMap.metadata?.locationType ?? 'Outdoor'}
           onChange={(event) => updateMapMetadataGeneric('locationType', event.target.value)}
         >
-          <option value="Outdoor">Outdoor</option>
+          <option value="Outdoor" disabled={Boolean(currentMap.floors?.length)}>Outdoor</option>
           <option value="Indoor">Indoor</option>
         </Select>
       </FormControl>
+      {currentMap.metadata?.locationType === 'Indoor' && <MapFloorsSection />}
       <Checkbox
         isChecked={currentMap.metadata?.muteWeatherAudio ?? false}
         onChange={(event) => updateMapMetadataGeneric('muteWeatherAudio', event.target.checked)}

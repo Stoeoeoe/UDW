@@ -376,7 +376,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render collision overlay from visual layers
   const renderCollisionOverlay = useCallback(() => {
     const collisionGraphics = collisionGraphicsRef.current;
-    const { currentMap, activeVariationId, tilesets, objects, showCollisionOverlay } =
+    const { shownMap: currentMap, activeVariationId, tilesets, objects, showCollisionOverlay } =
       useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!collisionGraphics || !currentMap) return;
@@ -527,7 +527,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render drawn water layers as a translucent blue mask, one texel per map pixel.
   const renderWater = useCallback(() => {
     const container = waterContainerRef.current;
-    const { currentMap } = useEditorStore.getState();
+    const { shownMap: currentMap } = useEditorStore.getState();
     if (!container || !currentMap) return;
     const overlays = waterOverlaysRef.current;
     const visibleIds = new Set<string>();
@@ -583,7 +583,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   const renderWaterFlow = useCallback(() => {
     const g = waterFlowGraphicsRef.current;
     const {
-      currentMap,
+      shownMap: currentMap,
       selectedLayerId,
       selectedWaterBodyId,
       waterStrokePreview,
@@ -680,7 +680,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render terrain overlay — colored fill per cell based on terrainData + terrainTypes
   const renderTerrainOverlay = useCallback(() => {
     const g = terrainOverlayGraphicsRef.current;
-    const { currentMap, terrainTypes, showTerrainOverlay } = useEditorStore.getState();
+    const { shownMap: currentMap, terrainTypes, showTerrainOverlay } = useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!g || !currentMap) return;
 
@@ -715,7 +715,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     const g = navigationCostGraphicsRef.current;
     const labels = navigationCostLabelContainerRef.current;
     const {
-      currentMap,
+      shownMap: currentMap,
       tilesets,
       objects,
       activeVariationId,
@@ -810,7 +810,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   const renderTiles = useCallback(() => {
     const tileContainer = tileContainerRef.current;
     const {
-      currentMap,
+      shownMap: currentMap,
       activeVariationId,
       tilesets,
       objects,
@@ -971,7 +971,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render entities
   const renderEntities = useCallback(() => {
     const entityContainer = entityContainerRef.current;
-    const { currentMap, activeVariationId, selectedEntityId, entityTypes, loadedSprites } =
+    const { shownMap: currentMap, activeVariationId, selectedEntityId, entityTypes, loadedSprites } =
       useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!entityContainer || !currentMap) return;
@@ -1098,7 +1098,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render grid
   const renderGrid = useCallback(() => {
     const gridGraphics = gridGraphicsRef.current;
-    const { currentMap, activeTool } = useEditorStore.getState();
+    const { shownMap: currentMap, activeTool } = useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!gridGraphics || !currentMap) return;
 
@@ -1140,7 +1140,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render location links overlay
   const renderLocationLinks = useCallback(() => {
     const g = locationLinksGraphicsRef.current;
-    const { currentMap, selectedAnchorId, selectedLinkId, maps } = useEditorStore.getState();
+    const { shownMap: currentMap, selectedAnchorId, selectedLinkId, maps } = useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!g || !currentMap) return;
 
@@ -1339,7 +1339,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     const {
       hoveredTile,
       activeTool,
-      currentMap,
+      shownMap: currentMap,
       selectedLayerId,
       selectedWaterBodyId,
       waterCursor,
@@ -1437,7 +1437,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       hoveredTile,
       hoveredWorldPosition,
       tilesets,
-      currentMap,
+      shownMap: currentMap,
       activeVariationId,
       selectedTileIndices,
       selectedTileIndex,
@@ -2120,7 +2120,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   const renderCollisionShapes = useCallback(() => {
     const g = collisionShapesGraphicsRef.current;
     const {
-      currentMap,
+      shownMap: currentMap,
       selectedCollisionId,
       activeTool,
       drawPreview,
@@ -2281,7 +2281,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
   // Render trigger zones overlay
   const renderTriggers = useCallback(() => {
     const g = triggerGraphicsRef.current;
-    const { currentMap, selectedTriggerId, activeTool, drawPreview, polygonPreviewPoints } =
+    const { shownMap: currentMap, selectedTriggerId, activeTool, drawPreview, polygonPreviewPoints } =
       useEditorStore.getState();
     if (!g) return;
     g.clear();

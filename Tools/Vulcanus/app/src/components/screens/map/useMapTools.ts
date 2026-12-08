@@ -55,7 +55,7 @@ const roundTenth = (value: number): number => Math.round(value * 10) / 10;
 export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   const { begin: beginElevation, move: moveElevation, end: endElevation } =
     useElevationEditor(viewport, onSceneChange);
-  const currentMap = useEditorStore((state) => state.currentMap);
+  const currentMap = useEditorStore((state) => state.shownMap);
   const activeVariationId = useEditorStore((state) => state.activeVariationId);
   const activeTilesetId = useEditorStore((state) => state.activeTilesetId);
   const selectedTileIndex = useEditorStore((state) => state.selectedTileIndex);

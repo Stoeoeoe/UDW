@@ -24,6 +24,7 @@ import { MapWorldView } from './MapWorldView.tsx';
 import { LayersPanel } from './LayersPanel';
 import { VariationManager } from './VariationManager';
 import { MetadataDialog } from './MetadataDialog';
+import { FloorSwitcher } from './MapFloorsSection';
 
 const MapRightPanel: React.FC = () => {
   const selectedLinkId = useEditorStore((state) => state.selectedLinkId);
@@ -69,6 +70,7 @@ const MapLeftPanel: React.FC = () => {
       <Box flexShrink={0} borderBottom="1px" borderColor="editorShellBorder">
         <VariationManager />
       </Box>
+      <FloorSwitcher />
       <Box flex={1} minH={0}>
         <LayersPanel />
       </Box>

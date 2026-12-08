@@ -1,4 +1,5 @@
 import React from 'react';
+import { anchorLabel } from '../../../lib/mapFloors';
 import { Badge, Button, HStack, Text } from '@chakra-ui/react';
 import { FiLink } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -190,14 +191,14 @@ export const LinkInspector: React.FC = () => {
               </option>
               {(targetMap?.spatialPrimitives?.anchors ?? []).map((anchor) => (
                 <option key={anchor.id} value={anchor.id}>
-                  {anchor.name}
+                  {anchorLabel(targetMap!, anchor)}
                 </option>
               ))}
             </CompactSelect>
             {targetAnchor && targetMap ? (
               <HStack spacing={2} mt={2}>
                 <Badge colorScheme="orange" fontSize="9px">
-                  @{targetAnchor.name}
+                  @{anchorLabel(targetMap, targetAnchor)}
                 </Badge>
                 <Button
                   size="xs"

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { FloorField } from './MapFloorsSection';
 import { Button, Checkbox, FormErrorMessage, Wrap, useToast } from '@chakra-ui/react';
 import { FiMapPin } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -125,6 +126,7 @@ export const AnchorInspector: React.FC = () => {
                 onChange={(event) => updateAnchor(anchor.id, { name: event.target.value })}
               />
             </Field>
+            <FloorField floor={anchor.floor} onChange={(floor) => updateAnchor(anchor.id, { floor })} />
           </FieldStack>
         </InspectorSection>
 

@@ -164,8 +164,15 @@ export interface Map extends NamedEditorResource {
   locationLinks?: LocationLink[]; // Map transition links (doors, exits, etc.)
   spatialPrimitives?: SpatialPrimitives; // Optional paths/areas/anchors
   relief?: MapRelief; // Ground levels, ramps and ladders edited through the Elevation layer
+  /** An interior map's floors, ground floor first. The player sees the floor they stand on. */
+  floors?: MapFloor[];
   variations?: Variation[]; // Optional seasonal/contextual variants
   metadata?: MapMetadata;
+}
+
+export interface MapFloor {
+  id: string;
+  name: string;
 }
 
 /**
@@ -226,6 +233,8 @@ export interface Layer {
   // For layers that represent entities (entity layers), store instances here
   entities?: EntityInstance[];
   definitionId?: string; // Reference to LayerDefinition (if from project template)
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
 }
 
 /**
@@ -310,6 +319,8 @@ export interface EntityInstance {
   properties: PropertyValues;
   tags?: string[];
   timeScope?: TimeScope;
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
 }
 
 export interface TimeScope {
@@ -336,6 +347,8 @@ export type TriggerShape = 'rectangle' | 'polygon';
 
 export interface MapTrigger {
   id: string;
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
   label?: string;
   type: TriggerType;
   cutsceneId?: string;
@@ -355,6 +368,8 @@ export type MapCollisionShape = 'rectangle' | 'polygon' | 'circle';
 
 export interface MapCollision {
   id: string;
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
   label?: string;
   shape: MapCollisionShape;
   position: [number, number]; // top-left for rect, center for circle, first vertex for polygon
@@ -366,6 +381,8 @@ export interface MapCollision {
 
 export interface Path {
   id: string;
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
   name: string;
   points: [number, number][]; // Tile coordinates
   closed: boolean; // Connect last to first
@@ -375,6 +392,8 @@ export interface Path {
 
 export interface Area {
   id: string;
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
   name: string;
   shape: 'rectangle' | 'polygon';
   points: [number, number][]; // Tile coordinates
@@ -384,6 +403,8 @@ export interface Area {
 
 export interface Anchor {
   id: string;
+  /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
+  floor?: string;
   name: string;
   position: [number, number]; // Pixel coordinates [x, y]
   facing?: [number, number]; // Normalized facing vector

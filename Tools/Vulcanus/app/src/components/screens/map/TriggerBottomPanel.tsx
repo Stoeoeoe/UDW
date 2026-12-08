@@ -16,7 +16,7 @@ const TRIGGER_TYPE_COLORS: Record<MapTrigger['type'], string> = {
 };
 
 export const TriggerBottomPanel: React.FC = () => {
-  const currentMap = useEditorStore((s) => s.currentMap);
+  const currentMap = useEditorStore((s) => s.shownMap);
   const projectTileSize = useEditorStore((s) => s.project?.tileSize ?? 16);
   const selectedTriggerId = useEditorStore((s) => s.selectedTriggerId);
   const addTrigger = useEditorStore((s) => s.addTrigger);

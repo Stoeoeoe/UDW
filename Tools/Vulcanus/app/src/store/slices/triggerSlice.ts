@@ -1,4 +1,5 @@
 import { castDraft } from 'immer';
+import { onShownFloor } from '../../lib/mapFloors';
 import { StateCreator } from 'zustand';
 import { MapTrigger } from '../../types/schema';
 import { saveMapDebounced } from '../../lib/saveManager';
@@ -38,7 +39,7 @@ export const createTriggerSlice: ImmerStateCreator<TriggerSlice> = (set, get) =>
       const withLayer = ensureNavigationLayer(state.currentMap);
       state.currentMap = castDraft(withLayer);
       const triggers = ensureTriggerCollection(state.currentMap);
-      triggers.push(castDraft(trigger));
+      triggers.push(castDraft(onShownFloor(trigger, state.shownFloor)));
       state.selectedTriggerId = trigger.id;
       state.selectedLinkId = null;
       state.selectedAnchorId = null;

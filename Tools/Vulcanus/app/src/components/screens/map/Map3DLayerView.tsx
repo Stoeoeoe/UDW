@@ -214,7 +214,7 @@ export const Map3DLayerView: React.FC = () => {
   const sceneRef = useRef<SceneState | null>(null);
   const meshesRef = useRef<THREE.Mesh[]>([]);
 
-  const currentMap = useEditorStore((state) => state.currentMap);
+  const currentMap = useEditorStore((state) => state.shownMap);
   const activeVariationId = useEditorStore((state) => state.activeVariationId);
   const projectTileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
   const tilesets = useEditorStore((state) => state.tilesets);

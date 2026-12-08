@@ -1,4 +1,5 @@
 import { castDraft } from 'immer';
+import { onShownFloor } from '../../lib/mapFloors';
 import { StateCreator } from 'zustand';
 import { EntityInstance, PropertyValues } from '../../types/schema';
 import { applyEntityPatch } from '../storeHelpers';
@@ -60,12 +61,12 @@ export const createEntityInstanceSlice: ImmerStateCreator<EntityInstanceSlice> =
         );
         if (variation) {
           if (!variation.entityOverrides) variation.entityOverrides = [];
-          variation.entityOverrides.push({ action: 'add', entity: castDraft(entity) });
+          variation.entityOverrides.push({ action: 'add', entity: castDraft(onShownFloor(entity, state.shownFloor)) });
           return;
         }
       }
 
-      state.currentMap.entities.push(castDraft(entity));
+      state.currentMap.entities.push(castDraft(onShownFloor(entity, state.shownFloor)));
     }),
 
   removeEntity: (entityId) =>

@@ -77,7 +77,7 @@ const CategoryHeader: React.FC<CategoryHeaderProps> = ({
 // Main panel
 // ─────────────────────────────────────────────────────────────────────────────
 export const LayersPanel: React.FC = () => {
-  const currentMap = useEditorStore((state) => state.currentMap);
+  const currentMap = useEditorStore((state) => state.shownMap);
   const selectedLayerId = useEditorStore((state) => state.selectedLayerId);
   const selectLayer = useEditorStore((state) => state.selectLayer);
   const toggleVisibility = useEditorStore((state) => state.toggleLayerVisibility);
@@ -100,6 +100,7 @@ export const LayersPanel: React.FC = () => {
     zOrder: 0,
     icon: '',
     sortingLayer: 'ground',
+    floor: '',
   });
 
   // Which category add-button was clicked (pre-fills the modal kind)
@@ -168,9 +169,10 @@ export const LayersPanel: React.FC = () => {
     setModalInitialData({
       name: '',
       kind: defaultKind,
-      zOrder: currentMap.layers.length,
+      zOrder: useEditorStore.getState().currentMap!.layers.length,
       icon: '',
       sortingLayer: 'ground',
+      floor: useEditorStore.getState().shownFloor ?? '',
     });
     setModalKey((k) => k + 1);
     onOpen();
@@ -185,6 +187,7 @@ export const LayersPanel: React.FC = () => {
       zOrder: layer.zOrder,
       icon: layer.icon || '',
       sortingLayer: layer.sortingLayer ?? 'ground',
+      floor: layer.floor ?? '',
     });
     setModalKey((k) => k + 1);
     onOpen();
@@ -201,7 +204,7 @@ export const LayersPanel: React.FC = () => {
     }
 
     if (editingLayer?.kind === 'elevation') {
-      updateLayer(editingLayer.id, { name: data.name, icon: data.icon || undefined });
+      updateLayer(editingLayer.id, { name: data.name, icon: data.icon || undefined, floor: data.floor || undefined });
     } else if (editingLayer) {
       const nextLayerShape =
         data.kind === 'building'
@@ -276,6 +279,7 @@ export const LayersPanel: React.FC = () => {
         zOrder: data.zOrder,
         icon: data.icon || undefined,
         sortingLayer: data.sortingLayer,
+        floor: data.floor || undefined,
         ...nextLayerShape,
       });
       toast({ title: 'Layer updated', status: 'success', duration: 1500 });
@@ -291,6 +295,7 @@ export const LayersPanel: React.FC = () => {
         zOrder: data.zOrder,
         icon: data.icon || undefined,
         sortingLayer: data.sortingLayer,
+        floor: data.floor || undefined,
       };
 
       if (data.kind === 'water') {

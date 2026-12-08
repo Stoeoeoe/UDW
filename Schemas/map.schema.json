@@ -80,6 +80,19 @@
     "relief": {
       "$ref": "#/$defs/MapRelief"
     },
+    "floors": {
+      "type": "array",
+      "description": "An interior map's floors, ground floor first. Layers, entities and spatial primitives name their floor; the player sees the floor they stand on.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "variations": {
       "type": "array",
       "items": {
@@ -111,6 +124,10 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
@@ -336,6 +353,10 @@
       "required": ["id", "typeId", "position", "properties"],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
@@ -520,6 +541,10 @@
       "required": ["id", "type", "shape", "position"],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
@@ -602,6 +627,10 @@
       "required": ["id", "shape", "position"],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
@@ -715,6 +744,10 @@
       "required": ["id", "name", "points", "closed", "tags"],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
@@ -753,6 +786,10 @@
       "required": ["id", "name", "shape", "points", "priority", "tags"],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
@@ -791,6 +828,10 @@
       "required": ["id", "name", "position", "tags"],
       "additionalProperties": false,
       "properties": {
+        "floor": {
+          "type": "string",
+          "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"

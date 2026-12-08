@@ -299,7 +299,8 @@ namespace Core.Tile
             if (string.IsNullOrWhiteSpace(anchorId))
                 return false;
 
-            var anchors = FindObjectsByType<VulcanusMapAnchor>(FindObjectsSortMode.None);
+            // Anchors on a hidden floor count too; arriving there shows their floor.
+            var anchors = FindObjectsByType<VulcanusMapAnchor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             anchor = Array.Find(anchors, candidate => candidate.AnchorId == anchorId);
             return anchor != null;
         }
@@ -316,7 +317,7 @@ namespace Core.Tile
         /// <summary>Places the character at the location's debug spawn point; false when the map authors none.</summary>
         public bool TryPlaceCharacterAtDebugSpawn(GameCharacter character, Vector2 facingDirection)
         {
-            var anchors = Array.FindAll(FindObjectsByType<VulcanusMapAnchor>(FindObjectsSortMode.None),
+            var anchors = Array.FindAll(FindObjectsByType<VulcanusMapAnchor>(FindObjectsInactive.Include, FindObjectsSortMode.None),
                 candidate => Array.IndexOf(candidate.Tags, VulcanusMapAnchor.DebugSpawnPointTag) >= 0);
             if (anchors.Length == 0) return false;
             // Vulcanus keeps the tag unique per map, so several mean broken authored content.
@@ -326,9 +327,12 @@ namespace Core.Tile
             return true;
         }
 
-        private static void PlaceAtAnchor(GameCharacter character, VulcanusMapAnchor anchor, Vector2 facingDirection) =>
+        private static void PlaceAtAnchor(GameCharacter character, VulcanusMapAnchor anchor, Vector2 facingDirection)
+        {
+            MapFloor.ShowFloorOf(anchor);
             PlaceCharacterAt(character, anchor.transform.position,
                 anchor.FacingDirection != Vector2.zero ? anchor.FacingDirection : facingDirection);
+        }
 
         /// <summary>Puts the character at a world position facing a direction (down when none is given).</summary>
         public static void PlaceCharacterAt(GameCharacter character, Vector3 position, Vector2 facingDirection)

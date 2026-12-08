@@ -92,12 +92,25 @@ namespace Core.Tile.Editor.Vulcanus
                 var grid = gridGo.AddComponent<Grid>();
                 grid.cellLayout = GridLayout.CellLayout.Rectangle;
                 grid.cellSize = Vector3.one;
+                var floorRoots = ImportFloors(mapRoot.transform, dto, mapId);
+                // Content on a floor goes under the floor's root, content on every floor under the map's.
+                Transform ContentRoot(string floor) => floor == null ? mapRoot.transform : floorRoots[floor];
 
                 Tilemap terrainTilemap = null;
                 Tilemap farmlandTilemap = null;
                 var terrainCells = new List<VulcanusImportedMap.TerrainCell>();
                 var roadCells = new List<VulcanusImportedMap.TerrainCell>();
                 var persistentEntities = new List<AuthoredSpawnPlacement>();
+                void SpawnFloorEntities(string floor, IReadOnlyList<EntityInstanceDto> entities, string groupName)
+                {
+                    var persistentBefore = persistentEntities.Count;
+                    SpawnEntities(ContentRoot(floor), entities, groupName, height, tileSize, catalog, spawnCatalog, ctx,
+                        persistentEntities);
+                    // Saved world objects don't know floors yet.
+                    if (floor != null && persistentEntities.Count > persistentBefore)
+                        throw new InvalidOperationException(
+                            $"Map '{mapId}' puts persistent entity '{persistentEntities[^1].id}' on floor '{floor}'; persistent entities go on every floor for now.");
+                }
                 var waterSources = new List<Tilemap>();
                 var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
                 var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
@@ -108,13 +121,14 @@ namespace Core.Tile.Editor.Vulcanus
 
                     if (string.Equals(layer.Kind, "object", StringComparison.OrdinalIgnoreCase))
                     {
-                        SpawnObjectLayer(mapRoot.transform, layer, height, tileSize, objectsById, placedObjects);
+                        SpawnObjectLayer(ContentRoot(layer.Floor), layer, height, tileSize, objectsById, placedObjects);
                         continue;
                     }
 
                     if (string.Equals(layer.Kind, "water", StringComparison.OrdinalIgnoreCase))
                     {
-                        var drawnTilemap = CreateTilemapLayer(gridGo.transform, layer.Name, layer.ZOrder, layer.Opacity,
+                        var drawnTilemap = CreateTilemapLayer(layer.Floor == null ? gridGo.transform : floorRoots[layer.Floor],
+                            layer.Name, layer.ZOrder, layer.Opacity,
                             layer.SortingLayer, addCollider: true);
                         drawnWater.Add(drawnTilemap, DrawnWaterImporter.Import(ctx, drawnTilemap, layer, width, height, tileSize));
                         waterSources.Add(drawnTilemap);
@@ -123,15 +137,14 @@ namespace Core.Tile.Editor.Vulcanus
 
                     if (layer.Data == null)
                     {
-                        SpawnEntities(mapRoot.transform, layer.Entities, $"{layer.Name}_Entities", height, tileSize,
-                            catalog, spawnCatalog, ctx, persistentEntities);
+                        SpawnFloorEntities(layer.Floor, layer.Entities, $"{layer.Name}_Entities");
                         continue;
                     }
 
                     var hasTileCollision = layer.Kind.Equals("visual", StringComparison.OrdinalIgnoreCase) ||
                                            layer.Kind.Equals("terrain", StringComparison.OrdinalIgnoreCase);
                     var tilemap = CreateTilemapLayer(
-                        gridGo.transform,
+                        layer.Floor == null ? gridGo.transform : floorRoots[layer.Floor],
                         layer.Name,
                         layer.ZOrder,
                         layer.Opacity,
@@ -148,38 +161,45 @@ namespace Core.Tile.Editor.Vulcanus
                     // A baked island's roads layer holds the road tiles over the ground, which stays in the terrain cells.
                     if (isTerrain) ExtractTerrainCells(layer, height, layer.Id == RoadsLayerId ? roadCells : terrainCells, project);
 
-                    SpawnEntities(mapRoot.transform, layer.Entities, $"{layer.Name}_Entities", height, tileSize, catalog, spawnCatalog,
-                        ctx, persistentEntities);
+                    SpawnFloorEntities(layer.Floor, layer.Entities, $"{layer.Name}_Entities");
                 }
 
+                // Characters other than the player stay on the first floor for now, so it alone is navigated.
+                var navigatedFloor = dto.Floors.FirstOrDefault()?.Id;
                 mapComponent.SetNavigationCostGrid(
-                    NavigationCostGridBuilder.Build(dto.Layers, tilesetsByIndex, objectsById,
-                        dto.SpatialPrimitives?.Collisions ?? new List<MapCollisionDto>(), width, height, tileSize));
+                    NavigationCostGridBuilder.Build(
+                        dto.Layers.Where(layer => layer.Floor == null || layer.Floor == navigatedFloor).ToList(),
+                        tilesetsByIndex, objectsById,
+                        (dto.SpatialPrimitives?.Collisions ?? new List<MapCollisionDto>())
+                        .Where(collision => collision.Floor == null || collision.Floor == navigatedFloor).ToList(),
+                        width, height, tileSize));
 
                 var swellDirection = WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection);
                 mapComponent.SetSwellDirection(swellDirection);
                 WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater,
                     swellDirection);
-                SpawnEntities(mapRoot.transform, dto.Entities, "Entities", height, tileSize, catalog, spawnCatalog, ctx, persistentEntities);
-
-                var anchorsById = VulcanusMapTriggerImporter.SpawnAnchors(
-                    mapRoot.transform,
-                    dto.SpatialPrimitives?.Anchors,
-                    height,
-                    tileSize);
-                VulcanusMapTriggerImporter.SpawnTriggers(
-                    mapRoot.transform,
-                    dto.LocationLinks,
-                    dto.SpatialPrimitives?.Triggers,
-                    anchorsById,
-                    height,
-                    tileSize,
-                    catalog);
-                VulcanusMapTriggerImporter.SpawnColliders(
-                    mapRoot.transform,
-                    dto.SpatialPrimitives?.Collisions,
-                    height,
-                    tileSize);
+                var spatial = dto.SpatialPrimitives ?? new SpatialPrimitivesDto();
+                var anchorsById = new Dictionary<string, VulcanusMapAnchor>(StringComparer.Ordinal);
+                foreach (var floor in floorRoots.Keys.Prepend(null))
+                {
+                    SpawnFloorEntities(floor, dto.Entities.Where(entity => entity.Floor == floor).ToList(), "Entities");
+                    var anchors = VulcanusMapTriggerImporter.SpawnAnchors(ContentRoot(floor),
+                        spatial.Anchors.Where(anchor => anchor?.Floor == floor).ToList(), height, tileSize);
+                    foreach (var (id, anchor) in anchors) anchorsById[id] = anchor;
+                }
+                foreach (var floor in floorRoots.Keys.Prepend(null))
+                {
+                    VulcanusMapTriggerImporter.SpawnTriggers(
+                        ContentRoot(floor),
+                        dto.LocationLinks,
+                        spatial.Triggers.Where(trigger => trigger?.Floor == floor).ToList(),
+                        anchorsById,
+                        height,
+                        tileSize,
+                        catalog);
+                    VulcanusMapTriggerImporter.SpawnColliders(ContentRoot(floor),
+                        spatial.Collisions.Where(collision => collision?.Floor == floor).ToList(), height, tileSize);
+                }
 
                 var plowedTilemap = CreateTilemapLayer(gridGo.transform, "FarmLand_Plowed", 10, DefaultOverlayAlpha);
                 var irrigatedTilemap =
@@ -221,6 +241,43 @@ namespace Core.Tile.Editor.Vulcanus
                 else runs.AddRange(new[] { (int)value, 1 });
             }
             return new VulcanusImportedMap.DrawnWaterMask { width = mask.Width, height = mask.Height, runs = runs.ToArray() };
+        }
+
+        // ── Floors ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// The roots of an interior map's floors by ID, each with its own grid for the floor's tilemaps. The first floor
+        /// shows; arriving at an anchor on another floor shows that one instead.
+        /// </summary>
+        private static Dictionary<string, Transform> ImportFloors(Transform mapRoot, MapDto dto, string mapId)
+        {
+            var roots = new Dictionary<string, Transform>(StringComparer.Ordinal);
+            if (dto.Floors.Count == 0) return roots;
+            var locationType = dto.Metadata?.Extra.GetValueOrDefault("locationType")?.Value<string>();
+            if (locationType != "Indoor")
+                throw new InvalidOperationException($"Map '{mapId}' has floors, which only indoor maps can have.");
+            foreach (var floor in dto.Floors)
+            {
+                if (string.IsNullOrWhiteSpace(floor.Id) || string.IsNullOrWhiteSpace(floor.Name) || roots.ContainsKey(floor.Id))
+                    throw new InvalidOperationException($"Map '{mapId}' needs a unique ID and a name for each floor.");
+                var root = new GameObject(floor.Name);
+                root.transform.SetParent(mapRoot, false);
+                root.AddComponent<Grid>().cellSize = Vector3.one;
+                root.AddComponent<MapFloor>().Configure(floor.Id);
+                root.SetActive(roots.Count == 0);
+                roots.Add(floor.Id, root.transform);
+            }
+            var spatial = dto.SpatialPrimitives ?? new SpatialPrimitivesDto();
+            var named = dto.Layers.Select(layer => layer.Floor)
+                .Concat(dto.Layers.SelectMany(layer => layer.Entities ?? new List<EntityInstanceDto>()).Select(entity => entity.Floor))
+                .Concat(dto.Entities.Select(entity => entity.Floor))
+                .Concat(spatial.Anchors.Select(anchor => anchor.Floor))
+                .Concat(spatial.Triggers.Select(trigger => trigger.Floor))
+                .Concat(spatial.Collisions.Select(collision => collision.Floor));
+            var unknown = named.FirstOrDefault(floor => floor != null && !roots.ContainsKey(floor));
+            if (unknown != null)
+                throw new InvalidOperationException($"Map '{mapId}' names floor '{unknown}', which is not one of its floors.");
+            return roots;
         }
 
         // ── Roads ─────────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import { castDraft } from 'immer';
+import { onShownFloor } from '../../lib/mapFloors';
 import { StateCreator } from 'zustand';
 import { MapCollision } from '../../types/schema';
 import { saveMapDebounced } from '../../lib/saveManager';
@@ -38,7 +39,7 @@ export const createCollisionSlice: ImmerStateCreator<CollisionSlice> = (set, get
       const withLayer = ensureCollisionLayer(state.currentMap);
       state.currentMap = castDraft(withLayer);
       const collisions = ensureCollisionCollection(state.currentMap);
-      collisions.push(castDraft(collision));
+      collisions.push(castDraft(onShownFloor(collision, state.shownFloor)));
       state.selectedCollisionId = collision.id;
       state.selectedTriggerId = null;
       state.selectedLinkId = null;
