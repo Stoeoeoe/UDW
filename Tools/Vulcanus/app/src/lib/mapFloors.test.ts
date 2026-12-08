@@ -75,6 +75,12 @@ describe('validateMapFloors', () => {
     expect(() => validateMapFloors(house())).not.toThrow();
   });
 
+  it('accepts a loaded map, which lists each kind of primitive even where it has none', () => {
+    const primitives = { paths: undefined, areas: undefined, anchors: [anchor('front_door', 'ground')],
+      triggers: undefined, collisions: undefined };
+    expect(() => validateMapFloors(house({ spatialPrimitives: primitives }))).not.toThrow();
+  });
+
   it('rejects floors on an outdoor map', () => {
     expect(() => validateMapFloors(house({ metadata: { locationType: 'Outdoor' } }))).toThrow(/only indoor maps/);
   });

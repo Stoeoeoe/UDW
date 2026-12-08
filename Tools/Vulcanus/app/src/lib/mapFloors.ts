@@ -38,7 +38,8 @@ export const firstFloor = (map: GameMap) => map.floors?.[0]?.id ?? null;
 export const namedFloors = (map: GameMap) =>
   [
     ...map.layers, ...map.layers.flatMap((layer) => layer.entities ?? []), ...map.entities,
-    ...Object.values(map.spatialPrimitives ?? {}).flat(),
+    // Loading writes back each kind of primitive, undefined where the map has none.
+    ...Object.values(map.spatialPrimitives ?? {}).flatMap((kind) => kind ?? []),
   ].flatMap(({ floor }: OnFloor) => floor ? [floor] : []);
 
 /** Floors are for interior maps; every floor named by the map's content must be one of its floors. */
