@@ -12,7 +12,7 @@ import type {
   WindowSize,
 } from '../../../types/building';
 import { floorName, floorPlan, southEntrance, withFloor } from '../../../lib/buildings/plan';
-import { withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
 import { openingRefusal, resize } from '../../../lib/buildings/edit';
@@ -287,21 +287,9 @@ export function BuildingInspector({
             onCommit={(height) => changeBlock({ height: height.trim() ? Number(height) : undefined })} />
         </HStack>
         <Field label="Roof">
-          <CompactSelect aria-label="Roof"
-            value={roof.kind === 'gable' ? `gable-${roof.ridge}` : roof.kind === 'shed' ? `shed-${roof.side}` : roof.kind}
-            onChange={({ target }) => {
-              const rise = roof.kind === 'flat' ? 1 : roof.rise;
-              const [kind, axis] = target.value.split('-');
-              changeBlock({ roof: kind === 'flat' ? { kind: 'flat' } : kind === 'hip' ? { kind: 'hip', rise }
-                : kind === 'gable' ? { kind: 'gable', ridge: axis as 'x' | 'y', rise }
-                : { kind: 'shed', side: axis as CompassSide, rise } });
-            }}>
-            <option value="flat">Flat</option>
-            <option value="gable-y">Gable running north–south</option>
-            <option value="gable-x">Gable running east–west</option>
-            <option value="hip">Hip</option>
-            {(['south', 'north', 'east', 'west'] as const).map((side) =>
-              <option key={side} value={`shed-${side}`}>Shed falling {side}</option>)}
+          <CompactSelect aria-label="Roof" value={roofChoice(roof)}
+            onChange={({ target }) => changeBlock({ roof: roofFromChoice(roof, target.value) })}>
+            {ROOF_CHOICES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </CompactSelect>
         </Field>
         {roof.kind !== 'flat' && <CommitField label="Roof rise" type="number" value={String(roof.rise)}
@@ -353,6 +341,26 @@ export function BuildingInspector({
         <CommitField label="Sill height" type="number" value={String(exteriorWindow.bottom)}
           isValid={(draft) => draft.trim() !== '' && Number.isFinite(Number(draft)) && Number(draft) >= 0}
           onCommit={(bottom) => changeWindow({ bottom: Number(bottom) })} />
+        {problems}
+      </InspectorShell>
+    );
+  }
+
+  const exteriorDoor = selection?.kind === 'door' ? massing?.doors?.find(({ id }) => id === selectedId) : undefined;
+  if (massing && exteriorDoor) {
+    const changeDoor = (changes: Partial<typeof exteriorDoor>) =>
+      changeMassing({ doors: massing.doors!.map((entry) => entry === exteriorDoor ? { ...exteriorDoor, ...changes } : entry) });
+    return (
+      <InspectorShell title="Exterior door" subtitle={`Door ${exteriorDoor.id}`} deleteLabel="Delete door" onDelete={removeSelected}>
+        <HStack align="flex-start">
+          {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={axis.toUpperCase()}
+            type="number" value={String(exteriorDoor[axis])} isValid={size(0)}
+            onCommit={(value) => changeDoor({ [axis]: Number(value) })} />)}
+        </HStack>
+        {sideField('Wall', exteriorDoor.side, (side) => changeDoor({ side }))}
+        <Text fontSize="xs" color="editorMutedText">
+          The outside end of the interior door {exteriorDoor.id}, such as a door onto a court.
+        </Text>
         {problems}
       </InspectorShell>
     );
@@ -427,7 +435,7 @@ export function BuildingInspector({
           onCommit={(height) => changePlan({ footprint: plan.footprint!.map((area, i) => i === index
             ? { ...area, height: height.trim() ? Number(height) : undefined } : area) })} />)}
         <Text fontSize="xs" color="editorMutedText">
-          Choose Exterior massing above the canvas to edit the blocks, holes, windows and entrance.
+          Choose Exterior massing above the canvas to edit the blocks, holes, windows and doors.
         </Text>
       </> : kit?.geometry.some(({ id }) => id === 'exterior_wall') && southEntrance(building) &&
         <Button size="xs" variant="outline" alignSelf="start" onClick={startExterior}>Author massing</Button>}

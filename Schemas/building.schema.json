@@ -142,6 +142,21 @@
             "side": {"enum": ["north", "south", "east", "west"]}
           }
         },
+        "doors": {
+          "type": "array",
+          "description": "Further outside ends of ground floor doors with the same IDs, such as a door onto a hole's court.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "x", "y", "side"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "x": {"type": "integer", "minimum": 0},
+              "y": {"type": "integer", "minimum": 0},
+              "side": {"enum": ["north", "south", "east", "west"]}
+            }
+          }
+        },
         "windows": {
           "type": "array",
           "items": {

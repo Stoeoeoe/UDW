@@ -1,4 +1,4 @@
-import type { Building, BuildingArea, BuildingBlock, BuildingMassing, CompassSide } from '../../types/building';
+import type { Building, BuildingArea, BuildingBlock, BuildingMassing, CompassSide, WindowSize } from '../../types/building';
 import type { ArchitectureKit, ShellPiece } from './architectureKit';
 import { ROOF_PROP_CLEARANCE, windowArt } from './architectureKit';
 import { insideArea, wallDirections } from './grid';
@@ -101,8 +101,13 @@ function stepRiser(kit: ArchitectureKit) {
   return Math.round(slab * kit.pixelsPerTile) / kit.pixelsPerTile;
 }
 
-const openingsOf = ({ entrance, windows = [] }: BuildingMassing, kit?: ArchitectureKit) =>
-  [{ ...entrance, bottom: kit ? stepRiser(kit) : 0 }, ...windows];
+/** Every exterior opening. Doors stand on the step; only the entrance carries the entrance adornments. */
+type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number } &
+  ({ size: WindowSize } | { entrance?: true });
+const openingsOf = ({ entrance, doors = [], windows = [] }: BuildingMassing, kit?: ArchitectureKit): ExteriorOpening[] => {
+  const bottom = kit ? stepRiser(kit) : 0;
+  return [{ ...entrance, bottom, entrance: true }, ...doors.map((door) => ({ ...door, bottom })), ...windows];
+};
 
 function openingArt(kit: ArchitectureKit, opening: ReturnType<typeof openingsOf>[number]) {
   return 'size' in opening ? windowArt(kit, opening.size) :
@@ -143,6 +148,9 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   }
   if (!floors[0]?.openings.some(({ id, kind }) => id === entrance.id && kind === 'door'))
     problems.push(`Link the exterior entrance to the ground floor door ${entrance.id}.`);
+  for (const door of massing.doors ?? [])
+    if (!floors[0]?.openings.some(({ id, kind }) => id === door.id && kind === 'door'))
+      problems.push(`Link the exterior door ${door.id} to a ground floor door with the same ID.`);
   const occupied = new Map<string, [number, number][]>();
   const openings = openingsOf(massing, kit);
   const planes = kit && columns(massing, kit);
@@ -575,7 +583,7 @@ function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string,
         holes.push({ left: run.from / pixel, right: run.to / pixel,
           bottom: (girt - facade.beamHeight) / pixel, top: (girt + slab) / pixel });
     }
-    const entrance = onRun.find(({ door }) => door);
+    const entrance = onRun.find((opening) => 'entrance' in opening);
     const top = run.eave - (frame ? facade.beamHeight : 0);
     const { decorations, tint } = layoutWallAdornments({
       key: `${building.id}/${run.side}/${run.line}/${run.from}`,
@@ -727,7 +735,8 @@ function roofProps(building: Building, kit: ArchitectureKit, depth: number): She
     for (const { art, box: place } of decorations) {
       const x = block.x + (place.left + art.anchorPixels[0]) * pixel;
       const z = south - (place.bottom + place.top) / 2 * pixel - depth;
-      result.push({ id: art.id, sprite: true, castShadow: true, roof: true, exteriorOnly: true, position: [x, deck, z] });
+      // Prop art keeps a transparent bottom row under its anchor, so the art sinks one pixel to stand on the deck.
+      result.push({ id: art.id, sprite: true, castShadow: true, roof: true, exteriorOnly: true, position: [x, deck - pixel, z] });
       // The sun stands behind the house, so each prop's shadow falls forward from its base.
       if (shadows.contactOpacity) {
         const reach = art.pixels[0] / 4 * pixel;

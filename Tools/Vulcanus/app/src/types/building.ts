@@ -95,6 +95,8 @@ export interface BuildingMassing {
   holes?: BuildingHole[];
   /** The map-facing threshold of the ground floor door with the same ID. */
   entrance: { id: string; x: number; y: number; side: CompassSide };
+  /** Further outside ends of ground floor doors with the same IDs, such as a door onto a hole's court. */
+  doors?: { id: string; x: number; y: number; side: CompassSide }[];
   windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number }[];
 }
 

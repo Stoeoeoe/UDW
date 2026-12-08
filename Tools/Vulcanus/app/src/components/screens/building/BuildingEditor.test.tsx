@@ -189,6 +189,34 @@ describe('building editor', () => {
     clock.mockRestore();
   });
 
+  it('adds the outside end of a second ground floor door with the Door tool', () => {
+    const plan = farmhouse();
+    const ground = plan.floors[0];
+    const shell = { ...plan, floors: [{ ...ground, openings: [...ground.openings, { id: 'back', kind: 'door' as const, x: 0, y: 2 }] }] };
+    useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Door (D)' }));
+    fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: 1.1 * 48, clientY: 2.5 * 48 });
+    expect(building().massing!.doors).toEqual([{ id: 'back', x: 0, y: 1, side: 'west' }]);
+    expect(screen.getByText('Exterior door')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete door' }));
+    expect(building().massing!.doors).toEqual([]);
+  });
+
+  it("changes the selected block's roof with the toolbar buttons", () => {
+    const shell = { ...start(), massing: farmhouse().massing };
+    useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior massing' }));
+    expect(screen.queryByRole('button', { name: 'Hip' })).toBeNull();
+    fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: 3.5 * 48, clientY: 2.5 * 48 });
+    fireEvent.click(screen.getByRole('button', { name: 'Hip' }));
+    expect(building().massing!.blocks[0].roof).toEqual({ kind: 'hip', rise: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Shed S' }));
+    expect(building().massing!.blocks[0].roof).toEqual({ kind: 'shed', side: 'south', rise: 1 });
+  });
+
   it('adds a floor above, with stairs up to it from the floor below', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Add floor' }));

@@ -19,12 +19,13 @@ import { EditorHeaderActions, EditorValidationStatus } from '../../common/Editor
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { PlanCanvas, type PlanSelection, type PlanTool } from './PlanCanvas';
 import { MassingCanvas, type MassingTool } from './MassingCanvas';
+import { MassingElevation } from './MassingElevation';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
 import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
-import { withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
@@ -43,7 +44,14 @@ const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: Reac
   { tool: 'block', label: 'Draw block (B)', key: 'b', icon: <FiSquare /> },
   { tool: 'hole', label: 'Draw hole (H)', key: 'h', icon: <FiMinusSquare /> },
   { tool: 'window', label: 'Window (N)', key: 'n', icon: <FiWind /> },
+  { tool: 'door', label: 'Door (D)', key: 'd', icon: <FiLogIn /> },
 ];
+
+/** Short roof names for the toolbar; each button's title gives the full name. */
+const ROOF_BUTTON_LABELS: Record<string, string> = {
+  flat: 'Flat', 'gable-x': 'Gable E–W', 'gable-y': 'Gable N–S', hip: 'Hip',
+  'shed-south': 'Shed S', 'shed-north': 'Shed N', 'shed-east': 'Shed E', 'shed-west': 'Shed W',
+};
 
 export function BuildingEditor({ buildingId }: { buildingId: string }) {
   const building = useEditorStore((state) =>
@@ -78,6 +86,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
     setView(next);
     setSelection(null);
   };
+  const selectedBlock = massingView && selection?.kind === 'block'
+    ? massingView.blocks.find(({ id }) => id === selection.id) : undefined;
   const tools = TOOLS.filter(({ tool }) => building.massing
     ? tool !== 'courtyard' : tool !== 'footprint' && tool !== 'cut-footprint');
   // Undo can take away the floor being shown.
@@ -181,6 +191,18 @@ function BuildingWorkspace({ building }: { building: Building }) {
             onClick={() => setTool(entry.tool)}
           />
         ))}
+        {selectedBlock && (
+          <ButtonGroup size="xs" isAttached variant="outline" ml={2}>
+            {ROOF_CHOICES.map(({ value, label, kind }) => (
+              <Button key={value} title={label} isActive={roofChoice(selectedBlock.roof) === value}
+                isDisabled={!!kit && !kit.appearance.roof.kinds.includes(kind)}
+                onClick={() => change({ ...building, massing: { ...massingView!, blocks: massingView!.blocks.map((block) =>
+                  block === selectedBlock ? { ...block, roof: roofFromChoice(block.roof, value) } : block) } })}>
+                {ROOF_BUTTON_LABELS[value]}
+              </Button>
+            ))}
+          </ButtonGroup>
+        )}
         <Box flex={1} />
         <ToolbarToggleButton
           label="Zoom out"
@@ -197,14 +219,28 @@ function BuildingWorkspace({ building }: { building: Building }) {
       </HStack>
       <Box flex={1} overflow="auto">
         {massingView ? (
-          <MassingCanvas
-            building={building}
-            tool={massingTool}
-            scale={scale}
-            selection={selection}
-            onSelect={setSelection}
-            onChange={(massing) => change({ ...building, massing })}
-          />
+          <>
+            <MassingCanvas
+              building={building}
+              tool={massingTool}
+              scale={scale}
+              selection={selection}
+              onSelect={setSelection}
+              onChange={(massing) => change({ ...building, massing })}
+            />
+            {kit ? (
+              <MassingElevation
+                building={building}
+                kit={kit}
+                scale={scale}
+                selection={selection}
+                onSelect={setSelection}
+                onChange={(massing) => change({ ...building, massing })}
+              />
+            ) : (
+              <Text px={4} fontSize="xs" color="editorMutedText">The elevation needs the building's kit to know its storey height.</Text>
+            )}
+          </>
         ) : <PlanCanvas
           building={building}
           floor={floor}

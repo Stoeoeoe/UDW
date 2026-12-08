@@ -35,6 +35,14 @@
       "y": 5,
       "side": "south"
     },
+    "doors": [
+      {
+        "id": "courtyard-door",
+        "x": 3,
+        "y": 4,
+        "side": "north"
+      }
+    ],
     "windows": [
       {
         "id": "front-window",

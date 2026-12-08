@@ -1,10 +1,11 @@
 import type { BlockRoof, Building, BuildingArea, BuildingBlock, BuildingHole, BuildingMassing, CompassSide } from '../../types/building';
 import { exteriorTiles } from './exterior';
-import { wallDirections } from './grid';
+import { buildGrid, isInside, isOpenAir, wallDirections } from './grid';
+import { floorPlan } from './plan';
 
 type Point = { x: number; y: number };
 /** Something on the massing an author can select. */
-export type MassingItem = { kind: 'block' | 'hole' | 'window'; id: string } | { kind: 'entrance' };
+export type MassingItem = { kind: 'block' | 'hole' | 'window' | 'door'; id: string } | { kind: 'entrance' };
 /** A window or the entrance: a tile and the side of it the opening faces. */
 type Marker = Point & { side: CompassSide };
 
@@ -35,6 +36,8 @@ export function massingAt(massing: BuildingMassing, point: Point): MassingItem |
   const window = (massing.windows ?? []).find(near);
   if (window) return { kind: 'window', id: window.id };
   if (near(massing.entrance)) return { kind: 'entrance' };
+  const door = (massing.doors ?? []).find(near);
+  if (door) return { kind: 'door', id: door.id };
   const hole = (massing.holes ?? []).find((area) => inside(area, cell));
   if (hole) return { kind: 'hole', id: hole.id };
   // The smallest block wins where blocks overlap, so a tower inside a hall stays reachable.
@@ -100,6 +103,8 @@ export function withoutMassingItem(building: Building, kind: string, item: strin
     return { ...building, massing: { ...massing, holes: massing.holes!.filter(({ id }) => id !== item) } };
   if (kind === 'window')
     return { ...building, massing: { ...massing, windows: massing.windows!.filter(({ id }) => id !== item) } };
+  if (kind === 'door')
+    return { ...building, massing: { ...massing, doors: massing.doors!.filter(({ id }) => id !== item) } };
 }
 
 /** Which edges of an area a point grabs, within a quarter tile of them; none when it is not on an edge. */
@@ -173,12 +178,15 @@ export function withArea(massing: BuildingMassing, kind: 'block' | 'hole', area:
   const carry = <T extends Marker>(opening: T): T => inside(before, opening) &&
     !massing.blocks.some((other) => other !== before && inside(other, opening))
     ? { ...opening, x: opening.x + dx, y: opening.y + dy } : opening;
-  return { ...massing, blocks, entrance: carry(massing.entrance), windows: massing.windows?.map(carry) };
+  return { ...massing, blocks, entrance: carry(massing.entrance), doors: massing.doors?.map(carry),
+    windows: massing.windows?.map(carry) };
 }
 
 /** The massing with the entrance or a window moved onto a wall edge. */
 export function withOpeningAt(massing: BuildingMassing, item: MassingItem, at: Marker): BuildingMassing {
   if (item.kind === 'entrance') return { ...massing, entrance: { ...massing.entrance, ...at } };
+  if (item.kind === 'door')
+    return { ...massing, doors: massing.doors!.map((door) => door.id === item.id ? { ...door, ...at } : door) };
   if (item.kind !== 'window') return massing;
   return { ...massing, windows: massing.windows!.map((window) => window.id === item.id ? { ...window, ...at } : window) };
 }
@@ -204,4 +212,43 @@ export function withWindowAt(massing: BuildingMassing, at: Marker) {
   const windows = massing.windows ?? [];
   const id = nextMassingId('window', windows);
   return { massing: { ...massing, windows: [...windows, { id, ...at, size: 'medium' as const, bottom: 1 }] }, id };
+}
+
+/** Ground floor doors that lead outside or into a court but have no outside end yet. */
+export function unlinkedDoors(building: Building) {
+  const { entrance, doors = [] } = building.massing!;
+  const grid = buildGrid(floorPlan(building, 0));
+  return building.floors[0].openings.filter(({ id, kind, x, y }) =>
+    kind === 'door' && id !== entrance.id && !doors.some((door) => door.id === id) &&
+    wallDirections.some(({ dx, dy }) => !isInside(grid, x + dx, y + dy) || isOpenAir(grid, x + dx, y + dy)));
+}
+
+/** The outside end of the first ground floor door without one, on a wall edge. Returns the door's ID. */
+export function withDoorAt(building: Building, at: Marker) {
+  const [door] = unlinkedDoors(building);
+  if (!door) return;
+  const massing = building.massing!;
+  return { massing: { ...massing, doors: [...massing.doors ?? [], { id: door.id, ...at }] }, id: door.id };
+}
+
+/** Roof shapes offered for a block, by the value its picker uses. */
+export const ROOF_CHOICES = [
+  { value: 'flat', label: 'Flat', kind: 'flat' },
+  { value: 'gable-x', label: 'Gable running east–west', kind: 'gable' },
+  { value: 'gable-y', label: 'Gable running north–south', kind: 'gable' },
+  { value: 'hip', label: 'Hip', kind: 'hip' },
+  ...(['south', 'north', 'east', 'west'] as const).map((side) =>
+    ({ value: `shed-${side}`, label: `Shed falling ${side}`, kind: 'shed' as const })),
+] as const;
+
+export const roofChoice = (roof: BlockRoof) =>
+  roof.kind === 'gable' ? `gable-${roof.ridge}` : roof.kind === 'shed' ? `shed-${roof.side}` : roof.kind;
+
+/** The roof for a picked shape, keeping the current rise, or a rise of one tile coming from a flat roof. */
+export function roofFromChoice(roof: BlockRoof, value: string): BlockRoof {
+  const rise = roof.kind === 'flat' ? 1 : roof.rise;
+  const [kind, axis] = value.split('-');
+  return kind === 'flat' ? { kind: 'flat' } : kind === 'hip' ? { kind: 'hip', rise }
+    : kind === 'gable' ? { kind: 'gable', ridge: axis as 'x' | 'y', rise }
+    : { kind: 'shed', side: axis as CompassSide, rise };
 }

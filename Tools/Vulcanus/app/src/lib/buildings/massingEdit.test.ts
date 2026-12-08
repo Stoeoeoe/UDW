@@ -9,7 +9,9 @@ import {
   massingAt,
   roofLabel,
   wallEdgeAt,
+  unlinkedDoors,
   withArea,
+  withDoorAt,
   withDrawnArea,
   withOpeningAt,
   withoutMassingItem,
@@ -95,6 +97,21 @@ describe('massing edits', () => {
     expect(withDrawnArea(massing, 'hole', { x: 0, y: 0, width: 1, depth: 1 }).id).toBe('hole-2');
     const window = withWindowAt(massing, { x: 0, y: 1, side: 'west' });
     expect(window.massing.windows![1]).toEqual({ id: 'window-2', x: 0, y: 1, side: 'west', size: 'medium', bottom: 1 });
+  });
+
+  it('adds the outside end of a ground floor door that has none, and picks and removes it', () => {
+    const building = farmhouse();
+    const ground = building.floors[0];
+    // The partition door between the two rooms leads nowhere outside.
+    expect(unlinkedDoors(building)).toEqual([]);
+    expect(withDoorAt(building, { x: 0, y: 1, side: 'west' })).toBeUndefined();
+    const withBack = { ...building, floors: [{ ...ground, openings: [...ground.openings, { id: 'back', kind: 'door' as const, x: 0, y: 2 }] }] };
+    const added = withDoorAt(withBack, { x: 0, y: 1, side: 'west' })!;
+    expect(added.id).toBe('back');
+    expect(added.massing.doors).toEqual([{ id: 'back', x: 0, y: 1, side: 'west' }]);
+    expect(unlinkedDoors({ ...withBack, massing: added.massing })).toEqual([]);
+    expect(massingAt(added.massing, { x: 0.1, y: 1.5 })).toEqual({ kind: 'door', id: 'back' });
+    expect(withoutMassingItem({ ...withBack, massing: added.massing }, 'door', 'back')!.massing!.doors).toEqual([]);
   });
 
   it('removes blocks, holes and windows but keeps the last block', () => {

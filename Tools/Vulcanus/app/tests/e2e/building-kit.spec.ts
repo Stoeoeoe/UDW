@@ -219,8 +219,31 @@ test('edits the terrace house massing and generates a variant from its saved pla
         return preview !== '' && preview !== movedDoor;
       })
       .toBe(true);
+    // The front elevation raises the gable: drag its ridge up one tile.
+    const withWindow = await readPreview();
+    const elevation = window.getByLabel('Building elevation');
+    const [elevationTile, groundY] = await elevation.evaluate((canvas: HTMLCanvasElement) =>
+      [canvas.width / 8, canvas.height - canvas.width / 8]);
+    await elevation.hover({ position: { x: 3 * elevationTile, y: groundY - 0.5 * elevationTile } });
+    const hint = await window.getByText(/^main: wall [\d.]+, roof rise [\d.]+/).textContent();
+    const [, head, rise] = /wall ([\d.]+), roof rise ([\d.]+)/.exec(hint!)!.map(Number);
+    const elevationBox = (await elevation.boundingBox())!;
+    const ridgeY = elevationBox.y + groundY - (head + rise) * elevationTile;
+    await window.mouse.move(elevationBox.x + 3 * elevationTile, ridgeY);
+    await window.mouse.down();
+    await window.mouse.move(elevationBox.x + 3 * elevationTile, ridgeY - elevationTile, { steps: 4 });
+    await window.mouse.up();
+    await expect
+      .poll(async () => {
+        const preview = await readPreview();
+        return preview !== '' && preview !== withWindow;
+      })
+      .toBe(true);
     savedPreview = await readPreview();
     await window.keyboard.press('Control+s');
+    await expect
+      .poll(async () => (await readSavedHouse())?.massing.blocks[0].roof.rise)
+      .toBe(rise + 1);
     await expect
       .poll(async () => (await readSavedHouse())?.massing)
       .toMatchObject({

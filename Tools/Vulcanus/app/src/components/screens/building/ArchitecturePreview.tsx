@@ -119,7 +119,7 @@ function splitEdgeFaces(geometry: THREE.BufferGeometry, isEdge: (normal: THREE.V
   geometry.userData.edgeFaces = endFaces;
 }
 
-/** Ink the underside and ends of the sill in its own coordinates, so orbit keeps the same edge. */
+/** Ink the underside and ends of the sill and shade its top's ends, in its own coordinates, so orbit keeps the same edge. */
 function outlineSill(
   material: THREE.MeshLambertMaterial,
   geometry: THREE.BufferGeometry,
@@ -136,18 +136,21 @@ function outlineSill(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.sillInk = { value: new THREE.Color(grade.outlineColor) };
     shader.uniforms.sillEdges = { value: new THREE.Vector3(min.x + end, max.x - end, bottom) };
-    const coordinates = 'varying vec3 sillPosition; varying float sillFace;';
+    const coordinates = 'varying vec3 sillPosition; varying float sillFace; varying float sillTop;';
     shader.vertexShader = coordinates + '\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nsillPosition = position; sillFace = abs(normal.z);',
+      '#include <begin_vertex>\nsillPosition = position; sillFace = abs(normal.z); sillTop = normal.y;',
     );
     shader.fragmentShader = `${coordinates}
 uniform vec3 sillInk;
 uniform vec3 sillEdges;
 ${shader.fragmentShader.replace('#include <color_fragment>', `
   #include <color_fragment>
-  bool sillEnd = sillFace > 0.5 && (sillPosition.x < sillEdges.x || sillPosition.x > sillEdges.y);
+  bool outside = sillPosition.x < sillEdges.x || sillPosition.x > sillEdges.y;
+  bool sillEnd = sillFace > 0.5 && outside;
   if (sillEnd || sillPosition.y < sillEdges.z) diffuseColor.rgb = sillInk;
+  // The ends of the ledge's top are shaded, so it reads as a stone standing out from the wall.
+  else if (sillTop > 0.5 && outside) diffuseColor.rgb *= 0.6;
 `)}`;
   };
 }

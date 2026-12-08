@@ -206,6 +206,15 @@ it('keeps the authored court open through the floor, deck, and compact collision
   const galleryWindows = shell.filter(({ id, shoulders }) => id === courtKit.appearance.pieces.smallWindow && !shoulders);
   expect(galleryWindows.map(({ turn }) => turn)).toEqual([0, 1]);
   expect(shell.filter(({ sill }) => sill)).toHaveLength(3);
+  // The court door opens the hole's south wall, facing north into the court.
+  const doors = shell.filter(({ id, shoulders }) => id === courtKit.appearance.pieces.door && !shoulders);
+  expect(doors.map(({ turn, position: [x] }) => [turn, x])).toEqual(expect.arrayContaining([
+    [wallDirections.find(({ side }) => side === 'north')!.turn, 3.5],
+    [wallDirections.find(({ side }) => side === 'south')!.turn, 4.5],
+  ]));
+  expect(validateBuildingPlan({ ...plan, floors: [{ ...plan.floors[0],
+    openings: plan.floors[0].openings.filter(({ id }) => id !== 'courtyard-door') }] }, courtKit))
+    .toContain('Link the exterior door courtyard-door to a ground floor door with the same ID.');
   expect(shell.filter(({ id }) => id === 'wall_lamp')).toHaveLength(4);
   const shaft = shell.filter(({ id }) => id === 'floor_slab');
   const [slabWidth, , slabDepth] = courtKit.geometry.find(({ id }) => id === 'floor_slab')!.sizeTiles;
@@ -501,11 +510,11 @@ describe('the Middle Eastern house', () => {
     expect(roofShadows).toHaveLength(props.length);
     for (const { position, roof } of props) {
       expect(roof).toBe(true);
-      expect(position[1]).toBeGreaterThanOrEqual(3);
+      expect(position[1] + 1 / 16).toBeGreaterThanOrEqual(3);
       expect(-position[2]).toBeGreaterThan(0.4);
       expect(-position[2]).toBeLessThan(5 - 0.4);
       expect(roofShadows.some(({ position: shadow }) =>
-        shadow[2] > position[2] && Math.abs(shadow[1] - position[1]) < 0.01)).toBe(true);
+        shadow[2] > position[2] && Math.abs(shadow[1] - (position[1] + 1 / 16)) < 0.01)).toBe(true);
     }
     // Pitched roofs are not offered by this style.
     const pitched = { ...plan, massing: { ...plan.massing!, blocks: plan.massing!.blocks.map((block) =>
@@ -520,6 +529,9 @@ describe('the Middle Eastern house', () => {
     const pieces = assembleArchitectureShell(plan, desertKit);
     const props = pieces.filter(({ id }) => ['roof_jars', 'rolled_rug', 'roof_basket'].includes(id));
     expect(props.length).toBeGreaterThan(0);
+    // The art's opaque bottom row stands on the deck, under the transparent row the anchor sits on.
+    const decks = pieces.filter(({ id, roof }) => id === 'contact_shadow' && roof).map(({ position: [, y] }) => y - 0.003);
+    for (const { position: [, y] } of props) expect(decks.some((deck) => Math.abs(y - (deck - 1 / 16)) < 1e-9)).toBe(true);
     const wall = 0.4;
     for (const court of plan.courtyards!) {
       const far = plan.depth - court.y;
