@@ -1,3 +1,4 @@
+import { recordResourceEdit } from '../recordResourceEdit';
 import {
   resourceFileKey,
   resourceRegistry,
@@ -7,20 +8,12 @@ import {
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../../lib/saveManager';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { Building, BuildingKit } from '../../types/building';
 import { planIssues, type PlanIssue } from '../../lib/buildings/validate';
 import { useResolvedKitsStore, type ResolvedKitState } from '../useResolvedKitsStore';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
 import { appearanceProblems, appearanceSchema } from '../../lib/buildings/kitAppearance';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface BuildingSlice {
   buildings: Building[];
@@ -74,9 +67,6 @@ export const validateBuilding = (building: Building, kits: readonly BuildingKit[
     (issue) => issue.message,
   );
 
-const HISTORY_LIMIT = 50;
-// Quick consecutive edits, such as typing a name, are one undo step.
-const HISTORY_MERGE_MS = 800;
 const lastEditAt = new Map<string, number>();
 
 const same = (a: Building | undefined, b: Building | undefined) =>
@@ -91,7 +81,7 @@ const write = (building: Building) =>
     { $schema: resourceSchemaPath('building'), ...building },
   );
 
-export const createBuildingSlice: ImmerStateCreator<BuildingSlice> = (set, get) => {
+export const createBuildingSlice: EditorSliceCreator<BuildingSlice> = (set, get) => {
   const find = (id: string) => get().buildings.find((entry) => entry.id === id);
 
   // Dirty means different from the saved file, so undoing back to it clears the mark.
@@ -154,16 +144,8 @@ export const createBuildingSlice: ImmerStateCreator<BuildingSlice> = (set, get) 
       if (!before) throw new Error(`Unknown building ${id}.`);
       const merged = { ...before, ...updates, id: before.id };
       if (same(before, merged)) return;
-      const now = Date.now();
-      const merging =
-        now - (lastEditAt.get(id) ?? 0) < HISTORY_MERGE_MS && get().buildingPast[id]?.length;
-      lastEditAt.set(id, now);
       set((state) => {
-        if (!merging) {
-          const past = (state.buildingPast[id] ??= []);
-          past.push(castDraft(before));
-          if (past.length > HISTORY_LIMIT) past.shift();
-        }
+        recordResourceEdit(lastEditAt, state.buildingPast[id] ??= [], castDraft(before));
         state.buildingFuture[id] = [];
       });
       replace(id, merged);

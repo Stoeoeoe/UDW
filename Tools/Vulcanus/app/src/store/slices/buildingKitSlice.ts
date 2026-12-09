@@ -1,3 +1,4 @@
+import { recordResourceEdit } from '../recordResourceEdit';
 import {
   resourceFileKey,
   resourceRegistry,
@@ -7,20 +8,12 @@ import {
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../../lib/saveManager';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { BuildingKit } from '../../types/building';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
 import { isKitManifestPath } from '../../lib/buildings/architectureKit';
 import { appearanceProblems, appearanceSchema } from '../../lib/buildings/kitAppearance';
 import { useResolvedKitsStore } from '../useResolvedKitsStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface BuildingKitSlice {
   buildingKits: BuildingKit[];
@@ -55,9 +48,6 @@ export function validateBuildingKit(kit: BuildingKit): string[] {
   return errors;
 }
 
-const HISTORY_LIMIT = 50;
-// Quick consecutive edits, such as typing a name, are one undo step.
-const HISTORY_MERGE_MS = 800;
 const lastEditAt = new Map<string, number>();
 
 const same = (a: BuildingKit | undefined, b: BuildingKit | undefined) =>
@@ -72,7 +62,7 @@ const write = (buildingKit: BuildingKit) =>
     { $schema: resourceSchemaPath('building-kit'), ...buildingKit },
   );
 
-export const createBuildingKitSlice: ImmerStateCreator<BuildingKitSlice> = (set, get) => {
+export const createBuildingKitSlice: EditorSliceCreator<BuildingKitSlice> = (set, get) => {
   const find = (id: string) => get().buildingKits.find((entry) => entry.id === id);
 
   // Dirty means different from the saved file, so undoing back to it clears the mark.
@@ -135,16 +125,8 @@ export const createBuildingKitSlice: ImmerStateCreator<BuildingKitSlice> = (set,
       if (!before) throw new Error(`Unknown kit ${id}.`);
       const merged = { ...before, ...updates, id: before.id };
       if (same(before, merged)) return;
-      const now = Date.now();
-      const merging =
-        now - (lastEditAt.get(id) ?? 0) < HISTORY_MERGE_MS && get().buildingKitPast[id]?.length;
-      lastEditAt.set(id, now);
       set((state) => {
-        if (!merging) {
-          const past = (state.buildingKitPast[id] ??= []);
-          past.push(castDraft(before));
-          if (past.length > HISTORY_LIMIT) past.shift();
-        }
+        recordResourceEdit(lastEditAt, state.buildingKitPast[id] ??= [], castDraft(before));
         state.buildingKitFuture[id] = [];
       });
       replace(id, merged);

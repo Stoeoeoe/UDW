@@ -1,16 +1,8 @@
 import { castDraft } from 'immer';
 import { onShownFloor } from '../../lib/mapFloors';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { EntityInstance, PropertyValues } from '../../types/schema';
 import { applyEntityPatch } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface EntityInstanceSlice {
   selectedEntityId: string | null;
@@ -27,7 +19,7 @@ export interface EntityInstanceSlice {
   setSelectedEntityType: (id: string | null) => void;
 }
 
-export const createEntityInstanceSlice: ImmerStateCreator<EntityInstanceSlice> = (set, get) => ({
+export const createEntityInstanceSlice: EditorSliceCreator<EntityInstanceSlice> = (set, get) => ({
   selectedEntityId: null,
   selectedEntityIds: new Set(),
 

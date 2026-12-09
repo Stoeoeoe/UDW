@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { ToolType, EditorMode, EditorState } from '../../types/editor';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
 import {
@@ -6,14 +6,6 @@ import {
   findBestMatchingTileWithFallback,
   getCornerTerrainsForTile,
 } from '../../lib/terrainUtils';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface ToolSlice {
   // State
@@ -93,7 +85,7 @@ export interface ToolSlice {
   resetSelectedTiles: () => void;
 }
 
-export const createToolSlice: ImmerStateCreator<ToolSlice> = (set) => ({
+export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   // Initial state
   activeTool: 'stamp',
   drawMode: 'point',

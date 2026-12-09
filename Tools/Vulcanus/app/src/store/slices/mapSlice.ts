@@ -11,7 +11,7 @@ import {
   LOCAL_ID_PATTERN,
 } from '../../lib/resourceIds';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Anchor, Map as GameMap, LocationLink, type Season } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
 import { serializeMap } from '../../lib/mapMigration';
@@ -28,14 +28,6 @@ import {
   syncToolStateForSelectedLayer,
   withHistorySuppressed,
 } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 async function persistMap(map: GameMap) {
   await fileSystem.saveJson(resourceRegistry.location.folder, resourceFileKey('location', map.id), {
@@ -92,7 +84,7 @@ export interface MapSlice {
   updateMapFolderPath: (mapId: string, folderPath: string) => Promise<void>;
 }
 
-export const createMapSlice: ImmerStateCreator<MapSlice> = (set, get) => ({
+export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
   maps: [],
   currentMap: null,
   currentMapPath: null,
@@ -435,7 +427,7 @@ function upsertMapInState(state: { maps: unknown[]; currentMap: unknown }, updat
   }
 }
 
-export const createLocationLinkSlice: ImmerStateCreator<LocationLinkSlice> = (set, get) => ({
+export const createLocationLinkSlice: EditorSliceCreator<LocationLinkSlice> = (set, get) => ({
   selectedLinkId: null,
   selectedAnchorId: null,
   connectionWizard: null,

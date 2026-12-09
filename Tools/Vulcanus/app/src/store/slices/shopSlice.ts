@@ -1,3 +1,4 @@
+import { recordResourceEdit } from '../recordResourceEdit';
 import {
   resourceFileKey,
   resourceRegistry,
@@ -7,17 +8,9 @@ import {
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../../lib/saveManager';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Shop } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface ShopSlice {
   shops: Shop[];
@@ -54,9 +47,6 @@ export function validateShop(shop: Shop): string[] {
   return Array.from(new Set(errors));
 }
 
-const HISTORY_LIMIT = 50;
-// Quick consecutive edits to one shop, such as typing a name, are one undo step.
-const HISTORY_MERGE_MS = 800;
 const lastEditAt = new Map<string, number>();
 
 const sameShop = (a: Shop | undefined, b: Shop | undefined) =>
@@ -64,7 +54,7 @@ const sameShop = (a: Shop | undefined, b: Shop | undefined) =>
 
 const saveUnitOf = (id: string) => `shop:${id}`;
 
-export const createShopSlice: ImmerStateCreator<ShopSlice> = (set, get) => {
+export const createShopSlice: EditorSliceCreator<ShopSlice> = (set, get) => {
   const find = (id: string) => get().shops.find((entry) => entry.id === id);
 
   // Dirty means different from the saved file, so undoing back to it clears the mark.
@@ -141,16 +131,8 @@ export const createShopSlice: ImmerStateCreator<ShopSlice> = (set, get) => {
         get().project?.idPrefix,
       );
       if (sameShop(before, merged)) return;
-      const now = Date.now();
-      const merging =
-        now - (lastEditAt.get(id) ?? 0) < HISTORY_MERGE_MS && get().shopPast[id]?.length;
-      lastEditAt.set(id, now);
       set((state) => {
-        if (!merging) {
-          const past = (state.shopPast[id] ??= []);
-          past.push(castDraft(before));
-          if (past.length > HISTORY_LIMIT) past.shift();
-        }
+        recordResourceEdit(lastEditAt, state.shopPast[id] ??= [], castDraft(before));
         state.shopFuture[id] = [];
       });
       replace(id, merged);

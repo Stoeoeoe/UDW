@@ -1,17 +1,9 @@
 import { castDraft } from 'immer';
 import { onShownFloor } from '../../lib/mapFloors';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { MapTrigger } from '../../types/schema';
 import { saveMapDebounced } from '../../lib/saveManager';
 import { ensureNavigationLayer } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 function ensureTriggerCollection(map: {
   spatialPrimitives?: { triggers?: MapTrigger[] };
@@ -30,7 +22,7 @@ export interface TriggerSlice {
   selectTrigger: (id: string | null) => void;
 }
 
-export const createTriggerSlice: ImmerStateCreator<TriggerSlice> = (set, get) => ({
+export const createTriggerSlice: EditorSliceCreator<TriggerSlice> = (set, get) => ({
   selectedTriggerId: null,
 
   addTrigger: (trigger) => {

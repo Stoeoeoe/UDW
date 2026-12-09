@@ -1,6 +1,5 @@
 import { castDraft } from 'immer';
-import type { StateCreator } from 'zustand';
-import type { EditorStore } from '../useEditorStore';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { Cutscene } from '../../types/cutscene';
 import { DEFAULT_CUTSCENE_TRANSITION } from '../../types/cutscene';
 import {
@@ -50,12 +49,6 @@ export interface CutsceneSlice {
   discardCutscene: (id: string) => void;
   resetCutscenes: () => void;
 }
-type Creator = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  CutsceneSlice
->;
 const emptySnapshot = (): CutsceneSnapshot => ({ document: null, labels: {}, folder: '' });
 
 export function snapshotCutscene(
@@ -103,7 +96,7 @@ function queueWrite(write: () => Promise<void>): Promise<void> {
   return result;
 }
 
-export const createCutsceneSlice: Creator = (set, get) => {
+export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get) => {
   const syncDirty = (id: string) => {
     const state = get();
     const unit = `cutscene:${id}`;

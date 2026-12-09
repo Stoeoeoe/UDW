@@ -6,19 +6,11 @@ import {
 } from '../../lib/resourceRegistry';
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { EntityType, PropertyDefinition } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
 import { useSaveStore } from '../../lib/saveManager';
 import { persistProject } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface EntityTypeSlice {
   entityTypes: EntityType[];
@@ -32,7 +24,7 @@ export interface EntityTypeSlice {
   setLocationMetadataDefinitions: (definitions: PropertyDefinition[]) => Promise<void>;
 }
 
-export const createEntityTypeSlice: ImmerStateCreator<EntityTypeSlice> = (set, get) => ({
+export const createEntityTypeSlice: EditorSliceCreator<EntityTypeSlice> = (set, get) => ({
   entityTypes: [],
   tileMetadataDefinitions: [],
   locationMetadataDefinitions: [],

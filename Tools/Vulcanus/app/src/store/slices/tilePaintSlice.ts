@@ -1,4 +1,4 @@
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { createTileRef } from '../../lib/tileUtils';
 import { sampleRandomTile } from '../../lib/randomUtils';
 import { samplePatternAt } from '../../lib/tileUtils';
@@ -10,14 +10,6 @@ import {
 } from '../../lib/mapObjects';
 import { resolveTileAt } from '../../lib/mapUtils';
 import { setTileInState } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface TilePaintSlice {
   selectedObjectInstanceId: string | null;
@@ -58,7 +50,7 @@ export interface TilePaintSlice {
   ) => void;
 }
 
-export const createTilePaintSlice: ImmerStateCreator<TilePaintSlice> = (set) => ({
+export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) => ({
   selectedObjectInstanceId: null,
 
   paintTile: (layerId, x, y, tilesetId, tileIndex) =>

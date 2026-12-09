@@ -1,4 +1,4 @@
-import type { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { prettifyError, ZodError } from 'zod';
 import { fileSystem } from '../../lib/fileSystem';
 import type { IslandElementDefinition, IslandSpecification } from '../../lib/islandPlanningModel';
@@ -9,7 +9,6 @@ import {
   type ResourceDocuments,
 } from '../../lib/resourceRegistry';
 import { useSaveStore } from '../../lib/saveManager';
-import type { EditorStore } from '../useEditorStore';
 
 export type IslandConceptKind = 'island-element' | 'island-specification';
 type IslandConcept = ResourceDocuments[IslandConceptKind];
@@ -45,12 +44,7 @@ function upsert<T extends IslandConcept>(entries: T[], entry: T): T[] {
     : [...entries, entry];
 }
 
-export const createIslandConceptSlice: StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  IslandConceptSlice
-> = (set, get) => {
+export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = (set, get) => {
   const creating = new Set<string>();
   const saving = new Map<string, Promise<void>>();
   const find = (kind: IslandConceptKind, id: string) =>

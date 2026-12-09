@@ -1,5 +1,5 @@
 import { castDraft, original } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Layer, MapRelief, Variation } from '../../types/schema';
 import { DEFAULT_TILE_SIZE } from '../../config/constants';
 import { createFlatRelief, isBakedCliffCollision, mapCliffCollisions } from '../../lib/mapElevation';
@@ -8,14 +8,6 @@ import {
   syncToolStateForSelectedLayer,
   withHistorySuppressed,
 } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface LayerSlice {
   selectedLayerId: string | null;
@@ -34,7 +26,7 @@ export interface LayerSlice {
   removeVariation: (id: string) => void;
 }
 
-export const createLayerSlice: ImmerStateCreator<LayerSlice> = (set) => ({
+export const createLayerSlice: EditorSliceCreator<LayerSlice> = (set) => ({
   selectedLayerId: null,
 
   addLayer: (layer) =>

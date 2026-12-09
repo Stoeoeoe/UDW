@@ -5,18 +5,10 @@ import {
 } from '../../lib/resourceRegistry';
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Tileset, TileDefinition } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
 import { saveTilesetDebounced, saveTilesetImmediate } from '../../lib/saveManager';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface TilesetSlice {
   tilesets: Map<string, Tileset>;
@@ -68,7 +60,7 @@ export interface TilesetSlice {
   scheduleTilesetSave: (tilesetId: string) => void;
 }
 
-export const createTilesetSlice: ImmerStateCreator<TilesetSlice> = (set, get) => ({
+export const createTilesetSlice: EditorSliceCreator<TilesetSlice> = (set, get) => ({
   tilesets: new Map(),
   activeTilesetId: null,
   selectedTileIndex: null,

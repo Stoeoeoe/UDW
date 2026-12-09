@@ -1,5 +1,5 @@
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { LayerDefinition, Layer, EntityInstance } from '../../types/schema';
 import {
   persistProject,
@@ -8,14 +8,6 @@ import {
   createEmptyStringGrid,
 } from '../storeHelpers';
 import { saveMapDebounced } from '../../lib/saveManager';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface LayerDefinitionSlice {
   layerDefinitions: LayerDefinition[];
@@ -27,7 +19,7 @@ export interface LayerDefinitionSlice {
   deleteLayerDefinition: (id: string) => Promise<void>;
 }
 
-export const createLayerDefinitionSlice: ImmerStateCreator<LayerDefinitionSlice> = (set, get) => ({
+export const createLayerDefinitionSlice: EditorSliceCreator<LayerDefinitionSlice> = (set, get) => ({
   layerDefinitions: [],
   selectedLayerDefinitionId: null,
 

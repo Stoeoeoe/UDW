@@ -1,3 +1,4 @@
+import { recordResourceEdit } from '../recordResourceEdit';
 import {
   resourceFileKey,
   resourceRegistry,
@@ -7,17 +8,9 @@ import {
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../../lib/saveManager';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { ObjectDefinition } from '../../types/object';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface ObjectSlice {
   objects: ObjectDefinition[];
@@ -41,9 +34,6 @@ export function validateObject(object: ObjectDefinition): string[] {
   return object.name.trim() ? [] : ['The object needs a name.'];
 }
 
-const HISTORY_LIMIT = 50;
-// Quick consecutive edits, such as typing a name, are one undo step.
-const HISTORY_MERGE_MS = 800;
 const lastEditAt = new Map<string, number>();
 
 const same = (a: ObjectDefinition | undefined, b: ObjectDefinition | undefined) =>
@@ -57,7 +47,7 @@ const write = (object: ObjectDefinition) =>
     ...object,
   });
 
-export const createObjectSlice: ImmerStateCreator<ObjectSlice> = (set, get) => {
+export const createObjectSlice: EditorSliceCreator<ObjectSlice> = (set, get) => {
   const find = (id: string) => get().objects.find((entry) => entry.id === id);
 
   // Dirty means different from the saved file, so undoing back to it clears the mark.
@@ -120,16 +110,8 @@ export const createObjectSlice: ImmerStateCreator<ObjectSlice> = (set, get) => {
       if (!before) throw new Error(`Unknown object ${id}.`);
       const merged = { ...before, ...updates, id: before.id };
       if (same(before, merged)) return;
-      const now = Date.now();
-      const merging =
-        now - (lastEditAt.get(id) ?? 0) < HISTORY_MERGE_MS && get().objectPast[id]?.length;
-      lastEditAt.set(id, now);
       set((state) => {
-        if (!merging) {
-          const past = (state.objectPast[id] ??= []);
-          past.push(castDraft(before));
-          if (past.length > HISTORY_LIMIT) past.shift();
-        }
+        recordResourceEdit(lastEditAt, state.objectPast[id] ??= [], castDraft(before));
         state.objectFuture[id] = [];
       });
       replace(id, merged);

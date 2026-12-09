@@ -1,13 +1,5 @@
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { createBuildingInstanceId, placementRefusal } from '../../lib/buildings/mapPlacement';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 /** Buildings placed on the current map's building layers. Placement edits the base map only, like objects. */
 export interface MapBuildingSlice {
@@ -22,7 +14,7 @@ export interface MapBuildingSlice {
   removeBuilding: (layerId: string, instanceId: string) => void;
 }
 
-export const createMapBuildingSlice: ImmerStateCreator<MapBuildingSlice> = (set, get) => ({
+export const createMapBuildingSlice: EditorSliceCreator<MapBuildingSlice> = (set, get) => ({
   paletteBuildingId: null,
   selectedBuildingInstanceId: null,
 

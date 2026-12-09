@@ -1,14 +1,7 @@
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { FlowStroke, Layer, WaterBodyDef } from '../../types/schema';
 import { decodeWaterMask, encodeWaterMask, removeBodyFromBitmap } from '../../lib/waterMask';
 import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export type WaterBodyPatch = Partial<
   Pick<WaterBodyDef, 'name' | 'waterType' | 'isFreshwater' | 'bankProfile'>
@@ -48,7 +41,7 @@ function findBody(state: MapState, layerId: string, bodyId: string): WaterBodyDe
   return findWaterLayer(state, layerId)?.waterBodies?.find((body) => body.id === bodyId);
 }
 
-export const createWaterSlice: ImmerStateCreator<WaterSlice> = (set) => ({
+export const createWaterSlice: EditorSliceCreator<WaterSlice> = (set) => ({
   selectedWaterBodyId: null,
   waterFlowStrokeWidth: 24,
   waterFlowSpeed: 1,

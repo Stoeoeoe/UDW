@@ -1,15 +1,7 @@
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { TerrainType } from '../../types/editor';
 import { persistProject } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface TerrainSlice {
   terrainTypes: TerrainType[];
@@ -19,7 +11,7 @@ export interface TerrainSlice {
   deleteTerrainType: (id: string) => Promise<void>;
 }
 
-export const createTerrainSlice: ImmerStateCreator<TerrainSlice> = (set, get) => ({
+export const createTerrainSlice: EditorSliceCreator<TerrainSlice> = (set, get) => ({
   terrainTypes: [],
 
   addTerrainType: async (terrain) => {

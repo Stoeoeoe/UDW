@@ -1,3 +1,4 @@
+import { recordResourceEdit } from '../recordResourceEdit';
 import {
   resourceFileKey,
   resourceSchemaPath,
@@ -15,17 +16,9 @@ import {
 import { compileQuestGraph, questActionResources } from '../../lib/questGraph';
 import { useScriptingManifestStore } from '../useScriptingManifestStore';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { Quest } from '../../types/quest';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 /** What the last check of a quest found: errors block saving, warnings don't. */
 export interface QuestIssues {
@@ -54,9 +47,6 @@ export interface QuestSlice {
   resetQuests: () => void;
 }
 
-const HISTORY_LIMIT = 50;
-// Quick consecutive edits, such as typing a time, are one undo step.
-const HISTORY_MERGE_MS = 800;
 const lastEditAt = new Map<string, number>();
 
 const sameQuest = (a: Quest | undefined, b: Quest | undefined) =>
@@ -75,7 +65,7 @@ const write = async (quest: Quest) => {
   });
 };
 
-export const createQuestSlice: ImmerStateCreator<QuestSlice> = (set, get) => {
+export const createQuestSlice: EditorSliceCreator<QuestSlice> = (set, get) => {
   const find = (id: string) => get().quests.find((entry) => entry.id === id);
 
   // Dirty means different from the saved file, so undoing back to it clears the mark.
@@ -165,16 +155,8 @@ export const createQuestSlice: ImmerStateCreator<QuestSlice> = (set, get) => {
       if (!before) throw new Error(`Unknown quest ${id}.`);
       const merged = { ...before, ...updates, id: before.id };
       if (sameQuest(before, merged)) return;
-      const now = Date.now();
-      const merging =
-        now - (lastEditAt.get(id) ?? 0) < HISTORY_MERGE_MS && get().questPast[id]?.length;
-      lastEditAt.set(id, now);
       set((state) => {
-        if (!merging) {
-          const past = (state.questPast[id] ??= []);
-          past.push(castDraft(before));
-          if (past.length > HISTORY_LIMIT) past.shift();
-        }
+        recordResourceEdit(lastEditAt, state.questPast[id] ??= [], castDraft(before));
         state.questFuture[id] = [];
       });
       replace(id, merged);

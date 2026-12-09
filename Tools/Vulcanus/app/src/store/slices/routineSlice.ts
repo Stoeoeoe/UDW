@@ -1,3 +1,4 @@
+import { recordResourceEdit } from '../recordResourceEdit';
 import {
   resourceFileKey,
   resourceRegistry,
@@ -8,17 +9,9 @@ import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../../lib/saveManager';
 import { validateRoutine } from '../../lib/routines';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import type { Routine } from '../../types/routine';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface RoutineSlice {
   routines: Routine[];
@@ -39,9 +32,6 @@ export interface RoutineSlice {
   resetRoutines: () => void;
 }
 
-const HISTORY_LIMIT = 50;
-// Quick consecutive edits, such as typing a time, are one undo step.
-const HISTORY_MERGE_MS = 800;
 const lastEditAt = new Map<string, number>();
 
 const sameRoutine = (a: Routine | undefined, b: Routine | undefined) =>
@@ -55,7 +45,7 @@ const write = (routine: Routine) =>
     ...routine,
   });
 
-export const createRoutineSlice: ImmerStateCreator<RoutineSlice> = (set, get) => {
+export const createRoutineSlice: EditorSliceCreator<RoutineSlice> = (set, get) => {
   const find = (id: string) => get().routines.find((entry) => entry.id === id);
 
   // Dirty means different from the saved file, so undoing back to it clears the mark.
@@ -129,16 +119,8 @@ export const createRoutineSlice: ImmerStateCreator<RoutineSlice> = (set, get) =>
       if (!before) return;
       const merged = { ...before, ...updates, id: before.id };
       if (sameRoutine(before, merged)) return;
-      const now = Date.now();
-      const merging =
-        now - (lastEditAt.get(id) ?? 0) < HISTORY_MERGE_MS && get().routinePast[id]?.length;
-      lastEditAt.set(id, now);
       set((state) => {
-        if (!merging) {
-          const past = (state.routinePast[id] ??= []);
-          past.push(castDraft(before));
-          if (past.length > HISTORY_LIMIT) past.shift();
-        }
+        recordResourceEdit(lastEditAt, state.routinePast[id] ??= [], castDraft(before));
         state.routineFuture[id] = [];
       });
       replace(id, merged);

@@ -6,17 +6,9 @@ import {
 } from '../../lib/resourceRegistry';
 import { assertUniqueResourceIds } from '../../lib/resourceIds';
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Character } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface CharacterSlice {
   characters: Character[];
@@ -28,7 +20,7 @@ export interface CharacterSlice {
   deleteCharacter: (id: string) => Promise<void>;
 }
 
-export const createCharacterSlice: ImmerStateCreator<CharacterSlice> = (set, get) => ({
+export const createCharacterSlice: EditorSliceCreator<CharacterSlice> = (set, get) => ({
   characters: [],
   selectedCharacterId: null,
 

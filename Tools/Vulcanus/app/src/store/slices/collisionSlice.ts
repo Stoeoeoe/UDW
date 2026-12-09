@@ -1,17 +1,9 @@
 import { castDraft } from 'immer';
 import { onShownFloor } from '../../lib/mapFloors';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { MapCollision } from '../../types/schema';
 import { saveMapDebounced } from '../../lib/saveManager';
 import { ensureCollisionLayer } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 function ensureCollisionCollection(map: {
   spatialPrimitives?: { collisions?: MapCollision[] };
@@ -30,7 +22,7 @@ export interface CollisionSlice {
   selectCollision: (id: string | null) => void;
 }
 
-export const createCollisionSlice: ImmerStateCreator<CollisionSlice> = (set, get) => ({
+export const createCollisionSlice: EditorSliceCreator<CollisionSlice> = (set, get) => ({
   selectedCollisionId: null,
 
   addCollision: (collision) => {

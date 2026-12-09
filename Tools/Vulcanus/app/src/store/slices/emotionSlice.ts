@@ -1,16 +1,8 @@
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Emotion } from '../../types/schema';
 import { qualifyResourceId } from '../../lib/resourceIds';
 import { persistProject } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface EmotionSlice {
   emotions: Emotion[];
@@ -21,7 +13,7 @@ export interface EmotionSlice {
   deleteEmotion: (id: string) => Promise<void>;
 }
 
-export const createEmotionSlice: ImmerStateCreator<EmotionSlice> = (set, get) => {
+export const createEmotionSlice: EditorSliceCreator<EmotionSlice> = (set, get) => {
   const persist = async () => {
     const project = get().project;
     if (!project) return;

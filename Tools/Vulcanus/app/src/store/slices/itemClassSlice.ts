@@ -1,15 +1,7 @@
 import { castDraft } from 'immer';
-import { StateCreator } from 'zustand';
+import type { EditorSliceCreator } from '../editorSliceCreator';
 import { ItemClass } from '../../types/schema';
 import { persistProject } from '../storeHelpers';
-import type { EditorStore } from '../useEditorStore';
-
-type ImmerStateCreator<T> = StateCreator<
-  EditorStore,
-  [['zustand/immer', never], ['zustand/devtools', never]],
-  [],
-  T
->;
 
 export interface ItemClassSlice {
   itemClasses: ItemClass[];
@@ -19,7 +11,7 @@ export interface ItemClassSlice {
   deleteItemClass: (id: string) => Promise<void>;
 }
 
-export const createItemClassSlice: ImmerStateCreator<ItemClassSlice> = (set, get) => ({
+export const createItemClassSlice: EditorSliceCreator<ItemClassSlice> = (set, get) => ({
   itemClasses: [],
 
   addItemClass: async (itemClass) => {
