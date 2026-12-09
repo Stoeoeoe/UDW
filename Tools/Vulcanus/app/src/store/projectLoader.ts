@@ -69,11 +69,9 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
     }
 
     // 1.6 Layer definitions
-    if (proj?.layerDefinitions?.length) {
-      set((state) => {
-        state.layerDefinitions = proj.layerDefinitions!.map((d) => castDraft(d));
-      });
-    }
+    set((state) => {
+      state.layerDefinitions = castDraft(proj?.layerDefinitions ?? []);
+    });
 
     // 1.7 Entity types
     const entityTypes = await fileSystem.loadAllEntityTypes();
@@ -129,11 +127,9 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
     });
 
     // 1.81 Item classes (project-level, stored on project)
-    if (proj?.itemClasses?.length) {
-      set((state) => {
-        state.itemClasses = castDraft(proj.itemClasses!);
-      });
-    }
+    set((state) => {
+      state.itemClasses = castDraft(proj?.itemClasses ?? []);
+    });
 
     set((state) => {
       state.emotions = castDraft(proj?.emotions ?? []);

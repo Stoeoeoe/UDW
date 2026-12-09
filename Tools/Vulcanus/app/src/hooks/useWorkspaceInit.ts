@@ -123,11 +123,12 @@ export function useWorkspaceInit() {
       useMusicStore.getState().clear();
       return;
     }
+    if (!resourcesLoaded) return;
     void useMusicStore
       .getState()
       .refresh(projectPath)
       .catch((error) => console.error('Could not list music cues:', error));
-  }, [projectPath]);
+  }, [projectPath, resourcesLoaded]);
 
   React.useEffect(() => {
     collectDefaultExpandedNodeIds(treeNodes).forEach((nodeId) => setExpanded(nodeId, true));

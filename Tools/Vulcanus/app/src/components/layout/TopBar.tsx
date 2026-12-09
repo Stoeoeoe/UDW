@@ -23,13 +23,17 @@ import {
   saveAllDirtyWorkspaceUnits,
   saveWorkspaceTab,
 } from '../../lib/workspaceSaveActions';
-import { useSaveStore } from '../../lib/saveManager';
+import { flushPendingSaves, useSaveStore } from '../../lib/saveManager';
 
 const TopBarView: React.FC = () => {
   const closeProject = useEditorStore((state) => state.closeProject);
   const loadProject = useEditorStore((state) => state.loadProject);
   const loadProjectResources = useEditorStore((state) => state.loadProjectResources);
   const project = useEditorStore((state) => state.project);
+  const projectPath = useEditorStore((state) => state.projectPath);
+  const canReload = useEditorStore((state) => state.resourcesLoaded || state.resourceLoadingLabel === 'Loading failed');
+  const saving = useSaveStore((state) => Object.values(state.saveUnits).some((unit) => unit.status === 'saving'));
+  const [reloading, setReloading] = React.useState(false);
   const toast = useToast();
 
   const tabs = useWorkspaceStore((state) => state.tabs);
@@ -156,6 +160,30 @@ const TopBarView: React.FC = () => {
     window.dispatchEvent(new CustomEvent('openCommandPalette'));
   }, []);
 
+  const handleReloadProject = async () => {
+    if (!project || !projectPath) return;
+    if (dirtySaveUnitCount && !confirm('Discard unsaved changes and reload the project from disk?')) return;
+    setReloading(true);
+    try {
+      const nextProject = await fileSystem.reloadProject(project.id);
+      await flushPendingSaves();
+      useSaveStore.getState().reset();
+      resetWorkspace();
+      await loadProject(projectPath, nextProject);
+      await loadProjectResources();
+      toast({ title: 'Project reloaded', status: 'success', duration: 1800 });
+    } catch (error) {
+      toast({
+        title: 'Failed to reload project',
+        description: error instanceof Error ? error.message : String(error),
+        status: 'error',
+        duration: 5000,
+      });
+    } finally {
+      setReloading(false);
+    }
+  };
+
   return (
     <Flex align="center" justify="space-between" h="full" px="4" userSelect="none">
       <HStack spacing="6">
@@ -207,6 +235,14 @@ const TopBarView: React.FC = () => {
                 onClick={handleOpenProject}
               >
                 Open Project...
+              </MenuItem>
+              <MenuItem
+                bg="transparent"
+                _hover={{ bg: 'editorPanelBg' }}
+                isDisabled={!canReload || reloading || saving}
+                onClick={handleReloadProject}
+              >
+                Reload Project
               </MenuItem>
               <MenuDivider borderColor="editorBorderLight" />
               <MenuItem

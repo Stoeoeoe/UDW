@@ -162,6 +162,14 @@ export class FileSystemManager {
     }
   }
 
+  async reloadProject(projectId: string): Promise<Project> {
+    const key = resourceFileKey('project', projectId);
+    const filename = this.resolveFilename('', key);
+    const project = await this.readJson('', key) as Project | null;
+    if (!project) throw new Error(`Could not read ${filename}.`);
+    return this.acceptProject(project, filename);
+  }
+
   /**
    * Load a project by its direct path (Electron only)
    */
