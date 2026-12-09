@@ -1,4 +1,4 @@
-import { EditorHeaderActions } from '../../common/EditorDocumentFrame';
+import { EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { produce } from 'immer';
 import { Box, Button, ModalBody, ModalCloseButton, ModalHeader, Text } from '@chakra-ui/react';
@@ -143,7 +143,7 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
     [maps, currentMap, types, dialogues, resources, project, functions],
   );
   // Lua parsing and graph validation run after edits settle, never on pointer movement.
-  const [issues, setIssues] = useState<ReturnType<typeof validateCutscene>>([]);
+  const [issues, setIssues] = useState<ReturnType<typeof validateCutscene> | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(
       () => setIssues(validateCutscene(scene, baseActions, refs)),
@@ -658,6 +658,7 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
           headerActions={
             <>
               <EditorHeaderActions>
+                {issues && <EditorValidationStatus errors={issues.map((issue) => issue.message)} />}
                 <Button
                   size="sm"
                   variant="outline"
@@ -683,7 +684,7 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
                 canPaste={Boolean(clipboard?.nodes.length)}
               >
                 {notice}
-                {(message || issues.length > 0) && (
+                {message && (
                   <Box
                     position="absolute"
                     top={2}
@@ -695,13 +696,7 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
                     borderColor="editorSequenceBorder"
                     p={2}
                   >
-                    <Text
-                      fontSize="xs"
-                      color={issues.length ? 'editorDangerText' : 'editorMutedText'}
-                    >
-                      {message || issues[0].message}
-                      {issues.length > 1 ? ` (${issues.length} issues)` : ''}
-                    </Text>
+                    <Text fontSize="xs" color="editorMutedText">{message}</Text>
                   </Box>
                 )}
                 <GraphCanvas

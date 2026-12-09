@@ -228,12 +228,15 @@ describe('RoutineEditor', () => {
     expect(useSaveStore.getState().saveUnits[`routine:${routine.id}`]?.dirty).toBe(true);
   });
 
-  it('flags a new ordinary day until it has a condition, and previews which day wins', () => {
+  it('flags a new ordinary day until it has a condition, and previews which day wins', async () => {
     renderEditor();
     fireEvent.click(screen.getByRole('button', { name: 'Add ordinary day' }));
     fireEvent.click(screen.getByText('Day with fixed goals'));
     expect(current().variants.map((entry) => entry.id)).toEqual(['day', 'default']);
-    expect(screen.getByText('1 to fix')).toBeTruthy();
+    const header = screen.getByRole('banner', { name: 'Document header' });
+    fireEvent.click(within(header).getByRole('button', { name: '1 issue' }));
+    const issues = await screen.findByRole('dialog', { name: 'Validation issues' });
+    expect(within(issues).getByRole('listitem').textContent).toBeTruthy();
 
     act(() =>
       useEditorStore.getState().updateRoutine(routine.id, {

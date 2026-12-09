@@ -8,8 +8,8 @@ the routine is named after its character.
 
 ## Layout
 
-- **Header**: the character, the routine's **home** (where the NPC wakes up and sleeps), undo/redo and a summary of
-  problems that stop Unity from importing it. Hover the red badge to read them.
+- The **document header** shows validation status. Select the issue count to read the problems that stop Unity from importing the routine.
+- The **document toolbar** sets the routine's **home** (where the NPC wakes up and sleeps) and starting dialogue, and shows the day count.
 - **Days** (left): special days, then ordinary days, in evaluation order. Reorder with the arrows; order decides
   which day wins. The fallback (the first ordinary day with no condition) is marked; anything after it is greyed
   out as *never chosen*. A **pick one** day is a pool: Unity draws one of its options whose condition holds,

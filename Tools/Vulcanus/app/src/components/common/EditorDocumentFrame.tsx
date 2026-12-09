@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge, Box, Flex, HStack, Icon, Text } from '@chakra-ui/react';
+import {
+  Badge, Box, Flex, HStack, Icon, Popover, PopoverBody, PopoverContent,
+  PopoverHeader, PopoverTrigger, Portal, Text, UnorderedList, ListItem,
+} from '@chakra-ui/react';
 import type { IconType } from 'react-icons';
 import { DetailPanel } from './DetailPanel';
 
@@ -102,17 +105,36 @@ export function EditorValidationStatus({
   onClick,
 }: {
   errors: readonly string[];
-  onClick: () => void;
+  onClick?: () => void;
 }) {
-  return (
+  const count = errors.length;
+  const label = count ? `${count} issue${count === 1 ? '' : 's'}` : 'No issues';
+  if (!count && !onClick) return <Badge colorScheme="green">Valid</Badge>;
+  const button = (
     <Badge
       as="button"
       type="button"
       colorScheme={errors.length ? 'red' : 'green'}
       onClick={onClick}
-      aria-label={errors.length ? `${errors.length} issues` : 'No issues'}
+      aria-label={label}
     >
-      {errors.length ? `${errors.length} issues` : 'Valid'}
+      {count ? label : 'Valid'}
     </Badge>
+  );
+  if (onClick) return button;
+  return (
+    <Popover placement="bottom-end" isLazy>
+      <PopoverTrigger>{button}</PopoverTrigger>
+      <Portal>
+        <PopoverContent>
+          <PopoverHeader>Validation issues</PopoverHeader>
+          <PopoverBody maxH="50vh" overflowY="auto">
+            <UnorderedList>
+              {errors.map((error, index) => <ListItem key={index}>{error}</ListItem>)}
+            </UnorderedList>
+          </PopoverBody>
+        </PopoverContent>
+      </Portal>
+    </Popover>
   );
 }

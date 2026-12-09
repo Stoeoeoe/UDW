@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Badge, Box, Flex, HStack, Text, Tooltip, VStack } from '@chakra-ui/react';
+import { Badge, Box, Flex, HStack, Text, Tooltip } from '@chakra-ui/react';
+import { EditorDocumentToolbar, EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import { FiClock } from 'react-icons/fi';
 import { Panel, PanelGroup } from 'react-resizable-panels';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -105,16 +106,10 @@ const RoutineWorkspace: React.FC<{ routine: Routine }> = ({ routine }) => {
 
   return (
     <Flex direction="column" h="full" minH={0} bg="editorPanelBg">
-      <HStack
-        px={4}
-        py={2}
-        spacing={4}
-        borderBottom="1px"
-        borderColor="editorShellBorder"
-        bg="editorHeaderBg"
-        align="center"
-        flexShrink={0}
-      >
+      <EditorHeaderActions>
+        <EditorValidationStatus errors={issues.map((issue) => issue.message)} />
+      </EditorHeaderActions>
+      <EditorDocumentToolbar>
         <HStack spacing={2} flex={1} minW={0}>
           <Text fontSize="xs" color="editorMutedText" flexShrink={0}>
             Home
@@ -152,25 +147,7 @@ const RoutineWorkspace: React.FC<{ routine: Routine }> = ({ routine }) => {
           </Box>
         </HStack>
         <Badge variant="editor">{reachableCount} days</Badge>
-        {issues.length > 0 ? (
-          <Tooltip
-            hasArrow
-            label={
-              <VStack align="start" spacing={0.5}>
-                {issues.slice(0, 12).map((issue, i) => (
-                  <Text key={i} fontSize="xs">
-                    {issue.message}
-                  </Text>
-                ))}
-              </VStack>
-            }
-          >
-            <Badge colorScheme="red">{issues.length} to fix</Badge>
-          </Tooltip>
-        ) : (
-          <Badge colorScheme="green">Valid</Badge>
-        )}
-      </HStack>
+      </EditorDocumentToolbar>
       {generalIssues.length > 0 && (
         <Box px={4} py={1.5} bg="red.900" flexShrink={0}>
           {generalIssues.map((issue, i) => (
