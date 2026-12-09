@@ -48,15 +48,6 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       set((state) => {
         state.tilesets.set(migratedTileset.id, castDraft(normalized));
       });
-
-      if (migratedTileset.spriteSheet && !get().loadedSprites.has(migratedTileset.spriteSheet)) {
-        try {
-          const blob = await fileSystem.loadAsset(migratedTileset.spriteSheet);
-          await get().loadSprite(migratedTileset.spriteSheet, blob);
-        } catch (e) {
-          console.warn(`Failed to load sprite for tileset ${migratedTileset.id}:`, e);
-        }
-      }
     }
 
     set((state) => {
@@ -108,10 +99,31 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       });
     }
 
-    setResourceLoadingState(set, 'Loading characters and items', 0.48);
+    setResourceLoadingState(set, 'Loading resource definitions', 0.48);
+
+    const [
+      characters,
+      items,
+      shops,
+      buildingKits,
+      buildings,
+      quests,
+      objects,
+      routines,
+      loadedDialogues,
+    ] = await Promise.all([
+      fileSystem.loadAllCharacters(),
+      fileSystem.loadAllItems(),
+      fileSystem.loadAllShops(),
+      fileSystem.loadAllBuildingKits(),
+      fileSystem.loadAllBuildings(),
+      fileSystem.loadAllQuests(),
+      fileSystem.loadAllObjects(),
+      fileSystem.loadAllRoutines(),
+      fileSystem.loadAllDialogues(),
+    ]);
 
     // 1.8 Characters
-    const characters = await fileSystem.loadAllCharacters();
     set((state) => {
       state.characters = castDraft(characters);
     });
@@ -128,13 +140,11 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
     });
 
     // 1.82 Items
-    const items = await fileSystem.loadAllItems();
     set((state) => {
       state.items = castDraft(items);
     });
 
     // 1.83 Shops
-    const shops = await fileSystem.loadAllShops();
     set((state) => {
       state.shops = castDraft(shops);
       state.savedShops = castDraft(Object.fromEntries(shops.map((shop) => [shop.id, shop])));
@@ -142,8 +152,6 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.shopFuture = {};
     });
 
-    const buildingKits = await fileSystem.loadAllBuildingKits();
-    const buildings = await fileSystem.loadAllBuildings();
     set((state) => {
       state.buildingKits = castDraft(buildingKits);
       state.savedBuildingKits = castDraft(
@@ -159,7 +167,6 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.buildingFuture = {};
     });
 
-    const quests = await fileSystem.loadAllQuests();
     set((state) => {
       state.quests = castDraft(quests);
       state.savedQuests = castDraft(Object.fromEntries(quests.map((quest) => [quest.id, quest])));
@@ -173,7 +180,6 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
     ]);
     set({ islandElements, islandSpecifications });
 
-    const objects = await fileSystem.loadAllObjects();
     set((state) => {
       state.objects = castDraft(objects);
       state.savedObjects = castDraft(Object.fromEntries(objects.map((o) => [o.id, o])));
@@ -182,7 +188,6 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
     });
 
     // 1.84 NPC routines
-    const routines = await fileSystem.loadAllRoutines();
     set((state) => {
       state.routines = castDraft(routines);
       state.savedRoutines = castDraft(
@@ -192,11 +197,7 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.routineFuture = {};
     });
 
-    setResourceLoadingState(set, 'Loading dialogues', 0.64);
-
     // 1.85 Dialogue documents
-    const loadedDialogues = await fileSystem.loadAllDialogues();
-
     set((state) => {
       state.dialogues = new globalThis.Map(loadedDialogues.map((d) => [d.id, castDraft(d)]));
       state.selectedDialogueId = loadedDialogues[0]?.id ?? null;
@@ -204,23 +205,31 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.selectedDialogueNodeId = first?.startNodeId ?? first?.entryStepId ?? null;
     });
 
-    setResourceLoadingState(set, 'Loading entity assets', 0.78);
+    setResourceLoadingState(set, 'Loading sprites', 0.78);
 
-    // 1.9 Entity type sprites
-    for (const et of get().entityTypes) {
-      if (!et.sprite?.path) continue;
-      if (get().loadedSprites.has(et.sprite.path)) continue;
-      try {
-        const path = et.sprite.path;
-        const looksRelative = !path.match(/^([A-Za-z]:[/\\]|\/)/);
-        const blob = looksRelative
-          ? await fileSystem.loadAsset(path)
-          : await fileSystem.readFileAsBlob(path);
-        await get().loadSprite(path, blob);
-      } catch (e) {
-        console.warn(`Failed to load sprite for entity type ${et.id}:`, e);
+    const sprites = new Map<string, () => Promise<Blob>>();
+    for (const { spriteSheet } of tilesets) {
+      if (spriteSheet) sprites.set(spriteSheet, () => fileSystem.loadAsset(spriteSheet));
+    }
+    for (const entity of effectiveEntityTypes) {
+      const path = entity.sprite?.path;
+      if (!path || sprites.has(path)) continue;
+      sprites.set(path, () => /^([A-Za-z]:[/\\]|\/)/.test(path)
+        ? fileSystem.readFileAsBlob(path)
+        : fileSystem.loadAsset(path));
+    }
+    const pending = sprites.entries();
+    async function loadSprites() {
+      for (const [path, readBlob] of pending) {
+        if (get().loadedSprites.has(path)) continue;
+        try {
+          await get().loadSprite(path, await readBlob());
+        } catch (error) {
+          console.warn(`Failed to load sprite ${path}:`, error);
+        }
       }
     }
+    await Promise.all(Array.from({ length: Math.min(4, sprites.size) }, loadSprites));
 
     setResourceLoadingState(set, 'Loading locations', 0.9);
 

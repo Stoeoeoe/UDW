@@ -1,3 +1,4 @@
+import { ResourceCatalogProvider } from '../../hooks/ResourceCatalog';
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -39,7 +40,9 @@ afterEach(cleanup);
 const show = (resource: { type: 'character' | 'quest'; id: string }) =>
   render(
     <ChakraProvider theme={theme}>
-      <ResourceLinks resource={resource} />
+      <ResourceCatalogProvider>
+        <ResourceLinks resource={resource} />
+      </ResourceCatalogProvider>
     </ChakraProvider>,
   );
 

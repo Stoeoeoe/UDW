@@ -61,16 +61,6 @@ export const WorkspaceCommandPalette: React.FC<WorkspaceCommandPaletteProps> = (
   onOpenResult,
 }) => {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
-  const clickTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  React.useEffect(
-    () => () => {
-      if (clickTimeoutRef.current) {
-        clearTimeout(clickTimeoutRef.current);
-      }
-    },
-    [],
-  );
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -308,22 +298,8 @@ export const WorkspaceCommandPalette: React.FC<WorkspaceCommandPaletteProps> = (
                         borderBottom="1px"
                         borderColor="editorShellBorder"
                         onMouseEnter={() => onSelectedIndexChange(resultIndex)}
-                        onClick={() => {
-                          if (clickTimeoutRef.current) {
-                            clearTimeout(clickTimeoutRef.current);
-                          }
-                          clickTimeoutRef.current = setTimeout(() => {
-                            onOpenResult(result);
-                            clickTimeoutRef.current = null;
-                          }, 180);
-                        }}
-                        onDoubleClick={() => {
-                          if (clickTimeoutRef.current) {
-                            clearTimeout(clickTimeoutRef.current);
-                            clickTimeoutRef.current = null;
-                          }
-                          onOpenResult(result, { pin: true });
-                        }}
+                        title="Ctrl-click or Cmd-click to pin"
+                        onClick={(event) => onOpenResult(result, { pin: event.ctrlKey || event.metaKey })}
                       >
                         <HStack align="start" justify="space-between" spacing={3}>
                           <VStack align="stretch" spacing={1} flex={1} minW={0}>

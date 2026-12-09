@@ -1,3 +1,4 @@
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -133,14 +134,16 @@ afterEach(() => {
 const show = () =>
   render(
     <ChakraProvider theme={theme}>
-      <EditorDocumentFrame
-        title="Festival"
-        resourceId="base:festival"
-        icon={FiStar}
-        layout="sequence"
-      >
-        <QuestEditor questId="base:festival" />
-      </EditorDocumentFrame>
+      <ResourceCatalogProvider>
+        <EditorDocumentFrame
+          title="Festival"
+          resourceId="base:festival"
+          icon={FiStar}
+          layout="sequence"
+        >
+          <QuestEditor questId="base:festival" />
+        </EditorDocumentFrame>
+      </ResourceCatalogProvider>
     </ChakraProvider>,
   );
 /** What saving would write: edits change the graph, and only saving compiles it. */

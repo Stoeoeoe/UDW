@@ -21,7 +21,17 @@ import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { Panel, PanelGroup } from 'react-resizable-panels';
 import { EditorResizeHandle } from './components/common/EditorWorkspaceShell';
 
+import { ResourceCatalogProvider } from './hooks/ResourceCatalog';
+
 function App() {
+  return (
+    <ResourceCatalogProvider>
+      <Workspace />
+    </ResourceCatalogProvider>
+  );
+}
+
+function Workspace() {
   useEffect(watchScriptingManifest, []);
   useEffect(watchBuildingKits, []);
   useEffect(() => {

@@ -1,9 +1,8 @@
 import React from 'react';
-import { useEditorStore } from '../store/useEditorStore';
+import { useResourceCatalog } from './ResourceCatalog';
 import { useWorkspaceStore, supportsPreviewTab } from '../store/useWorkspaceStore';
 import { ensureDocumentSession } from '../lib/workspaceController';
 import {
-  buildCommandPaletteResources,
   CommandPaletteFilter,
   CommandPaletteMatch,
   searchCommandPaletteResources,
@@ -46,21 +45,7 @@ function filterCommandPaletteMatch(
 }
 
 export function useCommandPalette() {
-  const maps = useEditorStore((state) => state.maps);
-  const tilesets = useEditorStore((state) => state.tilesets);
-  const entityTypes = useEditorStore((state) => state.entityTypes);
-  const characters = useEditorStore((state) => state.characters);
-  const items = useEditorStore((state) => state.items);
-  const shops = useEditorStore((state) => state.shops);
-  const quests = useEditorStore((state) => state.quests);
-  const objects = useEditorStore((state) => state.objects);
-  const buildingKits = useEditorStore((state) => state.buildingKits);
-  const buildings = useEditorStore((state) => state.buildings);
-  const routines = useEditorStore((state) => state.routines);
-  const dialogues = useEditorStore((state) => state.dialogues);
-  const cutscenes = useEditorStore((s) => s.cutscenes);
-  const cutsceneLabels = useEditorStore((s) => s.cutsceneLabels);
-
+  const { resources, resourceMap } = useResourceCatalog();
   const recentResourceKeys = useWorkspaceStore((state) => state.recentResourceKeys);
   const openDocument = useWorkspaceStore((state) => state.openDocument);
   const activateTab = useWorkspaceStore((state) => state.activateTab);
@@ -69,47 +54,6 @@ export function useCommandPalette() {
   const [query, setQuery] = React.useState('');
   const [filter, setFilter] = React.useState<CommandPaletteFilter>('all');
   const [selectedIndex, setSelectedIndex] = React.useState(-1);
-
-  const resources = React.useMemo(
-    () =>
-      buildCommandPaletteResources({
-        maps,
-        tilesets,
-        entityTypes,
-        characters,
-        items,
-        shops,
-        quests,
-        objects,
-        buildingKits,
-        buildings,
-        routines,
-        dialogues: Array.from(dialogues.values()),
-        cutscenes,
-        cutsceneLabels,
-      }),
-    [
-      characters,
-      dialogues,
-      cutscenes,
-      cutsceneLabels,
-      entityTypes,
-      items,
-      maps,
-      shops,
-      quests,
-      objects,
-      buildingKits,
-      buildings,
-      routines,
-      tilesets,
-    ],
-  );
-
-  const resourceMap = React.useMemo(
-    () => new Map(resources.map((resource) => [resource.key, resource])),
-    [resources],
-  );
 
   const results = React.useMemo(() => {
     if (!query.trim()) {

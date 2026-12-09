@@ -35,17 +35,12 @@ export const ResourceLinks: React.FC<{ resource: ResourceKey }> = ({ resource })
   const byKey = useResourceIndex();
   const openDocument = useWorkspaceStore((state) => state.openDocument);
 
-  const { uses, usedByList } = useMemo(() => {
-    const references = allReferences({
-      characters,
-      quests,
-      routines,
-      dialogues: Array.from(dialogues.values()),
-      shops,
-      buildings,
-    });
-    return { uses: usesOf(references, resource), usedByList: usedBy(references, resource) };
-  }, [buildings, characters, dialogues, quests, resource, routines, shops]);
+  const references = useMemo(
+    () => allReferences({ characters, quests, routines, dialogues: Array.from(dialogues.values()), shops, buildings }),
+    [buildings, characters, dialogues, quests, routines, shops],
+  );
+  const uses = usesOf(references, resource);
+  const usedByList = usedBy(references, resource);
 
   const count = uses.length + usedByList.length;
   const entry = (key: ResourceKey) => byKey.get(`${key.type}:${key.id}`);

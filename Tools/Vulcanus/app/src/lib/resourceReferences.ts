@@ -97,9 +97,19 @@ const fromBuilding = (building: Building): Link[] => [
   ...link('location', building.interiorMapId, 'Interior'),
 ];
 
-/** Every reference between the known resources, without duplicates. */
-export function allReferences(sources: ReferenceSources): ResourceReference[] {
-  const found: ResourceReference[] = [];
+type ReferenceBuckets = Map<string, ResourceReference[]>;
+
+function append(buckets: ReferenceBuckets, resource: ResourceKey, reference: ResourceReference) {
+  const key = `${resource.type}:${resource.id}`;
+  const bucket = buckets.get(key);
+  if (bucket) bucket.push(reference);
+  else buckets.set(key, [reference]);
+}
+
+/** Index each distinct reference by both endpoints for the Links menu. */
+export function allReferences(sources: ReferenceSources) {
+  const incoming: ReferenceBuckets = new Map();
+  const outgoing: ReferenceBuckets = new Map();
   const seen = new Set<string>();
   const collect = <T extends { id: string }>(
     type: EditorResourceTypeId,
@@ -111,7 +121,9 @@ export function allReferences(sources: ReferenceSources): ResourceReference[] {
         const key = JSON.stringify([type, resource.id, to.type, to.id, via]);
         if (seen.has(key) || (to.type === type && to.id === resource.id)) continue;
         seen.add(key);
-        found.push({ from: { type, id: resource.id }, to, via });
+        const reference = { from: { type, id: resource.id }, to, via };
+        append(outgoing, reference.from, reference);
+        append(incoming, to, reference);
       }
   };
   collect('character', sources.characters, fromCharacter);
@@ -120,15 +132,15 @@ export function allReferences(sources: ReferenceSources): ResourceReference[] {
   collect('dialogue', sources.dialogues, fromDialogue);
   collect('shop', sources.shops, fromShop);
   collect('building', sources.buildings, fromBuilding);
-  return found;
+  return { incoming, outgoing };
 }
 
-const same = (a: ResourceKey, b: ResourceKey) => a.type === b.type && a.id === b.id;
+type ReferenceIndex = ReturnType<typeof allReferences>;
 
 /** What the resource points at. */
-export const usesOf = (references: readonly ResourceReference[], resource: ResourceKey) =>
-  references.filter((reference) => same(reference.from, resource));
+export const usesOf = (references: ReferenceIndex, resource: ResourceKey) =>
+  references.outgoing.get(`${resource.type}:${resource.id}`) ?? [];
 
 /** What points at the resource. */
-export const usedBy = (references: readonly ResourceReference[], resource: ResourceKey) =>
-  references.filter((reference) => same(reference.to, resource));
+export const usedBy = (references: ReferenceIndex, resource: ResourceKey) =>
+  references.incoming.get(`${resource.type}:${resource.id}`) ?? [];

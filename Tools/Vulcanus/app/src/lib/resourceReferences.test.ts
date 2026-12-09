@@ -126,7 +126,8 @@ describe('resource references', () => {
         (r) => r.from.type === 'dialogue',
       ),
     ).toHaveLength(1);
-    expect(references.some((r) => r.to.id === 'null' || r.to.id === '')).toBe(false);
+    const targets = Array.from(references.incoming.values()).flat();
+    expect(targets.some((r) => r.to.id === 'null' || r.to.id === '')).toBe(false);
   });
 
   it('knows who sells an item', () => {

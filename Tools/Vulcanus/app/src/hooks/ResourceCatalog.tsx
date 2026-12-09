@@ -1,0 +1,76 @@
+import React from 'react';
+import { useEditorStore } from '../store/useEditorStore';
+import { buildCommandPaletteResources } from '../lib/workspaceCommandPalette';
+
+function useProjectCatalog() {
+  const maps = useEditorStore((state) => state.maps);
+  const tilesets = useEditorStore((state) => state.tilesets);
+  const entityTypes = useEditorStore((state) => state.entityTypes);
+  const characters = useEditorStore((state) => state.characters);
+  const items = useEditorStore((state) => state.items);
+  const shops = useEditorStore((state) => state.shops);
+  const quests = useEditorStore((state) => state.quests);
+  const objects = useEditorStore((state) => state.objects);
+  const buildingKits = useEditorStore((state) => state.buildingKits);
+  const buildings = useEditorStore((state) => state.buildings);
+  const routines = useEditorStore((state) => state.routines);
+  const dialogues = useEditorStore((state) => state.dialogues);
+  const cutscenes = useEditorStore((s) => s.cutscenes);
+  const cutsceneLabels = useEditorStore((s) => s.cutsceneLabels);
+
+  const resources = React.useMemo(
+    () =>
+      buildCommandPaletteResources({
+        maps,
+        tilesets,
+        entityTypes,
+        characters,
+        items,
+        shops,
+        quests,
+        objects,
+        buildingKits,
+        buildings,
+        routines,
+        dialogues: Array.from(dialogues.values()),
+        cutscenes,
+        cutsceneLabels,
+      }),
+    [
+      characters,
+      dialogues,
+      cutscenes,
+      cutsceneLabels,
+      entityTypes,
+      items,
+      maps,
+      shops,
+      quests,
+      objects,
+      buildingKits,
+      buildings,
+      routines,
+      tilesets,
+    ],
+  );
+
+  const resourceMap = React.useMemo(
+    () => new Map(resources.map((resource) => [resource.key, resource])),
+    [resources],
+  );
+
+  return React.useMemo(() => ({ resources, resourceMap }), [resources, resourceMap]);
+}
+
+const Catalog = React.createContext<ReturnType<typeof useProjectCatalog> | null>(null);
+
+export function ResourceCatalogProvider({ children }: React.PropsWithChildren) {
+  const catalog = useProjectCatalog();
+  return <Catalog.Provider value={catalog}>{children}</Catalog.Provider>;
+}
+
+export function useResourceCatalog() {
+  const catalog = React.useContext(Catalog);
+  if (!catalog) throw new Error('A resource catalog provider is required.');
+  return catalog;
+}
