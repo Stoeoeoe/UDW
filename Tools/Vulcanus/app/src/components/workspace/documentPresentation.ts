@@ -30,6 +30,7 @@ export const documentPresentation: Record<
   { layout: EditorLayout; icon: IconType }
 > = {
   location: { layout: 'canvas', icon: FiMap },
+  terrain: { layout: 'form', icon: FiLayers },
   'island-planning': { layout: 'canvas', icon: FiSun },
   'island-element': { layout: 'form', icon: FiHexagon },
   'island-specification': { layout: 'canvas', icon: FiSun },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FiRotateCw } from 'react-icons/fi';
 import { Button, HStack, Text, VStack, useToast } from '@chakra-ui/react';
 import type {
@@ -12,7 +12,7 @@ import type {
   CompassSide,
   WindowSize,
 } from '../../../types/building';
-import { floorName, floorPlan, southEntrance, withFloor } from '../../../lib/buildings/plan';
+import { floorName, floorPlan, planSize, southEntrance, withFloor } from '../../../lib/buildings/plan';
 import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
@@ -20,8 +20,11 @@ import { openingRefusal, resize, turnBuilding, turnRefusal } from '../../../lib/
 import { LOCAL_ID_PATTERN } from '../../../lib/resourceIds';
 import { InspectorShell } from '../../common/InspectorShell';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
-import { SectionLabel } from '../../common/Typography';
+import { CaptionText, SectionLabel } from '../../common/Typography';
 import type { PlanSelection } from './PlanCanvas';
+import { TagsField } from '../../common/TagsField';
+import { projectTags } from '../../../lib/objects';
+import { useEditorStore } from '../../../store/useEditorStore';
 
 /** A text field that commits on blur, and only a valid value; an invalid one goes back to the current value. */
 function CommitField({
@@ -93,12 +96,13 @@ export function BuildingInspector({
     selection?.kind === 'room' ? plan.rooms.find((r) => r.id === selection.id) : undefined;
   const opening =
     selection?.kind === 'opening' ? plan.openings.find((o) => o.id === selection.id) : undefined;
+  const objects = useEditorStore((state) => state.objects);
+  const tilesets = useEditorStore((state) => state.tilesets);
+  // Furnishing tags steer towards objects with the same tags, so suggest the objects' tags.
+  const tagSuggestions = useMemo(() => projectTags(objects, tilesets.values()), [objects, tilesets]);
 
+  // Without massing the plan is a rectangle sized here; with massing it grows to the footprint painted on it.
   const resizeTo = (width: number, depth: number) => {
-    if (building.massing) {
-      onChange({ ...building, width, depth });
-      return;
-    }
     const result = resize(building, width, depth, defaultFloor);
     if (
       result.removed.length &&
@@ -122,14 +126,15 @@ export function BuildingInspector({
   const changeMassing = (changes: Partial<BuildingMassing>) => onChange({ ...building, massing: { ...massing!, ...changes } });
   const startExterior = () => {
     const door = southEntrance(building)!;
+    const size = planSize(building);
     // Start from a block two-thirds as wide and half as deep as the plan.
-    const width = Math.max(2, Math.floor(building.width * 2 / 3));
-    const depth = Math.max(2, Math.floor(building.depth / 2));
+    const width = Math.max(2, Math.floor(size.width * 2 / 3));
+    const depth = Math.max(2, Math.floor(size.depth / 2));
     onChange({ ...building, massing: {
       blocks: [{ id: 'main', x: 0, y: 0, width, depth, storeys: building.floors.length,
         roof: { kind: 'gable', ridge: 'x', rise: 1 } }],
-      entrance: { id: door.id, x: Math.floor((door.x + 0.5) * width / building.width), y: depth - 1, side: 'south' },
-    }, floors: building.floors.map((level) => ({ ...level, footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] })) });
+      entrance: { id: door.id, x: Math.floor((door.x + 0.5) * width / size.width), y: depth - 1, side: 'south' },
+    } });
   };
   const problems = issues.length ? (
     <VStack align="stretch" spacing={1}>
@@ -143,6 +148,7 @@ export function BuildingInspector({
   ) : null;
 
   if (room) {
+    const roomKinds = kits.find(({ id }) => id === building.kit)?.roomKinds ?? [];
     const floors = kit?.floors.includes(room.floor)
       ? kit.floors
       : [room.floor, ...(kit?.floors ?? [])];
@@ -170,6 +176,20 @@ export function BuildingInspector({
             onSelect({ kind: 'room', id });
           }}
         />
+        <Field label="Kind">
+          <CompactSelect aria-label="Kind" value={room.kind ?? ''}
+            onChange={({ target }) => setRoom({ kind: target.value || undefined })}>
+            <option value="">None, left bare</option>
+            {roomKinds.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {room.kind && !roomKinds.some(({ id }) => id === room.kind) && (
+              <option value={room.kind}>{room.kind} (not in the kit)</option>
+            )}
+          </CompactSelect>
+        </Field>
+        <Field label="Furnishing tags">
+          <TagsField label="Furnishing tags" value={room.tags ?? []} suggestions={tagSuggestions}
+            onChange={(tags) => setRoom({ tags: tags.length ? tags : undefined })} />
+        </Field>
         <Field label="Floor">
           <HStack>
             <CompactSelect
@@ -184,6 +204,16 @@ export function BuildingInspector({
               ))}
             </CompactSelect>
           </HStack>
+        </Field>
+        <Field label="Inside wall">
+          <CompactSelect aria-label="Inside wall" value={room.wall ?? ''}
+            onChange={({ target }) => setRoom({ wall: target.value || undefined })}>
+            <option value="">The kit's wall</option>
+            {kit?.materials.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+            {room.wall && !kit?.materials.some(({ id }) => id === room.wall) && (
+              <option value={room.wall}>{room.wall} (not in the kit)</option>
+            )}
+          </CompactSelect>
         </Field>
         {problems}
       </InspectorShell>
@@ -270,6 +300,36 @@ export function BuildingInspector({
         type="number" value={String(item[field])} isValid={size(field === 'x' || field === 'y' ? 0 : 1)}
         onCommit={(value) => change({ [field]: Number(value) } as Partial<T>)} />)}
     </HStack>);
+  const taggedArea = selection?.kind === 'area' ? plan.areas?.find(({ id }) => id === selectedId) : undefined;
+  if (taggedArea) {
+    const changeArea = (changes: Partial<typeof taggedArea>) =>
+      changePlan({ areas: plan.areas!.map((entry) => (entry.id === taggedArea.id ? { ...entry, ...changes } : entry)) });
+    return (
+      <InspectorShell title="Tagged area" subtitle={`${floorName(floor)} · ${taggedArea.id}`}
+        onDelete={() => {
+          changePlan({ areas: plan.areas!.filter(({ id }) => id !== taggedArea.id) });
+          onSelect(null);
+        }}
+        deleteLabel="Delete area">
+        <Field label="Furnishing tags">
+          <TagsField label="Furnishing tags" value={taggedArea.tags} suggestions={tagSuggestions}
+            onChange={(tags) => changeArea({ tags })} />
+        </Field>
+        {area(taggedArea, changeArea)}
+        {problems}
+      </InspectorShell>
+    );
+  }
+  if (selection?.kind === 'stairs' && plan.stairsUp)
+    return (
+      <InspectorShell title="Stairs up" subtitle={`${floorName(floor)} · ${plan.stairsUp.x}, ${plan.stairsUp.y}`}>
+        <CaptionText>
+          They lead to {floorName(floor + 1)}. Place them elsewhere with the Stairs up tool (S); they go with the floor
+          above.
+        </CaptionText>
+        {problems}
+      </InspectorShell>
+    );
   const sideField = (label: string, side: CompassSide, change: (side: CompassSide) => void) => (
     <Field label={label}>
       <CompactSelect aria-label={label} value={side} onChange={({ target }) => change(target.value as CompassSide)}>
@@ -307,7 +367,7 @@ export function BuildingInspector({
             if (!draft.trim()) return true;
             const match = /^(\d+)\s*[-–]\s*(\d+)$/.exec(draft.trim());
             return !!match && Number(match[1]) > 0 && Number(match[1]) <= block.width &&
-              Number(match[2]) >= block.width && block.x + Number(match[2]) <= building.width;
+              Number(match[2]) >= block.width;
           }} onCommit={(draft) => {
             const [min, max] = draft.split(/[-–]/).map(Number);
             changeBlock({ widthRange: draft.trim() ? [min, max] : undefined });
@@ -442,22 +502,28 @@ export function BuildingInspector({
           </Field>
         )}
       </HStack>
-      <HStack align="flex-start">
-        <CommitField
-          label="Width"
-          type="number"
-          value={String(building.width)}
-          isValid={size(3)}
-          onCommit={(width) => resizeTo(Number(width), building.depth)}
-        />
-        <CommitField
-          label="Depth"
-          type="number"
-          value={String(building.depth)}
-          isValid={size(5)}
-          onCommit={(depth) => resizeTo(building.width, Number(depth))}
-        />
-      </HStack>
+      <Field label="Furnishing tags">
+        <TagsField label="Furnishing tags" value={building.tags ?? []} suggestions={tagSuggestions}
+          onChange={(tags) => onChange({ ...building, tags: tags.length ? tags : undefined })} />
+      </Field>
+      {!massing && (
+        <HStack align="flex-start">
+          <CommitField
+            label="Width"
+            type="number"
+            value={String(plan.width)}
+            isValid={size(3)}
+            onCommit={(width) => resizeTo(Number(width), plan.depth)}
+          />
+          <CommitField
+            label="Depth"
+            type="number"
+            value={String(plan.depth)}
+            isValid={size(5)}
+            onCommit={(depth) => resizeTo(plan.width, Number(depth))}
+          />
+        </HStack>
+      )}
       {massing ? <>
         <SectionLabel>{floorName(floor)} wall heights</SectionLabel>
         <CommitField label="Walls" type="number" value={String(plan.height ?? stockWallHeight ?? '')}

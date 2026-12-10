@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:fishers-cottage",
+  "name": "Fisher's Cottage",
+  "kit": "base:mediterranean",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 7,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "gable",
+          "ridge": "x",
+          "rise": 1
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 3,
+      "y": 3,
+      "side": "south"
+    }
+  },
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "room",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Room",
+          "kind": "multi-purpose",
+          "floor": "stone_flagstones",
+          "wall": "plaster_blue"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 5,
+          "y": 7
+        },
+        {
+          "id": "front-west",
+          "kind": "window",
+          "size": "medium",
+          "x": 2,
+          "y": 7
+        },
+        {
+          "id": "front-east",
+          "kind": "window",
+          "size": "medium",
+          "x": 8,
+          "y": 7
+        },
+        {
+          "id": "back",
+          "kind": "window",
+          "size": "small",
+          "x": 7,
+          "y": 0
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 11,
+          "depth": 8
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "roof_terracotta"
+  },
+  "folderPath": "Mediterranean",
+  "furnishingSeed": 1,
+  "tags": [
+    "fish"
+  ]
+}

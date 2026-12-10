@@ -9,7 +9,7 @@ import { buildGrid, footprintEdges, innerWallCells, isFloor, isOpenAir, isWall }
 import { exteriorProblems, exteriorTiles } from './exterior';
 import type { ArchitectureKit } from './architectureKit';
 import { findRegions } from './rooms';
-import { courtyardWallTurn, floorPlan, withFloor, type FloorPlan } from './plan';
+import { courtyardWallTurn, floorPlan, planSize, withFloor, type FloorPlan } from './plan';
 
 type Cell = { x: number; y: number };
 
@@ -209,7 +209,7 @@ function resizeFloor(
 }
 
 /**
- * The building at a new size, and what that removes on any floor. Openings in the south wall move with it; inner walls
+ * A building without massing at a new size, and what that removes on any floor. Openings in the south wall move with it; inner walls
  * are cut to the new inside; stairs outside it go.
  */
 export function resize(
@@ -219,7 +219,7 @@ export function resize(
   defaultFloor: string,
 ): { building: Building; removed: string[] } {
   const removed: string[] = [];
-  let resized: Building = { ...building, width, depth };
+  let resized = building;
   building.floors.forEach((_, index) => {
     const floor = resizeFloor(floorPlan(building, index), width, depth, defaultFloor);
     const where =
@@ -232,11 +232,37 @@ export function resize(
   return { building: resized, removed };
 }
 
+/**
+ * The building with its plan moved to start at the origin, with everything on it: footprints, rooms, walls, openings,
+ * stairs and courtyards. The plan's size follows the footprints by itself.
+ */
+export function planAtOrigin(building: Building): Building {
+  const areas = building.floors.flatMap(({ footprint }) => footprint);
+  if (!areas.length) return building;
+  const left = Math.min(...areas.map(({ x }) => x));
+  const top = Math.min(...areas.map(({ y }) => y));
+  if (!left && !top) return building;
+  const cell = <T extends Cell>(at: T): T => ({ ...at, x: at.x - left, y: at.y - top });
+  return {
+    ...building,
+    floors: building.floors.map((floor) => ({
+      ...floor,
+      innerWalls: floor.innerWalls.map(cell),
+      rooms: floor.rooms.map((room) => ({ ...room, at: cell(room.at) })),
+      openings: floor.openings.map(cell),
+      ...(floor.stairsUp && { stairsUp: cell(floor.stairsUp) }),
+      footprint: floor.footprint.map(cell),
+      ...(floor.areas && { areas: floor.areas.map(cell) }),
+    })),
+    ...(building.courtyards && { courtyards: building.courtyards.map(cell) }),
+  };
+}
+
 const TURNED_SIDE = { north: 'east', east: 'south', south: 'west', west: 'north' } as const;
 
 /** The building turned a quarter clockwise, its entrance still on the west side it turned to. */
 function turnedPlan(building: Building): Building {
-  const { depth } = building;
+  const { depth } = planSize(building);
   const cell = <T extends Cell>(at: T): T => ({ ...at, x: depth - 1 - at.y, y: at.x });
   const area = <T extends { x: number; y: number; width: number; depth: number }>(box: T): T =>
     ({ ...box, x: depth - box.y - box.depth, y: box.x, width: box.depth, depth: box.width });
@@ -245,8 +271,6 @@ function turnedPlan(building: Building): Building {
   const massing = building.massing;
   return {
     ...building,
-    width: building.depth,
-    depth: building.width,
     floors: building.floors.map((floor) => ({
       ...floor,
       innerWalls: floor.innerWalls.map((wall): BuildingInnerWall => wall.direction === 'east'
@@ -254,7 +278,8 @@ function turnedPlan(building: Building): Building {
         : { ...wall, x: depth - wall.y - wall.length, y: wall.x, direction: 'east' }),
       rooms: floor.rooms.map((room) => ({ ...room, at: cell(room.at) })),
       openings: floor.openings.map(cell),
-      ...(floor.footprint && { footprint: floor.footprint.map(area) }),
+      footprint: floor.footprint.map(area),
+      ...(floor.areas && { areas: floor.areas.map(area) }),
     })),
     ...(massing && {
       massing: {
@@ -317,7 +342,7 @@ function withSouthEntrance(building: Building, kit?: ArchitectureKit): Building 
 /** Why a building cannot be turned at all, or null when it can. */
 export function turnRefusal(building: Building): string | null {
   if (building.floors.some(({ stairsUp }) => stairsUp)) return 'Stairs only rise north, so remove them to turn the building.';
-  if (building.width < 5) return 'The building must be at least 5 tiles wide to turn: its width becomes its depth.';
+  if (planSize(building).width < 5) return 'The building must be at least 5 tiles wide to turn: its width becomes its depth.';
   return null;
 }
 

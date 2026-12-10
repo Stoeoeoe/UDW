@@ -53,37 +53,33 @@ export function resolveTileAt(
   variationId: string | null,
   objects?: ObjectIndex,
 ): string | null {
-  const chain = getVariationChain(map, variationId).reverse(); // Child to Parent to Base
+  return createTileReader(map, layerId, variationId, objects)(x, y);
+}
 
-  for (const context of chain) {
-    if (context === 'base') {
-      const layer = map.layers.find((l) => l.id === layerId);
-      const objectTile = layer && objects ? resolveObjectInstanceTileAt(layer, x, y, objects) : null;
-      if (objectTile) return objectTile;
-      const cell = layer?.data?.[y]?.[x];
-      if (cell === null || cell === undefined) return null;
-      if (typeof cell === 'string') return cell;
-      return decodeTileRef(cell, map.tilesetRefs);
-    } else {
-      const override = context.layerOverrides?.[layerId];
-      if (!override) continue;
-
+/** Prepare one layer and its overrides for a fill, overlay or redraw. */
+export function createTileReader(
+  map: GameMap,
+  layerId: string,
+  variationId: string | null,
+  objects?: ObjectIndex,
+): (x: number, y: number) => string | null {
+  const layer = map.layers.find((entry) => entry.id === layerId);
+  const overrides = getVariationChain(map, variationId).reverse().flatMap((context) => {
+    const override = context === 'base' ? undefined : context.layerOverrides?.[layerId];
+    return override ? [override] : [];
+  });
+  return (x, y) => {
+    for (const override of overrides) {
       const value = override.data?.[y]?.[x];
-
-      // Replace mode is authoritative for this layer in this variation context.
-      // Null is a deliberate clear, not a fallback signal.
-      if (override.mode === 'replace') {
-        return value ?? null;
-      }
-
-      // Merge mode only overrides non-null cells and falls back otherwise.
-      if (value !== null && value !== undefined) {
-        return value as string; // Variations store string tile refs
-      }
+      // Replace uses null as a clear. Merge uses null to inherit.
+      if (override.mode === 'replace' || value != null) return value ?? null;
     }
-  }
-
-  return null;
+    const objectTile = layer && objects && resolveObjectInstanceTileAt(layer, x, y, objects);
+    if (objectTile) return objectTile;
+    const cell = layer?.data?.[y]?.[x];
+    if (cell == null) return null;
+    return typeof cell === 'string' ? cell : decodeTileRef(cell, map.tilesetRefs);
+  };
 }
 
 /**

@@ -13,7 +13,37 @@ export interface BuildingKit {
   /** Project-relative path of the 3D kit manifest. */
   source: string;
   appearance?: KitAppearance;
+  /** The kinds of room a plan room can be, and how a bake furnishes each. */
+  roomKinds?: RoomKind[];
   folderPath?: string;
+}
+
+/**
+ * Places `count` objects tagged `tag`, chosen at random; each object's own furnishing says where it stands. Objects
+ * sharing a tag with the room or one of its areas are tried first, and one sharing an area's tag stands in that area.
+ */
+export interface FurnishingRule {
+  id: string;
+  tag: string;
+  /** The fewest and most to place. */
+  count: [number, number];
+  /** Places `count` again for every this many floor tiles of the room, so larger rooms get more. */
+  perTiles?: number;
+  /** Places `count` again for every this many tiles of the room's north wall, for things hung on it. */
+  perWall?: number;
+  /** Each object keeps away from what already stands in the room, instead of joining it. */
+  spread?: boolean;
+  /** Only in rooms with this tag, or within their areas with it. */
+  onlyIn?: string;
+  /** Keeps each object close to what already stands or lies in the room with this tag, such as sacks near the oven. */
+  near?: string;
+}
+
+export interface RoomKind {
+  id: string;
+  name: string;
+  /** Applied in order; earlier rules take their places first. */
+  rules: FurnishingRule[];
 }
 
 /** A straight run of wall cells inside the outer walls. */
@@ -31,6 +61,18 @@ export interface BuildingRoom {
   name: string;
   /** ID of a floor material in the kit. */
   floor: string;
+  /** ID of a kit material lining the inside of the room's north wall; without one the kit's wall shows. */
+  wall?: string;
+  /** ID of one of the kit's room kinds; a bake furnishes the room by its rules. */
+  kind?: string;
+  /** Steer the furnishing: objects with these tags are preferred, and rules only for them apply. */
+  tags?: string[];
+}
+
+/** A rectangle of a floor whose tags steer the furnishing of the room cells inside it. */
+export interface TaggedArea extends BuildingArea {
+  id: string;
+  tags: string[];
 }
 
 export type WindowSize = 'small' | 'medium' | 'large';
@@ -50,10 +92,15 @@ export interface BuildingFloor {
   openings: BuildingOpening[];
   /** The southern start cell of a two-cell stair rising north, with a landing at its head. */
   stairsUp?: { x: number; y: number };
-  /** Rectangles painted into the plan. Joining rectangles leaves their common edge open. */
-  footprint?: (BuildingArea & { height?: number })[];
+  /**
+   * Rectangles painted into the plan, outer walls included. Joining rectangles leaves their common edge open. The
+   * footprints of all floors together size the building's plan.
+   */
+  footprint: (BuildingArea & { height?: number })[];
   /** Clear wall height above this floor, in tiles. */
   height?: number;
+  /** Parts of rooms furnished with their own tags, such as a corner for fish in a storeroom. */
+  areas?: TaggedArea[];
 }
 
 export interface BuildingArea {
@@ -108,8 +155,8 @@ export interface Courtyard {
 }
 
 /**
- * A building: its floors' plans on one grid of `width × depth` cells (outer walls included), and the massing blocks
- * that build its compact exterior.
+ * A building: its floors' plans on one grid, as large as their footprints together (outer walls included), and the
+ * massing blocks that build its compact exterior.
  */
 export interface Building {
   formatVersion: 1;
@@ -117,13 +164,15 @@ export interface Building {
   name: string;
   /** The kit it is built from; empty until one is chosen. */
   kit: string;
-  width: number;
-  depth: number;
   floors: BuildingFloor[];
   massing?: BuildingMassing;
   courtyards?: Courtyard[];
   roof: { material?: string };
   /** The map that is this building's interior. */
   interiorMapId?: string;
+  /** Picks among the ways the rooms can be furnished; another seed furnishes them another way. */
+  furnishingSeed?: number;
+  /** Tags every room has for furnishing, such as `fish` for a fisher's house. */
+  tags?: string[];
   folderPath?: string;
 }

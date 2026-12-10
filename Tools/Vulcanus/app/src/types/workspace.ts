@@ -19,9 +19,11 @@ export type WorkspaceScreenKind =
   | 'dialogues'
   | 'scripting'
   | 'island-planning'
+  | 'terrain'
   | 'data';
 
 export type WorkspaceDocument =
+  | { kind: 'terrain'; label: string; surfaceId?: string; saveUnitId: 'terrain' | `terrain:${string}` }
   | { kind: 'island-planning'; label: string; saveUnitId: 'island-planning' }
   | { kind: 'island-element'; elementId: string; label: string; saveUnitId: string }
   | { kind: 'island-specification'; specificationId: string; label: string; saveUnitId: string }

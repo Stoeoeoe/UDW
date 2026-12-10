@@ -53,7 +53,7 @@ describe('building store', () => {
   });
 
   it('keeps edits unsaved until saved, then writes the building file', async () => {
-    useEditorStore.getState().updateBuilding(building.id, { width: 11 });
+    useEditorStore.getState().updateBuilding(building.id, { name: 'Big farmhouse' });
     expect(isDirty()).toBe(true);
 
     await useEditorStore.getState().saveBuilding(building.id);
@@ -63,7 +63,7 @@ describe('building store', () => {
     expect(file).toBe('base:farmhouse.building.json');
     expect(data).toMatchObject({
       id: building.id,
-      width: 11,
+      name: 'Big farmhouse',
       $schema: expect.stringContaining('building.schema.json'),
     });
     expect(isDirty()).toBe(false);
@@ -129,14 +129,13 @@ describe('building store', () => {
 describe('new building', () => {
   it('is a 6 × 5 shell with one room and a south entrance, before its massing', () => {
     expect(newBuilding('base:hut', 'Hut', 'village')).toMatchObject({
-      width: 6,
-      depth: 5,
       kit: '',
       folderPath: 'village',
       floors: [
         {
           rooms: [{ id: 'room-1', at: { x: 1, y: 1 } }],
           openings: [{ id: 'entrance', kind: 'door', x: 3, y: 4 }],
+          footprint: [{ x: 0, y: 0, width: 6, depth: 5 }],
         },
       ],
       roof: {},

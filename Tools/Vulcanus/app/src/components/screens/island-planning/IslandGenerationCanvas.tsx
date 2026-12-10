@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import {
-  Background,
-  Controls,
   Handle,
   Position,
-  ReactFlow,
   ReactFlowProvider,
   useNodesInitialized,
-  useNodesState,
   useReactFlow,
   useStore,
   type Connection,
@@ -22,11 +18,17 @@ import '@xyflow/react/dist/style.css';
 import '../../common/graph/GraphEditor.css';
 import './IslandGraphPins.css';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
-import { GraphNodePicker, type GraphChoice } from '../../common/graph/GraphNodePicker';
+import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
+import { useGraphEditor } from '../../common/graph/useGraphEditor';
+import { runEditorHistoryCommand } from '../../../store/useEditorStore';
+import { type GraphChoice } from '../../common/graph/GraphNodePicker';
 import { readIslandTexture } from './readIslandTexture';
 import {
   canConnectIslandNodes,
+  canRemoveIslandGenerationNode,
   islandGenerationNodes,
+  removeIslandGenerationNode,
   type IslandGenerationGraph,
   type IslandGenerationNode,
   type IslandGenerationStage,
@@ -91,12 +93,11 @@ export function FitIslandCanvas() {
   return null;
 }
 
-const viewNodes = (graph: IslandGenerationGraph, selected: string | null): GraphNode[] =>
+const viewNodes = (graph: IslandGenerationGraph): GraphNode[] =>
   graph.nodes.map((node) => ({
     id: node.id,
     type: 'island-stage',
     position: node.position,
-    selected: node.id === selected,
     data: {
       kind: node.kind,
       label:
@@ -129,16 +130,9 @@ function GenerationWorkspace({
   onChange,
   onOpenTrail,
 }: Props) {
-  const { screenToFlowPosition } = useReactFlow();
-  const root = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const pendingTexture = useRef<Picker>();
-  const draggingPin = useRef<OnConnectStartParams>();
-  const droppedPin = useRef(false);
-  const [picker, setPicker] = useState<Picker>();
   const [error, setError] = useState('');
-  const [nodes, setNodes, onNodesChange] = useNodesState(viewNodes(graph, selected));
-  useEffect(() => setNodes(viewNodes(graph, selected)), [graph, selected, setNodes]);
   const stages = new Map(graph.nodes.map(({ id, kind }) => [id, kind]));
   const edges: Edge[] = graph.edges.map(({ from, to, input }) => ({
     id: `${to}/${input}`,
@@ -148,6 +142,42 @@ function GenerationWorkspace({
     targetHandle: input,
     className: `island-pin-${islandGenerationNodes[stages.get(from)!].output?.[0]}`,
   }));
+  const removableWires = edges.filter(({ target, targetHandle }) =>
+    islandGenerationNodes[stages.get(target)!].inputs.some(
+      ([port, , , optional]) => port === targetHandle && optional,
+    ),
+  );
+  const selectedNode = graph.nodes.find(({ id }) => id === selected);
+  const editor = useGraphEditor<GraphNode>({
+    nodes: graph.nodes,
+    edges,
+    singleSelection: { id: selected, onChange: onSelect },
+    supportsCommand: (command) => ['add', 'delete', 'fit', 'undo', 'redo'].includes(command),
+    canOpenPicker: () => graph.nodes.length < 32,
+    canDeleteSelection: (_, selection) => selection.size
+      ? removableWires.some(({ id }) => selection.has(id))
+      : !!selectedNode && canRemoveIslandGenerationNode(graph, selectedNode),
+    history: runEditorHistoryCommand,
+    run() {
+      const selectedWires = new Set(removableWires.filter(({ id }) => editor.selectedEdges.has(id)).map(({ id }) => id));
+      onChange(selectedWires.size
+        ? { ...graph, edges: graph.edges.filter(({ to, input }) => !selectedWires.has(`${to}/${input}`)) }
+        : removeIslandGenerationNode(graph, selectedNode!));
+      editor.clear();
+    },
+    move,
+  });
+  const { picker, setPicker } = editor;
+  function move(moved: { id: string; position: XYPosition }[]) {
+    const positions = new Map(moved.map(({ id, position }) => [id, position]));
+    onChange({
+      ...graph,
+      nodes: graph.nodes.map((node) => {
+        const position = positions.get(node.id);
+        return position ? { ...node, position } : node;
+      }),
+    });
+  }
   function accepts(connection: Connection | Edge) {
     const source = graph.nodes.find(({ id }) => id === connection.source);
     const target = graph.nodes.find(({ id }) => id === connection.target);
@@ -164,16 +194,6 @@ function GenerationWorkspace({
     if (seen.has(from)) return false;
     seen.add(from);
     return graph.edges.some((edge) => edge.to === from && reaches(edge.from, upstream, seen));
-  }
-  function openPicker(x: number, y: number, from?: OnConnectStartParams) {
-    if (graph.nodes.length >= 32) return;
-    const bounds = root.current!.getBoundingClientRect();
-    setPicker({
-      x: Math.max(0, Math.min(bounds.width - 320, x - bounds.left)),
-      y: Math.max(0, Math.min(bounds.height - 410, y - bounds.top)),
-      position: screenToFlowPosition({ x, y }),
-      from,
-    });
   }
   function matchingInput(kind: Choice['kind'], from?: OnConnectStartParams) {
     if (!from?.nodeId) return undefined;
@@ -240,50 +260,31 @@ function GenerationWorkspace({
   }
   const insertLatest = useRef(insert);
   insertLatest.current = insert;
+  function insertChoice(choice: Choice) {
+    const at = picker!;
+    const base = { id: crypto.randomUUID(), position: at.position };
+    if (choice.kind === 'noise') {
+      const offset = graph.nodes.filter(({ kind }) => kind === 'noise').length;
+      insert({ ...base, kind: 'noise', scale: 6, offset }, at);
+    } else if (choice.kind === 'site') {
+      insert({ ...base, kind: 'site', request: choice.request! }, at);
+    } else {
+      pendingTexture.current = at;
+      setPicker(undefined);
+      upload.current?.click();
+    }
+  }
   return (
-    <Box ref={root} className="cutscene-graph-canvas" h="full">
-      <ReactFlow<GraphNode>
-        nodes={nodes}
+    <GraphEditorShell editor={editor} choices={compatible} onInsert={insertChoice}>
+      <GraphCanvas<GraphNode>
+        nodes={viewNodes(graph)}
         edges={edges}
         nodeTypes={nodeTypes}
+        editor={editor}
         minZoom={0.15}
-        onNodesChange={onNodesChange}
-        onNodeClick={(_, node) => onSelect(node.id)}
-        onPaneClick={() => {
-          if (droppedPin.current) return;
-          setPicker(undefined);
-          onSelect(null);
-        }}
-        onPaneContextMenu={(event) => {
-          event.preventDefault();
-          openPicker(event.clientX, event.clientY);
-        }}
-        onConnectStart={(_, params) => {
-          setPicker(undefined);
-          draggingPin.current = params;
-        }}
-        onConnectEnd={(event, state) => {
-          const origin = draggingPin.current;
-          draggingPin.current = undefined;
-          if (!origin || state.isValid || state.toNode) return;
-          const point = 'changedTouches' in event ? event.changedTouches[0] : event;
-          openPicker(point.clientX, point.clientY, origin);
-          droppedPin.current = true;
-          setTimeout(() => {
-            droppedPin.current = false;
-          }, 0);
-        }}
         onNodeDoubleClick={(_, node) => {
           if (node.data.kind === 'trail') onOpenTrail();
         }}
-        onNodeDragStop={(_, node) =>
-          onChange({
-            ...graph,
-            nodes: graph.nodes.map((entry) =>
-              entry.id === node.id ? { ...entry, position: node.position } : entry,
-            ),
-          })
-        }
         isValidConnection={accepts}
         onConnect={(connection) => {
           if (!accepts(connection)) return;
@@ -300,31 +301,7 @@ function GenerationWorkspace({
         edgesReconnectable={false}
       >
         <FitIslandCanvas />
-        <Background />
-        <Controls showInteractive={false} />
-      </ReactFlow>
-      {picker && (
-        <GraphNodePicker
-          key={`${picker.x}:${picker.y}:${from?.nodeId ?? ''}`}
-          x={picker.x}
-          y={picker.y}
-          choices={compatible}
-          onClose={() => setPicker(undefined)}
-          onInsert={(choice) => {
-            const base = { id: crypto.randomUUID(), position: picker.position };
-            if (choice.kind === 'noise') {
-              const offset = graph.nodes.filter(({ kind }) => kind === 'noise').length;
-              insert({ ...base, kind: 'noise', scale: 6, offset }, picker);
-            } else if (choice.kind === 'site') {
-              insert({ ...base, kind: 'site', request: choice.request! }, picker);
-            } else {
-              pendingTexture.current = picker;
-              setPicker(undefined);
-              upload.current?.click();
-            }
-          }}
-        />
-      )}
+      </GraphCanvas>
       <input
         ref={upload}
         hidden
@@ -354,6 +331,6 @@ function GenerationWorkspace({
           {error}
         </Text>
       )}
-    </Box>
+    </GraphEditorShell>
   );
 }

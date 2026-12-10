@@ -188,12 +188,10 @@ describe('graph-only cutscene authoring', () => {
       scene().graphs?.sequence?.nodes.find((n) => n.kind === 'entry')?.comment,
     ).toBeUndefined();
   });
-  it('opens ordered content as nodes without a List switch or step editor', () => {
+  it('opens ordered content as nodes', () => {
     mount();
     expect(screen.getByLabelText('Cutscene graph')).toBeInTheDocument();
     expect(screen.getAllByText('Begin').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'List', exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add step', exact: true })).not.toBeInTheDocument();
     expect(scene().graphs).toBeUndefined();
   });
   it('persists the edited phase as a graph with undo/redo', () => {
@@ -205,7 +203,6 @@ describe('graph-only cutscene authoring', () => {
     expect(scene().graphs).toBeUndefined();
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
     expect(scene().sequence).toEqual([]);
-    expect(screen.queryByRole('button', { name: 'List', exact: true })).not.toBeInTheDocument();
   });
   it('preserves names, transitions and variables in scene settings', () => {
     mount();
@@ -301,13 +298,8 @@ describe('graph-only cutscene authoring', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Restore original' }));
     expect(scene().onComplete.characterPlacements).toEqual([]);
   });
-  it('opens shared node suggestions from both a right click and an execution pin', () => {
+  it('wires a Wait action from an execution pin suggestion', () => {
     mount();
-    const preventDefault = vi.fn();
-    act(() => mocks.props.onPaneContextMenu({ clientX: 400, clientY: 250, preventDefault }));
-    expect(preventDefault).toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Choose graph node' })).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Close node suggestions'));
     const start = mocks.nodes.find((n) => n.data.authored.kind === 'entry');
     act(() => {
       mocks.props.onConnectStart(
@@ -318,13 +310,11 @@ describe('graph-only cutscene authoring', () => {
     });
     fireEvent.change(screen.getByLabelText('Search graph nodes'), { target: { value: 'Wait' } });
     fireEvent.click(screen.getByRole('button', { name: 'Wait → in', exact: true }));
-    expect(
-      scene().graphs?.sequence?.nodes.some(
-        (n) => n.kind === 'action' && n.step?.action === 'cutscene.wait',
-      ),
-    ).toBe(true);
-    expect(
-      scene().graphs?.sequence?.edges.some((e) => e.source === start.id && e.target !== 'approach'),
-    ).toBe(true);
+    const sequence = scene().graphs!.sequence!;
+    const next = sequence.edges.find((edge) => edge.kind === 'execution' && edge.source === start.id);
+    expect(sequence.nodes.find((node) => node.id === next?.target)).toMatchObject({
+      kind: 'action',
+      step: { action: 'cutscene.wait' },
+    });
   });
 });

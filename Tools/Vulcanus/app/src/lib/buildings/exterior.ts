@@ -2,7 +2,9 @@ import type { Building, BuildingArea, BuildingBlock, BuildingMassing, CompassSid
 import type { ArchitectureKit, ShellPiece } from './architectureKit';
 import { ROOF_PROP_CLEARANCE, windowArt } from './architectureKit';
 import { insideArea, wallDirections } from './grid';
+import { planSize } from './plan';
 import { layoutWallAdornments } from './wallAdornments';
+import { randomStream } from '../islandGeography';
 
 type Cell = { x: number; y: number };
 /** A roof plane over a tile, with its block's wall head and the heights where its upper storeys' floors start. */
@@ -133,14 +135,13 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   if (!massing) return [];
   const { blocks, holes = [], entrance } = massing;
   if (!blocks.length) return ['Add at least one block.'];
-  const inBounds = ({ x, y, width, depth }: BuildingArea) =>
-    [x, y, width, depth].every(Number.isInteger) && x >= 0 && y >= 0 && width >= 1 && depth >= 1 &&
-    x + width <= building.width && y + depth <= building.depth;
-  if (blocks.some((block) => !inBounds(block) || !Number.isInteger(block.storeys) || block.storeys < 1 ||
+  const tileAligned = ({ x, y, width, depth }: BuildingArea) =>
+    [x, y, width, depth].every(Number.isInteger) && x >= 0 && y >= 0 && width >= 1 && depth >= 1;
+  if (blocks.some((block) => !tileAligned(block) || !Number.isInteger(block.storeys) || block.storeys < 1 ||
     (block.height !== undefined && !(Number.isFinite(block.height) && block.height > 0)) ||
     (block.roof.kind !== 'flat' && !(Number.isFinite(block.roof.rise) && block.roof.rise > 0))))
-    return ['Blocks need tile-aligned footprints inside the interior plan bounds, at least one storey, a positive wall height, and a rise on pitched roofs.'];
-  if (!holes.every(inBounds)) return ['Holes need tile-aligned footprints inside the interior plan bounds.'];
+    return ['Blocks need tile-aligned footprints, at least one storey, a positive wall height, and a rise on pitched roofs.'];
+  if (!holes.every(tileAligned)) return ['Holes need tile-aligned footprints.'];
 
   const problems: string[] = [];
   const kinds = kit?.appearance.roof.kinds;
@@ -148,17 +149,18 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
     if (kinds && !kinds.includes(roof.kind)) problems.push(`The kit does not build ${roof.kind} roofs, as on block ${id}.`);
   const tiles = cells(massing);
   if (!tiles.size) return ['The holes leave no part of the blocks standing.'];
-  const plan = floors[0]?.footprint;
-  const interiorTileCount = plan ? Array.from({ length: building.depth }, (_, y) =>
-    Array.from({ length: building.width }, (_, x) => plan.some((area) => insideArea(area, x, y))).filter(Boolean).length,
-  ).reduce((sum, width) => sum + width, 0) : building.width * building.depth;
+  const plan = floors[0]?.footprint ?? [];
+  const size = planSize(building);
+  const interiorTileCount = Array.from({ length: size.depth }, (_, y) =>
+    Array.from({ length: size.width }, (_, x) => plan.some((area) => insideArea(area, x, y))).filter(Boolean).length,
+  ).reduce((sum, width) => sum + width, 0);
   if (tiles.size >= interiorTileCount) problems.push('The compact exterior must occupy fewer tiles than the interior.');
   if (blocks.length + holes.length !== new Set([...blocks, ...holes].map(({ id }) => id)).size)
     problems.push('Block and hole IDs must be unique.');
-  for (const { id, x, width, widthRange } of blocks) {
+  for (const { id, width, widthRange } of blocks) {
     if (widthRange && (!widthRange.every(Number.isInteger) || widthRange[0] < 1 ||
-      widthRange[0] > width || widthRange[1] < width || x + widthRange[1] > building.width))
-      problems.push(`The width range for ${id} must include its current width and fit inside the plan bounds.`);
+      widthRange[0] > width || widthRange[1] < width))
+      problems.push(`The width range for ${id} must include its current width.`);
   }
   if (!floors[0]?.openings.some(({ id, kind }) => id === entrance.id && kind === 'door'))
     problems.push(`Link the exterior entrance to the ground floor door ${entrance.id}.`);
@@ -262,6 +264,148 @@ function append(surface: Surface, polygon: Vertex[], uv: (v: Vertex) => [number,
   }
 }
 
+/** Which edges of a trim member carry its material's drawn border. */
+type Edges = { left?: boolean; right?: boolean; bottom?: boolean; top?: boolean };
+/** A trim member's extent in art pixels, across (s) and up (t) as `place` measures them. */
+type Extent = { s: [number, number]; t: [number, number] };
+type Ring = { border: number; tile: [number, number] };
+
+/** The border ring and repeating tile of a bordered material, in pixels. */
+function ringOf(kit: ArchitectureKit, material: string): Ring | undefined {
+  const asset = kit.materials.find(({ id }) => id === material);
+  if (!asset?.borderPixels) return;
+  return { border: asset.borderPixels, tile: asset.repeatTiles.map((tiles) => tiles * kit.pixelsPerTile) as [number, number] };
+}
+
+/**
+ * Lay a bordered material on one face of a trim member as a 9-slice, into a `texels` surface. `place` gives each
+ * vertex's (s, t) in art pixels. The image's ring meets the member's `edges`; between them its inner tile repeats,
+ * aligned to the pixel grid so neighbouring faces continue each other. The face is cut at the border lines and at every
+ * repeat, so no piece wraps the image.
+ */
+function appendSliced(surface: Surface, polygon: Vertex[], place: (vertex: Vertex) => [number, number], extent: Extent,
+  edges: Edges, { border, tile: [width, height] }: Ring, grain = false) {
+  type Point = { s: number; t: number; vertex: Vertex };
+  const points = polygon.map((vertex): Point => { const [s, t] = place(vertex); return { s, t, vertex }; });
+  const cut = (pieces: Point[][], line: number, axis: 's' | 't') => pieces.flatMap((piece) => {
+    const distances = piece.map((point) => point[axis] - line);
+    if (!distances.some((d) => d < -epsilon) || !distances.some((d) => d > epsilon)) return [piece];
+    const low: Point[] = [];
+    const high: Point[] = [];
+    piece.forEach((point, i) => {
+      const next = piece[(i + 1) % piece.length];
+      const [from, to] = [distances[i], distances[(i + 1) % piece.length]];
+      if (from <= epsilon) low.push(point);
+      if (from >= -epsilon) high.push(point);
+      if ((from < -epsilon && to > epsilon) || (from > epsilon && to < -epsilon)) {
+        const f = from / (from - to);
+        const vertex = point.vertex.map((value, k) => value + f * (next.vertex[k] - value)) as Vertex;
+        const crossing = { s: point.s + f * (next.s - point.s), t: point.t + f * (next.t - point.t), vertex };
+        low.push(crossing);
+        high.push(crossing);
+      }
+    });
+    return [low, high].filter((part) => part.length > 2);
+  });
+  const lines = (axis: 's' | 't', [from, to]: [number, number], start: boolean | undefined, end: boolean | undefined,
+    period: number) => {
+    const values = points.map((point) => point[axis]);
+    const [min, max] = [Math.min(...values), Math.max(...values)];
+    const result = [...(start ? [from + border] : []), ...(end ? [to - border] : [])];
+    for (let line = Math.ceil(min / period) * period; line < max; line += period) result.push(line);
+    return result;
+  };
+  let pieces = [points];
+  for (const line of lines('s', extent.s, edges.left, edges.right, width)) pieces = cut(pieces, line, 's');
+  for (const line of lines('t', extent.t, edges.bottom, edges.top, height)) pieces = cut(pieces, line, 't');
+  for (const piece of pieces) {
+    const middle = (axis: 's' | 't') => piece.reduce((sum, point) => sum + point[axis], 0) / piece.length;
+    // Each piece takes its texels from the ring at a bordered edge, otherwise from one repeat of the inner tile.
+    const texel = (value: number, center: number, [from, to]: [number, number], start: boolean | undefined,
+      end: boolean | undefined, period: number) => {
+      if (start && center < from + border) return value - from;
+      if (end && center > to - border) return border + period + value - (to - border);
+      return border + value - Math.floor(center / period) * period;
+    };
+    const s = middle('s');
+    const t = middle('t');
+    // With `grain`, the inside samples one texel column along the member, so a sloping board shows no stray steps.
+    const column = border + Math.floor(0.4 * width) + 0.5;
+    const across = (point: Point) => grain && !(edges.left && s < extent.s[0] + border) &&
+      !(edges.right && s > extent.s[1] - border) ? column : texel(point.s, s, extent.s, edges.left, edges.right, width);
+    append(surface, piece.map(({ vertex }) => vertex), (vertex) => {
+      const point = piece.find((entry) => entry.vertex === vertex)!;
+      return [across(point), texel(point.t, t, extent.t, edges.bottom, edges.top, height)];
+    });
+  }
+}
+
+type Vector = [number, number, number];
+const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * A bordered trim box: from its bottom-centre `base`, `length` along `along` (starting at `start` in the member's own
+ * run), `height` along `up` and `thickness` either side of `base` along `out`, the unit direction it faces. Its front
+ * and top are mapped as the game camera sees a beam: the front's bottom and the top's back edge are the member's edges.
+ */
+function appendTrimBox(surface: Surface, ring: Ring, pixelsPerTile: number, base: Vector, along: Vector, up: Vector,
+  out: Vector, [length, height, thickness]: Vector, start: number, edges: Edges, grain = false) {
+  const point = (a: number, u: number, o: number): Vertex =>
+    [0, 1, 2].map((k) => base[k] + a * along[k] + u * up[k] + o * out[k]) as Vertex;
+  const place = (vertex: Vertex): [number, number] => {
+    const offset = vertex.map((value, k) => value - base[k]) as Vector;
+    const front = dot(offset, out) + thickness / 2;
+    return [(start + dot(offset, along) + length / 2) * pixelsPerTile, (dot(offset, up) - front) * pixelsPerTile];
+  };
+  const extent: Extent = { s: [start * pixelsPerTile, (start + length) * pixelsPerTile],
+    t: [-thickness * pixelsPerTile, height * pixelsPerTile] };
+  const [a0, a1, o0, o1] = [-length / 2, length / 2, -thickness / 2, thickness / 2];
+  const faces: Vertex[][] = [
+    [point(a0, 0, o1), point(a1, 0, o1), point(a1, height, o1), point(a0, height, o1)],
+    [point(a0, height, o1), point(a1, height, o1), point(a1, height, o0), point(a0, height, o0)],
+    [point(a0, 0, o0), point(a1, 0, o0), point(a1, 0, o1), point(a0, 0, o1)],
+    [point(a1, 0, o0), point(a0, 0, o0), point(a0, height, o0), point(a1, height, o0)],
+    [point(a0, 0, o0), point(a0, 0, o1), point(a0, height, o1), point(a0, height, o0)],
+    [point(a1, 0, o1), point(a1, 0, o0), point(a1, height, o0), point(a1, height, o1)],
+  ];
+  for (const face of faces) appendSliced(surface, face, place, extent, edges, ring, grain);
+}
+
+/**
+ * The upper half of a bordered log of `radius` round its axis at `base`, `length` along `along`, as `sides` flat faces,
+ * so the light gives it a few crisp tones. Its surface is unrolled round the curve, so the border runs along both long
+ * edges. Each end is rounded off like a dome, its sides stopping short of its crown, and outlined round its curve.
+ */
+function appendHalfLog(surface: Surface, ring: Ring, pixelsPerTile: number, base: Vector, along: Vector, up: Vector,
+  out: Vector, length: number, radius: number, sides: number) {
+  const point = (a: number, angle: number): Vertex =>
+    [0, 1, 2].map((k) => base[k] + a * along[k] + radius * (Math.cos(angle) * out[k] + Math.sin(angle) * up[k])) as Vertex;
+  const angles = Array.from({ length: sides + 1 }, (_, i) => (Math.PI * i) / sides);
+  // How far each line along the log reaches: the crown to the end, the sides a radius short of it.
+  const reach = (index: number) => length / 2 - radius * (1 - Math.sin(angles[index]));
+  const places = new Map<Vertex, [number, number]>();
+  const at = (end: -1 | 1, index: number) => {
+    const a = end * reach(index);
+    const vertex = point(a, angles[index]);
+    places.set(vertex, [(a + length / 2) * pixelsPerTile, radius * angles[index] * pixelsPerTile]);
+    return vertex;
+  };
+  const extent: Extent = { s: [0, length * pixelsPerTile], t: [0, Math.PI * radius * pixelsPerTile] };
+  for (let i = 0; i < sides; i++)
+    appendSliced(surface, [at(-1, i), at(1, i), at(1, i + 1), at(-1, i + 1)], (vertex) => places.get(vertex)!,
+      extent, { bottom: true, top: true }, ring);
+  // Each end in its own coordinates: across the log and up it, outlined round its curve but not along the ridge.
+  const across = (vertex: Vertex): [number, number] => {
+    const offset = vertex.map((value, k) => value - base[k]) as Vector;
+    return [(dot(offset, out) + radius) * pixelsPerTile, dot(offset, up) * pixelsPerTile];
+  };
+  const end: Extent = { s: [0, 2 * radius * pixelsPerTile], t: [0, radius * pixelsPerTile] };
+  for (const side of [-1, 1] as const) {
+    const face = angles.map((angle, index) => point(side * reach(index), angle));
+    appendSliced(surface, side < 0 ? face.reverse() : face, across, end, { left: true, right: true, top: true }, ring);
+  }
+}
+
 export function assembleExterior(building: Building, kit: ArchitectureKit): ShellPiece[] {
   const massing = building.massing!;
   const tiles = columns(massing, kit);
@@ -270,11 +414,19 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   const deck: Surface = { vertices: [], tiles: [] };
   const wall: Surface = { vertices: [], tiles: [] };
   const gable: Surface = { vertices: [], tiles: [] };
-  const base: Surface = { vertices: [], tiles: [] };
-  const beam: Surface = { vertices: [], tiles: [] };
-  const posts: Surface = { vertices: [], tiles: [] };
-  const details: ShellPiece[] = [];
   const { pieces, facade, shadows, roof: look } = kit.appearance;
+  const roofMaterial = building.roof.material || pieces.roofMaterial;
+  const shade = randomStream(0, `${building.id}/roof-shade`)() * look.shadeVariation / 100;
+  const channel = Math.round(255 * (1 - shade)).toString(16).padStart(2, '0');
+  const roofTint = `#${channel.repeat(3)}`;
+  const baseRing = ringOf(kit, pieces.foundation);
+  const base: Surface = { vertices: [], tiles: [], ...(baseRing && { texels: true as const }) };
+  const frameRing = ringOf(kit, pieces.frame);
+  const beam: Surface = { vertices: [], tiles: [], ...(frameRing && { texels: true as const }) };
+  const posts: Surface = { vertices: [], tiles: [], ...(frameRing && { texels: true as const }) };
+  const trimRing = ringOf(kit, pieces.trim);
+  const flashing: Surface = { vertices: [], tiles: [], texels: true };
+  const details: ShellPiece[] = [];
   const pixel = 1 / kit.pixelsPerTile;
   const postWidth = pieces.frame ? Math.min(0.5, facade.postPixels * pixel) : 0;
   const [, slab] = storeyHeights(kit);
@@ -285,7 +437,7 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   });
   for (const { x, y, planes } of tiles.values()) {
     const corners = [{ x, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 }, { x: x + 1, y }];
-    const overhangs = roofOverhangs(tiles, x, y, look.overhang);
+    const overhangs = roofOverhangs(tiles, tiles.get(key(x, y))!, look.overhang);
     const patches = planeCrossings(planes.flat()).reduce(
       (regions, crossing) => regions.flatMap((region) => split(region, crossing)), [corners, ...overhangs],
     );
@@ -301,8 +453,10 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
       }
       // Courses run up the slope as the game camera sees it. Every hip slope uses that rule, so the courses on both
       // sides of each hip line meet.
+      // On a gable's side slope the tiles run down the slope, so their rows meet the other slope's in a chevron at
+      // the ridge: across the rows is north to south, along them the run towards the ridge.
       append(roof, patch.map((p) => [p.x, value(plane, p), p.y - depth]), ([x, h, z]) =>
-        [x, sideSlope && !plane.hipRunPerRise ? -z : h - z]);
+        sideSlope && !plane.hipRunPerRise ? [z, h / Math.abs(plane.x)] : [x, h - z]);
     }
 
     for (const { side, dx, dy, turn } of wallDirections) {
@@ -328,6 +482,17 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
         const end = crossing(b);
         if (start * end < -epsilon * epsilon) breaks.add(start / (start - end));
       }
+      // A beam or the plinth ends at a tile edge unless the same wall face runs on into the next tile.
+      const runsOn = (end: -1 | 1) => {
+        const next = tiles.get(key(x + end * Math.abs(dy), y + end * Math.abs(dx)));
+        return Boolean(next && dropsAway(tiles, next, dx, dy));
+      };
+      // Trim is mapped as the game camera sees it: across the face, and up it less how far it stands out.
+      const place = ([vx, h, vz]: Vertex): [number, number] => {
+        const along = dx ? vz + depth : vx;
+        const out = dx ? dx * (vx - a.x) : dy * (vz + depth - a.y);
+        return [along * kit.pixelsPerTile, (h - out) * kit.pixelsPerTile];
+      };
       const gaps = openings.filter((opening) => opening.x === x && opening.y === y && opening.side === side)
         .sort((left, right) => left.bottom - right.bottom);
       for (const { width } of gaps) breaks.add(0.5 - width / 2).add(0.5 + width / 2);
@@ -340,37 +505,61 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
         const upper = exposed(planes, center);
         const lower = exposed(other, center);
         if (value(upper, center) <= value(lower, center) + epsilon) continue;
-        const panel = (surface: Surface, from: number, to: number, projection = 0, wrap = 0) => {
+        // Where a wall stands on a lower roof, a stone flashing covers the joint, so the tiles it cuts don't show.
+        if (neighbour && trimRing && look.copingPixels) {
+          const band = look.copingPixels * pixel;
+          const [from, to] = [left, right].map((p): Vector => [p.x, value(lower, p), p.y - depth]);
+          const run = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+          const along = to.map((value, k) => (value - from[k]) / run) as Vector;
+          const up = [-along[1] * along[0], 1 - along[1] * along[1], -along[1] * along[2]] as Vector;
+          const lift = Math.hypot(...up);
+          // Sunk by its own thickness, so it still meets a roof that falls away from the wall.
+          const base = [0, 1, 2].map((k) => (from[k] + to[k]) / 2 + (k === 1 ? -band : 0) +
+            (k === 0 ? dx : k === 2 ? dy : 0) * band / 2) as Vector;
+          appendTrimBox(flashing, trimRing, kit.pixelsPerTile, base, along, up.map((value) => value / lift) as Vector,
+            [dx, 0, dy], [run, 2 * band, band], dx ? left.y : left.x, {
+              bottom: true, top: true, left: cuts[i - 1] === 0 && !runsOn(-1), right: cuts[i] === 1 && !runsOn(1),
+            }, true);
+        }
+        const panel = (surface: Surface, from: number, to: number, projection = 0, wrap = 0, edges: Edges = {}) => {
           if (from >= to) return;
-          const heights = [left, right].map((p) => {
+          const heights = (p: Cell) => {
             const low = Math.max(value(lower, p), from);
             return [low, Math.max(low, Math.min(value(upper, p), to))];
-          });
-          if (heights.every(([lo, hi]) => hi - lo < epsilon)) return;
-          const polygon: Vertex[] = [
-            [left.x, heights[0][0], left.y - depth], [right.x, heights[1][0], right.y - depth],
-            [right.x, heights[1][1], right.y - depth], [left.x, heights[0][1], left.y - depth],
-          ];
+          };
+          const back = [left, right].map(heights);
+          if (back.every(([lo, hi]) => hi - lo < epsilon)) return;
+          const quad = ([l, r]: Cell[], [[l0, l1], [r0, r1]]: number[][]): Vertex[] => [
+            [l.x, l0, l.y - depth], [r.x, r0, r.y - depth], [r.x, r1, r.y - depth], [l.x, l1, l.y - depth]];
+          const polygon = quad([left, right], back);
           const flip = side === 'north' || side === 'east';
-          const face = (vertices: Vertex[], endCap = false) => append(surface, flip ? vertices.reverse() : vertices,
-            ([x, h, z]) => [Boolean(dx) !== endCap ? z : x, h]);
-          const front = polygon.map(([x, h, z]): Vertex => [x + dx * projection, h, z + dy * projection]);
-          if (wrap) for (const index of wrap < 0 ? [0, 3] : [1, 2]) {
-            front[index][0] += wrap * Math.abs(dy) * projection;
-            front[index][2] += wrap * Math.abs(dx) * projection;
-          }
+          // A wrapped end reaches round the corner by the projection.
+          const ahead = [left, right].map((p, index) => {
+            const round = wrap === (index ? 1 : -1) ? wrap * projection : 0;
+            return { x: p.x + dx * projection + Math.abs(dy) * round, y: p.y + dy * projection + Math.abs(dx) * round };
+          });
+          // Trim standing proud stays under a roof that falls towards it, such as a side eave's overhang.
+          const front = quad(ahead, ahead.map(heights));
+          const placed = [...polygon, ...front].map(place);
+          const extent: Extent = {
+            s: [Math.min(...placed.map(([s]) => s)), Math.max(...placed.map(([s]) => s))],
+            t: [Math.min(...placed.map(([, t]) => t)), Math.max(...placed.map(([, t]) => t))],
+          };
+          const face = (vertices: Vertex[], endCap = false) => {
+            if (surface.texels) appendSliced(surface, vertices, place, extent, edges, surface === base ? baseRing! : frameRing!);
+            else append(surface, flip ? vertices.reverse() : vertices, ([x, h, z]) => [Boolean(dx) !== endCap ? z : x, h]);
+          };
           face(front.slice());
           if (projection) {
             face([polygon[0], polygon[1], front[1], front[0]]);
             face([front[3], front[2], polygon[2], polygon[3]]);
-            face([polygon[0], front[0], front[3], polygon[3]], true);
-            face([front[1], polygon[1], polygon[2], front[2]], true);
+            // End faces only where the member ends; at a seam inside a run, a roof clipping it would show a sliver.
+            if (edges.left) face([polygon[0], front[0], front[3], polygon[3]], true);
+            if (edges.right) face([front[1], polygon[1], polygon[2], front[2]], true);
           }
         };
         const plinth = pieces.foundation ? facade.plinthHeight : 0;
-        // On south faces the plinth stands proud so its lit top shows. Elsewhere the game camera would show
-        // the projection as a strip down the whole side.
-        const plinthFront = dy > 0 ? facade.trimProjection + facade.plinthDepthPixels * pixel : 0;
+        const plinthFront = plinthProjection(kit, dy);
         const beamBottom = Math.max(plinth, upper.eave - facade.beamHeight);
         const middle = (cuts[i - 1] + cuts[i]) / 2;
         const cornerIndex = middle < postWidth ? 0 : middle > 1 - postWidth ? 1 : undefined;
@@ -381,14 +570,18 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
             return;
           }
           const postTop = Math.min(to, beamBottom);
-          panel(posts, from, Math.min(postTop, corner.insideTop), facade.trimProjection);
+          const sides = { left: true, right: true };
+          panel(posts, from, Math.min(postTop, corner.insideTop), facade.trimProjection, 0, sides);
           const wrap = cuts[i - 1] === 0 ? -1 : cuts[i] === 1 ? 1 : 0;
-          panel(posts, Math.max(from, corner.outsideBase), postTop, facade.trimProjection, wrap);
+          panel(posts, Math.max(from, corner.outsideBase), postTop, facade.trimProjection, wrap, sides);
           panel(wall, Math.max(from, corner.insideTop), Math.min(to, corner.outsideBase, postTop));
           panel(wall, Math.max(from, postTop), to);
         };
         const band = (from: number, to: number) => {
-          if (from < plinth) panel(base, from, Math.min(to, plinth), plinthFront);
+          if (from < plinth) panel(base, from, Math.min(to, plinth), plinthFront, 0, {
+            // The ground's contact line already outlines the plinth's foot.
+            top: to >= plinth, left: cuts[i - 1] === 0 && !runsOn(-1), right: cuts[i] === 1 && !runsOn(1),
+          });
           // Above the eave, a gable end is filled with the kit's gable material.
           panel(gable, Math.max(from, upper.eave), to);
           // Timber beams cover each upper floor's slab edge and run under the eave.
@@ -399,7 +592,10 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
           let cursor = Math.max(from, plinth);
           for (const [low, high] of beams) {
             plaster(cursor, Math.min(to, low));
-            panel(beam, Math.max(from, low), Math.min(to, high), facade.trimProjection);
+            panel(beam, Math.max(from, low), Math.min(to, high), facade.trimProjection, 0, {
+              bottom: from <= low, top: to >= high,
+              left: cuts[i - 1] === 0 && !runsOn(-1), right: cuts[i] === 1 && !runsOn(1),
+            });
             cursor = Math.max(cursor, high);
             if (from >= low || to <= low || !shadows.contactOpacity) continue;
             const shadowDepth = Math.min(shadows.beamPixels * pixel,
@@ -425,17 +621,28 @@ export function assembleExterior(building: Building, kit: ArchitectureKit): Shel
   }
   for (const opening of openings) details.push(...dressOpening(kit, faceFrame(opening, depth), opening));
   details.push(...adornWalls(building, kit, tiles, openings, depth));
-  details.push(...eaveTrim(kit, tiles, depth), ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth), ...gableDetails(building, kit, tiles, depth));
+  details.push(...eaveTrim(kit, tiles, depth), ...sideEaveBoards(kit, tiles, depth), ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth), ...gableDetails(building, kit, tiles, depth));
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material;
-  const surface = (id: string, geometry: Surface, material?: string, isRoof?: true): ShellPiece[] =>
-    geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, roof: isRoof, exteriorOnly: true }] : [];
-  return [...surface('exterior-roof', roof, building.roof.material || pieces.roofMaterial, true),
-    ...surface('exterior-deck', deck, wallMaterial, true),
+  const surface = (id: string, geometry: Surface, material?: string, extra?: Partial<ShellPiece>): ShellPiece[] =>
+    geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, exteriorOnly: true, ...extra }] : [];
+  return [...surface('exterior-roof', roof, roofMaterial, { roof: true, tint: roofTint }),
+    ...surface('exterior-deck', deck, wallMaterial, { roof: true }),
     ...surface('exterior-gable', gable, kit.materials.some(({ id }) => id === pieces.gableFill) ? pieces.gableFill : wallMaterial),
     ...surface('exterior-wall', wall, wallMaterial),
-    ...surface('exterior-wall-beam', beam, pieces.frame),
-    ...surface('exterior-wall-posts', posts, pieces.frame),
-    ...surface('exterior-base', base, pieces.foundation), ...details];
+    // Trim tops catch the light even under the house's own shadow, so a ledge doesn't read as a second outline.
+    ...surface('exterior-wall-beam', beam, pieces.frame, { sunlit: true }),
+    ...surface('exterior-wall-posts', posts, pieces.frame, { sunlit: true }),
+    ...surface('exterior-base', base, pieces.foundation, { sunlit: true }),
+    ...surface('exterior-flashing', flashing, pieces.trim, { roof: true, sunlit: true }), ...details];
+}
+
+/**
+ * How far the plinth stands proud of a wall. Only south faces project, so the plinth's top shows; elsewhere the game
+ * camera would show the projection as a strip down the whole side.
+ */
+function plinthProjection(kit: ArchitectureKit, dy: number) {
+  const { facade } = kit.appearance;
+  return dy > 0 ? facade.trimProjection + facade.plinthDepthPixels / kit.pixelsPerTile : 0;
 }
 
 /** A tile edge seen from outside: its centre, the along direction (left to right) and the outward direction. */
@@ -467,9 +674,21 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
   // The game camera draws depth upwards, so the art behind the face shows one pixel higher on a south face.
   const rise = face.out.y > 0 ? pixel : 0;
   const result: ShellPiece[] = [];
-  const block = (material: string, along: number, up: number, out: number, size: [number, number, number], sill?: true) =>
-    result.push({ id: 'exterior_wall', material, turn, sill, exteriorOnly: true, position: onFace(face, along, up, out),
-      scale: [size[0] / wallWidth, size[1] / wallHeight, size[2] / wallThickness] });
+  // Stone with a drawn border is built as trim boxes, one surface per material; other stone is a scaled wall block.
+  const surfaces = new Map<string, Surface>();
+  const block = (material: string, along: number, up: number, out: number, size: [number, number, number],
+    edges: Edges, sill?: true) => {
+    const ring = ringOf(kit, material);
+    if (!ring) {
+      result.push({ id: 'exterior_wall', material, turn, sill, exteriorOnly: true, position: onFace(face, along, up, out),
+        scale: [size[0] / wallWidth, size[1] / wallHeight, size[2] / wallThickness] });
+      return;
+    }
+    if (!surfaces.has(material)) surfaces.set(material, { vertices: [], tiles: [], texels: true });
+    appendTrimBox(surfaces.get(material)!, ring, kit.pixelsPerTile, onFace(face, along, up, out),
+      [face.along.x, 0, face.along.y], [0, 1, 0], [face.out.x, 0, face.out.y], size, along - size[0] / 2, edges);
+  };
+  const all = { left: true, right: true, bottom: true, top: true };
   const shadeBelow = (along: number, top: number, span: number, height: number, out = 0.004) => {
     if (height && shadows.contactOpacity)
       result.push({ id: 'contact_shadow', turn, exteriorOnly: true, contactShadow: [span, height],
@@ -490,7 +709,7 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
   if (door && stone && bottom > 0) {
     const stepWidth = width + facade.stepExtraWidthPixels * pixel;
     const stepFront = facade.stepDepthPixels * pixel;
-    block(pieces.foundation, 0, 0, (stepFront - pixel) / 2, [stepWidth, bottom + 0.002, stepFront + pixel]);
+    block(pieces.foundation, 0, 0, (stepFront - pixel) / 2, [stepWidth, bottom + 0.002, stepFront + pixel], all);
     // The nosing shades the riser, and the doorway shades the tread just in front of it.
     shadeBelow(0, bottom, stepWidth, bottom, stepFront + 0.004);
     if (shadows.contactOpacity)
@@ -503,11 +722,13 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
     const jamb = facade.jambWidthPixels * pixel;
     const proud = facade.jambDepthPixels * pixel;
     const top = head + rise + (face.out.y > 0 ? proud : 0);
-    const surround = (left: number, right: number, up: number, height: number) =>
-      block(trim, (left + right) / 2, up, (proud - pixel) / 2, [right - left, height, proud + pixel]);
-    surround(-width / 2 - jamb, -width / 2, 0, top);
-    surround(width / 2, width / 2 + jamb, 0, top);
-    surround(-width / 2 - jamb, width / 2 + jamb, top, jamb);
+    const surround = (left: number, right: number, up: number, height: number, edges: Edges) =>
+      block(trim, (left + right) / 2, up, (proud - pixel) / 2, [right - left, height, proud + pixel], edges);
+    // The head's border closes the jambs' tops.
+    const jambEdges = { left: true, right: true, bottom: true };
+    surround(-width / 2 - jamb, -width / 2, 0, top, jambEdges);
+    surround(width / 2, width / 2 + jamb, 0, top, jambEdges);
+    surround(-width / 2 - jamb, width / 2 + jamb, top, jamb, all);
     shadeBeside(-width / 2 - jamb, -1, 0, top, side);
     shadeBeside(width / 2 + jamb, 1, 0, top, side);
   }
@@ -515,14 +736,24 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
     const sill = width + facade.sillOverhangPixels * pixel;
     const height = facade.sillHeightPixels * pixel;
     const front = facade.trimProjection + facade.sillDepthPixels * pixel;
-    block(trim, 0, bottom - height, (front - pixel) / 2, [sill, height + 0.002, front + pixel], true);
+    block(trim, 0, bottom - height, (front - pixel) / 2, [sill, height + 0.002, front + pixel], all, true);
     shadeBelow(0, bottom - height, sill + pixel, shadows.sillPixels * pixel);
+  }
+  // A window's head carries a timber lintel as wide as its sill.
+  if (!door && pieces.frame && facade.sillHeightPixels) {
+    const lintel = width + facade.sillOverhangPixels * pixel;
+    const height = facade.sillHeightPixels * pixel;
+    const front = facade.trimProjection;
+    block(pieces.frame, 0, head + rise, (front - pixel) / 2, [lintel, height + 0.002, front + pixel], all);
+    shadeBelow(0, head + rise, lintel + pixel, shadows.sillPixels * pixel);
   }
   // The art's transparent bottom row drops below the threshold or sill.
   result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: onFace(face, 0, bottom - pixel, -pixel) });
   // At the wall face, the arch's open top corners show the wall or the surround.
   result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: onFace(face, 0, bottom - pixel + rise, 0.003),
     shoulders: framed ? trim : pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material });
+  for (const [material, surface] of surfaces)
+    result.push({ id: 'exterior-opening-stone', material, position: [0, 0, 0], surface, exteriorOnly: true, sunlit: true });
   return result;
 }
 
@@ -587,7 +818,8 @@ function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string,
         left: (center - width / 2 - margin) / pixel, right: (center + width / 2 + margin) / pixel,
         bottom: bottom / pixel - (stone && !door ? facade.sillHeightPixels : 0),
         // A south door's surround head is lifted one pixel, as in dressOpening.
-        top: head / pixel + (stone && door ? facade.jambDepthPixels + facade.jambWidthPixels + (dy > 0 ? 1 : 0) : 0),
+        top: head / pixel + (stone && door ? facade.jambDepthPixels + facade.jambWidthPixels + (dy > 0 ? 1 : 0) : 0) +
+          (!door && kit.appearance.pieces.frame ? facade.sillHeightPixels + (dy > 0 ? 1 : 0) : 0),
       };
     });
     if (frame) {
@@ -609,10 +841,13 @@ function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string,
     });
     if (tint) result.push({ id: 'wall_weathering', wallTint: tint, turn, exteriorOnly: true,
       position: position(tint.left + tint.width / 2, tint.bottom + tint.height / 2, 0.001) });
+    const ledge = stone ? plinthProjection(kit, dy) : 0;
     for (const { art, box } of decorations) {
       const [ax, ay] = art.anchorPixels;
       const along = (alongSign > 0 ? box.left : box.right) + alongSign * ax;
-      result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: position(along, box.top - ay - 1, 0.002) });
+      // Details at the foot of the wall stand on the front edge of a projecting plinth, not behind its top.
+      const out = (box.bottom === Math.ceil(facade.plinthHeight / pixel) ? ledge : 0) + 0.002;
+      result.push({ id: art.id, sprite: true, turn, exteriorOnly: true, position: position(along, box.top - ay - 1, out) });
       // Ornaments project from the wall and shade it just below. The art's bottom row is transparent.
       if (art.category === 'ornament' && shadows.contactOpacity)
         result.push({ id: 'contact_shadow', turn, exteriorOnly: true,
@@ -774,6 +1009,12 @@ function gableDetails(building: Building, kit: ArchitectureKit, tiles: Map<strin
   const rake = kit.geometry.find(({ id }) => id === pieces.rake);
   const vent = kit.sprites.find(({ id, placement }) => id === pieces.vent && placement === 'wall');
   const roofMaterial = building.roof.material || pieces.roofMaterial;
+  const rakeRing = rake && ringOf(kit, rake.material);
+  const boards: Surface = { vertices: [], tiles: [], texels: true };
+  // The kit's ridge material wins; otherwise the roof material names its own cap, or the cap is the roof itself.
+  const capMaterial = pieces.ridgeMaterial || kit.materials.find(({ id }) => id === roofMaterial)?.ridgeCap || roofMaterial;
+  const capRing = ringOf(kit, capMaterial);
+  const caps: Surface = { vertices: [], tiles: [], texels: true };
   for (const block of building.massing!.blocks) {
     const { roof } = block;
     if (roof.kind !== 'gable') continue;
@@ -784,11 +1025,27 @@ function gableDetails(building: Building, kit: ArchitectureKit, tiles: Map<strin
     const size = alongY ? look.frontRidgeSize : look.sideRidgeSize;
     if (cap && size) {
       // Seat a narrow row of ridge tiles into the roof so it separates the slopes.
-      const [, capHeight, capLength] = cap.sizeTiles;
-      result.push({ id: cap.id, material: pieces.ridgeMaterial || roofMaterial, roof: true, ridge: true, exteriorOnly: true,
-        position: [block.x + (alongY ? span : length) / 2, eave + roof.rise - capHeight * size / 2,
-          block.y + (alongY ? length : span) / 2 - depth],
-        scale: [size, size, length / capLength], turn: alongY ? undefined : 1 });
+      const [capWidth, capHeight, capLength] = cap.sizeTiles;
+      const position: Vector = [block.x + (alongY ? span : length) / 2, eave + roof.rise - capHeight * size / 2,
+        block.y + (alongY ? length : span) / 2 - depth];
+      if (capRing) {
+        // A bordered cap is a round beam as wide as the kit's cap, lying on the ridge. It runs out over the
+        // roof's overhang, and at a raked gable past the front of the rake boards; either way it sticks out a few
+        // pixels, as a beam end does.
+        const radius = capWidth * size / 2;
+        const beyond = 3 * pixel;
+        const reach = look.overhang + look.rakeProjection + look.rakeDepth / 2 + beyond;
+        const front = alongY ? reach : look.overhang + beyond;
+        const back = alongY && look.rearRake ? reach : look.overhang + beyond;
+        // Seated on the ridge, so both outlined edges stay above the slopes.
+        position[1] = eave + roof.rise;
+        if (alongY) position[2] += (front - back) / 2;
+        appendHalfLog(caps, capRing, kit.pixelsPerTile, position, alongY ? [0, 0, 1] : [1, 0, 0], [0, 1, 0],
+          alongY ? [1, 0, 0] : [0, 0, 1], length + front + back, radius, 4);
+      } else {
+        result.push({ id: cap.id, material: capMaterial, roof: true, ridge: true, exteriorOnly: true, position,
+          scale: [size, size, length / capLength], turn: alongY ? undefined : 1 });
+      }
     }
     if (!alongY) continue;
     const ends = [{ line: block.y + block.depth, out: 1 }, ...(look.rearRake ? [{ line: block.y, out: -1 }] : [])];
@@ -800,11 +1057,21 @@ function gableDetails(building: Building, kit: ArchitectureKit, tiles: Map<strin
         const run = span / 2 + look.overhang;
         const low = eave - Math.tan(pitch) * look.overhang;
         const board = look.rakePixels * pixel;
-        for (const side of [-1, 1])
-          result.push({ id: rake.id, roof: true, exteriorOnly: true, roll: -side * pitch,
-            position: [block.x + span / 2 + side * run / 2, (low + eave + roof.rise) / 2 - board * 0.6,
-              line + out * (look.overhang + look.rakeProjection) - depth],
-            scale: [Math.hypot(run, eave + roof.rise - low) / beamLength, board / beamHeight, look.rakeDepth / beamDepth] });
+        for (const side of [-1, 1]) {
+          const position: Vector = [block.x + span / 2 + side * run / 2, (low + eave + roof.rise) / 2 - board * 0.6,
+            line + out * (look.overhang + look.rakeProjection) - depth];
+          const boardLength = Math.hypot(run, eave + roof.rise - low);
+          if (rakeRing) {
+            // The board's lower end is its own end; at the ridge it meets the other board.
+            const roll = -side * pitch;
+            appendTrimBox(boards, rakeRing, kit.pixelsPerTile, position, [Math.cos(roll), Math.sin(roll), 0],
+              [-Math.sin(roll), Math.cos(roll), 0], [0, 0, out], [boardLength, board, look.rakeDepth], 0,
+              { bottom: true, top: true, left: side < 0, right: side > 0 }, true);
+            continue;
+          }
+          result.push({ id: rake.id, roof: true, exteriorOnly: true, roll: -side * pitch, position,
+            scale: [boardLength / beamLength, board / beamHeight, look.rakeDepth / beamDepth] });
+        }
       }
       const apex = Math.floor(block.x + span / 2);
       if (out > 0 && vent && vent.pixels[1] * pixel < roof.rise && !tiles.has(key(apex, line)))
@@ -812,16 +1079,31 @@ function gableDetails(building: Building, kit: ArchitectureKit, tiles: Map<strin
           position: [block.x + span / 2, eave + (roof.rise - vent.pixels[1] * pixel) / 3, line + 0.002 - depth] });
     }
   }
+  if (boards.vertices.length)
+    result.push({ id: 'exterior-rake-boards', material: rake!.material, position: [0, 0, 0], surface: boards, roof: true,
+      exteriorOnly: true, sunlit: true });
+  if (caps.vertices.length)
+    result.push({ id: 'exterior-ridge-caps', material: capMaterial, position: [0, 0, 0], surface: caps, roof: true,
+      ridge: true, exteriorOnly: true, sunlit: true });
   return result;
 }
 
+/** Whether the roof drops away beyond a tile towards (dx, dy): to the ground, into a hole or onto a lower roof. */
+function dropsAway(tiles: Map<string, Tile>, { x, y, planes }: Tile, dx: number, dy: number) {
+  const neighbour = tiles.get(key(x + dx, y + dy));
+  if (!neighbour) return true;
+  const point = { x: x + 0.5 + dx / 2, y: y + 0.5 + dy / 2 };
+  return value(exposed(neighbour.planes, point), point) < value(exposed(planes, point), point) - epsilon;
+}
+
 /**
- * Where a tile's roof edge drops to the ground or into a hole, the roof runs on past the wall by `overhang`, with a
- * square at each outside corner. Flat roofs drop these patches, since their parapets stand at the edge instead.
+ * Where a tile's roof edge drops away, the roof runs on past the wall by `overhang`, with a square at each outside
+ * corner. Flat roofs drop these patches, since their parapets stand at the edge instead.
  */
-function roofOverhangs(tiles: Map<string, Tile>, x: number, y: number, overhang: number): Cell[][] {
+function roofOverhangs(tiles: Map<string, Tile>, tile: Tile, overhang: number): Cell[][] {
   if (!overhang) return [];
-  const open = (dx: number, dy: number) => !tiles.has(key(x + dx, y + dy));
+  const { x, y } = tile;
+  const open = (dx: number, dy: number) => dropsAway(tiles, tile, dx, dy);
   const strips = wallDirections.filter(({ dx, dy }) => open(dx, dy)).map(({ dx, dy }) => {
     const a = { x: x + (dx > 0 ? 1 : 0), y: y + (dy > 0 ? 1 : 0) };
     const b = { x: a.x + Math.abs(dy), y: a.y + Math.abs(dx) };
@@ -841,6 +1123,63 @@ function roofOverhangs(tiles: Map<string, Tile>, x: number, y: number, overhang:
   return [...strips, ...squares].map((points) => area(points) > 0 ? points.reverse() : points);
 }
 
+/**
+ * A timber board along each east and west eave, lying on the roof's edge. The game camera sees these eaves edge on,
+ * so the board's top marks the roof's side as the rake boards mark its front.
+ */
+function sideEaveBoards(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
+  const { roof: look, pieces } = kit.appearance;
+  const rake = kit.geometry.find(({ id }) => id === pieces.rake);
+  if (!rake || !look.rakePixels || !look.overhang) return [];
+  const pixel = 1 / kit.pixelsPerTile;
+  const width = look.rakePixels * pixel;
+  // One art pixel proud of the tiles, so the board's ends barely stand above the roof's back edge.
+  const thickness = pixel;
+  const [repeatX] = kit.materials.find(({ id }) => id === rake.material)!.repeatTiles;
+  const ring = ringOf(kit, rake.material);
+  const surface: Surface = { vertices: [], tiles: [], ...(ring && { texels: true as const }) };
+  // One texel column runs along the board, so its grain follows its length.
+  const along = ([, , z]: Vertex): [number, number] => [0.4 * repeatX, z];
+  // With a border, the board is mapped in plan, across and northwards, so the ring runs down its long edges.
+  const place = ([vx, , vz]: Vertex): [number, number] => [vx * kit.pixelsPerTile, -vz * kit.pixelsPerTile];
+  const eaveOf = (tile: Tile | undefined, dx: number) => {
+    if (!tile || !dropsAway(tiles, tile, dx, 0)) return;
+    const edge = { x: tile.x + 0.5 + dx / 2, y: tile.y + 0.5 };
+    const plane = exposed(tile.planes, edge);
+    return !plane.y && plane.x * dx < 0 ? plane : undefined;
+  };
+  for (const tile of tiles.values()) {
+    for (const dx of [-1, 1]) {
+      const plane = eaveOf(tile, dx);
+      if (!plane) continue;
+      const { x, y } = tile;
+      const corner = (dy: number) => dropsAway(tiles, tile, 0, dy) && dropsAway(tiles, tile, dx, dy);
+      const north = y - (corner(-1) ? look.overhang : 0);
+      const south = y + 1 + (corner(1) ? look.overhang : 0);
+      const outer = x + (dx > 0 ? 1 : 0) + dx * look.overhang;
+      const inner = outer - dx * width;
+      const at = (px: number, z: number, lift: number): Vertex => [px, value(plane, { x: px, y: z }) + lift, z - depth];
+      const faces: Vertex[][] = [
+        [at(outer, north, thickness), at(outer, south, thickness), at(inner, south, thickness), at(inner, north, thickness)],
+        [at(outer, north, 0), at(outer, south, 0), at(outer, south, thickness), at(outer, north, thickness)],
+        [at(inner, north, 0), at(inner, south, 0), at(inner, south, thickness), at(inner, north, thickness)],
+      ];
+      // Ends close the board where the next tile along carries none.
+      const ends = ([[north, -1], [south, 1]] as const).filter(([, dy]) => !eaveOf(tiles.get(key(x, y + dy)), dx));
+      for (const [line] of ends)
+        faces.push([at(outer, line, 0), at(inner, line, 0), at(inner, line, thickness), at(outer, line, thickness)]);
+      const extent: Extent = { s: [Math.min(inner, outer) * kit.pixelsPerTile, Math.max(inner, outer) * kit.pixelsPerTile],
+        t: [-(south - depth) * kit.pixelsPerTile, -(north - depth) * kit.pixelsPerTile] };
+      const edges = { left: true, right: true, bottom: ends.some(([, dy]) => dy > 0), top: ends.some(([, dy]) => dy < 0) };
+      for (const face of faces)
+        if (ring) appendSliced(surface, face, place, extent, edges, ring);
+        else append(surface, face, along);
+    }
+  }
+  return surface.vertices.length ? [{ id: 'exterior-eave-boards', material: rake.material, position: [0, 0, 0], surface,
+    roof: true, exteriorOnly: true, sunlit: true }] : [];
+}
+
 /** A trim board under each south eave's overhang, from the wall to the roof's edge. */
 function eaveTrim(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
   const { roof: look, pieces } = kit.appearance;
@@ -848,13 +1187,31 @@ function eaveTrim(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number)
   if (!trim || !look.eavePixels || !look.overhang) return [];
   const [trimWidth, trimHeight, trimLength] = trim.sizeTiles;
   const band = look.eavePixels / kit.pixelsPerTile;
-  return [...tiles.values()].flatMap(({ x, y, planes }) => {
-    const edge = { x: x + 0.5, y: y + 1 };
-    const plane = exposed(planes, edge);
-    // Only an eave: the roof falls towards the south edge, which drops to the ground or into a hole.
-    if (tiles.has(key(x, y + 1)) || plane.y >= 0) return [];
-    return [{ id: trim.id, roof: true as const, exteriorOnly: true as const, turn: 1,
-      position: [edge.x, plane.eave - band, edge.y + look.overhang / 2 - depth] as ShellPiece['position'],
-      scale: [look.overhang / trimWidth, band / trimHeight, 1 / trimLength] as ShellPiece['scale'] }];
+  // Only an eave: the roof falls towards the south edge, which drops away.
+  const eaveAt = (tile: Tile | undefined) => {
+    if (!tile || !dropsAway(tiles, tile, 0, 1)) return;
+    const plane = exposed(tile.planes, { x: tile.x + 0.5, y: tile.y + 1 });
+    return plane.y < 0 ? plane : undefined;
+  };
+  const ring = ringOf(kit, trim.material);
+  const boards: Surface = { vertices: [], tiles: [], texels: true };
+  const result = [...tiles.values()].flatMap((tile): ShellPiece[] => {
+    const { x, y } = tile;
+    const plane = eaveAt(tile);
+    if (!plane) return [];
+    if (ring) {
+      // The board runs on along the eave and ends where the eave does.
+      const ends = { bottom: true, left: !eaveAt(tiles.get(key(x - 1, y))), right: !eaveAt(tiles.get(key(x + 1, y))) };
+      appendTrimBox(boards, ring, kit.pixelsPerTile, [x + 0.5, plane.eave - band, y + 1 + look.overhang / 2 - depth],
+        [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, band, look.overhang], x, ends);
+      return [];
+    }
+    return [{ id: trim.id, roof: true, exteriorOnly: true, turn: 1,
+      position: [x + 0.5, plane.eave - band, y + 1 + look.overhang / 2 - depth],
+      scale: [look.overhang / trimWidth, band / trimHeight, 1 / trimLength] }];
   });
+  if (boards.vertices.length)
+    result.push({ id: 'exterior-eave-trim', material: trim.material, position: [0, 0, 0], surface: boards, roof: true,
+      exteriorOnly: true, sunlit: true });
+  return result;
 }

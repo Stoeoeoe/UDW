@@ -19,6 +19,7 @@ import { recentProjects } from '../lib/recentProjects';
 import { resolveEntities } from '../lib/mapUtils';
 import { fileSystem } from '../lib/fileSystem';
 import { registerSaveAccessors, saveMapDebounced, saveDialogueImmediate } from '../lib/saveManager';
+import { useTerrainStore } from './useTerrainStore';
 import { migrateTilesetOnLoad } from '../lib/tilesetMigration';
 import {
   getPreferredSelectedLayerId,
@@ -277,6 +278,10 @@ export function runEditorHistoryCommand(
   }
   const workspace = useWorkspaceStore.getState();
   const activeDocument = workspace.tabs.find((tab) => tab.id === workspace.activeTabId)?.document;
+  if (activeDocument?.kind === 'terrain') {
+    useTerrainStore.getState().history(command, activeDocument.surfaceId);
+    return true;
+  }
   const cutsceneId =
     activeDocument?.kind === 'cutscene'
       ? activeDocument.cutsceneId
@@ -408,6 +413,7 @@ export const useEditorStore = create<EditorStore>()(
 
           // ── Project actions ────────────────────────────────────────────────
           loadProject: async (path, project) => {
+            useTerrainStore.getState().reset();
             get().resetCutscenes();
             get().resetShops();
             get().resetRoutines();
@@ -448,6 +454,7 @@ export const useEditorStore = create<EditorStore>()(
           },
 
           closeProject: () => {
+            useTerrainStore.getState().reset();
             get().resetCutscenes();
             get().resetShops();
             get().resetRoutines();

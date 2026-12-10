@@ -4,5 +4,11 @@
   "id": "base:wildflower",
   "name": "Wildflower",
   "tilesetId": "base:villagetileset",
-  "tiles": [{ "x": 0, "y": 0, "tileIndex": 151 }]
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 150
+    }
+  ]
 }

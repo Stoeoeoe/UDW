@@ -1,12 +1,10 @@
 import { EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
+import { typedGraphEdge } from '../../common/graph/typedGraphEdge';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { produce } from 'immer';
 import { Box, Button, ModalBody, ModalCloseButton, ModalHeader, Text } from '@chakra-ui/react';
 import {
   ReactFlowProvider,
-  Background,
-  Controls,
-  MarkerType,
   useReactFlow,
   type Connection,
   type Edge,
@@ -107,18 +105,14 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
     () => scene.graphs?.[phase] ?? graphFromSteps(list),
     [scene.graphs, phase, list],
   );
-  const operations = useRef<{
-    run: (command: GraphCommand) => void;
-    move: (nodes: { id: string; position: { x: number; y: number } }[]) => void;
-    finishDrag: (nodes: GraphViewNode[], edge?: string) => void;
-  }>(null!);
   const editor = useGraphEditor<GraphViewNode>({
     nodes: graph.nodes,
     edges: graph.edges,
+    canDeleteSelection: (nodes, edges) => edges.size > 0 ||
+      graph.nodes.some(({ id, kind }) => nodes.has(id) && kind !== 'entry' && kind !== 'exit'),
     disabled: Boolean(spatial || settings),
-    run: (command) => operations.current.run(command),
-    move: (nodes) => operations.current.move(nodes),
-    finishDrag: (nodes, edge) => operations.current.finishDrag(nodes, edge),
+    run,
+    move,
     insertable: (node) => ['action', 'lua'].includes(node.data.authored.kind),
   });
   const {
@@ -128,7 +122,6 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
     setSelectedEdges,
     picker,
     setPicker,
-    insertionEdge,
   } = editor;
   const refs = useMemo(
     () => ({
@@ -302,14 +295,6 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
       return view;
     });
   }, [graph, scene.variables, actions, roles, map, dialogues, nodeCache]);
-  const viewNodes = useMemo(
-    () =>
-      authoredNodes.map((node) => ({
-        ...node,
-        selected: selected.has(node.id),
-      })),
-    [authoredNodes, selected],
-  );
   const authoredEdges: Edge[] = useMemo(
     () =>
       graph.edges.map((e) => {
@@ -324,29 +309,9 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
         } catch {
           /* Validation reports broken authored connections. */
         }
-        return {
-          id: e.id,
-          source: e.source,
-          sourceHandle: `${e.kind === 'data' ? 'data' : 'exec'}:${e.sourcePin}`,
-          target: e.target,
-          targetHandle: `${e.kind === 'data' ? 'data' : 'exec'}:${e.targetPin}`,
-          className: `${e.kind} pin-${type}`,
-          markerEnd:
-            e.kind === 'execution'
-              ? { type: MarkerType.ArrowClosed, width: 13, height: 13 }
-              : undefined,
-        };
+        return typedGraphEdge(e, type);
       }),
     [graph, scene, actions],
-  );
-  const viewEdges = useMemo(
-    () =>
-      authoredEdges.map((edge) => ({
-        ...edge,
-        selected: selectedEdges.has(edge.id),
-        className: `${edge.className}${insertionEdge === edge.id ? ' insertion-target' : ''}`,
-      })),
-    [authoredEdges, selectedEdges, insertionEdge],
   );
   const makeConnection = (
     connection: Connection,
@@ -600,30 +565,23 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
     }),
     [nodeScene, actions, resources, phase, characterReferences, argumentReferences],
   );
-  operations.current = {
-    run: (command) => {
-      if (command === 'delete') removeSelection();
-      else if (command === 'copy') {
-        setClipboard(copyGraphSelection(graph, selected));
-        pasteOffset.current = 48;
-      } else if (command === 'duplicate') pasteSelection(copyGraphSelection(graph, selected), 48);
-      else if (command === 'paste') pasteSelection();
-      else if (command === 'layout') autoLayout();
-      else if (command === 'undo') useEditorStore.getState().undoCutscene(scene.id);
-      else if (command === 'redo') useEditorStore.getState().redoCutscene(scene.id);
-    },
-    move: (nodes) =>
-      update((draft) => {
-        for (const node of nodes)
-          draft.nodes.find((n) => n.id === node.id)!.position = node.position;
-      }),
-    finishDrag: (nodes, edge) =>
-      update((draft) => {
-        for (const node of nodes)
-          draft.nodes.find((n) => n.id === node.id)!.position = node.position;
-        if (edge && nodes.length === 1) insertExecutionNode(draft, nodes[0].id, edge);
-      }),
-  };
+  function run(command: GraphCommand) {
+    if (command === 'delete') removeSelection();
+    else if (command === 'copy') {
+      setClipboard(copyGraphSelection(graph, selected));
+      pasteOffset.current = 48;
+    } else if (command === 'duplicate') pasteSelection(copyGraphSelection(graph, selected), 48);
+    else if (command === 'paste') pasteSelection();
+    else if (command === 'layout') autoLayout();
+    else if (command === 'undo') useEditorStore.getState().undoCutscene(scene.id);
+    else if (command === 'redo') useEditorStore.getState().redoCutscene(scene.id);
+  }
+  function move(nodes: { id: string; position: { x: number; y: number } }[], edge?: string) {
+    update((draft) => {
+      for (const node of nodes) draft.nodes.find((n) => n.id === node.id)!.position = node.position;
+      if (edge && nodes.length === 1) insertExecutionNode(draft, nodes[0].id, edge);
+    });
+  }
   return (
     <ResizableEditorLayout
       viewportBackground={false}
@@ -700,21 +658,19 @@ function GraphWorkspace({ scene, notice }: { scene: Cutscene; notice?: React.Rea
                   </Box>
                 )}
                 <GraphCanvas
-                  nodes={viewNodes}
-                  edges={viewEdges}
+                  editor={editor}
+                  nodes={authoredNodes}
+                  edges={authoredEdges}
                   nodeTypes={nodeTypes}
                   onConnect={connect}
-                  {...editor.canvasProps}
                   onEdgeDoubleClick={(_, edge) =>
                     update((draft) => {
                       draft.edges = draft.edges.filter((e) => e.id !== edge.id);
                     })
                   }
                   defaultViewport={{ x: 50, y: 110, zoom: 0.8 }}
-                >
-                  <Background gap={24} size={1} />
-                  <Controls showInteractive={false} />
-                </GraphCanvas>
+                  gridGap={24}
+                />
                 {spatial && map && (
                   <CutsceneSpatialEditor
                     map={map}

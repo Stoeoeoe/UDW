@@ -375,7 +375,7 @@ export class FileSystemManager {
       });
     } else {
       if (!this.projectRoot) throw new Error('No project open.');
-      const dir = await this.projectRoot.getDirectoryHandle(subDir || '.', { create: true });
+      const dir = subDir ? await this.projectRoot.getDirectoryHandle(subDir, { create: true }) : this.projectRoot;
       await this.writeJSONWeb(dir, filename, data);
     }
   }

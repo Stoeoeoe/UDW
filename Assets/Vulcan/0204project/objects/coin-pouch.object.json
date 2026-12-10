@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:coin-pouch",
+  "name": "Coin pouch",
+  "tags": [
+    "pouch",
+    "decor"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 608
+    }
+  ],
+  "folderPath": "Village"
+}

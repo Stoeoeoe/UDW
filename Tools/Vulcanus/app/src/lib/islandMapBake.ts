@@ -14,7 +14,7 @@ import type { IslandCandidateResource, IslandElementDefinition, Tile } from './i
 import { insideOutline } from './islandPondFeature';
 import { validateIslandCandidate } from './islandPlanner';
 import { randomStream } from './islandGeography';
-import { islandGroundCoverGrid } from './islandRelief';
+import { islandGroundCoverGrid, islandGroundMoisture } from './islandRelief';
 import { createElevationLayer, mapCliffCollisions } from './mapElevation';
 import { findMatchingTiles, getTerrainCornersFromTerrainData } from './terrainUtils';
 import { computeObjectInstanceSortDepth, getObjectDimensions, indexObjects } from './mapObjects';
@@ -347,6 +347,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
 
   const relief = elevation && {
     levels: [...elevation],
+    moisture: islandGroundMoisture(width, height, candidate.provenance.seed),
     slopes: [...candidate.slopes!],
     ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),
   };

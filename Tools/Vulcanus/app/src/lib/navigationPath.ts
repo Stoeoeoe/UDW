@@ -6,10 +6,11 @@ import type { CollisionDefinition, Map as GameMap, MapCollision, Tileset } from 
 import { computeNavigationCostGrid, type NavigationCostGrid } from './navigationCost';
 import { shapeToNormalizedPolygon } from './collisionUtils';
 import type { ObjectIndex } from './mapObjects';
-import { resolveTileAt } from './mapUtils';
+import { createTileReader } from './mapUtils';
 import { splitTileRef } from './tileRef';
 import { getWaterBitmap } from './waterMaskCache';
 import { searchGrid } from './gridPathSearch';
+import { pointInPolygon } from './mapGeometry';
 
 type Point = [number, number];
 
@@ -55,10 +56,11 @@ export function computeBlockedGrid(
   for (const layer of map.layers) {
     if (!layer.visible) continue;
     if (layer.kind === 'visual' || layer.kind === 'terrain') {
+      const readTile = createTileReader(map, layer.id, null);
       for (let y = 0; y < map.height; y++)
         for (let x = 0; x < map.width; x++) {
           if (blocked[y][x]) continue;
-          const tileRef = resolveTileAt(map, layer.id, x, y, null);
+          const tileRef = readTile(x, y);
           if (!tileRef) continue;
           const [tilesetId, index] = splitTileRef(tileRef);
           const tile = tilesets.get(tilesetId)?.tiles[parseInt(index, 10)];
@@ -184,7 +186,7 @@ export function polygonOverlapsBox(polygon: Point[], [min, max]: [Point, Point])
   const inBox = ([x, y]: Point) => x >= min[0] && x <= max[0] && y >= min[1] && y <= max[1];
   if (polygon.some(inBox)) return true;
   const corners: Point[] = [min, [max[0], min[1]], max, [min[0], max[1]]];
-  if (corners.some((corner) => pointInPolygon(corner, polygon))) return true;
+  if (corners.some((corner) => pointInPolygon(...corner, polygon))) return true;
   for (let i = 0; i < polygon.length; i++) {
     const a = polygon[i];
     const b = polygon[(i + 1) % polygon.length];
@@ -192,16 +194,6 @@ export function polygonOverlapsBox(polygon: Point[], [min, max]: [Point, Point])
       if (segmentsCross(a, b, corners[j], corners[(j + 1) % 4])) return true;
   }
   return false;
-}
-
-function pointInPolygon([x, y]: Point, polygon: Point[]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [xi, yi] = polygon[i];
-    const [xj, yj] = polygon[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
 }
 
 function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {

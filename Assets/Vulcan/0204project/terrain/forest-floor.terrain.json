@@ -1,0 +1,26 @@
+{
+  "id": "base:forest-floor",
+  "material": "ForestFloor",
+  "mapTerrainIds": [],
+  "edgePriority": 5,
+  "footsteps": {
+    "walk": "assets/terrain/grass-steps.wav",
+    "run": "assets/terrain/grass-steps.wav",
+    "minPitch": 0.8,
+    "maxPitch": 1.2,
+    "volume": 0.5
+  },
+  "tiles": "assets/terrain/ForestFloorTiles.png",
+  "farmable": true,
+  "variations": [],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/ForestFloorDetail.png",
+      "perTile": 0.5,
+      "edgeClearance": 1,
+      "clumpSize": 0,
+      "clumpAmount": 0
+    }
+  ],
+  "transitions": []
+}

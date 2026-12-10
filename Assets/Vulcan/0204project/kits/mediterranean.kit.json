@@ -12,8 +12,12 @@
     "orbitSun": {"color": "#ffffff", "intensity": 1.6, "x": -3, "y": 5, "z": 1},
     "orbitAmbient": {"color": "#ffffff", "intensity": 1.4},
     "shadows": {"groundColor": "#332744", "groundOpacity": 0.29, "contactColor": "#2a1827", "contactOpacity": 0.46, "beamPixels": 7, "sillPixels": 5, "sidePixels": 4},
-    "roof": {"overhang": 0.2, "frontRidgeSize": 0.54, "sideRidgeSize": 1.23, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.02, "rearRake": false, "kinds": ["gable", "hip", "shed"], "parapetHeight": 0.5, "copingPixels": 2, "eavePixels": 3, "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8"},
-    "facade": {"plinthHeight": 0.5, "plinthDepthPixels": 2, "beamHeight": 0.25, "postPixels": 3, "trimProjection": 0.05, "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 1, "sillOverhangPixels": 4, "ventTint": "#ffffff"},
+    "interior": {"boundOutline": "#2b211a", "boundColor": "#5c4c38", "boundPixels": 5, "borderColor": "#c98b4f", "borderLineColor": "#4e2c1a", "borderOutlineColor": "#24140e"},
+    "roof": {"overhang": 0.2, "frontRidgeSize": 0.54, "sideRidgeSize": 0.5, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.02, "rearRake": false, "kinds": ["gable", "hip", "shed"],
+      "shadeVariation": 6,
+      "mossAmount": 0.15, "chipAmount": 0.1, "fineWear": 0.2,
+      "parapetHeight": 0.5, "copingPixels": 2, "eavePixels": 3, "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8"},
+    "facade": {"plinthHeight": 0.5, "plinthDepthPixels": 1, "beamHeight": 0.25, "postPixels": 3, "trimProjection": 0.125, "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 0, "sillOverhangPixels": 4, "ventTint": "#ffffff"},
     "adornments": {
       "weathering": {"color": "#705b44", "strength": 0.28, "scalePixels": 14},
       "rules": [
@@ -24,8 +28,74 @@
       ]
     },
     "pieces": {
-      "door": "door_arch", "smallWindow": "window_arch_glazed", "window": "window_arch_medium", "largeWindow": "window_arch_large", "vent": "vent_arch",
-      "roofMaterial": "roof_slate_coarse", "ridgeMaterial": "", "wall": "", "gableFill": "timber", "frame": "timber", "foundation": "ashlar_foundation", "trim": "stone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge"
+      "door": "door_panelled", "smallWindow": "window_shutters_small", "window": "window_grille", "largeWindow": "window_shutters_large", "vent": "vent_arch",
+      "roofMaterial": "roof_slate_coarse", "ridgeMaterial": "", "wall": "", "gableFill": "timber", "frame": "timber", "foundation": "ashlar_foundation", "trim": "stone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "wainscot": "wood_vertical", "stairs": "timber"
     }
-  }
+  },
+  "roomKinds": [
+    {"id": "bedroom", "name": "Bedroom", "rules": [
+        {"id": "bed", "tag": "bed", "count": [1, 1]},
+        {"id": "chest", "tag": "chest", "count": [1, 1], "near": "bed"},
+        {"id": "back-row", "tag": "back-row", "count": [1, 1], "perWall": 5},
+        {"id": "bench", "tag": "bench", "count": [0, 1]},
+        {"id": "over-bed", "tag": "painting", "count": [0, 1], "near": "bed"},
+        {"id": "wall-decor", "tag": "wall-decor", "count": [1, 1], "perWall": 3},
+        {"id": "fillers", "tag": "filler", "count": [1, 1], "perTiles": 20, "spread": true},
+        {"id": "rug", "tag": "rug", "count": [0, 1], "near": "bed"}
+      ]},
+    {"id": "kitchen", "name": "Kitchen", "rules": [
+        {"id": "oven", "tag": "oven", "count": [1, 1]},
+        {"id": "counter", "tag": "counter", "count": [1, 1], "perWall": 6},
+        {"id": "flour", "tag": "sack", "count": [1, 2], "onlyIn": "baker", "near": "oven"},
+        {"id": "barrels", "tag": "barrel", "count": [0, 1], "perTiles": 30, "near": "oven"},
+        {"id": "sacks", "tag": "sack", "count": [0, 1], "perTiles": 40, "near": "oven"},
+        {"id": "table", "tag": "dining", "count": [1, 1]},
+        {"id": "cupboard", "tag": "cupboard", "count": [0, 1], "perWall": 6},
+        {"id": "over-oven", "tag": "herbs", "count": [1, 1], "near": "oven"},
+        {"id": "milk", "tag": "bucket", "count": [1, 1], "onlyIn": "dairy"},
+        {"id": "fish-crate", "tag": "crate", "count": [1, 1], "onlyIn": "fish"},
+        {"id": "wine-crate", "tag": "crate", "count": [0, 1], "onlyIn": "wine"},
+        {"id": "wall-decor", "tag": "wall-decor", "count": [1, 1], "perWall": 3},
+        {"id": "fillers", "tag": "filler", "count": [0, 1], "perTiles": 20, "spread": true},
+        {"id": "doormat", "tag": "doormat", "count": [0, 1]}
+      ]},
+    {"id": "storage", "name": "Storage", "rules": [
+        {"id": "wine-jars", "tag": "amphora", "count": [1, 2], "onlyIn": "wine"},
+        {"id": "wine-rack", "tag": "wine-rack", "count": [1, 1], "perWall": 6, "onlyIn": "wine"},
+        {"id": "crates", "tag": "crate", "count": [1, 1], "perTiles": 15},
+        {"id": "barrels", "tag": "barrel", "count": [1, 1], "perTiles": 20},
+        {"id": "sacks", "tag": "sack", "count": [0, 1], "perTiles": 20},
+        {"id": "amphora", "tag": "amphora", "count": [0, 1]},
+        {"id": "wall-decor", "tag": "wall-decor", "count": [1, 1], "perWall": 4}
+      ]},
+    {"id": "workshop", "name": "Workshop", "rules": [
+        {"id": "furnace", "tag": "furnace", "count": [1, 1], "onlyIn": "smith"},
+        {"id": "anvil", "tag": "anvil", "count": [1, 1], "onlyIn": "smith", "near": "furnace"},
+        {"id": "firewood", "tag": "firewood", "count": [0, 1], "onlyIn": "smith", "near": "furnace"},
+        {"id": "workbench", "tag": "workbench", "count": [1, 1]},
+        {"id": "back-row", "tag": "back-row", "count": [0, 1], "perWall": 6},
+        {"id": "crates", "tag": "crate", "count": [1, 1], "perTiles": 20, "near": "workbench"},
+        {"id": "barrels", "tag": "barrel", "count": [0, 1], "perTiles": 20},
+        {"id": "sacks", "tag": "sack", "count": [0, 1], "perTiles": 25},
+        {"id": "wood", "tag": "firewood", "count": [0, 1]},
+        {"id": "wall-decor", "tag": "wall-decor", "count": [1, 1], "perWall": 3},
+        {"id": "fillers", "tag": "filler", "count": [0, 1], "perTiles": 20, "spread": true},
+        {"id": "doormat", "tag": "doormat", "count": [0, 1]}
+      ]},
+    {"id": "multi-purpose", "name": "Multi-purpose", "rules": [
+        {"id": "bed", "tag": "bed", "count": [1, 1]},
+        {"id": "oven", "tag": "oven", "count": [1, 1]},
+        {"id": "chest", "tag": "chest", "count": [0, 1], "near": "bed"},
+        {"id": "barrels", "tag": "barrel", "count": [0, 1], "perTiles": 25, "near": "oven"},
+        {"id": "sacks", "tag": "sack", "count": [0, 1], "perTiles": 25, "near": "oven"},
+        {"id": "table", "tag": "dining", "count": [1, 1]},
+        {"id": "back-row", "tag": "back-row", "count": [1, 1], "perWall": 5},
+        {"id": "over-bed", "tag": "painting", "count": [0, 1], "near": "bed"},
+        {"id": "over-oven", "tag": "herbs", "count": [0, 1], "near": "oven"},
+        {"id": "wall-decor", "tag": "wall-decor", "count": [1, 1], "perWall": 3},
+        {"id": "fillers", "tag": "filler", "count": [0, 1], "perTiles": 20, "spread": true},
+        {"id": "doormat", "tag": "doormat", "count": [0, 1]},
+        {"id": "rug", "tag": "rug", "count": [0, 1], "near": "bed"}
+      ]}
+  ]
 }

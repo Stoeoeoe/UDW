@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:peg-rack-with-jug",
+  "name": "Peg rack with jug",
+  "tags": [
+    "rack",
+    "decor",
+    "wall-decor"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 630
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 631
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 662
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 663
+    }
+  ],
+  "furnishing": {
+    "stance": "wall-hung",
+    "hang": 18
+  },
+  "folderPath": "Village"
+}

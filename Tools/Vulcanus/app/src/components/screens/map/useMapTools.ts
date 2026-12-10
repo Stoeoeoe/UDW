@@ -1,3 +1,4 @@
+import { pointInPolygon, resizeMapRectangle, snapMapPixel } from '../../../lib/mapGeometry';
 import { buildingInstanceAt, placementOrigin } from '../../../lib/buildings/mapPlacement';
 import { useCallback, useRef, useEffect } from 'react';
 import { Viewport } from 'pixi-viewport';
@@ -11,6 +12,7 @@ import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import {
   screenToTile as screenToTileUtil,
   screenToWorld as screenToWorldUtil,
+  worldToMapCell,
 } from '../../../lib/viewportUtils';
 import { saveMapDebounced } from '../../../lib/saveManager';
 import { getTriggerCenter } from '../../../lib/locationLinkUtils';
@@ -175,8 +177,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   // Convert screen coordinates to tile coordinates (delegates to shared util)
   const screenToTile = useCallback(
     (clientX: number, clientY: number): { x: number; y: number } | null =>
-      screenToTileUtil(viewport, clientX, clientY),
-    [viewport],
+      screenToTileUtil(viewport, clientX, clientY, projectTileSize),
+    [viewport, projectTileSize],
   );
 
   // Build pattern (delegates to shared util)
@@ -194,13 +196,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
 
   const snapWorldPosition = useCallback(
     (x: number, y: number): [number, number] => {
-      if (entitySnapMode === 'grid') {
-        return [
-          Math.floor(x / projectTileSize) * projectTileSize,
-          Math.floor(y / projectTileSize) * projectTileSize,
-        ];
-      }
-      return [Math.round(x), Math.round(y)];
+      return [snapMapPixel(x, projectTileSize, entitySnapMode), snapMapPixel(y, projectTileSize, entitySnapMode)];
     },
     [entitySnapMode, projectTileSize],
   );
@@ -348,21 +344,6 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   );
 
   // Returns { trigger, handle } where handle is 'body' | 'nw'|'ne'|'sw'|'se'|'left'|'right'|'top'|'bottom'
-  // Point-in-polygon using ray casting
-  const pointInPolygon = useCallback(
-    (px: number, py: number, points: [number, number][]): boolean => {
-      let inside = false;
-      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [xi, yi] = points[i];
-        const [xj, yj] = points[j];
-        const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
-        if (intersect) inside = !inside;
-      }
-      return inside;
-    },
-    [],
-  );
-
   const hitTestTrigger = useCallback(
     (worldX: number, worldY: number): { trigger: MapTrigger; handle: string } | undefined => {
       const triggers = currentMap?.spatialPrimitives?.triggers ?? [];
@@ -447,7 +428,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       }
       return undefined;
     },
-    [currentMap, pointInPolygon],
+    [currentMap],
   );
 
   const hitTestCollision = useCallback(
@@ -539,7 +520,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       }
       return undefined;
     },
-    [currentMap, pointInPolygon],
+    [currentMap],
   );
 
   // Handle pointer down
@@ -548,9 +529,9 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       if (!viewport || !currentMap) return;
       if (e.button === 1) return; // middle mouse → viewport pan
 
-      const tile = screenToTile(e.clientX, e.clientY);
       const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
-      if (!tile && !worldPos) return;
+      if (!worldPos) return;
+      const tile = worldToMapCell(worldPos, projectTileSize);
       if (e.button === 0 && worldPos && beginElevation(worldPos)) return;
       const { x: tx, y: ty } = tile ?? { x: 0, y: 0 };
       const inBounds =
@@ -741,12 +722,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       if (activeTool === 'anchorPlace' && e.button === 0 && inBounds && worldPos) {
         const snapMode = useEditorStore.getState().entitySnapMode;
         const position: [number, number] =
-          snapMode === 'grid'
-            ? [
-                Math.floor(worldPos.x / projectTileSize) * projectTileSize,
-                Math.floor(worldPos.y / projectTileSize) * projectTileSize,
-              ]
-            : [Math.round(worldPos.x), Math.round(worldPos.y)];
+          [snapMapPixel(worldPos.x, projectTileSize, snapMode), snapMapPixel(worldPos.y, projectTileSize, snapMode)];
         addAnchor({
           id: `anchor-${Date.now()}`,
           name: 'Anchor',
@@ -770,14 +746,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       // ── Trigger tools ───────────────────────────────────────────────────────
       if (activeTool === 'triggerPlace' && e.button === 0 && inBounds && worldPos) {
         const { entitySnapMode: snapMode } = useEditorStore.getState();
-        const snappedX =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.x / projectTileSize) * projectTileSize
-            : Math.round(worldPos.x);
-        const snappedY =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.y / projectTileSize) * projectTileSize
-            : Math.round(worldPos.y);
+        const snappedX = snapMapPixel(worldPos.x, projectTileSize, snapMode);
+        const snappedY = snapMapPixel(worldPos.y, projectTileSize, snapMode);
         triggerPlaceStartRef.current = { x: snappedX, y: snappedY };
         startHistoryBatch();
         return;
@@ -786,14 +756,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       // Polygon pen tool — each left-click adds a vertex; close when near the start
       if (activeTool === 'triggerPolygon' && e.button === 0 && inBounds && worldPos) {
         const { entitySnapMode: snapMode } = useEditorStore.getState();
-        const snappedX =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.x / projectTileSize) * projectTileSize
-            : Math.round(worldPos.x);
-        const snappedY =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.y / projectTileSize) * projectTileSize
-            : Math.round(worldPos.y);
+        const snappedX = snapMapPixel(worldPos.x, projectTileSize, snapMode);
+        const snappedY = snapMapPixel(worldPos.y, projectTileSize, snapMode);
         const pts = polygonDrawPointsRef.current ?? [];
         const CLOSE_DIST = projectTileSize * 0.75;
         if (pts.length >= 3) {
@@ -1293,9 +1257,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         setHoveredWorldPosition(null);
       }
 
-      const tile = activeTool.startsWith('elevation') && worldPos
-        ? { x: Math.floor(worldPos.x / projectTileSize), y: Math.floor(worldPos.y / projectTileSize) }
-        : screenToTile(e.clientX, e.clientY);
+      const tile = worldPos && worldToMapCell(worldPos, projectTileSize);
       if (tile) {
         setHoveredTile({ x: tile.x, y: tile.y });
       } else {
@@ -1418,15 +1380,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           const offset = dragOffsetRef.current ?? { x: 0, y: 0 };
           const rawX = worldPos.x - offset.x;
           const rawY = worldPos.y - offset.y;
-          let position: [number, number];
-          if (snapMode === 'grid') {
-            position = [
-              Math.floor(rawX / projectTileSize) * projectTileSize,
-              Math.floor(rawY / projectTileSize) * projectTileSize,
-            ];
-          } else {
-            position = [Math.round(rawX), Math.round(rawY)];
-          }
+          const position: [number, number] = [snapMapPixel(rawX, projectTileSize, snapMode), snapMapPixel(rawY, projectTileSize, snapMode)];
           moveEntity(draggingEntityRef.current, position);
         }
       }
@@ -1437,12 +1391,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         const rawX = worldPos.x - offset.x;
         const rawY = worldPos.y - offset.y;
         const position: [number, number] =
-          snapMode === 'grid'
-            ? [
-                Math.floor(rawX / projectTileSize) * projectTileSize,
-                Math.floor(rawY / projectTileSize) * projectTileSize,
-              ]
-            : [Math.round(rawX), Math.round(rawY)];
+          [snapMapPixel(rawX, projectTileSize, snapMode), snapMapPixel(rawY, projectTileSize, snapMode)];
         updateAnchor(draggingAnchorRef.current, { position }, true);
       }
 
@@ -1461,13 +1410,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           const { entitySnapMode: snapMode } = useEditorStore.getState();
           let nx = worldPos.x;
           let ny = worldPos.y;
-          if (snapMode === 'grid') {
-            nx = Math.floor(nx / projectTileSize) * projectTileSize;
-            ny = Math.floor(ny / projectTileSize) * projectTileSize;
-          } else {
-            nx = Math.round(nx);
-            ny = Math.round(ny);
-          }
+          nx = snapMapPixel(nx, projectTileSize, snapMode);
+          ny = snapMapPixel(ny, projectTileSize, snapMode);
           const newPoints: [number, number][] = trigger.points.map((p, i) =>
             i === vertIdx ? [nx, ny] : p,
           );
@@ -1492,14 +1436,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           const offset = dragTriggerOffsetRef.current ?? { x: 0, y: 0 };
           const rawX = worldPos.x - offset.x;
           const rawY = worldPos.y - offset.y;
-          const snappedX =
-            snapMode === 'grid'
-              ? Math.floor(rawX / projectTileSize) * projectTileSize
-              : Math.round(rawX);
-          const snappedY =
-            snapMode === 'grid'
-              ? Math.floor(rawY / projectTileSize) * projectTileSize
-              : Math.round(rawY);
+          const snappedX = snapMapPixel(rawX, projectTileSize, snapMode);
+          const snappedY = snapMapPixel(rawY, projectTileSize, snapMode);
           const [origX, origY] = trigger.position;
           const dx = snappedX - origX;
           const dy = snappedY - origY;
@@ -1514,14 +1452,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           const offset = dragTriggerOffsetRef.current ?? { x: 0, y: 0 };
           const rawX = worldPos.x - offset.x;
           const rawY = worldPos.y - offset.y;
-          const snappedX =
-            snapMode === 'grid'
-              ? Math.floor(rawX / projectTileSize) * projectTileSize
-              : Math.round(rawX);
-          const snappedY =
-            snapMode === 'grid'
-              ? Math.floor(rawY / projectTileSize) * projectTileSize
-              : Math.round(rawY);
+          const snappedX = snapMapPixel(rawX, projectTileSize, snapMode);
+          const snappedY = snapMapPixel(rawY, projectTileSize, snapMode);
           updateTrigger(triggerId, { position: [snappedX, snappedY] }, true);
         }
       }
@@ -1539,63 +1471,9 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         const init = dragTriggerInitialRef.current;
         const handle = draggingTriggerHandleRef.current;
         const { entitySnapMode: snapMode } = useEditorStore.getState();
-        const px =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.x / projectTileSize) * projectTileSize
-            : Math.round(worldPos.x);
-        const py =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.y / projectTileSize) * projectTileSize
-            : Math.round(worldPos.y);
-        const MIN = 1;
-
-        let nx = init.x,
-          ny = init.y,
-          nw = init.w,
-          nh = init.h;
-        switch (handle) {
-          case 'nw':
-            nx = px;
-            ny = py;
-            nw = init.x + init.w - px;
-            nh = init.y + init.h - py;
-            break;
-          case 'ne':
-            ny = py;
-            nw = px - init.x;
-            nh = init.y + init.h - py;
-            break;
-          case 'sw':
-            nx = px;
-            nw = init.x + init.w - px;
-            nh = py - init.y;
-            break;
-          case 'se':
-            nw = px - init.x;
-            nh = py - init.y;
-            break;
-          case 'left':
-            nx = px;
-            nw = init.x + init.w - px;
-            break;
-          case 'right':
-            nw = px - init.x;
-            break;
-          case 'top':
-            ny = py;
-            nh = init.y + init.h - py;
-            break;
-          case 'bottom':
-            nh = py - init.y;
-            break;
-        }
-        if (nw < MIN) nw = MIN;
-        if (nh < MIN) nh = MIN;
-        updateTrigger(
-          selectedId,
-          { position: [Math.round(nx), Math.round(ny)], size: [Math.round(nw), Math.round(nh)] },
-          true,
-        );
+        const px = snapMapPixel(worldPos.x, projectTileSize, snapMode);
+        const py = snapMapPixel(worldPos.y, projectTileSize, snapMode);
+        updateTrigger(selectedId, resizeMapRectangle(init, handle, px, py), true);
       }
 
       // triggerPlace drag — show draw preview
@@ -1670,13 +1548,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           const { entitySnapMode: snapMode } = useEditorStore.getState();
           let nx = worldPos.x;
           let ny = worldPos.y;
-          if (snapMode === 'grid') {
-            nx = Math.floor(nx / projectTileSize) * projectTileSize;
-            ny = Math.floor(ny / projectTileSize) * projectTileSize;
-          } else {
-            nx = Math.round(nx);
-            ny = Math.round(ny);
-          }
+          nx = snapMapPixel(nx, projectTileSize, snapMode);
+          ny = snapMapPixel(ny, projectTileSize, snapMode);
           const newPoints: [number, number][] = col.points.map((p, i) =>
             i === vertIdx ? [nx, ny] : p,
           );
@@ -1700,14 +1573,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         const offset = dragCollisionOffsetRef.current ?? { x: 0, y: 0 };
         const rawX = worldPos.x - offset.x;
         const rawY = worldPos.y - offset.y;
-        const snappedX =
-          snapMode === 'grid'
-            ? Math.floor(rawX / projectTileSize) * projectTileSize
-            : Math.round(rawX);
-        const snappedY =
-          snapMode === 'grid'
-            ? Math.floor(rawY / projectTileSize) * projectTileSize
-            : Math.round(rawY);
+        const snappedX = snapMapPixel(rawX, projectTileSize, snapMode);
+        const snappedY = snapMapPixel(rawY, projectTileSize, snapMode);
         if (col.shape === 'polygon' && col.points) {
           const [origX, origY] = col.position;
           const dx = snappedX - origX;
@@ -1752,62 +1619,9 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         const init = dragCollisionInitialRef.current;
         const handle = draggingCollisionHandleRef.current;
         const { entitySnapMode: snapMode } = useEditorStore.getState();
-        const px =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.x / projectTileSize) * projectTileSize
-            : Math.round(worldPos.x);
-        const py =
-          snapMode === 'grid'
-            ? Math.floor(worldPos.y / projectTileSize) * projectTileSize
-            : Math.round(worldPos.y);
-        const MIN = 1;
-        let nx = init.x ?? 0,
-          ny = init.y ?? 0,
-          nw = init.w ?? projectTileSize,
-          nh = init.h ?? projectTileSize;
-        switch (handle) {
-          case 'nw':
-            nx = px;
-            ny = py;
-            nw = (init.x ?? 0) + (init.w ?? 0) - px;
-            nh = (init.y ?? 0) + (init.h ?? 0) - py;
-            break;
-          case 'ne':
-            ny = py;
-            nw = px - (init.x ?? 0);
-            nh = (init.y ?? 0) + (init.h ?? 0) - py;
-            break;
-          case 'sw':
-            nx = px;
-            nw = (init.x ?? 0) + (init.w ?? 0) - px;
-            nh = py - (init.y ?? 0);
-            break;
-          case 'se':
-            nw = px - (init.x ?? 0);
-            nh = py - (init.y ?? 0);
-            break;
-          case 'left':
-            nx = px;
-            nw = (init.x ?? 0) + (init.w ?? 0) - px;
-            break;
-          case 'right':
-            nw = px - (init.x ?? 0);
-            break;
-          case 'top':
-            ny = py;
-            nh = (init.y ?? 0) + (init.h ?? 0) - py;
-            break;
-          case 'bottom':
-            nh = py - (init.y ?? 0);
-            break;
-        }
-        if (nw < MIN) nw = MIN;
-        if (nh < MIN) nh = MIN;
-        updateCollision(
-          selectedId,
-          { position: [Math.round(nx), Math.round(ny)], size: [Math.round(nw), Math.round(nh)] },
-          true,
-        );
+        const px = snapMapPixel(worldPos.x, projectTileSize, snapMode);
+        const py = snapMapPixel(worldPos.y, projectTileSize, snapMode);
+        updateCollision(selectedId, resizeMapRectangle({ x: init.x, y: init.y, w: init.w!, h: init.h! }, handle, px, py), true);
       }
 
       // Paint/erase while dragging in point mode - use applyShape for proper brush/stencil support
@@ -2303,7 +2117,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         const start = triggerPlaceStartRef.current;
         const { entitySnapMode: snapMode } = useEditorStore.getState();
         const snapFn = (v: number) =>
-          snapMode === 'grid' ? Math.floor(v / projectTileSize) * projectTileSize : Math.round(v);
+          snapMapPixel(v, projectTileSize, snapMode);
         const endX = worldPos ? snapFn(worldPos.x) : start.x;
         const endY = worldPos ? snapFn(worldPos.y) : start.y;
         const x = Math.min(start.x, endX);

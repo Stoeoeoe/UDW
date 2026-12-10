@@ -4,8 +4,6 @@
   "id": "base:chapel",
   "name": "Chapel with Bell Tower",
   "kit": "base:mediterranean",
-  "width": 17,
-  "depth": 21,
   "massing": {
     "blocks": [
       {
@@ -34,11 +32,7 @@
           "kind": "gable",
           "ridge": "x",
           "rise": 1.5
-        },
-        "widthRange": [
-          10,
-          12
-        ]
+        }
       },
       {
         "id": "belfry",
@@ -47,16 +41,17 @@
         "width": 3,
         "depth": 2,
         "storeys": 2,
-        "height": 5.75,
+        "height": 7,
         "roof": {
-          "kind": "hip",
-          "rise": 1.25
+          "kind": "gable",
+          "ridge": "y",
+          "rise": 0.75
         }
       }
     ],
     "entrance": {
       "id": "entrance",
-      "x": 5,
+      "x": 4,
       "y": 9,
       "side": "south"
     },
@@ -121,28 +116,6 @@
   },
   "floors": [
     {
-      "height": 3.25,
-      "footprint": [
-        {
-          "x": 3,
-          "y": 0,
-          "width": 11,
-          "depth": 17
-        },
-        {
-          "x": 0,
-          "y": 6,
-          "width": 17,
-          "depth": 5,
-          "height": 2.75
-        },
-        {
-          "x": 6,
-          "y": 17,
-          "width": 5,
-          "depth": 4
-        }
-      ],
       "innerWalls": [
         {
           "x": 7,
@@ -187,18 +160,40 @@
         {
           "id": "west-front-arch",
           "kind": "window",
-          "size": "large",
+          "size": "small",
           "x": 4,
           "y": 16
         },
         {
           "id": "east-front-arch",
           "kind": "window",
-          "size": "large",
+          "size": "small",
           "x": 12,
           "y": 16
         }
-      ]
+      ],
+      "footprint": [
+        {
+          "x": 3,
+          "y": 0,
+          "width": 11,
+          "depth": 17
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "width": 17,
+          "depth": 5,
+          "height": 2.75
+        },
+        {
+          "x": 6,
+          "y": 17,
+          "width": 5,
+          "depth": 4
+        }
+      ],
+      "height": 3.25
     }
   ],
   "roof": {}

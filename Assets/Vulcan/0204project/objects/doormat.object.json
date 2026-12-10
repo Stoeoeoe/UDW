@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:doormat",
+  "name": "Door mat",
+  "description": "A woven straw mat inside a door, one tile wide like the door.",
+  "tags": [
+    "doormat",
+    "decor"
+  ],
+  "tilesetId": "base:interior_drafts",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 0
+    }
+  ],
+  "furnishing": {
+    "stance": "doormat"
+  },
+  "folderPath": "Drafts"
+}

@@ -55,7 +55,7 @@ function itemColor(item: MassingItem, index: number) {
 /** The massing a drag in progress would leave, and the ID of a drawn block or hole. */
 function draggedBy(building: Building, kit: ArchitectureKit, drag: Drag): { massing: BuildingMassing; id?: string } {
   const massing = building.massing!;
-  if (drag.kind === 'plan') return draggedMassing(massing, building, drag.drag);
+  if (drag.kind === 'plan') return draggedMassing(massing, drag.drag);
   const block = massing.blocks.find(({ id }) => id === drag.id)!;
   const moved = withDraggedHeight(block, drag.handle, blockHeight(block, kit), drag.to - drag.from);
   return { massing: { ...massing, blocks: massing.blocks.map((entry) => entry === block ? moved : entry) } };
@@ -261,17 +261,13 @@ export function MassingView3D({ building, kit, tool, selection, onSelect, onChan
         model.add(knob);
       }
     }
-    // Ground a tile wider than the massing all round, and the plan bounds that blocks and holes stay inside.
+    // Ground a tile wider than the massing all round.
     const left = Math.min(...massing.blocks.map(({ x }) => x)) - 1;
     const top = Math.min(...massing.blocks.map(({ y }) => y)) - 1;
     const right = Math.max(...massing.blocks.map(({ x, width }) => x + width)) + 1;
     const bottom = Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) + 1;
     model.add(new THREE.Mesh(new THREE.PlaneGeometry(right - left, bottom - top).rotateX(-Math.PI / 2)
       .translate((left + right) / 2, -0.01, (top + bottom) / 2), new THREE.MeshLambertMaterial({ color: BUILDING_PLAN_WALL_HEX })));
-    const { width, depth } = building;
-    model.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
-      [[0, 0], [width, 0], [width, depth], [0, depth]].map(([x, y]) => new THREE.Vector3(x, 0.01, y))),
-    new THREE.LineBasicMaterial({ color: BUILDING_PLAN_SELECTION_HEX, transparent: true, opacity: 0.5 })));
     if (current.framed) orbit.render();
     else {
       orbit.frame();

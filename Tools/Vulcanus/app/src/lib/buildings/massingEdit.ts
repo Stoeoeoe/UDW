@@ -1,6 +1,6 @@
 import type { BlockRoof, Building, BuildingArea, BuildingBlock, BuildingHole, BuildingMassing, CompassSide } from '../../types/building';
 import { exteriorTiles } from './exterior';
-import { buildGrid, isInside, isOpenAir, wallDirections } from './grid';
+import { buildGrid, draggedRectangle, insideArea, isInside, isOpenAir, wallDirections } from './grid';
 import { floorPlan } from './plan';
 
 type Point = { x: number; y: number };
@@ -13,8 +13,6 @@ type Marker = Point & { side: CompassSide };
 const EDGE_PICK = 0.3;
 
 const direction = (side: CompassSide) => wallDirections.find((entry) => entry.side === side)!;
-const inside = ({ x, y, width, depth }: BuildingArea, cell: Point) =>
-  cell.x >= x && cell.x < x + width && cell.y >= y && cell.y < y + depth;
 
 export function roofLabel(roof: BlockRoof) {
   if (roof.kind === 'flat') return 'flat';
@@ -38,10 +36,10 @@ export function massingAt(massing: BuildingMassing, point: Point): MassingItem |
   if (near(massing.entrance)) return { kind: 'entrance' };
   const door = (massing.doors ?? []).find(near);
   if (door) return { kind: 'door', id: door.id };
-  const hole = (massing.holes ?? []).find((area) => inside(area, cell));
+  const hole = (massing.holes ?? []).find((area) => insideArea(area, cell.x, cell.y));
   if (hole) return { kind: 'hole', id: hole.id };
   // The smallest block wins where blocks overlap, so a tower inside a hall stays reachable.
-  const blocks = massing.blocks.filter((area) => inside(area, cell))
+  const blocks = massing.blocks.filter((area) => insideArea(area, cell.x, cell.y))
     .sort((a, b) => a.width * a.depth - b.width * b.depth);
   return blocks.length ? { kind: 'block', id: blocks[0].id } : null;
 }
@@ -57,7 +55,7 @@ export function labelAnchor(massing: BuildingMassing, block: BuildingBlock) {
   const free = new Set<string>();
   for (let y = block.y; y < block.y + block.depth; y++)
     for (let x = block.x; x < block.x + block.width; x++)
-      if (!smaller.some((other) => inside(other, { x, y }))) free.add(`${x},${y}`);
+      if (!smaller.some((other) => insideArea(other, x, y))) free.add(`${x},${y}`);
   let best: Point[] = [];
   const seen = new Set<string>();
   for (const start of free) {
@@ -128,31 +126,40 @@ export const handleCursor = (handle: AreaHandle) =>
     ? (handle.west ? handle.north : handle.south) ? 'nwse-resize' : 'nesw-resize'
     : handle.west || handle.east ? 'ew-resize' : 'ns-resize';
 
-/** An area moved by whole tiles, or with its grabbed edges moved, kept inside the plan bounds and at least a tile. */
-export function draggedArea<T extends BuildingArea>(
-  area: T, by: Point, bounds: { width: number; depth: number }, handle?: AreaHandle,
-): T {
+/**
+ * An area moved by whole tiles, or with its grabbed edges moved, at least a tile. It may leave the massing's west or
+ * north edge; the massing shifts back to the origin when it is saved.
+ */
+export function draggedArea<T extends BuildingArea>(area: T, by: Point, handle?: AreaHandle): T {
   const dx = Math.round(by.x);
   const dy = Math.round(by.y);
-  if (!handle) return {
-    ...area,
-    x: Math.max(0, Math.min(bounds.width - area.width, area.x + dx)),
-    y: Math.max(0, Math.min(bounds.depth - area.depth, area.y + dy)),
-  };
+  if (!handle) return { ...area, x: area.x + dx, y: area.y + dy };
   let [west, east, north, south] = [area.x, area.x + area.width, area.y, area.y + area.depth];
-  if (handle.west) west = Math.max(0, Math.min(east - 1, west + dx));
-  if (handle.east) east = Math.min(bounds.width, Math.max(west + 1, east + dx));
-  if (handle.north) north = Math.max(0, Math.min(south - 1, north + dy));
-  if (handle.south) south = Math.min(bounds.depth, Math.max(north + 1, south + dy));
+  if (handle.west) west = Math.min(east - 1, west + dx);
+  if (handle.east) east = Math.max(west + 1, east + dx);
+  if (handle.north) north = Math.min(south - 1, north + dy);
+  if (handle.south) south = Math.max(north + 1, south + dy);
   return { ...area, x: west, y: north, width: east - west, depth: south - north };
 }
 
-/** The tiles spanned by a drag from one point to another, inside the plan bounds. */
-export function draggedRectangle(from: Point, to: Point, bounds: { width: number; depth: number }): BuildingArea {
-  const clamp = (value: number, size: number) => Math.max(0, Math.min(size - 1, Math.floor(value)));
-  const [ax, bx] = [clamp(from.x, bounds.width), clamp(to.x, bounds.width)];
-  const [ay, by] = [clamp(from.y, bounds.depth), clamp(to.y, bounds.depth)];
-  return { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(ax - bx) + 1, depth: Math.abs(ay - by) + 1 };
+/**
+ * The massing moved so that its blocks start at the origin, when a block or hole was moved, resized or drawn west or
+ * north of it. Everything else that reads the massing counts from the origin.
+ */
+export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
+  const areas = [...massing.blocks, ...massing.holes ?? []];
+  const dx = Math.max(0, -Math.min(...areas.map(({ x }) => x)));
+  const dy = Math.max(0, -Math.min(...areas.map(({ y }) => y)));
+  if (!dx && !dy) return massing;
+  const shift = <T extends Point>(item: T): T => ({ ...item, x: item.x + dx, y: item.y + dy });
+  return {
+    ...massing,
+    blocks: massing.blocks.map(shift),
+    ...(massing.holes && { holes: massing.holes.map(shift) }),
+    entrance: shift(massing.entrance),
+    ...(massing.doors && { doors: massing.doors.map(shift) }),
+    ...(massing.windows && { windows: massing.windows.map(shift) }),
+  };
 }
 
 /** The outer wall edge of the shell nearest a point, within half a tile of it. */
@@ -174,16 +181,27 @@ export function wallEdgeAt(massing: BuildingMassing, point: Point): Marker | nul
   return best;
 }
 
-/** The massing with a block or hole replaced. A moved block carries the openings on its own tiles along. */
+/**
+ * The massing with a block or hole replaced. A moved block carries the openings on its own tiles along; a resized one
+ * carries those on a moved edge with the edge, and keeps those on the other edges within its new length.
+ */
 export function withArea(massing: BuildingMassing, kind: 'block' | 'hole', area: BuildingBlock | BuildingHole): BuildingMassing {
   if (kind === 'hole') return { ...massing, holes: massing.holes!.map((hole) => hole.id === area.id ? area : hole) };
   const before = massing.blocks.find(({ id }) => id === area.id)!;
   const blocks = massing.blocks.map((block) => block.id === area.id ? area as BuildingBlock : block);
-  if (before.width !== area.width || before.depth !== area.depth) return { ...massing, blocks };
   const [dx, dy] = [area.x - before.x, area.y - before.y];
-  const carry = <T extends Marker>(opening: T): T => inside(before, opening) &&
-    !massing.blocks.some((other) => other !== before && inside(other, opening))
-    ? { ...opening, x: opening.x + dx, y: opening.y + dy } : opening;
+  const resized = before.width !== area.width || before.depth !== area.depth;
+  const clamp = (value: number, from: number, size: number) => Math.max(from, Math.min(from + size - 1, value));
+  const onEdge = ({ x, y, side }: Marker) =>
+    side === 'west' ? x === before.x : side === 'east' ? x === before.x + before.width - 1
+      : side === 'north' ? y === before.y : y === before.y + before.depth - 1;
+  const resize = <T extends Marker>(opening: T): T => !onEdge(opening) ? opening
+    : opening.side === 'west' || opening.side === 'east'
+      ? { ...opening, x: opening.side === 'west' ? area.x : area.x + area.width - 1, y: clamp(opening.y, area.y, area.depth) }
+      : { ...opening, y: opening.side === 'north' ? area.y : area.y + area.depth - 1, x: clamp(opening.x, area.x, area.width) };
+  const carry = <T extends Marker>(opening: T): T => !insideArea(before, opening.x, opening.y) ||
+    massing.blocks.some((other) => other !== before && insideArea(other, opening.x, opening.y)) ? opening
+    : resized ? resize(opening) : { ...opening, x: opening.x + dx, y: opening.y + dy };
   return { ...massing, blocks, entrance: carry(massing.entrance), doors: massing.doors?.map(carry),
     windows: massing.windows?.map(carry) };
 }
@@ -247,13 +265,12 @@ export const massingArea = (massing: BuildingMassing, item: { kind: string; id?:
     : item?.kind === 'hole' ? massing.holes?.find(({ id }) => id === item.id) : undefined;
 
 /** The massing as a drag would leave it, and the ID of a drawn block or hole. Openings move to the wall edge nearest. */
-export function draggedMassing(massing: BuildingMassing, bounds: { width: number; depth: number }, drag: MassingDrag):
-  { massing: BuildingMassing; id?: string } {
-  if (drag.kind === 'draw') return withDrawnArea(massing, drag.area, draggedRectangle(drag.from, drag.to, bounds));
+export function draggedMassing(massing: BuildingMassing, drag: MassingDrag): { massing: BuildingMassing; id?: string } {
+  if (drag.kind === 'draw') return withDrawnArea(massing, drag.area, draggedRectangle(drag.from, drag.to));
   const { item } = drag;
   if (item.kind === 'block' || item.kind === 'hole') {
     const by = { x: drag.to.x - drag.from.x, y: drag.to.y - drag.from.y };
-    return { massing: withArea(massing, item.kind, draggedArea(massingArea(massing, item)!, by, bounds, drag.handle)) };
+    return { massing: withArea(massing, item.kind, draggedArea(massingArea(massing, item)!, by, drag.handle)) };
   }
   const at = wallEdgeAt(massing, drag.to);
   return { massing: at ? withOpeningAt(massing, item, at) : massing };

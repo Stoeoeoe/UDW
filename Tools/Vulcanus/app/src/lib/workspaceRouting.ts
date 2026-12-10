@@ -35,6 +35,8 @@ export function createLocationDocument(
 
 export function createWorkspaceScreenDocument(kind: WorkspaceScreenKind): WorkspaceDocument {
   switch (kind) {
+    case 'terrain':
+      return { kind, label: 'Terrain Palette', saveUnitId: kind };
     case 'island-planning':
       return { kind, label: 'Island Planning', saveUnitId: kind };
     case 'data':
@@ -158,6 +160,10 @@ export function documentToHash(document: WorkspaceDocument): string {
     case 'data':
     case 'island-planning':
       params.set('doc', document.kind);
+      break;
+    case 'terrain':
+      params.set('doc', document.kind);
+      if (document.surfaceId) params.set('id', document.surfaceId);
       break;
   }
 
@@ -340,6 +346,12 @@ export function documentFromHash(
     });
   }
 
+  if (doc === 'terrain' && params.get('id')) {
+    const surfaceId = params.get('id')!;
+    const name = surfaceId.split(':').at(-1)!.replaceAll('-', ' ');
+    return { kind: 'terrain', surfaceId, label: name.charAt(0).toUpperCase() + name.slice(1), saveUnitId: `terrain:${surfaceId}` };
+  }
+
   if (
     doc === 'cutscenes' ||
     doc === 'entities' ||
@@ -348,6 +360,7 @@ export function documentFromHash(
     doc === 'dialogues' ||
     doc === 'scripting' ||
     doc === 'data' ||
+    doc === 'terrain' ||
     doc === 'island-planning'
   ) {
     return createWorkspaceScreenDocument(doc);

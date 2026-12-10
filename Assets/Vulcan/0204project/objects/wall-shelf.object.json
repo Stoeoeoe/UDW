@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:wall-shelf",
+  "name": "Wall shelf",
+  "description": "A plank on two brackets; what stands on it comes from its slots.",
+  "tags": [
+    "shelf",
+    "wall-decor",
+    "decor"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 429
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 430
+    }
+  ],
+  "furnishing": {
+    "stance": "wall-hung",
+    "hang": 22,
+    "slots": [
+      {
+        "id": "left",
+        "tag": "tabletop",
+        "kind": "on",
+        "x": 9,
+        "y": 10,
+        "chance": 0.8
+      },
+      {
+        "id": "right",
+        "tag": "tabletop",
+        "kind": "on",
+        "x": 23,
+        "y": 10,
+        "chance": 0.6
+      }
+    ]
+  },
+  "folderPath": "Village"
+}

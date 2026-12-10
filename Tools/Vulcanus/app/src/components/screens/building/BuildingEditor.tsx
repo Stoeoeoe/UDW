@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, Flex, Text, useToast } from '@chakra-ui/react';
 import { FiMinus, FiMousePointer, FiPlus, FiZoomIn, FiZoomOut } from 'react-icons/fi';
 import {
-  TbBorderOuter, TbBrush, TbDoor, TbEraser, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbWall, TbWindow,
+  TbArmchair, TbBorderOuter, TbBrush, TbDice5, TbDoor, TbEraser, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbTag, TbWall, TbWindow,
 } from 'react-icons/tb';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
@@ -12,16 +12,20 @@ import { MassingView3D } from './MassingView3D';
 import { ToolbarToggleButton } from '../../common/Toolbar';
 import { EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
-import { PlanCanvas, type PlanSelection, type PlanTool } from './PlanCanvas';
+import { PlanCanvas, type PlanFurniture, type PlanSelection, type PlanTool } from './PlanCanvas';
+import { CompactInput } from '../../common/Fields';
+import { asDrawn, furnishFloor } from '../../../lib/buildings/furnish';
+import { furnishingCatalog } from './furnishingCatalog';
 import { MassingCanvas, type MassingTool } from './MassingCanvas';
 import { MassingElevation } from './MassingElevation';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { bakeInterior } from './bakeInterior';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
-import { floorName, floorPlan, withFloor } from '../../../lib/buildings/plan';
+import { floorName, floorPlan, planSize, withFloor } from '../../../lib/buildings/plan';
 import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
-import { withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { massingAtOrigin, withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { planAtOrigin } from '../../../lib/buildings/edit';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
@@ -33,6 +37,7 @@ const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElem
   { tool: 'courtyard', label: 'Draw courtyard (Y)', key: 'y', icon: <TbBorderOuter /> },
   { tool: 'footprint', label: 'Paint footprint (F)', key: 'f', icon: <TbBrush /> },
   { tool: 'cut-footprint', label: 'Erase footprint (X)', key: 'x', icon: <TbSquareOff /> },
+  { tool: 'area', label: 'Tag area (A)', key: 'a', icon: <TbTag /> },
 ];
 
 const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: React.ReactElement }[] = [
@@ -118,13 +123,52 @@ function BuildingWorkspace({ building }: { building: Building }) {
     [building, kits, resolved],
   );
   const defaultFloor = kit?.floors[0] ?? building.floors[0].rooms[0]?.floor ?? '';
+  // The plan shows the floor furnished as a bake would furnish it, to try out rules and seeds without baking.
+  const [showFurniture, setShowFurniture] = useState(true);
+  const objects = useEditorStore((state) => state.objects);
+  const tilesets = useEditorStore((state) => state.tilesets);
+  const sprites = useEditorStore((state) => state.loadedSprites);
+  const tileSize = useEditorStore((state) => state.project?.tileSize ?? 16);
+  const catalog = useMemo(
+    () => furnishingCatalog({ objects, tilesets, buildingKits: kits }, building, tileSize),
+    [objects, tilesets, kits, building, tileSize],
+  );
+  const furnished = useMemo(
+    () => {
+      const { placed, unplaced } = furnishFloor(building, floor, catalog.roomKinds, catalog.objects);
+      return { placed: asDrawn(placed), unplaced };
+    },
+    [building, floor, catalog],
+  );
+  const furniture = useMemo(() => {
+    if (!showFurniture) return [];
+    const bottom = ({ objectId, y }: { objectId: string; y: number }) =>
+      y + catalog.objects.find(({ id }) => id === objectId)!.size.depth;
+    // Rugs lie under everything; what stands on furniture is drawn over it.
+    const standing = furnished.placed.filter(({ on, under }) => !on && !under).sort((a, b) => bottom(a) - bottom(b));
+    const { placed } = furnished;
+    return [...placed.filter(({ under }) => under), ...standing, ...placed.filter(({ on }) => on)].flatMap(({ objectId, x, y }): PlanFurniture[] => {
+      const object = objects.find(({ id }) => id === objectId)!;
+      const tileset = tilesets.get(object.tilesetId);
+      const sprite = tileset && sprites.get(tileset.spriteSheet);
+      return tileset && sprite ? [{ sprite, columns: tileset.columns, tiles: object.tiles, x, y }] : [];
+    });
+  }, [showFurniture, furnished, catalog, objects, tilesets, sprites]);
+  const seed = building.furnishingSeed ?? 0;
   const toast = useToast();
   const [baking, setBaking] = useState(false);
   const bake = async () => {
     setBaking(true);
     try {
-      const mapId = await bakeInterior(building, kit!);
+      const { mapId, unplaced } = await bakeInterior(building, kit!);
       toast({ title: `Baked the interior into ${mapId}.`, status: 'success', duration: 3000 });
+      // Iterating on the rules needs to know what they could not place, and why.
+      if (unplaced.length) toast({
+        title: 'Some furniture did not fit',
+        description: unplaced.map(({ floor: level, room, rule, missing, reason }) =>
+          `${floorName(level)}, ${room}: ${missing} × ${rule} (${reason === 'no-object' ? 'no object has its tag' : 'no room left'})`).join('; '),
+        status: 'warning', duration: null, isClosable: true,
+      });
     } catch (failure) {
       toast({ title: 'Bake failed', description: failure instanceof Error ? failure.message : String(failure),
         status: 'error', duration: null, isClosable: true });
@@ -132,7 +176,12 @@ function BuildingWorkspace({ building }: { building: Building }) {
       setBaking(false);
     }
   };
-  const change = (next: Building) => update(building.id, next);
+  // The plan is sized to its painted footprints, and blocks moved or drawn west or north of the origin shift the
+  // massing back to it.
+  const change = (next: Building) => {
+    const planned = planAtOrigin(next);
+    update(building.id, planned.massing ? { ...planned, massing: massingAtOrigin(planned.massing) } : planned);
+  };
   const shownPlan = floorPlan(building, floor);
   const showFloor = (index: number) => {
     setFloor(index);
@@ -144,7 +193,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
     change({
       ...building,
       floors: [...building.floors, { innerWalls: [], rooms: [room], openings: [],
-        ...(building.massing ? { footprint: [{ x: 0, y: 0, width: building.width, depth: building.depth }] } : {}) }],
+        footprint: [{ x: 0, y: 0, ...planSize(building) }] }],
     });
     showFloor(top + 1);
   };
@@ -178,6 +227,11 @@ function BuildingWorkspace({ building }: { building: Building }) {
       change(withFloor(building, floor, { ...shownPlan, openings }));
       setSelection(null);
     }
+    if (event.key === 'Delete' && selection?.kind === 'area') {
+      const areas = shownPlan.areas?.filter(({ id }) => id !== selection.id);
+      change(withFloor(building, floor, { ...shownPlan, areas }));
+      setSelection(null);
+    }
   };
 
   const plan = (
@@ -205,6 +259,31 @@ function BuildingWorkspace({ building }: { building: Building }) {
             <ToolbarToggleButton label="Add floor" icon={<FiPlus />} onClick={addFloor} />
             {building.floors.length > 1 && (
               <ToolbarToggleButton label="Remove top floor" icon={<FiMinus />} onClick={removeTopFloor} />
+            )}
+          </Flex>
+        )}
+        {!massingView && catalog.roomKinds.length > 0 && (
+          <Flex align="center" gap={1}>
+            <ToolbarToggleButton label="Show furniture" icon={<TbArmchair />} isActive={showFurniture}
+              onClick={() => setShowFurniture(!showFurniture)} />
+            <CompactInput aria-label="Furnishing seed" title="Furnishing seed" type="number" w={16} key={seed}
+              defaultValue={seed}
+              onBlur={({ currentTarget }) => {
+                const next = currentTarget.valueAsNumber;
+                if (Number.isInteger(next) && next !== seed) change({ ...building, furnishingSeed: next });
+                else currentTarget.value = String(seed);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }} />
+            <ToolbarToggleButton label="Furnish another way" icon={<TbDice5 />}
+              onClick={() => change({ ...building, furnishingSeed: seed + 1 })} />
+            {furnished.unplaced.length > 0 && (
+              <Text fontSize="xs" color="editorMutedText"
+                title={furnished.unplaced.map(({ room, rule, missing, reason }) =>
+                  `${room}: ${missing} × ${rule} (${reason === 'no-object' ? 'no object has its tag' : 'no room left'})`).join('; ')}>
+                {furnished.unplaced.length} {furnished.unplaced.length === 1 ? 'rule' : 'rules'} did not fit
+              </Text>
             )}
           </Flex>
         )}
@@ -274,6 +353,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
           scale={scale}
           selection={selection}
           defaultFloor={defaultFloor}
+          furniture={furniture}
           onChange={change}
           onSelect={setSelection}
         />}
@@ -304,7 +384,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
             primary={plan}
             preview={
               kit ? (
-                <ArchitecturePreview building={building} kit={kit} floor={floor} />
+                <ArchitecturePreview building={building} kit={kit} floor={floor} placed={furnished.placed}
+                  furnishing={catalog.objects} />
               ) : (
                 <Text p={4} color="editorMutedText">
                   {resolved?.status === 'loading'

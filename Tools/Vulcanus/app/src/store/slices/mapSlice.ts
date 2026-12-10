@@ -10,7 +10,8 @@ import {
   assertUniqueResourceIds,
   LOCAL_ID_PATTERN,
 } from '../../lib/resourceIds';
-import { castDraft } from 'immer';
+import { castDraft, type Draft } from 'immer';
+import type { EditorStore } from '../useEditorStore';
 import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Anchor, Map as GameMap, LocationLink, type Season } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
@@ -36,6 +37,22 @@ async function persistMap(map: GameMap) {
   });
 }
 const creatingMaps = new Set<string>();
+
+function activateMap(state: Draft<EditorStore>, map: GameMap) {
+  const previous = state.currentMap?.layers.find(({ id }) => id === state.selectedLayerId);
+  state.currentMap = castDraft(map);
+  state.shownFloor = firstFloor(map);
+  state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', map.id))}`;
+  state.selectedLinkId = null;
+  state.selectedAnchorId = null;
+  state.selectedTriggerId = null;
+  state.selectedObjectInstanceId = null;
+  state.selectedBuildingInstanceId = null;
+  state.selectedLayerId = choosePreferredSelectedLayerId(
+    map, state.selectedLayerId, previous?.name ?? null, previous?.kind ?? null,
+  );
+  syncToolStateForSelectedLayer(state, { forceDefault: true });
+}
 
 function normalizeFacing(facing?: [number, number] | null): [number, number] {
   if (!facing) return DEFAULT_LINK_FACING;
@@ -121,33 +138,8 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
             normalizeResourceDocument(map, 'location', state.project?.idPrefix),
             state.layerDefinitions,
           );
-          const enrichedMap = ensureNavigationLayer(withDefs);
-          state.currentMap = castDraft(enrichedMap);
-          state.shownFloor = firstFloor(enrichedMap);
-          state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', enrichedMap.id))}`;
-          state.selectedLinkId = null;
-          state.selectedAnchorId = null;
-          state.selectedTriggerId = null;
-          state.selectedObjectInstanceId = null;
-          state.selectedBuildingInstanceId = null;
-          if (enrichedMap && state.mapCameras?.[enrichedMap.id]) {
-            state.camera = { ...state.mapCameras[enrichedMap.id] };
-          }
-
-          const prevSelectedLayerId = state.selectedLayerId;
-          const prevSelectedLayer = state.currentMap?.layers.find(
-            (l) => l.id === prevSelectedLayerId,
-          );
-          const prevSelectedLayerName = prevSelectedLayer?.name ?? null;
-          const prevLayerKind = prevSelectedLayer?.kind ?? null;
-
-          state.selectedLayerId = choosePreferredSelectedLayerId(
-            enrichedMap,
-            prevSelectedLayerId ?? null,
-            prevSelectedLayerName,
-            prevLayerKind ?? null,
-          );
-          syncToolStateForSelectedLayer(state, { forceDefault: true });
+          activateMap(state, ensureNavigationLayer(withDefs));
+          if (state.mapCameras[withDefs.id]) state.camera = { ...state.mapCameras[withDefs.id] };
         }),
       { clearHistory: true },
     ),
@@ -164,37 +156,13 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
             state.mapCameras[state.currentMap.id] = { ...state.camera };
           }
 
-          const enrichedMap = ensureNavigationLayer(map);
-          state.currentMap = castDraft(enrichedMap);
-          state.shownFloor = firstFloor(enrichedMap);
-          state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', enrichedMap.id))}`;
           state.activeVariationId = null;
           state.selectedEntityId = null;
           state.selectedEntityIds = new Set();
-          state.selectedObjectInstanceId = null;
-          state.selectedBuildingInstanceId = null;
-          state.selectedLinkId = null;
-          state.selectedAnchorId = null;
-          state.selectedTriggerId = null;
-
-          state.camera = state.mapCameras?.[mapId]
+          state.camera = state.mapCameras[mapId]
             ? { ...state.mapCameras[mapId] }
             : { x: 0, y: 0, zoom: 1.5 };
-
-          const prevSelectedLayerId = state.selectedLayerId;
-          const prevSelectedLayer = state.currentMap?.layers.find(
-            (l) => l.id === prevSelectedLayerId,
-          );
-          const prevSelectedLayerName = prevSelectedLayer?.name ?? null;
-          const prevLayerKind = prevSelectedLayer?.kind ?? null;
-
-          state.selectedLayerId = choosePreferredSelectedLayerId(
-            enrichedMap,
-            prevSelectedLayerId ?? null,
-            prevSelectedLayerName,
-            prevLayerKind ?? null,
-          );
-          syncToolStateForSelectedLayer(state, { forceDefault: true });
+          activateMap(state, ensureNavigationLayer(map));
         }),
       { clearHistory: true },
     ),

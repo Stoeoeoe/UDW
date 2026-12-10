@@ -2,7 +2,7 @@ import type { Building, BuildingOpening } from '../../types/building';
 import type { ArchitectureKit } from './architectureKit';
 import { buildGrid, footprintEdges, innerWallCells, isFloor, isOpenAir, isWall, type Grid } from './grid';
 import { findRegions, isRectangle, roomsByRegion } from './rooms';
-import { courtyardWallTurn, floorName, floorPlan, type FloorPlan } from './plan';
+import { courtyardWallTurn, floorName, floorPlan, planSize, type FloorPlan } from './plan';
 import { architecturePlanProblems } from './architectureKit';
 import { stairPlanIssues } from './stairs';
 import { exteriorProblems } from './exterior';
@@ -169,7 +169,8 @@ export function planIssues(building: Building, kit?: ArchitectureKit): PlanIssue
   const issues: PlanIssue[] = [];
   const add = (message: string, floor: number | null = null, cells: PlanIssue['cells'] = []) =>
     issues.push({ message, floor, cells });
-  const { width, depth, floors } = building;
+  const { floors } = building;
+  const { width, depth } = planSize(building);
   if (width < 3) add('The building must be at least 3 tiles wide.');
   if (depth < 5) add('The building must be at least 5 tiles deep.');
   if (floors.length === 0) add('The building needs a floor.');
@@ -193,6 +194,8 @@ export function planIssues(building: Building, kit?: ArchitectureKit): PlanIssue
           add(`Room ${room.id} uses the floor ${room.floor}, which the kit does not have.`, index, [
             room.at,
           ]);
+        else if (room.wall && !kit.materials.some(({ id }) => id === room.wall))
+          add(`Room ${room.id} uses the wall ${room.wall}, which the kit does not have.`, index, [room.at]);
     });
   }
   return issues;

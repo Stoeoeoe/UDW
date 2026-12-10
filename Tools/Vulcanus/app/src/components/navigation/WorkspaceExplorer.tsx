@@ -112,6 +112,7 @@ function getNodeIcon(node: WorkspaceTreeNode) {
     case 'quests':
       return FiStar;
     case 'kits':
+    case 'terrain':
       return FiLayers;
     case 'buildings':
       return FiHome;

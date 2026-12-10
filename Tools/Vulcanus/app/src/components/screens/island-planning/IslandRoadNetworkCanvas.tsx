@@ -15,8 +15,6 @@ import {
   Select,
 } from '@chakra-ui/react';
 import {
-  Background,
-  Controls,
   Handle,
   Position,
   ReactFlowProvider,
@@ -157,31 +155,26 @@ function RoadNetworkWorkspace({
   });
   const editor = useGraphEditor<ViewNode>({
     nodes: [
-      ...network.anchors.map(({ id, request, site }) => ({
-        id,
-        kind: request === entry && site === 0 ? 'entry' : 'anchor',
-      })),
+      ...network.anchors,
       ...network.connections.flatMap((link) =>
         showsSegment(link) ? [{ id: segmentNodeId(link.id!), kind: 'segment' }] : [],
       ),
     ],
     edges,
+    canDeleteSelection: (nodes, selectedEdges) => selectedEdges.size > 0 ||
+      network.anchors.some(({ id, request, site }) => nodes.has(id) && (request !== entry || site !== 0)) ||
+      network.connections.some(({ id }) => !!id && nodes.has(segmentNodeId(id))),
     supportsCommand: (command) => ['delete', 'fit', 'undo', 'redo'].includes(command),
-    run(command) {
-      if (command === 'delete' && editor.hasEditableSelection) {
-        const roads = new Set(editor.selectedEdges);
-        for (const { id } of network.connections)
-          if (id && editor.selected.has(segmentNodeId(id))) roads.add(id);
-        onChange(removeRoadSelection(placement, network, editor.selected, roads));
-        editor.clear();
-        editor.root.current?.focus();
-      } else if (command === 'undo' || command === 'redo') {
-        runEditorHistoryCommand(command);
-      }
+    history: runEditorHistoryCommand,
+    run() {
+      const roads = new Set(editor.selectedEdges);
+      for (const { id } of network.connections)
+        if (id && editor.selected.has(segmentNodeId(id))) roads.add(id);
+      onChange(removeRoadSelection(placement, network, editor.selected, roads));
+      editor.clear();
+      editor.root.current?.focus();
     },
     move,
-    finishDrag: move,
-    insertable: () => false,
   });
   const nodes: ViewNode[] = network.anchors.map((anchor, i) => {
     const request = requests.find(({ id }) => id === anchor.request);
@@ -190,7 +183,6 @@ function RoadNetworkWorkspace({
       id: anchor.id,
       type: 'road-anchor',
       position: anchor.position ?? { x: (i % 2) * 205, y: Math.floor(i / 2) * 125 },
-      selected: editor.selected.has(anchor.id),
       data: {
         title: anchor.label ?? (anchor.site ? `${title} ${anchor.site + 1}` : title),
         source:
@@ -216,7 +208,6 @@ function RoadNetworkWorkspace({
         (from && to
           ? { x: (from.position.x + to.position.x) / 2, y: (from.position.y + to.position.y) / 2 }
           : { x: 205, y: i * 125 }),
-      selected: editor.selected.has(id),
       data: {
         title: style?.name ?? link.style,
         source: `${link.width ?? style?.width ?? placement.width} tiles wide`,
@@ -599,9 +590,9 @@ function RoadNetworkWorkspace({
         </Portal>
       )}
       <GraphCanvas<ViewNode>
-        {...editor.canvasProps}
+        editor={editor}
         nodes={nodes}
-        edges={edges.map((edge) => ({ ...edge, selected: editor.selectedEdges.has(edge.id) }))}
+        edges={edges}
         nodeTypes={nodeTypes}
         minZoom={0.15}
         isValidConnection={(connection) => Boolean(proposedConnection(connection))}
@@ -621,8 +612,6 @@ function RoadNetworkWorkspace({
         }}
       >
         <FitIslandCanvas />
-        <Background />
-        <Controls showInteractive={false} />
       </GraphCanvas>
     </GraphEditorShell>
   );

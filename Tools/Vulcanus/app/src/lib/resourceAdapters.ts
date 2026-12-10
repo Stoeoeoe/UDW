@@ -1,6 +1,8 @@
 import { useEditorStore } from '../store/useEditorStore';
 import { ResourceKind, WorkspaceDocument } from '../types/workspace';
 import type { MusicCueSummary } from './musicApi';
+import { useTerrainStore } from '../store/useTerrainStore';
+import type { Surface } from './terrainPalette';
 import { EditorResourceDescriptor } from '../types/editorResource';
 import { createEditorResourceDocument, getEditorResourceSaveUnitId } from './editorResourceTypes';
 import {
@@ -215,6 +217,18 @@ export function listMusicDescriptors(cues: MusicCueSummary[]): ResourceDescripto
     document: createEditorResourceDocument({ type: 'music', id: cue.id, name: cue.name }),
     saveUnitId: getEditorResourceSaveUnitId('music', cue.id),
   }));
+}
+
+export function listTerrainDescriptors(surfaces: readonly Pick<Surface, 'id' | 'material' | 'tiles'>[]): ResourceDescriptor[] {
+  return surfaces.map(({ id, material, tiles }) => {
+    const name = material === 'ForestFloor' ? 'Forest Floor' : material;
+    return {
+      type: 'terrain', kind: 'terrain', id, name, folderPath: '',
+      resourceIcon: { type: 'asset', value: tiles },
+      document: createEditorResourceDocument({ type: 'terrain', id, name }),
+      saveUnitId: getEditorResourceSaveUnitId('terrain', id),
+    };
+  });
 }
 
 export function listQuestDescriptors(
@@ -526,5 +540,7 @@ function listDescriptorsForKind(
       return listDialogueDescriptors(Array.from(state.dialogues.values()));
     case 'music':
       return [];
+    case 'terrain':
+      return listTerrainDescriptors(useTerrainStore.getState().surfaces);
   }
 }

@@ -55,6 +55,18 @@ const show = () =>
   );
 
 describe('3D kit editor', () => {
+  it('edits roof shade variation through kit history', () => {
+    const { container } = show();
+    fireEvent.click(screen.getByText('Roof', { exact: true }));
+    const shadeInput = () => container.querySelector<HTMLInputElement>('input[aria-label="Roof shade variation (%)"]')!;
+    const field = shadeInput();
+    fireEvent.change(field, { target: { value: '6' } });
+    fireEvent.blur(field);
+    expect(useEditorStore.getState().buildingKits[0].appearance?.roof.shadeVariation).toBe(6);
+    act(() => useEditorStore.getState().undoBuildingKit(document.id));
+    expect(shadeInput()).toHaveValue(0);
+  });
+
   it('previews the selected mesh and lets authors pick a manifest', async () => {
     show();
     fireEvent.change(screen.getByRole('combobox', { name: 'Architecture piece' }), {

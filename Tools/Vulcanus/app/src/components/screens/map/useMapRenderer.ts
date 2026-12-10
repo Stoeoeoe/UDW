@@ -4,7 +4,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { Container, Graphics, Sprite, BitmapText, Texture, Rectangle } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { useEditorStore } from '../../../store/useEditorStore';
-import { resolveTileAt, resolveEntities, resolveMapContext } from '../../../lib/mapUtils';
+import { createTileReader, resolveEntities, resolveMapContext } from '../../../lib/mapUtils';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { buildPatternFromSelection, TilePattern } from '../../../lib/tileUtils';
 import { sampleSeededTile } from '../../../lib/randomUtils';
@@ -125,9 +125,10 @@ export function computeCollisionOverlay(
     .forEach((layer) => {
       if (!layer.visible || (layer.kind !== 'visual' && layer.kind !== 'object')) return;
 
+      const readTile = createTileReader(currentMap, layer.id, activeVariationId);
       for (let y = 0; y < currentMap.height; y++) {
         for (let x = 0; x < currentMap.width; x++) {
-          const tileRef = resolveTileAt(currentMap, layer.id, x, y, activeVariationId);
+          const tileRef = readTile(x, y);
           if (!tileRef) continue;
 
           const [tsId, indexStr] = splitTileRef(tileRef);
@@ -468,9 +469,10 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
           return;
         }
 
+        const readTile = createTileReader(currentMap, layer.id, activeVariationId);
         for (let y = 0; y < currentMap.height; y++) {
           for (let x = 0; x < currentMap.width; x++) {
-            const tileRef = resolveTileAt(currentMap, layer.id, x, y, activeVariationId);
+            const tileRef = readTile(x, y);
             if (!tileRef) continue;
 
             const [tsId, indexStr] = splitTileRef(tileRef);
@@ -925,9 +927,10 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
           return;
         }
 
+        const readTile = createTileReader(currentMap, layer.id, activeVariationId);
         for (let y = 0; y < currentMap.height; y++) {
           for (let x = 0; x < currentMap.width; x++) {
-            const tileRef = resolveTileAt(currentMap, layer.id, x, y, activeVariationId);
+            const tileRef = readTile(x, y);
             if (!tileRef) continue;
 
             const [tsId, indexStr] = splitTileRef(tileRef);

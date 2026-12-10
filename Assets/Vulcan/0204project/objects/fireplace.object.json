@@ -1,0 +1,68 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:fireplace",
+  "name": "Fireplace",
+  "description": "A brick hearth built into the wall under a plastered hood, with a fire burning.",
+  "tags": [
+    "oven",
+    "fireplace",
+    "kitchen"
+  ],
+  "tilesetId": "base:interior_drafts",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 30
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 31
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 40
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 41
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "tileIndex": 50
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "tileIndex": 51
+    }
+  ],
+  "furnishing": {
+    "stance": "back-wall",
+    "clearance": [
+      {
+        "x": 0,
+        "y": 3,
+        "width": 2,
+        "depth": 1
+      }
+    ],
+    "slots": [
+      {
+        "id": "east",
+        "tag": "firewood",
+        "kind": "beside",
+        "x": 40,
+        "y": 47,
+        "chance": 0.7
+      }
+    ],
+    "weight": 2
+  },
+  "folderPath": "Drafts"
+}

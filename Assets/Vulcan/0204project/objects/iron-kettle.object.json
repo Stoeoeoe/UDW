@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:iron-kettle",
+  "name": "Iron kettle",
+  "tags": [
+    "pot",
+    "kitchen",
+    "stovetop"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 554
+    }
+  ],
+  "folderPath": "Village"
+}

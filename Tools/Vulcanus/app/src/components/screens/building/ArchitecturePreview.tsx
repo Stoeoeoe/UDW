@@ -14,26 +14,54 @@ import {
 import { configurePixelArtTexture } from '../map/mapThreeUtils';
 import { stairPlanIssues } from '../../../lib/buildings/stairs';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { planSize } from '../../../lib/buildings/plan';
 import { buildingColorFilter, inkBuildingSilhouette } from '../../../lib/buildings/buildingArt';
+import { weatherRoof } from '../../../lib/buildings/roofWear';
 import { appearanceProblems, type KitAppearance } from '../../../lib/buildings/kitAppearance';
+import type { FurnishingObject, PlacedObject } from '../../../lib/buildings/furnish';
+import { useEditorStore } from '../../../store/useEditorStore';
+import { drawInteriorPreview } from './interiorPreview';
 
 const loader = new GLTFLoader();
 const unitPiece = (id: string): ShellPiece => ({ id, position: [0, 0, 0] });
 
+/** A material's texture: its repeating tile, or with `whole` its whole image including any border ring. */
 async function textureFor(
   kit: ArchitectureKit,
   asset: ArchitectureKit['materials'][number] | ArchitectureKit['sprites'][number],
+  whole = false,
+  wearSeed?: string,
 ) {
-  const bitmap = await createImageBitmap(await fileSystem.loadAsset(kit.root + asset.file), {
-    imageOrientation: 'flipY',
-  });
-  if (bitmap.width !== asset.pixels[0] || bitmap.height !== asset.pixels[1]) {
-    bitmap.close();
+  const image = await fileSystem.loadAsset(kit.root + asset.file);
+  const source = await createImageBitmap(image);
+  const [width, height] = [source.width, source.height];
+  source.close();
+  if (width !== asset.pixels[0] || height !== asset.pixels[1])
     throw new Error(
       `Image ${asset.id} must be ${asset.pixels.join(' × ')} pixels as declared in the kit.`,
     );
-  }
+  const ring = whole || !('borderPixels' in asset) ? 0 : asset.borderPixels ?? 0;
+  const bitmap = await createImageBitmap(image, ring, ring, width - 2 * ring, height - 2 * ring, {
+    imageOrientation: 'flipY',
+  });
   const texture = new THREE.Texture(bitmap);
+  if (wearSeed !== undefined) {
+    // Repeat the original art at its native scale. Weather the larger area once so neighbouring
+    // repetitions of the same tile have different chips and moss.
+    const repeatsX = Math.max(2, Math.ceil(192 / bitmap.width));
+    const repeatsY = Math.max(2, Math.ceil(192 / bitmap.height));
+    const canvas = new OffscreenCanvas(repeatsX * bitmap.width, repeatsY * bitmap.height);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = ctx.createPattern(bitmap, 'repeat')!;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const { mossAmount, chipAmount, fineWear } = kit.appearance.roof;
+    weatherRoof(pixels, wearSeed, mossAmount, chipAmount, fineWear);
+    ctx.putImageData(pixels, 0, 0);
+    texture.image = canvas.transferToImageBitmap();
+    bitmap.close();
+    texture.repeat.set(1 / repeatsX, 1 / repeatsY);
+  }
   configurePixelArtTexture(texture);
   if ('repeatTiles' in asset) {
     texture.wrapS = THREE.RepeatWrapping;
@@ -209,9 +237,9 @@ export async function loadArchitectureScene(
       texture.dispose();
     });
   };
-  const texture = async (asset: Parameters<typeof textureFor>[1]) => {
-    const key = 'repeatTiles' in asset ? `material:${asset.id}` : `sprite:${asset.id}`;
-    if (!textures.has(key)) textures.set(key, await textureFor(kit, asset));
+  const texture = async (asset: Parameters<typeof textureFor>[1], whole = false, wearSeed?: string) => {
+    const key = 'repeatTiles' in asset ? `material:${asset.id}${whole ? ':whole' : ''}${wearSeed === undefined ? '' : ':weathered'}` : `sprite:${asset.id}`;
+    if (!textures.has(key)) textures.set(key, await textureFor(kit, asset, whole, wearSeed));
     return textures.get(key)!;
   };
   try {
@@ -301,22 +329,35 @@ export async function loadArchitectureScene(
       if (piece.surface) {
         const asset = kit.materials.find(({ id }) => id === piece.material);
         if (!asset) throw new Error(`The kit has no material ${piece.material} for ${piece.id}.`);
-        const map = await texture(asset);
+        const { texels } = piece.surface;
+        if (texels && !asset.borderPixels) throw new Error(`Material ${asset.id} has no border for ${piece.id}.`);
+        const wearSeed = piece.id === 'exterior-roof' && (appearance.roof.mossAmount || appearance.roof.chipAmount || appearance.roof.fineWear)
+          ? building?.id : undefined;
+        const map = await texture(asset, texels, wearSeed);
         if (!isCurrent()) {
           dispose();
           return;
         }
+        const scale = texels ? asset.pixels : asset.repeatTiles;
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(piece.surface.vertices, 3));
         geometry.setAttribute('uv', new THREE.Float32BufferAttribute(piece.surface.tiles.map(
-          (coordinate, index) => coordinate / asset.repeatTiles[index % 2 === 0 ? 0 : 1],
+          (coordinate, index) => coordinate / scale[index % 2],
         ), 2));
         geometry.computeVertexNormals();
+        if (wearSeed !== undefined) {
+          const uv = geometry.getAttribute('uv');
+          const normals = geometry.getAttribute('normal');
+          // Offset opposing slopes by whole repeats of the original tiles so only the wear differs.
+          for (let i = 0; i < uv.count; i++)
+            uv.setXY(i, uv.getX(i) + (normals.getX(i) > 0.01 ? 1 : 0), uv.getY(i) + (normals.getZ(i) > 0.01 ? 1 : 0));
+        }
         if (piece.roof) colorRoof(geometry, appearance.roof);
         const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
-          map, vertexColors: Boolean(piece.roof), side: THREE.DoubleSide,
+          map, color: piece.tint ?? 0xffffff, vertexColors: Boolean(piece.roof), side: THREE.DoubleSide,
         }));
         mesh.userData.exteriorSurface = true;
+        if (piece.sunlit) mesh.userData.sunlit = true;
         addPiece(mesh, piece);
         continue;
       }
@@ -419,9 +460,10 @@ function lightGameHouse(
   ground.receiveShadow = true;
   lights.visible = false;
   for (const part of model.children) {
-    part.receiveShadow = Boolean(part.userData.repeatTiles || part.userData.exteriorSurface);
+    const solid = Boolean(part.userData.repeatTiles || part.userData.exteriorSurface);
+    part.receiveShadow = solid && !part.userData.sunlit;
     // Standing sprites cast their alpha-tested silhouettes.
-    part.castShadow = part.receiveShadow || Boolean(part.userData.castShadow);
+    part.castShadow = solid || Boolean(part.userData.castShadow);
   }
   scene.add(ambient, sun, sun.target, bounce, ground);
   return () => {
@@ -615,16 +657,28 @@ export function ArchitecturePreview({
   building,
   floor = 0,
   pieceId,
+  placed,
+  furnishing,
 }: {
   kit: ArchitectureKit;
   building?: Building;
   floor?: number;
   pieceId?: string;
+  /** The shown floor's furniture as a bake would place it, and the objects it was chosen from, for the Furnished view. */
+  placed?: PlacedObject[];
+  furnishing?: FurnishingObject[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const interiorCanvas = useRef<HTMLCanvasElement>(null);
   const orbitHost = useRef<HTMLDivElement>(null);
   const orbit = useRef<ReturnType<typeof mountOrbitView>>();
-  const [mode, setMode] = useState<'game' | 'orbit'>('game');
+  const [mode, setMode] = useState<'game' | 'orbit' | 'interior'>('game');
+  // The Furnished view sits centred and is dragged to pan.
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const panStart = useRef<{ x: number; y: number; from: { x: number; y: number } }>();
+  const objects = useEditorStore((state) => state.objects);
+  const tilesets = useEditorStore((state) => state.tilesets);
+  const sprites = useEditorStore((state) => state.loadedSprites);
   const [showRoof, setShowRoof] = useState(true);
   const [preview, setPreview] = useState<PreviewScene>();
   const [error, setError] = useState('');
@@ -694,6 +748,27 @@ export function ArchitecturePreview({
     orbit.current?.frame();
   }, [mode, preview, showRoof, floor]);
 
+  // The Furnished view draws the shown floor as its bake would, furniture included, without baking.
+  useEffect(() => {
+    if (mode !== 'interior' || !building || !placed || !furnishing || problems.length || !interiorCanvas.current) return;
+    let active = true;
+    setError('');
+    const art = (objectId: string) => {
+      const object = objects.find(({ id }) => id === objectId);
+      const tileset = object && tilesets.get(object.tilesetId);
+      const sprite = tileset && sprites.get(tileset.spriteSheet);
+      return object && tileset && sprite ? { sprite, columns: tileset.columns, tiles: object.tiles } : undefined;
+    };
+    drawInteriorPreview({ canvas: interiorCanvas.current, building, kit, floor, placed, objects: furnishing, art,
+      active: () => active })
+      .catch((failure: unknown) => {
+        if (active) setError(failure instanceof Error ? failure.message : String(failure));
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, building, kit, floor, placed, furnishing, problems, objects, tilesets, sprites]);
+
   const exterior = building?.massing && exteriorFootprint(building.massing);
 
   return (
@@ -714,6 +789,15 @@ export function ArchitecturePreview({
           >
             3D orbit
           </Button>
+          {placed && (
+            <Button
+              aria-pressed={mode === 'interior'}
+              isActive={mode === 'interior'}
+              onClick={() => setMode('interior')}
+            >
+              Furnished
+            </Button>
+          )}
         </ButtonGroup>
         {building && mode === 'orbit' && (
           <Button size="xs" variant="outline" onClick={() => setShowRoof(!showRoof)}>
@@ -729,8 +813,8 @@ export function ArchitecturePreview({
         <Box flex={1} />
         {building && exterior && (
           <Text fontSize="xs" color="editorMutedText">
-            {mode === 'orbit' && !showRoof
-              ? `Interior · ${building.width} × ${building.depth} tiles`
+            {mode === 'interior' || (mode === 'orbit' && !showRoof)
+              ? `Interior · ${planSize(building).width} × ${planSize(building).depth} tiles`
               : `Exterior · ${exterior.width} × ${exterior.depth} tiles`}
           </Text>
         )}
@@ -739,6 +823,39 @@ export function ArchitecturePreview({
         <Text>{problems.join(' ')}</Text>
       ) : mode === 'orbit' ? (
         <Box ref={orbitHost} flex={1} minH={0} />
+      ) : mode === 'interior' ? (
+        <Box
+          flex={1}
+          minH={0}
+          overflow="hidden"
+          position="relative"
+          // The game clears round an interior to black.
+          bg="black"
+          cursor="grab"
+          _active={{ cursor: 'grabbing' }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            panStart.current = { x: event.clientX, y: event.clientY, from: pan };
+          }}
+          onPointerMove={(event) => {
+            const start = panStart.current;
+            if (start) setPan({ x: start.from.x + event.clientX - start.x, y: start.from.y + event.clientY - start.y });
+          }}
+          onLostPointerCapture={() => {
+            panStart.current = undefined;
+          }}
+        >
+          <Box
+            as="canvas"
+            ref={interiorCanvas}
+            aria-label="Interior preview"
+            position="absolute"
+            left="50%"
+            top="50%"
+            transform={`translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`}
+            style={{ imageRendering: 'pixelated' }}
+          />
+        </Box>
       ) : (
         <Box flex={1} minH={0} overflow="auto">
           <Box

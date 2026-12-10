@@ -1,13 +1,11 @@
 import type { Building } from '../../types/building';
 
-/** The example farmhouse of docs/building-editor.md: a kitchen and a bedroom under a side gable roof. */
+/** The example farmhouse of docs/building-editor.md, 9 × 8 tiles inside: a kitchen and a bedroom under a side gable roof. */
 export const farmhouse = (): Building => ({
   formatVersion: 1,
   id: 'test:farmhouse',
   name: 'Farmhouse',
   kit: 'test:kit',
-  width: 9,
-  depth: 8,
   floors: [
     {
       innerWalls: [{ x: 4, y: 1, direction: 'south', length: 6 }],
@@ -21,6 +19,7 @@ export const farmhouse = (): Building => ({
         { id: 'window-2', kind: 'window', size: 'small', x: 5, y: 7 },
         { id: 'inner-door', kind: 'door', x: 4, y: 5 },
       ],
+      footprint: [{ x: 0, y: 0, width: 9, depth: 8 }],
     },
   ],
   massing: {
@@ -42,6 +41,7 @@ export const twoStoreyFarmhouse = (): Building => {
         innerWalls: [],
         rooms: [{ id: 'loft', at: { x: 1, y: 3 }, name: 'Loft', floor: 'floor_boards' }],
         openings: [{ id: 'window-1', kind: 'window', size: 'small', x: 4, y: 7 }],
+        footprint: [{ x: 0, y: 0, width: 9, depth: 8 }],
       },
     ],
     massing: { ...ground.massing!, blocks: ground.massing!.blocks.map((block) => ({ ...block, storeys: 2 })) },

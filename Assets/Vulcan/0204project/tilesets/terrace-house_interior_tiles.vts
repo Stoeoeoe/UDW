@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../../Schemas/tileset.schema.json",
+  "version": 1,
+  "id": "base:terrace-house_interior_tiles",
+  "name": "Terrace House interior",
+  "spriteSheet": "assets/interiors/terrace-house_interior_tiles.png",
+  "columns": 16,
+  "tileCount": 25,
+  "tiles": {
+    "4": {
+      "pivotY": 4
+    },
+    "5": {
+      "pivotY": 4
+    },
+    "6": {
+      "pivotY": 3
+    },
+    "7": {
+      "pivotY": 3
+    },
+    "8": {
+      "pivotY": 2
+    },
+    "9": {
+      "pivotY": 2
+    },
+    "10": {
+      "pivotY": 2
+    },
+    "11": {
+      "pivotY": 2
+    }
+  }
+}

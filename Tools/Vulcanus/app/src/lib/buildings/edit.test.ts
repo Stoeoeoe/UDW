@@ -5,12 +5,13 @@ import {
   eraseWall,
   openingRefusal,
   reconcile,
+  planAtOrigin,
   resize,
   turnBuilding,
   wallLine,
 } from './edit';
 import { farmhouse as farmhouseBuilding, twoStoreyFarmhouse } from './farmhouse.fixture';
-import { floorPlan } from './plan';
+import { floorPlan, planSize } from './plan';
 
 const farmhouse = () => floorPlan(farmhouseBuilding(), 0);
 import { validateBuildingPlan } from './validate';
@@ -119,6 +120,37 @@ describe('editing a building', () => {
     ]);
   });
 
+  it('moves the plan to start at the origin with everything on it when a footprint reaches past it', () => {
+    const building = twoStoreyFarmhouse();
+    expect(planAtOrigin(building)).toBe(building);
+    const { width, depth } = planSize(building);
+    const ground = building.floors[0];
+    // A wing painted two tiles west of the plan, on the ground floor only.
+    const painted = planAtOrigin({ ...building, floors: [
+      { ...ground, footprint: [{ x: 0, y: 0, width, depth }, { x: -2, y: 2, width: 3, depth: 3 }] },
+      building.floors[1],
+    ] });
+    expect(planSize(painted)).toEqual({ width: width + 2, depth });
+    const [shiftedGround, upper] = painted.floors;
+    expect(shiftedGround.footprint).toEqual([{ x: 2, y: 0, width, depth }, { x: 0, y: 2, width: 3, depth: 3 }]);
+    expect(shiftedGround.openings).toEqual(ground.openings.map((opening) => ({ ...opening, x: opening.x + 2 })));
+    expect(shiftedGround.rooms.map(({ at }) => at)).toEqual(ground.rooms.map(({ at }) => ({ ...at, x: at.x + 2 })));
+    expect(shiftedGround.innerWalls).toEqual(ground.innerWalls.map((wall) => ({ ...wall, x: wall.x + 2 })));
+    expect(shiftedGround.stairsUp).toEqual({ ...ground.stairsUp!, x: ground.stairsUp!.x + 2 });
+    expect(upper.footprint).toEqual([{ x: 2, y: 0, width, depth }]);
+  });
+
+  it('sizes the plan to the footprints of all its floors', () => {
+    const building = twoStoreyFarmhouse();
+    const narrower = { ...building, floors: building.floors.map((floor) =>
+      ({ ...floor, footprint: [{ x: 0, y: 0, width: 8, depth: 8 }] })) };
+    expect(planSize(narrower)).toEqual({ width: 8, depth: 8 });
+    // A floor whose footprint fills the plan is a plain rectangular plan.
+    expect(floorPlan(building, 0).footprint).toBeUndefined();
+    const winged = { ...building, floors: [building.floors[0], { ...building.floors[1], footprint: [{ x: 0, y: 0, width: 11, depth: 8 }] }] };
+    expect(floorPlan(winged, 0)).toMatchObject({ width: 11, footprint: [{ x: 0, y: 0, width: 9, depth: 8 }] });
+  });
+
   it('leaves a valid building as it is', () => {
     expect(reconcile(farmhouse(), 'floor_boards')).toEqual(farmhouse());
     expect(validateBuildingPlan(farmhouseBuilding())).toEqual([]);
@@ -134,7 +166,7 @@ describe('turning a building', () => {
 
   it('turns the plan and massing a quarter clockwise', () => {
     const turned = turn(farmhouseBuilding());
-    expect([turned.width, turned.depth]).toEqual([8, 9]);
+    expect(planSize(turned)).toEqual({ width: 8, depth: 9 });
     const [ground] = turned.floors;
     expect(ground.innerWalls).toEqual([{ x: 1, y: 4, direction: 'east', length: 6 }]);
     expect(ground.rooms.find(({ id }) => id === 'kitchen')!.at).toEqual({ x: 4, y: 2 });
@@ -155,7 +187,7 @@ describe('turning a building', () => {
   it('comes back to the same shape after four turns', () => {
     const building = farmhouseBuilding();
     const back = turn(turn(turn(turn(building))));
-    expect([back.width, back.depth]).toEqual([building.width, building.depth]);
+    expect(planSize(back)).toEqual(planSize(building));
     expect(back.massing!.blocks).toEqual(building.massing!.blocks);
     expect(back.floors[0].innerWalls).toEqual(building.floors[0].innerWalls);
   });
@@ -170,6 +202,8 @@ describe('turning a building', () => {
 
   it('refuses buildings with stairs and plans too narrow to stand deep enough', () => {
     expect(turnBuilding(twoStoreyFarmhouse())).toMatch(/Stairs/);
-    expect(turnBuilding({ ...farmhouseBuilding(), width: 4 })).toMatch(/at least 5 tiles wide/);
+    const narrow = farmhouseBuilding();
+    narrow.floors[0].footprint = [{ x: 0, y: 0, width: 4, depth: 8 }];
+    expect(turnBuilding(narrow)).toMatch(/at least 5 tiles wide/);
   });
 });

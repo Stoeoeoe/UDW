@@ -332,36 +332,30 @@ export function ensureVariationLayerOverride(
   }
 }
 
-export function setTileInState(
-  map: GameMap,
-  activeVariationId: string | null,
-  layerId: string,
-  x: number,
-  y: number,
-  value: string | null,
-): void {
-  if (activeVariationId) {
-    const variation = map.variations?.find((v) => v.id === activeVariationId);
+export function prepareTileWrite(map: GameMap, variationId: string | null, layerId: string) {
+  const layer = map.layers.find((entry) => entry.id === layerId);
+  if (!layer || layer.locked) return;
+  const variation = variationId ? map.variations?.find((entry) => entry.id === variationId) : undefined;
+  if (!variation && !layer.data) return;
+
+  return (x: number, y: number, value: string | null) => {
+    if (!isMapCell(map, x, y)) return;
     if (variation) {
       ensureVariationLayerOverride(variation, layerId, map.width, map.height);
       variation.layerOverrides![layerId].data[y][x] = value;
       return;
     }
-  }
-  const layer = map.layers.find((l) => l.id === layerId);
-  if (!layer || layer.locked) return;
 
-  if (value) {
-    const tilesetId = value.slice(0, value.lastIndexOf(':'));
-    if (tilesetId && !map.tilesetRefs.includes(tilesetId)) {
-      map.tilesetRefs.push(tilesetId);
+    if (value) {
+      const tilesetId = value.slice(0, value.lastIndexOf(':'));
+      if (tilesetId && !map.tilesetRefs.includes(tilesetId)) map.tilesetRefs.push(tilesetId);
     }
-  }
+    layer.data![y][x] = value ? encodeTileRef(value, map.tilesetRefs) : null;
+  };
+}
 
-  const encodedValue = value ? encodeTileRef(value, map.tilesetRefs) : null;
-  if (layer.data && layer.data[y]) {
-    layer.data[y][x] = encodedValue;
-  }
+export function isMapCell({ width, height }: Pick<GameMap, 'width' | 'height'>, x: number, y: number) {
+  return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < width && y < height;
 }
 
 // ============================================================================

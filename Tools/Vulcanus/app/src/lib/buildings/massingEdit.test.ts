@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildingMassing } from '../../types/building';
+import { draggedRectangle } from './grid';
 import { farmhouse } from './farmhouse.fixture';
 import {
   areaHandle,
   draggedArea,
-  draggedRectangle,
   labelAnchor,
+  massingAtOrigin,
   massingAt,
   roofLabel,
   wallEdgeAt,
@@ -55,7 +56,6 @@ describe('massing selection', () => {
 });
 
 describe('massing edits', () => {
-  const bounds = { width: 8, depth: 6 };
   const [hall, tower] = massing.blocks;
 
   it('grabs the edges and corners of an area near them', () => {
@@ -65,13 +65,24 @@ describe('massing edits', () => {
     expect(areaHandle(hall, { x: 7, y: 2 })).toBeNull();
   });
 
-  it('moves and resizes areas by whole tiles inside the plan bounds', () => {
-    expect(draggedArea(tower, { x: 1.4, y: -0.6 }, bounds)).toMatchObject({ x: 3, y: 0, width: 2, depth: 2 });
-    expect(draggedArea(tower, { x: 10, y: 0 }, bounds)).toMatchObject({ x: 6, y: 1 });
-    expect(draggedArea(hall, { x: 5, y: 0 }, bounds, { east: true })).toMatchObject({ x: 0, width: 8 });
-    expect(draggedArea(hall, { x: 10, y: -1 }, bounds, { west: true, north: true }))
-      .toMatchObject({ x: 5, y: 0, width: 1, depth: 4 });
-    expect(draggedRectangle({ x: 3.5, y: 2.5 }, { x: 1.2, y: 0.4 }, bounds)).toEqual({ x: 1, y: 0, width: 3, depth: 3 });
+  it('moves and resizes areas by whole tiles, past the edges of the massing', () => {
+    expect(draggedArea(tower, { x: 1.4, y: -0.6 })).toMatchObject({ x: 3, y: 0, width: 2, depth: 2 });
+    expect(draggedArea(tower, { x: 10, y: 0 })).toMatchObject({ x: 12, y: 1 });
+    expect(draggedArea(hall, { x: 5, y: 0 }, { east: true })).toMatchObject({ x: 0, width: 11 });
+    expect(draggedArea(hall, { x: 10, y: -1 }, { west: true, north: true }))
+      .toMatchObject({ x: 5, y: -1, width: 1, depth: 5 });
+    expect(draggedRectangle({ x: 3.5, y: 2.5 }, { x: 1.2, y: 0.4 })).toEqual({ x: 1, y: 0, width: 3, depth: 3 });
+    expect(draggedRectangle({ x: -1.5, y: 0.5 }, { x: 0.2, y: 0.5 })).toEqual({ x: -2, y: 0, width: 3, depth: 1 });
+  });
+
+  it('shifts the massing back to the origin with everything on it when a block or hole leaves it', () => {
+    expect(massingAtOrigin(massing)).toBe(massing);
+    const moved = withArea(massing, 'block', { ...hall, x: -2, y: -1 });
+    const shifted = massingAtOrigin({ ...moved, holes: [{ id: 'hole-1', x: 3, y: 2, width: 1, depth: 1 }] });
+    expect(shifted.blocks.map(({ x, y }) => [x, y])).toEqual([[0, 0], [tower.x + 2, tower.y + 1]]);
+    expect(shifted.holes).toEqual([{ id: 'hole-1', x: 5, y: 3, width: 1, depth: 1 }]);
+    expect(shifted.entrance).toMatchObject({ x: moved.entrance.x + 2, y: moved.entrance.y + 1 });
+    expect(shifted.windows!.map(({ x, y }) => [x, y])).toEqual(moved.windows!.map(({ x, y }) => [x + 2, y + 1]));
   });
 
   it('finds the outer wall edge nearest a point', () => {
@@ -80,12 +91,19 @@ describe('massing edits', () => {
     expect(wallEdgeAt(massing, { x: 1.5, y: 2 })).toBeNull();
   });
 
-  it('carries the openings on a moved block along, but not on a resized one', () => {
+  it('carries the openings on a moved block along', () => {
     const moved = withArea(massing, 'block', { ...hall, x: 1 });
     expect(moved.entrance).toMatchObject({ x: 2, y: 3 });
     expect(moved.windows![0]).toMatchObject({ x: 6, y: 2 });
-    expect(withArea(massing, 'block', { ...hall, width: 7 }).entrance).toEqual(massing.entrance);
     expect(withArea(massing, 'block', { ...tower, x: 1 }).entrance).toEqual(massing.entrance);
+  });
+
+  it('carries the openings on a resized edge with it, and keeps the others within the new length', () => {
+    const wider = withArea(massing, 'block', { ...hall, width: 7 });
+    expect(wider.windows![0]).toMatchObject({ x: 6, y: 2, side: 'east' });
+    expect(wider.entrance).toEqual(massing.entrance);
+    expect(withArea(massing, 'block', { ...hall, depth: 5 }).entrance).toMatchObject({ x: 1, y: 4, side: 'south' });
+    expect(withArea(massing, 'block', { ...hall, x: 2, width: 4 }).entrance).toMatchObject({ x: 2, y: 3, side: 'south' });
   });
 
   it('moves openings onto wall edges and adds drawn blocks, holes and windows with new IDs', () => {

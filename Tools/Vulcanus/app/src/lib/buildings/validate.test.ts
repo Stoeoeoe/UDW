@@ -15,7 +15,8 @@ describe('building plan validation', () => {
   });
 
   it('needs a minimum size and inner walls inside the building', () => {
-    expect(check((b) => (b.depth = 4))).toEqual(['The building must be at least 5 tiles deep.']);
+    expect(check((b) => (b.floors[0].footprint = [{ x: 0, y: 0, width: 9, depth: 4 }])))
+      .toContain('The building must be at least 5 tiles deep.');
     expect(check((b) => (b.floors[0].innerWalls[0].length = 7))).toContain(
       'The inner wall at (4, 1) reaches beyond the inside of the building.',
     );
@@ -117,7 +118,7 @@ describe('building plan validation', () => {
     ]);
     expect(
       check2((b) => b.floors[1].innerWalls.push({ x: 1, y: 6, direction: 'east', length: 3 })),
-    ).toContain('Floor 2: keep the stair opening and its north landing clear.');
+    ).toContain('Floor 2: keep the stair opening clear, with a floor cell north, west or east of its top.');
     expect(
       check2((b) => b.floors[1].openings.push({ id: 'door-1', kind: 'door', x: 3, y: 7 })),
     ).toEqual([

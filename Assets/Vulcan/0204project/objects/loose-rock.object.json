@@ -4,5 +4,11 @@
   "id": "base:loose-rock",
   "name": "Loose Rock",
   "tilesetId": "base:villagetileset",
-  "tiles": [{ "x": 0, "y": 0, "tileIndex": 87 }]
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 87
+    }
+  ]
 }

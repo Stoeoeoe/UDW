@@ -74,6 +74,7 @@ import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import {
   createIslandGenerationGraph,
   islandGenerationNodes,
+  canRemoveIslandGenerationNode,
   removeIslandGenerationNode,
   type IslandGenerationGraph,
 } from '../../../lib/islandGenerationGraph';
@@ -534,10 +535,7 @@ function IslandArchetypeWorkspace({
     });
     setFeatureId(null);
   }
-  const canRemove =
-    selected?.kind === 'site' ||
-    ((selected?.kind === 'noise' || selected?.kind === 'texture') &&
-      !graph.edges.some(({ from, input }) => from === selected.id && input === 'field'));
+  const canRemove = selected && canRemoveIslandGenerationNode(graph, selected);
   function removeSelected() {
     if (!selected || !canRemove) return;
     changeGraph(removeIslandGenerationNode(graph, selected));

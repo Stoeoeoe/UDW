@@ -1,0 +1,26 @@
+{
+  "id": "base:cobblestone",
+  "material": "Cobblestone",
+  "mapTerrainIds": [
+    "stone_road"
+  ],
+  "edgePriority": 7,
+  "footsteps": {
+    "walk": "assets/terrain/grit-steps.wav",
+    "run": "assets/terrain/grit-steps.wav",
+    "minPitch": 0.8,
+    "maxPitch": 1.2,
+    "volume": 0.266
+  },
+  "tiles": "assets/terrain/CobblestoneTiles.png",
+  "farmable": false,
+  "variations": [],
+  "scatter": [],
+  "transitions": [
+    {
+      "into": "base:dirt",
+      "width": 2.5,
+      "roughness": 1
+    }
+  ]
+}

@@ -9,6 +9,16 @@ import {
   INTERIOR_CUT_HEIGHT,
   interiorFloorId,
   wallPivot,
+  overVoid,
+  withOuterBound,
+  wallTops,
+  withDoorNotches,
+  withoutSouthFaces,
+  withSideWallTops,
+  withStairEdges,
+  withWallBorder,
+  withWallOutline,
+  withWallShadows,
   type BakedImage,
   type InteriorFrame,
   type Pixels,
@@ -21,14 +31,16 @@ type Scene = NonNullable<Awaited<ReturnType<typeof loadArchitectureScene>>>;
  * Draws the visible parts of the scene through the game camera onto the map's frame: the floor's ground at `base`
  * lands on the plan's rows below the frame's margin, one tile per `tileSize` pixels.
  */
-function drawFrame({ scene, model, appearance }: Scene, frame: InteriorFrame, base: number, tileSize: number): Pixels {
+function drawFrame(
+  { scene, model, appearance }: Scene, frame: InteriorFrame, base: number, tileSize: number, graded = true,
+): Pixels {
   const width = frame.width * tileSize;
   const height = frame.height * tileSize;
   const camera = new THREE.OrthographicCamera(-frame.width / 2, frame.width / 2, frame.height / 2, -frame.height / 2, 0, 200);
-  // The game view: screen up is height minus southing. The plan's south edge sits on the frame's bottom, and the
-  // frame's top `margin` rows lie north of the plan for the north walls to rise into.
+  // The game view: screen up is height minus southing. The plan's south edge sits the frame's `bottom` rows above its
+  // bottom, and the frame's top `margin` rows lie north of the plan for the north walls to rise into.
   const focusX = frame.width / 2;
-  const focusY = base + frame.height / 2;
+  const focusY = base + frame.height / 2 - frame.bottom;
   camera.matrixWorldInverse.set(1, 0, 0, -focusX, 0, 1, -1, -focusY, 0, 1, 1, -100, 0, 0, 0, 1);
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
@@ -43,7 +55,7 @@ function drawFrame({ scene, model, appearance }: Scene, frame: InteriorFrame, ba
       restoreUvs();
     }
     const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
-    context.filter = buildingColorFilter(appearance.grade);
+    if (graded) context.filter = buildingColorFilter(appearance.grade);
     context.drawImage(renderer.domElement, 0, 0);
     return context.getImageData(0, 0, width, height);
   } finally {
@@ -52,7 +64,75 @@ function drawFrame({ scene, model, appearance }: Scene, frame: InteriorFrame, ba
   }
 }
 
-/** Each floor's cutaway through the game camera, as its floor layer and its walls layer. */
+/** The visible parts of the scene coloured by the way each surface faces, half of each normal axis plus a half. */
+function drawFacing(scene: Scene, frame: InteriorFrame, base: number, tileSize: number): Pixels {
+  const facing = new THREE.ShaderMaterial({
+    vertexShader: `varying vec3 facing;
+      void main() {
+        facing = mat3(modelMatrix) * normal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `varying vec3 facing;
+      void main() { gl_FragColor = vec4(normalize(facing) * 0.5 + 0.5, 1.0); }`,
+  });
+  const meshes = scene.model.children as THREE.Mesh[];
+  const materials = meshes.map(({ material }) => material);
+  for (const mesh of meshes) mesh.material = facing;
+  try {
+    return drawFrame(scene, frame, base, tileSize, false);
+  } finally {
+    meshes.forEach((mesh, index) => { mesh.material = materials[index]; });
+    facing.dispose();
+  }
+}
+
+/**
+ * One floor's cutaway through the game camera, as its floor layer, shaded beside the walls and laid over black, and its
+ * walls layer, both framed by the kit's outer bound where the building meets the dark, with the wall tops drawn as one
+ * border round the rooms and nothing below the cut south walls.
+ */
+export async function renderInteriorFloor(
+  building: Building,
+  kit: ArchitectureKit,
+  frame: InteriorFrame,
+  tileSize: number,
+  index: number,
+): Promise<[BakedImage, BakedImage]> {
+  const pieces = assembleInteriorCutaway(building, kit, index, INTERIOR_CUT_HEIGHT);
+  const scene = await loadArchitectureScene(kit, pieces, undefined, () => true);
+  if (!scene) throw new Error('The interior could not be drawn.');
+  try {
+    const floor = interiorFloorId(index);
+    const base = floorBase(building, kit, index);
+    const show = (shown: (id: string) => boolean) => {
+      for (const part of scene.model.children) part.visible = shown(part.userData.pieceId);
+    };
+    const grid = buildGrid(floorPlan(building, index));
+    const { grade, shadows, interior } = kit.appearance;
+    show((id) => id === 'floor_slab');
+    const slabs = drawFrame(scene, frame, base, tileSize);
+    show((id) => id === 'stairs');
+    const stairs = drawFrame(scene, frame, base, tileSize);
+    show((id) => id !== 'floor_slab');
+    const drawn = withStairEdges(withSideWallTops(drawFrame(scene, frame, base, tileSize), grid, frame, tileSize), stairs,
+      grade.outlineColor, shadows.sidePixels);
+    show((id) => id !== 'floor_slab' && id !== 'stairs');
+    const [cleared, upright, tops] = withDoorNotches(
+      withoutSouthFaces([slabs, drawn], grid, frame, tileSize, INTERIOR_CUT_HEIGHT),
+      wallTops(withSideWallTops(drawFacing(scene, frame, base, tileSize), grid, frame, tileSize)),
+      grid, frame, tileSize, INTERIOR_CUT_HEIGHT);
+    const grounded = withWallOutline(withWallShadows(cleared, upright, tileSize), upright, grade);
+    const [ground, walls] = withWallBorder(...withOuterBound(grounded, upright, interior), tops, interior);
+    return [
+      { floor, part: 'floor', image: overVoid(ground) },
+      { floor, part: 'walls', image: walls, pivot: (column, row) => wallPivot(grid, frame, column, row) },
+    ];
+  } finally {
+    scene.dispose();
+  }
+}
+
+/** Every floor's cutaway, floor by floor. */
 export async function renderInteriorFloors(
   building: Building,
   kit: ArchitectureKit,
@@ -60,29 +140,7 @@ export async function renderInteriorFloors(
   tileSize: number,
 ): Promise<BakedImage[]> {
   const images: BakedImage[] = [];
-  for (const [index] of building.floors.entries()) {
-    const pieces = assembleInteriorCutaway(building, kit, index, INTERIOR_CUT_HEIGHT);
-    const scene = await loadArchitectureScene(kit, pieces, undefined, () => true);
-    if (!scene) throw new Error('The interior could not be drawn.');
-    try {
-      const floor = interiorFloorId(index);
-      const base = floorBase(building, kit, index);
-      const show = (slabs: boolean) => {
-        for (const part of scene.model.children) part.visible = (part.userData.pieceId === 'floor_slab') === slabs;
-      };
-      show(true);
-      images.push({ floor, part: 'floor', image: drawFrame(scene, frame, base, tileSize) });
-      show(false);
-      const grid = buildGrid(floorPlan(building, index));
-      images.push({
-        floor,
-        part: 'walls',
-        image: drawFrame(scene, frame, base, tileSize),
-        pivot: (column, row) => wallPivot(grid, frame, column, row),
-      });
-    } finally {
-      scene.dispose();
-    }
-  }
+  for (const [index] of building.floors.entries())
+    images.push(...await renderInteriorFloor(building, kit, frame, tileSize, index));
   return images;
 }

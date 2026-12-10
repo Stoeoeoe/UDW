@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:rug",
+  "name": "Rug",
+  "tags": [
+    "rug",
+    "table-rug",
+    "decor"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 871
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 872
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "tileIndex": 873
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 903
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 904
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "tileIndex": 905
+    }
+  ],
+  "furnishing": {
+    "stance": "rug"
+  },
+  "folderPath": "Village"
+}

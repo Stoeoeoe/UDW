@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:nightstand",
+  "name": "Nightstand",
+  "tags": [
+    "nightstand",
+    "furniture"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 619
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 651
+    }
+  ],
+  "furnishing": {
+    "stance": "back-wall",
+    "slots": [
+      {
+        "id": "top",
+        "tag": "candle",
+        "kind": "on",
+        "x": 8,
+        "y": 17,
+        "chance": 0.7
+      }
+    ]
+  },
+  "folderPath": "Village"
+}

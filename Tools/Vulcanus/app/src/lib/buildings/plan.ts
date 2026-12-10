@@ -1,17 +1,35 @@
 import type { Building, BuildingFloor, Courtyard } from '../../types/building';
 
-/** One floor's plan with the building's size: what the grid, rooms, validation and edits work on. */
-export type FloorPlan = BuildingFloor & Pick<Building, 'width' | 'depth' | 'courtyards'>;
+/**
+ * One floor's plan with the building's size: what the grid, rooms, validation and edits work on. A floor whose
+ * footprint is one rectangle filling the plan has none here: it is a plain rectangular plan, with its outer walls
+ * round the edge and courtyards cut into it.
+ */
+export type FloorPlan = Omit<BuildingFloor, 'footprint'> & Partial<Pick<BuildingFloor, 'footprint'>> &
+  Pick<Building, 'courtyards'> & { width: number; depth: number };
 
-export const floorPlan = (building: Building, floor: number): FloorPlan => ({
-  width: building.width,
-  depth: building.depth,
-  ...building.floors[floor],
-  courtyards: building.courtyards,
-});
+/** The size of a building's plan: as far east and south as the footprints of its floors reach. */
+export function planSize({ floors }: Pick<Building, 'floors'>) {
+  const areas = floors.flatMap(({ footprint }) => footprint);
+  return {
+    width: Math.max(0, ...areas.map(({ x, width }) => x + width)),
+    depth: Math.max(0, ...areas.map(({ y, depth }) => y + depth)),
+  };
+}
 
-export function southEntrance(building: Pick<Building, 'floors' | 'depth'>) {
-  return building.floors[0]?.openings.find((opening) => opening.kind === 'door' && opening.y === building.depth - 1);
+const fillsPlan = (footprint: BuildingFloor['footprint'], { width, depth }: { width: number; depth: number }) =>
+  footprint.length === 1 && footprint[0].height === undefined && footprint[0].x === 0 && footprint[0].y === 0 &&
+  footprint[0].width === width && footprint[0].depth === depth;
+
+export const floorPlan = (building: Building, floor: number): FloorPlan => {
+  const size = planSize(building);
+  const { footprint, ...rest } = building.floors[floor];
+  return { ...size, ...rest, ...(!fillsPlan(footprint, size) && { footprint }), courtyards: building.courtyards };
+};
+
+export function southEntrance(building: Pick<Building, 'floors'>) {
+  const { depth } = planSize(building);
+  return building.floors[0]?.openings.find((opening) => opening.kind === 'door' && opening.y === depth - 1);
 }
 
 export const insideCourtyard = (court: NonNullable<Building['courtyards']>[number], x: number, y: number) =>
@@ -34,7 +52,7 @@ export function courtyardWallTurn(courtyards: Building['courtyards'], x: number,
   }
 }
 
-export function courtyardProblem(building: Pick<Building, 'width' | 'depth' | 'courtyards'>, court: Courtyard) {
+export function courtyardProblem(building: Pick<FloorPlan, 'width' | 'depth' | 'courtyards'>, court: Courtyard) {
   const { x, y, width, depth } = court;
   if (![x, y, width, depth].every(Number.isInteger) || width < 2 || depth < 2 ||
       x < 3 || y < 3 || x + width > building.width - 3 || y + depth > building.depth - 3)
@@ -45,13 +63,13 @@ export function courtyardProblem(building: Pick<Building, 'width' | 'depth' | 'c
     return 'Leave three tiles between courtyards for walls and a passage.';
 }
 
-/** The building with one floor replaced by an edited plan of it. */
+/** The building with one floor replaced by an edited plan of it. A plan without a footprint fills its size. */
 export function withFloor(building: Building, floor: number, plan: FloorPlan): Building {
-  const { innerWalls, rooms, openings, stairsUp, footprint, height } = plan;
-  const edited: BuildingFloor = { innerWalls, rooms, openings };
+  const { innerWalls, rooms, openings, stairsUp, footprint, height, areas, width, depth } = plan;
+  const edited: BuildingFloor = { innerWalls, rooms, openings, footprint: footprint ?? [{ x: 0, y: 0, width, depth }] };
   if (stairsUp) edited.stairsUp = stairsUp;
-  if (footprint) edited.footprint = footprint;
   if (height !== undefined) edited.height = height;
+  if (areas?.length) edited.areas = areas;
   return { ...building, floors: building.floors.map((entry, i) => (i === floor ? edited : entry)) };
 }
 

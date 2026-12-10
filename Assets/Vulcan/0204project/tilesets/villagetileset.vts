@@ -1848,10 +1848,36 @@
       "id": "tile_29_9"
     },
     "318": {
-      "id": "tile_30_9"
+      "id": "tile_30_9",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.5,
+            "y": 0.0,
+            "width": 0.5,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "319": {
-      "id": "tile_31_9"
+      "id": "tile_31_9",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.5,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "320": {
       "id": "tile_0_10"
@@ -2344,7 +2370,20 @@
       "id": "tile_11_13"
     },
     "428": {
-      "id": "tile_12_13"
+      "id": "tile_12_13",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.25,
+            "width": 0.875,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "429": {
       "id": "tile_13_13"
@@ -2434,13 +2473,52 @@
       "id": "tile_9_14"
     },
     "458": {
-      "id": "tile_10_14"
+      "id": "tile_10_14",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "459": {
-      "id": "tile_11_14"
+      "id": "tile_11_14",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "460": {
-      "id": "tile_12_14"
+      "id": "tile_12_14",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 0.9375
+          }
+        ]
+      }
     },
     "461": {
       "id": "tile_13_14"
@@ -2524,16 +2602,68 @@
       "id": "tile_7_15"
     },
     "488": {
-      "id": "tile_8_15"
+      "id": "tile_8_15",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.1875,
+            "width": 1.0,
+            "height": 0.8125
+          }
+        ]
+      }
     },
     "489": {
-      "id": "tile_9_15"
+      "id": "tile_9_15",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.1875,
+            "width": 1.0,
+            "height": 0.8125
+          }
+        ]
+      }
     },
     "490": {
-      "id": "tile_10_15"
+      "id": "tile_10_15",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "491": {
-      "id": "tile_11_15"
+      "id": "tile_11_15",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "492": {
       "id": "tile_12_15"
@@ -2566,10 +2696,36 @@
       "id": "tile_21_15"
     },
     "502": {
-      "id": "tile_22_15"
+      "id": "tile_22_15",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.4375,
+            "y": 0.0,
+            "width": 0.5625,
+            "height": 0.875
+          }
+        ]
+      }
     },
     "503": {
-      "id": "tile_23_15"
+      "id": "tile_23_15",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.5625,
+            "height": 0.875
+          }
+        ]
+      }
     },
     "504": {
       "id": "tile_24_15"
@@ -2578,58 +2734,199 @@
       "id": "tile_25_15"
     },
     "506": {
-      "id": "tile_26_15"
+      "id": "tile_26_15",
+      "collision": {
+        "type": "full"
+      }
     },
     "507": {
-      "id": "tile_27_15"
+      "id": "tile_27_15",
+      "collision": {
+        "type": "full"
+      }
     },
     "508": {
-      "id": "tile_28_15"
+      "id": "tile_28_15",
+      "collision": {
+        "type": "full"
+      }
     },
     "509": {
-      "id": "tile_29_15"
+      "id": "tile_29_15",
+      "collision": {
+        "type": "full"
+      }
     },
     "510": {
-      "id": "tile_30_15"
+      "id": "tile_30_15",
+      "collision": {
+        "type": "full"
+      }
     },
     "511": {
       "id": "tile_31_15"
     },
     "512": {
-      "id": "tile_0_16"
+      "id": "tile_0_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.125,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "513": {
-      "id": "tile_1_16"
+      "id": "tile_1_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "514": {
-      "id": "tile_2_16"
+      "id": "tile_2_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.875
+          }
+        ]
+      }
     },
     "515": {
-      "id": "tile_3_16"
+      "id": "tile_3_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.875
+          }
+        ]
+      }
     },
     "516": {
-      "id": "tile_4_16"
+      "id": "tile_4_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.125,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "517": {
-      "id": "tile_5_16"
+      "id": "tile_5_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "518": {
-      "id": "tile_6_16"
+      "id": "tile_6_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0625,
+            "width": 0.8125,
+            "height": 0.9375
+          }
+        ]
+      }
     },
     "519": {
-      "id": "tile_7_16"
+      "id": "tile_7_16",
+      "collision": {
+        "type": "full"
+      }
     },
     "520": {
-      "id": "tile_8_16"
+      "id": "tile_8_16",
+      "collision": {
+        "type": "full"
+      }
     },
     "521": {
-      "id": "tile_9_16"
+      "id": "tile_9_16",
+      "collision": {
+        "type": "full"
+      }
     },
     "522": {
-      "id": "tile_10_16"
+      "id": "tile_10_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "523": {
-      "id": "tile_11_16"
+      "id": "tile_11_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "524": {
       "id": "tile_12_16"
@@ -2650,10 +2947,36 @@
       "id": "tile_17_16"
     },
     "530": {
-      "id": "tile_18_16"
+      "id": "tile_18_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 0.9375
+          }
+        ]
+      }
     },
     "531": {
-      "id": "tile_19_16"
+      "id": "tile_19_16",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0625,
+            "width": 0.875,
+            "height": 0.9375
+          }
+        ]
+      }
     },
     "532": {
       "id": "tile_20_16"
@@ -2668,7 +2991,10 @@
       "id": "tile_23_16"
     },
     "536": {
-      "id": "tile_24_16"
+      "id": "tile_24_16",
+      "collision": {
+        "type": "full"
+      }
     },
     "537": {
       "id": "tile_25_16"
@@ -2713,10 +3039,36 @@
       "id": "tile_6_17"
     },
     "551": {
-      "id": "tile_7_17"
+      "id": "tile_7_17",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.6875,
+            "width": 0.9375,
+            "height": 0.3125
+          }
+        ]
+      }
     },
     "552": {
-      "id": "tile_8_17"
+      "id": "tile_8_17",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.6875,
+            "width": 0.9375,
+            "height": 0.3125
+          }
+        ]
+      }
     },
     "553": {
       "id": "tile_9_17"
@@ -2770,19 +3122,34 @@
       "id": "tile_25_17"
     },
     "570": {
-      "id": "tile_26_17"
+      "id": "tile_26_17",
+      "collision": {
+        "type": "full"
+      }
     },
     "571": {
-      "id": "tile_27_17"
+      "id": "tile_27_17",
+      "collision": {
+        "type": "full"
+      }
     },
     "572": {
-      "id": "tile_28_17"
+      "id": "tile_28_17",
+      "collision": {
+        "type": "full"
+      }
     },
     "573": {
-      "id": "tile_29_17"
+      "id": "tile_29_17",
+      "collision": {
+        "type": "full"
+      }
     },
     "574": {
-      "id": "tile_30_17"
+      "id": "tile_30_17",
+      "collision": {
+        "type": "full"
+      }
     },
     "575": {
       "id": "tile_31_17"
@@ -2794,10 +3161,36 @@
       "id": "tile_1_18"
     },
     "578": {
-      "id": "tile_2_18"
+      "id": "tile_2_18",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.1875,
+            "y": 0.0625,
+            "width": 0.75,
+            "height": 0.875
+          }
+        ]
+      }
     },
     "579": {
-      "id": "tile_3_18"
+      "id": "tile_3_18",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "580": {
       "id": "tile_4_18"
@@ -2809,10 +3202,36 @@
       "id": "tile_6_18"
     },
     "583": {
-      "id": "tile_7_18"
+      "id": "tile_7_18",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "584": {
-      "id": "tile_8_18"
+      "id": "tile_8_18",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "585": {
       "id": "tile_9_18"
@@ -2821,10 +3240,26 @@
       "id": "tile_10_18"
     },
     "587": {
-      "id": "tile_11_18"
+      "id": "tile_11_18",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.125,
+            "width": 1.0,
+            "height": 0.8125
+          }
+        ]
+      }
     },
     "588": {
-      "id": "tile_12_18"
+      "id": "tile_12_18",
+      "collision": {
+        "type": "full"
+      }
     },
     "589": {
       "id": "tile_13_18"
@@ -2890,13 +3325,52 @@
       "id": "tile_1_19"
     },
     "610": {
-      "id": "tile_2_19"
+      "id": "tile_2_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.5625,
+            "y": 0.5625,
+            "width": 0.4375,
+            "height": 0.4375
+          }
+        ]
+      }
     },
     "611": {
-      "id": "tile_3_19"
+      "id": "tile_3_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.5625,
+            "width": 1.0,
+            "height": 0.4375
+          }
+        ]
+      }
     },
     "612": {
-      "id": "tile_4_19"
+      "id": "tile_4_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.5625,
+            "width": 0.4375,
+            "height": 0.4375
+          }
+        ]
+      }
     },
     "613": {
       "id": "tile_5_19"
@@ -2956,43 +3430,159 @@
       "id": "tile_23_19"
     },
     "632": {
-      "id": "tile_24_19"
+      "id": "tile_24_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.5,
+            "y": 0.0,
+            "width": 0.5,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "633": {
-      "id": "tile_25_19"
+      "id": "tile_25_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.625,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "634": {
-      "id": "tile_26_19"
+      "id": "tile_26_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.1875,
+            "y": 0.125,
+            "width": 0.6875,
+            "height": 0.6875
+          }
+        ]
+      }
     },
     "635": {
-      "id": "tile_27_19"
+      "id": "tile_27_19",
+      "collision": {
+        "type": "full"
+      }
     },
     "636": {
-      "id": "tile_28_19"
+      "id": "tile_28_19",
+      "collision": {
+        "type": "full"
+      }
     },
     "637": {
-      "id": "tile_29_19"
+      "id": "tile_29_19",
+      "collision": {
+        "type": "full"
+      }
     },
     "638": {
-      "id": "tile_30_19"
+      "id": "tile_30_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.4375,
+            "y": 0.0,
+            "width": 0.5625,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "639": {
-      "id": "tile_31_19"
+      "id": "tile_31_19",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.5625,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "640": {
       "id": "tile_0_20"
     },
     "641": {
-      "id": "tile_1_20"
+      "id": "tile_1_20",
+      "collision": {
+        "type": "full"
+      }
     },
     "642": {
-      "id": "tile_2_20"
+      "id": "tile_2_20",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.5625,
+            "y": 0.0,
+            "width": 0.4375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "643": {
-      "id": "tile_3_20"
+      "id": "tile_3_20",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.8125
+          }
+        ]
+      }
     },
     "644": {
-      "id": "tile_4_20"
+      "id": "tile_4_20",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.4375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "645": {
       "id": "tile_5_20"
@@ -3001,25 +3591,66 @@
       "id": "tile_6_20"
     },
     "647": {
-      "id": "tile_7_20"
+      "id": "tile_7_20",
+      "collision": {
+        "type": "full"
+      }
     },
     "648": {
-      "id": "tile_8_20"
+      "id": "tile_8_20",
+      "collision": {
+        "type": "full"
+      }
     },
     "649": {
-      "id": "tile_9_20"
+      "id": "tile_9_20",
+      "collision": {
+        "type": "full"
+      }
     },
     "650": {
-      "id": "tile_10_20"
+      "id": "tile_10_20",
+      "collision": {
+        "type": "full"
+      }
     },
     "651": {
-      "id": "tile_11_20"
+      "id": "tile_11_20",
+      "collision": {
+        "type": "full"
+      }
     },
     "652": {
-      "id": "tile_12_20"
+      "id": "tile_12_20",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.125,
+            "y": 0.0625,
+            "width": 0.875,
+            "height": 0.9375
+          }
+        ]
+      }
     },
     "653": {
-      "id": "tile_13_20"
+      "id": "tile_13_20",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0625,
+            "width": 0.5,
+            "height": 0.9375
+          }
+        ]
+      }
     },
     "654": {
       "id": "tile_14_20"
@@ -3148,10 +3779,36 @@
       "id": "tile_23_21"
     },
     "696": {
-      "id": "tile_24_21"
+      "id": "tile_24_21",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.5,
+            "y": 0.0,
+            "width": 0.5,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "697": {
-      "id": "tile_25_21"
+      "id": "tile_25_21",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.625,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "698": {
       "id": "tile_26_21"
@@ -3160,7 +3817,10 @@
       "id": "tile_27_21"
     },
     "700": {
-      "id": "tile_28_21"
+      "id": "tile_28_21",
+      "collision": {
+        "type": "full"
+      }
     },
     "701": {
       "id": "tile_29_21"
@@ -3250,10 +3910,16 @@
       "id": "tile_25_22"
     },
     "730": {
-      "id": "tile_26_22"
+      "id": "tile_26_22",
+      "collision": {
+        "type": "full"
+      }
     },
     "731": {
-      "id": "tile_27_22"
+      "id": "tile_27_22",
+      "collision": {
+        "type": "full"
+      }
     },
     "732": {
       "id": "tile_28_22"
@@ -3376,19 +4042,44 @@
       "id": "tile_3_24"
     },
     "772": {
-      "id": "tile_4_24"
+      "id": "tile_4_24",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "773": {
-      "id": "tile_5_24"
+      "id": "tile_5_24",
+      "collision": {
+        "type": "full"
+      }
     },
     "774": {
-      "id": "tile_6_24"
+      "id": "tile_6_24",
+      "collision": {
+        "type": "full"
+      }
     },
     "775": {
-      "id": "tile_7_24"
+      "id": "tile_7_24",
+      "collision": {
+        "type": "full"
+      }
     },
     "776": {
-      "id": "tile_8_24"
+      "id": "tile_8_24",
+      "collision": {
+        "type": "full"
+      }
     },
     "777": {
       "id": "tile_9_24"
@@ -3475,16 +4166,68 @@
       "id": "tile_4_25"
     },
     "805": {
-      "id": "tile_5_25"
+      "id": "tile_5_25",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "806": {
-      "id": "tile_6_25"
+      "id": "tile_6_25",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "807": {
-      "id": "tile_7_25"
+      "id": "tile_7_25",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "808": {
-      "id": "tile_8_25"
+      "id": "tile_8_25",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "809": {
       "id": "tile_9_25"
@@ -3532,7 +4275,10 @@
       "id": "tile_23_25"
     },
     "824": {
-      "id": "tile_24_25"
+      "id": "tile_24_25",
+      "collision": {
+        "type": "full"
+      }
     },
     "825": {
       "id": "tile_25_25"
@@ -3553,7 +4299,10 @@
       "id": "tile_30_25"
     },
     "831": {
-      "id": "tile_31_25"
+      "id": "tile_31_25",
+      "collision": {
+        "type": "full"
+      }
     },
     "832": {
       "id": "tile_0_26"
@@ -3748,22 +4497,100 @@
       "id": "tile_31_27"
     },
     "896": {
-      "id": "tile_0_28"
+      "id": "tile_0_28",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.125,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "897": {
-      "id": "tile_1_28"
+      "id": "tile_1_28",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.875,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "898": {
-      "id": "tile_2_28"
+      "id": "tile_2_28",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.375,
+            "y": 0.0,
+            "width": 0.625,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "899": {
-      "id": "tile_3_28"
+      "id": "tile_3_28",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.625,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "900": {
-      "id": "tile_4_28"
+      "id": "tile_4_28",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0625,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "901": {
-      "id": "tile_5_28"
+      "id": "tile_5_28",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.9375,
+            "height": 1.0
+          }
+        ]
+      }
     },
     "902": {
       "id": "tile_6_28"
@@ -4036,34 +4863,61 @@
       "id": "tile_21_30"
     },
     "982": {
-      "id": "tile_22_30"
+      "id": "tile_22_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "983": {
-      "id": "tile_23_30"
+      "id": "tile_23_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "984": {
-      "id": "tile_24_30"
+      "id": "tile_24_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "985": {
-      "id": "tile_25_30"
+      "id": "tile_25_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "986": {
       "id": "tile_26_30"
     },
     "987": {
-      "id": "tile_27_30"
+      "id": "tile_27_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "988": {
-      "id": "tile_28_30"
+      "id": "tile_28_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "989": {
-      "id": "tile_29_30"
+      "id": "tile_29_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "990": {
-      "id": "tile_30_30"
+      "id": "tile_30_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "991": {
-      "id": "tile_31_30"
+      "id": "tile_31_30",
+      "collision": {
+        "type": "full"
+      }
     },
     "992": {
       "id": "tile_0_31"
@@ -4147,25 +5001,103 @@
       "id": "tile_23_31"
     },
     "1016": {
-      "id": "tile_24_31"
+      "id": "tile_24_31",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.6875
+          }
+        ]
+      }
     },
     "1017": {
-      "id": "tile_25_31"
+      "id": "tile_25_31",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.6875
+          }
+        ]
+      }
     },
     "1018": {
       "id": "tile_26_31"
     },
     "1019": {
-      "id": "tile_27_31"
+      "id": "tile_27_31",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.8125
+          }
+        ]
+      }
     },
     "1020": {
-      "id": "tile_28_31"
+      "id": "tile_28_31",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.875
+          }
+        ]
+      }
     },
     "1021": {
-      "id": "tile_29_31"
+      "id": "tile_29_31",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.8125
+          }
+        ]
+      }
     },
     "1022": {
-      "id": "tile_30_31"
+      "id": "tile_30_31",
+      "collision": {
+        "type": "complex",
+        "shapes": [
+          {
+            "id": "rect-1",
+            "type": "rectangle",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 1.0,
+            "height": 0.75
+          }
+        ]
+      }
     },
     "1023": {
       "id": "tile_31_31"

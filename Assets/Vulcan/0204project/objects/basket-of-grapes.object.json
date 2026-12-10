@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:basket-of-grapes",
+  "name": "Basket of grapes",
+  "tags": [
+    "basket",
+    "fruit",
+    "food",
+    "tabletop",
+    "wine"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 826
+    }
+  ],
+  "folderPath": "Village"
+}

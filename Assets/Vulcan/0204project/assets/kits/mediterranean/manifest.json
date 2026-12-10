@@ -1355,14 +1355,29 @@
       "id": "roof_terracotta",
       "category": "roof",
       "file": "materials/roof_terracotta.png",
-      "pixels": [
-        32,
-        32
-      ],
-      "repeatTiles": [
-        2,
-        2
-      ],
+      "ridgeCap": "timber",
+      "pixels": [64, 64],
+      "repeatTiles": [4, 4],
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_ridge_cap",
+      "category": "roof",
+      "file": "materials/roof_ridge_cap.png",
+      "pixels": [34, 34],
+      "repeatTiles": [2, 2],
+      "borderPixels": 1,
+      "filter": "nearest",
+      "wrap": "repeat"
+    },
+    {
+      "id": "roof_ridge_slate",
+      "category": "roof",
+      "file": "materials/roof_ridge_slate.png",
+      "pixels": [34, 34],
+      "repeatTiles": [2, 2],
+      "borderPixels": 1,
       "filter": "nearest",
       "wrap": "repeat"
     },
@@ -1400,6 +1415,7 @@
       "id": "roof_slate_coarse",
       "category": "roof",
       "file": "materials/roof_slate_coarse.png",
+      "ridgeCap": "timber",
       "pixels": [64, 48],
       "repeatTiles": [4, 3],
       "filter": "nearest",
@@ -1509,13 +1525,14 @@
       "category": "structure",
       "file": "materials/timber.png",
       "pixels": [
-        32,
-        32
+        34,
+        34
       ],
       "repeatTiles": [
         2,
         2
       ],
+      "borderPixels": 1,
       "filter": "nearest",
       "wrap": "repeat"
     },
@@ -1523,8 +1540,9 @@
       "id": "ashlar_foundation",
       "category": "structure",
       "file": "materials/ashlar_foundation.png",
-      "pixels": [32, 32],
+      "pixels": [34, 34],
       "repeatTiles": [2, 2],
+      "borderPixels": 1,
       "filter": "nearest",
       "wrap": "repeat"
     },
@@ -1559,8 +1577,9 @@
       "id": "stone_dressed",
       "category": "structure",
       "file": "materials/stone_dressed.png",
-      "pixels": [32, 32],
+      "pixels": [34, 34],
       "repeatTiles": [2, 2],
+      "borderPixels": 1,
       "filter": "nearest",
       "wrap": "repeat"
     },
@@ -1635,6 +1654,46 @@
         16.0,
         31
       ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_panelled",
+      "category": "door",
+      "file": "details/door_panelled.png",
+      "pixels": [16, 32],
+      "sizeTiles": [1.0, 2.0],
+      "anchorPixels": [8, 31],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_shutters_small",
+      "category": "window",
+      "file": "details/window_shutters_small.png",
+      "pixels": [12, 12],
+      "sizeTiles": [0.75, 0.75],
+      "anchorPixels": [6, 11],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_grille",
+      "category": "window",
+      "file": "details/window_grille.png",
+      "pixels": [14, 20],
+      "sizeTiles": [0.875, 1.25],
+      "anchorPixels": [7, 19],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_shutters_large",
+      "category": "window",
+      "file": "details/window_shutters_large.png",
+      "pixels": [20, 26],
+      "sizeTiles": [1.25, 1.625],
+      "anchorPixels": [10, 25],
       "placement": "wall",
       "filter": "nearest"
     },

@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const editorResourceTypeIds = [
   'location',
   'tileset',
+  'terrain',
   'character',
   'entity',
   'item',

@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:runner-rug",
+  "name": "Runner rug",
+  "description": "A long green runner with ochre diamonds, laid at the foot of a bed.",
+  "tags": [
+    "runner",
+    "decor"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 494
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 495
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "tileIndex": 496
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "tileIndex": 497
+    }
+  ],
+  "furnishing": {
+    "stance": "rug"
+  },
+  "folderPath": "Village"
+}

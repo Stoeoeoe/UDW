@@ -18,7 +18,7 @@ export function GraphEditorShell<T extends GraphChoice, N extends Node>({
 }: {
   editor: ReturnType<typeof useGraphEditor<N>>;
   choices: T[];
-  onInsert: (choice: T) => void;
+  onInsert?: (choice: T) => void;
   canPaste?: boolean;
   toolbar?: ReactNode;
   children: ReactNode;
@@ -30,12 +30,13 @@ export function GraphEditorShell<T extends GraphChoice, N extends Node>({
           disabled={editor.disabled}
           selection={editor.hasEditableSelection}
           canPaste={canPaste}
+          supports={editor.supportsCommand}
           run={editor.command}
         />
       )}
       <Box ref={editor.root} {...editor.rootProps} className="cutscene-graph-canvas" flex={1}>
         {children}
-        {editor.picker && (
+        {editor.picker && onInsert && (
           <GraphNodePicker
             key={`${editor.picker.x}:${editor.picker.y}:${editor.picker.from?.nodeId ?? ''}`}
             x={editor.picker.x}

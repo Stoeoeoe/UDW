@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, HStack, Select, Text, VStack } from '@chakra-ui/react';
 import {
-  Background,
-  Controls,
-  MarkerType,
   ReactFlowProvider,
   useReactFlow,
   useNodesInitialized,
@@ -15,6 +12,7 @@ import { GraphNodeFrame, GraphExecutionPort } from '../../common/graph/GraphNode
 import { GraphCanvas } from '../../common/graph/GraphCanvas';
 import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
 import { useGraphEditor } from '../../common/graph/useGraphEditor';
+import { typedGraphEdge } from '../../common/graph/typedGraphEdge';
 import type { GraphCommand } from '../../common/graph/GraphEditorToolbar';
 import {
   copyGraphSelection,
@@ -320,17 +318,14 @@ function Workspace({
   );
   const [clipboard, setClipboard] = useState<{ graph: QuestGraph; steps: QuestStep[] }>();
   const pasteOffset = useRef(48);
-  const operations = useRef<{
-    run: (command: GraphCommand) => void;
-    move: (nodes: { id: string; position: { x: number; y: number } }[]) => void;
-    finishDrag: (nodes: ViewNode[], edge?: string) => void;
-  }>(null!);
   const editor = useGraphEditor<ViewNode>({
     nodes: graph.nodes,
     edges: graph.edges,
-    run: (command) => operations.current.run(command),
-    move: (nodes) => operations.current.move(nodes),
-    finishDrag: (nodes, edge) => operations.current.finishDrag(nodes, edge),
+    inspectNode: (id) => onSelect(graph.nodes.find((node) => node.id === id)!),
+    canDeleteSelection: (nodes, edges) => edges.size > 0 ||
+      graph.nodes.some(({ id, kind }) => nodes.has(id) && kind !== 'entry' && kind !== 'exit'),
+    run,
+    move,
     insertable: (node) => ['step', 'action', 'lua'].includes(node.data.authored.kind),
   });
   const {
@@ -340,7 +335,6 @@ function Workspace({
     setSelectedEdges,
     picker,
     setPicker,
-    insertionEdge,
   } = editor;
   const templates = [
     ...Object.entries(questStepLabels).map(([kind, label]) => ({
@@ -638,54 +632,50 @@ function Workspace({
     setSelectedEdges(new Set());
     pasteOffset.current += 48;
   };
-  const move = (nodes: { id: string; position: { x: number; y: number } }[], edge?: string) =>
+  function move(nodes: { id: string; position: { x: number; y: number } }[], edge?: string) {
     mutate((g) => {
       for (const node of nodes) g.nodes.find((n) => n.id === node.id)!.position = node.position;
       if (edge && nodes.length === 1) insertExecutionNode(g, nodes[0].id, edge);
     });
-  operations.current = {
-    move,
-    finishDrag: move,
-    run: (command) => {
-      if (command === 'copy') {
-        setClipboard(copy());
-        pasteOffset.current = 48;
-      } else if (command === 'paste') paste();
-      else if (command === 'duplicate') paste(copy(), 48);
-      else if (command === 'delete') {
-        const { editorGraph, steps } = removeQuestNodes(quest, selected);
-        onChange({
-          steps,
-          editorGraph: {
-            ...editorGraph,
-            edges: editorGraph.edges.filter((e) => !selectedEdges.has(e.id)),
-          },
-        });
-        editor.clear();
-      } else if (command === 'layout') {
-        const sizes = new Map(
-          flow
-            .getNodes()
-            .map((n) => [
-              n.id,
-              { width: n.measured?.width ?? 300, height: n.measured?.height ?? 260 },
-            ]),
-        );
-        mutate((g) => layoutGraph(g, sizes));
-        requestAnimationFrame(() => {
-          void flow.fitView({ padding: 0.15, duration: 200 });
-        });
-      } else if (command === 'undo') useEditorStore.getState().undoQuest(quest.id);
-      else if (command === 'redo') useEditorStore.getState().redoQuest(quest.id);
-    },
-  };
+  }
+  function run(command: GraphCommand) {
+    if (command === 'copy') {
+      setClipboard(copy());
+      pasteOffset.current = 48;
+    } else if (command === 'paste') paste();
+    else if (command === 'duplicate') paste(copy(), 48);
+    else if (command === 'delete') {
+      const { editorGraph, steps } = removeQuestNodes(quest, selected);
+      onChange({
+        steps,
+        editorGraph: {
+          ...editorGraph,
+          edges: editorGraph.edges.filter((e) => !selectedEdges.has(e.id)),
+        },
+      });
+      editor.clear();
+    } else if (command === 'layout') {
+      const sizes = new Map(
+        flow
+          .getNodes()
+          .map((n) => [
+            n.id,
+            { width: n.measured?.width ?? 300, height: n.measured?.height ?? 260 },
+          ]),
+      );
+      mutate((g) => layoutGraph(g, sizes));
+      requestAnimationFrame(() => {
+        void flow.fitView({ padding: 0.15, duration: 200 });
+      });
+    } else if (command === 'undo') useEditorStore.getState().undoQuest(quest.id);
+    else if (command === 'redo') useEditorStore.getState().redoQuest(quest.id);
+  }
   const views: ViewNode[] = graph.nodes.map((node) =>
     drawnAsCutscene.includes(node.kind)
       ? {
           id: node.id,
           type: 'cutscene',
           position: node.position,
-          selected: selected.has(node.id),
           style: { width: node.kind === 'expression' ? 460 : 300 },
           data: {
             authored: cutsceneNode(node),
@@ -702,7 +692,6 @@ function Workspace({
           type: 'quest',
           style: { width: 300 },
           position: node.position,
-          selected: selected.has(node.id),
           deletable: !['entry', 'exit'].includes(node.kind),
           data: {
             authored: node,
@@ -756,7 +745,6 @@ function Workspace({
           nodes={views}
           nodeTypes={nodeTypes}
           edges={graph.edges.map((e) => {
-            const channel = e.kind === 'data' ? 'data' : 'exec';
             let type = '';
             if (e.kind === 'data')
               try {
@@ -769,26 +757,9 @@ function Workspace({
               } catch {
                 /* Saving reports a broken wire. */
               }
-            return {
-              ...e,
-              sourceHandle: `${channel}:${e.sourcePin}`,
-              targetHandle: `${channel}:${e.targetPin}`,
-              className:
-                e.kind === 'data'
-                  ? `data pin-${canonicalVariableType(type || 'string')}`
-                  : e.id === insertionEdge
-                    ? 'execution insertion-target'
-                    : 'execution',
-              selected: selectedEdges.has(e.id),
-              markerEnd: e.kind === 'data' ? undefined : { type: MarkerType.ArrowClosed },
-            };
+            return typedGraphEdge(e, type);
           })}
-          {...editor.canvasProps}
-          onNodeClick={(event, view) => {
-            if (!event.ctrlKey && !event.metaKey && !event.shiftKey)
-              setSelected(new Set([view.id]));
-            onSelect(graph.nodes.find((n) => n.id === view.id)!);
-          }}
+          editor={editor}
           onEdgeDoubleClick={(_, edge) =>
             mutate((g) => {
               g.edges = g.edges.filter((e) => e.id !== edge.id);
@@ -842,10 +813,8 @@ function Workspace({
           fitView
           fitViewOptions={{ padding: 0.15 }}
           proOptions={{ hideAttribution: true }}
-        >
-          <Background gap={24} />
-          <Controls showInteractive={false} />
-        </GraphCanvas>
+          gridGap={24}
+        />
       </GraphEditorShell>
     </GraphEditingContext.Provider>
   );

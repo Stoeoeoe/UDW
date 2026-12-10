@@ -1,6 +1,7 @@
 import React from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 import { useMusicStore } from '../store/useMusicStore';
+import { useTerrainStore } from '../store/useTerrainStore';
 import { getDocumentSaveUnitId, useWorkspaceStore } from '../store/useWorkspaceStore';
 import {
   buildWorkspaceTree,
@@ -53,6 +54,7 @@ export function useWorkspaceInit() {
   const cutsceneLabels = useEditorStore((s) => s.cutsceneLabels);
   const cutsceneFolders = useEditorStore((s) => s.cutsceneFolders);
   const musicCues = useMusicStore((s) => s.cues);
+  const terrainSurfaces = useTerrainStore((s) => s.surfaces);
 
   const tabs = useWorkspaceStore((state) => state.tabs);
   const activeTabId = useWorkspaceStore((state) => state.activeTabId);
@@ -87,6 +89,7 @@ export function useWorkspaceInit() {
         cutsceneLabels,
         cutsceneFolders,
         musicCues,
+        terrainSurfaces,
       }),
     [
       maps,
@@ -107,6 +110,7 @@ export function useWorkspaceInit() {
       cutsceneLabels,
       cutsceneFolders,
       musicCues,
+      terrainSurfaces,
     ],
   );
 
@@ -133,6 +137,10 @@ export function useWorkspaceInit() {
   React.useEffect(() => {
     collectDefaultExpandedNodeIds(treeNodes).forEach((nodeId) => setExpanded(nodeId, true));
   }, [setExpanded, treeNodes]);
+
+  React.useEffect(() => {
+    if (resourcesLoaded && projectPath) void useTerrainStore.getState().load();
+  }, [projectPath, resourcesLoaded]);
 
   React.useEffect(() => {
     if (!resourcesLoaded) {

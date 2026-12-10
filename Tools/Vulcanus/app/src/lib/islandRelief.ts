@@ -405,6 +405,12 @@ function formTerraces(elevation: number[], width: number, height: number, minimu
   }
 }
 
+export function islandGroundMoisture(width: number, height: number, seed: number) {
+  const sample = noiseField(width, height, 9, randomStream(seed, 'ground-moisture'));
+  return Array.from({ length: width * height }, (_, cell) =>
+    sample({ x: cell % width, y: Math.floor(cell / width) }));
+}
+
 export function islandGroundCoverGrid(
   width: number,
   height: number,
@@ -412,7 +418,7 @@ export function islandGroundCoverGrid(
   settings: Settings,
   seed: number,
 ) {
-  const moisture = noiseField(width, height, 9, randomStream(seed, 'ground-moisture'));
+  const moisture = islandGroundMoisture(width, height, seed);
   const dryThreshold = settings.climate === 'dry' ? 0.62 : 0.18;
   const beach = islandBeach(width, height, elevation, settings.beachWidth, seed);
   return elevation.map((level, cell) => {
@@ -420,7 +426,7 @@ export function islandGroundCoverGrid(
     if (beach.has(cell) || (level === 0 && settings.sandyLowland)) return 'sand';
     // Cliff edges keep the ground around them; the game draws cliffs from the relief.
     if (settings.relief > 2 && level >= settings.relief * 0.85) return 'rock';
-    const dry = moisture({ x: cell % width, y: Math.floor(cell / width) }) - level * 0.012 < dryThreshold;
+    const dry = moisture[cell] - level * 0.012 < dryThreshold;
     return dry ? 'dry-grass' : 'grass';
   });
 }

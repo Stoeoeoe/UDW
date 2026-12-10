@@ -31,6 +31,7 @@ import {
 import { ConfigurationEditor } from '../screens/settings/ConfigurationEditor';
 import { DataEditor } from '../screens/data/DataEditor';
 import { MusicEditor } from '../screens/music/MusicEditor';
+import { TerrainEditor } from '../screens/terrain/TerrainEditor';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { WorkspaceTab } from '../../types/workspace';
@@ -113,6 +114,8 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <ScriptingApiBrowser />;
     case 'music':
       return <MusicEditor cueId={tab.document.cueId} />;
+    case 'terrain':
+      return <TerrainEditor key={tab.document.saveUnitId} surfaceId={tab.document.surfaceId} />;
     case 'data':
       return <DataEditor />;
     case 'character':

@@ -60,8 +60,9 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect(window.getByText('Interior · 10 × 5 tiles')).toBeVisible();
     expect(await orbit.screenshot({ path: info.outputPath('wing-cutaway.png') })).not.toEqual(outside);
     const plan = window.getByLabel('Building plan');
-    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 10);
-    await plan.click({ position: { x: 7.5 * tile, y: 1.5 * tile } });
+    // The 10 tile wide plan, with three tiles of margin around it.
+    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 16);
+    await plan.click({ position: { x: 10.5 * tile, y: 4.5 * tile } });
     const name = window.getByLabel('Name', { exact: true });
     await name.fill('Pantry');
     await name.press('Enter');
@@ -91,7 +92,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect.poll(async () => (await savedHouse())?.interiorMapId)
       .toBe('base:terrace-house-wing_interior');
 
-    const windowCell = { x: 7.5 * tile, y: 2.5 * tile };
+    const windowCell = { x: 10.5 * tile, y: 5.5 * tile };
     await plan.click({ position: windowCell });
     await expect(window.getByLabel('Size', { exact: true })).toHaveValue('small');
     await window.getByRole('button', { name: 'Delete window', exact: true }).click();
@@ -109,7 +110,8 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect(window.getByText('Exterior · 8 × 6 tiles', { exact: true })).toBeVisible();
     // The massing's hole opens the court outside, so the plan's courtyard is not redrawn here.
     await expect(window.getByRole('button', { name: 'Draw courtyard (Y)', exact: true })).toHaveCount(0);
-    const courtTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 12);
+    // The 12 tile wide plan, with three tiles of margin around it.
+    const courtTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 18);
     const readCourtyard = async (): Promise<Building | null> => {
       const contents = await readFile(path.join(project, 'buildings/courtyard-house.building.json'), 'utf8');
       try {
@@ -120,7 +122,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
       }
     };
     await window.getByRole('button', { name: 'Window (N)', exact: true }).click();
-    await plan.click({ position: { x: 6.5 * courtTile, y: 3.5 * courtTile } });
+    await plan.click({ position: { x: 9.5 * courtTile, y: 6.5 * courtTile } });
     await window.getByLabel('Size', { exact: true }).selectOption('small');
     await window.keyboard.press('Control+s');
     await expect.poll(async () => (await readCourtyard())?.floors[0].openings)
@@ -146,11 +148,11 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect(window.getByText('Exterior · 11 × 10 tiles', { exact: true })).toBeVisible();
     await window.getByRole('button', { name: 'Exterior', exact: true }).click();
     const chapelMassing = window.getByLabel('Building massing');
-    // The 17 tile wide plan bounds, with one tile of margin around them.
-    const massingTile = await chapelMassing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 19);
-    await chapelMassing.click({ position: { x: 1.5 * massingTile, y: 5.5 * massingTile } });
+    // The 11 tile wide massing, with three tiles of margin around it.
+    const massingTile = await chapelMassing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 17);
+    await chapelMassing.click({ position: { x: 3.5 * massingTile, y: 7.5 * massingTile } });
     await expect(window.getByLabel('Roof', { exact: true })).toHaveValue('gable-x');
-    await chapelMassing.click({ position: { x: 6.5 * massingTile, y: 9.5 * massingTile } });
+    await chapelMassing.click({ position: { x: 8.5 * massingTile, y: 11.5 * massingTile } });
     await expect(window.getByLabel('Roof rise', { exact: true })).toHaveValue('1.25');
     await expect(window.getByLabel('Wall height', { exact: true })).toHaveValue('5.75');
     await chapelMassing.screenshot({ path: info.outputPath('chapel-massing.png') });
@@ -180,8 +182,8 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await expect(window.getByText('Interior · 17 × 21 tiles', { exact: true })).toBeVisible();
     await window.getByLabel('3D orbit preview').screenshot({ path: info.outputPath('chapel-cross-cutaway.png') });
     await window.getByRole('button', { name: 'Paint footprint (F)', exact: true }).click();
-    const chapelTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 17);
-    await plan.click({ position: { x: 2.5 * chapelTile, y: 5.5 * chapelTile } });
+    const chapelTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 23);
+    await plan.click({ position: { x: 5.5 * chapelTile, y: 8.5 * chapelTile } });
     await window.keyboard.press('Control+s');
     await expect.poll(async () => {
       const saved: Building = JSON.parse(await readFile(path.join(project, 'buildings/chapel.building.json'), 'utf8'));

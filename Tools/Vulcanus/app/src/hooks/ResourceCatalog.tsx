@@ -1,10 +1,12 @@
 import React from 'react';
 import { useEditorStore } from '../store/useEditorStore';
+import { useTerrainStore } from '../store/useTerrainStore';
 import { buildCommandPaletteResources } from '../lib/workspaceCommandPalette';
 
 function useProjectCatalog() {
   const maps = useEditorStore((state) => state.maps);
   const tilesets = useEditorStore((state) => state.tilesets);
+  const terrainSurfaces = useTerrainStore((state) => state.surfaces);
   const entityTypes = useEditorStore((state) => state.entityTypes);
   const characters = useEditorStore((state) => state.characters);
   const items = useEditorStore((state) => state.items);
@@ -23,6 +25,7 @@ function useProjectCatalog() {
       buildCommandPaletteResources({
         maps,
         tilesets,
+        terrainSurfaces,
         entityTypes,
         characters,
         items,
@@ -51,6 +54,7 @@ function useProjectCatalog() {
       buildings,
       routines,
       tilesets,
+      terrainSurfaces,
     ],
   );
 

@@ -180,6 +180,7 @@ export interface MapFloor {
  * (the reverse of layer rows). One level is one tile of cliff.
  */
 export interface MapRelief {
+  moisture?: number[]; // Island bake moisture in 0–1, using the same tile order as levels
   levels: number[]; // Ground level; negative is water depth
   slopes: number[]; // 0 flat, 1/2 lower/upper half of a ramp rising north, 3 rises east, 4 rises west
   ladders: { x: number; y: number }[]; // Foot tiles, south of a cliff one level high

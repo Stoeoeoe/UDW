@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:fish",
+  "name": "Fish",
+  "tags": [
+    "fish",
+    "food"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 729
+    }
+  ],
+  "folderPath": "Village"
+}

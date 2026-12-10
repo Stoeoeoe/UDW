@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:apple",
+  "name": "Apple",
+  "tags": [
+    "fruit",
+    "food",
+    "tabletop"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 825
+    }
+  ],
+  "folderPath": "Village"
+}

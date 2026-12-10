@@ -14,6 +14,28 @@ export interface Grid {
 export const insideArea = (area: BuildingArea, x: number, y: number) =>
   x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.depth;
 
+/** The inclusive cells spanned by a drag in plan coordinates. */
+export function draggedRectangle(from: { x: number; y: number }, to: { x: number; y: number }): BuildingArea {
+  const [ax, bx, ay, by] = [from.x, to.x, from.y, to.y].map(Math.floor);
+  return { x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(ax - bx) + 1, depth: Math.abs(ay - by) + 1 };
+}
+
+export function subtractArea<T extends BuildingArea>(area: T, cut: BuildingArea): T[] {
+  const right = area.x + area.width;
+  const bottom = area.y + area.depth;
+  const left = Math.max(area.x, cut.x);
+  const top = Math.max(area.y, cut.y);
+  const cutRight = Math.min(right, cut.x + cut.width);
+  const cutBottom = Math.min(bottom, cut.y + cut.depth);
+  if (cutRight <= left || cutBottom <= top) return [area];
+  return [
+    { ...area, depth: top - area.y },
+    { ...area, y: cutBottom, depth: bottom - cutBottom },
+    { ...area, y: top, width: left - area.x, depth: cutBottom - top },
+    { ...area, x: cutRight, y: top, width: right - cutRight, depth: cutBottom - top },
+  ].filter(({ width, depth }) => width > 0 && depth > 0);
+}
+
 export const outsideFootprint = ({ footprint }: Pick<Grid, 'footprint'>, x: number, y: number) =>
   !!footprint && !footprint.some((area) => insideArea(area, x, y));
 

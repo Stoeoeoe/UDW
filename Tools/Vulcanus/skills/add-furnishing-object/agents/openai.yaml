@@ -1,0 +1,4 @@
+interface:
+  display_name: "Add Furnishing Object"
+  short_description: "Add furniture or clutter that interior bakes furnish rooms with"
+  default_prompt: "Use $add-furnishing-object to add this object to the project and to the rooms that should have it."

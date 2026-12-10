@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, HStack, Input, Select, Text, VStack } from '@chakra-ui/react';
 import {
-  Background,
-  Controls,
   Handle,
   Position,
-  ReactFlow,
-  useNodesState,
+  ReactFlowProvider,
   type Connection,
   type Edge,
   type Node,
@@ -16,6 +13,10 @@ import '@xyflow/react/dist/style.css';
 import '../../common/graph/GraphEditor.css';
 import './IslandGraphPins.css';
 import { readIslandTexture } from './readIslandTexture';
+import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
+import { useGraphEditor } from '../../common/graph/useGraphEditor';
+import { runEditorHistoryCommand } from '../../../store/useEditorStore';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
 import { FieldLabel } from '../../common/Typography';
 import {
@@ -81,16 +82,6 @@ export function IslandTrailGraphEditor({
   graph: TrailGraph | undefined;
   onChange: (graph: TrailGraph | undefined) => void;
 }) {
-  const [selectedId, setSelectedId] = useState('paint');
-  const [nodes, setNodes, onNodesChange] = useNodesState<ViewNode>(viewNodes(graph));
-  const [error, setError] = useState('');
-  const upload = useRef<HTMLInputElement>(null);
-  const current = useRef(graph);
-  useEffect(() => {
-    current.current = graph;
-    setNodes(viewNodes(graph));
-  }, [graph, setNodes]);
-
   if (!graph)
     return (
       <Button
@@ -103,6 +94,20 @@ export function IslandTrailGraphEditor({
       </Button>
     );
 
+  return (
+    <ReactFlowProvider>
+      <TrailWorkspace graph={graph} onChange={onChange} />
+    </ReactFlowProvider>
+  );
+}
+
+function TrailWorkspace({ graph, onChange }: { graph: TrailGraph; onChange: (graph: TrailGraph | undefined) => void }) {
+  const [selectedId, setSelectedId] = useState<string | null>('paint');
+  const [error, setError] = useState('');
+  const upload = useRef<HTMLInputElement>(null);
+  const current = useRef(graph);
+  useEffect(() => { current.current = graph; }, [graph]);
+
   const selected = graph.nodes.find(({ id }) => id === selectedId);
   const edges: Edge[] = graph.edges.map(({ from, to, input }) => ({
     id: `${to}/${input}`,
@@ -112,9 +117,28 @@ export function IslandTrailGraphEditor({
     targetHandle: input,
     className: `island-pin-${input}`,
   }));
+  const editor = useGraphEditor<ViewNode>({
+    nodes: graph.nodes,
+    edges,
+    singleSelection: { id: selectedId, onChange: setSelectedId },
+    supportsCommand: (command) => ['fit', 'undo', 'redo'].includes(command),
+    canOpenPicker: () => false,
+    history: runEditorHistoryCommand,
+    move,
+  });
+  function move(moved: { id: string; position: { x: number; y: number } }[]) {
+    const positions = new Map(moved.map(({ id, position }) => [id, position]));
+    onChange({
+      ...graph,
+      nodes: graph.nodes.map((node) => {
+        const position = positions.get(node.id);
+        return position ? { ...node, position } : node;
+      }),
+    });
+  }
   function accepts(connection: Connection | Edge) {
-    const source = graph!.nodes.find(({ id }) => id === connection.source);
-    const target = graph!.nodes.find(({ id }) => id === connection.target);
+    const source = graph.nodes.find(({ id }) => id === connection.source);
+    const target = graph.nodes.find(({ id }) => id === connection.target);
     return Boolean(
       source &&
       target &&
@@ -126,15 +150,15 @@ export function IslandTrailGraphEditor({
     if (!accepts(connection)) return;
     const { source, target, targetHandle } = connection;
     onChange({
-      ...graph!,
+      ...graph,
       edges: [
-        ...graph!.edges.filter(({ to, input }) => to !== target || input !== targetHandle),
+        ...graph.edges.filter(({ to, input }) => to !== target || input !== targetHandle),
         { from: source, to: target, input: targetHandle as TrailPort },
       ],
     });
   }
   function changeNode(next: TrailGraphNode) {
-    onChange({ ...graph!, nodes: graph!.nodes.map((node) => (node.id === next.id ? next : node)) });
+    onChange({ ...graph!, nodes: graph.nodes.map((node) => (node.id === next.id ? next : node)) });
   }
   async function importMask(file: File) {
     setError('');
@@ -197,29 +221,19 @@ export function IslandTrailGraphEditor({
           borderRadius="md"
           overflow="hidden"
         >
-          <Box className="cutscene-graph-canvas" h="full">
-            <ReactFlow<ViewNode>
-              nodes={nodes}
+          <GraphEditorShell editor={editor} choices={[]} toolbar={false}>
+            <GraphCanvas<ViewNode>
+              nodes={viewNodes(graph)}
               edges={edges}
               nodeTypes={nodeTypes}
+              editor={editor}
               fitView
               minZoom={0.3}
               fitViewOptions={{ padding: 0.2 }}
-              onNodesChange={onNodesChange}
-              onNodeClick={(_, node) => setSelectedId(node.id)}
-              onNodeDragStop={(_, node) => {
-                const source = graph.nodes.find(({ id }) => id === node.id)!;
-                changeNode({ ...source, position: node.position });
-              }}
               isValidConnection={accepts}
               onConnect={connect}
-              deleteKeyCode={null}
-              edgesReconnectable={false}
-            >
-              <Background />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-          </Box>
+            />
+          </GraphEditorShell>
         </Box>
         {selected?.kind === 'paint' && (
           <VStack align="start" spacing={2}>

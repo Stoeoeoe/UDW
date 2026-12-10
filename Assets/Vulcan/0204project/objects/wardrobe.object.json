@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:wardrobe",
+  "name": "Wardrobe",
+  "tags": [
+    "wardrobe",
+    "furniture",
+    "container",
+    "back-row"
+  ],
+  "tilesetId": "base:interior_drafts",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 8
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 9
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 18
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 19
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "tileIndex": 28
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "tileIndex": 29
+    }
+  ],
+  "furnishing": {
+    "stance": "back-wall",
+    "clearance": [
+      {
+        "x": 0,
+        "y": 3,
+        "width": 2,
+        "depth": 1
+      }
+    ]
+  },
+  "folderPath": "Drafts"
+}

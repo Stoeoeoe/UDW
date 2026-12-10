@@ -186,6 +186,39 @@ describe('useEditorStore', () => {
       setCurrentMap(mockMap);
     });
 
+    it('preserves the selected layer by name when opening another map', () => {
+      const { loadMap } = useEditorStore.getState();
+      const ground = mockMap.layers[0];
+      useEditorStore.setState({ maps: [mockMap, {
+        ...mockMap,
+        id: 'second-map',
+        layers: [
+          { ...ground, id: 'decoration', name: 'Decoration' },
+          { ...ground, id: 'other-ground' },
+        ],
+      }] });
+      loadMap('second-map');
+      expect(useEditorStore.getState().selectedLayerId).toBe('other-ground');
+    });
+
+    it('keeps out-of-map strokes and edits on locked variation layers from changing tiles', () => {
+      const { setCurrentMap, addVariation, setActiveVariation, paintTile, paintTilesBatch } =
+        useEditorStore.getState();
+      paintTile('ground', 10, 0, 'base:village', 1);
+      expect(useEditorStore.getState().currentMap?.layers[0].data?.[0]).toHaveLength(10);
+      setCurrentMap({ ...mockMap, layers: [{ ...mockMap.layers[0], locked: true }] });
+      addVariation({
+        id: 'winter',
+        displayName: 'Winter',
+        kind: 'season',
+        layerOverrides: {},
+        entityOverrides: [],
+      });
+      setActiveVariation('winter');
+      paintTilesBatch('ground', [{ x: 0, y: 0, tilesetId: 'base:village', tileIndex: 1 }]);
+      expect(useEditorStore.getState().currentMap?.variations?.[0].layerOverrides?.ground).toBeUndefined();
+    });
+
     it('should paint a tile in the base layer', () => {
       const { paintTile } = useEditorStore.getState();
       paintTile('ground', 0, 0, 'base:village', 5);
@@ -321,6 +354,7 @@ describe('useEditorStore', () => {
       };
 
       useEditorStore.getState().setActiveTool('stamp');
+      useEditorStore.getState().setCurrentMap(null);
       useEditorStore.getState().setCurrentMap(terrainFirstMap);
 
       const state = useEditorStore.getState();

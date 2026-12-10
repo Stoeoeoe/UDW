@@ -152,8 +152,9 @@ it('builds parapets, a front frieze and roof props on a flat massing block, and 
   const desertKit = { ...parseArchitectureKit(middleEasternKit.source, manifest),
     appearance: appearanceSchema.parse(middleEasternKit.appearance) };
   const { pieces, roof: look } = desertKit.appearance;
-  const flat = (holes = false): Building => ({ ...(desertHouse as Building), width: 12, depth: 12,
-    floors: [{ ...(desertHouse as Building).floors[0], openings: [{ id: 'entrance', kind: 'door', x: 6, y: 11 }] }],
+  const flat = (holes = false): Building => ({ ...(desertHouse as Building),
+    floors: [{ ...(desertHouse as Building).floors[0], openings: [{ id: 'entrance', kind: 'door', x: 6, y: 11 }],
+      footprint: [{ x: 0, y: 0, width: 12, depth: 12 }] }],
     massing: { blocks: [{ id: 'main', x: 0, y: 0, width: 8, depth: 6, storeys: 1, roof: { kind: 'flat' } }],
       ...(holes ? { holes: [{ id: 'court', x: 3, y: 2, width: 2, depth: 2 }] } : {}),
       entrance: { id: 'entrance', x: 4, y: 5, side: 'south' } } });
@@ -470,7 +471,7 @@ describe('the Mediterranean terrace house', () => {
     expect(covers(2.5, -3.5)).toBe(true);
     plan.floors[1].innerWalls.push({ x: 2, y: 4, direction: 'east', length: 1 });
     expect(() => assembleArchitectureShell(plan, kit)).toThrow(
-      'keep the stair opening and its north landing clear',
+      'keep the stair opening clear, with a floor cell north, west or east of its top',
     );
   });
 });

@@ -15,8 +15,6 @@ export function newBuilding(
     id,
     name,
     kit,
-    width,
-    depth,
     floors: [
       {
         innerWalls: [],
@@ -29,6 +27,7 @@ export function newBuilding(
           },
         ],
         openings: [{ id: 'entrance', kind: 'door', x: Math.floor(width / 2), y: depth - 1 }],
+        footprint: [{ x: 0, y: 0, width, depth }],
       },
     ],
     roof: {},

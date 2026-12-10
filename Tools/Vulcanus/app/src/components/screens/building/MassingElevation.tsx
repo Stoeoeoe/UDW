@@ -20,6 +20,7 @@ import {
   BUILDING_PLAN_WALL_HEX,
 } from '../../../lib/editorColors';
 import type { PlanSelection } from './PlanCanvas';
+import { MASSING_MARGIN } from './MassingCanvas';
 
 type Point = { x: number; y: number };
 type Drag = { id: string; handle: 'wall' | 'roof'; from: Point; to: Point };
@@ -42,11 +43,12 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
   const [drag, setDrag] = useState<Drag | null>(null);
   const saved = building.massing!;
   const tile = 16 * scale;
-  // The same margin as the plan above, so the front view lines up with it.
-  const margin = 1;
+  // The same margin as the massing above, so the front view lines up with it, and a tile under the ground line.
+  const margin = MASSING_MARGIN;
+  const below = 1;
   const footprint = exteriorFootprint(saved);
-  const across = view === 'front' ? Math.max(building.width, footprint.width) : Math.max(building.depth, footprint.depth);
-  const planDepth = building.depth;
+  const across = view === 'front' ? footprint.width : footprint.depth;
+  const planDepth = footprint.depth;
 
   const dragged = (current: Drag): BuildingMassing => {
     const by = current.to.y - current.from.y;
@@ -60,18 +62,18 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
     (block.roof.kind === 'flat' ? 0 : block.roof.rise)));
   const columns = across + 2 * margin;
   // Room above the tallest roof to drag it higher.
-  const rows = Math.ceil(tallest) + 2 + margin;
+  const rows = Math.ceil(tallest) + 2 + below;
   const selectedId = selection?.kind === 'block' ? selection.id : undefined;
 
   useEffect(() => {
     const context = ref.current!.getContext('2d')!;
     const at = (value: number) => (value + margin) * tile;
-    const up = (height: number) => (rows - margin - height) * tile;
+    const up = (height: number) => (rows - below - height) * tile;
     context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     context.strokeStyle = BUILDING_PLAN_GRID_HEX;
     context.lineWidth = 1;
     for (let x = 0; x <= columns; x++) line(context, x * tile + 0.5, 0, x * tile + 0.5, up(0));
-    for (let y = 0; y <= rows - margin; y++) line(context, 0, y * tile + 0.5, columns * tile, y * tile + 0.5);
+    for (let y = 0; y <= rows - below; y++) line(context, 0, y * tile + 0.5, columns * tile, y * tile + 0.5);
     context.strokeStyle = BUILDING_PLAN_LABEL_HEX;
     context.lineWidth = 2;
     line(context, 0, up(0), columns * tile, up(0));
@@ -117,7 +119,7 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
 
   const pointAt = (event: React.PointerEvent): Point => {
     const rect = ref.current!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) / tile - margin, y: rows - margin - (event.clientY - rect.top) / tile };
+    return { x: (event.clientX - rect.left) / tile - margin, y: rows - below - (event.clientY - rect.top) / tile };
   };
   const hitAt = (point: Point): ElevationHit | null =>
     elevationAt(massing.blocks, heads, view, planDepth, point, selectedId);

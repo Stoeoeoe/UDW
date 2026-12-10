@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:side-table",
+  "name": "Side table",
+  "tags": [
+    "table",
+    "furniture"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 487
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 519
+    }
+  ],
+  "furnishing": {
+    "stance": "wall",
+    "slots": [
+      {
+        "id": "top",
+        "tag": "tabletop",
+        "kind": "on",
+        "x": 8,
+        "y": 21,
+        "chance": 0.6
+      }
+    ]
+  },
+  "folderPath": "Village"
+}

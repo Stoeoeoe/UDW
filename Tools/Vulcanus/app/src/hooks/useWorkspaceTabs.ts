@@ -105,6 +105,11 @@ export function useWorkspaceTabs() {
     if (!activeTab) return;
     const doc = activeTab.document;
 
+    if (doc.kind === 'terrain' && doc.surfaceId) {
+      markRecentResource(doc.saveUnitId);
+      return;
+    }
+
     if (doc.kind === 'location') {
       markRecentResource(`location:${doc.mapId}`);
       return;

@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import type { BlockRoof, Building, BuildingArea, BuildingMassing, CompassSide } from '../../../types/building';
-import { wallDirections } from '../../../lib/buildings/grid';
+import { draggedRectangle, wallDirections } from '../../../lib/buildings/grid';
 import { exteriorTiles } from '../../../lib/buildings/exterior';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import {
   areaHandle,
   draggedMassing,
   handleCursor,
-  draggedRectangle,
   labelAnchor,
   massingArea,
   massingAt,
@@ -35,6 +34,8 @@ type Point = { x: number; y: number };
 type Marker = Point & { side: CompassSide };
 
 export type MassingTool = 'select' | 'block' | 'hole' | 'window' | 'door';
+/** Empty tiles round the blocks, to drag and draw them into. The elevation below lines up with the same margin. */
+export const MASSING_MARGIN = 3;
 const direction = (side: CompassSide) => wallDirections.find((entry) => entry.side === side)!;
 const isOpening = (item: MassingItem | null) => item?.kind === 'window' || item?.kind === 'door' || item?.kind === 'entrance';
 /**
@@ -53,16 +54,14 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
   const [hover, setHover] = useState<Point | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const saved = building.massing!;
-  const bounds = { width: building.width, depth: building.depth };
   const tile = 16 * scale;
-  // One empty tile around the plan bounds keeps the wall markers clear of the canvas edge.
-  const margin = 1;
+  const margin = MASSING_MARGIN;
   const footprint = exteriorFootprint(saved);
-  const columns = Math.max(bounds.width, footprint.width) + 2 * margin;
-  const rows = Math.max(bounds.depth, footprint.depth) + 2 * margin;
+  const columns = footprint.width + 2 * margin;
+  const rows = footprint.depth + 2 * margin;
 
   const selectedArea = (item: PlanSelection | MassingItem, within: BuildingMassing) => massingArea(within, item);
-  const dragged = (current: Drag) => draggedMassing(saved, bounds, current);
+  const dragged = (current: Drag) => draggedMassing(saved, current);
   const massing = drag ? dragged(drag).massing : saved;
   const doorToLink = unlinkedDoors(building)[0];
   const placing = tool === 'window' || (tool === 'door' && doorToLink);
@@ -76,9 +75,6 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
     context.lineWidth = 1;
     for (let x = 0; x <= columns; x++) line(context, x * tile + 0.5, 0, x * tile + 0.5, rows * tile);
     for (let y = 0; y <= rows; y++) line(context, 0, y * tile + 0.5, columns * tile, y * tile + 0.5);
-    // The interior plan's bounds, which every block and hole stays inside.
-    context.lineWidth = 3;
-    context.strokeRect(at(0), at(0), bounds.width * tile, bounds.depth * tile);
 
     // Overlapping blocks read darker, so the joins between them stay visible.
     context.globalAlpha = 0.55;
@@ -175,7 +171,7 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
         });
     }
 
-    const selected = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to, bounds) : selectedArea(selection, massing);
+    const selected = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to) : selectedArea(selection, massing);
     if (selected) {
       context.strokeStyle = BUILDING_PLAN_SELECTION_HEX;
       context.lineWidth = 3;
@@ -221,7 +217,7 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
     const area = selectedArea(selection, massing);
     return area && !isOpening(hovered) ? areaHandle(area, hover) : null;
   })() : null;
-  const drawn = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to, bounds) : undefined;
+  const drawn = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to) : undefined;
   // Only what the pointer is doing right now: the size being drawn, or why the Door tool has nothing to place.
   const hoverText = drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth}`
     : tool === 'door' && !doorToLink ? 'Add a door to the interior plan first; this places its outside end.'

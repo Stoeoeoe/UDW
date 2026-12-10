@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:clay-pot",
+  "name": "Clay pot",
+  "tags": [
+    "pot",
+    "container",
+    "tabletop"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 535
+    }
+  ],
+  "folderPath": "Village"
+}

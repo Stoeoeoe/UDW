@@ -25,6 +25,7 @@ import {
   listBuildingDescriptors,
   listDialogueDescriptors,
   listMusicDescriptors,
+  listTerrainDescriptors,
   listCutsceneDescriptors,
   ResourceDescriptor,
 } from './resourceAdapters';
@@ -51,6 +52,7 @@ export interface WorkspaceTreeInput {
   cutsceneLabels?: Record<string, string>;
   cutsceneFolders?: Record<string, string>;
   musicCues?: MusicCueSummary[];
+  terrainSurfaces?: { id: string; material: string; tiles: string }[];
 }
 
 // ─── Tree builder ─────────────────────────────────────────────────────────────
@@ -122,6 +124,7 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
 
   return [
     locationNodes,
+    ...(input.terrainSurfaces?.length ? [buildTerrainSection(input.terrainSurfaces)] : []),
     buildResourceSection(
       'island-specification',
       'Island Archetypes',
@@ -231,6 +234,14 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
 
 // ─── Section builder ──────────────────────────────────────────────────────────
 
+function buildTerrainSection(surfaces: NonNullable<WorkspaceTreeInput['terrainSurfaces']>): WorkspaceTreeNode {
+  const group = buildResourceSection('terrain', 'Terrain', 'terrain', listTerrainDescriptors(surfaces), 'terrain');
+  return { ...group, children: [
+    { id: 'terrain:palette', kind: 'leaf', label: 'Terrain Palette', icon: 'terrain', document: createWorkspaceScreenDocument('terrain') },
+    ...(group.children ?? []),
+  ] };
+}
+
 function buildResourceSection(
   resourceKind: ResourceKind,
   label: string,
@@ -326,6 +337,8 @@ export function getLeafNodeId(descriptor: ResourceDescriptor): string {
 
 function getResourceGroupIdSuffix(resourceKind: ResourceKind): string {
   switch (resourceKind) {
+    case 'terrain':
+      return 'terrain';
     case 'location':
       return 'locations';
     case 'tileset':

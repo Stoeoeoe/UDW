@@ -25,9 +25,16 @@
     "jambDepthPixels": 2, "sillHeightPixels": 2,
     "sillDepthPixels": 1, "sillOverhangPixels": 4, "ventTint": "#a09081", "friezePixels": 0
   },
+  "interior": {
+    "boundOutline": "#2b211a", "boundColor": "#5c4c38", "boundPixels": 5,
+    "propShadowColor": "#2a1827", "propShadowOpacity": 0.45, "propShadowX": 0, "propShadowY": 2, "propContactOpacity": 0.7,
+    "skirtingPixels": 3, "wallBeamPixels": 0, "wallPostPixels": 4, "wainscotHeight": 0.75, "railPixels": 2, "backWallHeight": 2.5,
+    "borderColor": "#c98b4f", "borderLineColor": "#7b4a2b", "borderOutlineColor": "#24140e"
+  },
   "pieces": {
     "door": "door_arch", "smallWindow": "window_glazed", "window": "window_rect", "largeWindow": "",
     "vent": "vent_narrow", "roofMaterial": "", "ridgeMaterial": "", "wall": "", "gableFill": "timber", "frame": "timber",
-    "foundation": "stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge"
+    "foundation": "stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge",
+    "wainscot": "", "stairs": ""
   }
 }

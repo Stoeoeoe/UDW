@@ -19,6 +19,7 @@ const groups: { key: AppearanceGroup; label: string }[] = [
   { key: 'roof', label: 'Roof' },
   { key: 'facade', label: 'Façade and entrance' },
   { key: 'pieces', label: 'Finish assets' },
+  { key: 'interior', label: 'Interior walls and furniture shadows' },
   { key: 'orbitSun', label: 'Orbit key light' },
   { key: 'orbitAmbient', label: 'Orbit ambient light' },
 ];
@@ -34,18 +35,36 @@ const fieldNames: Record<string, string> = {
   foundation: 'Foundation material', trim: 'Sill and door surround material', rake: 'Rake board piece', eave: 'Eave trim piece',
   ridge: 'Ridge cap piece', roofMaterial: 'Default roof material', wall: 'Exterior wall material',
   rearRake: 'Rear rake boards', kinds: 'Roof kinds', copingPixels: 'Coping height (pixels)',
+  shadeVariation: 'Roof shade variation (%)',
+  mossAmount: 'Moss amount (0–1)', chipAmount: 'Chipped tile amount (0–1)',
+  fineWear: 'Pits and scuffs (0–1)',
   merlonPixels: 'Merlon width (pixels)', merlonGapPixels: 'Merlon gap (pixels)',
   merlonHeightPixels: 'Merlon height (pixels)', friezePixels: 'Frieze height (pixels)',
   frieze: 'Frieze material',
   door: 'Door sprite', smallWindow: 'Small window sprite', window: 'Medium window sprite',
   largeWindow: 'Large window sprite', vent: 'Gable vent sprite',
+  boundOutline: 'Outer bound outline colour', boundColor: 'Outer bound band colour', boundPixels: 'Outer bound width (pixels)',
+  propShadowColor: 'Furniture shadow colour', propShadowOpacity: 'Furniture shadow opacity',
+  propShadowX: 'Furniture shadow offset X (pixels)', propShadowY: 'Furniture shadow offset Y (pixels)',
+  propContactOpacity: 'Furniture contact shadow opacity',
+  skirtingPixels: 'Inside skirting height (pixels)',
+  wallBeamPixels: 'Inside wall beam height (pixels)',
+  wallPostPixels: 'Inside post width (pixels)',
+  wainscotHeight: 'Inside wainscot height (tiles)',
+  railPixels: 'Inside wainscot rail height (pixels)',
+  backWallHeight: 'Inside back wall height (tiles)',
+  borderColor: 'Wall top border colour',
+  borderLineColor: 'Wall top border inner line colour',
+  borderOutlineColor: 'Wall top border outline colour',
+  wainscot: 'Inside wainscot material',
+  stairs: 'Stairs material',
 };
 
 // Settings that only apply to gable roofs, or only to flat roofs.
 const gableOnly = new Set([
   'overhang', 'frontRidgeSize', 'sideRidgeSize', 'rakePixels', 'rakeDepth',
   'rakeProjection', 'rearRake', 'eavePixels', 'lightFace', 'shadeFace', 'underside',
-  'ventTint',
+  'ventTint', 'shadeVariation', 'mossAmount', 'chipAmount', 'fineWear',
   'vent', 'roofMaterial', 'ridgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
 ]);
 const flatOnly = new Set([
@@ -98,7 +117,7 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
                         <option value="">
                           {key === 'ridgeMaterial'
                             ? 'Match roof'
-                            : key === 'roofMaterial' || key === 'wall'
+                            : key === 'roofMaterial' || key === 'wall' || key === 'stairs'
                               ? 'Use mesh material'
                               : key === 'largeWindow' ? 'Match medium window' : key === 'trim' ? 'Match foundation' : 'None'}
                         </option>
@@ -111,8 +130,9 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
                         {KIT_ROOF_KINDS.map((kind) => (
                           <Checkbox
                             key={kind}
+                            aria-label={kind}
                             size="sm"
-                            isChecked={value.includes(kind)}
+                            isChecked={(value as string[]).includes(kind)}
                             onChange={(event) =>
                               change(group, key, event.target.checked
                                 ? [...value, kind]

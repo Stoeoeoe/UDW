@@ -1,0 +1,18 @@
+{
+  "id": "base:mud",
+  "material": "Mud",
+  "mapTerrainIds": [],
+  "edgePriority": 2,
+  "footsteps": {
+    "walk": "assets/terrain/grit-steps.wav",
+    "run": "assets/terrain/grit-steps.wav",
+    "minPitch": 0.8,
+    "maxPitch": 1.2,
+    "volume": 0.266
+  },
+  "tiles": "assets/terrain/MudTiles.png",
+  "farmable": true,
+  "variations": [],
+  "scatter": [],
+  "transitions": []
+}

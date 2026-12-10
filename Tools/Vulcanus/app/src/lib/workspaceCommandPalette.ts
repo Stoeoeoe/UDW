@@ -11,11 +11,14 @@ import { WorkspaceDocument } from '../types/workspace';
 import { createEditorResourceDocument } from './editorResourceTypes';
 import { createLocationDocument } from './workspaceRouting';
 import { routineLabel } from './routines';
+import { listTerrainDescriptors } from './resourceAdapters';
+import type { Surface } from './terrainPalette';
 
 export type CommandPaletteFilter =
   | 'all'
   | 'locations'
   | 'tilesets'
+  | 'terrain'
   | 'entities'
   | 'characters'
   | 'items'
@@ -30,6 +33,7 @@ export type CommandPaletteFilter =
 export type CommandPaletteResourceType =
   | 'location'
   | 'tileset'
+  | 'terrain'
   | 'entity'
   | 'character'
   | 'item'
@@ -63,6 +67,7 @@ export interface CommandPaletteMatch {
 export interface BuildCommandPaletteResourcesOptions {
   maps: GameMap[];
   tilesets: Map<string, Tileset>;
+  terrainSurfaces?: Surface[];
   entityTypes: EntityType[];
   characters: Character[];
   items: Item[];
@@ -83,6 +88,13 @@ export function buildCommandPaletteResources(
   options: BuildCommandPaletteResourcesOptions,
 ): CommandPaletteResource[] {
   const resources: CommandPaletteResource[] = [];
+
+  for (const surface of listTerrainDescriptors(options.terrainSurfaces ?? [])) {
+    resources.push({
+      key: surface.saveUnitId, type: 'terrain', typeLabel: 'Terrain', label: surface.name,
+      resourceId: surface.id, document: surface.document,
+    });
+  }
 
   options.maps
     .slice()
@@ -452,6 +464,8 @@ function matchesFilter(resource: CommandPaletteResource, filter: CommandPaletteF
       return resource.type === 'location';
     case 'tilesets':
       return resource.type === 'tileset';
+    case 'terrain':
+      return resource.type === 'terrain';
     case 'entities':
       return resource.type === 'entity';
     case 'characters':

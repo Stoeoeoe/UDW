@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, HStack, Text, VStack } from '@chakra-ui/react';
+import {
+  Accordion, AccordionButton, AccordionIcon, AccordionItem, AccordionPanel, Box, Button, HStack, Text, VStack, useToast,
+} from '@chakra-ui/react';
 import { FiFolder } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
@@ -13,6 +15,9 @@ import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { SectionLabel } from '../../common/Typography';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { KitAppearanceControls } from './KitAppearanceControls';
+import { KitRoomKindControls } from './KitRoomKindControls';
+import { makeKitPropObjects } from './kitPropObjects';
+import { kitPropSprites } from '../../../lib/buildings/kitProps';
 
 export function BuildingKitEditor({ kitId }: { kitId: string }) {
   const kit = useEditorStore((state) => state.buildingKits.find((entry) => entry.id === kitId));
@@ -35,6 +40,22 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
   );
   const errors = assets && appearance ? appearanceProblems(appearance, assets) : [];
   const [sourceError, setSourceError] = useState('');
+  const objects = useEditorStore((state) => state.objects);
+  const objectTags = useMemo(() => [...new Set(objects.flatMap(({ tags }) => tags ?? []))].sort(), [objects]);
+  const toast = useToast();
+  const [making, setMaking] = useState(false);
+  const makeProps = async () => {
+    setMaking(true);
+    try {
+      const count = await makeKitPropObjects(kit, previewKit!);
+      toast({ title: `Made ${count} prop objects.`, status: 'success', duration: 3000 });
+    } catch (failure) {
+      toast({ title: 'Making prop objects failed', description: failure instanceof Error ? failure.message : String(failure),
+        status: 'error', duration: null, isClosable: true });
+    } finally {
+      setMaking(false);
+    }
+  };
   const choose = async () => {
     setSourceError('');
     try {
@@ -69,6 +90,14 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
         </Text>
       )}
       {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
+      {previewKit && kitPropSprites(previewKit).length > 0 && (
+        <Field label="Props">
+          <Button size="xs" alignSelf="start" onClick={() => void makeProps()} isLoading={making} isDisabled={errors.length > 0}
+            title="Make the kit's furniture and clutter objects to place on maps; making them again redraws them">
+            Make prop objects
+          </Button>
+        </Field>
+      )}
       {assets && appearance && (
         <KitAppearanceControls
           kit={assets}
@@ -76,6 +105,18 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
           onChange={(next) => update(kit.id, { appearance: next })}
         />
       )}
+      <Accordion allowToggle>
+        <AccordionItem>
+          <AccordionButton px={0} fontSize="sm">
+            <Box flex={1} textAlign="left">Rooms</Box>
+            <AccordionIcon />
+          </AccordionButton>
+          <AccordionPanel px={0}>
+            <KitRoomKindControls kinds={kit.roomKinds ?? []} tags={objectTags}
+              onChange={(roomKinds) => update(kit.id, { roomKinds })} />
+          </AccordionPanel>
+        </AccordionItem>
+      </Accordion>
     </InspectorShell>
   );
 

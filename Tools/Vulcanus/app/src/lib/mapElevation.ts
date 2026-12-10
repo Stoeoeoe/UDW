@@ -41,6 +41,10 @@ export function validateMapRelief(relief: MapRelief, width: number, height: numb
   ) {
     throw new Error(`Map '${mapId}' needs a level and slope for each tile and a ladder list.`);
   }
+  if (relief.moisture !== undefined && (!Array.isArray(relief.moisture) || relief.moisture.length !== count
+    || relief.moisture.some((value) => !(value >= 0 && value <= 1)))) {
+    throw new Error(`Map '${mapId}' needs one moisture value from 0 to 1 per tile.`);
+  }
   if (
     relief.levels.some((level) => !Number.isSafeInteger(level)) ||
     relief.slopes.some(

@@ -9,6 +9,9 @@ import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { EditorDocumentFrame } from '../../common/EditorDocumentFrame';
 import { farmhouse } from '../../../lib/buildings/farmhouse.fixture';
 import { BuildingEditor } from './BuildingEditor';
+import { MASSING_MARGIN } from './MassingCanvas';
+import { PLAN_MARGIN } from './PlanCanvas';
+import { planSize } from '../../../lib/buildings/plan';
 import type { Building } from '../../../types/building';
 
 // jsdom has no canvas: every drawing call is a no-op.
@@ -31,12 +34,13 @@ const start = (): Building => {
   return {
     ...farmhouse(),
     massing: undefined,
-    floors: [{ innerWalls: [], rooms: [ground.rooms[0]], openings: [ground.openings[0]] }],
+    floors: [{ innerWalls: [], rooms: [ground.rooms[0]], openings: [ground.openings[0]], footprint: ground.footprint }],
   };
 };
 const building = () => useEditorStore.getState().buildings[0];
 const ground = () => building().floors[0];
-const cell = (x: number, y: number) => ({ clientX: x * 48 + 24, clientY: y * 48 + 24 });
+const cell = (x: number, y: number) =>
+  ({ clientX: (x + PLAN_MARGIN) * 48 + 24, clientY: (y + PLAN_MARGIN) * 48 + 24 });
 
 beforeEach(() => {
   const shell = start();
@@ -66,6 +70,15 @@ const show = () =>
   );
 const plan = () => screen.getByLabelText('Building plan');
 const useTool = (label: string) => fireEvent.click(screen.getByRole('button', { name: label }));
+const tap = (x: number, y: number) => {
+  fireEvent.pointerDown(plan(), cell(x, y));
+  fireEvent.pointerUp(plan(), cell(x, y));
+};
+const drag = ([fromX, fromY]: [number, number], [toX, toY]: [number, number]) => {
+  fireEvent.pointerDown(plan(), cell(fromX, fromY));
+  fireEvent.pointerMove(plan(), cell(toX, toY));
+  fireEvent.pointerUp(plan(), cell(toX, toY));
+};
 
 describe('building editor', () => {
   it('draws a wall that splits the room in two, and undoes it', () => {
@@ -108,7 +121,7 @@ describe('building editor', () => {
     fireEvent.change(width, { target: { value: '5' } });
     fireEvent.blur(width);
     expect(confirm).toHaveBeenCalledWith('Resizing removes door entrance. Continue?');
-    expect(building().width).toBe(9);
+    expect(planSize(building()).width).toBe(9);
 
     fireEvent.pointerDown(plan(), cell(6, 7));
     fireEvent.click(screen.getByRole('button', { name: 'Delete door' }));
@@ -116,6 +129,55 @@ describe('building editor', () => {
       'The building needs an entrance: a door in the south wall.',
     );
     confirm.mockRestore();
+  });
+
+  it('grows the plan of a building with massing to a footprint painted beyond it', () => {
+    const shell = { ...start(), massing: farmhouse().massing };
+    useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
+    show();
+    const { width, depth } = planSize(building());
+    fireEvent.click(screen.getByRole('button', { name: 'Paint footprint (F)' }));
+    fireEvent.pointerDown(plan(), cell(-2, 3));
+    fireEvent.pointerUp(plan(), cell(0, 5));
+    expect(planSize(building())).toEqual({ width: width + 2, depth });
+    expect(ground().footprint).toContainEqual({ x: 0, y: 3, width: 3, depth: 3 });
+    // The entrance moved east with the rest of the plan; the massing did not move.
+    expect(ground().openings.find(({ id }) => id === 'entrance')).toMatchObject({ x: 8, y: 7 });
+    expect(building().massing).toEqual(shell.massing);
+    expect(screen.queryByLabelText('Width')).toBeNull();
+  });
+
+  it('draws a tagged area, tags it, selects it again and deletes it; and tags a room', () => {
+    show();
+    useTool('Tag area (A)');
+    fireEvent.pointerDown(plan(), cell(5, 2));
+    fireEvent.pointerMove(plan(), cell(6, 4));
+    fireEvent.pointerUp(plan(), cell(6, 4));
+    expect(ground().areas).toEqual([{ id: 'area-1', x: 5, y: 2, width: 2, depth: 3, tags: [] }]);
+    const tags = screen.getByLabelText('Furnishing tags');
+    fireEvent.change(tags, { target: { value: 'fish' } });
+    fireEvent.keyDown(tags, { key: 'Enter' });
+    expect(ground().areas![0].tags).toEqual(['fish']);
+
+    useTool('Select (V)');
+    fireEvent.pointerDown(plan(), cell(3, 3));
+    const roomTags = screen.getByLabelText('Furnishing tags');
+    fireEvent.change(roomTags, { target: { value: 'grain' } });
+    fireEvent.keyDown(roomTags, { key: 'Enter' });
+    expect(ground().rooms[0].tags).toEqual(['grain']);
+    // Selecting inside the area picks it first, then the room under it; dragging it moves it.
+    tap(6, 3);
+    expect(screen.getByText('Tagged area')).toBeTruthy();
+    tap(6, 3);
+    expect(screen.getByText('Room')).toBeTruthy();
+    drag([6, 3], [4, 3]);
+    expect(ground().areas![0]).toMatchObject({ x: 3, y: 2 });
+
+    useTool('Tag area (A)');
+    fireEvent.pointerDown(plan(), cell(4, 3));
+    fireEvent.pointerUp(plan(), cell(4, 3));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete area' }));
+    expect(ground().areas).toBeUndefined();
   });
 
   it('selects a room and renames it', () => {
@@ -133,8 +195,8 @@ describe('building editor', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     const massing = () => screen.getByLabelText('Building massing');
-    // Exterior tiles, with one tile of margin around the blocks.
-    const at = (x: number, y: number) => ({ clientX: (x + 1) * 48, clientY: (y + 1) * 48 });
+    // Exterior tiles, with a margin around the blocks.
+    const at = (x: number, y: number) => ({ clientX: (x + MASSING_MARGIN) * 48, clientY: (y + MASSING_MARGIN) * 48 });
     fireEvent.pointerDown(massing(), at(2.5, 1.5));
     const storeys = screen.getByLabelText('Storeys');
     fireEvent.change(storeys, { target: { value: '2' } });
@@ -167,7 +229,7 @@ describe('building editor', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     const massing = () => screen.getByLabelText('Building massing');
-    const at = (x: number, y: number) => ({ clientX: (x + 1) * 48, clientY: (y + 1) * 48 });
+    const at = (x: number, y: number) => ({ clientX: (x + MASSING_MARGIN) * 48, clientY: (y + MASSING_MARGIN) * 48 });
     let now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => now += 1000);
 
@@ -191,6 +253,13 @@ describe('building editor', () => {
     act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
     act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
     expect(building().massing!.blocks[0]).toMatchObject({ x: 1, width: 6 });
+
+    // A block drawn west of the others shifts the massing back to the origin, with what stands on it.
+    fireEvent.click(screen.getByRole('button', { name: 'Draw block (B)' }));
+    fireEvent.pointerDown(massing(), at(-2.5, 0.5));
+    fireEvent.pointerUp(massing(), at(-1.5, 1.5));
+    expect(building().massing!.blocks.map(({ x, y, width }) => [x, y, width])).toEqual([[4, 0, 6], [0, 0, 2]]);
+    expect(building().massing!.entrance).toMatchObject({ x: 8, y: 3 });
     clock.mockRestore();
   });
 
@@ -202,7 +271,7 @@ describe('building editor', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Door (D)' }));
-    fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: 1.1 * 48, clientY: 2.5 * 48 });
+    fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: (0.1 + MASSING_MARGIN) * 48, clientY: (1.5 + MASSING_MARGIN) * 48 });
     expect(building().massing!.doors).toEqual([{ id: 'back', x: 0, y: 1, side: 'west' }]);
     expect(screen.getByText('Exterior door')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Delete door' }));
@@ -214,7 +283,7 @@ describe('building editor', () => {
     useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
-    fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: 3.5 * 48, clientY: 2.5 * 48 });
+    fireEvent.pointerDown(screen.getByLabelText('Building massing'), { clientX: (2.5 + MASSING_MARGIN) * 48, clientY: (1.5 + MASSING_MARGIN) * 48 });
     fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'hip' } });
     expect(building().massing!.blocks[0].roof).toEqual({ kind: 'hip', rise: 1 });
     fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shed-south' } });
@@ -239,5 +308,23 @@ describe('building editor', () => {
     fireEvent.pointerDown(plan(), cell(2, 4));
     expect(ground().stairsUp).toEqual({ x: 2, y: 4 });
     expect(screen.queryAllByRole('alert')).toEqual([]);
+
+    // Selecting on the stairs picks them first, then the room under them; dragging them moves them.
+    useTool('Select (V)');
+    tap(2, 4);
+    expect(screen.getByText('Stairs up')).toBeTruthy();
+    tap(2, 4);
+    expect(screen.getByLabelText('Name')).toBeTruthy();
+    tap(2, 4);
+    drag([2, 4], [3, 4]);
+    expect(ground().stairsUp).toEqual({ x: 3, y: 4 });
+  });
+
+  it('drags the entrance along the south wall, and not off it', () => {
+    show();
+    drag([6, 7], [3, 7]);
+    expect(ground().openings[0]).toMatchObject({ id: 'entrance', x: 3, y: 7 });
+    drag([3, 7], [0, 4]);
+    expect(ground().openings[0]).toMatchObject({ x: 3, y: 7 });
   });
 });

@@ -613,6 +613,28 @@ test('creates intent resources, generates a batch and reloads a curated island c
       buffer: Buffer.from(png, 'base64'),
     });
     await expect(graphCanvas.locator('.react-flow__node')).toHaveCount(13);
+    const textureCard = graphCanvas.locator('.react-flow__node').filter({ hasText: 'forage-density.png' });
+    const textureId = await textureCard.getAttribute('data-id');
+    const densityWire = graphCanvas.locator('.react-flow__edge[data-testid$="/density"]');
+    await expect(densityWire).toHaveCount(1);
+    await densityWire.press('Enter');
+    await densityWire.press('Delete');
+    await expect(densityWire).toHaveCount(0);
+    await window.keyboard.press('Control+z');
+    await expect(densityWire).toHaveCount(1);
+    await window.keyboard.press('Control+Shift+z');
+    await expect(densityWire).toHaveCount(0);
+    const textureNode = graphCanvas.locator(`.react-flow__node[data-id="${textureId}"]`);
+    await textureNode.click();
+    await window.keyboard.press('Delete');
+    await expect(textureNode).toHaveCount(0);
+    await window.keyboard.press('Control+z');
+    await expect(textureNode).toHaveCount(1);
+    await window.keyboard.press('Control+Shift+z');
+    await expect(textureNode).toHaveCount(0);
+    await window.keyboard.press('Control+z');
+    await window.keyboard.press('Control+z');
+    await expect(densityWire).toHaveCount(1);
     await window.getByRole('button', { name: 'Back to island composition' }).click();
     await window.getByRole('button', { name: 'Edit trail mask' }).click();
     await window.getByRole('button', { name: 'Create trail graph' }).click();

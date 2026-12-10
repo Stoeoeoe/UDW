@@ -36,6 +36,7 @@ interface WorkspaceCommandPaletteProps {
 const FILTER_OPTIONS: Array<{ id: CommandPaletteFilter; label: string }> = [
   { id: 'locations', label: 'Locations' },
   { id: 'tilesets', label: 'Tilesets' },
+  { id: 'terrain', label: 'Terrain' },
   { id: 'entities', label: 'Entities' },
   { id: 'characters', label: 'Characters' },
   { id: 'items', label: 'Items' },

@@ -1,0 +1,42 @@
+{
+  "id": "base:grass",
+  "material": "Grass",
+  "mapTerrainIds": [
+    "grass"
+  ],
+  "edgePriority": 6,
+  "footsteps": {
+    "walk": "assets/terrain/grass-steps.wav",
+    "run": "assets/terrain/grass-steps.wav",
+    "minPitch": 0.8,
+    "maxPitch": 1.2,
+    "volume": 0.5
+  },
+  "tiles": "assets/terrain/GrassTiles.png",
+  "farmable": true,
+  "variations": [
+    {
+      "id": "base:dry-grass",
+      "tiles": "assets/terrain/DryGrassTiles.png",
+      "rule": "moisture < 0.42",
+      "patchSize": 5,
+      "coverage": 0.72
+    }
+  ],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/GrassDetail.png",
+      "perTile": 1.6,
+      "edgeClearance": 2,
+      "clumpSize": 2.5,
+      "clumpAmount": 0.35
+    }
+  ],
+  "transitions": [
+    {
+      "into": "base:sand",
+      "width": 2.5,
+      "roughness": 1
+    }
+  ]
+}

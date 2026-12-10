@@ -198,9 +198,9 @@ test('edits the terrace house massing and generates a variant from its saved pla
     // The exterior follows the massing: move its entrance and pin another window.
     await window.getByRole('button', { name: 'Exterior', exact: true }).click();
     const massing = window.getByLabel('Building massing');
-    // The 6 tile wide plan bounds, with one tile of margin around them.
-    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 8);
-    await massing.click({ position: { x: 3.5 * massingTile, y: 2.9 * massingTile } });
+    // The 4 tile wide massing, with three tiles of margin around it.
+    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 10);
+    await massing.click({ position: { x: 5.5 * massingTile, y: 4.9 * massingTile } });
     const entranceX = window.getByLabel('X', { exact: true });
     await entranceX.fill('3');
     await entranceX.press('Enter');
@@ -212,7 +212,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
       .toBe(true);
     const movedDoor = await readPreview();
     await window.getByRole('button', { name: 'Window (N)', exact: true }).click();
-    await massing.click({ position: { x: 1.1 * massingTile, y: 1.5 * massingTile } });
+    await massing.click({ position: { x: 3.1 * massingTile, y: 3.5 * massingTile } });
     await expect
       .poll(async () => {
         const preview = await readPreview();
@@ -223,15 +223,15 @@ test('edits the terrace house massing and generates a variant from its saved pla
     const withWindow = await readPreview();
     const elevation = window.getByLabel('Building elevation');
     const [elevationTile, groundY] = await elevation.evaluate((canvas: HTMLCanvasElement) =>
-      [canvas.width / 8, canvas.height - canvas.width / 8]);
-    await elevation.hover({ position: { x: 3 * elevationTile, y: groundY - 0.5 * elevationTile } });
+      [canvas.width / 10, canvas.height - canvas.width / 10]);
+    await elevation.hover({ position: { x: 5 * elevationTile, y: groundY - 0.5 * elevationTile } });
     const hint = await window.getByText(/^main: wall [\d.]+, roof rise [\d.]+/).textContent();
     const [, head, rise] = /wall ([\d.]+), roof rise ([\d.]+)/.exec(hint!)!.map(Number);
     const elevationBox = (await elevation.boundingBox())!;
     const ridgeY = elevationBox.y + groundY - (head + rise) * elevationTile;
-    await window.mouse.move(elevationBox.x + 3 * elevationTile, ridgeY);
+    await window.mouse.move(elevationBox.x + 5 * elevationTile, ridgeY);
     await window.mouse.down();
-    await window.mouse.move(elevationBox.x + 3 * elevationTile, ridgeY - elevationTile, { steps: 4 });
+    await window.mouse.move(elevationBox.x + 5 * elevationTile, ridgeY - elevationTile, { steps: 4 });
     await window.mouse.up();
     await expect
       .poll(async () => {
@@ -268,8 +268,8 @@ test('edits the terrace house massing and generates a variant from its saved pla
     await window.getByRole('button', { name: 'Add floor', exact: true }).click();
     await window.getByRole('button', { name: 'Exterior', exact: true }).click();
     const massing = window.getByLabel('Building massing');
-    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 8);
-    await massing.click({ position: { x: 2 * massingTile, y: 1.5 * massingTile } });
+    const massingTile = await massing.evaluate((canvas: HTMLCanvasElement) => canvas.width / 10);
+    await massing.click({ position: { x: 4 * massingTile, y: 3.5 * massingTile } });
     const storeys = window.getByLabel('Storeys', { exact: true });
     await storeys.fill('2');
     await storeys.press('Enter');
@@ -283,8 +283,9 @@ test('edits the terrace house massing and generates a variant from its saved pla
     await window.getByRole('button', { name: 'Ground floor', exact: true }).click();
     await window.getByRole('button', { name: 'Stairs up (S)', exact: true }).click();
     const plan = window.getByLabel('Building plan');
-    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 6);
-    await plan.click({ position: { x: 2.5 * tile, y: 3.5 * tile } });
+    // The 6 tile wide plan, with three tiles of margin around it.
+    const tile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 12);
+    await plan.click({ position: { x: 5.5 * tile, y: 6.5 * tile } });
     await window.keyboard.press('Control+s');
     await expect
       .poll(async () => (await readSavedHouse())?.floors[0].stairsUp)
@@ -314,14 +315,14 @@ test('edits the terrace house massing and generates a variant from its saved pla
     await finished.window.getByRole('button', { name: 'Create Buildings', exact: true }).click();
     await finished.window.getByLabel('Name', { exact: true }).fill('Terrace Variant');
     await finished.window.getByLabel('House archetype').selectOption('base:terrace-house');
-    await finished.window.getByLabel('Seed').fill('42');
+    await finished.window.getByLabel('Seed', { exact: true }).fill('42');
     await finished.window.getByRole('button', { name: 'Create Building', exact: true }).click();
     await expect(finished.window.getByRole('heading', { name: 'New Building' })).toHaveCount(0);
     await expect.poll(readPreview).not.toBe('');
     const variant = JSON.parse(
       await readFile(path.join(project, 'buildings/terrace_variant.building.json'), 'utf8'),
     );
-    expect(variant).toMatchObject({ id: 'base:terrace_variant', width: 6, depth: 5 });
+    expect(variant).toMatchObject({ id: 'base:terrace_variant' });
     expect(variant.floors).toEqual(source.floors);
     expect(variant.massing.entrance).toEqual(source.massing.entrance);
     expect(variant.massing.blocks[0].width).not.toBe(source.massing.blocks[0].width);

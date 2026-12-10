@@ -184,6 +184,12 @@ export function compileIslandGraph(graph: IslandGenerationGraph) {
   return steps;
 }
 
+export function canRemoveIslandGenerationNode(graph: IslandGenerationGraph, node: IslandGenerationNode) {
+  return node.kind === 'site' ||
+    ((node.kind === 'noise' || node.kind === 'texture') &&
+      !graph.edges.some(({ from, input }) => from === node.id && input === 'field'));
+}
+
 export function removeIslandGenerationNode(
   graph: IslandGenerationGraph,
   node: IslandGenerationNode,

@@ -2,11 +2,15 @@
 
 Use this guide whenever you add or refactor an editor-like screen.
 
+Start with [What a new editor means](../../app/docs/editor-language.md#what-a-new-editor-means).
+That contract defines resources, the left Explorer, document tabs, save, and history.
+The layouts below apply to the body of a workspace document.
+
 ## Which Layout to Use
 
 ### ResizableEditorLayout — list + detail form side by side
 
-Use when selecting an item should immediately show its editable form without a separate click. The form lives in the center as a card. Good for: EntityEditor, CharacterEditor.
+Use when selecting an entry within the current document should immediately show its editable form. The form lives in the center as a card.
 
 ```
 ResizableEditorLayout
@@ -62,7 +66,8 @@ TopTabbedEditorLayout
 
 ## Left Panel Pattern
 
-Use `ListPanel` as the default for navigable item lists.
+Use the workspace Explorer for independently authored resources. Use `ListPanel`
+for selecting subordinate entries within the active document.
 
 - Provide `onAdd` for the top-right plus button.
 - Use `selectedId` + `onSelect` for selection state.

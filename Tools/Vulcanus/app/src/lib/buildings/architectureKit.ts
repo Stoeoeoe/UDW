@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Building, BuildingOpening, WindowSize } from '../../types/building';
 import { buildGrid, footprintEdges, footprintHeight, isFloor, isOpenAir, isWall, wallDirections, type Grid } from './grid';
-import { courtyardProblem, courtyardWalls, courtyardWallTurn, floorName, floorPlan, type FloorPlan } from './plan';
+import { courtyardProblem, courtyardWalls, courtyardWallTurn, floorName, floorPlan, planSize, type FloorPlan } from './plan';
 import { findRegions, roomsByRegion } from './rooms';
 import { stairFlight, stairPlanIssues } from './stairs';
 import { initialKitAppearance, type KitAppearance } from './kitAppearance';
@@ -30,6 +30,10 @@ const manifestSchema = z.object({
     asset.extend({
       pixels: xy,
       repeatTiles: xy,
+      /** A ring of drawn border texels round the repeating tile, laid on trim edges as a 9-slice. */
+      borderPixels: z.number().int().positive().optional(),
+      /** For a roof material, the bordered material its ridge caps are built from. */
+      ridgeCap: z.string().optional(),
       filter: z.literal('nearest'),
       wrap: z.literal('repeat'),
     }),
@@ -63,18 +67,21 @@ export function parseArchitectureKit(source: string, json: unknown): Architectur
       throw new Error(`Piece ${piece.id} references unknown material ${piece.material}.`);
   }
   for (const material of manifest.materials) {
+    if (material.ridgeCap && !manifest.materials.some(({ id, borderPixels }) => id === material.ridgeCap && borderPixels))
+      throw new Error(`Material ${material.id} needs ridge cap ${material.ridgeCap} to be a bordered material.`);
     const [width, height] = material.pixels;
     const [repeatX, repeatY] = material.repeatTiles;
+    const ring = 2 * (material.borderPixels ?? 0);
     if (
       !Number.isInteger(width) ||
       !Number.isInteger(height) ||
       width <= 0 ||
       height <= 0 ||
-      width !== repeatX * manifest.pixelsPerTile ||
-      height !== repeatY * manifest.pixelsPerTile
+      width !== repeatX * manifest.pixelsPerTile + ring ||
+      height !== repeatY * manifest.pixelsPerTile + ring
     )
       throw new Error(
-        `Material ${material.id} must have ${manifest.pixelsPerTile} texture pixels per tile.`,
+        `Material ${material.id} must have ${manifest.pixelsPerTile} texture pixels per tile, plus its border on each side.`,
       );
   }
   const floors = manifest.materials
@@ -91,8 +98,11 @@ export const isKitManifestPath = (source: string) => /\.json$/i.test(source);
 
 export interface ShellPiece {
   id: string;
-  /** Custom exterior surface triangles, in building coordinates. */
-  surface?: { vertices: number[]; tiles: number[] };
+  /**
+   * Custom exterior surface triangles, in building coordinates. Texture coordinates count tiles of the material's
+   * repeat, or with `texels` pixels of its whole image, border included.
+   */
+  surface?: { vertices: number[]; tiles: number[]; texels?: true };
   material?: string;
   /** Material for the vertical side faces, such as the outside edge of a floor slab. */
   edgeMaterial?: string;
@@ -107,6 +117,8 @@ export interface ShellPiece {
   alongGrain?: true;
   /** A standing sprite that casts its silhouette as a sun shadow in the game camera. */
   castShadow?: true;
+  /** Takes no sun shadow, like the plinth: its top lies in the house's own shadow and would show as a black line. */
+  sunlit?: true;
   sill?: true;
   /**
    * Material that fills the transparent top corners of this sprite at the wall face, so
@@ -184,7 +196,7 @@ export function architecturePlanProblems(building: Building, kit: ArchitectureKi
     .filter((id) => !kit.geometry.some((piece) => piece.id === id))
     .map((id) => `The kit is missing ${id}.`);
   for (const court of building.courtyards ?? []) {
-    const issue = courtyardProblem(building, court);
+    const issue = courtyardProblem({ ...planSize(building), courtyards: building.courtyards }, court);
     if (issue) errors.push(issue);
   }
   if (!building.floors.length) return [...errors, 'The 3D house needs a floor.'];
@@ -296,20 +308,31 @@ function architectureFloorProblems(building: Building, index: number, wallHeight
 
 /**
  * One floor of the full-size interior: its slabs, walls cut by the openings, and stairs. With `cutHeight`, as the
- * game camera sees a room, only the walls along the north of a room stand full height; the others are cut down to it.
+ * game camera sees a room, only the walls along the north of a room stand, up to the kit's inside back wall height; the
+ * others are cut down to `cutHeight`.
  */
 function assembleFloor(building: Building, index: number, kit: ArchitectureKit, cutHeight?: number): ShellPiece[] {
-  const { width, depth } = building;
   const floor = floorPlan(building, index);
+  const { width, depth } = floor;
   const grid = buildGrid(floor);
   const regions = findRegions(grid);
   const { roomsIn } = roomsByRegion(floor, regions);
+  /** The region a cell's floor shows: its own, or for a wall cell a neighbour's, beside it before below or above. */
+  const regionNear = (x: number, y: number) => {
+    for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      const region = regions.regionAt[y + dy]?.[x + dx] ?? -1;
+      if (region !== -1) return region;
+    }
+    return -1;
+  };
   const size = (id: string) => kit.geometry.find((piece) => piece.id === id)!.sizeTiles;
   const [slabWidth, slabHeight, slabDepth] = size('floor_slab');
   const [, stockWallHeight, wallThickness] = size('exterior_wall');
   const wallHeight = floor.height ?? stockWallHeight;
   const halfWall = wallThickness / 2;
-  const cut = (full: boolean, top: number) => (full || cutHeight === undefined ? top : Math.min(top, cutHeight));
+  const backWall = kit.appearance.interior.backWallHeight;
+  const cut = (full: boolean, top: number) =>
+    (cutHeight === undefined ? top : Math.min(top, full ? backWall : cutHeight));
   const baseHeight = building.floors.slice(0, index)
     .reduce((height, level) => height + (level.height ?? stockWallHeight) + slabHeight, 0);
   const lowerStairs = building.floors[index - 1]?.stairsUp;
@@ -332,12 +355,11 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
     slab(0, 0, width, depth, baseFloor);
   else {
     for (const [y, row] of regions.regionAt.entries()) {
-      const materialAt = (x: number) =>
-        isOpenAir(grid, x, y) || shaft.some((cell) => cell.x === x && cell.y === y)
-          ? undefined
-          : row[x] === -1
-            ? baseFloor
-            : roomsIn[row[x]][0].floor;
+      const materialAt = (x: number) => {
+        if (isOpenAir(grid, x, y) || shaft.some((cell) => cell.x === x && cell.y === y)) return undefined;
+        const region = row[x] === -1 ? regionNear(x, y) : row[x];
+        return region === -1 ? baseFloor : roomsIn[region][0].floor;
+      };
       for (let x = 0; x < width;) {
         const material = materialAt(x);
         let end = x + 1;
@@ -424,6 +446,22 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
       .filter((opening) => !exteriorSide(grid, opening))
       .map((opening) => [`${opening.x},${opening.y}`, opening]),
   );
+  const innerWall = (x: number, y: number) => y > 0 && y < depth - 1 && x > 0 && x < width - 1 &&
+    isWall(grid, x, y) && !footprintEdges(grid, x, y).length && courtyardWallTurn(floor.courtyards, x, y) === undefined;
+  const plainWall = (x: number, y: number) => innerWall(x, y) && !interiorOpenings.has(`${x},${y}`);
+  /**
+   * In the cutaway, a wall running south from the north wall to a door stands whole like the north wall it leaves:
+   * its top runs on from the north wall's, and its end above the door shows the wall's height.
+   */
+  const standsWhole = (x: number, y: number) => {
+    if (!plainWall(x, y)) return false;
+    let north = y - 1;
+    while (plainWall(x, north)) north--;
+    if (!isWall(grid, x, north) || innerWall(x, north)) return false;
+    let south = y + 1;
+    while (plainWall(x, south)) south++;
+    return interiorOpenings.get(`${x},${south}`)?.kind === 'door';
+  };
   for (let y = 1; y < depth - 1; y++)
     for (let x = 1; x < width - 1; x++) {
       if (!isWall(grid, x, y) || footprintEdges(grid, x, y).length ||
@@ -441,10 +479,104 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
       const far = turn ? right : bottom;
       const openings = opening?.kind === 'door'
         ? [openingSpan(opening, (turn ? y : x) + 0.5, true)] : [];
-      // A wall cell with floor south of it is part of that room's north wall.
+      // A wall cell with floor south of it is part of that room's north wall; one leading to a door stands whole too.
       wall('interior_wall', turn, (near + far) / 2, from, to, far - near, openings, 0,
-        cut(isFloor(grid, x, y + 1), wallHeight));
+        cut(isFloor(grid, x, y + 1) || standsWhole(x, y), wallHeight));
     }
+
+  // The cutaway shows the inside of each room's north wall whole. It is lined with the room's wall material, panelled
+  // below a rail (not across doors) and framed in timber like the outside: a skirting board along its foot, a beam
+  // under its top, and posts where it ends against the walls running south.
+  if (cutHeight !== undefined) {
+    const { facade, interior } = kit.appearance;
+    const pixel = 1 / kit.pixelsPerTile;
+    const panel = finish.wainscot ? pixel : 0;
+    const proud = panel + Math.max(pixel, facade.trimProjection);
+    const [boxWidth, boxHeight, boxDepth] = size('exterior_wall');
+    const box = (material: string, from: number, to: number, z: number, bottom: number, top: number, out: number,
+      grain: boolean) => {
+      if (!material || to <= from || top <= bottom) return;
+      pieces.push({
+        id: 'exterior_wall', material, ...(grain && { alongGrain: true as const }),
+        position: [(from + to) / 2, baseHeight + bottom, z + out / 2 - depth],
+        scale: [(to - from) / boxWidth, (top - bottom) / boxHeight, out / boxDepth],
+      });
+    };
+    const frame = (from: number, to: number, z: number, bottom: number, top: number, grain: boolean) =>
+      box(finish.frame, from, to, z, bottom, top, proud, grain);
+    const outer = (x: number, y: number, side: 'north' | 'west' | 'east') => floor.footprint
+      ? footprintEdges(grid, x, y).some((entry) => entry.side === side)
+      : side === 'north' ? y === 0 : side === 'west' ? x === 0 : x === width - 1;
+    const topAt = (x: number, y: number) =>
+      Math.min(backWall, floor.footprint ? footprintHeight(floor.footprint, x, y, wallHeight) : wallHeight);
+    type Face = { z: number; from: number; to: number; top: number; door: boolean };
+    const faces: Face[] = [];
+    /**
+     * The wall material of the room whose north wall the cell is part of, or none for the kit's wall. Above an inner
+     * wall or in a corner, each half of the cell lines the room on its side (`step` -1 west, 1 east).
+     */
+    const liningAt = (x: number, y: number, step: -1 | 1) => {
+      const row = isFloor(grid, x, y) ? y : y + 1;
+      const at = (column: number) => regions.regionAt[row]?.[column] ?? -1;
+      const region = at(x) === -1 ? at(x + step) : at(x);
+      return region === -1 ? '' : roomsIn[region][0].wall ?? '';
+    };
+    for (let y = 0; y < depth; y++)
+      for (let x = 0; x < width; x++) {
+        if (isOpenAir(grid, x, y)) continue;
+        const opening = floor.openings.find((entry) => entry.x === x && entry.y === y);
+        const door = opening?.kind === 'door';
+        let face: Omit<Face, 'door'> | undefined;
+        if (outer(x, y, 'north'))
+          face = { z: y + wallThickness, from: x + (outer(x, y, 'west') ? wallThickness : 0),
+            to: x + 1 - (outer(x, y, 'east') ? wallThickness : 0), top: topAt(x, y) };
+        else if (y > 0 && y < depth - 1 && x > 0 && x < width - 1 && isWall(grid, x, y) && isFloor(grid, x, y + 1) &&
+          !footprintEdges(grid, x, y).length && courtyardWallTurn(floor.courtyards, x, y) === undefined)
+          face = { z: y === depth - 2 ? depth - wallThickness : y + 1, from: x === 1 ? wallThickness : x,
+            to: x === width - 2 ? width - wallThickness : x + 1, top: Math.min(backWall, wallHeight) };
+        // The end of a wall standing whole above a door; the kit's wall shows there, not either room's.
+        const end = !face && standsWhole(x, y) && !standsWhole(x, y + 1);
+        if (end) face = { z: y + 1, from: x, to: x + 1, top: Math.min(backWall, wallHeight) };
+        if (!face) continue;
+        faces.push({ ...face, door });
+        // The room's wall material lines the face round its door or window.
+        const hole = opening && openingSpan(opening, x + 0.5, !exteriorSide(grid, opening));
+        const middle = x + 0.5;
+        const line = (from: number, to: number, bottom: number, top: number) => {
+          if (end) return;
+          box(liningAt(x, y, -1), from, Math.min(to, middle), face.z, bottom, top, pixel / 2, false);
+          box(liningAt(x, y, 1), Math.max(from, middle), to, face.z, bottom, top, pixel / 2, false);
+        };
+        if (!hole) line(face.from, face.to, 0, face.top);
+        else {
+          line(face.from, Math.max(face.from, hole.start), 0, face.top);
+          line(Math.min(face.to, hole.end), face.to, 0, face.top);
+          line(Math.max(face.from, hole.start), Math.min(face.to, hole.end), 0, hole.bottom);
+          line(Math.max(face.from, hole.start), Math.min(face.to, hole.end), hole.top, face.top);
+        }
+      }
+    /** Faces in a row at the same height joined into runs. */
+    const runs = (list: Face[]) => [...list].sort((a, b) => a.z - b.z || a.from - b.from).reduce<Face[]>((joined, face) => {
+      const last = joined.at(-1);
+      if (last && Math.abs(last.z - face.z) < 1e-6 && Math.abs(last.to - face.from) < 1e-6 && last.top === face.top)
+        last.to = face.to;
+      else joined.push({ ...face });
+      return joined;
+    }, []);
+    const post = interior.wallPostPixels * pixel;
+    for (const { z, from, to, top } of runs(faces)) {
+      const beamBottom = top - interior.wallBeamPixels * pixel;
+      frame(from, to, z, beamBottom, top, true);
+      frame(from, Math.min(to, from + post), z, 0, beamBottom, false);
+      frame(Math.max(from, to - post), to, z, 0, beamBottom, false);
+    }
+    const railTop = Math.min(interior.wainscotHeight, wallHeight);
+    for (const { z, from, to } of runs(faces.filter(({ door }) => !door))) {
+      box(finish.wainscot, from, to, z, 0, railTop, panel, false);
+      if (finish.wainscot) frame(from, to, z, railTop - interior.railPixels * pixel, railTop, true);
+      frame(from, to, z, 0, interior.skirtingPixels * pixel, true);
+    }
+  }
 
   if (floor.stairsUp) {
     const [sourceWidth, sourceHeight, sourceDepth] = size('stairs');
@@ -452,8 +584,10 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
     const { run } = stairFlight(floor.stairsUp);
     pieces.push({
       id: 'stairs',
+      ...(finish.stairs && { material: finish.stairs }),
       position: [x + 0.5, baseHeight, y + 1 - run.length / 2 - depth],
-      scale: [1 / sourceWidth, (wallHeight + slabHeight) / sourceHeight, run.length / sourceDepth],
+      // In the cutaway the flight rises no higher than the back wall behind it.
+      scale: [1 / sourceWidth, cut(true, wallHeight + slabHeight) / sourceHeight, run.length / sourceDepth],
     });
   }
 

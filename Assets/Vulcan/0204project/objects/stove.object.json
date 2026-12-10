@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:stove",
+  "name": "Stove",
+  "description": "A small clay cooking stove with a pot hole on top and a fire below.",
+  "tags": [
+    "stove",
+    "kitchen"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 556
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 588
+    }
+  ],
+  "furnishing": {
+    "stance": "back-wall",
+    "clearance": [
+      {
+        "x": 0,
+        "y": 2,
+        "width": 1,
+        "depth": 1
+      }
+    ],
+    "slots": [
+      {
+        "id": "pot",
+        "tag": "stovetop",
+        "kind": "on",
+        "x": 8,
+        "y": 18,
+        "chance": 0.7
+      },
+      {
+        "id": "east",
+        "tag": "firewood",
+        "kind": "beside",
+        "x": 24,
+        "y": 31,
+        "chance": 0.5
+      }
+    ],
+    "weight": 2
+  },
+  "folderPath": "Village"
+}

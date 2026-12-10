@@ -4,8 +4,6 @@
   "id": "base:wide_building",
   "name": "Wide Building",
   "kit": "base:mediterranean",
-  "width": 19,
-  "depth": 7,
   "massing": {
     "blocks": [
       {
@@ -86,16 +84,36 @@
   },
   "floors": [
     {
-      "innerWalls": [],
+      "innerWalls": [
+        {
+          "x": 10,
+          "y": 1,
+          "direction": "south",
+          "length": 5
+        }
+      ],
       "rooms": [
         {
           "id": "room-1",
           "at": {
-            "x": 1,
-            "y": 1
+            "x": 2,
+            "y": 3
           },
-          "name": "Room",
-          "floor": "earth_packed"
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "floor": "terracotta_floor",
+          "wall": "plaster_white"
+        },
+        {
+          "id": "room-2",
+          "at": {
+            "x": 12,
+            "y": 2
+          },
+          "name": "Bedroom",
+          "kind": "bedroom",
+          "floor": "wood_floor",
+          "wall": "plaster_terracotta"
         }
       ],
       "openings": [
@@ -118,15 +136,48 @@
           "size": "medium",
           "x": 14,
           "y": 6
+        },
+        {
+          "id": "bedroom-door",
+          "kind": "door",
+          "x": 10,
+          "y": 3
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 19,
+          "depth": 7
         }
       ],
       "stairsUp": {
         "x": 1,
-        "y": 3
+        "y": 2
       }
     },
     {
-      "innerWalls": [],
+      "innerWalls": [
+        {
+          "x": 12,
+          "y": 1,
+          "direction": "south",
+          "length": 2
+        },
+        {
+          "x": 12,
+          "y": 4,
+          "direction": "south",
+          "length": 2
+        },
+        {
+          "x": 12,
+          "y": 3,
+          "direction": "east",
+          "length": 1
+        }
+      ],
       "rooms": [
         {
           "id": "room-1",
@@ -135,7 +186,18 @@
             "y": 1
           },
           "name": "Room",
+          "kind": "storage",
           "floor": "earth_packed"
+        },
+        {
+          "id": "room-3",
+          "at": {
+            "x": 13,
+            "y": 1
+          },
+          "name": "Room 3",
+          "floor": "earth_packed",
+          "kind": "workshop"
         }
       ],
       "openings": [
@@ -159,6 +221,34 @@
           "size": "medium",
           "x": 9,
           "y": 6
+        },
+        {
+          "id": "window-4",
+          "kind": "window",
+          "size": "medium",
+          "x": 15,
+          "y": 0
+        },
+        {
+          "id": "window-5",
+          "kind": "window",
+          "size": "medium",
+          "x": 4,
+          "y": 0
+        },
+        {
+          "id": "door-1",
+          "kind": "door",
+          "x": 12,
+          "y": 4
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 19,
+          "depth": 7
         }
       ]
     }
@@ -166,5 +256,6 @@
   "roof": {
     "material": "roof_terracotta"
   },
-  "folderPath": ""
+  "folderPath": "",
+  "furnishingSeed": 1
 }

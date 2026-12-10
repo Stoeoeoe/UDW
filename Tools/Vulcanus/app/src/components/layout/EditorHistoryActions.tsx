@@ -7,6 +7,7 @@ import {
   type EditorStore,
 } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
+import { useTerrainStore } from '../../store/useTerrainStore';
 import type { WorkspaceDocument } from '../../types/workspace';
 
 function documentHistoryDepth(
@@ -72,6 +73,9 @@ export function EditorHistoryActions() {
   const future = useEditorStore((s) => documentHistoryDepth(s, document, 'future'));
   const mapUndo = useEditorHistory((s) => s.pastStates.length > 0);
   const mapRedo = useEditorHistory((s) => s.futureStates.length > 0);
+  const terrainHistory = useTerrainStore((s) => document?.kind === 'terrain' ? s.histories[document.saveUnitId] : undefined);
+  const canUndo = document?.kind === 'terrain' ? !!terrainHistory?.past.length : document?.kind === 'location' ? mapUndo : past > 0;
+  const canRedo = document?.kind === 'terrain' ? !!terrainHistory?.future.length : document?.kind === 'location' ? mapRedo : future > 0;
   return (
     <HStack spacing={1} aria-label="Document history">
       <Tooltip label="Undo (Ctrl/Cmd+Z)">
@@ -80,7 +84,7 @@ export function EditorHistoryActions() {
           size="sm"
           variant="ghost"
           icon={<FiCornerUpLeft />}
-          isDisabled={document?.kind === 'location' ? !mapUndo : !past}
+          isDisabled={!canUndo}
           onClick={() => runEditorHistoryCommand('undo')}
         />
       </Tooltip>
@@ -90,7 +94,7 @@ export function EditorHistoryActions() {
           size="sm"
           variant="ghost"
           icon={<FiCornerUpRight />}
-          isDisabled={document?.kind === 'location' ? !mapRedo : !future}
+          isDisabled={!canRedo}
           onClick={() => runEditorHistoryCommand('redo')}
         />
       </Tooltip>

@@ -73,6 +73,8 @@ export function getWorkspaceTabId(document: WorkspaceDocument): string {
     case 'data':
     case 'island-planning':
       return document.kind;
+    case 'terrain':
+      return document.saveUnitId;
     default:
       return 'tab';
   }

@@ -56,6 +56,7 @@ export interface ResourceDocuments {
 export type ResourceDocumentKind = keyof ResourceDocuments;
 export type ResourceFolder =
   | ''
+  | 'terrain'
   | 'maps'
   | 'tilesets'
   | 'characters'

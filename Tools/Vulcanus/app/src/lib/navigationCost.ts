@@ -7,7 +7,7 @@ import type { Layer, Map as GameMap, Tileset } from '../types/schema';
 import { NAVIGATION_COST_CHEAP_COLOR, NAVIGATION_COST_EXPENSIVE_COLOR } from './editorColors';
 import { expandObjectInstanceTiles, type ObjectIndex } from './mapObjects';
 import { splitTileRef } from './tileRef';
-import { resolveTileAt } from './mapUtils';
+import { createTileReader } from './mapUtils';
 
 export const DEFAULT_NAVIGATION_COST = 2;
 export const MIN_NAVIGATION_COST = 1;
@@ -60,8 +60,11 @@ export function computeNavigationCostGrid(
 
   // Object layers contribute only their placed instances, like the Unity importer.
   const objectCosts = new Map<string, Map<number, number>>();
+  const readers = new Map<string, ReturnType<typeof createTileReader>>();
+  const readTerrain = terrainLayer && createTileReader(map, terrainLayer.id, activeVariationId);
   for (const layer of overrideLayers) {
     if (layer.kind === 'object') objectCosts.set(layer.id, objectInstanceCosts(layer));
+    else readers.set(layer.id, createTileReader(map, layer.id, activeVariationId));
   }
 
   function objectInstanceCosts(layer: Layer): Map<number, number> {
@@ -86,8 +89,8 @@ export function computeNavigationCostGrid(
     for (let x = 0; x < map.width; x++) {
       let cell: NavigationCostCell = { cost: DEFAULT_NAVIGATION_COST, sourceLayerId: null };
 
-      if (terrainLayer) {
-        const tileRef = resolveTileAt(map, terrainLayer.id, x, y, activeVariationId);
+      if (terrainLayer && readTerrain) {
+        const tileRef = readTerrain(x, y);
         const cost = tileRef ? costOf(tileRef) : undefined;
         if (cost !== undefined) cell = { cost, sourceLayerId: terrainLayer.id };
       }
@@ -97,7 +100,7 @@ export function computeNavigationCostGrid(
         if (layer.kind === 'object') {
           cost = objectCosts.get(layer.id)?.get(y * map.width + x);
         } else {
-          const tileRef = resolveTileAt(map, layer.id, x, y, activeVariationId);
+          const tileRef = readers.get(layer.id)!(x, y);
           cost = tileRef ? costOf(tileRef) : undefined;
         }
         if (cost !== undefined) cell = { cost, sourceLayerId: layer.id };

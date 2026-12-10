@@ -2,6 +2,7 @@ import { resourceFileKey, resourceRegistry } from './resourceRegistry';
 import { fileSystem } from '../lib/fileSystem';
 import { useEditorStore } from '../store/useEditorStore';
 import { useMusicStore } from '../store/useMusicStore';
+import { useTerrainStore } from '../store/useTerrainStore';
 import { mapsPlacingObject } from './mapObjects';
 import { WorkspaceDocument } from '../types/workspace';
 import {
@@ -13,6 +14,26 @@ import {
 } from '../types/editorResource';
 
 export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTypeDefinition> = {
+  terrain: {
+    id: 'terrain',
+    label: 'Terrain surface',
+    collectionLabel: 'Terrain',
+    editorIcon: 'terrain',
+    createFlow: 'none',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'terrain:',
+    accentColor: 'teal.300',
+    tint: 'rgba(79,209,197,0.12)',
+    hoverTint: 'rgba(79,209,197,0.18)',
+    rowGradient: 'linear(to-r, rgba(79,209,197,0.16), transparent)',
+    headerGradient: 'linear(to-r, rgba(79,209,197,0.12), transparent)',
+    canCreate: false,
+    canRename: false,
+    canEditMetadata: false,
+    canDelete: false,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) => useTerrainStore.getState().sourcePath(id),
+  },
   location: {
     id: 'location',
     documentDefinition: resourceRegistry.location,
@@ -717,6 +738,8 @@ export function getEditorResourceDocumentId(
       return document.mapId;
     case 'tileset':
       return document.tilesetId;
+    case 'terrain':
+      return document.surfaceId ?? null;
     case 'character':
       return document.characterId;
     case 'entity':
@@ -876,6 +899,8 @@ export function createEditorResourceDocument(
       };
     case 'music':
       return { kind: 'music', cueId: resource.id, label: resource.name, saveUnitId };
+    case 'terrain':
+      return { kind: 'terrain', surfaceId: resource.id, label: resource.name, saveUnitId: `terrain:${resource.id}` };
     case 'quest':
       return { kind: 'quest', questId: resource.id, label: resource.name, saveUnitId };
     case 'object':
@@ -906,6 +931,8 @@ export function getEditorResourceTypeFromDocument(
   document: WorkspaceDocument | undefined,
 ): EditorResourceTypeId | null {
   switch (document?.kind) {
+    case 'terrain':
+      return document.surfaceId ? 'terrain' : null;
     case 'location':
     case 'tileset':
     case 'character':

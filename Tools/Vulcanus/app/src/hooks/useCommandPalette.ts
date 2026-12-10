@@ -19,6 +19,8 @@ function filterCommandPaletteMatch(
       return match.resource.type === 'location';
     case 'tilesets':
       return match.resource.type === 'tileset';
+    case 'terrain':
+      return match.resource.type === 'terrain';
     case 'entities':
       return match.resource.type === 'entity';
     case 'characters':

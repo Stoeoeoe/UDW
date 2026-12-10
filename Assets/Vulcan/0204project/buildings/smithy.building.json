@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:smithy",
+  "name": "Smithy",
+  "kit": "base:mediterranean",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "gable",
+          "ridge": "x",
+          "rise": 1
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 3,
+      "y": 3,
+      "side": "south"
+    }
+  },
+  "floors": [
+    {
+      "innerWalls": [
+        {
+          "x": 9,
+          "y": 1,
+          "direction": "south",
+          "length": 6
+        }
+      ],
+      "rooms": [
+        {
+          "id": "forge",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Forge",
+          "kind": "workshop",
+          "floor": "stone_flagstones",
+          "wall": "fired_brick",
+          "tags": [
+            "smith"
+          ]
+        },
+        {
+          "id": "bedroom",
+          "at": {
+            "x": 11,
+            "y": 2
+          },
+          "name": "Bedroom",
+          "kind": "bedroom",
+          "floor": "wood_floor",
+          "wall": "plaster_cream"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 4,
+          "y": 7
+        },
+        {
+          "id": "forge-window",
+          "kind": "window",
+          "size": "medium",
+          "x": 7,
+          "y": 7
+        },
+        {
+          "id": "bedroom-window",
+          "kind": "window",
+          "size": "small",
+          "x": 12,
+          "y": 7
+        },
+        {
+          "id": "bedroom-door",
+          "kind": "door",
+          "x": 9,
+          "y": 2
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 15,
+          "depth": 8
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "roof_terracotta"
+  },
+  "folderPath": "Mediterranean",
+  "furnishingSeed": 1
+}

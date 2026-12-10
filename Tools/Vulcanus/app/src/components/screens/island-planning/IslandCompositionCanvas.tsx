@@ -1,27 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Text } from '@chakra-ui/react';
 import {
-  Background,
-  Controls,
   Handle,
   MarkerType,
   Panel,
   Position,
-  ReactFlow,
   ReactFlowProvider,
-  useNodesState,
-  useReactFlow,
   type Connection,
   type Edge,
   type Node,
   type NodeProps,
-  type OnConnectStartParams,
-  type XYPosition,
 } from '@xyflow/react';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
 import { GraphDeleteButton } from '../../common/graph/GraphEditorToolbar';
-import { focusGraphOnPointerDown, isGraphDeleteKey } from '../../common/graph/graphKeyboard';
-import { GraphNodePicker, type GraphChoice } from '../../common/graph/GraphNodePicker';
+import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
+import { useGraphEditor } from '../../common/graph/useGraphEditor';
+import { runEditorHistoryCommand } from '../../../store/useEditorStore';
+import { type GraphChoice } from '../../common/graph/GraphNodePicker';
 import { providesPlannedLandAccess } from '../../../lib/islandFeatureRegistry';
 import { removeTrailDestination, trailDestinations } from '../../../lib/islandTrailEndpoints';
 import {
@@ -243,21 +238,8 @@ function CompositionWorkspace({
   onOpenRoadNetwork,
   updateIntent,
 }: Props) {
-  const root = useRef<HTMLDivElement>(null);
-  const flow = useReactFlow();
-  const [picker, setPicker] = useState<{
-    x: number;
-    y: number;
-    position: XYPosition;
-    from?: OnConnectStartParams;
-  }>();
-  const connecting = useRef<OnConnectStartParams>();
-  const droppedPin = useRef(false);
-  const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
-  const [nodes, setNodes, onNodesChange] = useNodesState<CompositionNode>([]);
-  useEffect(() => {
-    const byId = new Map(definitions.map((definition) => [definition.id, definition]));
-    setNodes([
+  const byId = new Map(definitions.map((definition) => [definition.id, definition]));
+  const nodes: CompositionNode[] = [
       ...intent.requests.map<FeatureNode>((request, index) => ({
         id: request.id,
         type: 'island-feature',
@@ -265,23 +247,47 @@ function CompositionWorkspace({
           x: (index % 3) * 290,
           y: Math.floor(index / 3) * 190,
         },
-        selected: request.id === selected,
         data: { request, title: islandFeatureTitle(request, byId.get(request.definition)) },
       })),
       ...(intent.landforms ?? []).map<LandformNode>((landform, index) => ({
         id: landformNodeId(landform.id),
         type: 'island-landform',
         position: landform.position ?? { x: index * 240, y: -150 },
-        selected: selected === landformNodeId(landform.id),
         data: { landform },
       })),
-    ]);
-  }, [definitions, intent.requests, intent.featurePositions, intent.landforms, selected, setNodes]);
+  ];
+  const links = featureLinks(intent.requests);
+  const featureSelected = nodes.some(({ id }) => id === selected);
+  const editor = useGraphEditor<CompositionNode>({
+    nodes,
+    edges: links,
+    singleSelection: { id: selected, onChange: onSelect, inspectEdgeTarget: true },
+    supportsCommand: (command) => ['add', 'delete', 'fit', 'undo', 'redo'].includes(command),
+    canOpenPicker: (from) => !from || (intent.requests.length < 32 &&
+      (from.handleType !== 'source' ||
+        intent.requests.find(({ id }) => id === from.nodeId)?.placement.kind !== 'trail')),
+    canDeleteSelection: (_, edges) => featureSelected || links.some(({ id }) => edges.has(id)),
+    history: runEditorHistoryCommand,
+    run: deleteSelection,
+    move,
+  });
+  const { picker, setPicker, setSelectedEdges } = editor;
 
-  const edges = featureLinks(intent.requests).map((edge) => ({
-    ...edge,
-    selected: selectedEdges.has(edge.id),
-  }));
+  function move(moved: { id: string; position: { x: number; y: number } }[]) {
+    const positions = new Map(moved.map(({ id, position }) => [id, position]));
+    updateIntent((current) => ({
+      ...current,
+      featurePositions: {
+        ...current.featurePositions,
+        ...Object.fromEntries(current.requests.flatMap(({ id }) =>
+          positions.has(id) ? [[id, positions.get(id)!]] : [])),
+      },
+      landforms: current.landforms?.map((landform) => {
+        const position = positions.get(landformNodeId(landform.id));
+        return position ? { ...landform, position } : landform;
+      }),
+    }));
+  }
   function removeConnections(removed: FeatureEdge[]) {
     const ids = new Set(removed.map(({ id }) => id));
     updateIntent((current) => ({
@@ -318,10 +324,7 @@ function CompositionWorkspace({
     setSelectedEdges((current) => new Set([...current].filter((id) => !ids.has(id))));
     onSelect(null);
   }
-  const connections = edges.filter((edge) => edge.selected);
-  const featureSelected =
-    intent.requests.some((request) => request.id === selected) ||
-    intent.landforms?.some(({ id }) => landformNodeId(id) === selected);
+  const connections = links.filter(({ id }) => editor.selectedEdges.has(id));
   function deleteSelection() {
     if (connections.length) removeConnections(connections);
     else if (featureSelected) onRemoveFeature();
@@ -338,16 +341,6 @@ function CompositionWorkspace({
         definition,
       })) : []),
   ];
-  function showPicker(clientX: number, clientY: number, from?: OnConnectStartParams) {
-    if (from && intent.requests.length >= 32) return;
-    const bounds = root.current!.getBoundingClientRect();
-    setPicker({
-      x: Math.max(0, Math.min(bounds.width - 320, clientX - bounds.left)),
-      y: Math.max(0, Math.min(bounds.height - 410, clientY - bounds.top)),
-      position: flow.screenToFlowPosition({ x: clientX, y: clientY }),
-      from,
-    });
-  }
   function canConnect({ source, target, targetHandle }: Connection | Edge) {
     if (source === target) return false;
     const from = intent.requests.find(({ id }) => id === source);
@@ -445,141 +438,35 @@ function CompositionWorkspace({
     onSelect(id);
   }
   return (
-    <Box
-      ref={root}
-      className="cutscene-graph-canvas"
-      h="full"
-      tabIndex={0}
-      onPointerDownCapture={(event) => focusGraphOnPointerDown(event, root)}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          setPicker(undefined);
-          setSelectedEdges(new Set());
-          onSelect(null);
-          return;
-        }
-        if (!isGraphDeleteKey(event)) return;
-        if ((event.target as Element).closest('input, textarea, select, button, [contenteditable]'))
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) deleteSelection();
-      }}
-    >
-      <ReactFlow<CompositionNode, FeatureEdge>
+    <GraphEditorShell editor={editor} choices={choices} onInsert={insertChoice} toolbar={false}>
+      <GraphCanvas<CompositionNode, FeatureEdge>
         nodes={nodes}
-        edges={edges}
+        edges={links}
         nodeTypes={nodeTypes}
+        editor={editor}
         minZoom={0.15}
-        onNodesChange={(changes) => {
-          onNodesChange(changes);
-          const node = changes.find((change) => change.type === 'select' && change.selected);
-          if (node?.type === 'select') onSelect(node.id);
-        }}
-        onNodeClick={(_, node) => {
-          root.current?.focus({ preventScroll: true });
-          setPicker(undefined);
-          setSelectedEdges(new Set());
-          onSelect(node.id);
-        }}
         onNodeDoubleClick={(_, node) => {
           if ('request' in node.data && node.data.request.placement.kind === 'trail')
             onOpenRoadNetwork(node.id);
         }}
-        onEdgeClick={(_, edge) => {
-          root.current?.focus({ preventScroll: true });
-          onSelect(edge.target);
-        }}
-        onEdgesChange={(changes) => {
-          const selection = changes.filter((change) => change.type === 'select');
-          if (!selection.length) return;
-          setSelectedEdges((current) => {
-            const next = new Set(current);
-            for (const change of selection) {
-              if (change.selected) next.add(change.id);
-              else next.delete(change.id);
-            }
-            return next;
-          });
-        }}
-        onPaneClick={() => {
-          if (droppedPin.current) return;
-          setPicker(undefined);
-          onSelect(null);
-        }}
-        onPaneContextMenu={(event) => {
-          event.preventDefault();
-          showPicker(event.clientX, event.clientY);
-        }}
-        onNodeDragStop={(_, node) =>
-          updateIntent((current) =>
-            node.type === 'island-landform'
-              ? {
-                  ...current,
-                  landforms: current.landforms?.map((landform) =>
-                    landformNodeId(landform.id) === node.id
-                      ? { ...landform, position: node.position }
-                      : landform,
-                  ),
-                }
-              : {
-                  ...current,
-                  featurePositions: { ...current.featurePositions, [node.id]: node.position },
-                },
-          )
-        }
         isValidConnection={canConnect}
-        onConnectStart={(_, params) => {
-          connecting.current = params;
-          setPicker(undefined);
-        }}
-        onConnectEnd={(event, state) => {
-          const from = connecting.current;
-          connecting.current = undefined;
-          if (!from?.nodeId || state.isValid || state.toNode) return;
-          const origin = intent.requests.find(({ id }) => id === from.nodeId)!;
-          if (from.handleType === 'source' && origin.placement.kind === 'trail') return;
-          const point = 'changedTouches' in event ? event.changedTouches[0] : event;
-          showPicker(point.clientX, point.clientY, from);
-          droppedPin.current = true;
-          setTimeout(() => {
-            droppedPin.current = false;
-          }, 0);
-        }}
         onConnect={connect}
-        edgesReconnectable={false}
-        deleteKeyCode={null}
       >
         <FitIslandCanvas />
-        <Background />
-        <Controls showInteractive={false} />
         <Panel position="top-left">
           <Button
             size="xs"
-            onClick={() => {
-              const bounds = root.current!.getBoundingClientRect();
-              showPicker(bounds.left + 24, bounds.top + 48);
-            }}
+            onClick={() => editor.command('add')}
           >
             Add feature
           </Button>
           <GraphDeleteButton
-            disabled={!featureSelected && connections.length === 0}
-            onClick={deleteSelection}
+            disabled={!editor.hasEditableSelection}
+            onClick={() => editor.command('delete')}
           />
         </Panel>
-      </ReactFlow>
-      {picker && (
-        <GraphNodePicker
-          key={`${picker.x}:${picker.y}`}
-          x={picker.x}
-          y={picker.y}
-          choices={choices}
-          onInsert={insertChoice}
-          onClose={() => setPicker(undefined)}
-        />
-      )}
-    </Box>
+      </GraphCanvas>
+    </GraphEditorShell>
   );
 }
 

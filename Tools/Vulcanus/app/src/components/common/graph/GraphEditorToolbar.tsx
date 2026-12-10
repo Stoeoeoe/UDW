@@ -35,11 +35,13 @@ export function GraphEditorToolbar({
   disabled,
   selection,
   canPaste,
+  supports = () => true,
   run,
 }: {
   disabled: boolean;
   selection: boolean;
   canPaste: boolean;
+  supports?: (command: GraphCommand) => boolean;
   run: (command: GraphCommand) => void;
 }) {
   return (
@@ -52,41 +54,41 @@ export function GraphEditorToolbar({
       flexShrink={0}
       px={3}
     >
-      <ToolbarToggleButton
+      {supports('add') && <ToolbarToggleButton
         label="Add node"
         icon={<FiPlus />}
         isDisabled={disabled}
         onClick={() => run('add')}
-      />
+      />}
       <Box w="1px" h={4} bg="editorBorderSubtle" mx={1} />
-      <ToolbarToggleButton
+      {supports('duplicate') && <ToolbarToggleButton
         label="Duplicate selection (Ctrl/Cmd+D)"
         icon={<FiCopy />}
         isDisabled={disabled || !selection}
         onClick={() => run('duplicate')}
-      />
-      <ToolbarToggleButton
+      />}
+      {supports('paste') && <ToolbarToggleButton
         label="Paste (Ctrl/Cmd+V)"
         icon={<FiClipboard />}
         isDisabled={disabled || !canPaste}
         onClick={() => run('paste')}
-      />
-      <GraphDeleteButton disabled={disabled || !selection} onClick={() => run('delete')} />
+      />}
+      {supports('delete') && <GraphDeleteButton disabled={disabled || !selection} onClick={() => run('delete')} />}
       <Box w="1px" h={4} bg="editorBorderSubtle" mx={1} />
-      <ToolbarToggleButton
+      {supports('layout') && <ToolbarToggleButton
         label="Auto layout"
         icon={<FiGrid />}
         isDisabled={disabled}
         onClick={() => run('layout')}
-      />
-      <ToolbarToggleButton label="Fit view (F)" icon={<FiMaximize />} onClick={() => run('fit')} />
-      <Text fontSize="10px" color="editorMutedText" ml={2} flex={1} minW={0} noOfLines={1}>
+      />}
+      {supports('fit') && <ToolbarToggleButton label="Fit view (F)" icon={<FiMaximize />} onClick={() => run('fit')} />}
+      {supports('layout') && <Text fontSize="10px" color="editorMutedText" ml={2} flex={1} minW={0} noOfLines={1}>
         Drop an action onto an execution wire to insert it
-      </Text>
-      <ToolbarToggleButton
+      </Text>}
+      {supports('layout') && <ToolbarToggleButton
         label="Shortcuts: Ctrl/Cmd+A select all · C/V copy/paste · D duplicate · Z undo · Shift+Z redo · Delete remove · F fit · Shift+L layout · Shift+drag select · Escape clear"
         icon={<FiHelpCircle />}
-      />
+      />}
     </ToolbarShell>
   );
 }

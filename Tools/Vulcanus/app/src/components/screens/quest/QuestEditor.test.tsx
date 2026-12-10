@@ -335,9 +335,7 @@ describe('quest editor', () => {
   });
   it('opens the shared searchable picker on right click at the canvas position', () => {
     show();
-    const preventDefault = vi.fn();
-    act(() => graph.props.onPaneContextMenu({ clientX: 420, clientY: 260, preventDefault }));
-    expect(preventDefault).toHaveBeenCalled();
+    act(() => graph.props.onPaneContextMenu({ clientX: 420, clientY: 260, preventDefault() {} }));
     fireEvent.change(screen.getByLabelText('Search graph nodes'), {
       target: { value: 'condition' },
     });

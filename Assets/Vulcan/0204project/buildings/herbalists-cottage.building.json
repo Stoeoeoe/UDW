@@ -1,0 +1,122 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:herbalists-cottage",
+  "name": "Herbalist's Cottage",
+  "kit": "base:mediterranean",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 8,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "gable",
+          "ridge": "x",
+          "rise": 1
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 2,
+      "y": 3,
+      "side": "south"
+    }
+  },
+  "floors": [
+    {
+      "innerWalls": [
+        {
+          "x": 8,
+          "y": 3,
+          "direction": "south",
+          "length": 4
+        }
+      ],
+      "rooms": [
+        {
+          "id": "room",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Room",
+          "kind": "multi-purpose",
+          "floor": "wood_floor",
+          "wall": "plaster_ochre"
+        },
+        {
+          "id": "drying-room",
+          "at": {
+            "x": 10,
+            "y": 5
+          },
+          "name": "Drying room",
+          "kind": "storage",
+          "floor": "earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 4,
+          "y": 7
+        },
+        {
+          "id": "front",
+          "kind": "window",
+          "size": "medium",
+          "x": 2,
+          "y": 7
+        },
+        {
+          "id": "annex-window",
+          "kind": "window",
+          "size": "small",
+          "x": 10,
+          "y": 7
+        },
+        {
+          "id": "back",
+          "kind": "window",
+          "size": "small",
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "annex-door",
+          "kind": "door",
+          "x": 8,
+          "y": 5
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 9,
+          "depth": 8
+        },
+        {
+          "x": 8,
+          "y": 3,
+          "width": 5,
+          "depth": 5
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "roof_terracotta"
+  },
+  "folderPath": "Mediterranean",
+  "furnishingSeed": 4,
+  "tags": [
+    "herbalist"
+  ]
+}

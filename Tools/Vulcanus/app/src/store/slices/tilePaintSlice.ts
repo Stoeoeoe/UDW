@@ -8,8 +8,8 @@ import {
   indexObjects,
   removeObjectInstanceAtTile,
 } from '../../lib/mapObjects';
-import { resolveTileAt } from '../../lib/mapUtils';
-import { setTileInState } from '../storeHelpers';
+import { createTileReader } from '../../lib/mapUtils';
+import { createEmptyStringGrid, isMapCell, prepareTileWrite } from '../storeHelpers';
 
 export interface TilePaintSlice {
   selectedObjectInstanceId: string | null;
@@ -28,13 +28,6 @@ export interface TilePaintSlice {
   paintTerrainDataBatch: (
     layerId: string,
     cells: Array<{ x: number; y: number; terrainId: string | null }>,
-  ) => void;
-  bucketFill: (
-    layerId: string,
-    startX: number,
-    startY: number,
-    tilesetId: string,
-    tileIndex: number,
   ) => void;
   bucketFillAdvanced: (
     layerId: string,
@@ -55,32 +48,17 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
 
   paintTile: (layerId, x, y, tilesetId, tileIndex) =>
     set((state) => {
-      if (!state.currentMap) return;
-      setTileInState(
-        state.currentMap,
-        state.activeVariationId,
-        layerId,
-        x,
-        y,
-        createTileRef(tilesetId, tileIndex),
-      );
+      if (state.currentMap)
+        prepareTileWrite(state.currentMap, state.activeVariationId, layerId)?.(x, y, createTileRef(tilesetId, tileIndex));
     }),
 
   paintTilesBatch: (layerId, tiles) =>
     set((state) => {
       if (!state.currentMap) return;
-      const { currentMap, activeVariationId } = state;
-      for (const { x, y, tilesetId, tileIndex } of tiles) {
-        if (x < 0 || y < 0 || x >= currentMap.width || y >= currentMap.height) continue;
-        setTileInState(
-          currentMap,
-          activeVariationId,
-          layerId,
-          x,
-          y,
-          createTileRef(tilesetId, tileIndex),
-        );
-      }
+      const write = prepareTileWrite(state.currentMap, state.activeVariationId, layerId);
+      if (!write) return;
+      for (const { x, y, tilesetId, tileIndex } of tiles)
+        write(x, y, createTileRef(tilesetId, tileIndex));
     }),
 
   placeObjectInstance: (layerId, x, y, objectId) =>
@@ -137,7 +115,7 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
   eraseTile: (layerId, x, y) =>
     set((state) => {
       if (!state.currentMap) return;
-      setTileInState(state.currentMap, state.activeVariationId, layerId, x, y, null);
+      prepareTileWrite(state.currentMap, state.activeVariationId, layerId)?.(x, y, null);
     }),
 
   eraseObjectInstanceAt: (layerId, x, y) =>
@@ -160,11 +138,9 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
   eraseTilesBatch: (layerId, positions) =>
     set((state) => {
       if (!state.currentMap) return;
-      const { currentMap, activeVariationId } = state;
-      for (const { x, y } of positions) {
-        if (x < 0 || y < 0 || x >= currentMap.width || y >= currentMap.height) continue;
-        setTileInState(currentMap, activeVariationId, layerId, x, y, null);
-      }
+      const write = prepareTileWrite(state.currentMap, state.activeVariationId, layerId);
+      if (!write) return;
+      for (const { x, y } of positions) write(x, y, null);
     }),
 
   paintTerrainDataBatch: (layerId, cells) =>
@@ -172,41 +148,11 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
       const map = state.currentMap;
       if (!map) return;
       const layer = map.layers.find((l) => l.id === layerId);
-      if (!layer) return;
-      if (!layer.terrainData) {
-        layer.terrainData = Array(map.height)
-          .fill(null)
-          .map(() => Array(map.width).fill(null));
-      }
+      if (!layer || layer.locked) return;
       for (const { x, y, terrainId } of cells) {
-        if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue;
-        layer.terrainData[y][x] = terrainId;
-      }
-    }),
-
-  bucketFill: (layerId, startX, startY, tilesetId, tileIndex) =>
-    set((state) => {
-      if (!state.currentMap) return;
-      const { currentMap, activeVariationId } = state;
-      const targetTileRef = createTileRef(tilesetId, tileIndex);
-      const startTile = resolveTileAt(
-        currentMap,
-        layerId,
-        startX,
-        startY,
-        activeVariationId,
-      );
-      if (startTile === targetTileRef) return;
-      const cells = floodFillCollect(
-        startX,
-        startY,
-        currentMap.width,
-        currentMap.height,
-        (x, y) =>
-          resolveTileAt(currentMap, layerId, x, y, activeVariationId) === startTile,
-      );
-      for (const { x, y } of cells) {
-        setTileInState(currentMap, activeVariationId, layerId, x, y, targetTileRef);
+        if (!isMapCell(map, x, y)) continue;
+        const data = layer.terrainData ??= createEmptyStringGrid(map.width, map.height);
+        data[y][x] = terrainId;
       }
     }),
 
@@ -216,38 +162,24 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
       const { currentMap, activeVariationId } = state;
       const { mode, tilesetId, tileIndex, tileIndices, pattern } = options;
       const tileset = tilesetId ? state.tilesets.get(tilesetId) : undefined;
-      const startTile = resolveTileAt(
-        currentMap,
-        layerId,
-        startX,
-        startY,
-        activeVariationId,
-      );
+      const write = prepareTileWrite(currentMap, activeVariationId, layerId);
+      if (!write || !isMapCell(currentMap, startX, startY)) return;
+      const read = createTileReader(currentMap, layerId, activeVariationId);
+      const startTile = read(startX, startY);
       const cells = floodFillCollect(
-        startX,
-        startY,
-        currentMap.width,
-        currentMap.height,
-        (x, y) =>
-          resolveTileAt(currentMap, layerId, x, y, activeVariationId) === startTile,
+        startX, startY, currentMap.width, currentMap.height,
+        (x, y) => read(x, y) === startTile,
       );
       for (const { x, y } of cells) {
         if (mode === 'erase') {
-          setTileInState(currentMap, activeVariationId, layerId, x, y, null);
+          write(x, y, null);
         } else if (mode === 'random' && tilesetId) {
           const idx = sampleRandomTile(
             tileIndices ?? (tileIndex !== undefined ? [tileIndex] : []),
             tileset,
           );
           if (idx !== null)
-            setTileInState(
-              currentMap,
-              activeVariationId,
-              layerId,
-              x,
-              y,
-              createTileRef(tilesetId, idx),
-            );
+            write(x, y, createTileRef(tilesetId, idx));
         } else if (mode === 'stamp' && (tilesetId || pattern)) {
           if (pattern && pattern.patternW > 0 && pattern.patternH > 0) {
             const tileIdx = samplePatternAt(
@@ -264,26 +196,12 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
               y,
             );
             if (tileIdx !== null && tilesetId)
-              setTileInState(
-                currentMap,
-                activeVariationId,
-                layerId,
-                x,
-                y,
-                createTileRef(tilesetId, tileIdx),
-              );
+              write(x, y, createTileRef(tilesetId, tileIdx));
             else if (tileIdx === null) {
-              setTileInState(currentMap, activeVariationId, layerId, x, y, null);
+              write(x, y, null);
             }
           } else if (tilesetId && tileIndex !== undefined && tileIndex !== null) {
-            setTileInState(
-              currentMap,
-              activeVariationId,
-              layerId,
-              x,
-              y,
-              createTileRef(tilesetId, tileIndex),
-            );
+            write(x, y, createTileRef(tilesetId, tileIndex));
           }
         }
       }

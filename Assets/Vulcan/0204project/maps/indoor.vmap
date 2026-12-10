@@ -1125,8 +1125,8 @@
           "id": "home_bed",
           "typeId": "base:bed",
           "position": [
-            32,
-            112
+            160,
+            128
           ],
           "properties": {},
           "layerId": "layer-1793949256895"
@@ -1142,7 +1142,14 @@
       "opacity": 1,
       "zOrder": 5,
       "sortingLayer": "ground",
-      "objectInstances": []
+      "objectInstances": [
+        {
+          "id": "inst_2f3b6bc802b3",
+          "objectId": "base:anvil",
+          "x": 160,
+          "y": 64
+        }
+      ]
     },
     {
       "id": "layer-1796113506316",

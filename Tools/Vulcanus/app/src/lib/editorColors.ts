@@ -22,3 +22,4 @@ export const BUILDING_PLAN_PROBLEM_HEX = '#fc8181';
 export const BUILDING_PLAN_DOOR_HEX = '#f6ad55';
 export const BUILDING_PLAN_WINDOW_HEX = '#90cdf4';
 export const BUILDING_PLAN_GHOST_HEX = 'rgba(255, 255, 255, 0.35)';
+export const BUILDING_PLAN_AREA_HEX = '#b794f4';

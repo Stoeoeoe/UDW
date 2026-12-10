@@ -1,5 +1,4 @@
 import { Viewport } from 'pixi-viewport';
-import { DEFAULT_TILE_SIZE } from '../config/constants';
 
 interface ViewportEventsLike {
   domElement?: Element | null;
@@ -42,28 +41,16 @@ export function screenToWorld(
 }
 
 // Converts screen (client) coordinates to tile coordinates using the provided viewport.
+export function worldToMapCell(world: { x: number; y: number }, tileSize: number) {
+  return { x: Math.floor(world.x / tileSize), y: Math.floor(world.y / tileSize) };
+}
+
 export function screenToTile(
   viewport: Viewport | null,
   clientX: number,
   clientY: number,
+  tileSize: number,
 ): { x: number; y: number } | null {
-  if (!viewport || !viewport.worldTransform) return null;
-
-  try {
-    const canvas = getViewportCanvas(viewport);
-    if (!canvas) return null;
-
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-
-    const worldPos = viewport.toWorld(x, y);
-    const tx = Math.floor(worldPos.x / DEFAULT_TILE_SIZE);
-    const ty = Math.floor(worldPos.y / DEFAULT_TILE_SIZE);
-
-    return { x: tx, y: ty };
-  } catch {
-    // Viewport not fully initialized
-    return null;
-  }
+  const world = screenToWorld(viewport, clientX, clientY);
+  return world && worldToMapCell(world, tileSize);
 }

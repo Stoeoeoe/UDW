@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:water-bucket",
+  "name": "Water bucket",
+  "tags": [
+    "bucket",
+    "container"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 600
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 601
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 632
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 633
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  },
+  "folderPath": "Village"
+}
