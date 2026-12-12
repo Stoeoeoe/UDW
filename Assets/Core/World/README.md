@@ -280,15 +280,16 @@ imports a map saved in Vulcanus once its window gets focus.
 `Assets/Scenes/GeneratedLocation.unity` runs the real game on a generated world: press Play and the level manager
 spawns the main character in front of the house; the game systems and HUD load as on any map.
 
-`GeneratedLocation` generates the maps in `Awake`, before the level manager enters the location, and builds the
-scenery through `Scenery` (terrain, trees, house). `MapManager` finds the location and reads its tiles from the
-maps instead of an imported map's tilemaps: one cell per map tile, ground converted to `TerrainType`, the same unit grid
-anchored at the world origin. The location also adds a `VulcanusImportedMap` with only its map ID, so routines and Lua
-see a current map, and a `Grid` under which the map manager creates its farmland and overlay tilemaps.
+`GeneratedLocation` assembles the terrain in `Awake`, before the level manager enters the location, and builds the
+scenery through `Scenery`. `WorldMapGenerator` supplies the procedural house terrain. The runtime
+`VulcanusImportedMap` gives routines and Lua the location's map identity and gives `MapManager` the
+`GroundCanvas`. The canvas supplies terrain, farmability and freshwater on the unit grid anchored at the world
+origin and draws farmland on the painted ground. The location adds a `Grid` for overlay tilemaps.
 
 The scenery sits half a tile below the logical cells, exactly like imported maps (`MapManager.TileVisualOffset`): the
 world takes that offset as its origin (`_WorldOrigin` in the shaders), so navigation, interaction and Lua
-positions keep their existing rules. The location gives every character that enters it (`CharacterLocationEvent`), NPCs included, a `TerrainMovement`, which holds the
+positions keep their existing rules. The location listens for `CharacterLocationEvent` and gives every character
+entering the terrain scene, including NPCs, a `TerrainMovement`, which holds the
 terrain movement rules (upright sprite and air shadow, cliffs, drops, jumps and hops, ladders, slope speed) and
 reports each take-off and landing with its `AirMove`, and a `MovementEffects`, which plays the dust, poses and
 landing sound for them with the location's Movement effects settings. The player's `MovementAbility` asks the `TerrainMovement` to jump on the jump input, and the location has the
@@ -299,7 +300,7 @@ the main character (`CameraFollow`).
 Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
 neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint.
 
-Routes (`NavigationPlan`) are planned on the location's navigation grid: one cell per tile, all at the default cost, the
+Routes (`NavigationPlan`) are planned on the navigation grid built by `WorldMaps`: one cell per tile, all at the default cost, the
 trees' and the house's tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
 steps between them: a character steps onto a tile only where both tops meet at the same height along their shared edge,
 or straight up or down a ladder. Routes therefore change levels only along ramps and ladders, never by dropping or

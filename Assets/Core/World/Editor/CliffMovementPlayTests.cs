@@ -47,7 +47,6 @@ namespace Core.World.Editor
             };
         }
 
-        private GeneratedLocation _location;
         private InputSettings.BackgroundBehavior _background;
         private InputSettings.EditorInputBehaviorInPlayMode _editorInput;
         private Rigidbody2D _body;
@@ -97,7 +96,6 @@ namespace Core.World.Editor
                 yield return null;
             }
 
-            _location = Object.FindAnyObjectByType<GeneratedLocation>();
             _body = player.GetComponent<Rigidbody2D>();
             _box = player.GetComponent<BoxCollider2D>();
             _sprite = player.GetComponentInChildren<UprightSprite>();
@@ -146,7 +144,7 @@ namespace Core.World.Editor
 
         private Vector2 Feet => _sprite.GroundPoint - MapManager.TileVisualOffset;
 
-        private float Height => _location.Heights.GroundHeight(Feet);
+        private float Height => GroundSurface.Current.Heights.GroundHeight(Feet);
 
         /// <summary>Where the player is, for failure messages.</summary>
         private string Where => $"feet at {Feet}, height {Height}";

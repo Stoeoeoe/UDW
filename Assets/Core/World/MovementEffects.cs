@@ -123,6 +123,7 @@ namespace Core.World
         private Sprite _sole;
         private float _footSide = 1;
         private TerrainMovement _movement;
+        internal TerrainMovement Movement => _movement;
         private GameCharacter _character;
         private Rigidbody2D _body;
         private UrCharacterAnimator _animator;

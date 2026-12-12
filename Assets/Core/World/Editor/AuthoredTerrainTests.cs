@@ -31,7 +31,7 @@ namespace Core.World.Editor
 
             var houseTiles = new List<Vector2Int>();
             foreach (var tile in house.allPositionsWithin) houseTiles.Add(tile);
-            var grid = GeneratedLocation.BuildNavigationGrid(maps, houseTiles);
+            var grid = maps.CreateNavigationGrid(houseTiles);
             Assert.That(grid.IsBlocked(new Vector2Int(48, 50)), Is.True);
             Assert.That(grid.CanStep(new Vector2Int(48, 39), new Vector2Int(48, 40)), Is.False);
             Assert.That(grid.CanStep(new Vector2Int(53, 39), new Vector2Int(53, 40)), Is.True);

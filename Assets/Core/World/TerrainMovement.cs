@@ -127,7 +127,7 @@ namespace Core.World
         /// Stands the character's animated sprite upright on the ground, gives it an air shadow, and takes over steering
         /// and constraining its controller.
         /// </summary>
-        public void Bind(TerrainGround ground, TerrainHeightField heights, IReadOnlyList<Collider2D> ledges,
+        public void Bind(TerrainGround ground, IReadOnlyList<Collider2D> ledges,
             Material spriteMaterial, Sprite[] airShadows, Material shadowMaterial)
         {
             _ledges = ledges;
@@ -136,7 +136,7 @@ namespace Core.World
             _box = GetComponent<BoxCollider2D>();
             if (!_body || !_box) throw new InvalidOperationException($"Character '{name}' needs a body and a box collider.");
             _ground = ground;
-            _heights = heights;
+            _heights = ground.Heights;
 
             var animator = GetComponentInChildren<Animator>(true);
             var graphics = animator ? animator.GetComponent<SpriteRenderer>() : null;

@@ -18,7 +18,12 @@ namespace Core.World
         /// <summary>The painted ground the land and cliff lips show. Its owner destroys it.</summary>
         public Texture2D Texture { get; }
 
+        internal WorldMaps Maps { get; }
+        internal GroundMaterialMap Materials { get; }
+
         private readonly TerrainPalette _palette;
+        private readonly IReadOnlyDictionary<Vector2Int, GroundMaterial> _roadTiles;
+        private readonly HashSet<Vector2Int> _freshwater;
         private readonly Color32[] _ground;
         private readonly Color32[] _pixels;
         private readonly int _width, _height, _tilesWide, _tilesHigh;
@@ -35,10 +40,15 @@ namespace Core.World
         }
 
         public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
-            IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null)
+            BakedIsland island = null)
         {
+            Maps = maps;
+            Materials = materials;
             _palette = palette;
-            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed, roads, pondBeds);
+            _roadTiles = island?.RoadTiles;
+            _freshwater = island == null ? null : new HashSet<Vector2Int>(island.Freshwater);
+            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
+                island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater);
             _pixels = (Color32[])_ground.Clone();
             _width = materials.Width * TileSize / GroundMaterialMap.CellsPerTile;
             _height = materials.Height * TileSize / GroundMaterialMap.CellsPerTile;
@@ -58,6 +68,13 @@ namespace Core.World
             // Kept readable, so changed tiles can be uploaded on their own.
             Texture.Apply(false, false);
         }
+
+        internal GroundMaterial TileMaterial(Vector2Int tile) =>
+            _roadTiles != null && _roadTiles.TryGetValue(tile, out var road) ? road : Materials.MainAt(tile.x, tile.y);
+
+        internal bool IsFarmable(GroundMaterial material) => _palette.IsFarmable(material);
+
+        internal bool IsFreshwater(Vector2Int tile) => _freshwater?.Contains(tile) == true;
 
         /// <summary>Shows a tile as untilled, tilled or watered farmland.</summary>
         public void SetFarmland(Vector2Int tile, bool tilled, bool watered)

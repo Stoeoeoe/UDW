@@ -45,9 +45,8 @@ namespace Core.Tile
 
         // A generated location supplies its tiles as maps instead of an imported map's tilemaps, and paints farmland
         // into its ground instead of tilemaps.
-        private GeneratedLocation _generated;
+        private GroundCanvas _groundCanvas;
         private WorldMaps _generatedMaps;
-        private GroundMaterialMap _generatedMaterials;
 
         private GameObject _plantParentGameObject;
         private Dictionary<TerrainType, TerrainData> _terrainDataByType;
@@ -380,9 +379,9 @@ namespace Core.Tile
         /// <summary>Shows a tile's farmland: painted into a generated location's ground, or on the farmland tilemaps.</summary>
         private void ShowFarmland(Vector2Int coordinates, bool plowed, bool irrigated)
         {
-            if (_generated)
+            if (_groundCanvas != null)
             {
-                _generated.ShowFarmland(coordinates, plowed, irrigated);
+                _groundCanvas.SetFarmland(coordinates, plowed, irrigated);
                 return;
             }
 
@@ -503,10 +502,9 @@ namespace Core.Tile
         private bool LoadTilemapReferences()
         {
             _levelOverlays.Clear();
-            _generated = FindFirstObjectByType<GeneratedLocation>();
-            _generatedMaps = _generated ? _generated.Maps : null;
-            _generatedMaterials = _generated ? _generated.Materials : null;
             _currentMap = FindFirstObjectByType<VulcanusImportedMap>();
+            _groundCanvas = _currentMap ? _currentMap.GroundCanvas : null;
+            _generatedMaps = _groundCanvas?.Maps;
             if (_currentMap != null)
             {
                 _terrainTilemap = _currentMap.TerrainTilemap;
@@ -530,7 +528,7 @@ namespace Core.Tile
                 OverlayTilemap = FindTilemap(mapRoot, "Overlay");
             }
 
-            if (!_generated)
+            if (_groundCanvas == null)
             {
                 _plowedTilemap = EnsureTilemap(_plowedTilemap, "FarmLand_Plowed", 10, 0.5f);
                 _irrigatedTilemap = EnsureTilemap(_irrigatedTilemap, "FarmLand_Irrigated", 11, 0.5f);
@@ -634,7 +632,7 @@ namespace Core.Tile
             for (var y = 0; y < _generatedMaps.Height; y++)
             for (var x = 0; x < _generatedMaps.Width; x++)
             {
-                var material = _generated.TileMaterial(new Vector2Int(x, y));
+                var material = _groundCanvas.TileMaterial(new Vector2Int(x, y));
                 var terrainType = material switch
                 {
                     GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
@@ -649,7 +647,7 @@ namespace Core.Tile
                     throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
                 var coords = new Vector2Int(x, y);
                 var tile = new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords),
-                    isFarmable: _generated.IsFarmable(material), isFreshwater: _generated.IsFreshwater(coords));
+                    isFarmable: _groundCanvas.IsFarmable(material), isFreshwater: _groundCanvas.IsFreshwater(coords));
                 if (tile.IsFarmable) tile.TryEnableFarmland();
                 _tileDataCache.Add(coords, tile);
             }
@@ -669,7 +667,7 @@ namespace Core.Tile
         private void EnsureLocationMapInstance(LocationData location)
         {
             // Scene was generated with the map prefab already placed inside it — no need to spawn.
-            if (FindFirstObjectByType<VulcanusImportedMap>() != null || FindFirstObjectByType<GeneratedLocation>() != null)
+            if (FindFirstObjectByType<VulcanusImportedMap>() != null)
                 return;
 
             Debug.LogWarning($"[MapManager] No VulcanusImportedMap found in scene for location '{location?.Id}'. Scene may be missing its map prefab.");

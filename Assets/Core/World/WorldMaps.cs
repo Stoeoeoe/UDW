@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Core.Tile.Vulcanus;
 using UnityEngine;
 
 namespace Core.World
@@ -48,6 +49,16 @@ namespace Core.World
         /// beach, so a beach meets the water without an edge while a taller shore cliff keeps its marks.
         /// </summary>
         public bool[] Sea { get; }
+
+        /// <summary>Routes use the terrain's step rules and avoid occupied tiles such as trees, houses and water.</summary>
+        internal NavigationCostGrid CreateNavigationGrid(IEnumerable<Vector2Int> blockedTiles)
+        {
+            var costs = new byte[Width * Height];
+            Array.Fill(costs, (byte)NavigationCostGrid.DefaultCost);
+            var blocked = new bool[costs.Length];
+            foreach (var tile in blockedTiles) blocked[Index(tile.x, tile.y)] = true;
+            return new NavigationCostGrid(Width, Height, costs, blocked, CanStep);
+        }
 
         public WorldMaps(int width, int height)
         {

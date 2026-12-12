@@ -246,7 +246,7 @@ namespace Core.World.Editor
             palette.tilledTiles = Tiles(tilled);
             palette.wateredTiles = Tiles(watered);
             palette.farmlandEdgeTint = new Color32(128, 128, 128, 255);
-            var canvas = new GroundCanvas(materials, maps, new TerrainHeightField(maps, 1), palette, 1, Array.Empty<GroundRoad>());
+            var canvas = new GroundCanvas(materials, maps, new TerrainHeightField(maps, 1), palette, 1);
             _created.Add(canvas.Texture);
             var before = canvas.Texture.GetPixels32();
             Color32 At(int x, int y) => canvas.Texture.GetPixel(x, y);

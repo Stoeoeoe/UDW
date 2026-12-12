@@ -18,6 +18,7 @@ namespace Core.World
         public const float ClimbDepth = 0.5f;
 
         private readonly TerrainHeightField _heights;
+        internal TerrainHeightField Heights => _heights;
         private readonly IReadOnlyList<Vector2Int> _ladders;
         private readonly float[] _aprons;
 

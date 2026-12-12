@@ -48,6 +48,46 @@ namespace Core.World
     /// <summary>Ad-hoc noise generation of the world maps: simplex hills, Voronoi paths and simplex dirt patches.</summary>
     public sealed class WorldMapGenerator
     {
+        /// <summary>Builds the procedural house demo or its hand-made slope showcase.</summary>
+        internal WorldMaps GenerateHouseTerrain(WorldGenerationSettings settings, HouseSpec house, int treeCount,
+            bool slopeShowcase, out GroundMaterialMap materials, out IReadOnlyList<Vector2Int> trees, out int houseLevel)
+        {
+            var maps = slopeShowcase ? SlopeShowcase.CreateMaps(settings.width, settings.height) : Generate(settings);
+            houseLevel = Scenery.FlattenHouseGround(maps, house);
+            var footprint = house.Footprint;
+            var keepFlat = new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, footprint.height + 2);
+            if (!slopeShowcase) AddLadders(maps, settings, keepFlat);
+            var northRamps = slopeShowcase ? new List<RectInt>() : AddRamps(maps, settings, keepFlat);
+            trees = slopeShowcase ? Array.Empty<Vector2Int>() : PickTreeTiles(maps, footprint, treeCount, settings.seed);
+            materials = slopeShowcase ? SlopeShowcase.CreateMaterials(maps) : GenerateMaterials(maps, settings);
+            // Cobbles in front of the house and paving at the foot of every second north ramp.
+            materials.FillTiles(new RectInt(footprint.x - 1, footprint.y - 1, footprint.width + 2, 1), GroundMaterial.Cobblestone);
+            for (var i = 0; i < northRamps.Count; i += 2)
+            {
+                var ramp = northRamps[i];
+                materials.FillTiles(new RectInt(ramp.x, ramp.y - 1, ramp.width, ramp.height + 2), GroundMaterial.Cobblestone);
+            }
+            return maps;
+        }
+
+        private static List<Vector2Int> PickTreeTiles(WorldMaps maps, RectInt footprint, int count, int seed)
+        {
+            var random = new System.Random(seed);
+            var reserved = new RectInt(footprint.x - 1, footprint.y - 2, footprint.width + 2, footprint.height + 3);
+            var used = new HashSet<Vector2Int>();
+            var tiles = new List<Vector2Int>();
+            var center = new Vector2(maps.Width, maps.Height) * 0.5f;
+            for (var i = 0; i < count; i++)
+            {
+                var tile = Vector2Int.FloorToInt(center + new Vector2(random.Next(-20, 21), random.Next(-12, 13)));
+                if (tile.x < 0 || tile.y < 0 || tile.x >= maps.Width || tile.y >= maps.Height || reserved.Contains(tile)
+                    || maps.SlopeAt(tile.x, tile.y) != TileSlope.Flat || !used.Add(tile))
+                    continue;
+                tiles.Add(tile);
+            }
+            return tiles;
+        }
+
         public WorldMaps Generate(WorldGenerationSettings settings)
         {
             if (settings.levels < 1 || settings.hillSize <= 0 || settings.pathCellSize <= 0 || settings.patchSize <= 0)

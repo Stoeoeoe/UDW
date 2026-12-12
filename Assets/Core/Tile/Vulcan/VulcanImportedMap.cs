@@ -119,6 +119,7 @@ namespace Core.Tile.Vulcanus
         public int Width => width;
         public int Height => height;
         public int TileSize => tileSize;
+        internal GroundCanvas GroundCanvas { get; set; }
         public IReadOnlyList<AuthoredSpawnPlacement> PersistentEntities => persistentEntities;
         public void SetPersistentEntities(AuthoredSpawnPlacement[] placements) => persistentEntities = placements;
 
