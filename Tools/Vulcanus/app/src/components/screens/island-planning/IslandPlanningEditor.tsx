@@ -31,9 +31,7 @@ import {
 import { DEFAULT_ID_PREFIX, qualifyResourceId } from '../../../lib/resourceIds';
 import {
   bakeIslandMap,
-  islandBakeSuggestedPalette,
-  islandBakeSurfaceOptions,
-  islandBakeTerrainIds,
+  selectQuickTestIslandTileset,
 } from '../../../lib/islandMapBake';
 import { wildernessExample } from '../../../lib/islandPlanningExample';
 import {
@@ -945,8 +943,7 @@ function ArchetypeDraftPreview({
   }
 
   /**
-   * Bakes the preview into the project's Test Island map (test_island), replacing it every time, with the first base
-   * tileset and the suggested terrain for each surface, so it can be played in Unity right away.
+   * Bakes the preview into the project's Test Island map (test_island), using a base tileset that covers its surfaces.
    */
   async function bakeQuickTest() {
     if (!preview) return;
@@ -955,16 +952,19 @@ function ArchetypeDraftPreview({
     setQuickTest('');
     try {
       const state = useEditorStore.getState();
-      const baseTileset = [...state.tilesets.values()].find((tileset) => !tileset.baseTilesetId);
-      if (!state.project || !baseTileset) throw new Error('The project needs a base tileset to bake a quick test.');
+      if (!state.project) throw new Error('Open a project to bake a quick test.');
       const id = qualifyResourceId('test_island', state.project.idPrefix);
       const record = { id, name: 'Test Island', candidate: { ...preview.candidate, curated: true } };
-      const { surfaces } = islandBakeSurfaceOptions(record);
+      const { baseTileset, palette } = selectQuickTestIslandTileset(
+        record,
+        state.tilesets.values(),
+        state.maps.find((map) => map.id === id)?.baseTilesetId,
+      );
       const map = bakeIslandMap(record, {
         id,
         name: 'Test Island',
         baseTileset,
-        palette: islandBakeSuggestedPalette(surfaces, islandBakeTerrainIds(baseTileset)),
+        palette,
         tileSize: state.project.tileSize,
         tilesets: state.tilesets,
         objects: state.objects,

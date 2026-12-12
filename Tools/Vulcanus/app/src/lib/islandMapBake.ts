@@ -104,6 +104,27 @@ export function islandBakeSuggestedPalette(
   );
 }
 
+export function selectQuickTestIslandTileset(
+  record: IslandCandidateResource,
+  tilesets: Iterable<Tileset>,
+  preferredTilesetId?: string,
+): { baseTileset: Tileset; palette: IslandBakePalette } {
+  const { surfaces } = islandBakeSurfaceOptions(record);
+  let firstMatch: { baseTileset: Tileset; palette: IslandBakePalette } | undefined;
+  for (const baseTileset of tilesets) {
+    if (baseTileset.baseTilesetId) continue;
+    const palette = islandBakeSuggestedPalette(surfaces, islandBakeTerrainIds(baseTileset));
+    if (surfaces.some(([surface]) => !palette[surface])) continue;
+    const match = { baseTileset, palette };
+    if (baseTileset.id === preferredTilesetId) return match;
+    firstMatch ??= match;
+  }
+  if (!firstMatch) {
+    throw new Error('No base tileset has suggested terrain for every surface on this island.');
+  }
+  return firstMatch;
+}
+
 interface BakeOptions {
   id: string;
   name: string;

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ObjectDefinition } from '../types/object';
 import type { EntityType, Tileset } from '../types/schema';
-import { bakeIslandMap, islandBakeSurfaceOptions } from './islandMapBake';
+import { bakeIslandMap, islandBakeSurfaceOptions, selectQuickTestIslandTileset } from './islandMapBake';
 import type { IslandElementDefinition, IslandSpecification } from './islandPlanningModel';
 import { islandRoadSurface } from './islandRoadSurface';
 import { islandSiteScenery } from './islandSiteScenery';
@@ -251,23 +251,19 @@ describe('baking a curated Wilderness Island', () => {
       name: 'Wilderness Hub',
       candidate: { ...candidate, curated: true },
     };
+    const interior = fixture<Tileset>('tilesets/chapel_interior_tiles.vts');
+    const { baseTileset, palette } = selectQuickTestIslandTileset(record, [interior, tileset]);
+    expect(baseTileset.id).toBe(tileset.id);
+    expect(palette.sea).toBe('lakewater');
     const map = bakeIslandMap(record, {
       id: 'base:wilderness-hub-seed-42',
       name: 'Wilderness Hub Seed 42',
       tileSize: 16,
-      baseTileset: tileset,
+      baseTileset,
       tilesets: new Map([[tileset.id, tileset]]),
       objects: [object],
       entityTypes: [entity],
-      palette: {
-        sea: 'lakewater',
-        shallows: 'lakewater',
-        sand: 'sand',
-        grass: 'grass',
-        'dry-grass': 'grass',
-        rock: 'dark_grass',
-        dirt: 'dirt',
-      },
+      palette,
     });
     const roundTrip = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map))));
     expect(roundTrip.layers[0].terrainData).toEqual(map.layers[0].terrainData);
