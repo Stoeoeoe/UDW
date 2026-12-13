@@ -15,11 +15,22 @@ namespace Core.World
         /// <param name="range">The largest distance kept, in pixels.</param>
         /// <returns>One float per texel, row-major from the south-west corner.</returns>
         public static float[] Measure(TerrainHeightField heights, float range)
+            => Measure(heights, range, toOcean: false);
+
+        /// <summary>Inland distance to the nearest sea texel, in pixels, capped at the audible range.</summary>
+        internal static float[] MeasureInland(TerrainHeightField heights, float range)
+            => Measure(heights, range, toOcean: true);
+
+        private static float[] Measure(TerrainHeightField heights, float range, bool toOcean)
         {
             if (!(range > 0)) throw new ArgumentOutOfRangeException(nameof(range), "The shore range must be positive.");
             int width = heights.Width, height = heights.Height;
             var squared = new float[width * height];
-            for (var i = 0; i < squared.Length; i++) squared[i] = heights.Heights[i] >= Scenery.SeaLevel ? 0 : float.PositiveInfinity;
+            for (var i = 0; i < squared.Length; i++)
+            {
+                var isOcean = heights.Heights[i] < Scenery.SeaLevel;
+                squared[i] = isOcean == toOcean ? 0 : float.PositiveInfinity;
+            }
 
             // Exact Euclidean distances: squared distances along each column, then along each row of those.
             var line = new float[Math.Max(width, height)];
@@ -44,13 +55,13 @@ namespace Core.World
             return squared;
         }
 
-        /// <summary>The distances as a point-filtered float texture, one texel per world texel.</summary>
+        /// <summary>One distance per world texel. The surf also samples between centres along the incoming swell.</summary>
         public static Texture2D CreateTexture(TerrainHeightField heights, float range)
         {
             var texture = new Texture2D(heights.Width, heights.Height, TextureFormat.RFloat, false, true)
             {
                 name = "Shore distances",
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
             };
             texture.SetPixelData(Measure(heights, range), 0);

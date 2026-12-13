@@ -167,6 +167,7 @@ namespace Core.Tile.Editor.Vulcanus
     /// <summary>Ground shape of a baked island, one entry per tile at y * width + x with y = 0 the southern row.</summary>
     internal class MapReliefDto
     {
+        [JsonProperty("moisture")] public List<float> Moisture { get; set; }
         [JsonProperty("levels")] public List<int> Levels { get; set; }
         [JsonProperty("slopes")] public List<int> Slopes { get; set; }
         [JsonProperty("ladders")] public List<ReliefTileDto> Ladders { get; set; }

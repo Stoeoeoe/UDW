@@ -475,6 +475,11 @@
       "required": ["levels", "slopes", "ladders"],
       "additionalProperties": false,
       "properties": {
+        "moisture": {
+          "type": "array",
+          "description": "Island bake moisture per tile, in the same order as levels.",
+          "items": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
         "levels": {
           "type": "array",
           "description": "Ground level per tile; negative values are water depth.",

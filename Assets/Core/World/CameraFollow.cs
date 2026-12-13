@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Core.World
 {
@@ -30,6 +32,8 @@ namespace Core.World
         private const float DipDuration = 0.2f;
 
         private LowResCamera _camera;
+        private UnityEngine.Camera _mainCamera;
+        private int _mainCameraMask;
         private TerrainMovement _target;
         private Rigidbody2D _body;
         private Vector2 _lead, _leadVelocity;
@@ -38,6 +42,33 @@ namespace Core.World
         private float _dipStart = float.NegativeInfinity, _dipDepth;
 
         private void Awake() => _camera = GetComponent<LowResCamera>();
+
+        private void Start()
+        {
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+            if (SceneManager.GetActiveScene() == gameObject.scene) MaskMainCamera();
+        }
+
+        private void OnActiveSceneChanged(Scene previous, Scene current)
+        {
+            if (previous == gameObject.scene) RestoreMainCamera();
+            if (current == gameObject.scene) MaskMainCamera();
+        }
+
+        private void MaskMainCamera()
+        {
+            // The low-res image covers the screen. The pointer, prompts and dialogue still use Camera.main.
+            _mainCamera = UnityEngine.Camera.main;
+            if (!_mainCamera) throw new InvalidOperationException("Terrain camera follow needs a camera tagged MainCamera.");
+            _mainCameraMask = _mainCamera.cullingMask;
+            _mainCamera.cullingMask = 0;
+        }
+
+        private void RestoreMainCamera()
+        {
+            if (_mainCamera) _mainCamera.cullingMask = _mainCameraMask;
+            _mainCamera = null;
+        }
 
         /// <summary>Follows the character from now on, in place of the one followed before.</summary>
         public void Follow(TerrainMovement target)
@@ -50,7 +81,9 @@ namespace Core.World
 
         private void OnDestroy()
         {
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             if (_target) _target.Landed -= OnLanded;
+            RestoreMainCamera();
         }
 
         /// <summary>Touching down dips the camera: deeper after a jump or drop than after a hop in place.</summary>

@@ -8,6 +8,7 @@ using Core.Location;
 using Core.Music;
 using Core.Tile.Vulcanus;
 using UnityEditor;
+using UnityEditor.AssetImporters;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -117,7 +118,7 @@ namespace Core.Tile.Editor.Vulcanus
                 if (!map || !location || string.IsNullOrWhiteSpace(map.MapId))
                 {
                     unresolvedMapPrefabs++;
-                    throw new InvalidOperationException($"Cannot refresh world catalog: map '{path}' has not imported successfully.");
+                    throw new InvalidOperationException($"Cannot refresh world catalog: map '{path}' has not imported successfully.{ImportErrors(path)}");
                 }
                 if (!ids.Add(map.MapId)) throw new InvalidOperationException($"Duplicate map ID '{map.MapId}' in project '{projectPath}'.");
                 var music = prefab.GetComponent<MusicEnvironment>();
@@ -132,6 +133,15 @@ namespace Core.Tile.Editor.Vulcanus
                 (!binding.MapPrefab || result.All(row => row.MapPrefab != binding.MapPrefab))));
             result.Sort((a, b) => string.Compare(a.MapId, b.MapId, StringComparison.OrdinalIgnoreCase));
             return result.ToArray();
+        }
+
+        // Import errors are logged once at import time; repeat them so the cause stays visible on every refresh.
+        private static string ImportErrors(string path)
+        {
+            var errors = AssetImporter.GetImportLog(path)?.logEntries
+                .Where(entry => (entry.flags & ImportLogFlags.Error) != 0)
+                .Select(entry => "\n" + entry.message);
+            return errors == null ? string.Empty : string.Concat(errors);
         }
     }
 

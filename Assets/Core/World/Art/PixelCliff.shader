@@ -1,18 +1,15 @@
-// Draws cliff meshes (CliffMeshBuilder). Walls take the cliff strip, by screen column and texels up the
-// wall; caps take the painted ground (GroundPainter) a little further in, with a light lip inside the outline strip drawn
-// over their outermost texel. Walls are lit by the way they face
-// and take no cast shadow; caps take the baked shadow like the land's tops.
+// Draws cliff meshes (CliffMeshBuilder). Walls share projected rock, stone tones and moss patches.
+// Caps take the painted ground (GroundPainter) a little further in, with a light lip inside the outline.
+// Walls are lit by the way they face; caps take the baked shadow like the land's tops.
 Shader "World/Cliff"
 {
     Properties
     {
-        [NoScaleOffset] _Face ("Wall strip (set at runtime)", 2D) = "white" {}
-        [NoScaleOffset] _Side ("Side rock (set at runtime)", 2D) = "white" {}
-        [NoScaleOffset] _Body ("Body strip (set at runtime)", 2D) = "white" {}
+        [NoScaleOffset] _Side ("Connected wall rock (set at runtime)", 2D) = "white" {}
         [NoScaleOffset] _Growth ("Growth over the top edge (set at runtime)", 2D) = "black" {}
         [NoScaleOffset] _PaintedGround ("Painted ground (set at runtime)", 2D) = "white" {}
         _LipTint ("Lip tint (set at runtime)", Color) = (1.35, 1.35, 1.2, 1)
-        _OutlineTint ("Outline tint (set at runtime)", Color) = (0.32, 0.34, 0.5, 1)
+        _HasGrowth ("Use growth (set at runtime)", Float) = 0
     }
 
     SubShader
@@ -32,18 +29,15 @@ Shader "World/Cliff"
             #include "World.hlsl"
 
 
-            TEXTURE2D(_Face);
             TEXTURE2D(_Side);
-            TEXTURE2D(_Body);
             TEXTURE2D(_Growth);
             TEXTURE2D(_PaintedGround);
             half4 _LipTint;
-            half4 _OutlineTint;
+            half _HasGrowth;
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
                 float3 uv : TEXCOORD0;
                 float2 sample : TEXCOORD1;
             };
@@ -54,7 +48,6 @@ Shader "World/Cliff"
                 float3 uv : TEXCOORD0;
                 float2 sample : TEXCOORD3;
                 float3 positionWS : TEXCOORD1;
-                float3 normalWS : TEXCOORD2;
             };
 
             Varyings Vertex(Attributes input)
@@ -62,56 +55,71 @@ Shader "World/Cliff"
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.uv = input.uv;
                 output.sample = input.sample;
                 return output;
             }
 
-            // A strip's texel at a screen column and a row up the wall: the strip is made of 16 px wide blocks, one picked
-            // at random for each 16 screen columns.
-            half4 StripTexel(Texture2D strip, int screenX, float row)
+            half4 GrowthTexel(int screenX, float row)
             {
                 uint width, height;
-                strip.GetDimensions(width, height);
-                int blocks = max(1, (int)width / 16);
+                _Growth.GetDimensions(width, height);
+                int blocks = (int)width / 16;
                 int block = (int)(PixelHash(int2(screenX >> 4, 7)) * blocks) % blocks;
-                return LOAD_TEXTURE2D(strip, int2(block * 16 + (screenX & 15), clamp((int)floor(row), 0, (int)height - 1)));
+                return LOAD_TEXTURE2D(_Growth, int2(block * 16 + (screenX & 15), min((int)floor(row), (int)height - 1)));
             }
 
-            // The side rock's texel at a screen texel: square blocks as tall as the texture, one picked at random per square.
-            half3 SideTexel(int2 screenTexel)
+            // All faces share this projected pattern, including adjoining levels and the sides of ramps.
+            half3 RockTexel(int2 screenTexel)
             {
                 uint width, height;
                 _Side.GetDimensions(width, height);
                 int size = (int)height;
-                int blocks = max(1, (int)width / size);
                 int2 square = int2(floor(float2(screenTexel) / size));
-                int block = (int)(PixelHash(square * 3 + 11) * blocks) % blocks;
+                uint variants = width / height / 16u;
+                // Both blocks touching an edge hash the same grid coordinate. Separate salts distinguish the axes.
+                uint west = (uint)(PixelHash(square + int2(71, 13)) >= 0.5);
+                uint east = (uint)(PixelHash(square + int2(72, 13)) >= 0.5);
+                uint south = (uint)(PixelHash(square + int2(17, 63)) >= 0.5);
+                uint north = (uint)(PixelHash(square + int2(17, 64)) >= 0.5);
+                uint group = west | (east << 1) | (south << 2) | (north << 3);
+                uint variant = min((uint)(PixelHash(square * 3 + 11) * variants), variants - 1u);
+                int block = (int)(group * variants + variant);
                 return LOAD_TEXTURE2D(_Side, int2(block * size + (screenTexel.x & (size - 1)), screenTexel.y & (size - 1))).rgb;
             }
 
-            // kind: 0 face strip, 2 plain side rock, 3 body strip (see CliffMeshBuilder).
-            half3 WallColor(float2 uv, float3 positionWS, float3 normalWS, int kind)
+            float CliffPatch(float2 position)
+            {
+                int2 cell = int2(floor(position));
+                float2 blend = frac(position);
+                blend = blend * blend * (3 - 2 * blend);
+                float south = lerp(PixelHash(cell), PixelHash(cell + int2(1, 0)), blend.x);
+                float north = lerp(PixelHash(cell + int2(0, 1)), PixelHash(cell + 1), blend.x);
+                return lerp(south, north, blend.y);
+            }
+
+            half3 WallColor(float row, float3 positionWS, float2 style)
             {
                 // Columns by screen texel, as on the land, so the rock's pixels stay upright and unsqueezed on any curve.
                 int2 screenTexel = int2(floor(float2(positionWS.x - _WorldOrigin.x, positionWS.y - _WorldOrigin.y - positionWS.z) * 16));
-                // Walls turned east or west as far as they lean (CliffMeshBuilder) show as bands of side rock, laid out by
-                // screen texel like the land's side bands, so a diagonal stretch keeps one look.
-                float2 facing = normalize(normalWS.xy + float2(0, 0.0001));
-                half3 color = kind == 2 || abs(facing.x) > 0.5 ? SideTexel(screenTexel)
-                    : kind == 3 ? StripTexel(_Body, screenTexel.x, uv.y).rgb
-                    : StripTexel(_Face, screenTexel.x, uv.y).rgb;
-                // Growth hangs over the top edge of face strips facing south. Side walls are seen almost edge-on, where it
-                // would fill them; the lower walls of a tall cliff and plain side rock have none.
-                if (kind == 0 && abs(facing.x) <= 0.5)
+                half3 color = RockTexel(screenTexel);
+                // These fields span several rock blocks and follow the same projection across bends and stacked walls.
+                float tone = CliffPatch(screenTexel / float2(56, 36) + float2(31, 19));
+                color *= lerp(half3(0.78, 0.85, 0.91), half3(1.12, 0.98, 0.77), tone);
+                if (_HasGrowth > 0.5)
                 {
-                    half4 growth = StripTexel(_Growth, screenTexel.x, uv.y);
-                    if (growth.a > 0.5) color = growth.rgb;
+                    float moss = CliffPatch(screenTexel / float2(42, 32) - float2(17, 29));
+                    // Break the patch edge into small pixel clusters while keeping the rock's cracks visible underneath.
+                    float speckle = PixelHash((screenTexel >> 1) + int2(53, 107));
+                    float cover = smoothstep(0.58, 0.78, moss + (speckle - 0.5) * 0.15);
+                    color *= lerp(half3(1, 1, 1), half3(0.47, 0.57, 0.27), cover);
+                    if (style.x > 0)
+                    {
+                        half4 growth = GrowthTexel(screenTexel.x, row);
+                        color = lerp(color, growth.rgb, growth.a * style.x * lerp(0.55, 1, moss));
+                    }
                 }
-                // Light in steps by the way the wall faces, as on the land: walls facing east are turned from the light. Walls
-                // take no cast shadow: the shadow a cliff casts falls on the ground below it, which the land draws.
-                return facing.x > 0.5 ? color * _PixelAwayTint.rgb : color;
+                return color * lerp(half3(1, 1, 1), _PixelAwayTint.rgb, style.y);
             }
 
             half3 CapColor(float across, float3 positionWS, float2 inward)
@@ -130,7 +138,7 @@ Shader "World/Cliff"
             {
                 half3 color = abs(input.uv.z - 1) < 0.5
                     ? CapColor(input.uv.y, input.positionWS, input.sample)
-                    : WallColor(input.uv.xy, input.positionWS, normalize(input.normalWS), (int)round(input.uv.z));
+                    : WallColor(input.uv.y, input.positionWS, input.sample);
                 return half4(color, 1);
             }
             ENDHLSL

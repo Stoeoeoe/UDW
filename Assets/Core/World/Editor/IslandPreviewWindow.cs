@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Core.Tile;
+using Core.Tile.Vulcanus;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,8 +11,7 @@ using UnityEngine.SceneManagement;
 namespace Core.World.Editor
 {
     /// <summary>
-    /// Shows the island of the open scene's generated location outside play mode, drawn as in the game: its scenery is
-    /// built in a preview scene (<see cref="GeneratedLocation.BuildIslandPreview"/>) and rendered through the world's
+    /// Shows the open scene's imported island outside play mode. Its terrain is cloned into a preview scene and rendered through the world's
     /// sheared low-res camera. Drag to look around, scroll to zoom. It rebuilds when the island's map or the world's art
     /// reimports, so a map saved in Vulcanus shows here once Unity has imported it, and when an asset of the world's,
     /// such as a terrain definition, is edited.
@@ -25,12 +26,13 @@ namespace Core.World.Editor
         private Scene _scene;
         private UnityEngine.Camera _camera;
         private RenderTexture _target;
-        private IDisposable _built;
+        private WorldLook _look;
         private Vector2 _focus;
         private int _zoom = 3;
         private string _islandPath;
+        private string _palettePath;
+        private string _stylePath;
         private string _error;
-        private bool _rebuildPending;
 
         [MenuItem("Tools/World/Island Preview")]
         private static void Open() => GetWindow<IslandPreviewWindow>("Island Preview");
@@ -46,6 +48,7 @@ namespace Core.World.Editor
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             ObjectChangeEvents.changesPublished -= OnObjectsChanged;
+            EditorApplication.delayCall -= Rebuild;
             Teardown();
         }
 
@@ -56,7 +59,7 @@ namespace Core.World.Editor
             {
                 if (stream.GetEventType(i) != ObjectChangeKind.ChangeAssetObjectProperties) continue;
                 stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
-                if (AssetDatabase.GUIDToAssetPath(change.guid).StartsWith(ArtFolder, StringComparison.Ordinal))
+                if (Watches(AssetDatabase.GUIDToAssetPath(change.guid)))
                 {
                     ScheduleRebuild();
                     return;
@@ -64,22 +67,24 @@ namespace Core.World.Editor
             }
         }
 
+        private bool Watches(string path) => path == _islandPath || path == _palettePath || path == _stylePath
+            || path.StartsWith(ArtFolder, StringComparison.Ordinal);
+
         // The game owns the world's shader globals in play mode; the preview steps aside and comes back after.
         private void OnPlayModeChanged(PlayModeStateChange change)
         {
-            if (change == PlayModeStateChange.ExitingEditMode) Teardown();
-            else if (change == PlayModeStateChange.EnteredEditMode) ScheduleRebuild();
+            if (change == PlayModeStateChange.ExitingEditMode)
+            {
+                EditorApplication.delayCall -= Rebuild;
+                Teardown();
+            }
+            else if (change == PlayModeStateChange.EnteredEditMode) Rebuild();
         }
 
         private void ScheduleRebuild()
         {
-            if (_rebuildPending) return;
-            _rebuildPending = true;
-            EditorApplication.delayCall += () =>
-            {
-                _rebuildPending = false;
-                if (this) Rebuild();
-            };
+            EditorApplication.delayCall -= Rebuild;
+            EditorApplication.delayCall += Rebuild;
         }
 
         private void Rebuild()
@@ -92,21 +97,28 @@ namespace Core.World.Editor
                 return;
             }
 
-            var location = FindAnyObjectByType<GeneratedLocation>();
+            var roots = SceneManager.GetActiveScene().GetRootGameObjects();
+            var location = roots.Select(root => root.GetComponent<TerrainMap>()).FirstOrDefault(terrain => terrain && terrain.Style.isIsland);
             if (!location)
             {
-                _error = "Open a scene with a generated location.";
+                _error = "Open a scene with an imported island.";
                 return;
             }
 
+            // Keep the paths even if building fails so the import that fixes it can rebuild the preview.
+            _islandPath = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(location.gameObject));
+            _palettePath = AssetDatabase.GetAssetPath(location.Style.terrainPalette);
+            _stylePath = AssetDatabase.GetAssetPath(location.Style);
             try
             {
                 _scene = EditorSceneManager.NewPreviewScene();
                 var root = new GameObject("Island preview");
                 SceneManager.MoveGameObjectToScene(root, _scene);
-                _built = location.BuildIslandPreview(root.transform, out var centre);
+                var terrain = Instantiate(location, root.transform);
+                _look = terrain.ApplyPreview();
+                var map = terrain.GetComponent<VulcanusImportedMap>();
+                var centre = MapManager.TileVisualOffset + new Vector2(map.Width, map.Height) * 0.5f;
                 if (_focus == default) _focus = centre;
-                _islandPath = AssetDatabase.GetAssetPath(location.Island);
 
                 var cameraObject = new GameObject("Preview camera", typeof(UnityEngine.Camera));
                 SceneManager.MoveGameObjectToScene(cameraObject, _scene);
@@ -118,7 +130,8 @@ namespace Core.World.Editor
                 _camera.clearFlags = CameraClearFlags.SolidColor;
                 _camera.backgroundColor = Color.black;
                 // The world's shaders draw in the renderer the game's camera uses, not the project's default 2D one.
-                var renderer = new SerializedObject(location.PixelCamera.GetComponent<UniversalAdditionalCameraData>())
+                var pixelCamera = roots.Select(sceneRoot => sceneRoot.GetComponentInChildren<LowResCamera>()).First(camera => camera);
+                var renderer = new SerializedObject(pixelCamera.GetComponent<UniversalAdditionalCameraData>())
                     .FindProperty("m_RendererIndex").intValue;
                 _camera.GetUniversalAdditionalCameraData().SetRenderer(renderer);
             }
@@ -133,8 +146,8 @@ namespace Core.World.Editor
 
         private void Teardown()
         {
-            _built?.Dispose();
-            _built = null;
+            _look?.Dispose();
+            _look = null;
             if (_scene.IsValid()) EditorSceneManager.ClosePreviewScene(_scene);
             _scene = default;
             _camera = null;
@@ -221,7 +234,7 @@ namespace Core.World.Editor
             private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
             {
                 foreach (var window in Resources.FindObjectsOfTypeAll<IslandPreviewWindow>())
-                    if (imported.Any(path => path == window._islandPath || path.StartsWith(ArtFolder, StringComparison.Ordinal)))
+                    if (imported.Any(window.Watches))
                         window.ScheduleRebuild();
             }
         }

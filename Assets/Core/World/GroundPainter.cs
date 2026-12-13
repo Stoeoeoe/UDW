@@ -40,18 +40,33 @@ namespace Core.World
         /// Where ponds lie, one value per texel, 0 where dry; their beds are mud, which shows through the shallows.
         /// </param>
         public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
-            TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null)
+            TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null,
+            float[] inlandDistances = null)
         {
             if (maps.Width * GroundMaterialMap.CellsPerTile != materials.Width || maps.Height * GroundMaterialMap.CellsPerTile != materials.Height
                 || heights.Width != maps.Width * TileSize || heights.Height != maps.Height * TileSize)
                 throw new ArgumentException("The ground's materials, maps and heights must cover the same world.");
             var definitions = palette.ByMaterial();
+            var priority = Array.ConvertAll(definitions, definition => definition.edgePriority < 0 ? (int)definition.material : definition.edgePriority);
+            var edgeWidth = new float[definitions.Length, definitions.Length];
+            var edgeRoughness = new float[definitions.Length, definitions.Length];
+            for (var from = 0; from < definitions.Length; from++)
+            for (var into = 0; into < definitions.Length; into++)
+            {
+                edgeWidth[from, into] = palette.edgeWidth;
+                edgeRoughness[from, into] = palette.edgeRoughness;
+            }
+            foreach (var edge in palette.transitions)
+            {
+                edgeWidth[(int)edge.from, (int)edge.into] = edge.width;
+                edgeRoughness[(int)edge.from, (int)edge.into] = edge.roughness;
+            }
             int width = materials.Width * TexelsPerCell, height = materials.Height * TexelsPerCell;
 
             var material = new byte[width * height];
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
-                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y);
+                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y, priority, edgeWidth, edgeRoughness);
             var roadMarks = roads.Count > 0 || pondBeds != null ? new RoadMarks(width * height) : null;
             foreach (var road in roads) PaintRoad(road, material, roadMarks, maps, heights);
             if (pondBeds != null)
@@ -69,10 +84,12 @@ namespace Core.World
 
             var tiles = new Color32[definitions.Length][];
             var patchTiles = new Color32[definitions.Length][];
+            var variationTiles = new Color32[definitions.Length][][];
             for (var i = 0; i < definitions.Length; i++)
             {
                 tiles[i] = definitions[i].tiles.GetPixels32();
                 if (definitions[i].patchTiles) patchTiles[i] = definitions[i].patchTiles.GetPixels32();
+                variationTiles[i] = Array.ConvertAll(definitions[i].variations, variation => variation.tiles.GetPixels32());
             }
 
             var pixels = new Color32[width * height];
@@ -87,9 +104,25 @@ namespace Core.World
                     Noise(x >> 1, y >> 1, definition.patchSize * TileSize / 2, seed + own * 101) + (Hash(x >> 1, y >> 1) - 0.5f) * 0.08f
                     > Threshold(definition.patchAmount);
                 var art = patch ? definition.patchTiles : definition.tiles;
+                var sourcePixels = patch ? patchTiles[own] : tiles[own];
+                var weights = patch ? null : definition.tileWeights;
+                for (int v = 0; v < definition.variations.Length; v++)
+                {
+                    var variation = definition.variations[v];
+                    var moisture = maps.Moisture.Count == 0 ? float.NaN : maps.Moisture[maps.Index(x / TileSize, y / TileSize)];
+                    if (!variation.Applies(heights.Heights[index], inlandDistances == null ? float.NaN : inlandDistances[index] / TileSize, moisture))
+                        continue;
+                    if (variation.coverage < 1 && Noise(x >> 1, y >> 1, variation.patchSize * TileSize / 2, seed + own * 101 + v * 31)
+                        <= Threshold(variation.coverage)) continue;
+                    if (variation.coverage == 0) continue;
+                    art = variation.tiles;
+                    sourcePixels = variationTiles[own][v];
+                    weights = variation.tileWeights;
+                    break;
+                }
                 var variants = art.width / TileSize;
-                var variant = Variant(x / TileSize, y / TileSize, own, variants);
-                var colour = (patch ? patchTiles : tiles)[own][(y % TileSize) * art.width + variant * TileSize + x % TileSize];
+                var variant = WeightedVariant(x / TileSize, y / TileSize, own, variants, weights);
+                var colour = sourcePixels[(y % TileSize) * art.width + variant * TileSize + x % TileSize];
                 if (Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1))
                     colour = new Color32((byte)(colour.r * rim.r / 255), (byte)(colour.g * rim.g / 255), (byte)(colour.b * rim.b / 255), 255);
                 if (roadMarks != null && roadMarks.Across[index] <= 1) colour = WearRoad(colour, roadMarks, index, x, y);
@@ -100,7 +133,8 @@ namespace Core.World
                     var trodden = roadMarks.Patch[index];
                     var troddenArt = definitions[trodden].tiles;
                     var surface = tiles[trodden][(y % TileSize) * troddenArt.width
-                        + Variant(x / TileSize, y / TileSize, trodden, troddenArt.width / TileSize) * TileSize + x % TileSize];
+                        + WeightedVariant(x / TileSize, y / TileSize, trodden, troddenArt.width / TileSize,
+                            definitions[trodden].tileWeights) * TileSize + x % TileSize];
                     colour = roadMarks.Bare[index] ? surface : Flatten(colour, surface);
                     colour = Scale(colour, roadMarks.Shade[index]);
                 }
@@ -113,14 +147,30 @@ namespace Core.World
                 pixels[index] = colour;
 
                 bool Lower(int nx, int ny) =>
-                    material[Mathf.Clamp(ny, 0, height - 1) * width + Mathf.Clamp(nx, 0, width - 1)] < own;
+                    priority[material[Mathf.Clamp(ny, 0, height - 1) * width + Mathf.Clamp(nx, 0, width - 1)]] < priority[own];
             }
 
             var random = new System.Random(seed);
             foreach (var definition in definitions)
                 for (var i = 0; i < definition.scatter.Length; i++)
-                    Scatter(definition.material, definition.scatter[i], material, pixels, width, height, random,
-                        seed + (int)definition.material * 211 + i * 31);
+                {
+                    var detail = definition.scatter[i];
+                    if (detail.beachOnly && inlandDistances == null) continue;
+                    var salt = seed + (int)definition.material * 211 + i * 31;
+                    Scatter(definition.material, detail, material, pixels, width, height,
+                        detail.beachOnly ? new System.Random(salt) : random, salt, heights, inlandDistances);
+                }
+
+            // Island land uses the opaque ground texture's alpha for exposed grass. Use the painted material
+            // after roads and pond beds so the moving tufts stay off those surfaces.
+            if (inlandDistances != null)
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    var grass = material[i] == (byte)GroundMaterial.Grass && heights.Heights[i] >= Scenery.SeaLevel
+                        && (roadMarks == null || roadMarks.Patch[i] == RoadMarks.NoPatch);
+                    var exposure = grass ? 1 - Mathf.InverseLerp(2 * TileSize, 6 * TileSize, inlandDistances[i]) : 0;
+                    pixels[i].a = (byte)Mathf.RoundToInt(exposure * 255);
+                }
             return pixels;
         }
 
@@ -128,11 +178,27 @@ namespace Core.World
         public static int Variant(int tileX, int tileY, int material, int variants) =>
             (int)(Hash(tileX * 7 + material, tileY * 7 + material) * variants) % variants;
 
+        private static int WeightedVariant(int tileX, int tileY, int material, int variants, int[] weights)
+        {
+            if (weights == null || weights.Length == 0) return Variant(tileX, tileY, material, variants);
+            var total = 0;
+            foreach (var weight in weights) total += weight;
+            var roll = Variant(tileX, tileY, material, total);
+            var variant = 0;
+            while (roll >= weights[variant])
+            {
+                roll -= weights[variant];
+                variant++;
+            }
+            return variant;
+        }
+
         /// <summary>
         /// The material at a texel: the cell of the tile whose ground shows there (<see cref="SourceTile"/>), or a
         /// higher-stacked neighbouring cell at the texel's level within its ragged reach.
         /// </summary>
-        private static GroundMaterial MaterialAt(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, int x, int y)
+        private static GroundMaterial MaterialAt(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, int x, int y,
+            int[] priority, float[,] edgeWidth, float[,] edgeRoughness)
         {
             var level = DrawnLevel(maps, heights, x, y);
             var source = SourceTile(maps, x, y, level);
@@ -142,7 +208,8 @@ namespace Core.World
                 Mathf.Clamp(y / TexelsPerCell, source.y * cells, source.y * cells + cells - 1));
 
             int cellX = x / TexelsPerCell, cellY = y / TexelsPerCell;
-            var reach = Reach * (0.65f * Hash(x >> 1, y >> 1) + 0.35f * Hash(x + 7919, y + 7919));
+            var noise = 0.65f * Hash(x >> 1, y >> 1) + 0.35f * Hash(x + 7919, y + 7919);
+            var baseMaterial = (int)material;
             float centreX = x + 0.5f, centreY = y + 0.5f;
             for (var dy = -1; dy <= 1; dy++)
             for (var dx = -1; dx <= 1; dx++)
@@ -151,7 +218,8 @@ namespace Core.World
                 if (nx < 0 || ny < 0 || nx >= materials.Width || ny >= materials.Height) continue;
                 if (maps.LevelAt(nx / cells, ny / cells) != level) continue;
                 var neighbour = materials.At(nx, ny);
-                if (neighbour <= material) continue;
+                if (priority[(int)neighbour] <= priority[(int)material]) continue;
+                var reach = edgeWidth[(int)neighbour, baseMaterial] * Mathf.Lerp(1, noise, edgeRoughness[(int)neighbour, baseMaterial]);
                 float lowX = nx * TexelsPerCell, lowY = ny * TexelsPerCell;
                 var gapX = Mathf.Max(Mathf.Max(lowX - centreX, centreX - (lowX + TexelsPerCell)), 0);
                 var gapY = Mathf.Max(Mathf.Max(lowY - centreY, centreY - (lowY + TexelsPerCell)), 0);
@@ -473,18 +541,39 @@ namespace Core.World
         /// A stamp stands on the texel by its bottom middle.
         /// </summary>
         private static void Scatter(GroundMaterial material, TerrainScatter scatter, byte[] materials, Color32[] pixels,
-            int width, int height, System.Random random, int salt)
+            int width, int height, System.Random random, int salt, TerrainHeightField heights, float[] inlandDistances)
         {
             var stamps = scatter.stamps.GetPixels32();
             var size = scatter.stamps.height;
             var count = scatter.stamps.width / size;
+            var rarity = scatter.rarity;
+            int totalWeight = 0;
+            if (rarity != null)
+                foreach (var entry in rarity) totalWeight += entry.weight;
             var tries = Mathf.RoundToInt(scatter.perTile * width * height / (TileSize * TileSize));
             for (var t = 0; t < tries; t++)
             {
-                int x = random.Next(width), y = random.Next(height), stamp = random.Next(count);
+                int x = random.Next(width), y = random.Next(height);
+                var roll = random.Next(totalWeight > 0 ? totalWeight : count);
+                if (scatter.beachOnly)
+                {
+                    int center = Mathf.Min(y + size / 2, height - 1) * width + x;
+                    float level = heights.Heights[center];
+                    if (inlandDistances[center] > 2 * TileSize || level > 1 || level < Scenery.SeaLevel - 0.5f) continue;
+                }
                 if (scatter.clumpSize > 0 && Noise(x, y, scatter.clumpSize * TileSize, salt) <= Threshold(scatter.clumpAmount)) continue;
                 int left = x - size / 2, clearance = scatter.edgeClearance;
                 if (!Covered(left - clearance, y - clearance, left + size + clearance, y + size + clearance)) continue;
+                int stamp = roll;
+                if (totalWeight > 0)
+                {
+                    stamp = 0;
+                    while (roll >= rarity[stamp].weight)
+                    {
+                        roll -= rarity[stamp].weight;
+                        stamp++;
+                    }
+                }
                 for (var sy = 0; sy < size; sy++)
                 for (var sx = 0; sx < size; sx++)
                 {

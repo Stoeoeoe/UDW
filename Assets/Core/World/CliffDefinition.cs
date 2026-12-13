@@ -9,21 +9,13 @@ namespace Core.World
     [CreateAssetMenu(menuName = "World/Cliff Definition")]
     public sealed class CliffDefinition : ScriptableObject
     {
-        [Tooltip("Wall strip for walls facing south, 16 px tall for one level, its top row along the cliff's top edge. It is " +
-                 "made of 16 px wide blocks; along a wall each block is picked at random, so every block must join every other.")]
-        public Texture2D face;
-
-        [Tooltip("Growth hanging over the top edge of every wall, side walls included (not the lower walls of a tall " +
-                 "cliff): a strip laid out like the face strip, transparent where the wall shows through.")]
+        [Tooltip("Optional growth hanging over exposed south-facing walls. A 16 px tall strip of 16 px wide blocks " +
+                 "with matching side borders, transparent where the rock shows through.")]
         public Texture2D growth;
 
-        [Tooltip("Strip for a wall with another wall above it, the lower levels of a tall cliff, laid out like the face " +
-                 "strip. Empty uses the face strip.")]
-        public Texture2D body;
-
-        [Tooltip("Rock for walls facing east or west, which show as leaning bands, and for walls tapering beside ramps, laid " +
-                 "out by screen texel. It is made of square blocks as tall as the texture (a power of two), side by side; " +
-                 "each block is picked at random per square, so every block must join every other on all sides.")]
+        [InspectorName("Wall Rock")]
+        [Tooltip("Rock shared by every wall. Lay out 16 equal groups of power-of-two square blocks side by side. " +
+                 "The group index encodes the two edge profiles as bits, low to high: west, east, south, north.")]
         public Texture2D side;
 
         [Tooltip("Texels a wall facing east or west leans out at its foot, so it shows on screen.")]

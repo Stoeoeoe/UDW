@@ -143,10 +143,11 @@ namespace Core.World
 
         /// <summary>Starts playing the effects of the character's movement; dust puffs go under the parent.</summary>
         public void Bind(MovementEffectSettings settings, GroundMaterialMap materials, TerrainGround ground,
-            Material dustMaterial, Transform dustParent, Sprite sole)
+            Material dustMaterial, Transform dustParent, Sprite sole, TerrainDefinition[] terrainDefinitions)
         {
             _settings = settings;
             _materials = materials;
+            _terrainDefinitions = terrainDefinitions;
             _ground = ground;
             _dustMaterial = dustMaterial;
             _dustParent = dustParent;
@@ -162,6 +163,17 @@ namespace Core.World
             _character.OnMovementStateChanged += OnMovementStateChanged;
             _character.Footstepped += OnFootstep;
             _state = _character.MovementState;
+        }
+
+        private TerrainDefinition[] _terrainDefinitions;
+
+        public SurfaceSound CurrentFootstepSound()
+        {
+            if (!_movement.OnGround) return null;
+            var local = _movement.Upright.GroundPoint - MapManager.TileVisualOffset;
+            var cell = Vector2Int.FloorToInt(local * GroundMaterialMap.CellsPerTile);
+            if (cell.x < 0 || cell.y < 0 || cell.x >= _materials.Width || cell.y >= _materials.Height) return null;
+            return _terrainDefinitions[(int)_materials.At(cell.x, cell.y)].footsteps;
         }
 
         private void OnDestroy()

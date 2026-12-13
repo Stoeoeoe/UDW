@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _RippleStrength: 0.6
+    - _RippleStrength: 0.571
     m_Colors:
     - _CausticColor: {r: 0.8, g: 1, b: 0.88, a: 0.35}
     - _Caustics: {r: 1, g: 9, b: 9, a: 0.5}

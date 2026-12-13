@@ -50,6 +50,8 @@ namespace Core.World
         /// </summary>
         public bool[] Sea { get; }
 
+        public IReadOnlyList<float> Moisture { get; }
+
         /// <summary>Routes use the terrain's step rules and avoid occupied tiles such as trees, houses and water.</summary>
         internal NavigationCostGrid CreateNavigationGrid(IEnumerable<Vector2Int> blockedTiles)
         {
@@ -60,8 +62,9 @@ namespace Core.World
             return new NavigationCostGrid(Width, Height, costs, blocked, CanStep);
         }
 
-        public WorldMaps(int width, int height)
+        public WorldMaps(int width, int height, IReadOnlyList<float> moisture = null)
         {
+            Moisture = moisture ?? Array.Empty<float>();
             if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width), "World maps need a positive size.");
             Width = width;
             Height = height;

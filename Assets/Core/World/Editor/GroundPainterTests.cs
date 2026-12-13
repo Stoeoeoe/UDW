@@ -73,6 +73,56 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void GrassVariationFollowsTheBakedMoistureOfEachTile()
+        {
+            var dryGrass = new Color32(215, 170, 90, 255);
+            var palette = Palette(grass => grass.variations = new[]
+            {
+                new TerrainVariation
+                {
+                    id = "base:dry-grass", tiles = Tiles(dryGrass), input = TerrainVariationInput.Moisture,
+                    lessThan = true, threshold = 0.4f, coverage = 1, patchSize = 5,
+                },
+            });
+            var materials = new GroundMaterialMap(2, 1);
+            materials.FillTiles(new RectInt(0, 0, 2, 1), GroundMaterial.Grass);
+            var map = new WorldMaps(2, 1, new[] { 0.2f, 0.8f });
+
+            var painted = Paint(materials, palette, maps: map);
+
+            Assert.That(painted[8], Is.EqualTo(dryGrass));
+            Assert.That(painted[24], Is.EqualTo(Grey(GroundMaterial.Grass)));
+        }
+
+        [Test]
+        public void BaseAndVariationTileWeightsCanExcludeArtFromTheStrip()
+        {
+            var grass = new Color32(40, 100, 45, 255);
+            var straw = new Color32(210, 170, 90, 255);
+            var palette = Palette(definition =>
+            {
+                definition.tiles = Tiles(straw, grass);
+                definition.tileWeights = new[] { 0, 1 };
+                definition.variations = new[]
+                {
+                    new TerrainVariation
+                    {
+                        id = "base:dry-grass", tiles = Tiles(straw, grass), tileWeights = new[] { 1, 0 },
+                        input = TerrainVariationInput.Moisture, lessThan = true, threshold = 0.4f, coverage = 1, patchSize = 5,
+                    },
+                };
+            });
+            var materials = new GroundMaterialMap(2, 1);
+            materials.FillTiles(new RectInt(0, 0, 2, 1), GroundMaterial.Grass);
+            var maps = new WorldMaps(2, 1, new[] { 0.8f, 0.2f });
+
+            var painted = Paint(materials, palette, maps: maps);
+
+            Assert.That(painted[8], Is.EqualTo(grass));
+            Assert.That(painted[24], Is.EqualTo(straw));
+        }
+
+        [Test]
         public void AMaterialStackedHigherReachesARaggedFewTexelsIntoItsNeighbourButNotTheOtherWay()
         {
             // Sand in the west half, grass (stacked higher) in the east half, the border at texel 32.

@@ -38,6 +38,12 @@ namespace Core.World
             _owned.Clear();
         }
 
+        internal void TransferAssets(Action<UnityEngine.Object> add)
+        {
+            foreach (var asset in _owned) add(asset);
+            _owned.Clear();
+        }
+
         /// <summary>
         /// The land, drawn by the land shader from a height field on one flat quad covering the land's screen area: the
         /// painted ground (<see cref="GroundCanvas"/>), and behind the cliff meshes (<see cref="CreateCliffs"/>) the ground
@@ -76,7 +82,7 @@ namespace Core.World
             _owned.Add(painted);
             _owned.Add(material);
             _owned.Add(mesh);
-            return Create("Land", mesh, material, null);
+            return Create("Land", mesh, material);
         }
 
         /// <summary>
@@ -88,26 +94,28 @@ namespace Core.World
         public List<CliffCurve> CreateCliffs(GameObject land, TerrainHeightField heights, CliffDefinition definition,
             Material cliffMaterial, Material shadowMaterial, int lowestLevel)
         {
-            if (!definition.face || !definition.side)
-                throw new ArgumentException("The cliff definition needs its wall strip and side rock.", nameof(definition));
+            if (!definition.side || !Mathf.IsPowerOfTwo(definition.side.height) ||
+                definition.side.width % (16 * definition.side.height) != 0)
+                throw new ArgumentException("Cliff wall rock needs 16 equal groups of power-of-two square blocks.", nameof(definition));
+            const int growthBlock = TerrainHeightField.TexelsPerTile;
+            if (definition.growth && (definition.growth.height != growthBlock || definition.growth.width % growthBlock != 0))
+                throw new ArgumentException("Cliff growth needs a row of 16 x 16 blocks.", nameof(definition));
             var landMaterial = land.GetComponent<MeshRenderer>().sharedMaterial;
 
             var curves = CliffOutlines.Trace(heights, _maps, lowestLevel);
             var mesh = CliffMeshBuilder.Build(curves, heights, definition);
             var material = new Material(cliffMaterial);
-            material.SetTexture("_Face", definition.face);
             material.SetTexture("_Side", definition.side);
-            material.SetTexture("_Body", definition.body ? definition.body : definition.face);
-            material.SetTexture("_Growth", definition.growth ? definition.growth : Texture2D.blackTexture);
+            material.SetFloat("_HasGrowth", definition.growth ? 1 : 0);
+            if (definition.growth) material.SetTexture("_Growth", definition.growth);
             material.SetTexture("_PaintedGround", landMaterial.GetTexture("_PaintedGround"));
             material.SetColor("_LipTint", definition.lipTint);
-            material.SetColor("_OutlineTint", definition.outlineTint);
             var outlines = new Material(shadowMaterial);
             outlines.SetColor("_OutlineTint", definition.outlineTint);
             _owned.Add(mesh);
             _owned.Add(material);
             _owned.Add(outlines);
-            var cliffs = Create("Cliffs", mesh, material, null);
+            var cliffs = Create("Cliffs", mesh, material);
             cliffs.GetComponent<MeshRenderer>().sharedMaterials = new[] { material, outlines };
             return curves;
         }
@@ -115,8 +123,8 @@ namespace Core.World
         /// <summary>
         /// Cliff collision along the cliff meshes' outlines: drops of one level become one-way ledges, solid from the
         /// lower ground so nothing walks into the face, open from the higher ground so a character drops down; taller
-        /// drops become solid walls, and the map's border is solid. Each group of ledges holds those whose high side lies
-        /// one way, with a <see cref="PlatformEffector2D"/> whose solid side faces the low ground. Collision runs along each wall's foot, so a leaning wall
+        /// drops become solid walls, and the map's border is solid. Ledges are grouped by the direction of their high
+        /// side. Each ledge's <see cref="PlatformEffector2D"/> faces the low ground. Collision runs along each wall's foot, so a leaning wall
         /// keeps characters off the rock it shows on the lower ground. Only the top outline of stacked drops collides, and
         /// a ladder's face stays open. Beside a ramp, a wall collides where it drops more than half a level.
         /// </summary>
@@ -176,7 +184,7 @@ namespace Core.World
             }
 
             foreach (var (kind, points) in runs)
-                if (kind == 4) solid.AddComponent<EdgeCollider2D>().points = points.ToArray();
+                if (kind == 4) CreateEdge(solid, points);
 
             var names = new[] { "north", "south", "east", "west" };
             var turns = new[] { 180f, 0f, 90f, -90f };
@@ -189,16 +197,14 @@ namespace Core.World
                 foreach (var (kind, points) in runs)
                 {
                     if (kind != i) continue;
-                    var edge = holder.AddComponent<EdgeCollider2D>();
-                    edge.points = points.ToArray();
+                    var edge = CreateEdge(holder, points);
                     edge.usedByEffector = true;
                     ledges.Add(edge);
+                    var effector = edge.gameObject.AddComponent<PlatformEffector2D>();
+                    effector.useOneWay = true;
+                    effector.surfaceArc = 180;
+                    effector.rotationalOffset = turns[i];
                 }
-
-                var effector = holder.AddComponent<PlatformEffector2D>();
-                effector.useOneWay = true;
-                effector.surfaceArc = 180;
-                effector.rotationalOffset = turns[i];
             }
 
             return ledges;
@@ -227,7 +233,8 @@ namespace Core.World
         /// Land, all at level 1 or above, hides it through the depth test. A non-zero swell direction (the map's) replaces
         /// the profile's.
         /// </summary>
-        public void CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial, Vector2 swellDirection)
+        public GameObject CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial, Vector2 swellDirection,
+            out Texture2D distances)
         {
             profile.Validate();
             if (profile.material.shader.name != WaterProfile.OceanShaderName)
@@ -236,7 +243,7 @@ namespace Core.World
                 throw new ArgumentException(
                     $"Water profile '{profile.name}' reaches further from the shore than the sea's {SeaShoreRange} pixels.", nameof(profile));
 
-            var distances = ShoreDistances.CreateTexture(heights, SeaShoreRange);
+            distances = ShoreDistances.CreateTexture(heights, SeaShoreRange);
             var mesh = new Mesh { name = "Sea" };
             float width = _maps.Width, height = _maps.Height, z = -SeaLevel;
             mesh.SetVertices(new[] { new Vector3(0, 0, z), new Vector3(0, height, z), new Vector3(width, height, z), new Vector3(width, 0, z) });
@@ -245,12 +252,20 @@ namespace Core.World
             _owned.Add(distances);
             _owned.Add(mesh);
 
+            var sea = Create("Sea", mesh, oceanMaterial);
+            ApplyWater(sea.GetComponent<MeshRenderer>(), profile, distances, SeaShoreRange, swellDirection);
+            return sea;
+        }
+
+        internal static void ApplyWater(MeshRenderer renderer, WaterProfile profile, Texture2D distances, float range,
+            Vector2 swellDirection = default)
+        {
             var properties = new MaterialPropertyBlock();
             profile.Apply(properties, LowResCamera.PixelsPerUnit);
             if (swellDirection != Vector2.zero) profile.ApplySwellDirection(properties, swellDirection);
             properties.SetTexture("_ShoreDistances", distances);
-            properties.SetFloat("_ShoreRange", SeaShoreRange);
-            Create("Sea", mesh, oceanMaterial, properties);
+            properties.SetFloat("_ShoreRange", range);
+            renderer.SetPropertyBlock(properties);
         }
 
         /// <summary>
@@ -303,7 +318,7 @@ namespace Core.World
         {
             foreach (var foot in _maps.Ladders)
             {
-                var root = new GameObject("Ladder");
+                var root = new GameObject($"Ladder {foot.x},{foot.y}");
                 root.transform.SetParent(_parent, false);
                 // A little in front of its face, so it shows in front of a cliff mesh's wall too (CliffMeshBuilder).
                 root.transform.position = Origin + new Vector2(foot.x + 0.5f, foot.y + 1 - 0.07f);
@@ -318,25 +333,23 @@ namespace Core.World
             TreeProxy proxy, Material hybridMaterial)
         {
             var sprite = ComposeObjectSprite(tree, groundPixel);
-            var properties = new MaterialPropertyBlock();
             foreach (var tile in tiles)
             {
                 var foot = Origin + tile + new Vector2(0.5f, 0.5f);
-                var root = new GameObject("Tree");
+                var root = new GameObject($"Tree {tile.x},{tile.y}");
                 root.transform.SetParent(_parent, false);
                 root.transform.position = foot;
                 // A tree blocks its whole tile.
                 root.AddComponent<BoxCollider2D>().size = Vector2.one;
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
                 visual.transform.SetParent(root.transform, false);
-                var renderer = visual.GetComponent<SpriteRenderer>();
-                renderer.sprite = sprite;
-                visual.GetComponent<UprightSprite>().Bind(ground, hybridMaterial, Origin);
-                renderer.GetPropertyBlock(properties);
                 var baseHeight = ground.GroundHeight(tile + new Vector2(0.5f, 0.5f));
-                properties.SetVector("_ProxyCenter", new Vector4(foot.x, foot.y, baseHeight + proxy.canopyCenter));
-                properties.SetVector("_ProxyRadii", new Vector4(proxy.canopyRadius, proxy.canopyHalfHeight));
-                renderer.SetPropertyBlock(properties);
+                var material = new Material(hybridMaterial);
+                material.SetVector("_ProxyCenter", new Vector4(foot.x, foot.y, baseHeight + proxy.canopyCenter));
+                material.SetVector("_ProxyRadii", new Vector4(proxy.canopyRadius, proxy.canopyHalfHeight));
+                _owned.Add(material);
+                visual.GetComponent<SpriteRenderer>().sprite = sprite;
+                visual.GetComponent<UprightSprite>().Bind(ground, material, Origin);
             }
         }
 
@@ -354,10 +367,11 @@ namespace Core.World
         /// </summary>
         /// <param name="water">The ponds' water (<see cref="BakedIsland.PondWater"/>).</param>
         /// <param name="ponds">How many ponds the water holds.</param>
-        public void CreatePonds(IReadOnlyList<Tilemap> layers, byte[] water, int ponds, Material pondMaterial,
-            WaterProfile seaProfile)
+        public MeshRenderer[] CreatePonds(IReadOnlyList<Tilemap> layers, byte[] water, int ponds, Material pondMaterial,
+            WaterProfile seaProfile, out Texture2D distances)
         {
-            if (layers.Count == 0) return;
+            distances = null;
+            if (layers.Count == 0) return Array.Empty<MeshRenderer>();
             var grid = new GameObject("Ponds", typeof(Grid));
             grid.transform.SetParent(_parent, false);
             foreach (var source in layers)
@@ -368,12 +382,13 @@ namespace Core.World
                 // tiles stay.
                 foreach (Transform part in layer.transform) part.gameObject.SetActive(false);
             }
-            if (ponds == 0) return;
+            if (ponds == 0) return Array.Empty<MeshRenderer>();
 
             const int pixels = LowResCamera.PixelsPerUnit;
             int width = _maps.Width * pixels, height = _maps.Height * pixels;
-            var distances = PondDistances(water, width, height);
+            distances = PondDistances(water, width, height);
             _owned.Add(distances);
+            var renderers = new List<MeshRenderer>(ponds);
             for (var pond = 1; pond <= ponds; pond++)
             {
                 var id = (byte)pond;
@@ -385,12 +400,11 @@ namespace Core.World
                 var level = BakedIsland.PondLevel(tiles, _maps, $"pond {pond}");
                 var mesh = PondMesh(water, width, height, id, -level - 0.02f);
                 _owned.Add(mesh);
-                var properties = new MaterialPropertyBlock();
-                seaProfile.Apply(properties, pixels);
-                properties.SetTexture("_ShoreDistances", distances);
-                properties.SetFloat("_ShoreRange", PondShoreRange);
-                Create("Pond water", mesh, pondMaterial, properties);
+                var renderer = Create($"Pond water {pond}", mesh, pondMaterial).GetComponent<MeshRenderer>();
+                ApplyWater(renderer, seaProfile, distances, PondShoreRange);
+                renderers.Add(renderer);
             }
+            return renderers.ToArray();
         }
 
         /// <summary>
@@ -464,7 +478,7 @@ namespace Core.World
         {
             foreach (var (sprite, groundPoint) in decorations)
             {
-                var root = new GameObject(sprite.name);
+                var root = new GameObject($"{sprite.name} {_parent.childCount}");
                 root.transform.SetParent(_parent, false);
                 root.transform.position = Origin + groundPoint;
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
@@ -481,7 +495,7 @@ namespace Core.World
 
             foreach (var (name, groundPoint) in placeholders)
             {
-                var root = new GameObject(name);
+                var root = new GameObject($"{name} {_parent.childCount}");
                 root.transform.SetParent(_parent, false);
                 var position = Origin + groundPoint;
                 root.transform.SetPositionAndRotation(new Vector3(position.x, position.y, -ground.GroundHeight(groundPoint)),
@@ -514,30 +528,13 @@ namespace Core.World
             var mesh = HouseBuilder.BuildMesh(spec, level, texture);
             _owned.Add(texture);
             _owned.Add(mesh);
-            var properties = new MaterialPropertyBlock();
-            properties.SetTexture("_MainTex", texture);
-            var house = Create("House", mesh, houseMaterial, properties);
+            var material = new Material(houseMaterial) { mainTexture = texture };
+            _owned.Add(material);
+            var house = Create("House", mesh, material);
             var footprint = spec.Footprint;
             var collider = house.AddComponent<BoxCollider2D>();
             collider.offset = footprint.center;
             collider.size = footprint.size;
-        }
-
-        /// <summary>Levels a house footprint and a one-tile margin to the level under its center.</summary>
-        public static int FlattenHouseGround(WorldMaps maps, HouseSpec spec)
-        {
-            spec.Validate();
-            var footprint = spec.Footprint;
-            var level = maps.LevelAt(footprint.x + footprint.width / 2, footprint.y + footprint.height / 2);
-            for (var y = footprint.yMin - 1; y <= footprint.yMax; y++)
-            for (var x = footprint.xMin - 1; x <= footprint.xMax; x++)
-            {
-                if (x < 0 || y < 0 || x >= maps.Width || y >= maps.Height)
-                    throw new InvalidOperationException("The house must stand inside the world with a margin.");
-                maps.Levels[maps.Index(x, y)] = level;
-            }
-
-            return level;
         }
 
         /// <summary>Texels per side of the cells collision is traced on.</summary>
@@ -602,9 +599,7 @@ namespace Core.World
                     points.Add((Vector2)line[i] / (TerrainHeightField.TexelsPerTile / CollisionCell));
                 }
 
-                var collider = holder.AddComponent<EdgeCollider2D>();
-                collider.points = points.ToArray();
-                colliders.Add(collider);
+                colliders.Add(CreateEdge(holder, points));
             }
 
             return colliders;
@@ -645,7 +640,16 @@ namespace Core.World
             return sprite;
         }
 
-        private GameObject Create(string name, Mesh mesh, Material material, MaterialPropertyBlock properties)
+        private static EdgeCollider2D CreateEdge(GameObject parent, List<Vector2> points)
+        {
+            var child = new GameObject($"Edge {parent.transform.childCount}", typeof(EdgeCollider2D));
+            child.transform.SetParent(parent.transform, false);
+            var collider = child.GetComponent<EdgeCollider2D>();
+            collider.points = points.ToArray();
+            return collider;
+        }
+
+        private GameObject Create(string name, Mesh mesh, Material material)
         {
             var created = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             created.transform.SetParent(_parent, false);
@@ -653,7 +657,6 @@ namespace Core.World
             created.GetComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = created.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
-            if (properties != null) renderer.SetPropertyBlock(properties);
             return created;
         }
 

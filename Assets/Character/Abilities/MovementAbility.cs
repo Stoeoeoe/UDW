@@ -86,7 +86,9 @@ namespace Character.Abilities
             _strideDistance -= strideLength;
 
             Character.NotifyFootstep(travel.normalized);
-            var surfaceSound = Character.Tiles.Current?.TerrainData?.SurfaceSound;
+            var surfaceSound = Character.TryGetComponent<MovementEffects>(out var effects)
+                ? effects.CurrentFootstepSound()
+                : Character.Tiles.Current?.TerrainData?.SurfaceSound;
             var sound = state == MovementState.Walking ? surfaceSound?.walkSound : surfaceSound?.runSound;
             if (sound == null) return; // Surfaces without a clip are silent.
 

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -91,7 +92,170 @@ namespace Core.World.Editor
             // Beside it, its side walls stand lower than a full level somewhere: they taper with the ramp.
             var uvs = new List<Vector3>();
             mesh.GetUVs(0, uvs);
-            Assert.That(uvs.Any(uv => Mathf.Approximately(uv.z, 2)), Is.True, "Tapering walls take the side rock.");
+            Assert.That(uvs.Any(uv => uv.z == 0 && uv.y > 0 && uv.y < 16), Is.True, "A wall foot tapers beside the ramp.");
+            AssertWallJoins(mesh, uvs);
+        }
+
+        [Test]
+        public void EveryCompatibleRockAndGrowthVariantJoins()
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CliffDefinition>("Assets/Core/World/Art/RockCliff.asset");
+            CheckAtlas(definition.side, rock: true);
+            CheckAtlas(definition.growth, rock: false);
+
+            void CheckAtlas(Texture2D asset, bool rock)
+            {
+                string path = AssetDatabase.GetAssetPath(asset);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed), path);
+                var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                _created.Add(source);
+                Assert.That(source.LoadImage(System.IO.File.ReadAllBytes(path)), Is.True, path);
+                Assert.That((asset.width, asset.height), Is.EqualTo((source.width, source.height)), path);
+                int size = source.height;
+                Assert.That(Mathf.IsPowerOfTwo(size) && source.width % size == 0, Is.True, path);
+                if (!rock) Assert.That(size, Is.EqualTo(TerrainHeightField.TexelsPerTile), path);
+                var pixels = source.GetPixels32();
+                Color32 Pixel(int block, int x, int y) => pixels[y * source.width + block * size + x];
+
+                // The shader picks one profile per shared edge. Every tile with that profile must match, for
+                // every choice of its other edges and interior, including the endpoints at four-block junctions.
+                int blocks = source.width / size;
+                int groupSize = blocks;
+                if (rock)
+                {
+                    Assert.That(blocks % 16, Is.Zero, path);
+                    groupSize = blocks / 16;
+                    Assert.That(Enumerable.Range(0, size).Any(y => !Pixel(0, 0, y).Equals(Pixel(groupSize, 0, y))),
+                        Is.True, "The two west edge profiles must differ.");
+                    Assert.That(Enumerable.Range(0, size).Any(x => !Pixel(0, x, 0).Equals(Pixel(4 * groupSize, x, 0))),
+                        Is.True, "The two south edge profiles must differ.");
+                }
+
+                for (var a = 0; a < blocks; a++)
+                for (var b = 0; b < blocks; b++)
+                {
+                    int groupA = a / groupSize, groupB = b / groupSize;
+                    bool horizontal = ((groupA >> 1) & 1) == (groupB & 1);
+                    bool vertical = rock && ((groupA >> 3) & 1) == ((groupB >> 2) & 1);
+                    for (var texel = 0; texel < size; texel++)
+                    {
+                        if (horizontal && !Pixel(a, size - 1, texel).Equals(Pixel(b, 0, texel)))
+                            Assert.Fail($"{path}: horizontal join {a} → {b}, row {texel}");
+                        if (vertical && !Pixel(a, texel, size - 1).Equals(Pixel(b, texel, 0)))
+                            Assert.Fail($"{path}: vertical join {a} → {b}, column {texel}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AllLocalHeightCombinationsShareWallVerticesAndSamples()
+        {
+            // The four tiles at a contour junction can each be below, on, or above a level. Use 2×2 patches
+            // for each height so the traced curves include runs, rounded corners, and stacked walls.
+            var definition = Definition();
+            int joins = 0;
+            for (var arrangement = 0; arrangement < 81; arrangement++)
+            {
+                var maps = new WorldMaps(8, 8);
+                int levels = arrangement;
+                for (var quadrant = 0; quadrant < 4; quadrant++, levels /= 3)
+                {
+                    int left = 2 + quadrant % 2 * 2, bottom = 2 + quadrant / 2 * 2;
+                    for (var y = bottom; y < bottom + 2; y++)
+                    for (var x = left; x < left + 2; x++)
+                        maps.Levels[maps.Index(x, y)] = levels % 3;
+                }
+
+                var heights = new TerrainHeightField(maps, 1);
+                foreach (var curve in CliffOutlines.Trace(heights, maps, 1))
+                {
+                    var mesh = CliffMeshBuilder.Build(new[] { curve }, heights, definition);
+                    _created.Add(mesh);
+                    var uvs = new List<Vector3>();
+                    mesh.GetUVs(0, uvs);
+                    joins += AssertWallJoins(mesh, uvs);
+                }
+            }
+
+            Assert.That(joins, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void StackedSouthWallsMeetWithGrowthOnlyAtTheExposedTop()
+        {
+            var maps = Terrace(6, 4, 2);
+            for (var y = 2; y < maps.Height; y++)
+            for (var x = 0; x < maps.Width; x++)
+                maps.Levels[maps.Index(x, y)] = 2;
+            var heights = new TerrainHeightField(maps, 1);
+            var curves = CliffOutlines.Trace(heights, maps, 1);
+            var mesh = CliffMeshBuilder.Build(curves, heights, Definition());
+            _created.Add(mesh);
+
+            var vertices = mesh.vertices;
+            var samples = new List<Vector2>();
+            mesh.GetUVs(1, samples);
+            var uvs = new List<Vector3>();
+            mesh.GetUVs(0, uvs);
+            var lowerTops = new HashSet<Vector3>();
+            var upperFeet = new HashSet<Vector3>();
+            var triangles = mesh.GetTriangles(0);
+            for (var i = 0; i < triangles.Length; i += 6)
+            {
+                int first = triangles[i];
+                if (uvs[first].z != 0) continue;
+                if (vertices[first + 1].z > -1.5f)
+                {
+                    lowerTops.Add(vertices[first + 1]);
+                    lowerTops.Add(vertices[first + 2]);
+                    Assert.That(samples[first + 1].x, Is.Zero);
+                    Assert.That(samples[first + 2].x, Is.Zero);
+                }
+                else
+                {
+                    upperFeet.Add(vertices[first]);
+                    upperFeet.Add(vertices[first + 3]);
+                    Assert.That(samples[first + 1].x, Is.GreaterThan(0));
+                    Assert.That(samples[first + 2].x, Is.GreaterThan(0));
+                }
+            }
+
+            Assert.That(lowerTops, Is.Not.Empty);
+            Assert.That(upperFeet, Is.EquivalentTo(lowerTops));
+        }
+
+        private static int AssertWallJoins(Mesh mesh, List<Vector3> uvs)
+        {
+            var vertices = mesh.vertices;
+            var styles = new List<Vector2>();
+            mesh.GetUVs(1, styles);
+            var triangles = mesh.GetTriangles(0);
+            var ends = new Dictionary<Vector2, (Vector3 Top, Vector3 Foot, Vector3 FootUv, Vector2 Style)>();
+            int joins = 0;
+            for (var i = 0; i < triangles.Length; i += 6)
+            {
+                int first = triangles[i];
+                if (uvs[first].z != 0) continue;
+                CheckEnd(first + 1, first);
+                CheckEnd(first + 2, first + 3);
+            }
+
+            return joins;
+
+            void CheckEnd(int top, int foot)
+            {
+                Vector2 corner = vertices[top];
+                var current = (vertices[top], vertices[foot], uvs[foot], styles[top]);
+                Assert.That(styles[foot], Is.EqualTo(styles[top]));
+                if (ends.TryGetValue(corner, out var previous))
+                {
+                    Assert.That(current, Is.EqualTo(previous), $"Wall join at {corner}");
+                    joins++;
+                }
+                else ends.Add(corner, current);
+            }
         }
 
         [Test]
@@ -176,10 +340,11 @@ namespace Core.World.Editor
             var ledges = scenery.CreateCliffCollision(CliffOutlines.Trace(heights, maps, 1), heights, Definition());
 
             var north = root.transform.Find("Ledges (high to the north)");
-            var effector = north.GetComponent<PlatformEffector2D>();
-            Assert.That(effector.useOneWay, Is.True);
-            Assert.That(effector.rotationalOffset, Is.EqualTo(180), "Solid towards the low ground to the south.");
-            var edges = north.GetComponents<EdgeCollider2D>();
+            var effectors = north.GetComponentsInChildren<PlatformEffector2D>();
+            Assert.That(effectors, Is.Not.Empty);
+            Assert.That(effectors.All(effector => effector.useOneWay && effector.rotationalOffset == 180), Is.True,
+                "Solid towards the low ground to the south.");
+            var edges = north.GetComponentsInChildren<EdgeCollider2D>();
             Assert.That(edges.All(edge => edge.usedByEffector), Is.True);
             Assert.That(ledges, Is.SupersetOf(edges));
 
@@ -195,7 +360,7 @@ namespace Core.World.Editor
             Assert.That(Covers(edges, 2.5f, 2), Is.False, "The ladder's face is open.");
 
             // The block's south face drops two levels onto the plateau: solid from both sides.
-            var solid = root.transform.Find("Cliff collision").GetComponents<EdgeCollider2D>();
+            var solid = root.transform.Find("Cliff collision").GetComponentsInChildren<EdgeCollider2D>();
             Assert.That(Covers(solid, 5.5f, 4), Is.True);
         }
     }

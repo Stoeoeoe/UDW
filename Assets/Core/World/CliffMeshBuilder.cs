@@ -15,10 +15,9 @@ namespace Core.World
     /// front of the land drawn at the same spot, whose depth is that of its texel centres, up to half a texel off.
     /// Outlines are thin strips in submesh 1, one screen pixel wide at any angle: along the top of every drop, and along the
     /// foot of every wall, which for a leaning wall is its outer edge.
-    /// UV0 holds (texels along the outline, texels across: up a wall or in from the edge, 0 for a wall, 1 for a cap, 2
-    /// for a wall of plain side rock or 3 for a wall under a taller cliff's wall); in
-    /// submesh 1, its y is 0 on outlines and 2 on shadows. UV1 holds how far in, in map units, a cap takes its ground
-    /// from: a little further in than where it lies, so ground from below the drop never shows on its top.
+    /// UV0.y is texels up a wall or in from the edge and UV0.z is 0 for a wall or 1 for a cap. In submesh 1, UV0.y
+    /// is 0 on outlines and 2 on shadows. UV1 holds the growth and shade weights on walls and the ground sample
+    /// offset on caps.
     /// </summary>
     public static class CliffMeshBuilder
     {
@@ -44,48 +43,63 @@ namespace Core.World
                 var pointNormals = PointNormals(points, curve.Closed);
                 var segments = curve.Closed ? count : count - 1;
 
-                // Texels along the outline at each point, so the strip runs on unbroken.
-                var along = new float[count + 1];
-                for (var i = 0; i < segments; i++)
-                    along[i + 1] = along[i] + Vector2.Distance(points[i], points[(i + 1) % count]) * TexelsPerUnit;
-
-                var shortFace = ShortFaceRuns(points, curve.Closed, along);
                 float level = curve.Level, below = curve.Level - 1;
+                var segmentNormals = new Vector2[segments];
+                var underWall = new bool[segments];
+                for (var i = 0; i < segments; i++)
+                {
+                    var b = points[(i + 1) % count];
+                    segmentNormals[i] = RightNormal(b - points[i]);
+                    underWall[i] = Ground((points[i] + b) * 0.5f, -segmentNormals[i], 1.5f) > level + 0.25f;
+                }
+
+                var tops = new float[count];
+                var bottoms = new float[count];
+                var feet = new Vector2[count];
+                var styles = new Vector2[count];
+                for (var i = 0; i < count; i++)
+                {
+                    // Read both sides of a corner so adjacent quads share a single top and foot, including where a ramp tapers.
+                    var previous = i > 0 ? i - 1 : curve.Closed ? segments - 1 : 0;
+                    var next = Mathf.Min(i, segments - 1);
+                    Vector2 p = points[i], n = pointNormals[i];
+                    float top = tops[i] = Mathf.Max(Top(p, n, level), Mathf.Max(Top(p, segmentNormals[previous], level),
+                        Top(p, segmentNormals[next], level)));
+                    float bottom = bottoms[i] = Mathf.Min(Bottom(p, n, top, level), Mathf.Min(Bottom(p, segmentNormals[previous], top, level),
+                        Bottom(p, segmentNormals[next], top, level)));
+                    float height = top - bottom;
+                    feet[i] = p + n * (Lean(n, definition) * height);
+
+                    // Moss fades towards side walls, ramp tapers and the join with a taller wall.
+                    float growth = underWall[previous] || underWall[next] ? 0 :
+                        Mathf.InverseLerp(0.6f, 0.95f, -n.y) * Mathf.InverseLerp(0.75f, 0.95f, height);
+                    styles[i] = new Vector2(growth, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.85f, n.x)));
+                }
+
                 for (var i = 0; i < segments; i++)
                 {
                     var j = (i + 1) % count;
                     Vector2 a = points[i], b = points[j], na = pointNormals[i], nb = pointNormals[j];
-                    float ua = along[i], ub = along[i + 1];
-                    var segmentNormal = RightNormal(b - a);
+                    var segmentNormal = segmentNormals[i];
                     var middle = (a + b) * 0.5f;
 
                     // The wall, unless it faces mostly north: walls facing east or west a little north still lean into view.
                     // Its top and foot follow the ground on either side within this level's band, so beside a ramp it
                     // tapers; the strip stays anchored to its top edge.
-                    // Read along both the point's and the segment's normal: at a sharp corner the point's can point astray.
-                    float topA = Mathf.Max(Top(a, na, level), Top(a, segmentNormal, level)),
-                        topB = Mathf.Max(Top(b, nb, level), Top(b, segmentNormal, level));
-                    float bottomA = Mathf.Min(Bottom(a, na, topA, level), Bottom(a, segmentNormal, topA, level)),
-                        bottomB = Mathf.Min(Bottom(b, nb, topB, level), Bottom(b, segmentNormal, topB, level));
-                    // The lean grows with the wall's height, so a wall tapering beside a ramp narrows to a point.
-                    Vector2 footA = a + na * (Lean(na, definition) * Mathf.Clamp01(topA - bottomA)),
-                        footB = b + nb * (Lean(nb, definition) * Mathf.Clamp01(topB - bottomB));
+                    float topA = tops[i], topB = tops[j], bottomA = bottoms[i], bottomB = bottoms[j];
+                    Vector2 footA = feet[i], footB = feet[j];
                     if ((segmentNormal.y < 0.35f || Mathf.Abs(segmentNormal.x) > 0.6f) && topA + topB - bottomA - bottomB > 0.04f)
                     {
                         var down = Point(footA, bottomA) - Point(a, topA);
                         // Facing the lower ground, on the right of the outline's direction.
                         var wallNormal = Vector3.Cross(Point(b, topB) - Point(a, topA), down).normalized;
-                        // A wall tapering beside a ramp is plain side rock: the strip's mossy top would run down its
-                        // slanted edge.
-                        // A wall under a taller cliff's wall takes the body strip (3), so only the top level has what grows
-                        // along the top edge.
-                        var kind = shortFace[i] || Mathf.Min(topA, topB) < level - 0.05f || Mathf.Max(bottomA, bottomB) > below + 0.05f ? 2
-                            : heights.GroundHeight(middle - segmentNormal * (1.5f / TexelsPerUnit)) > level + 0.25f ? 3 : 0;
                         AddQuad(surfaces,
                             Point(footA, bottomA), Point(a, topA), Point(b, topB), Point(footB, bottomB), wallNormal,
-                            new Vector3(ua, TexelsPerUnit * (1 - (topA - bottomA)), kind), new Vector3(ua, TexelsPerUnit, kind),
-                            new Vector3(ub, TexelsPerUnit, kind), new Vector3(ub, TexelsPerUnit * (1 - (topB - bottomB)), kind),
+                            new Vector3(0, TexelsPerUnit * (1 - (topA - bottomA)), 0), new Vector3(0, TexelsPerUnit, 0),
+                            new Vector3(0, TexelsPerUnit, 0), new Vector3(0, TexelsPerUnit * (1 - (topB - bottomB)), 0),
                             Color.white);
+                        samples[^4] = samples[^3] = styles[i];
+                        samples[^2] = samples[^1] = styles[j];
                         // The outline along the foot, unless another wall carries on below it.
                         if (heights.GroundHeight(middle + segmentNormal * (1.5f / TexelsPerUnit)) > below - 0.25f)
                             AddLine(footA, footB, bottomA, bottomB, segmentNormal);
@@ -100,7 +114,7 @@ namespace Core.World
                         AddQuad(surfaces,
                             Point(a, level), Point(a - na * (capA / TexelsPerUnit), level),
                             Point(b - nb * (capB / TexelsPerUnit), level), Point(b, level), Vector3.back,
-                            new Vector3(ua, 0, 1), new Vector3(ua, capA, 1), new Vector3(ub, capB, 1), new Vector3(ub, 0, 1),
+                            new Vector3(0, 0, 1), new Vector3(0, capA, 1), new Vector3(0, capB, 1), new Vector3(0, 0, 1),
                             Color.white);
                         Vector2 sampleA = -na * ((definition.capTexels + 2) / TexelsPerUnit),
                             sampleB = -nb * ((definition.capTexels + 2) / TexelsPerUnit);
@@ -252,43 +266,6 @@ namespace Core.World
             var normals = PointNormals(points, curve.Closed);
             for (var i = 0; i < points.Length; i++) points[i] += normals[i] * Lean(normals[i], definition);
             return points;
-        }
-
-        /// <summary>Texels of wall facing south a stretch needs between side walls to take the face strip.</summary>
-        private const float LeastFaceRun = 12;
-
-        /// <summary>
-        /// The segments of stretches facing south shorter than <see cref="LeastFaceRun"/> with side walls (facing east or
-        /// west) on both ends, such as where a side wall jogs: they take the side rock, as the face strip's top growth
-        /// would show as stray bits on the side.
-        /// </summary>
-        private static bool[] ShortFaceRuns(Vector2[] points, bool closed, float[] along)
-        {
-            var count = points.Length;
-            var segments = closed ? count : count - 1;
-            var side = new bool[segments];
-            for (var i = 0; i < segments; i++)
-                side[i] = Mathf.Abs(RightNormal(points[(i + 1) % count] - points[i]).x) > 0.5f;
-            var result = new bool[segments];
-            for (var start = 0; start < segments;)
-            {
-                if (side[start])
-                {
-                    start++;
-                    continue;
-                }
-
-                var end = start;
-                while (end + 1 < segments && !side[end + 1]) end++;
-                var length = along[end + 1] - along[start];
-                bool sideBefore = start > 0 ? side[start - 1] : closed && side[segments - 1];
-                bool sideAfter = end + 1 < segments ? side[end + 1] : closed && side[0];
-                if (length < LeastFaceRun && sideBefore && sideAfter)
-                    for (var i = start; i <= end; i++) result[i] = true;
-                start = end + 1;
-            }
-
-            return result;
         }
 
         /// <summary>Each point's normal towards the lower ground: the mean of its segments' right-hand normals.</summary>

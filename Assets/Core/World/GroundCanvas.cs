@@ -28,6 +28,7 @@ namespace Core.World
         private readonly Color32[] _pixels;
         private readonly int _width, _height, _tilesWide, _tilesHigh;
         private readonly Color32[] _tilled, _watered;
+        private readonly bool _coastal;
 
         /// <summary>Each tile's farmland: none, tilled or watered.</summary>
         private readonly Farmland[] _farmland;
@@ -40,15 +41,30 @@ namespace Core.World
         }
 
         public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
-            BakedIsland island = null)
+            BakedIsland island = null, float[] inlandDistances = null)
+            : this(materials, maps, palette,
+                GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
+                    island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater, inlandDistances),
+                island, inlandDistances != null)
+        {
+        }
+
+        internal GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainPalette palette, Texture2D painted,
+            BakedIsland island, bool coastal)
+            : this(materials, maps, palette, painted.GetPixels32(), island, coastal)
+        {
+        }
+
+        private GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainPalette palette, Color32[] ground,
+            BakedIsland island, bool coastal)
         {
             Maps = maps;
             Materials = materials;
             _palette = palette;
             _roadTiles = island?.RoadTiles;
             _freshwater = island == null ? null : new HashSet<Vector2Int>(island.Freshwater);
-            _ground = GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
-                island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater);
+            _coastal = coastal;
+            _ground = ground;
             _pixels = (Color32[])_ground.Clone();
             _width = materials.Width * TileSize / GroundMaterialMap.CellsPerTile;
             _height = materials.Height * TileSize / GroundMaterialMap.CellsPerTile;
@@ -130,6 +146,7 @@ namespace Core.World
                 // The bed's edge: the outermost texel on each side that meets untilled ground.
                 if ((x == 0 && !west) || (x == TileSize - 1 && !east) || (y == 0 && !south) || (y == TileSize - 1 && !north))
                     colour = new Color32((byte)(colour.r * edge.r / 255), (byte)(colour.g * edge.g / 255), (byte)(colour.b * edge.b / 255), 255);
+                if (_coastal) colour.a = 0;
                 _pixels[index] = colour;
             }
         }

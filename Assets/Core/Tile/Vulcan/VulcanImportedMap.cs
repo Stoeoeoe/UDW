@@ -82,6 +82,7 @@ namespace Core.Tile.Vulcanus
         [Header("Relief")]
         [Tooltip("Ground level per tile, row-major from the south-west corner; negative is water depth. Empty for flat maps.")]
         [SerializeField] private int[] reliefLevels = Array.Empty<int>();
+        [SerializeField] private float[] reliefMoisture = Array.Empty<float>();
         [SerializeField] private TileSlope[] reliefSlopes = Array.Empty<TileSlope>();
         [Tooltip("Ladders, each given by the tile at its foot, south of a straight cliff one level high.")]
         [SerializeField] private Vector2Int[] ladders = Array.Empty<Vector2Int>();
@@ -129,12 +130,14 @@ namespace Core.Tile.Vulcanus
         /// <summary>Whether the map carries the ground shape of a baked island (<see cref="ReliefLevels"/>).</summary>
         public bool HasRelief => reliefLevels.Length > 0;
         public IReadOnlyList<int> ReliefLevels => reliefLevels;
+        public IReadOnlyList<float> ReliefMoisture => reliefMoisture;
         public IReadOnlyList<TileSlope> ReliefSlopes => reliefSlopes;
         public IReadOnlyList<Vector2Int> Ladders => ladders;
 
-        public void SetRelief(int[] levels, TileSlope[] slopes, Vector2Int[] ladderFeet)
+        public void SetRelief(int[] levels, TileSlope[] slopes, Vector2Int[] ladderFeet, float[] moisture = null)
         {
             reliefLevels = levels;
+            reliefMoisture = moisture ?? Array.Empty<float>();
             reliefSlopes = slopes;
             ladders = ladderFeet;
         }

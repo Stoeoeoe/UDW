@@ -168,12 +168,15 @@ Shader "World/Land"
                 return lerp(PixelHash(cell), PixelHash(cell + int2(1, 0)), smoothstep(0, 1, frac(x)));
             }
 
-            float Seagrass(float2 ground)
+            float Seagrass(float2 ground, float shoal, float submerged)
             {
                 float2 blade = float2((ground.x + ground.y * 0.32) / 1.8, ground.y / 7);
                 int row = (int)floor(blade.y);
                 float height = frac(blade.y);
-                float current = sin(_Time.y * (6.2831853 / _GrassSwayPeriod) - ground.x * 0.055 + row * 0.31);
+                // Passing surges bend neighbouring fronds together, strongest over the shallow shelf.
+                float phase = _Time.y * (6.2831853 / _GrassSwayPeriod) - ground.x * 0.055 + row * 0.31;
+                float surge = 0.66 + 0.34 * sin(phase * 0.38 + shoal * 3);
+                float current = sin(phase + shoal) * surge * lerp(1, 0.65, submerged);
                 float offset = (_GrassSwayPixels / 1.8) * smoothstep(0, 0.8, height) * current;
                 // Keep the moving tip visible until its tapered end, with the following root underneath.
                 float frond = GrassRow(blade.x - offset, row) * (1 - smoothstep(0.74, 1, height));
@@ -188,21 +191,52 @@ Shader "World/Land"
                 float shoal = BedNoise(ground / float2(29, 17)) * 0.67
                     + BedNoise(ground / 8.5 + 13) * 0.33;
                 float corrugation = sin(ground.y * 0.92 + ground.x * 0.19 + shoal * 12);
-                half3 bed = sand * lerp(half3(1, 1, 1), half3(0.20, 0.90, 0.99), submerged);
+                half3 bed = sand * lerp(half3(1, 1, 1), half3(0.52, 0.92, 0.91), submerged);
                 bed *= 1 + submerged * (0.11 * corrugation + 0.24 * (shoal - 0.5));
                 float ledge = shoal + 0.10 * (BedNoise(ground / 3.0) - 0.5);
                 float stone = smoothstep(0.54, 0.61, ledge) * submerged;
                 float facet = BedNoise(ground / float2(4, 2.8));
-                half3 rock = bed * (facet > 0.57 ? half3(0.71, 0.77, 0.69) : half3(0.39, 0.55, 0.53));
-                float weed = smoothstep(0.61, 0.73, ledge) * smoothstep(0.25, 0.64, Seagrass(ground));
+                // Pale limestone shelves, broken by diagonal joints and darker pockets of grass.
+                float strata = frac(ground.y / 13.0 + ground.x / 32.0 + shoal * 1.7 + facet * 0.14);
+                half3 rock = bed * lerp(half3(0.64, 0.76, 0.72), half3(1.16, 1.10, 0.96), facet);
+                rock *= strata < 0.12 ? 0.63 : (strata < 0.22 ? 1.14 : 1);
+                // A few rounded pebbles sit where the outcrops give way to sand.
+                int2 cell = int2(floor(ground / 8.0));
+                float seed = PixelHash(cell);
+                float2 pebble = frac(ground / 8.0) * 8 - float2(2.5 + seed * 2, 3 + PixelHash(cell + 14) * 2);
+                float radius = dot(pebble * float2(0.64, 0.88), pebble * float2(0.64, 0.88));
+                if (seed > 0.66 && radius < 1 && ledge > 0.39)
+                    bed *= lerp(1, pebble.y > 0 ? 1.19 : 0.68, smoothstep(1, 5, waterColumn));
+                float weed = smoothstep(0.61, 0.73, ledge) * smoothstep(0.25, 0.64, Seagrass(ground, shoal, submerged));
                 return lerp(bed, rock * (1 - weed * half3(0.66, 0.44, 0.54)), stone);
+            }
+
+            half3 CoastalGrass(int2 ground, half4 painted)
+            {
+                // Leave room within each cell for the exaggerated swing while the roots stay fixed.
+                const int2 cellSize = int2(24, 13);
+                int2 cell = int2(floor(ground / float2(cellSize)));
+                if (PixelHash(cell + 47) < 0.25) return painted.rgb;
+                int2 root = cell * cellSize + int2(5 + floor(3 * PixelHash(cell + 61)), 2 + floor(3 * PixelHash(cell + 82)));
+                int2 fromRoot = ground - root;
+                if (fromRoot.y < 0 || fromRoot.y > 8 || abs(fromRoot.x) > 14) return painted.rgb;
+                float exposure = LOAD_TEXTURE2D(_PaintedGround, clamp(root, int2(0, 0), MapTexels() - 1)).a;
+                float height = fromRoot.y / 8.0;
+                float bend = round(11 * CoastalGust(root, _Time.y) * saturate(exposure * 2.3) * height * height);
+                float x = fromRoot.x - bend;
+                float spread = floor((fromRoot.y + 1) / 2.0);
+                bool blade = x == 0 || (fromRoot.y < 6 && x == -spread) || (fromRoot.y < 8 && x == spread);
+                half3 grass = painted.rgb * lerp(half3(0.5, 0.66, 0.46), half3(1.55, 1.48, 0.89), height);
+                return lerp(painted.rgb, grass, blade ? saturate(min(painted.a, exposure) * 2.3) : 0);
             }
 
             half3 TopColor(int2 ground, float height, float below)
             {
-                half3 color = LOAD_TEXTURE2D(_PaintedGround, clamp(ground, int2(0, 0), MapTexels() - 1)).rgb;
+                half4 painted = LOAD_TEXTURE2D(_PaintedGround, clamp(ground, int2(0, 0), MapTexels() - 1));
+                half3 color = painted.rgb;
                 // The beach's sand runs on down the sloping shelf under the sea.
                 if (height < _SeaLevel * 16) return Seabed(ground, _SeaLevel * 16 - height, color);
+                if (_SeaLevel >= 0 && painted.a > 0) color = CoastalGrass(ground, painted);
                 int material = MaterialAt(ground / TEXELS_PER_CELL);
                 bool stairs = (material == MATERIAL_GRAVEL || material == MATERIAL_COBBLESTONE) && OnNorthRamp(ground);
                 return stairs ? StairColor(color, height, below) : color;

@@ -3,6 +3,21 @@
 Project tooling for authoring, inspecting and testing the game. Run Unity commands from the project root with
 the Unity Editor open and the `unity` CLI available.
 
+## Cliff contact sheet
+
+From the project root on Windows, with Unity open in Edit Mode and Pillow installed for Python:
+
+```powershell
+$cliffPreviewSource = Get-Content -Raw Tools/CliffContactSheet/Render.cs
+unity command script eval --caller plugin --skill unity-cli --timeout 120 -- $cliffPreviewSource
+if ($LASTEXITCODE -ne 0) { throw 'The Unity cliff render failed.' }
+python Tools/CliffContactSheet/layout.py
+```
+
+The render uses a fixed seed, the game's cliff and terrain assets, and an isolated preview scene. The layout script
+writes `Screenshots/CliffCombinations.png` with all 81 local height arrangements, nine ramp examples, and every
+compatible ordered atlas pairing. Changes to the art, shaders, renderer, or layout affect the output.
+
 ## Music content (Apollo)
 
 Music is authored in the Vulcanus Music editor: **New > Music** imports a MIDI and SoundFont

@@ -75,6 +75,17 @@ float PixelHash(int2 p)
     return (h & 0xffffu) / 65535.0;
 }
 
+// A gust takes a few seconds to pass each point, with a quiet interval before the next front.
+float CoastalGust(float2 texel, float seconds)
+{
+    float along = dot(texel, float2(0.86, 0.51));
+    float across = dot(texel, float2(-0.51, 0.86));
+    float clock = (seconds - along / 19 + sin(across / 49) * 0.9) / 15;
+    float age = frac(clock) * 15;
+    float strength = lerp(0.7, 1, PixelHash(int2((int)floor(clock), 391)));
+    return strength * smoothstep(0, 0.65, age) * (1 - smoothstep(0.9, 3.4, age));
+}
+
 // Height of a tile's top at a point inside it (local, 0 to 1 from its south-west corner), as WorldMaps.HeightAt.
 // Outside the maps counts as the given fallback.
 float PixelHeightOr(int2 tile, float2 local, float fallback)

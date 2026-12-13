@@ -9,3 +9,4 @@ ScriptedImporter:
   assetBundleVariant: 
   script: {fileID: 11500000, guid: 3279a71ca97f4ca99824e1700d749846, type: 3}
   shorelineDistancePixels: 32
+  terrainStyle: {fileID: 11400000, guid: 89b76e03e09f1214f8dde17854a62647, type: 2}

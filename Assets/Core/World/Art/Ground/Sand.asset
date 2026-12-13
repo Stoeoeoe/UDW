@@ -20,7 +20,26 @@ MonoBehaviour:
   patchAmount: 0.3
   scatter:
   - stamps: {fileID: 2800000, guid: 71be0523b8ec9c544959193785cf1560, type: 3}
-    perTile: 0.15
+    rarity: []
+    beachOnly: 0
+    perTile: 0.035
     edgeClearance: 2
     clumpSize: 0
     clumpAmount: 0
+  - stamps: {fileID: 2800000, guid: e77ae6ab58a444b49ab4d8a209689ef3, type: 3}
+    rarity:
+    - decoration: Rose scallop
+      weight: 65
+    - decoration: Ochre spiral
+      weight: 19
+    - decoration: Large mussel cluster
+      weight: 1
+    - decoration: Ivory scallop
+      weight: 11
+    - decoration: Small mussel cluster
+      weight: 4
+    beachOnly: 1
+    perTile: 0.045
+    edgeClearance: 0
+    clumpSize: 4
+    clumpAmount: 0.67

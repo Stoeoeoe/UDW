@@ -248,11 +248,11 @@ namespace Core.World.Editor
 
             var scenery = new Scenery(island.Maps, MapManager.TileVisualOffset, _root.transform);
             scenery.CreatePlaceholders(island.Placeholders, new TerrainHeightField(island.Maps, 42));
-            var marker = _root.transform.Find("Huge Stone/Marker").GetComponent<TextMesh>();
+            var marker = _root.GetComponentsInChildren<TextMesh>().Single(text => text.gameObject.name == "Marker");
             Assert.That((Color32)marker.color, Is.EqualTo(new Color32(255, 32, 154, 255)));
             Assert.That(marker.font.HasCharacter(marker.text[0]), Is.True);
             Assert.That((Vector2)marker.transform.position, Is.EqualTo(new Vector2(2.5f, 3.5f) + MapManager.TileVisualOffset));
-            var label = _root.transform.Find("Huge Stone/Label").GetComponent<TextMesh>();
+            var label = marker.transform.parent.Find("Label").GetComponent<TextMesh>();
             Assert.That(label.text, Is.EqualTo("Huge Stone"));
             Assert.That(_root.GetComponentsInChildren<Collider2D>(), Is.Empty);
         }

@@ -19,7 +19,7 @@ namespace Core.World
             if (!map.HasRelief || map.TileSize != LowResCamera.PixelsPerUnit)
                 throw new InvalidOperationException($"Map '{map.MapId}' needs relief and {LowResCamera.PixelsPerUnit}-pixel tiles.");
 
-            Maps = new WorldMaps(map.Width, map.Height);
+            Maps = new WorldMaps(map.Width, map.Height, map.ReliefMoisture);
             for (var index = 0; index < Maps.Levels.Length; index++)
             {
                 var level = map.ReliefLevels[index];

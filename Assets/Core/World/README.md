@@ -57,19 +57,24 @@ start at the drops onto the beach; the beach meets the sea without one.
 
 `CliffMeshBuilder` puts along each outline:
 
-- a wall one level tall. Walls facing south stand upright and take the definition's face strip, a random 16 px block
-  for every 16 screen columns, laid out by screen column so pixels stay upright on any curve. Walls facing east or west
-  lean out at their foot (Lean Texels) so they show on screen, and take the side rock, laid out by screen texel. Walls
-  facing north are hidden and left out. A wall with another below it (a tall cliff) takes the body strip; beside a ramp
-  a wall's top and foot follow the ground, so it tapers, in side rock. The growth layer hangs over the top edge of every
-  wall but the lower ones of a tall cliff. Walls are lit by the way they face (east is the away tint) and take no cast
-  shadow, which falls on the ground below;
+- a wall one level tall. South walls stand upright, east and west walls lean out at their feet (Lean Texels), and walls
+  facing mostly north are hidden. Beside a ramp a wall's top and foot follow the ground and taper. All visible walls
+  sample the same rock texture by projected world texel. A hash of each shared edge selects its crack profile, and
+  a second hash picks a block from the matching atlas group. Broad stone tones and moss patches use those coordinates.
+  Moss also hangs over exposed south-facing tops and fades into side walls and ramp tapers. The east-facing tint
+  blends around bends. Cast shadows fall on the ground below;
 - a lip on the higher ground along the top edge, showing the painted ground from a few texels further in;
 - one-pixel outlines along every top edge and every wall's foot (the outer edge of a leaning wall), in the definition's
   outline tint, and a foot shadow under walls facing south.
 
 Everything is pulled a little towards the camera along (0, -1, -1), which keeps its place on screen but sorts it in front
 of the land drawn at the same spot. Ladders stand a little in front of their face.
+
+For cliff art, lay out 16 equal groups of square, power-of-two rock blocks in one row. A group's four bits encode
+west, east, south and north edge profiles, low bit first. Opposite edges with the same profile match pixel for pixel,
+and every block shares the same corner pixel. The optional growth strip uses 16×16 blocks and matching side borders.
+Keep both textures uncompressed to preserve the matching pixels.
+`Core.World.Editor.CliffTests` checks the assigned art's borders and the shared vertices and shading inputs of wall joins.
 
 Collision follows the same outlines at each wall's foot (`Scenery.CreateCliffCollision`): drops of one level are one-way
 ledges, edge colliders with a `PlatformEffector2D` grouped by the side the high ground lies on, solid from the low ground
@@ -109,14 +114,7 @@ whole texels, may wobble by less than a texel on screen.
 `WorldMaps.Slopes` gives each tile a shape: flat, or a ramp rising from its level on the low side (`HeightAt`). A ramp
 rising east or west climbs one level in one tile; a ramp rising north climbs it over two tiles, a lower and an upper
 half (`AddNorthRamp`), cut into the higher ground. Ramps rising south would face away from the camera and are not used.
-`WorldMapGenerator.AddRamps` turns path tiles into ramps where the path climbs one level and the ground in front and
-behind fits, up to `rampWidth` tiles wide and `rampSpacing` tiles apart; the location keeps the house and its margin
-flat and plants no trees on ramps. `minimumPlateau` merges small plateaus and evens out one-tile strips, and
-`northRise` tilts the ground up towards the north so most steps become cliffs facing the camera.
-
-`WorldMapGenerator.AddLadders` runs first and puts ladders where a path meets a straight cliff one level high facing
-south, twice `rampSpacing` apart; ramps then keep their spacing from the ladders. The location paves every second north
-ramp, with a tile before and after it, so it shows as stairs.
+Vulcanus authors the ramp and ladder positions in the map's relief.
 
 ### Ladders
 
@@ -134,11 +132,6 @@ and input pressing sideways holds the walk cycle on its first frame. Climbing ov
 (`Art/AirShadow.png`, `AirShadowMedium.png`, `AirShadowSmall.png`). Breaking into a run from standing or walking
 kicks up a short puff of dust behind the feet, and landing from a jump, drop or hop one at the feet (`Art/Dust0..3.png`, played by `DustPuff`).
 
-Turning on **Slope Showcase** on the location replaces the generated world with `SlopeShowcase`, a small hand-made
-layout in front of the house for judging how elevation looks: a terrace reached by a north ramp and a raised block with
-a north, an east and a west ramp and a ladder up its south face. A cobbled path leads up the terrace ramp, so it shows as
-stairs.
-
 Ramps rising east or west shear into one-texel diagonal steps. A ramp rising north covers one and a half tiles of
 screen per tile, so its painted ground (see Ground materials) is stretched on screen there. The level map carries each tile's slope in its green
 channel.
@@ -146,20 +139,21 @@ channel.
 ### Ground materials
 
 The generated location draws its ground from a `GroundMaterialMap`: one `GroundMaterial` per cell at 4×4 cells per
-tile, filled by `WorldMapGenerator.GenerateMaterials` (dirt, mud and gravel paths, stone on rocky high ground, sand on
-dry low ground, forest floor in woods, grass elsewhere). Grass dominates; the other materials only show where their
-noise peaks. The location adds a cobbled yard in front of the house. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
+tile, filled from the Vulcanus map's surfaces. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
 gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
 
 The ground is painted once when the location loads (`GroundPainter`, proof of concept) into a texture with one texel
 per world texel, which the land shader and the cliff lips show. The location's **Terrain Palette** holds one
 `TerrainDefinition` per material (`Art/Ground`): its tiles, 16 px variants of which every world tile picks one by
-hash, and detail scattered over it. Materials are stacked in the enum's order: next to a cell stacked higher, a texel is
-taken over by that material within a ragged reach of up to 2.5 texels, so borders are crisp texel steps that do not
+hash, and detail scattered over it. Materials are stacked by the palette's overlap priority. A higher-priority surface
+can reach into its neighbor by the palette's default width or its transition width for that pair. Borders are texel steps that do not
 follow the cell grid. Texels that border a material stacked lower take the palette's rim tint. Then each definition's
 scatter stamps its detail (tufts and flowers on grass, pebbles on dirt, shells on sand, twigs on forest floor) at random
-spots where the material covers the stamp and a margin around it. Tiles and stamps are generated placeholders, split
-from the old ground sheet `Art/GroundTiles.png`.
+spots where the material covers the stamp and a margin around it. The sand definition also uses
+`Art/Ground/BeachShells.png` for scallops, spiral shells and mussel clusters. **Beach Only** places this detail
+on low island sand near the sea and on the shallow shelf, where the wash can pass over it.
+**Per Tile** controls overall density. **Rarity** names each stamp from left to right and gives it a relative weight.
+The large mussel cluster has one chance in 100 per coastal stamp. Empty rarity lists give every stamp equal odds.
 
 ### Farmland, objects on the ground and picking
 
@@ -268,23 +262,24 @@ world as one sprite. Textures need their empty areas filled with border colour, 
 
 ## Island preview
 
-**Tools > World > Island Preview** shows the island of the open scene's generated location outside play mode, as the
-game draws it (`GeneratedLocation.BuildIslandPreview`, the same scenery build the location uses): land, sea, cliffs,
-trees and objects, without collision, characters or spawned objects, through the world's sheared low-res camera
-(`LowResCamera.Aim`). Drag to look around, scroll to zoom. It rebuilds when the island's map or anything under
-`Assets/Core/World` reimports or is edited, such as a terrain definition, and steps aside while the game plays. Unity
-imports a map saved in Vulcanus once its window gets focus.
+**Tools > World > Island Preview** shows the open scene's imported island outside play mode. It renders the imported
+scenery through the world's sheared low-res camera (`LowResCamera.Aim`). Drag to look around and scroll to zoom.
+Saving terrain art or saving the map in Vulcanus updates the preview after Unity imports the changes. The preview
+steps aside while the game plays.
 
-## Generated location (integration)
+## Imported 3D maps
 
-`Assets/Scenes/GeneratedLocation.unity` runs the real game on a generated world: press Play and the level manager
-spawns the main character in front of the house; the game systems and HUD load as on any map.
+`Assets/Scenes/GeneratedLocation.unity` runs the game on the Vulcanus Test Island. Press Play to start at the landing
+with the regular game systems and HUD.
 
-`GeneratedLocation` assembles the terrain in `Awake`, before the level manager enters the location, and builds the
-scenery through `Scenery`. `WorldMapGenerator` supplies the procedural house terrain. The runtime
-`VulcanusImportedMap` gives routines and Lua the location's map identity and gives `MapManager` the
-`GroundCanvas`. The canvas supplies terrain, farmability and freshwater on the unit grid anchored at the world
-origin and draws farmland on the painted ground. The location adds a `Grid` for overlay tilemaps.
+Assign a **Terrain Style** to a Vulcanus map's Unity importer to bake 3D terrain through `Scenery`. The imported
+prefab contains the terrain meshes, colliders, navigation, anchors and spawn placements. The Test Island play scene
+uses `base:generated_world` as its existing runtime map ID. The catalog scene for the same source uses
+`base:test_island`.
+
+`TerrainMap` binds the imported terrain to the live scene. It gives `MapManager` a `GroundCanvas`, which supplies
+terrain, farmability and freshwater and draws farmland changes on the painted ground. The imported grid holds overlay
+tilemaps.
 
 The scenery sits half a tile below the logical cells, exactly like imported maps (`MapManager.TileVisualOffset`): the
 world takes that offset as its origin (`_WorldOrigin` in the shaders), so navigation, interaction and Lua
@@ -308,24 +303,36 @@ jumping. Regular tilemap scenes use their baked collision grid.
 
 ### Authored terrace
 
+Open **Terrain** in the Vulcanus project explorer and choose a surface such as **Sand** or **Grass**. Each surface
+has its own document, history and `terrain/*.terrain.json` source. **Terrain Palette** holds the default transition
+settings and coast audio. Unity imports `terrain.terrainpalette` and its referenced surfaces for the island and
+authored terrace. Use the shared Save and Save All commands to write changes.
+The Terrain editor shows each tile or stamp with its relative frequency. Importing art or audio copies it into the
+Vulcanus project's assets. Unity generates footstep cues from the palette's walk and run clips, volume and pitch range.
+
+Variations are evaluated from top to bottom. Each rule limits where a patch can grow, and coverage and patch size
+control its distribution inside that area. `random` applies everywhere on the surface, `height > 1` uses the
+drawn height in levels, `shore < 2` uses distance to the sea in tiles, and `moisture < 0.4` uses the island bake's
+moisture in 0–1. Older island maps need a rebake to supply moisture. Dry maps have no shoreline distance. Rules
+that require an unavailable map field do not match.
+
 Open `Assets/Scenes/Maps/authored-terrace.unity` and press Play to start in the lower yard. In Vulcanus, edit
 `base:authored-terrace` to change the height or surface of the cobblestone path and terrace. Reimporting the map updates
 the scene's source. The north ramp is the walking route to the `house-door` anchor. The cliff blocks walking up from
 the rest of the yard.
 
-**Authored Terrain** on `GeneratedLocation` takes a dry imported map with relief, a terrain surface on every tile and
-one anchor tagged `debug_spawn_point`. **Island Ground** maps its terrain types to the existing ground materials. The
-scene's house requires flat ground across its entire footprint. Its position stays in the scene's **House** settings
+The terrace's terrain style uses a dry map with relief, a terrain surface on every tile and
+one anchor tagged `debug_spawn_point`. The terrain palette maps the map terrain IDs to ground materials. The
+scene's house requires flat ground across its entire footprint. Its position lives in the terrain style's **House** settings
 and its height comes from the painted terrace. The location uses the map's ID and anchors for character navigation.
-The source is exclusive with **Island** and **Slope Showcase**.
 
 Islands baked in Vulcanus carry their ground shape in the map's `relief` block. The map importer stores it on
 `VulcanusImportedMap` (`ReliefLevels`, `ReliefSlopes`, `Ladders`) in `WorldMaps`' tile order, row-major from the
 south-west corner, and rejects relief that does not cover every tile, uses an unknown slope or puts a ladder at the
 top row. Negative levels are water depth.
 
-Set **Island** on the generated location to such an imported map to build the world from it instead of generating one
-(`BakedIsland`). The island stands one level higher than baked, since the height field starts at level 0: the seabed lies
+Enable **Is Island** in the terrain style to read an island bake (`BakedIsland`).
+The island stands one level higher than baked, since the height field starts at level 0: the seabed lies
 at level 0, one level below the beach, whatever its depth. Ramps and ladders come from the bake; the location adds no
 house, ramps, ladders or trees. **Island ground** gives the ground material for each terrain type of the island's
 terrain layer, and a terrain type missing from it fails the location. The seabed is sand. The edge of the sand is
@@ -355,13 +362,17 @@ highlight outlines upright sprites with `World/Sprite Outline` (`Art/PixelSprite
 The island's sea (`Scenery.CreateSea`) is one flat surface over the whole map at `SeaLevel`, one texel below the beach,
 so the sand meets the water; all land stands higher and hides it through the depth test. It is drawn with
 `World/Ocean` (`Art/PixelOcean.shader`, material `Art/PixelOcean.mat`) in a Mediterranean look, set on the material:
-seven depth colors blend from clear turquoise over the sand to sapphire open sea. Sunlit filaments fade across the
-shelf. On the land material, **Seagrass tip travel** sets the bend in logical pixels and **Seagrass sway period**
+seven depth colors blend smoothly from clear turquoise over the sand to sapphire open sea. Broken sunlight filaments fade across the
+shelf. **Surface Animation FPS** sets how often swells, surf, foam and sunlit filaments update. Zero uses the sea
+profile's animation rate. This material setting can be tuned in Play Mode and water interactions keep their profile
+rate. On the land material, **Seagrass tip travel** sets the bend in logical pixels and **Seagrass sway period**
 sets the seconds per cycle. Grounded walking and running steps leave alternating prints on the movement effects'
 **Footprint Surfaces** (sand by default). Each sole darkens the ground and fades in five seconds.
-Through the shallows the land shader shows rippled sand, patches of stone and seagrass anchored to the
-terrain. Offshore, the faces of a travelling swell and two crossing ripples catch the light. Breaking waves leave lacy foam. Sand darkens
-where a wave reached it and dries over one wave period from the moment the retreating edge passes that texel.
+Through the shallows the land shader shows rippled sand, scattered pebbles and pale limestone shelves with seagrass.
+Offshore, short ripple strokes grow, drift with the swell and disappear. Breaking waves leave lacy foam. Sand darkens
+where the wash soaks in. Foam and water fade at the furthest reach, leaving a damp outline that dries between waves.
+On the ocean material, **Breaker intensity** widens the wash and whitewater and adds a lull after each breaker.
+At zero, breakers follow the shore wash period. At one, they arrive half as often. The surf audio follows the same interval.
 `_TideOffset` shifts the visual waterline in logical pixels across the shelf (positive inland). The sea mesh height and
 collision boundary still use `Scenery.SeaLevel`. The ocean
 `WaterProfile` (**Sea profile**, `Content/Water/IslandSea`) gives only the animation rate, swell direction, which
@@ -374,13 +385,15 @@ standing in the island's sea raise no foam, splash or wake yet. The map's `swell
 `VulcanusImportedMap.SwellDirection`) replaces the profile's. Object reflections are not ported. The surface fades over
 the profile's beach slope near the shore, which shows the sand shelf beneath it.
 
+Coastal gusts travel across the shallows and bend grass tufts inland from the beach. Both surfaces read the same front.
+**Shallows Width Variation** on the ocean material makes the tinted water extend farther offshore along some stretches
+of coast. The painted ground's alpha marks grass exposed to the wind and clears the effect on tilled soil.
+
 ## Known limits
 
 - The preview scene has no production location spawn target, so `LevelManager` logs an error.
 - The noise demo's ground has no grass/dirt transition tiles. Plateau edges are shader marks, not edge art.
 - The ground tiles and scatter stamps are placeholders. Stone, gravel and cobblestone use the dirt footstep sound.
-- The cliff art (`Art/CliffRock*.png`, `Art/CliffGrowth.png`) is generated placeholder art. Where a wall facing south
-  turns into a side band, the two textures meet with a seam; corner pieces would close it.
 - Plain sprites (walker, stalls) cast no shadows; only proxies do. Trees and houses do not block walking.
 - Proxy sizes and the tree ground pixel are POC settings, not authored content.
 - In the generated location sprites are shadowed from the tile level map, not the height field. Only north ramps on

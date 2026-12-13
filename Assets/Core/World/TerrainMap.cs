@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Character;
+using Core.Events;
+using Core.Location;
+using Core.Tile;
+using Core.Tile.Vulcanus;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using VContainer;
+
+namespace Core.World
+{
+    /// <summary>Binds an imported 3D terrain to the camera, farmland and characters when its scene is played.</summary>
+    public sealed class TerrainMap : MonoBehaviour, IEventListener<CharacterLocationEvent>
+    {
+        private static readonly Vector2 Origin = MapManager.TileVisualOffset;
+        private static readonly int PaintedGround = Shader.PropertyToID("_PaintedGround");
+
+        [SerializeField] private TerrainMapStyle style;
+        [SerializeField] private Transform sceneryRoot;
+        [SerializeField] private MeshRenderer land;
+        [SerializeField] private MeshRenderer cliffs;
+        [SerializeField] private Collider2D[] ledges;
+        [SerializeField] private float[] aprons;
+        [SerializeField] private Sprite footprint;
+        [SerializeField] private MeshRenderer ocean;
+        [SerializeField] private Texture2D oceanDistances;
+        [SerializeField] private MeshRenderer[] ponds;
+        [SerializeField] private Texture2D pondDistances;
+        [SerializeField] private float[] inlandDistances;
+        [SerializeField] private bool terrainPreview;
+        [SerializeField] private Material terrainPreviewMaterial;
+
+        [Inject] private CharacterManager _characters;
+        private readonly Dictionary<GameCharacter, MovementEffects> _movement = new();
+        private TerrainGround _ground;
+        private GroundCanvas _canvas;
+        private TerrainDefinition[] _terrainDefinitions;
+        private WorldLook _look;
+        private CameraFollow _follow;
+        private GroundSurface _surface;
+
+        internal TerrainMapStyle Style => style;
+
+#if UNITY_EDITOR
+        internal static TerrainMap Bake(VulcanusImportedMap map, TerrainMapStyle style, Action<UnityEngine.Object> addAsset)
+        {
+            style.Validate(map);
+            var terrain = map.gameObject.AddComponent<TerrainMap>();
+            terrain.style = style;
+            var source = new TerrainSource(map, style);
+            terrain.BakeScenery(map, source, addAsset);
+            return terrain;
+        }
+
+        private void BakeScenery(VulcanusImportedMap map, TerrainSource source, Action<UnityEngine.Object> addAsset)
+        {
+            var root = new GameObject("Terrain scenery");
+            sceneryRoot = root.transform;
+            sceneryRoot.SetParent(transform, false);
+            var maps = source.Maps;
+            var island = source.Island;
+            var heights = source.Heights;
+            var blocked = new List<Vector2Int>(source.Trees);
+            using var scenery = new Scenery(maps, Origin, sceneryRoot);
+            inlandDistances = island != null ? ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange) : null;
+            var canvas = new GroundCanvas(source.Materials, maps, heights, style.terrainPalette, TerrainMapStyle.Seed, island,
+                inlandDistances);
+            var landObject = scenery.CreateLand(heights, source.Materials, canvas, style.landMaterial,
+                island != null ? Scenery.SeaLevel : null);
+            land = landObject.GetComponent<MeshRenderer>();
+            var curves = scenery.CreateCliffs(landObject, heights, style.cliff, style.cliffMaterial, style.cliffShadowMaterial,
+                island != null ? 2 : 1);
+            cliffs = sceneryRoot.Find("Cliffs").GetComponent<MeshRenderer>();
+            ledges = scenery.CreateCliffCollision(curves, heights, style.cliff).ToArray();
+            aprons = CliffMeshBuilder.Aprons(curves, heights, style.cliff);
+            footprint = scenery.CreateFootprintSprite();
+            scenery.CreateLadders(heights, style.ladderSprite, style.spriteMaterial);
+            scenery.CreateTrees(source.Trees, heights, style.tree, style.treeGroundPixel, style.treeProxy, style.hybridMaterial);
+            if (island != null)
+            {
+                blocked.AddRange(island.Water);
+                ocean = scenery.CreateSea(heights, style.seaProfile, style.oceanMaterial, map.SwellDirection, out oceanDistances)
+                    .GetComponent<MeshRenderer>();
+                ponds = scenery.CreatePonds(map.DrawnWater, island.PondWater, island.PondCount, style.pondMaterial,
+                    style.seaProfile, out pondDistances);
+                scenery.CreateShoreCollision(heights);
+                scenery.CreateDecorations(island.Decorations, heights, style.spriteMaterial);
+                scenery.CreatePlaceholders(island.Placeholders, heights);
+            }
+            if (source.HouseLevel is { } level)
+            {
+                foreach (var tile in style.house.Footprint.allPositionsWithin) blocked.Add(tile);
+                scenery.CreateHouse(style.house, level, style.houseKit, style.houseMaterial);
+            }
+            scenery.CreateEnclosure(WalkableArea.Find(maps, blocked), blocked);
+            var navigation = maps.CreateNavigationGrid(blocked);
+            navigation.BakeTerrainSteps();
+            map.SetNavigationCostGrid(navigation);
+            if (source.Spawn is { } position)
+            {
+                var spawn = new GameObject("Spawn point", typeof(SpawnPoint));
+                spawn.transform.SetParent(sceneryRoot, false);
+                spawn.transform.localPosition = position;
+            }
+            scenery.TransferAssets(addAsset);
+        }
+#endif
+
+        private void Awake()
+        {
+            var map = GetComponent<VulcanusImportedMap>();
+            style.effects.Validate();
+            TerrainSource source;
+#if UNITY_EDITOR
+            if (TestCourse is { } course)
+            {
+                sceneryRoot.gameObject.SetActive(false);
+                source = course;
+                BakeScenery(map, source, _testAssets.Add);
+            }
+            else
+#endif
+                source = new TerrainSource(map, style);
+            var pixelCamera = gameObject.scene.GetRootGameObjects()
+                .Select(root => root.GetComponentInChildren<LowResCamera>()).FirstOrDefault(camera => camera);
+            if (!pixelCamera || !pixelCamera.TryGetComponent(out _follow))
+                throw new InvalidOperationException($"Terrain map '{map.MapId}' needs a low-resolution camera with CameraFollow.");
+            pixelCamera.Focus = new Vector2(source.Maps.Width, source.Maps.Height) * 0.5f;
+
+            _look = ApplyLook(map, source);
+            _canvas = new GroundCanvas(source.Materials, source.Maps, style.terrainPalette,
+                (Texture2D)land.sharedMaterial.GetTexture(PaintedGround), source.Island, source.Island != null);
+            var properties = new MaterialPropertyBlock();
+            properties.SetTexture(PaintedGround, _canvas.Texture);
+            land.SetPropertyBlock(properties);
+            cliffs.SetPropertyBlock(properties, 0);
+            map.GroundCanvas = _canvas;
+            _ground = new TerrainGround(source.Heights, source.Maps.Ladders, aprons);
+            _surface = new GroundSurface(source.Heights, style.spriteMaterial, Origin, pixelCamera);
+            GroundSurface.Current = _surface;
+            _terrainDefinitions = style.terrainPalette.ByMaterial();
+            if (ocean && source.Island != null)
+                ocean.gameObject.AddComponent<ShoreSurf>().Configure(_characters, style.oceanMaterial, source.Heights,
+                    inlandDistances, style.terrainPalette.surfLoop);
+            if (terrainPreview)
+            {
+                var preview = new GameObject("Terrain preview", typeof(TerrainPreview));
+                preview.transform.SetParent(transform, false);
+                preview.transform.localPosition = Origin;
+                preview.GetComponent<TerrainPreview>().Show(source.Heights, source.Materials, terrainPreviewMaterial,
+                    land.gameObject, pixelCamera);
+            }
+        }
+
+        internal WorldLook ApplyPreview()
+        {
+            var map = GetComponent<VulcanusImportedMap>();
+            return ApplyLook(map, new TerrainSource(map, style));
+        }
+
+        private WorldLook ApplyLook(VulcanusImportedMap map, TerrainSource source)
+        {
+            if (source.Island != null)
+            {
+                Scenery.ApplyWater(ocean, style.seaProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection);
+                foreach (var pond in ponds) Scenery.ApplyWater(pond, style.seaProfile, pondDistances, Scenery.PondShoreRange);
+            }
+            var occluders = new OccluderField(source.Maps);
+            foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);
+            if (source.HouseLevel is { } level) occluders.AddHouse(style.house, level);
+            return new WorldLook(source.Maps, occluders, style.shadowPerLevel, style.awayTint, style.shadowTint, Origin);
+        }
+
+        private void OnEnable() => this.Subscribe<CharacterLocationEvent>();
+        private void OnDisable() => this.Unsubscribe<CharacterLocationEvent>();
+
+        public void OnEvent(CharacterLocationEvent change)
+        {
+            var character = change.Character;
+            if (!change.Entered)
+            {
+                if (_movement.Remove(character, out var departing)) Detach(departing);
+                return;
+            }
+            if (SceneManager.GetActiveScene() != gameObject.scene || _movement.ContainsKey(character)) return;
+            var movement = character.gameObject.AddComponent<TerrainMovement>();
+            movement.Bind(_ground, ledges, style.spriteMaterial, style.airShadows, style.shadowMaterial);
+            var effects = character.gameObject.AddComponent<MovementEffects>();
+            effects.Bind(style.effects, _canvas.Materials, _ground, style.shadowMaterial, transform, footprint, _terrainDefinitions);
+            _movement.Add(character, effects);
+            if (character == _characters.MainCharacter) _follow.Follow(movement);
+        }
+
+        private static void Detach(MovementEffects effects)
+        {
+            if (!effects) return;
+            Destroy(effects.Movement);
+            Destroy(effects);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var effects in _movement.Values) Detach(effects);
+            _look?.Dispose();
+            if (_canvas != null) Destroy(_canvas.Texture);
+            if (GroundSurface.Current == _surface) GroundSurface.Current = null;
+#if UNITY_EDITOR
+            foreach (var asset in _testAssets) Destroy(asset);
+#endif
+        }
+
+#if UNITY_EDITOR
+        internal static TerrainSource TestCourse { get; set; }
+        private readonly List<UnityEngine.Object> _testAssets = new();
+#endif
+
+        internal sealed class TerrainSource
+        {
+            public WorldMaps Maps { get; }
+            public GroundMaterialMap Materials { get; }
+            public TerrainHeightField Heights { get; }
+            public IReadOnlyList<Vector2Int> Trees { get; } = Array.Empty<Vector2Int>();
+            public BakedIsland Island { get; }
+            public int? HouseLevel { get; }
+            public Vector2? Spawn { get; }
+
+            public TerrainSource(VulcanusImportedMap map, TerrainMapStyle style)
+            {
+                if (style.isIsland)
+                {
+                    Island = new BakedIsland(map, style.terrainPalette.mapTerrain, style.tree.ObjectId);
+                    Maps = Island.Maps;
+                    Materials = Island.Materials;
+                    Trees = Island.Trees;
+                    Spawn = Island.Landing + new Vector2(0.5f, 1);
+                }
+                else
+                {
+                    var authored = new AuthoredTerrain(map, style.terrainPalette.mapTerrain, style.house.Footprint);
+                    Maps = authored.Maps;
+                    Materials = authored.Materials;
+                    HouseLevel = authored.HouseLevel;
+                }
+                Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed);
+                if (Island != null)
+                    Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), style.seaProfile.oceanBeachSlopePixels, 1);
+            }
+
+#if UNITY_EDITOR
+            internal TerrainSource(WorldMaps maps, GroundMaterialMap materials, IReadOnlyList<Vector2Int> trees, Vector2 spawn)
+            {
+                Maps = maps;
+                Materials = materials;
+                Trees = trees;
+                Spawn = spawn;
+                Heights = new TerrainHeightField(maps, TerrainMapStyle.Seed);
+            }
+#endif
+        }
+    }
+}

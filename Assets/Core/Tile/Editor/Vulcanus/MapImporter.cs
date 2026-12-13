@@ -24,7 +24,7 @@ namespace Core.Tile.Editor.Vulcanus
     {
         private const float DefaultOverlayAlpha = 0.5f;
 
-        public static void ImportMap(AssetImportContext ctx, int shorelineDistancePixels = 32)
+        public static void ImportMap(AssetImportContext ctx, int shorelineDistancePixels = 32, TerrainMapStyle terrainStyle = null)
         {
             var dto = VulcanusImportHelpers.LoadDto<MapDto>(ctx.assetPath);
             ctx.DependsOnCustomDependency(CatalogDiscovery.DependencyName<SpawnedObject>());
@@ -93,6 +93,14 @@ namespace Core.Tile.Editor.Vulcanus
                 grid.cellLayout = GridLayout.CellLayout.Rectangle;
                 grid.cellSize = Vector3.one;
                 var floorRoots = ImportFloors(mapRoot.transform, dto, mapId);
+                Transform objectSource = null;
+                if (terrainStyle)
+                {
+                    if (floorRoots.Count > 0)
+                        throw new InvalidOperationException($"3D terrain map '{mapId}' requires a single ground plane.");
+                    objectSource = new GameObject("Object source").transform;
+                    objectSource.SetParent(mapRoot.transform, false);
+                }
                 // Content on a floor goes under the floor's root, content on every floor under the map's.
                 Transform ContentRoot(string floor) => floor == null ? mapRoot.transform : floorRoots[floor];
 
@@ -121,7 +129,7 @@ namespace Core.Tile.Editor.Vulcanus
 
                     if (string.Equals(layer.Kind, "object", StringComparison.OrdinalIgnoreCase))
                     {
-                        SpawnObjectLayer(ContentRoot(layer.Floor), layer, height, tileSize, objectsById, placedObjects);
+                        SpawnObjectLayer(objectSource ? objectSource : ContentRoot(layer.Floor), layer, height, tileSize, objectsById, placedObjects);
                         continue;
                     }
 
@@ -197,8 +205,9 @@ namespace Core.Tile.Editor.Vulcanus
                         height,
                         tileSize,
                         catalog);
-                    VulcanusMapTriggerImporter.SpawnColliders(ContentRoot(floor),
-                        spatial.Collisions.Where(collision => collision?.Floor == floor).ToList(), height, tileSize);
+                    if (!terrainStyle)
+                        VulcanusMapTriggerImporter.SpawnColliders(ContentRoot(floor),
+                            spatial.Collisions.Where(collision => collision?.Floor == floor).ToList(), height, tileSize);
                 }
 
                 var plowedTilemap = CreateTilemapLayer(gridGo.transform, "FarmLand_Plowed", 10, DefaultOverlayAlpha);
@@ -216,6 +225,18 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
                 mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
+
+                if (terrainStyle)
+                {
+                    var stylePath = AssetDatabase.GetAssetPath(terrainStyle);
+                    foreach (var dependency in AssetDatabase.GetDependencies(stylePath))
+                        ctx.DependsOnArtifact(dependency);
+                    var assetIndex = 0;
+                    TerrainMap.Bake(mapComponent, terrainStyle, asset => ctx.AddObjectToAsset($"terrain-{assetIndex++}", asset));
+                    foreach (Transform layer in gridGo.transform)
+                        if (layer != overlayTilemap.transform) layer.gameObject.SetActive(false);
+                    objectSource.gameObject.SetActive(false);
+                }
 
                 ctx.AddObjectToAsset("map", mapRoot);
                 ctx.SetMainObject(mapRoot);
@@ -338,7 +359,9 @@ namespace Core.Tile.Editor.Vulcanus
             foreach (var foot in ladders)
                 if (foot.x < 0 || foot.x >= width || foot.y < 0 || foot.y >= height - 1)
                     throw new InvalidOperationException($"Map '{mapId}' has a ladder at {foot.x},{foot.y} with no tile above it.");
-            map.SetRelief(relief.Levels.ToArray(), slopes, ladders);
+            if (relief.Moisture != null && (relief.Moisture.Count != cells || relief.Moisture.Exists(value => !(value >= 0 && value <= 1))))
+                throw new InvalidOperationException($"Map '{mapId}' needs one moisture value from 0 to 1 per tile.");
+            map.SetRelief(relief.Levels.ToArray(), slopes, ladders, relief.Moisture?.ToArray());
         }
 
         // ── Location data ─────────────────────────────────────────────────────

@@ -19,8 +19,14 @@ namespace Core.Tile.Vulcanus
         [SerializeField] private int height;
         [SerializeField] private byte[] costs;
         [SerializeField] private bool[] blocked;
-        // Set by maps built at runtime; baked maps have none and allow every step.
+        [SerializeField] private byte[] terrainSteps;
         [NonSerialized] private Func<Vector2Int, Vector2Int, bool> canStep;
+
+        private static readonly Vector2Int[] Directions =
+        {
+            Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down,
+            new(1, 1), new(1, -1), new(-1, 1), new(-1, -1),
+        };
 
         public int Width => width;
         public int Height => height;
@@ -52,7 +58,29 @@ namespace Core.Tile.Vulcanus
         /// <summary>
         /// Whether a character may step from a cell to a neighbouring one, both walkable. Only maps with heights limit it.
         /// </summary>
-        public bool CanStep(Vector2Int from, Vector2Int to) => canStep == null || canStep(from, to);
+        public bool CanStep(Vector2Int from, Vector2Int to)
+        {
+            if (canStep != null) return canStep(from, to);
+            if (terrainSteps == null || terrainSteps.Length == 0) return true;
+            var direction = Array.IndexOf(Directions, to - from);
+            return direction >= 0 && Contains(from) && (terrainSteps[from.y * width + from.x] & (1 << direction)) != 0;
+        }
+
+        internal void BakeTerrainSteps()
+        {
+            terrainSteps = new byte[costs.Length];
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                var from = new Vector2Int(x, y);
+                for (var i = 0; i < Directions.Length; i++)
+                {
+                    var to = from + Directions[i];
+                    if (Contains(to) && canStep(from, to)) terrainSteps[y * width + x] |= (byte)(1 << i);
+                }
+            }
+            canStep = null;
+        }
 
         public int GetCost(Vector2Int cell)
         {

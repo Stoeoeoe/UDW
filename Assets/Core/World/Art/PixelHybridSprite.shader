@@ -8,8 +8,8 @@ Shader "World/HybridSprite"
     Properties
     {
         [PerRendererData] _MainTex ("Sprite sheet", 2D) = "white" {}
-        [PerRendererData] _ProxyCenter ("Canopy center (x, y, height)", Vector) = (0, 0, 0, 0)
-        [PerRendererData] _ProxyRadii ("Canopy radius (x), half height (y)", Vector) = (1, 1, 0, 0)
+        _ProxyCenter ("Canopy center (x, y, height)", Vector) = (0, 0, 0, 0)
+        _ProxyRadii ("Canopy radius (x), half height (y)", Vector) = (1, 1, 0, 0)
         _AwayBelow ("Away tint below this sun facing (0 = only faces turned away)", Range(0, 1)) = 0.35
     }
 

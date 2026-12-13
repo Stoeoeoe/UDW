@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 namespace Core.World.Editor
 {
     /// <summary>
-    /// Plays the real player over a course of cliffs laid out in code (<see cref="GeneratedLocation.Course"/>), driven by
+    /// Plays the real player over a course of cliffs laid out in code, driven by
     /// key presses, walking and running, and checks that it never ends up inside a wall or a collider, never gets stuck,
     /// and only climbs where it may. The course, 36 by 22 tiles of grass:
     /// - a low plateau one level up over x 2 to 13 and y 10 up, with a north ramp up its south face at x 8, a ladder up it
@@ -26,7 +26,7 @@ namespace Core.World.Editor
     {
         private const string Scene = "Assets/Scenes/GeneratedLocation.unity";
 
-        private static GeneratedLocation.TestCourse Course(Vector2 feet)
+        private static TerrainMap.TerrainSource Course(Vector2 feet)
         {
             var maps = new WorldMaps(36, 22);
             for (var y = 10; y < 22; y++)
@@ -40,11 +40,8 @@ namespace Core.World.Editor
             var materials = new GroundMaterialMap(36, 22);
             materials.FillTiles(new RectInt(0, 0, 36, 22), GroundMaterial.Grass);
             // Characters stand about a tile below their root.
-            return new GeneratedLocation.TestCourse
-            {
-                Maps = maps, Materials = materials, Trees = new[] { new Vector2Int(11, 9), new Vector2Int(24, 9) },
-                Spawn = feet + Vector2.up,
-            };
+            return new TerrainMap.TerrainSource(maps, materials,
+                new[] { new Vector2Int(11, 9), new Vector2Int(24, 9) }, feet + Vector2.up);
         }
 
         private InputSettings.BackgroundBehavior _background;
@@ -81,7 +78,7 @@ namespace Core.World.Editor
             settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             var test = TestContext.CurrentContext.Test;
-            GeneratedLocation.Course = Course(Starts[test.MethodName](test.Name.EndsWith("(True)")));
+            TerrainMap.TestCourse = Course(Starts[test.MethodName](test.Name.EndsWith("(True)")));
             EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
             yield return new EnterPlayMode();
             var deadline = Time.realtimeSinceStartup + 20f;
@@ -92,7 +89,7 @@ namespace Core.World.Editor
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline),
                     $"The course must finish loading (level manager {(bool)level}, scene ready {level && level.SceneReady}, " +
-                    $"player {(bool)player}, location {(bool)Object.FindAnyObjectByType<GeneratedLocation>()}, playing {Application.isPlaying}).");
+                    $"player {(bool)player}, terrain {(bool)Object.FindAnyObjectByType<TerrainMap>()}, playing {Application.isPlaying}).");
                 yield return null;
             }
 
@@ -106,7 +103,7 @@ namespace Core.World.Editor
         public IEnumerator Leave()
         {
             Press();
-            GeneratedLocation.Course = null;
+            TerrainMap.TestCourse = null;
             if (Application.isPlaying) yield return new ExitPlayMode();
             InputSystem.settings.backgroundBehavior = _background;
             InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;

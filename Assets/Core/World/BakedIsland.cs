@@ -69,7 +69,7 @@ namespace Core.World
                 if (!materials.TryAdd(entry.terrainId, entry.material))
                     throw new InvalidOperationException($"Island ground lists terrain '{entry.terrainId}' twice.");
 
-            Maps = new WorldMaps(map.Width, map.Height);
+            Maps = new WorldMaps(map.Width, map.Height, map.ReliefMoisture);
             var water = new List<Vector2Int>();
             for (var i = 0; i < Maps.Levels.Length; i++)
             {
