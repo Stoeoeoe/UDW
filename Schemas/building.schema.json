@@ -70,6 +70,7 @@
                 "type": "array", "minItems": 2, "maxItems": 2,
                 "items": {"type": "integer", "minimum": 1}
               },
+              "feature": {"type": "string", "description": "The feature this block was stamped from; it moves and goes with it."},
               "roof": {
                 "oneOf": [
                   {
@@ -145,6 +146,21 @@
             }
           }
         },
+        "features": {
+          "type": "array",
+          "description": "Placed kit modules, such as a belfry. Each was stamped into a block and windows that carry its ID in `feature`; placing it again, or moving it, stamps them anew.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "module", "x", "y"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "module": {"type": "string", "description": "A module of the building's kit."},
+              "x": {"type": "integer", "minimum": 0},
+              "y": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
         "windows": {
           "type": "array",
           "items": {
@@ -158,7 +174,8 @@
               "side": {"enum": ["north", "south", "east", "west"]},
               "size": {"enum": ["small", "medium", "large"]},
               "bottom": {"type": "number", "minimum": 0},
-              "halfStep": {"type": "boolean", "description": "Half a tile further along the wall (east on north and south walls, south on east and west walls), centred on the line to the next tile."}
+              "halfStep": {"type": "boolean", "description": "Half a tile further along the wall (east on north and south walls, south on east and west walls), centred on the line to the next tile."},
+              "feature": {"type": "string", "description": "The feature this window was stamped from."}
             }
           }
         }

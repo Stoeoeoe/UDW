@@ -71,6 +71,34 @@ const adornmentRule = z.strictObject({
   .refine(({ mode, walls }) => !walls.includes('roof') || (walls.length === 1 && mode === 'scatter'),
     'A roof rule scatters details on the roof alone.');
 
+const moduleRoof = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('flat') }),
+  z.strictObject({ kind: z.literal('gable'), ridge: z.enum(['x', 'y']), rise: z.number().positive() }),
+  z.strictObject({ kind: z.literal('hip'), rise: z.number().positive() }),
+  z.strictObject({ kind: z.literal('shed'), side: z.enum(['north', 'south', 'east', 'west']), rise: z.number().positive() }),
+]);
+/**
+ * A block a building can place by name, such as a belfry or a wind tower: its footprint, storeys, roof and the windows
+ * in its walls, positioned in tiles from its north-west corner. Each kit defines the modules it offers its own way.
+ */
+const featureModule = z.strictObject({
+  id: ruleId,
+  name: z.string().trim().min(1),
+  width: z.number().int().min(1), depth: z.number().int().min(1),
+  storeys: z.number().int().min(1),
+  /** Wall head in tiles; without it, the kit's storey height times the storeys. */
+  height: z.number().positive().optional(),
+  roof: moduleRoof,
+  windows: z.array(z.strictObject({
+    id: ruleId,
+    x: z.number().int().min(0), y: z.number().int().min(0),
+    side: z.enum(['north', 'south', 'east', 'west']),
+    size: z.enum(['small', 'medium', 'large']),
+    bottom: z.number().min(0),
+    halfStep: z.boolean().optional(),
+  })),
+});
+
 export const FACADE_BAYS = ['edge', 'middle', 'entrance'] as const;
 /**
  * Puts a window in every bay of the walls with a role that the rule's bay kinds and storeys match, unless something
@@ -247,6 +275,9 @@ export const appearanceSchema = z.strictObject({
     borderLineColor: color.default(defaults.interior.borderLineColor),
     borderOutlineColor: color.default(defaults.interior.borderOutlineColor),
   }).default(defaults.interior),
+  /** The block templates a building can place as features. */
+  modules: z.array(featureModule).refine((modules) => distinct(modules.map(({ id }) => id)), 'Module IDs must be unique.')
+    .default([]),
   /** How walls are cut into bays, and the windows placed in them. */
   bays: z.strictObject({
     /** The width of a bay in tiles; a wall run is divided into as many whole bays as come nearest to it. */

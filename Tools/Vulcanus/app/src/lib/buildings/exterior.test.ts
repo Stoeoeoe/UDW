@@ -352,3 +352,10 @@ it("adds windows from the kit's bay rules without touching pinned windows or doo
         expect(Math.abs(centre(other) - centre(window))).toBeGreaterThanOrEqual(1);
   expect(exteriorProblems(house, ruled)).toEqual([]);
 });
+
+it("names each wall's role by where the entrance is, whichever side that is", () => {
+  const sides = ['south', 'west', 'north', 'east'] as const;
+  expect(sides.map((side) => wallRole(side, 'south', false))).toEqual(['front', 'side', 'back', 'side']);
+  expect(sides.map((side) => wallRole(side, 'east', false))).toEqual(['side', 'back', 'side', 'front']);
+  expect(wallRole('south', 'south', true)).toBe('courtyard');
+});

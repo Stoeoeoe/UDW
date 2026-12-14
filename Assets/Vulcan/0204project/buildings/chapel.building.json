@@ -46,7 +46,8 @@
           "kind": "gable",
           "ridge": "y",
           "rise": 0.75
-        }
+        },
+        "feature": "belfry"
       }
     ],
     "entrance": {
@@ -55,6 +56,14 @@
       "y": 9,
       "side": "south"
     },
+    "features": [
+      {
+        "id": "belfry",
+        "module": "belfry",
+        "x": 4,
+        "y": 8
+      }
+    ],
     "windows": [
       {
         "id": "west-front-arch",
@@ -94,7 +103,8 @@
         "y": 9,
         "side": "south",
         "size": "small",
-        "bottom": 4.125
+        "bottom": 4.125,
+        "feature": "belfry"
       }
     ]
   },

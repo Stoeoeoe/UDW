@@ -37,6 +37,9 @@
       "insidePost": {"thickness": 4, "projection": 2},
       "rail": {"thickness": 2, "projection": 2}
     },
+    "modules": [{"id": "belfry", "name": "Belfry", "width": 3, "depth": 2, "storeys": 2, "height": 7,
+      "roof": {"kind": "gable", "ridge": "y", "rise": 0.75},
+      "windows": [{"id": "front", "x": 1, "y": 1, "side": "south", "size": "small", "bottom": 4.125}]}],
     "adornments": {
       "weathering": {"scalePixels": 14, "shadeStep": 0.08, "patchShades": 0, "dampShades": 3, "dampPixels": 14, "streakPixels": 16},
       "rules": [

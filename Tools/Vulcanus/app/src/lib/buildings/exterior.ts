@@ -320,6 +320,9 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   const kinds = kit?.appearance.roof.kinds;
   for (const { id, roof } of blocks)
     if (kinds && !kinds.includes(roof.kind)) problems.push(`The kit does not build ${roof.kind} roofs, as on block ${id}.`);
+  for (const { id, module } of massing.features ?? [])
+    if (kit && !kit.appearance.modules.some((entry) => entry.id === module))
+      problems.push(`The kit has no module ${module}, placed as ${id}.`);
   const tiles = cells(massing);
   if (!tiles.size) return ['The holes leave no part of the blocks standing.'];
   const plan = floors[0]?.footprint ?? [];

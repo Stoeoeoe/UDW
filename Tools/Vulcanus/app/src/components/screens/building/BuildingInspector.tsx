@@ -13,6 +13,7 @@ import type {
   WindowSize,
 } from '../../../types/building';
 import { floorName, floorPlan, planSize, southEntrance, withFloor } from '../../../lib/buildings/plan';
+import { stampFeature, withFeature, withoutFeature } from '../../../lib/buildings/features';
 import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
@@ -531,6 +532,31 @@ export function BuildingInspector({
         <SectionLabel>{floorName(floor)} wall heights</SectionLabel>
         <CommitField label="Walls" type="number" value={String(plan.height ?? stockWallHeight ?? '')}
           isValid={positive} onCommit={(height) => changePlan({ height: Number(height) })} />
+        {kit && <>
+          <SectionLabel>Features</SectionLabel>
+          {(massing.features ?? []).map((feature) => {
+            const module = kit.appearance.modules.find(({ id }) => id === feature.module);
+            return (
+              <HStack key={feature.id} align="flex-end" aria-label={`Feature ${feature.id}`}>
+                <Text fontSize="xs" flex={1}>{module?.name ?? `${feature.module} (not in the kit)`}</Text>
+                {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`${feature.id} ${axis.toUpperCase()}`}
+                  type="number" value={String(feature[axis])} isValid={size(0)}
+                  onCommit={(value) => module && changeMassing(stampFeature(massing, module, { ...feature, [axis]: Number(value) }))} />)}
+                <Button size="xs" aria-label={`Remove feature ${feature.id}`}
+                  onClick={() => changeMassing(withoutFeature(massing, feature.id))}>Remove</Button>
+              </HStack>
+            );
+          })}
+          {kit.appearance.modules.length > 0 && (
+            <CompactSelect aria-label="Add feature" value="" onChange={({ target }) => {
+              const module = kit.appearance.modules.find(({ id }) => id === target.value);
+              if (module) changeMassing(withFeature(massing, module).massing);
+            }}>
+              <option value="" disabled>Add a feature…</option>
+              {kit.appearance.modules.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </CompactSelect>
+          )}
+        </>}
         {/* A floor made of one area has nothing to set apart from the walls above. */}
         {plan.footprint && plan.footprint.length > 1 && plan.footprint.map((area, index) => <CommitField
           key={`${area.x},${area.y},${index}`}
