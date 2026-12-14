@@ -11,9 +11,10 @@ const blender = existsSync(blenderRoot)
   ? readdirSync(blenderRoot).map((folder) => path.join(blenderRoot, folder, 'blender.exe')).filter(existsSync).at(-1)
   : undefined;
 
-// A pieces file: a bevelled wall in the `wall` collection, a reference cube in the scene collection, and optionally a
-// piece in two materials, or saved while the wall is in Edit Mode with its height doubled there.
-const makePieces = ({ twoMaterials = false, editing = false }) => `
+// A pieces file: a bevelled wall in the `wall` collection, a reference cube in the scene collection, a pointed cap
+// profile, and optionally a piece in two materials, a profile with a face, or saved while the wall is in Edit Mode with
+// its height doubled there.
+const makePieces = ({ twoMaterials = false, editing = false, filledProfile = false }) => `
 import bmesh, bpy, sys
 bpy.ops.wm.read_homefile(use_empty=True)
 walls = bpy.data.collections.new('wall')
@@ -52,13 +53,21 @@ door.materials.append(bpy.data.materials.new('test:timber'))
 for polygon in door.polygons:
     polygon.material_index = 0 if polygon.index < 6 else 1
 doors.objects.link(bpy.data.objects.new('test_door', door))
+# A cap profile drawn from its west end, away from the origin: the export starts at its east end, from the origin.
+profiles = bpy.data.collections.new('profiles')
+bpy.context.scene.collection.children.link(profiles)
+cap = bpy.data.meshes.new('test_cap')
+cap.from_pydata([(-1, 0, 0), (1, 0, 0), (0, 0, 0.5)], [(0, 2), (2, 1)], [(0, 1, 2)] if ${filledProfile ? 'True' : 'False'} else [])
+cap_object = bpy.data.objects.new('test_cap', cap)
+cap_object.location = (9, 9, 9)
+profiles.objects.link(cap_object)
 bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
 `;
 
 describe.skipIf(!blender)('exporting kit pieces from Blender', () => {
   let project: string;
   const manifestPath = 'kit/manifest.json';
-  const setUp = async (options: { twoMaterials?: boolean; editing?: boolean } = {}) => {
+  const setUp = async (options: { twoMaterials?: boolean; editing?: boolean; filledProfile?: boolean } = {}) => {
     project = await fs.mkdtemp(path.join(os.tmpdir(), 'vulcanus-pieces-'));
     await fs.mkdir(path.join(project, 'kit/blender~'), { recursive: true });
     const script = path.join(project, 'make.py');
@@ -99,6 +108,9 @@ describe.skipIf(!blender)('exporting kit pieces from Blender', () => {
       { material: 'test:stone', min: [-0.5, 0, 0], max: [0.5, 0.25, 0.25] },
       { material: 'test:timber', min: [-0.625, 2, 0], max: [0.625, 2.125, 0.125] },
     ] });
+    // Profiles are no pieces: their points run along the chain from the outer end, across and up from the origin.
+    expect((await manifest()).profiles).toEqual([{ id: 'test_cap', points: [[1, 0], [0, 0.5], [-1, 0]] }]);
+    expect(existsSync(path.join(project, 'kit/geometry/test_cap.glb'))).toBe(false);
   });
 
   it('exports a file saved while a piece was in Edit Mode, with the edits', { timeout: 60_000 }, async () => {
@@ -114,6 +126,12 @@ describe.skipIf(!blender)('exporting kit pieces from Blender', () => {
       'test_wall: a piece in several materials must be made of axis-aligned boxes, each in one material.');
     expect(await manifest()).toEqual(before);
     expect(existsSync(path.join(project, 'kit/geometry'))).toBe(false);
+  });
+
+  it('refuses a profile that is not a chain of edges', { timeout: 60_000 }, async () => {
+    await setUp({ filledProfile: true });
+    await expect(exportKitPieces(project, manifestPath)).rejects.toThrow(
+      'test_cap: a profile is one open chain of edges, without faces, on the front (XZ) plane.');
   });
 });
 

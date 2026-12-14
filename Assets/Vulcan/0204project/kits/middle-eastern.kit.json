@@ -30,10 +30,14 @@
       "rake": {"thickness": 3, "depth": 3.84, "projection": 0.32},
       "eave": {"thickness": 3},
       "frontRidge": {"width": 5.184},
-      "sideRidge": {"width": 3.072}
+      "sideRidge": {"width": 3.072},
+      "skirting": {"thickness": 3, "projection": 1},
+      "insideBeam": {"thickness": 0, "projection": 1},
+      "insidePost": {"thickness": 4, "projection": 1},
+      "rail": {"thickness": 2, "projection": 1}
     },
     "pieces": {
-      "doorSurround": "door_surround_sandstone", "door": "door_pointed_teal", "smallWindow": "window_lattice_small", "window": "window_lattice_medium", "largeWindow": "window_lattice_large", "glazedWindow": "window_arch_medium", "vent": "vent_narrow", "acroterion": "acroterion",
+      "doorSurround": "door_surround_sandstone", "windowSurround": "window_surround_stone", "railing": "railing_timber", "merlon": "merlon_stepped", "door": "door_pointed_teal", "smallWindow": "window_lattice_small", "window": "window_lattice_medium", "largeWindow": "window_lattice_large", "glazedWindow": "window_arch_medium", "vent": "vent_narrow", "acroterion": "acroterion",
       "roofMaterial": "base:roof_earth", "ridgeMaterial": "", "wall": "base:adobe_plaster", "gableFill": "base:adobe_plaster", "frame": "", "lintel": "base:sandstone_dressed", "cornerPost": "base:sandstone_dressed", "foundation": "base:sandstone_ashlar", "trim": "base:sandstone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "frieze": "base:tile_frieze", "stairs": "base:sandstone_dressed"
     },
     "pieceTags": {"acroterion": "luxurious", "glazedWindow": "luxurious"},

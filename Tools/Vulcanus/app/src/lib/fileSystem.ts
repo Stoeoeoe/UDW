@@ -480,6 +480,15 @@ export class FileSystemManager {
     return await window.ipcRenderer.invoke('blender:export-kit-pieces', { projectPath: this.projectPath, manifestPath });
   }
 
+  /**
+   * Sets how a boxed piece of a kit manifest stretches, as spans across (`x`) and up (`y`) in art pixels; none for a
+   * piece that does not. The manifest is written, so every kit laid from it reloads.
+   */
+  async setPieceStretch(manifestPath: string, pieceId: string, stretch: { x?: [number, number]; y?: [number, number]; repeat?: boolean }) {
+    if (!this.isElectron()) throw new Error('Editing a kit manifest needs the desktop app.');
+    await window.ipcRenderer.invoke('kit:set-piece-stretch', { projectPath: this.projectPath, manifestPath, pieceId, stretch });
+  }
+
   /** Opens a project file, such as a kit's pieces, in Blender. */
   async openInBlender(relativePath: string): Promise<void> {
     if (!this.isElectron()) throw new Error('Opening Blender needs the desktop app.');

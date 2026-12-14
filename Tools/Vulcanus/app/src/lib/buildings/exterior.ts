@@ -150,12 +150,16 @@ export function lowestWindowBase(massing: BuildingMassing, kit: ArchitectureKit,
   const roof = roofInFront(massing, kit, face);
   if (!roof) return 0;
   const pixel = 1 / kit.pixelsPerTile;
-  return Math.ceil((roof + kit.appearance.members.sill.thickness * pixel) / pixel - epsilon) * pixel;
+  const surround = surroundPiece(kit, 'windowSurround');
+  // A window's surround reaches as far below its foot as its lowest box; without one, its sill does.
+  const below = surround ? Math.max(0, -Math.min(...surround.boxes.map(({ min }) => min[1])))
+    : kit.appearance.members.sill.thickness * pixel;
+  return Math.ceil((roof + below) / pixel - epsilon) * pixel;
 }
 
-/** The kit's door surround piece, with its stretch spans in tiles, or none for bare doorways. */
-function doorSurround(kit: ArchitectureKit) {
-  const piece = kit.geometry.find(({ id }) => id === kit.appearance.pieces.doorSurround);
+/** The surround piece the kit lays round its doors or windows, with its stretch spans in tiles, or none. */
+function surroundPiece(kit: ArchitectureKit, field: 'doorSurround' | 'windowSurround') {
+  const piece = kit.geometry.find(({ id }) => id === kit.appearance.pieces[field]);
   if (!piece) return undefined;
   const tiles = ([from, to]: [number, number]): [number, number] => [from / kit.pixelsPerTile, to / kit.pixelsPerTile];
   return { boxes: piece.boxes!, across: tiles(piece.stretch!.x!), up: tiles(piece.stretch!.y!) };
@@ -163,20 +167,23 @@ function doorSurround(kit: ArchitectureKit) {
 
 /** A door stands on its surround's threshold, where the surround's span up starts. */
 function stepRiser(kit: ArchitectureKit) {
-  return doorSurround(kit)?.up[0] ?? 0;
+  return surroundPiece(kit, 'doorSurround')?.up[0] ?? 0;
 }
 
 /**
- * The surround's boxes round a door `width` wide whose art reaches `head`, in the door's own axes: along the wall from
- * its centre, up from the ground and out of the wall face. Its step is the box below the threshold; the frame the rest.
+ * The surround's boxes round an opening `width` wide whose art stands at `foot` and reaches `head`, in the opening's
+ * own axes: along the wall from its centre, up from the ground and out of the wall face. A door's surround stands on
+ * the ground, its step the box below the threshold; a window's hangs from the art's foot, its origin there. The span
+ * across is laid across the art, and the span up keeps its start and ends at the art's head.
  */
-function surroundAround(kit: ArchitectureKit, width: number, head: number) {
-  const surround = doorSurround(kit);
+function surroundAround(kit: ArchitectureKit, door: boolean, width: number, foot: number, head: number) {
+  const surround = surroundPiece(kit, door ? 'doorSurround' : 'windowSurround');
   if (!surround) return undefined;
   const boxes = stretchBoxes(surround.boxes, { x: { span: surround.across, to: [-width / 2, width / 2] },
-    y: { span: surround.up, to: [surround.up[0], head] } });
+    y: { span: surround.up, to: [surround.up[0], head - foot] } })
+    .map(({ material, min, max }): PieceBox => ({ material, min: [min[0], min[1] + foot, min[2]], max: [max[0], max[1] + foot, max[2]] }));
   const threshold = surround.up[0] + 1 / kit.pixelsPerTile;
-  const isStep = (box: PieceBox) => box.min[1] < epsilon && box.max[1] <= threshold;
+  const isStep = (box: PieceBox) => door && box.min[1] < epsilon && box.max[1] <= threshold;
   return { boxes, threshold: surround.up[0], step: boxes.find(isStep), frame: boxes.filter((box) => !isStep(box)) };
 }
 
@@ -198,11 +205,11 @@ function openingTrim(kit: ArchitectureKit, opening: ExteriorOpening, art: { pixe
   const head = opening.bottom + (art.pixels[1] - 1) * pixel;
   // The game camera draws depth upwards, so trim on a south face is lifted a pixel.
   const rise = opening.side === 'south' ? pixel : 0;
-  if (!('size' in opening)) {
-    const frame = surroundAround(kit, art.pixels[0] * pixel, head)?.frame;
-    if (!frame?.length) return { top: head, out: 0 };
+  const door = !('size' in opening);
+  const frame = surroundAround(kit, door, art.pixels[0] * pixel, door ? 0 : opening.bottom, head)?.frame;
+  if (frame?.length)
     return { top: Math.max(...frame.map(({ max }) => max[1])), out: Math.max(...frame.map(({ max }) => max[2])) };
-  }
+  if (door) return { top: head, out: 0 };
   if (!pieces.lintel || !lintel.thickness) return { top: head, out: 0 };
   return { top: head + rise + lintel.thickness * pixel, out: lintel.projection * pixel };
 }
@@ -492,61 +499,41 @@ export function appendTrimBox(surface: Surface, ring: Ring, pixelsPerTile: numbe
   for (const face of faces) appendSliced(surface, face, place, extent, edges, ring, grain);
 }
 
-/**
- * The upper half of a bordered log of `radius` round its axis at `base`, `length` along `along`, as `sides` flat faces,
- * so the light gives it a few crisp tones. Its surface is unrolled round the curve, so the border runs along both long
- * edges. Gable ends are rounded and outlined. Hip caps use a straight end and uninterrupted grain where they meet.
- */
-function appendHalfLog(surface: Surface, ring: Ring, pixelsPerTile: number, base: Vector, along: Vector, up: Vector,
-  out: Vector, length: number, radius: number, sides: number, continuousGrain = false) {
-  const profile = Array.from({ length: sides + 1 }, (_, i): ProfilePoint => {
-    const angle = (Math.PI * i) / sides;
-    return { out: radius * Math.cos(angle), up: radius * Math.sin(angle), t: radius * angle };
+/** A cross-section drawn in Blender: points across and up from where it sits, in tiles, from its outer end. */
+type Profile = [number, number][];
+
+/** How wide a drawn profile is, across. */
+const widthOf = (profile: Profile) =>
+  Math.max(...profile.map(([out]) => out)) - Math.min(...profile.map(([out]) => out));
+
+/** A drawn profile scaled evenly by `scale`, each point with its distance along the profile. */
+function sweptProfile(profile: Profile, scale: number): ProfilePoint[] {
+  let t = 0;
+  return profile.map(([out, up], index) => {
+    if (index) t += Math.hypot(out - profile[index - 1][0], up - profile[index - 1][1]) * scale;
+    return { out: out * scale, up: up * scale, t };
   });
-  appendRidgeProfile(surface, ring, pixelsPerTile, base, along, up, out, length, profile, continuousGrain);
 }
 
-/**
- * A thatched ridge's saddle: a broad flat top with short slopes down to the thatch, `width` across and `height` high.
- * Its ends slope down like a little hip.
- */
-function appendSaddle(surface: Surface, ring: Ring, pixelsPerTile: number, base: Vector, along: Vector, up: Vector,
-  out: Vector, length: number, width: number, height: number) {
-  const top = width * SADDLE_TOP / 2;
-  const slope = Math.hypot(width / 2 - top, height);
-  const profile: ProfilePoint[] = [
-    { out: width / 2, up: 0, t: 0 }, { out: top, up: height, t: slope },
-    { out: -top, up: height, t: slope + 2 * top }, { out: -width / 2, up: 0, t: 2 * (slope + top) },
-  ];
-  appendRidgeProfile(surface, ring, pixelsPerTile, base, along, up, out, length, profile);
-}
+/** The drawn profile a kit names, if it names one its manifest has. */
+const profileOf = (kit: ArchitectureKit, id: string): Profile | undefined =>
+  kit.profiles.find((profile) => profile.id === id)?.points;
 
 /**
- * A thatched roof's rolled edge from `from` to `to`, `radius` thick: three quarters of a round bundle of straw, from
- * under the edge round its outer side and back onto the roof. `out` points level, away from the roof.
+ * A roof's rolled edge from `from` to `to`: the kit's roll profile, scaled to `thickness` across, swept along the edge
+ * with its origin on it. `out` points level, away from the roof.
  */
-function appendThatchRoll(surface: Surface, ring: Ring, pixelsPerTile: number, from: Vertex, to: Vertex, out: Vector,
-  radius: number, start: number) {
+function appendRoll(surface: Surface, ring: Ring, pixelsPerTile: number, from: Vertex, to: Vertex, out: Vector,
+  roll: Profile, thickness: number, start: number) {
   const length = Math.hypot(...[0, 1, 2].map((k) => to[k] - from[k]));
   const along = [0, 1, 2].map((k) => (to[k] - from[k]) / length) as Vector;
   const cross = [out[1] * along[2] - out[2] * along[1], out[2] * along[0] - out[0] * along[2],
     out[0] * along[1] - out[1] * along[0]] as Vector;
   const up = (cross[1] < 0 ? cross.map((value) => -value) : cross) as Vector;
-  // Its axis sits a little under the roof's edge, so it swells above the thatch and its back sinks into it.
-  const base = [0, 1, 2].map((k) => (from[k] + to[k]) / 2 - up[k] * radius * 0.35) as Vector;
-  const sides = 6;
-  const profile = Array.from({ length: sides + 1 }, (_, i): ProfilePoint => {
-    const angle = -Math.PI / 2 + (1.5 * Math.PI * i) / sides;
-    return { out: radius * Math.cos(angle), up: radius * Math.sin(angle), t: radius * (angle + Math.PI / 2) };
-  });
-  appendRidgeProfile(surface, ring, pixelsPerTile, base, along, up, out, length, profile, true, start);
+  const base = [0, 1, 2].map((k) => (from[k] + to[k]) / 2) as Vector;
+  appendRidgeProfile(surface, ring, pixelsPerTile, base, along, up, out, length,
+    sweptProfile(roll, thickness / widthOf(roll)), true, start);
 }
-
-/** Share of a saddle's width that is its flat top. */
-const SADDLE_TOP = 0.6;
-/** A saddle's width as a multiple of the kit's ridge cap width, and its height as a share of its width. */
-const SADDLE_SCALE = 2;
-const SADDLE_HEIGHT = 0.3;
 
 /** A point of a ridge's cross-section: across it, above its base, and its distance round the profile. */
 type ProfilePoint = { out: number; up: number; t: number };
@@ -604,7 +591,8 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   const roofAsset = kit.materials.find(({ id }) => id === roofMaterial);
   const verticalCourses = roofAsset?.verticalCourses;
   const fallLine = roofAsset?.fallLine;
-  const rolled = roofAsset?.edges === 'rolled';
+  // Thatch rolls over its edges in the kit's roll profile.
+  const roll = roofAsset?.edges === 'rolled' ? profileOf(kit, pieces.rollProfile) : undefined;
   const hipEdges = new Map<Plane, Map<Plane, [Cell, Cell][]>>();
   const shade = randomStream(0, `${building.id}/roof-shade`)() * look.shadeVariation / 100;
   const roofTint = (light: number) => {
@@ -902,8 +890,8 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   }
   for (const opening of openings) details.push(...dressOpening(kit, faceFrame(opening, depth), opening));
   details.push(...adornWalls(building, kit, tiles, openings, depth));
-  details.push(...eaveTrim(kit, tiles, depth, rolled), ...eaveFrieze(massing, kit, tiles, depth),
-    ...sideEaveBoards(kit, tiles, depth, rolled),
+  details.push(...eaveTrim(kit, tiles, depth, roll), ...eaveFrieze(massing, kit, tiles, depth),
+    ...sideEaveBoards(kit, tiles, depth, roll),
     ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth),
     ...pitchedRoofDetails(building, kit, tiles, depth, hipEdges));
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
@@ -993,8 +981,8 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
   shadeBelow(0, head, width, side, back);
   shadeBeside(-width / 2, 1, bottom, head, side, back);
   shadeBeside(width / 2, -1, bottom, head, side, back);
-  // A door's surround, its boxes stretched round the doorway, each laid as trim; the border runs round the outline.
-  const surround = door ? surroundAround(kit, width, head) : undefined;
+  // The surround, its boxes stretched round the opening, each laid as trim; the border runs round the outline.
+  const surround = surroundAround(kit, door, width, door ? 0 : bottom, head);
   for (const box of surround?.boxes ?? [])
     block(box.material, (box.min[0] + box.max[0]) / 2, box.min[1], (box.min[2] + box.max[2]) / 2,
       [0, 1, 2].map((k) => box.max[k] - box.min[k]) as [number, number, number], openEdges(box, surround!.boxes));
@@ -1011,14 +999,15 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
   }
   const frame = surround?.frame ?? [];
   const framed = frame.length > 0;
-  if (framed) {
+  if (framed && door) {
     // The wall beside the jambs is shaded up to the head.
     const jambs = frame.filter(({ min }) => min[1] < epsilon);
     const top = Math.max(...jambs.map(({ max }) => max[1]));
     shadeBeside(Math.min(...frame.map(({ min }) => min[0])), -1, 0, top, side);
     shadeBeside(Math.max(...frame.map(({ max }) => max[0])), 1, 0, top, side);
   }
-  if (!door && stone && members.sill.thickness) {
+  // Without a surround, a window gets a sill and a lintel.
+  if (!door && !surround && stone && members.sill.thickness) {
     const sill = width + members.sill.overhang * pixel;
     const height = members.sill.thickness * pixel;
     const front = members.sill.projection * pixel;
@@ -1026,7 +1015,7 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
     shadeBelow(0, bottom - height, sill + pixel, shadows.sillPixels * pixel);
   }
   // A window's head carries a lintel as wide as its sill.
-  if (!door && pieces.lintel && members.lintel.thickness) {
+  if (!door && !surround && pieces.lintel && members.lintel.thickness) {
     const lintel = width + members.lintel.overhang * pixel;
     const height = members.lintel.thickness * pixel;
     const front = members.lintel.projection * pixel;
@@ -1124,15 +1113,21 @@ function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string,
     const holes = onRun.map((opening) => {
       const { width, bottom, head, door } = opening;
       const center = openingCentre(opening);
-      const frame = door ? surroundAround(kit, width, head)?.frame ?? [] : [];
-      const margin = door
-        ? (frame.length ? Math.max(...frame.map(({ max }) => max[0])) - width / 2 : 0)
-        : stone ? members.sill.overhang / 2 * pixel : 0;
+      const frame = surroundAround(kit, door, width, door ? 0 : bottom, head)?.frame ?? [];
+      // A surround keeps details clear of its boxes; a window without one, of its sill and lintel.
+      if (frame.length || door) {
+        const margin = frame.length ? Math.max(...frame.map(({ max }) => max[0])) - width / 2 : 0;
+        return {
+          left: (center - width / 2 - margin) / pixel, right: (center + width / 2 + margin) / pixel,
+          bottom: (door ? bottom : Math.min(bottom, ...frame.map(({ min }) => min[1]))) / pixel,
+          top: Math.max(head, ...frame.map(({ max }) => max[1])) / pixel,
+        };
+      }
+      const margin = stone ? members.sill.overhang / 2 * pixel : 0;
       return {
         left: (center - width / 2 - margin) / pixel, right: (center + width / 2 + margin) / pixel,
-        bottom: bottom / pixel - (stone && !door ? members.sill.thickness : 0),
-        top: (door ? Math.max(head, ...frame.map(({ max }) => max[1])) : head) / pixel +
-          (!door && kit.appearance.pieces.lintel ? members.lintel.thickness + (dy > 0 ? 1 : 0) : 0),
+        bottom: bottom / pixel - (stone ? members.sill.thickness : 0),
+        top: head / pixel + (kit.appearance.pieces.lintel ? members.lintel.thickness + (dy > 0 ? 1 : 0) : 0),
       };
     });
     // Keep details off the floor beams, where the kit draws them.
@@ -1191,6 +1186,15 @@ function parapetRim(kit: ArchitectureKit) {
   return Math.round(thickness / 2 * kit.pixelsPerTile) / kit.pixelsPerTile;
 }
 
+type PieceOfKit = ArchitectureKit['geometry'][number];
+type SpanExtent = { from: number; to: number; lo: number; hi: number };
+
+/** A boxed piece's stretch span across and the extent of its boxes along it, in tiles. */
+function spanExtent(piece: PieceOfKit, pixel: number): SpanExtent {
+  const [from, to] = piece.stretch!.x!.map((value) => value * pixel);
+  return { from, to, lo: Math.min(...piece.boxes!.map(({ min }) => min[0])), hi: Math.max(...piece.boxes!.map(({ max }) => max[0])) };
+}
+
 /**
  * Parapets along every edge of a flat roof that drops away, with a coping, merlons and a frieze on the front.
  * Runs gather edges on one line at one height. At an inside corner a run reaches across the rim of the run it meets.
@@ -1200,6 +1204,8 @@ function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Ma
   if (!look.parapetHeight) return [];
   const pixel = 1 / kit.pixelsPerTile;
   const rim = parapetRim(kit);
+  const railing = kit.geometry.find(({ id }) => id === pieces.railing);
+  const merlon = kit.geometry.find(({ id }) => id === pieces.merlon);
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
   const trim = pieces.trim || pieces.foundation;
   const copingRing = ringOf(kit, trim);
@@ -1256,6 +1262,40 @@ function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Ma
       }
       return box(kit, material, dx ? across : along, dx ? along : across, up, tall, depth, { roof: true });
     };
+    // Lays a stretched piece along the run, centred over the rim, standing at `base`; `where` is the part of the run
+    // its span covers, given the span and the piece's own extent along it.
+    const lay = (piece: PieceOfKit, base: number, where: (extent: SpanExtent) => [number, number]) => {
+      const sign = (dx || dy) > 0 ? 1 : -1;
+      const centre = run.line - sign * rim / 2;
+      const extent = spanExtent(piece, pixel);
+      const parts = stretchBoxes(piece.boxes!, { x: { span: [extent.from, extent.to], repeat: piece.stretch!.repeat,
+        to: where(extent) } });
+      for (const part of parts) {
+        const across: [number, number] = sign > 0 ? [centre + part.min[2], centre + part.max[2]] : [centre - part.max[2], centre - part.min[2]];
+        const along: [number, number] = [part.min[0], part.max[0]];
+        const up = base + part.min[1];
+        const tall = part.max[1] - part.min[1];
+        const ring = ringOf(kit, part.material);
+        if (!ring) {
+          result.push(box(kit, part.material, dx ? across : along, dx ? along : across, up, tall, depth, { roof: true }));
+          continue;
+        }
+        // A bordered material outlines each part, except where it stands against another part.
+        const surface: Surface = { vertices: [], tiles: [], texels: true };
+        const middle = (along[0] + along[1]) / 2;
+        const line = (across[0] + across[1]) / 2;
+        appendTrimBox(surface, ring, kit.pixelsPerTile, dx ? [line, up, middle - depth] : [middle, up, line - depth],
+          dx ? [0, 0, 1] : [1, 0, 0], [0, 1, 0], [dx, 0, dy], [along[1] - along[0], tall, across[1] - across[0]], along[0],
+          openEdges(part, parts));
+        result.push({ id: 'exterior-piece', material: part.material, position: [0, 0, 0], surface, roof: true,
+          exteriorOnly: true, sunlit: true });
+      }
+    };
+    if (run.courtyard && railing) {
+      // A court's edge gets the kit's railing in place of the solid parapet, its end posts inside the run.
+      lay(railing, height, ({ from, to, lo, hi }) => [run.at + from - lo, run.to - (hi - to)]);
+      continue;
+    }
     result.push(strip(wallMaterial, rim, 0, height, look.parapetHeight, ends));
     const top = height + look.parapetHeight;
     // Only the outer front wall gets the coping overhang, the frieze and the coping's shadow.
@@ -1267,7 +1307,10 @@ function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Ma
       result.push({ id: 'contact_shadow', roof: true, exteriorOnly: true,
         contactShadow: [run.to - run.at, shadows.beamPixels * pixel],
         position: [(run.at + run.to) / 2, top - shadows.beamPixels * pixel / 2, run.line + overhang + 0.004 - depth] });
-    if (members.merlon.width && members.merlon.thickness && !inside(-1) && !inside(1)) {
+    if (merlon && !inside(-1) && !inside(1)) {
+      // The kit's merlon piece repeats along the run from its start; the last gap falls beyond the end.
+      lay(merlon, top + coping, ({ from, to, hi }) => [run.at + from, run.to + (to - hi)]);
+    } else if (members.merlon.width && members.merlon.thickness && !inside(-1) && !inside(1)) {
       // Merlons stand on the coping, evenly spaced and centred on the run, each with its own cap.
       const size = members.merlon.width * pixel;
       const gap = members.merlon.gap * pixel;
@@ -1367,10 +1410,12 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
   const roofAsset = kit.materials.find(({ id }) => id === roofMaterial);
   const capMaterial = pieces.ridgeMaterial || roofAsset?.ridgeCap || roofMaterial;
   const capRing = ringOf(kit, capMaterial);
-  const saddle = roofAsset?.ridge === 'saddle';
-  const rolled = roofAsset?.edges === 'rolled';
+  // A bordered cap is swept in the kit's ridge cap profile, or in its saddle where the roof material asks for one.
+  const ridgeCap = profileOf(kit, pieces.ridgeProfile);
+  const saddle = roofAsset?.ridge === 'saddle' ? profileOf(kit, pieces.saddleProfile) : undefined;
+  const roll = roofAsset?.edges === 'rolled' ? profileOf(kit, pieces.rollProfile) : undefined;
   const caps: Surface = { vertices: [], tiles: [], texels: true };
-  if (cap && capRing) for (const [plane, joins] of hipEdges) for (const [other, segments] of joins) {
+  if (cap && capRing && ridgeCap) for (const [plane, joins] of hipEdges) for (const [other, segments] of joins) {
     // Merge tile fragments so the cap reads as a single piece, with breaks only where the roof is interrupted.
     const axis = plane.y === other.y ? 'y' : 'x';
     const runs: [Cell, Cell][] = [];
@@ -1393,15 +1438,16 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
       if (radius <= epsilon) continue;
       const center = mix(a, b, 0.5);
       if (saddle && Math.abs(rise) <= epsilon) {
-        const saddleWidth = cap.sizeTiles[0] * size * SADDLE_SCALE;
-        appendSaddle(caps, capRing, kit.pixelsPerTile, [center.x, value(plane, center), center.y - depth],
-          [dx / length, 0, dz / length], [0, 1, 0], [-dz / run, 0, dx / run], length + saddleWidth / 2,
-          saddleWidth, saddleWidth * SADDLE_HEIGHT);
+        // The saddle is scaled as the ridge cap is, so the two keep the sizes they are drawn at.
+        const scale = cap.sizeTiles[0] * size / widthOf(ridgeCap);
+        appendRidgeProfile(caps, capRing, kit.pixelsPerTile, [center.x, value(plane, center), center.y - depth],
+          [dx / length, 0, dz / length], [0, 1, 0], [-dz / run, 0, dx / run], length + widthOf(saddle) * scale / 2,
+          sweptProfile(saddle, scale));
         continue;
       }
-      appendHalfLog(caps, capRing, kit.pixelsPerTile, [center.x, value(plane, center), center.y - depth],
+      appendRidgeProfile(caps, capRing, kit.pixelsPerTile, [center.x, value(plane, center), center.y - depth],
         [dx / length, rise / length, dz / length], [-dx / run * rise / length, run / length, -dz / run * rise / length],
-        [-dz / run, 0, dx / run], length, radius, 4, true);
+        [-dz / run, 0, dx / run], length, sweptProfile(ridgeCap, 2 * radius / widthOf(ridgeCap)), true);
     }
   }
   for (const block of building.massing!.blocks) {
@@ -1420,8 +1466,8 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
       const [capWidth, capHeight, capLength] = cap.sizeTiles;
       const position: Vector = [block.x + (alongY ? span : length) / 2, eave + roof.rise - capHeight * size / 2,
         block.y + (alongY ? length : span) / 2 - depth];
-      if (capRing) {
-        // A bordered cap is a round beam as wide as the kit's cap, lying on the ridge. It runs out over the
+      if (capRing && ridgeCap) {
+        // A bordered cap is the kit's ridge cap profile, as wide as the ridge, lying on it. It runs out over the
         // roof's overhang, and at a raked gable past the front of the rake boards; either way it sticks out a few
         // pixels, as a beam end does.
         const radius = capWidth * size / 2;
@@ -1434,12 +1480,9 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
         if (alongY) position[2] += (front - back) / 2;
         const axes: [Vector, Vector, Vector] = [alongY ? [0, 0, 1] : [1, 0, 0], [0, 1, 0], alongY ? [1, 0, 0] : [0, 0, 1]];
         // The cap's tapered end starts its height short of its tip.
-        let capHeight = radius;
-        if (saddle) {
-          const saddleWidth = cap.sizeTiles[0] * size * SADDLE_SCALE;
-          capHeight = saddleWidth * SADDLE_HEIGHT;
-          appendSaddle(caps, capRing, kit.pixelsPerTile, position, ...axes, length + front + back, saddleWidth, capHeight);
-        } else appendHalfLog(caps, capRing, kit.pixelsPerTile, position, ...axes, length + front + back, radius, 4);
+        const profile = sweptProfile(saddle ?? ridgeCap, 2 * radius / widthOf(ridgeCap));
+        const capHeight = Math.max(...profile.map(({ up }) => up));
+        appendRidgeProfile(caps, capRing, kit.pixelsPerTile, position, ...axes, length + front + back, profile);
         ridgeTop += capHeight;
         ridgeFront = block.y + block.depth + front - capHeight;
       } else {
@@ -1457,7 +1500,7 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
     const rolledApex: Vector = [block.x + span / 2, Math.round((eave + roof.rise) / pixel) * pixel,
       block.y + block.depth + look.overhang + (verge.projection + verge.thickness / 2 + 1) * pixel - depth];
     if (acroterion && (!before || value(exposed(before.planes, apexPoint), apexPoint) < eave + roof.rise - epsilon))
-      result.push({ id: acroterion.id, sprite: true, exteriorOnly: true, position: rakeRing && rolled ? rolledApex
+      result.push({ id: acroterion.id, sprite: true, exteriorOnly: true, position: rakeRing && roll ? rolledApex
         : [block.x + span / 2, Math.round(ridgeTop / pixel) * pixel - pixel, ridgeFront - depth] });
     const ends =[{ line: block.y + block.depth, out: 1 }, ...(look.rearRake ? [{ line: block.y, out: -1 }] : [])];
     for (const { line, out } of ends) {
@@ -1473,11 +1516,11 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
           const position: Vector = [block.x + span / 2 + side * run / 2, (low + eave + roof.rise) / 2 - board * 0.6,
             line + out * (look.overhang + verge.projection * pixel) - depth];
           const boardLength = Math.hypot(run, eave + roof.rise - low);
-          if (rakeRing && rolled) {
+          if (rakeRing && roll) {
             // Thatch rolls over the verge from the eave to the ridge.
             const z = line + out * (look.overhang + verge.projection * pixel) - depth;
-            appendThatchRoll(boards, rakeRing, kit.pixelsPerTile, [block.x + span / 2 + side * run, low, z],
-              [block.x + span / 2, eave + roof.rise, z], [0, 0, out], board / 2, 0);
+            appendRoll(boards, rakeRing, kit.pixelsPerTile, [block.x + span / 2 + side * run, low, z],
+              [block.x + span / 2, eave + roof.rise, z], [0, 0, out], roll, board, 0);
             continue;
           }
           if (rakeRing) {
@@ -1546,7 +1589,7 @@ function roofOverhangs(tiles: Map<string, Tile>, tile: Tile, overhang: number): 
  * Timber along exposed east and west eaves and the sloping verges of east–west gables; on a `rolled` roof, thatch, a
  * round roll of the rake material.
  */
-function sideEaveBoards(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number, rolled: boolean): ShellPiece[] {
+function sideEaveBoards(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number, roll?: Profile): ShellPiece[] {
   const { roof: look, pieces, members } = kit.appearance;
   const rake = kit.geometry.find(({ id }) => id === pieces.rake);
   if (!rake || !members.rake.thickness || !look.overhang) return [];
@@ -1589,9 +1632,9 @@ function sideEaveBoards(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: n
         const outer = x + (dx > 0 ? 1 : 0) + dx * look.overhang;
         const inner = outer - dx * width;
         const at = (px: number, z: number, lift: number): Vertex => [px, value(plane, { x: px, y: z }) + lift, z - depth];
-        if (ring && rolled) {
-          appendThatchRoll(surface, ring, kit.pixelsPerTile, at(outer, north, 0), at(outer, south, 0), [dx, 0, 0],
-            width / 2, north);
+        if (ring && roll) {
+          appendRoll(surface, ring, kit.pixelsPerTile, at(outer, north, 0), at(outer, south, 0), [dx, 0, 0],
+            roll, width, north);
           continue;
         }
         // Ends close the board where the next tile along carries none.
@@ -1683,7 +1726,7 @@ function eaveFrieze(massing: BuildingMassing, kit: ArchitectureKit, tiles: Map<s
  * Trim under south eaves and along the exposed front and back edges of a shed. On a `rolled` roof, thatch, the edge is
  * a round roll of the trim material instead.
  */
-function eaveTrim(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number, rolled: boolean): ShellPiece[] {
+function eaveTrim(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number, roll?: Profile): ShellPiece[] {
   const { roof: look, pieces, members } = kit.appearance;
   const trim = kit.geometry.find(({ id }) => id === pieces.eave);
   if (!trim || !members.eave.thickness || !look.overhang) return [];
@@ -1704,10 +1747,10 @@ function eaveTrim(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number,
     const length = Math.hypot(1, plane.x);
     const position: Vector = [x + 0.5, value(plane, { x: x + 0.5, y: line }) - band,
       line + dy * look.overhang / 2 - depth];
-    if (ring && rolled) {
+    if (ring && roll) {
       const outer = line + dy * look.overhang;
       const at = (px: number): Vertex => [px, value(plane, { x: px, y: outer }), outer - depth];
-      appendThatchRoll(boards, ring, kit.pixelsPerTile, at(x), at(x + 1), [0, 0, dy], band / 2, x * length);
+      appendRoll(boards, ring, kit.pixelsPerTile, at(x), at(x + 1), [0, 0, dy], roll, band, x * length);
       return [];
     }
     if (ring) {

@@ -20,11 +20,13 @@ export type WorkspaceScreenKind =
   | 'scripting'
   | 'island-planning'
   | 'terrain'
+  | 'kit-global'
   | 'data';
 
 export type WorkspaceDocument =
   | { kind: 'terrain'; label: string; surfaceId?: string; saveUnitId: 'terrain' | `terrain:${string}` }
   | { kind: 'island-planning'; label: string; saveUnitId: 'island-planning' }
+  | { kind: 'kit-global'; label: string; saveUnitId: 'kit-global' }
   | { kind: 'island-element'; elementId: string; label: string; saveUnitId: string }
   | { kind: 'island-specification'; specificationId: string; label: string; saveUnitId: string }
   | { kind: 'quest'; questId: string; label: string; saveUnitId: string }

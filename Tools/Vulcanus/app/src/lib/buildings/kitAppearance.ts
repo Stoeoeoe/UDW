@@ -142,6 +142,17 @@ export const appearanceSchema = z.strictObject({
     frontRidge: ridge,
     /** The cap along a ridge running east–west, seen along its length. */
     sideRidge: ridge,
+    /**
+     * Inside, along the foot of each visible north wall face. The inside members stand out of the wainscot panels where
+     * there are any.
+     */
+    skirting: profile,
+    /** Inside, under the top of each visible north wall face. */
+    insideBeam: profile,
+    /** Inside, at each end of a north wall face; its thickness is the post's width. */
+    insidePost: profile,
+    /** Inside, along the top of the wainscot panels. */
+    rail: profile,
   }),
   pieces: z.strictObject({
     door: assetId, smallWindow: assetId, window: assetId,
@@ -161,10 +172,41 @@ export const appearanceSchema = z.strictObject({
     foundation: materialId, trim: materialId.default(defaults.pieces.trim),
     frieze: materialId.default(defaults.pieces.frieze), rake: assetId, eave: assetId, ridge: assetId,
     /**
+     * The drawn cross-section of the bordered ridge cap, scaled to the ridge's width; empty to lay the ridge piece
+     * instead.
+     */
+    ridgeProfile: assetId.default(defaults.pieces.ridgeProfile),
+    /**
+     * The cross-section of the saddle on a roof material with `ridge: saddle`, scaled as the ridge cap's is, so it is
+     * drawn at its size beside the cap; empty for a round cap there too.
+     */
+    saddleProfile: assetId.default(defaults.pieces.saddleProfile),
+    /**
+     * The cross-section of the roll along the edges of a roof material with `edges: rolled`, scaled to the eave or rake
+     * board's thickness; its origin sits on the roof's edge. Empty for boards there too.
+     */
+    rollProfile: assetId.default(defaults.pieces.rollProfile),
+    /**
      * The piece from the `door` collection built round every door: boxes whose stretch spans fit the doorway. Its
      * span up starts at the threshold, so the door stands that high; empty for a bare doorway.
      */
     doorSurround: assetId.default(defaults.pieces.doorSurround),
+    /**
+     * The piece from the `window_surround` collection built round every window in place of its sill and lintel: boxes
+     * whose stretch spans fit the window art, its origin at the art's foot. Empty for a sill and lintel.
+     */
+    windowSurround: assetId.default(defaults.pieces.windowSurround),
+    /**
+     * The piece from the `railing` collection laid along the flat roof edges that face a court, in place of the solid
+     * parapet: boxes whose stretch span across repeats to fill the run. Empty for the parapet.
+     */
+    railing: assetId.default(defaults.pieces.railing),
+    /**
+     * The piece from the `merlon` collection laid along the front parapet of flat roofs in place of the plain merlons
+     * of the merlon member: boxes whose stretch span across repeats, each module one merlon and its gap. Empty for
+     * plain merlons.
+     */
+    merlon: assetId.default(defaults.pieces.merlon),
     wainscot: materialId.default(defaults.pieces.wainscot),
     stairs: materialId.default(defaults.pieces.stairs),
   }),
@@ -182,11 +224,7 @@ export const appearanceSchema = z.strictObject({
     propShadowX: z.number().int().min(-8).max(8).default(defaults.interior.propShadowX),
     propShadowY: z.number().int().min(-8).max(8).default(defaults.interior.propShadowY),
     propContactOpacity: fraction.default(defaults.interior.propContactOpacity),
-    skirtingPixels: pixels.default(defaults.interior.skirtingPixels),
-    wallBeamPixels: pixels.default(defaults.interior.wallBeamPixels),
-    wallPostPixels: pixels.default(defaults.interior.wallPostPixels),
     wainscotHeight: distance.default(defaults.interior.wainscotHeight),
-    railPixels: pixels.default(defaults.interior.railPixels),
     backWallHeight: z.number().min(0.5).max(8).default(defaults.interior.backWallHeight),
     borderColor: color.default(defaults.interior.borderColor),
     borderLineColor: color.default(defaults.interior.borderLineColor),
@@ -205,13 +243,15 @@ export const pieceCatalogs = {
   roofMaterial: 'materials', ridgeMaterial: 'materials',
   wall: 'materials', gableFill: 'materials',
   frame: 'materials', cornerPost: 'materials', lintel: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials',
-  rake: 'geometry', eave: 'geometry', ridge: 'geometry', doorSurround: 'geometry',
+  rake: 'geometry', eave: 'geometry', ridge: 'geometry', doorSurround: 'geometry', windowSurround: 'geometry', railing: 'geometry', merlon: 'geometry',
+  ridgeProfile: 'profiles', saddleProfile: 'profiles', rollProfile: 'profiles',
 } as const;
 
 type AppearanceAssets = {
   geometry: { id: string; category: string; texture?: string; boxes?: unknown[]; stretch?: { x?: unknown; y?: unknown } }[];
   materials: { id: string; category: string }[];
   sprites: { id: string; placement: string; category: string }[];
+  profiles: { id: string }[];
 };
 
 export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof pieceCatalogs) {
@@ -219,6 +259,8 @@ export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof
   if (field === 'roofMaterial' || field === 'ridgeMaterial')
     return assets.materials.filter(({ category }) => category === 'roof');
   if (field === 'doorSurround') return assets.geometry.filter(({ category }) => category === 'door_surround');
+  if (field === 'railing' || field === 'merlon') return assets.geometry.filter(({ category }) => category === field);
+  if (field === 'windowSurround') return assets.geometry.filter(({ category }) => category === 'window_surround');
   // A door may also be a piece painted by hand.
   if (field === 'door' || field === 'ornateDoor')
     return [...assets.sprites.filter(({ placement }) => placement === 'wall'),
@@ -245,9 +287,16 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
       .some((entry) => entry.id === id);
     return found ? [] : [`Appearance field ${field} references missing ${id}.`];
   });
-  const surround = assets.geometry.find(({ id }) => id === appearance.pieces.doorSurround);
-  if (surround && (!surround.boxes || !surround.stretch?.x || !surround.stretch.y))
-    problems.push(`Door surround ${surround.id} needs to be made of boxes, with a stretch span across and up.`);
+  for (const [field, name] of [['railing', 'Railing'], ['merlon', 'Merlon']] as const) {
+    const repeated = assets.geometry.find(({ id }) => id === appearance.pieces[field]);
+    if (repeated && (!repeated.boxes || !repeated.stretch?.x))
+      problems.push(`${name} ${repeated.id} needs to be made of boxes, with a stretch span across.`);
+  }
+  for (const [field, name] of [['doorSurround', 'Door'], ['windowSurround', 'Window']] as const) {
+    const surround = assets.geometry.find(({ id }) => id === appearance.pieces[field]);
+    if (surround && (!surround.boxes || !surround.stretch?.x || !surround.stretch.y))
+      problems.push(`${name} surround ${surround.id} needs to be made of boxes, with a stretch span across and up.`);
+  }
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
   const roofMaterials = availableKitPieces(assets, 'roofMaterial');
   for (const id of appearance.roof.wearMaterials)

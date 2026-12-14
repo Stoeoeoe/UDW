@@ -31,7 +31,11 @@
       "rake": {"thickness": 3, "depth": 3.84, "projection": 0.32},
       "eave": {"thickness": 3},
       "frontRidge": {"width": 5.184},
-      "sideRidge": {"width": 3.072}
+      "sideRidge": {"width": 3.072},
+      "skirting": {"thickness": 3, "projection": 2},
+      "insideBeam": {"thickness": 0, "projection": 2},
+      "insidePost": {"thickness": 4, "projection": 2},
+      "rail": {"thickness": 2, "projection": 2}
     },
     "adornments": {
       "weathering": {"scalePixels": 14, "shadeStep": 0.08, "patchShades": 0, "dampShades": 3, "dampPixels": 14, "streakPixels": 16},
@@ -47,7 +51,7 @@
       ]
     },
     "pieces": {
-      "doorSurround": "door_surround_stone", "door": "carved_door", "smallWindow": "window_slit_small", "window": "window_grille", "largeWindow": "window_boards_large", "vent": "vent_arch", "beamEnd": "", "acroterion": "acroterion", "glazedWindow": "window_grille_glazed",
+      "doorSurround": "door_surround_stone", "windowSurround": "window_surround_stone", "railing": "railing_timber", "door": "carved_door", "smallWindow": "window_slit_small", "window": "window_grille", "largeWindow": "window_boards_large", "vent": "vent_arch", "beamEnd": "", "acroterion": "acroterion", "glazedWindow": "window_grille_glazed",
       "roofMaterial": "base:roof_slate_coarse", "ridgeMaterial": "", "wall": "", "gableFill": "base:timber", "frame": "base:timber", "lintel": "base:stone_dressed", "cornerPost": "base:ashlar_limestone", "frieze": "base:frieze_meander_band", "foundation": "base:ashlar_foundation", "trim": "base:stone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "wainscot": "base:wood_vertical", "stairs": "base:timber"
     },
     "pieceTags": {"acroterion": "luxurious", "frieze": "luxurious", "glazedWindow": "luxurious"}

@@ -165,6 +165,8 @@ it('dresses massing openings and keeps entrance details beside the entrance', ()
 it('builds parapets, a front frieze and roof props on a flat massing block, and open rims round a hole', () => {
   const desertKit = { ...parseArchitectureKit(middleEasternKit.source, manifest, libraryMaterials),
     appearance: appearanceSchema.parse(middleEasternKit.appearance) };
+  // The solid parapet round the hole is under test, so the kit's court railing does not replace it.
+  desertKit.appearance.pieces.railing = '';
   const { pieces, roof: look, members } = desertKit.appearance;
   const flat = (holes = false): Building => ({ ...(desertHouse as Building),
     floors: [{ ...(desertHouse as Building).floors[0], openings: [{ id: 'entrance', kind: 'door', x: 6, y: 11 }],
@@ -221,6 +223,8 @@ it('keeps the authored court open through the floor, deck, and compact collision
     ...parseArchitectureKit(middleEasternKit.source, manifest, libraryMaterials),
     appearance: appearanceSchema.parse(middleEasternKit.appearance),
   };
+  // The sills are under test, so the kit's window surround does not replace them.
+  courtKit.appearance.pieces.windowSurround = '';
   expect(validateBuildingPlan(plan, courtKit)).toEqual([]);
   const shell = assembleArchitectureShell(plan, courtKit);
   // Both gallery windows face into the court, each with its size's art.
@@ -540,7 +544,7 @@ describe('the Middle Eastern house', () => {
     expect(pieces.find(({ id }) => id === 'window_lattice_large')).toMatchObject({ sprite: true });
     // A tiled frieze runs along the parapet, which is crenellated with capped merlons.
     expect(pieces.filter(({ material, roof }) => material === 'base:tile_frieze' && roof)).toHaveLength(1);
-    const merlonCaps = pieces.filter(({ id, surface }) => id === 'exterior-parapet-coping' &&
+    const merlonCaps = pieces.filter(({ id, surface }) => id === 'exterior-piece' &&
       surface!.vertices.some((height, axis) => axis % 3 === 1 && height > 3 + 0.5 + 2 / 16));
     expect(merlonCaps.length).toBeGreaterThan(8);
     // The kit's rules rest a canopy on the door surround's lintel and hang a rain spout under the roof.

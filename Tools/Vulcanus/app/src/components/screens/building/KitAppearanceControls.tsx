@@ -34,7 +34,8 @@ const fieldNames: Record<string, string> = {
   ridgeMaterial: 'Ridge cap material', gableFill: 'Gable material', frame: 'Frame and wall beam material', lintel: 'Window lintel material',
   cornerPost: 'Corner post material',
   foundation: 'Foundation material', trim: 'Sill material', rake: 'Rake board piece', eave: 'Eave trim piece',
-  ridge: 'Ridge cap piece', doorSurround: 'Door surround piece', roofMaterial: 'Default roof material', wall: 'Exterior wall material',
+  ridge: 'Ridge cap piece', ridgeProfile: 'Ridge cap profile', saddleProfile: 'Thatch saddle profile',
+  rollProfile: 'Thatch roll profile', doorSurround: 'Door surround piece', windowSurround: 'Window surround piece', railing: 'Court railing piece', merlon: 'Merlon piece', roofMaterial: 'Default roof material', wall: 'Exterior wall material',
   rearRake: 'Rear rake boards', kinds: 'Roof kinds',
   shadeVariation: 'Roof shade variation (%)',
   mossAmount: 'Moss amount (0–1)', chipAmount: 'Chipped tile amount (0–1)',
@@ -48,11 +49,7 @@ const fieldNames: Record<string, string> = {
   propShadowColor: 'Furniture shadow colour', propShadowOpacity: 'Furniture shadow opacity',
   propShadowX: 'Furniture shadow offset X (pixels)', propShadowY: 'Furniture shadow offset Y (pixels)',
   propContactOpacity: 'Furniture contact shadow opacity',
-  skirtingPixels: 'Inside skirting height (pixels)',
-  wallBeamPixels: 'Inside wall beam height (pixels)',
-  wallPostPixels: 'Inside post width (pixels)',
   wainscotHeight: 'Inside wainscot height (tiles)',
-  railPixels: 'Inside wainscot rail height (pixels)',
   backWallHeight: 'Inside back wall height (tiles)',
   borderColor: 'Wall top border colour',
   borderLineColor: 'Wall top border inner line colour',
@@ -66,6 +63,7 @@ const gableOnly = new Set([
   'overhang', 'rearRake', 'lightFace', 'shadeFace', 'underside',
   'ventTint', 'shadeVariation', 'wearMaterials', 'mossAmount', 'chipAmount', 'fineWear',
   'vent', 'roofMaterial', 'ridgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
+  'ridgeProfile', 'saddleProfile', 'rollProfile',
 ]);
 const flatOnly = new Set(['parapetHeight']);
 

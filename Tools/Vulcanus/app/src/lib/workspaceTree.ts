@@ -160,13 +160,7 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
       listBuildingDescriptors(input.buildings ?? []),
       'buildings',
     ),
-    buildResourceSection(
-      'building-kit',
-      'Kits',
-      'kits',
-      listBuildingKitDescriptors(input.buildingKits ?? []),
-      'kits',
-    ),
+    buildKitSection(input.buildingKits ?? []),
     buildResourceSection(
       'material',
       'Materials',
@@ -247,6 +241,15 @@ function buildTerrainSection(surfaces: NonNullable<WorkspaceTreeInput['terrainSu
   const group = buildResourceSection('terrain', 'Terrain', 'terrain', listTerrainDescriptors(surfaces), 'terrain');
   return { ...group, children: [
     { id: 'terrain:palette', kind: 'leaf', label: 'Terrain Palette', icon: 'terrain', document: createWorkspaceScreenDocument('terrain') },
+    ...(group.children ?? []),
+  ] };
+}
+
+/** The kits, after the settings every kit laid from the same manifest shares. */
+function buildKitSection(kits: NonNullable<WorkspaceTreeInput['buildingKits']>): WorkspaceTreeNode {
+  const group = buildResourceSection('building-kit', 'Kits', 'kits', listBuildingKitDescriptors(kits), 'kits');
+  return { ...group, children: [
+    { id: 'kits:global', kind: 'leaf', label: 'Global', icon: 'kits', document: createWorkspaceScreenDocument('kit-global') },
     ...(group.children ?? []),
   ] };
 }

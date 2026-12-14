@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import { Box, HStack, Text, VStack } from '@chakra-ui/react';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { KitAppearance } from '../../../lib/buildings/kitAppearance';
-import { loadKitImage } from '../../../lib/buildings/kitAssets';
 import { BUILDING_PLAN_LABEL_HEX, BUILDING_PLAN_WALL_HEX } from '../../../lib/editorColors';
 import { CompactInput, Field } from '../../common/Fields';
+import { fillWithMaterial, materialBitmaps } from './materialPatterns';
 
 type Members = KitAppearance['members'];
 type Member = keyof Members;
@@ -12,7 +12,8 @@ type Member = keyof Members;
 const memberLabels: Record<Member, string> = {
   plinth: 'Plinth', wallBeam: 'Wall beam', cornerPost: 'Corner post', sill: 'Window sill', lintel: 'Window lintel',
   frieze: 'Frieze', coping: 'Parapet coping', merlon: 'Merlons', rake: 'Rake board', eave: 'Eave board',
-  frontRidge: 'Front ridge cap', sideRidge: 'Side ridge cap',
+  frontRidge: 'Front ridge cap', sideRidge: 'Side ridge cap', skirting: 'Inside skirting', insideBeam: 'Inside wall beam',
+  insidePost: 'Inside post', rail: 'Wainscot rail',
 };
 const MEMBERS = Object.keys(memberLabels) as Member[];
 /** Members of pitched roofs alone, and of flat roofs alone. */
@@ -32,7 +33,7 @@ const pieceMaterial = (kit: ArchitectureKit, id: string) => kit.geometry.find((p
 function memberMaterial(kit: ArchitectureKit, { pieces }: KitAppearance, member: Member) {
   switch (member) {
     case 'plinth': return pieces.foundation;
-    case 'wallBeam': return pieces.frame;
+    case 'wallBeam': case 'skirting': case 'insideBeam': case 'insidePost': case 'rail': return pieces.frame;
     case 'cornerPost': return pieces.cornerPost || pieces.frame;
     case 'sill': case 'coping': return pieces.trim || pieces.foundation;
     case 'lintel': return pieces.lintel;
@@ -84,10 +85,7 @@ function CrossSections({ kit, appearance }: { kit: ArchitectureKit; appearance: 
       const context = ref.current?.getContext('2d');
       if (!context) return;
       const shown = membersOf(appearance);
-      const patterns = await Promise.all(shown.map(async (member) => {
-        const asset = kit.materials.find(({ id }) => id === memberMaterial(kit, appearance, member));
-        return asset ? createImageBitmap(await loadKitImage(asset.file)) : undefined;
-      }));
+      const patterns = await materialBitmaps(kit, shown.map((member) => memberMaterial(kit, appearance, member)));
       if (!current) {
         patterns.forEach((bitmap) => bitmap?.close());
         return;
@@ -103,9 +101,7 @@ function CrossSections({ kit, appearance }: { kit: ArchitectureKit; appearance: 
         context.fillStyle = BUILDING_PLAN_WALL_HEX;
         context.fillRect(x * SCALE - SCALE, SCALE, SCALE, TILE * SCALE);
         const bitmap = patterns[index];
-        const pattern = bitmap && context.createPattern(bitmap, 'repeat');
-        pattern?.setTransform(new DOMMatrix().scale(SCALE));
-        context.fillStyle = pattern ?? BUILDING_PLAN_LABEL_HEX;
+        fillWithMaterial(context, bitmap, SCALE, BUILDING_PLAN_LABEL_HEX);
         context.fillRect(x * SCALE, (TILE + 1 - up) * SCALE, out * SCALE, up * SCALE);
         bitmap?.close();
         x += columns[index] + GAP;

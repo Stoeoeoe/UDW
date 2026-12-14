@@ -74,8 +74,9 @@ location loader).
   sees whole is panelled and framed. A room's **Inside wall** material lines its face round its doors and windows,
   so each room can have its own wall. With an **Inside wainscot material**, boards cover it up to the wainscot height
   under a timber rail. In the kit's frame material it gets a beam under its top, a post at each end and a skirting
-  board along its foot. Panels, rail and skirting stop at doors. The kit's **Interior walls and furniture shadows**
-  settings size them; the frame stands out as far as the kit's wall beam member.
+  board along its foot. Panels, rail and skirting stop at doors. The kit's **Inside skirting**, **Inside wall beam**,
+  **Inside post** and **Wainscot rail** members size them, each standing out of the panels by its own projection; the
+  wainscot height is an **Interior walls and furniture shadows** setting.
 - The map is the plan plus rows above it for the tallest north wall to rise into, and a row below it when the ground
   floor has a door in its south wall. Each floor is drawn twice through
   the game camera, the floor slabs alone and then the walls, which become the floor's `floor` and `walls` layers.

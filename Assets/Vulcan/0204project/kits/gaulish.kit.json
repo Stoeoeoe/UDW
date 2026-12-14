@@ -30,7 +30,11 @@
       "rake": {"thickness": 8, "depth": 3.84, "projection": 0.32},
       "eave": {"thickness": 8},
       "frontRidge": {"width": 5.184},
-      "sideRidge": {"width": 3.072}
+      "sideRidge": {"width": 3.072},
+      "skirting": {"thickness": 3, "projection": 1},
+      "insideBeam": {"thickness": 0, "projection": 1},
+      "insidePost": {"thickness": 4, "projection": 1},
+      "rail": {"thickness": 2, "projection": 1}
     },
     "adornments": {
       "weathering": {"scalePixels": 14, "shadeStep": 0.06, "patchShades": 0, "dampShades": 1, "dampPixels": 8, "streakPixels": 0},

@@ -1015,6 +1015,7 @@ function getFallbackTabId(document: WorkspaceDocument): string | null {
     case 'scripting':
     case 'data':
     case 'island-planning':
+    case 'kit-global':
       return document.kind;
     default:
       return null;

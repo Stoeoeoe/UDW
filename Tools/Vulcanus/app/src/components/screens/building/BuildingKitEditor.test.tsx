@@ -9,6 +9,7 @@ import { watchBuildingKits } from '../../../store/watchBuildingKits';
 import { parseArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { chooseKitManifest, loadKit } from '../../../lib/buildings/kitAssets';
 import { BuildingKitEditor } from './BuildingKitEditor';
+import { KitGlobalEditor } from './KitGlobalEditor';
 import { fileSystem } from '../../../lib/fileSystem';
 import type { BuildingKit } from '../../../types/building';
 import { libraryMaterials } from '../../../lib/buildings/materialLibrary.fixture';
@@ -42,6 +43,7 @@ beforeEach(() => {
   useResolvedKitsStore.setState({
     kits: { [document.id]: { status: 'ready', kit } },
     sources: { [document.id]: document.source },
+    exports: {},
   });
 });
 
@@ -202,6 +204,34 @@ describe('3D kit editor', () => {
       expect(exportKitPieces).toHaveBeenCalledExactlyOnceWith(document.source);
     } finally {
       exportKitPieces.mockRestore();
+    }
+  });
+
+  it("edits a boxed piece's stretch spans in the shared manifest and refuses one running backwards", async () => {
+    const setPieceStretch = vi.spyOn(fileSystem, 'setPieceStretch').mockResolvedValue();
+    try {
+      const { container } = render(<ChakraProvider theme={theme}><KitGlobalEditor /></ChakraProvider>);
+      fireEvent.change(container.querySelector('select[aria-label="Stretching piece"]')!,
+        { target: { value: 'door_surround_stone' } });
+      expect(container.querySelector('canvas[aria-label="door_surround_stone from the front"]')).toBeTruthy();
+      expect(container.querySelector('canvas[aria-label="door_surround_stone stretched"]')).toBeTruthy();
+      const field = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      expect(field('Stretch across from (pixels)')).toHaveValue(-8);
+      fireEvent.change(field('Stretch across from (pixels)'), { target: { value: '-7' } });
+      fireEvent.blur(field('Stretch across from (pixels)'));
+      await waitFor(() => expect(setPieceStretch).toHaveBeenLastCalledWith(document.source, 'door_surround_stone',
+        { x: [-7, 8], y: [3, 34] }));
+      // Emptying an end drops the span along that axis.
+      fireEvent.change(field('Stretch up from (pixels)'), { target: { value: '' } });
+      fireEvent.blur(field('Stretch up from (pixels)'));
+      await waitFor(() => expect(setPieceStretch).toHaveBeenLastCalledWith(document.source, 'door_surround_stone',
+        { x: [-7, 8] }));
+      fireEvent.change(field('Stretch across to (pixels)'), { target: { value: '-9' } });
+      fireEvent.blur(field('Stretch across to (pixels)'));
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('A span runs from low to high.');
+      expect(setPieceStretch).toHaveBeenCalledTimes(2);
+    } finally {
+      setPieceStretch.mockRestore();
     }
   });
 

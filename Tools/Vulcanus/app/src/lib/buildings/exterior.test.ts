@@ -7,13 +7,13 @@ import type { Building } from '../../types/building';
 import { parseArchitectureKit } from './architectureKit';
 import { assembleExterior, exteriorProblems, lowestWindowBase } from './exterior';
 import { farmhouse } from './farmhouse.fixture';
-import { appearanceSchema, availableKitPieces } from './kitAppearance';
+import { appearanceProblems, appearanceSchema, availableKitPieces } from './kitAppearance';
 import { placedOpening, wallEdgeAt } from './massingEdit';
 import { libraryMaterials } from './materialLibrary.fixture';
 
 const appearance = appearanceSchema.parse(document.appearance);
 const kit = { ...parseArchitectureKit(document.source, manifest, libraryMaterials), appearance: { ...appearance,
-  pieces: { ...appearance.pieces, acroterion: 'acroterion' }, pieceTags: { ...appearance.pieceTags, acroterion: 'luxurious' } } };
+  pieces: { ...appearance.pieces, acroterion: 'acroterion', windowSurround: '' }, pieceTags: { ...appearance.pieceTags, acroterion: 'luxurious' } } };
 
 it('builds outlined sandstone corners on the flat house and earth roofs when its block is pitched', () => {
   const desertKit = { ...parseArchitectureKit(desertDocument.source, manifest, libraryMaterials),
@@ -207,6 +207,37 @@ it('swaps in the ornate door only on buildings with its tag', () => {
   expect(new Set(doors(['luxurious']))).toEqual(new Set(['door_panelled']));
 });
 
+it("builds the kit's window surround round each window in place of its sill and lintel", () => {
+  const pixel = 1 / kit.pixelsPerTile;
+  const framedKit = { ...kit, appearance: { ...kit.appearance,
+    pieces: { ...kit.appearance.pieces, windowSurround: 'window_surround_stone' } } };
+  const window = assembleExterior(farmhouse(), kit).find(({ id, sprite, shoulders, turn }) => sprite && !shoulders &&
+    !turn && kit.sprites.some((art) => art.id === id && id.startsWith('window')))!;
+  const art = kit.sprites.find(({ id }) => id === window.id)!;
+  const [centre, artBottom] = window.position;
+  const bottom = artBottom + pixel;
+  const head = bottom + (art.pixels[1] - 1) * pixel;
+  const width = Math.min(1 - 2 * pixel, (art.pixels[0] - 2) * pixel);
+  /** The dressed stone's corners round the window: beside it up its height, and its lowest and highest. */
+  const stoneRound = (shell: ReturnType<typeof assembleExterior>) => {
+    const vertices = shell.filter(({ id, material }) => id === 'exterior-opening-stone' && material === 'base:stone_dressed')
+      .flatMap(({ surface }) => surface!.vertices);
+    const corners = vertices.flatMap((_, i) => (i % 3 ? [] : [[vertices[i], vertices[i + 1]]]))
+      .filter(([x]) => Math.abs(x - centre) < width / 2 + 3 * pixel);
+    return {
+      jamb: corners.some(([x, y]) => Math.abs(x - (centre - width / 2 - 2 * pixel)) < 1e-6 && y > bottom + pixel && y < head - pixel),
+      low: Math.min(...corners.map(([, y]) => y)), high: Math.max(...corners.map(([, y]) => y)),
+    };
+  };
+  expect(stoneRound(assembleExterior(farmhouse(), kit)).jamb).toBe(false);
+  // The jambs stretch up the art; the sill hangs two pixels under its foot and the head stands two over its top.
+  const framed = stoneRound(assembleExterior(farmhouse(), framedKit));
+  expect(framed.jamb).toBe(true);
+  expect(framed.low).toBeCloseTo(bottom - 2 * pixel);
+  expect(framed.high).toBeCloseTo(head + 2 * pixel);
+  expect(appearanceProblems(framedKit.appearance, framedKit)).toEqual([]);
+});
+
 it('stands a painted door in the doorway in place of the door sprite', () => {
   // A painted door one tile wide and 23 px tall, measured like a 16 x 24 px sprite.
   const door = { ...kit.geometry[0], id: 'test_painted_door', category: 'door', material: undefined,
@@ -229,6 +260,26 @@ it('stands a painted door in the doorway in place of the door sprite', () => {
   expect(exteriorProblems(farmhouse(), paintedKit)).toEqual(exteriorProblems(farmhouse(), kit));
 });
 
+it("sweeps the kit's drawn ridge cap profile along its ridges, or lays the ridge piece without one", () => {
+  const { pieces } = kit.appearance;
+  const withCap = (points?: [number, number][]) => assembleExterior(farmhouse(), { ...kit,
+    profiles: kit.profiles.map((profile) => (profile.id === pieces.ridgeProfile && points ? { ...profile, points } : profile)) });
+  const top = (shell: ReturnType<typeof assembleExterior>) => {
+    const vertices = shell.find(({ id }) => id === 'exterior-ridge-caps')!.surface!.vertices;
+    return Math.max(...vertices.filter((_, i) => i % 3 === 1));
+  };
+  const drawn = kit.profiles.find(({ id }) => id === pieces.ridgeProfile)!.points;
+  // The same width drawn twice as tall stands the cap higher above the ridge; scaled to the ridge, size is relative.
+  const round = top(withCap());
+  const tall = top(withCap(drawn.map(([out, up]) => [out, up * 2])));
+  expect(tall).toBeGreaterThan(round);
+  expect(top(withCap(drawn.map(([out, up]) => [out * 3, up * 3])))).toBeCloseTo(round);
+  const plain = assembleExterior(farmhouse(), { ...kit, appearance: { ...kit.appearance,
+    pieces: { ...pieces, ridgeProfile: '' } } });
+  expect(plain.some(({ id }) => id === 'exterior-ridge-caps')).toBe(false);
+  expect(plain.some(({ id }) => id === pieces.ridge)).toBe(true);
+});
+
 it('flashes a taller wall where a lower hip roof meets it without degenerate pieces', () => {
   // Cuts along the main block's west wall meet at 0.5 and 0.5 plus rounding here.
   const house = farmhouse();
@@ -242,4 +293,40 @@ it('flashes a taller wall where a lower hip roof meets it without degenerate pie
   const pieces = assembleExterior(building, kit);
   expect(pieces.find(({ id }) => id === 'exterior-flashing')!.surface!.vertices.length).toBeGreaterThan(0);
   expect(pieces.flatMap(({ surface }) => surface?.vertices ?? []).every(Number.isFinite)).toBe(true);
+});
+
+it("lays the kit's railing along the court edges of a flat roof in place of the solid parapet", () => {
+  const kitAsAuthored = { ...parseArchitectureKit(desertDocument.source, manifest, libraryMaterials),
+    appearance: appearanceSchema.parse(desertDocument.appearance) };
+  const desertKit = { ...kitAsAuthored, appearance: { ...kitAsAuthored.appearance,
+    pieces: { ...kitAsAuthored.appearance.pieces, railing: '' } } };
+  const railedKit = { ...desertKit, appearance: { ...desertKit.appearance,
+    pieces: { ...desertKit.appearance.pieces, railing: 'railing_timber' } } };
+  const flat = desertHouse as Building;
+  const court: Building = { ...flat, massing: { ...flat.massing!, holes: [{ id: 'court', x: 3, y: 2, width: 2, depth: 2 }] } };
+  const railPieces = (building: Building, theKit: typeof desertKit) => assembleExterior(building, theKit)
+    .filter(({ id, roof, material }) => id === 'exterior-piece' && roof && material === 'base:timber');
+  expect(railPieces(court, desertKit)).toEqual([]);
+  const railed = railPieces(court, railedKit);
+  // Every module of the run has its baluster, so a two tile court edge carries many parts.
+  expect(railed.length).toBeGreaterThan(20);
+  expect(railPieces(flat, railedKit)).toEqual([]);
+  expect(appearanceProblems(railedKit.appearance, railedKit)).toEqual([]);
+  expect(exteriorProblems(court, railedKit)).toEqual([]);
+});
+
+it("repeats the kit's merlon piece along the front parapet in place of the plain merlons", () => {
+  const kitAsAuthored = { ...parseArchitectureKit(desertDocument.source, manifest, libraryMaterials),
+    appearance: appearanceSchema.parse(desertDocument.appearance) };
+  const plainKit = { ...kitAsAuthored, appearance: { ...kitAsAuthored.appearance,
+    pieces: { ...kitAsAuthored.appearance.pieces, merlon: '' } } };
+  const merlons = (theKit: typeof plainKit) => assembleExterior(desertHouse as Building, theKit)
+    .filter(({ id, roof }) => id === 'exterior-piece' && roof);
+  expect(merlons(plainKit)).toEqual([]);
+  // Each merlon is a block and a cap, so the piece's parts come in pairs along the front.
+  expect(kitAsAuthored.appearance.pieces.merlon).toBe('merlon_stepped');
+  const placed = merlons(kitAsAuthored);
+  expect(placed.length).toBeGreaterThan(4);
+  expect(appearanceProblems(kitAsAuthored.appearance, kitAsAuthored)).toEqual([]);
+  expect(exteriorProblems(desertHouse as Building, kitAsAuthored)).toEqual([]);
 });

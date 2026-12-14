@@ -70,10 +70,10 @@ describe('the inside framing', () => {
     const appearance = {
       ...kit.appearance,
       pieces: { ...kit.appearance.pieces, wainscot: 'base:wood_vertical' },
-      interior: { ...kit.appearance.interior, wallBeamPixels: 5 },
+      members: { ...kit.appearance.members, insideBeam: { thickness: 5, projection: 1 } },
     };
     const pieces = assembleInteriorCutaway(building, { ...kit, appearance }, 0, INTERIOR_CUT_HEIGHT);
-    const { interior } = appearance;
+    const { interior, members } = appearance;
     // The kit's timber has a drawn border, so the frame is laid as trim boxes in one surface.
     const frames = pieces.filter(({ material }) => material === appearance.pieces.frame);
     expect(frames.map(({ id }) => id)).toEqual(['interior-trim']);
@@ -82,8 +82,8 @@ describe('the inside framing', () => {
     const pixel = 1 / kit.pixelsPerTile;
     // Beam under the back wall's top, posts down from it to the floor, the rail's top and foot, the skirting's top.
     const railTop = interior.wainscotHeight;
-    for (const y of [backWall, backWall - interior.wallBeamPixels * pixel, 0, railTop,
-      railTop - interior.railPixels * pixel, interior.skirtingPixels * pixel])
+    for (const y of [backWall, backWall - members.insideBeam.thickness * pixel, 0, railTop,
+      railTop - members.rail.thickness * pixel, members.skirting.thickness * pixel])
       expect(heights).toContain(y.toFixed(4));
     const panels = pieces.filter(({ material }) => material === 'base:wood_vertical');
     expect(panels.length).toBeGreaterThan(0);

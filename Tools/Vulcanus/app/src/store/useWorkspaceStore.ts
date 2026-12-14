@@ -72,6 +72,7 @@ export function getWorkspaceTabId(document: WorkspaceDocument): string {
     case 'scripting':
     case 'data':
     case 'island-planning':
+    case 'kit-global':
       return document.kind;
     case 'terrain':
       return document.saveUnitId;

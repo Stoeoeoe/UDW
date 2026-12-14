@@ -40,8 +40,10 @@ export const useResolvedKitsStore = create<ResolvedKitsStore>((set, get) => ({
   resolve: async (kit, materials) => {
     const request = (latestRequest.get(kit.id) ?? 0) + 1;
     latestRequest.set(kit.id, request);
+    // A kit read again from the same manifest stays on show until the new reading is ready, so its editor keeps its place.
     set((state) => ({
-      kits: { ...state.kits, [kit.id]: { status: 'loading' } },
+      kits: state.kits[kit.id]?.status === 'ready' && state.sources[kit.id] === kit.source
+        ? state.kits : { ...state.kits, [kit.id]: { status: 'loading' } },
       sources: { ...state.sources, [kit.id]: kit.source },
     }));
     let next: ResolvedKitState;

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { readKitManifest, writeKitManifest } from './kitManifest';
 
 /** Where the Blender material library is written, in a folder Unity skips (its name ends with `~`). */
 const MATERIAL_LIBRARY_FOLDER = 'materials/blender~';
@@ -88,17 +89,18 @@ export async function buildMaterialLibrary(projectPath: string, pixelsPerTile: n
 type PieceReport = {
   pieces: { id: string; category: string; file: string; material?: string; texture?: string; bounds: number[][]; sizeTiles: number[];
     triangles: number; boxes?: { material: string; min: number[]; max: number[] }[] }[];
+  profiles: { id: string; points: number[][] }[];
   problems: string[];
 };
 
 /**
  * Exports a kit manifest's pieces from its Blender file into GLBs beside the manifest, and writes their measurements
- * into its `geometry`, in the order they had, new pieces last. Returns how many pieces were exported.
+ * into its `geometry`, in the order they had, new pieces last, and its drawn cross-sections into `profiles`. Returns how
+ * many pieces were exported.
  */
 export async function exportKitPieces(projectPath: string, manifestPath: string) {
   const manifestFile = path.resolve(projectPath, manifestPath);
-  const text = await fs.readFile(manifestFile, 'utf8');
-  const manifest = JSON.parse(text) as { blend?: string; geometry: { id: string; stretch?: unknown }[] };
+  const { manifest, newline } = await readKitManifest(manifestFile);
   if (!manifest.blend) throw new Error(`${manifestPath} names no Blender file to export pieces from.`);
   const root = path.dirname(manifestFile);
   const report = await runBlenderScript('export_pieces.py', { root, geometryFolder: 'geometry' },
@@ -110,8 +112,8 @@ export async function exportKitPieces(projectPath: string, manifestPath: string)
   const stretches = new Map(manifest.geometry.flatMap(({ id, stretch }) => (stretch ? [[id, stretch]] : [])));
   manifest.geometry = report.pieces.sort((a, b) => position(a.id) - position(b.id))
     .map((piece) => (stretches.has(piece.id) ? { ...piece, stretch: stretches.get(piece.id) } : piece));
-  const newline = text.includes('\r\n') ? '\r\n' : '\n';
-  await fs.writeFile(manifestFile, JSON.stringify(manifest, null, 2).replace(/\n/g, newline) + newline);
+  manifest.profiles = report.profiles;
+  await writeKitManifest(manifestFile, manifest, newline);
   return report.pieces.length;
 }
 

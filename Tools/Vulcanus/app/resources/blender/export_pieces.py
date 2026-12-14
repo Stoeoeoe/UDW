@@ -11,6 +11,10 @@ it may use several: Vulcanus lays each box as bordered trim and stretches the pi
 
 A piece prepared for painting (by the Vulcanus add-on) is laid in its one painted material instead, and reports the
 texture that material shows, relative to the kit folder, in place of a library material.
+
+The `profiles` collection holds cross-sections instead of pieces: each object is one open chain of edges without faces,
+drawn on the front (XZ) plane, its origin where it sits on the ridge or roof edge. Its points are reported from the
+end further out (+X) along the chain, as [across, up] in tiles; Vulcanus sweeps them along the roof's ridges and edges.
 """
 import json
 import os
@@ -21,6 +25,7 @@ import bpy
 
 PIECE_ID = re.compile(r'^[a-z0-9_]+$')
 PAINTED_PREFIX = 'painted:'
+PROFILES = 'profiles'
 
 
 def painted_texture(material, root):
@@ -32,11 +37,33 @@ def painted_texture(material, root):
     return None if path.startswith('../') else path
 
 
-def pieces():
+def meshes(profiles):
     for collection in bpy.context.scene.collection.children:
+        if (collection.name == PROFILES) != profiles:
+            continue
         for obj in collection.all_objects:
             if obj.type == 'MESH':
                 yield collection.name, obj
+
+
+def chain_of(mesh):
+    """The mesh's vertices in order along its one open chain of edges, from the end further out, or None."""
+    if mesh.polygons or not mesh.edges or any(abs(vertex.co.y) > 1e-6 for vertex in mesh.vertices):
+        return None
+    links = {index: [] for index in range(len(mesh.vertices))}
+    for a, b in (edge.vertices for edge in mesh.edges):
+        links[a].append(b)
+        links[b].append(a)
+    ends = [index for index, linked in links.items() if len(linked) == 1]
+    if len(ends) != 2 or any(len(linked) > 2 for linked in links.values()):
+        return None
+    order = [max(ends, key=lambda index: (mesh.vertices[index].co.x, mesh.vertices[index].co.z))]
+    while len(order) < len(links):
+        following = [index for index in links[order[-1]] if index not in order[-2:-1]]
+        if not following:
+            return None
+        order.append(following[0])
+    return [[round(mesh.vertices[index].co.x, 6), round(mesh.vertices[index].co.z, 6)] for index in order]
 
 
 def baked_mesh(obj):
@@ -102,7 +129,18 @@ def main():
     # A file saved while a piece was being edited opens in Edit Mode; leaving it writes the edits into the mesh.
     if bpy.context.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
-    found, problems, measured = list(pieces()), [], {}
+    found, problems, measured = list(meshes(False)), [], {}
+    profiles = []
+    for _, obj in list(meshes(True)):
+        mesh = baked_mesh(obj)
+        points = chain_of(mesh)
+        bpy.data.meshes.remove(mesh)
+        if not PIECE_ID.match(obj.name):
+            problems.append(f'{obj.name}: a profile is named by its ID, in lower case letters, digits and underscores.')
+        elif points is None:
+            problems.append(f'{obj.name}: a profile is one open chain of edges, without faces, on the front (XZ) plane.')
+        else:
+            profiles.append({'id': obj.name, 'points': points})
     for _, obj in found:
         if not PIECE_ID.match(obj.name):
             problems.append(f'{obj.name}: a piece is named by its ID, in lower case letters, digits and underscores.')
@@ -144,7 +182,7 @@ def main():
     for mesh, *_ in measured.values():
         bpy.data.meshes.remove(mesh)
     with open(request['report'], 'w', encoding='utf-8') as file:
-        json.dump({'pieces': report, 'problems': problems}, file)
+        json.dump({'pieces': report, 'profiles': [] if problems else profiles, 'problems': problems}, file)
 
 
 main()

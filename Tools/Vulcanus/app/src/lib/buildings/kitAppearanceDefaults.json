@@ -30,18 +30,23 @@
     "rake": { "thickness": 4, "depth": 3.84, "projection": 0.96 },
     "eave": { "thickness": 3 },
     "frontRidge": { "width": 8.352 },
-    "sideRidge": { "width": 11.808 }
+    "sideRidge": { "width": 11.808 },
+    "skirting": { "thickness": 3, "projection": 1 },
+    "insideBeam": { "thickness": 0, "projection": 1 },
+    "insidePost": { "thickness": 4, "projection": 1 },
+    "rail": { "thickness": 2, "projection": 1 }
   },
   "interior": {
     "boundOutline": "#2b211a", "boundColor": "#5c4c38", "boundPixels": 5,
     "propShadowColor": "#2a1827", "propShadowOpacity": 0.45, "propShadowX": 0, "propShadowY": 2, "propContactOpacity": 0.7,
-    "skirtingPixels": 3, "wallBeamPixels": 0, "wallPostPixels": 4, "wainscotHeight": 0.75, "railPixels": 2, "backWallHeight": 2.5,
+    "wainscotHeight": 0.75, "backWallHeight": 2.5,
     "borderColor": "#c98b4f", "borderLineColor": "#7b4a2b", "borderOutlineColor": "#24140e"
   },
   "pieces": {
     "door": "door_arch", "smallWindow": "window_glazed", "window": "window_rect", "largeWindow": "",
     "vent": "vent_narrow", "beamEnd": "", "acroterion": "", "glazedWindow": "", "ornateDoor": "", "roofMaterial": "", "ridgeMaterial": "", "wall": "", "gableFill": "base:timber", "frame": "base:timber", "lintel": "base:timber",
-    "foundation": "base:stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "doorSurround": "",
+    "foundation": "base:stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "doorSurround": "", "windowSurround": "", "railing": "", "merlon": "",
+    "ridgeProfile": "ridge_cap", "saddleProfile": "saddle", "rollProfile": "thatch_roll",
     "wainscot": "", "stairs": ""
   },
   "pieceTags": { "acroterion": "", "frieze": "", "glazedWindow": "", "ornateDoor": "" }

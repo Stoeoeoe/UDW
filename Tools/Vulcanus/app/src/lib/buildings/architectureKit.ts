@@ -4,7 +4,7 @@ import { buildGrid, footprintEdges, footprintHeight, isFloor, isOpenAir, isWall,
 import { courtyardProblem, courtyardWalls, courtyardWallTurn, floorName, floorPlan, planSize, type FloorPlan } from './plan';
 import { findRegions, roomsByRegion } from './rooms';
 import { stairFlight, stairPlanIssues } from './stairs';
-import { initialKitAppearance, type KitAppearance } from './kitAppearance';
+import { initialKitAppearance, type KitAppearance, type MemberProfile } from './kitAppearance';
 import type { WallTint } from './wallAdornments';
 import { appendTrimBox, assembleExterior, exteriorProblems, ringOf } from './exterior';
 import type { BuildingMaterial } from './buildingMaterial';
@@ -44,10 +44,16 @@ const manifestSchema = z.object({
       /**
        * Written in Vulcanus: the span along each axis, in art pixels, that stretches to fit where the piece is laid,
        * such as a door surround's opening. What lies beyond a span moves with its end; what crosses it gets longer.
+       * With `repeat`, the boxes inside the span across are copied to fill the length instead, as a railing's balusters are.
        */
-      stretch: z.object({ x: span.optional(), y: span.optional() }).optional(),
+      stretch: z.object({ x: span.optional(), y: span.optional(), repeat: z.boolean().optional() }).optional(),
     }).refine(({ material, texture }) => !material !== !texture, 'A piece has a material or a painted texture.'),
   ),
+  /**
+   * Cross-sections drawn in Blender: points in tiles, across and up from where the profile sits, from its outer end.
+   * The kit's ridge caps, saddles and thatch rolls are swept along the roof from these.
+   */
+  profiles: z.array(z.object({ id: z.string(), points: z.array(xy).min(2) })).default([]),
   sprites: z.array(
     asset.extend({
       pixels: xy,
@@ -92,7 +98,7 @@ export function kitMaterial(material: BuildingMaterial, pixelsPerTile: number): 
 
 export function parseArchitectureKit(source: string, json: unknown, library: BuildingMaterial[]): ArchitectureKit {
   const manifest = manifestSchema.parse(json);
-  for (const entries of [manifest.geometry, manifest.sprites]) {
+  for (const entries of [manifest.geometry, manifest.profiles, manifest.sprites]) {
     if (new Set(entries.map(({ id }) => id)).size !== entries.length)
       throw new Error('The kit has duplicate asset IDs.');
   }
@@ -611,8 +617,8 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
     const { members, interior } = kit.appearance;
     const pixel = 1 / kit.pixelsPerTile;
     const panel = finish.wainscot ? pixel : 0;
-    // The interior frame stands out as far as the walls' beams.
-    const proud = panel + Math.max(pixel, members.wallBeam.projection * pixel);
+    // Each member stands out of the wainscot panels, if any.
+    const proud = (member: MemberProfile) => panel + member.projection * pixel;
     const [boxWidth, boxHeight, boxDepth] = size('exterior_wall');
     // A bordered material is laid as trim boxes, one surface per material, as on the outside; others scale the wall.
     const trim = new Map<string, NonNullable<ShellPiece['surface']>>();
@@ -630,8 +636,8 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
       appendTrimBox(trim.get(material)!, ring, kit.pixelsPerTile, position, [1, 0, 0], [0, 1, 0], [0, 0, 1],
         [to - from, top - bottom, out], from, { left: true, right: true, bottom: true, top: true }, grain);
     };
-    const frame = (from: number, to: number, z: number, bottom: number, top: number, grain: boolean) =>
-      box(finish.frame, from, to, z, bottom, top, proud, grain);
+    const frame = (member: MemberProfile, from: number, to: number, z: number, bottom: number, top: number, grain: boolean) =>
+      box(finish.frame, from, to, z, bottom, top, proud(member), grain);
     const outer = (x: number, y: number, side: 'north' | 'west' | 'east') => floor.footprint
       ? footprintEdges(grid, x, y).some((entry) => entry.side === side)
       : side === 'north' ? y === 0 : side === 'west' ? x === 0 : x === width - 1;
@@ -691,18 +697,19 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
       else joined.push({ ...face });
       return joined;
     }, []);
-    const post = interior.wallPostPixels * pixel;
+    const { skirting, insideBeam, insidePost, rail } = members;
+    const post = insidePost.thickness * pixel;
     for (const { z, from, to, top } of runs(faces)) {
-      const beamBottom = top - interior.wallBeamPixels * pixel;
-      frame(from, to, z, beamBottom, top, true);
-      frame(from, Math.min(to, from + post), z, 0, beamBottom, false);
-      frame(Math.max(from, to - post), to, z, 0, beamBottom, false);
+      const beamBottom = top - insideBeam.thickness * pixel;
+      frame(insideBeam, from, to, z, beamBottom, top, true);
+      frame(insidePost, from, Math.min(to, from + post), z, 0, beamBottom, false);
+      frame(insidePost, Math.max(from, to - post), to, z, 0, beamBottom, false);
     }
     const railTop = Math.min(interior.wainscotHeight, wallHeight);
     for (const { z, from, to } of runs(faces.filter(({ door }) => !door))) {
       box(finish.wainscot, from, to, z, 0, railTop, panel, false);
-      if (finish.wainscot) frame(from, to, z, railTop - interior.railPixels * pixel, railTop, true);
-      frame(from, to, z, 0, interior.skirtingPixels * pixel, true);
+      if (finish.wainscot) frame(rail, from, to, z, railTop - rail.thickness * pixel, railTop, true);
+      frame(skirting, from, to, z, 0, skirting.thickness * pixel, true);
     }
     for (const [material, surface] of trim)
       pieces.push({ id: 'interior-trim', material, position: [0, 0, 0], surface });

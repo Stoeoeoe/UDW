@@ -40,6 +40,8 @@ export function createWorkspaceScreenDocument(kind: WorkspaceScreenKind): Worksp
       return { kind, label: 'Terrain Palette', saveUnitId: kind };
     case 'island-planning':
       return { kind, label: 'Island Planning', saveUnitId: kind };
+    case 'kit-global':
+      return { kind, label: 'Global kit settings', saveUnitId: kind };
     case 'data':
       return { kind, label: 'Data', saveUnitId: 'configuration' };
     case 'cutscenes':
@@ -164,6 +166,7 @@ export function documentToHash(document: WorkspaceDocument): string {
     case 'scripting':
     case 'data':
     case 'island-planning':
+    case 'kit-global':
       params.set('doc', document.kind);
       break;
     case 'terrain':
@@ -372,7 +375,8 @@ export function documentFromHash(
     doc === 'scripting' ||
     doc === 'data' ||
     doc === 'terrain' ||
-    doc === 'island-planning'
+    doc === 'island-planning' ||
+    doc === 'kit-global'
   ) {
     return createWorkspaceScreenDocument(doc);
   }

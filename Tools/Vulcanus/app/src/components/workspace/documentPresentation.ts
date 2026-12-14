@@ -46,6 +46,7 @@ export const documentPresentation: Record<
   quest: { layout: 'canvas', icon: FiStar },
   object: { layout: 'canvas', icon: FiHexagon },
   'building-kit': { layout: 'canvas', icon: FiLayers },
+  'kit-global': { layout: 'form', icon: FiLayers },
   material: { layout: 'canvas', icon: FiDroplet },
   building: { layout: 'canvas', icon: FiHome },
   routine: { layout: 'sequence', icon: FiClock },
