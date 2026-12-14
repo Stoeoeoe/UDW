@@ -349,6 +349,41 @@ describe('furnishing a floor', () => {
     expect(asDrawn(inRoom('room-1')).map(({ y }) => y)).toEqual([0, -0.75]);
   });
 
+  it('hangs an object over furniture below it while it still fits on the wall', () => {
+    // A cupboard two tiles tall, lifted against the north wall, reaches 2 tiles up the wall above the floor's top
+    // edge; a picture over it hangs higher, clear of it, if the wall is tall enough.
+    const cupboard: FurnishingObject = { id: 'test:cupboard', tags: ['cupboard'], size: { width: 1, depth: 2 },
+      footprint: { x: 0, y: 1, width: 1, depth: 1 }, furnishing: { stance: 'back-wall' } };
+    const painting = object('test:painting', ['decor'], 1, 1, { stance: 'wall-hung' });
+    const furnish = (height: number) => furnishFloor(house({}, 'bedroom', 15), 0,
+      kinds(rule('cupboard'), { ...rule('decor'), near: 'cupboard' }), [cupboard, painting], { height, thickness: 0.4 }).placed;
+    const tall = furnish(3);
+    const under = tall.find(({ objectId }) => objectId === 'test:cupboard')!;
+    expect(tall.find(({ objectId }) => objectId === 'test:painting')).toMatchObject({ x: under.x, y: -2.125 });
+    // On a wall 2.5 tiles high its top would rise above the wall, so it hangs beside instead.
+    const low = furnish(2.5);
+    expect(low.find(({ objectId }) => objectId === 'test:painting')!.x)
+      .not.toBe(low.find(({ objectId }) => objectId === 'test:cupboard')!.x);
+  });
+
+  it('sometimes drops what tall stands along the outer south wall onto its cut top, never in front of a door', () => {
+    // Jars two tiles tall stand on their lower tile; a cup one tile tall is too short to stand on the wall.
+    const jar: FurnishingObject = { id: 'test:jar', tags: ['jar'], size: { width: 1, depth: 2 },
+      footprint: { x: 0, y: 1, width: 1, depth: 1 }, furnishing: { stance: 'wall' } };
+    const cup = object('test:cup', ['jar'], 1, 1, { stance: 'wall' });
+    const furnish = (objects: FurnishingObject[]) => Array.from({ length: 6 }, (_, seed) =>
+      furnishFloor({ ...house(), furnishingSeed: seed }, 0, kinds(rule('jar', [10, 10])), objects,
+        { height: 2.5, thickness: 0.4 }).placed).flat();
+    const placed = furnish([jar]);
+    const dropped = placed.filter(({ lift }) => lift !== undefined && lift < 0);
+    expect(dropped.length).toBeGreaterThan(0);
+    // Only the floor's bottom row, y 4, runs along the south wall; the door is at x 3. They drop as far as it is thick.
+    for (const { x, y, lift } of dropped) expect([y + 1, x === 3, lift]).toEqual([4, false, -0.4]);
+    expect(placed.some(({ x, y, lift }) => y + 1 === 4 && x !== 3 && lift === undefined)).toBe(true);
+    expect(asDrawn(dropped).every(({ y }) => Math.abs(y - 3.4) < 1e-9)).toBe(true);
+    expect(furnish([cup]).some(({ lift }) => lift !== undefined && lift < 0)).toBe(false);
+  });
+
   it('never stands back-wall furniture right beside a copy of itself', () => {
     const { placed } = furnishFloor(house({}, 'bedroom', 9), 0, kinds(rule('wardrobe', [3, 3])),
       [object('test:wardrobe', ['wardrobe'], 1, 1, { stance: 'back-wall' })]);

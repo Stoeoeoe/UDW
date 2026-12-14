@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:plaster_cream",
+  "name": "Plaster cream",
+  "category": "wall",
+  "texture": "materials/plaster_cream.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

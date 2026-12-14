@@ -4,17 +4,24 @@ import { floorName, floorPlan } from './plan';
 
 type Cell = { x: number; y: number };
 
-/** The kit stair rises north from its authored start over two cells. */
-export function stairFlight(start: Cell) {
-  return { run: [start, { x: start.x, y: start.y - 1 }] };
+/**
+ * The cells the stairs cover on the floor they start on: their authored start, where they are walked onto, and every
+ * floor cell north of it up to the wall they climb. The flight rises a whole storey over them, so the cells past the
+ * start are out of reach.
+ */
+export function stairFlight(lower: Grid, start: Cell) {
+  const run = [start];
+  while (isFloor(lower, start.x, run.at(-1)!.y) && isFloor(lower, start.x, run.at(-1)!.y - 1))
+    run.push({ x: start.x, y: run.at(-1)!.y - 1 });
+  return { run };
 }
 
 /**
- * Where the stairs arrive upstairs: the floor cell north of the top step, or, for stairs flush against a wall, the
- * one west or east of it, with the way the arrival faces. Undefined when none of them is floor.
+ * Where the stairs arrive upstairs: the floor cell north of the top of their `run`, or the one west or east of it,
+ * with the way the arrival faces. Undefined when none of them is floor.
  */
-export function stairLanding(upper: Grid, start: Cell) {
-  const top = stairFlight(start).run[1];
+export function stairLanding(upper: Grid, run: Cell[]) {
+  const top = run.at(-1)!;
   for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0]] as const) {
     const cell = { x: top.x + dx, y: top.y + dy };
     if (isFloor(upper, cell.x, cell.y)) return { cell, facing: [dx, dy] as [number, number] };
@@ -22,17 +29,18 @@ export function stairLanding(upper: Grid, start: Cell) {
   return undefined;
 }
 
-export function blockedStairCells(lower: Grid, upper: Grid, start: Cell, incoming?: Cell) {
-  const { run } = stairFlight(start);
-  const shaft = incoming ? stairFlight(incoming).run : [];
-  const top = run[1];
+/** The cells that keep the stairs from `start` from being built, below and upstairs; `shaft` is the flight up into `lower`. */
+export function blockedStairCells(lower: Grid, upper: Grid, start: Cell, shaft: Cell[] = []) {
+  const { run } = stairFlight(lower, start);
+  const top = run.at(-1)!;
   return {
-    lower: run.filter(
+    // The flight and the cell south of its start, where it is stepped onto and arrived at from upstairs.
+    lower: [...run, { x: start.x, y: start.y + 1 }].filter(
       ({ x, y }) => !isFloor(lower, x, y) || shaft.some((cell) => cell.x === x && cell.y === y),
     ),
     upper: [
       ...run.filter(({ x, y }) => !isFloor(upper, x, y)),
-      ...stairLanding(upper, start) ? [] : [{ x: top.x, y: top.y - 1 }],
+      ...stairLanding(upper, run) ? [] : [{ x: top.x, y: top.y - 1 }],
     ],
   };
 }
@@ -61,11 +69,12 @@ export function stairPlanIssues(building: Building, requireConnections = true) {
       grids[index],
       grids[index + 1],
       stairsUp,
-      building.floors[index - 1]?.stairsUp,
+      index > 0 && building.floors[index - 1].stairsUp
+        ? stairFlight(grids[index - 1], building.floors[index - 1].stairsUp!).run : [],
     );
     if (blocked.lower.length)
       issues.push({
-        message: `${level}: the stairs need two clear floor cells running north.`,
+        message: `${level}: the stairs need clear floor cells, with floor south of their start.`,
         floor: index,
         cells: blocked.lower,
       });

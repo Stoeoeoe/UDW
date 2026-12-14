@@ -98,8 +98,11 @@ export function BuildingInspector({
     selection?.kind === 'opening' ? plan.openings.find((o) => o.id === selection.id) : undefined;
   const objects = useEditorStore((state) => state.objects);
   const tilesets = useEditorStore((state) => state.tilesets);
-  // Furnishing tags steer towards objects with the same tags, so suggest the objects' tags.
-  const tagSuggestions = useMemo(() => projectTags(objects, tilesets.values()), [objects, tilesets]);
+  const tagDefinitions = useEditorStore((state) => state.tagDefinitions);
+  // Suggest the project's predefined tags, then the objects' tags, since furnishing steers towards objects with the
+  // same tags.
+  const tagSuggestions = useMemo(() => [...new Set([...tagDefinitions.map(({ id }) => id),
+    ...projectTags(objects, tilesets.values())])], [tagDefinitions, objects, tilesets]);
 
   // Without massing the plan is a rectangle sized here; with massing it grows to the footprint painted on it.
   const resizeTo = (width: number, depth: number) => {
@@ -132,7 +135,7 @@ export function BuildingInspector({
     const depth = Math.max(2, Math.floor(size.depth / 2));
     onChange({ ...building, massing: {
       blocks: [{ id: 'main', x: 0, y: 0, width, depth, storeys: building.floors.length,
-        roof: { kind: 'gable', ridge: 'x', rise: 1 } }],
+        roof: { kind: 'gable', ridge: 'x', rise: depth / 4 } }],
       entrance: { id: door.id, x: Math.floor((door.x + 0.5) * width / size.width), y: depth - 1, side: 'south' },
     } });
   };
@@ -502,8 +505,8 @@ export function BuildingInspector({
           </Field>
         )}
       </HStack>
-      <Field label="Furnishing tags">
-        <TagsField label="Furnishing tags" value={building.tags ?? []} suggestions={tagSuggestions}
+      <Field label="Tags">
+        <TagsField label="Tags" value={building.tags ?? []} suggestions={tagSuggestions}
           onChange={(tags) => onChange({ ...building, tags: tags.length ? tags : undefined })} />
       </Field>
       {!massing && (

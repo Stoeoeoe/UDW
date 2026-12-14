@@ -297,6 +297,14 @@ export class FileSystemManager {
     );
   }
 
+  async loadAllMaterials(): Promise<import('./buildings/buildingMaterial').BuildingMaterial[]> {
+    return this.readDirectory<import('./buildings/buildingMaterial').BuildingMaterial>(
+      resourceRegistry.material.folder,
+      resourceRegistry.material.extension,
+      true,
+    );
+  }
+
   async loadAllBuildings(): Promise<import('../types/building').Building[]> {
     return this.readDirectory<import('../types/building').Building>(
       resourceRegistry.building.folder,
@@ -447,6 +455,35 @@ export class FileSystemManager {
       const fileHandle = await currentDir.getFileHandle(parts[parts.length - 1]);
       return await fileHandle.getFile();
     }
+  }
+
+  /** Opens a project file in the app the system uses for it, such as Aseprite for a texture. */
+  async openInDefaultApp(relativePath: string): Promise<void> {
+    if (!this.isElectron()) throw new Error('Opening files needs the desktop app.');
+    await window.ipcRenderer.invoke('app:open-in-default-app', { projectPath: this.projectPath, relativePath });
+  }
+
+  /**
+   * Builds the material library as a Blender asset library and adds it to Blender's preferences; returns the
+   * project-relative path of the written .blend file.
+   */
+  async buildBlenderMaterialLibrary(pixelsPerTile: number,
+    materials: { id: string; name: string; category: string; png: Uint8Array }[]): Promise<string> {
+    if (!this.isElectron()) throw new Error('Building the Blender library needs the desktop app.');
+    return await window.ipcRenderer.invoke('blender:build-material-library',
+      { projectPath: this.projectPath, pixelsPerTile, materials });
+  }
+
+  /** Exports a kit manifest's pieces from its Blender file and measures them into it; returns how many there are. */
+  async exportKitPieces(manifestPath: string): Promise<number> {
+    if (!this.isElectron()) throw new Error('Exporting pieces needs the desktop app.');
+    return await window.ipcRenderer.invoke('blender:export-kit-pieces', { projectPath: this.projectPath, manifestPath });
+  }
+
+  /** Opens a project file, such as a kit's pieces, in Blender. */
+  async openInBlender(relativePath: string): Promise<void> {
+    if (!this.isElectron()) throw new Error('Opening Blender needs the desktop app.');
+    await window.ipcRenderer.invoke('blender:open', { projectPath: this.projectPath, relativePath });
   }
 
   async selectAsset(kitManifestOnly = false): Promise<string | null> {

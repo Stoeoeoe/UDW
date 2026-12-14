@@ -39,6 +39,7 @@ import {
   FiGrid,
   FiHexagon,
   FiHome,
+  FiDroplet,
   FiLayers,
   FiMap,
   FiMapPin,
@@ -114,6 +115,8 @@ function getNodeIcon(node: WorkspaceTreeNode) {
     case 'kits':
     case 'terrain':
       return FiLayers;
+    case 'materials':
+      return FiDroplet;
     case 'buildings':
       return FiHome;
     case 'routines':

@@ -65,10 +65,13 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
 
     const watchers: FSWatcher[] = [];
 
-    // Watch image/asset changes
+    // Watch images, kit manifests and the Blender files kit pieces are modelled in under assets, and the material
+    // library's textures.
     try {
-      const assetsGlob =
-        path.join(projectPath, 'assets').replace(/\\/g, '/') + '/**/*.{png,jpg,jpeg,ase,aseprite}';
+      const assetsGlob = [
+        path.join(projectPath, 'assets').replace(/\\/g, '/') + '/**/*.{png,jpg,jpeg,ase,aseprite,json,blend}',
+        path.join(projectPath, resourceRegistry.material.folder).replace(/\\/g, '/') + '/**/*.{png,ase,aseprite}',
+      ];
       const wAssets = chokidar.watch(assetsGlob, {
         ignoreInitial: true,
         awaitWriteFinish: { stabilityThreshold: 200 },
@@ -132,6 +135,17 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     }
     await fs.access(filePath);
     shell.showItemInFolder(filePath);
+  });
+
+  ipcMain.handle('app:open-in-default-app', async (_event, { projectPath, relativePath }) => {
+    const projectRoot = path.resolve(projectPath);
+    const filePath = path.resolve(projectRoot, relativePath);
+    const relative = path.relative(projectRoot, filePath);
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error('The file must be inside the project directory.');
+    }
+    const failure = await shell.openPath(filePath);
+    if (failure) throw new Error(failure);
   });
 
   ipcMain.handle('app:open-project', async () => {

@@ -46,7 +46,7 @@
             "y": 1
           },
           "name": "Room",
-          "floor": "earth_packed"
+          "floor": "base:earth_packed"
         }
       ],
       "openings": [

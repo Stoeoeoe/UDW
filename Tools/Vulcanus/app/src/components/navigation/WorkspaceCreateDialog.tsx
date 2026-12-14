@@ -157,6 +157,7 @@ export const WorkspaceCreateDialog: React.FC<{
           | 'object'
           | 'island-element'
           | 'building-kit'
+          | 'material'
           | 'building'
       }
       folderPath={state.folderPath}

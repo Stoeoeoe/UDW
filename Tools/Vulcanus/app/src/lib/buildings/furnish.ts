@@ -70,7 +70,7 @@ export interface PlacedObject {
   y: number;
   on?: boolean;
   under?: boolean;
-  /** Rows it is drawn higher than it stands, against the outer north wall; see {@link asDrawn}. */
+  /** Tiles it is drawn higher than it stands: 1 against the outer north wall, below 0 down on the south wall; see {@link asDrawn}. */
   lift?: number;
 }
 
@@ -126,17 +126,16 @@ function clearCells(building: Building, floor: number, grid: Grid) {
   return new Set([...doorCells(building, floor, grid), ...stairCells(building, floor, grid)].map(key));
 }
 
-/** The stairs up with the cells past their top and at their foot, and the stairs down from this floor with their landing. */
+/** The stairs up with the cell at their foot, and the stairs down from this floor with their landing. */
 function stairCells(building: Building, floor: number, grid: Grid) {
   const cells: Cell[] = [];
   const { stairsUp } = building.floors[floor];
-  if (stairsUp) {
-    cells.push(...stairFlight(stairsUp).run, { x: stairsUp.x, y: stairsUp.y - 2 }, { x: stairsUp.x, y: stairsUp.y + 1 });
-  }
+  if (stairsUp) cells.push(...stairFlight(grid, stairsUp).run, { x: stairsUp.x, y: stairsUp.y + 1 });
   const below = floor > 0 ? building.floors[floor - 1].stairsUp : undefined;
   if (below) {
-    const landing = stairLanding(grid, below);
-    cells.push(...stairFlight(below).run, ...landing ? [landing.cell] : []);
+    const { run } = stairFlight(buildGrid(floorPlan(building, floor - 1)), below);
+    const landing = stairLanding(grid, run);
+    cells.push(...run, ...landing ? [landing.cell] : []);
   }
   return cells;
 }
@@ -248,6 +247,21 @@ const SCORE_SLACK = 0.5;
 /** How deep slots fill: a table's bowl may bring an apple, but no further. */
 const SLOT_DEPTH = 3;
 
+/** How likely an object along the outer south wall stands down on its cut top rather than short of it. */
+const DROP_CHANCE = 0.5;
+
+/** How tall, in tiles, an object's art must be to stand down on the cut south wall (24 px at 16 px tiles). */
+const DROP_MIN_HEIGHT = 1.5;
+
+/** The gap, in tiles, a hung object raised over furniture keeps above it. */
+const HUNG_GAP = 0.125;
+
+/** The cutaway's walls, in tiles: the inside back wall's height, which things hang on, and the outer walls' thickness. */
+export interface CutawayWalls {
+  height: number;
+  thickness: number;
+}
+
 /**
  * Furnishes each room of a floor that has a kind, by its kind's rules in order. A rule chooses how many objects to
  * place within its count (once more for every `perTiles` floor tiles or `perWall` tiles of north wall), each one at
@@ -256,7 +270,8 @@ const SLOT_DEPTH = 3;
  * sharing the room's tags, then the rest; slots choose the same way. A rule `onlyIn` a tag applies only where the tag
  * holds. Each object already in the room is half as likely to be chosen again, and a hung object hangs at
  * least a tile from a copy of itself, and furniture against the back wall never stands right beside its copy. A hung
- * object hangs on the north wall where nothing covers it; a rug lies
+ * object hangs on the north wall where nothing covers it, raised over furniture standing below it while it still fits
+ * on the cutaway's `walls`; a rug lies
  * on open floor and a door mat inside a door, off the stairs and other rugs. Each other object stands where its stance
  * allows, keeps its clearance walkable, and stays out of the cells inside
  * doors and on the stairs and out of other objects' clearance; the room's free floor never splits in two. Only
@@ -271,6 +286,7 @@ export function furnishFloor(
   floor: number,
   roomKinds: readonly RoomKind[],
   objects: readonly FurnishingObject[],
+  walls?: CutawayWalls,
 ) {
   const grid = buildGrid(floorPlan(building, floor));
   const { regionAt, regions } = findRegions(grid);
@@ -283,11 +299,23 @@ export function furnishFloor(
   const underWall = (cell: Cell) =>
     isWall(grid, cell.x, cell.y - 1) && !openings.has(key({ x: cell.x, y: cell.y - 1 })) && !stairs.has(key(cell));
   /**
-   * The outer north wall's inside face stands within its own row, short of the floor's first row, so what stands
-   * against it all along its top is lifted a row to meet it. Only where it is drawn moves: `y` stays its plan cell.
+   * The outer walls' inside faces stand within their own rows, short of the floor, so what stands against the north
+   * wall all along its top is lifted a row to meet it, and what tall stands along the south wall may drop onto its cut
+   * top, as far as the wall is thick. Only
+   * where it is drawn moves: `y` stays its plan cell.
    */
-  const outerNorth = (x: number, y: number) =>
-    grid.footprint ? footprintEdges(grid, x, y).some(({ side }) => side === 'north') : y === 0;
+  const outer = (x: number, y: number, side: 'north' | 'south') =>
+    grid.footprint ? footprintEdges(grid, x, y).some((edge) => edge.side === side)
+      : y === (side === 'north' ? 0 : grid.depth - 1);
+  const outerNorth = (x: number, y: number) => outer(x, y, 'north');
+  /** Whether the object is tall enough and its whole bottom edge runs along plain outer south wall, not a door or window. */
+  const alongSouthWall = (object: FurnishingObject, at: Cell) => {
+    if (liesFlat(object) || object.furnishing?.stance === 'wall-hung' || object.size.depth < DROP_MIN_HEIGHT) return false;
+    const { footprint } = object;
+    const below = at.y + footprint.y + footprint.depth;
+    return area({ x: at.x + footprint.x, y: below, width: footprint.width, depth: 1 })
+      .every((cell) => outer(cell.x, cell.y, 'south') && !openings.has(key(cell)));
+  };
   const liftOf = (object: FurnishingObject, at: Cell) => {
     if (liesFlat(object) || object.furnishing?.stance === 'wall-hung') return 0;
     const { footprint } = object;
@@ -425,8 +453,17 @@ export function furnishFloor(
       return wall.flatMap((cell) => {
         const columns = area({ ...cell, width: object.size.width, depth: 1 });
         if (!columns.every((column) => under.has(key(column)))) return [];
-        const origin = { x: cell.x, y: cell.y - (object.furnishing?.hang ?? 0) - object.size.depth };
-        const art = artAt(object, origin);
+        let origin = { x: cell.x, y: cell.y - (object.furnishing?.hang ?? 0) - object.size.depth };
+        let art = artAt(object, origin);
+        // Over furniture standing below, it hangs higher, as long as it stays on the wall.
+        const below = standing.filter((other) => overlaps(other, art));
+        if (below.length) {
+          if (!walls) return [];
+          origin = { ...origin, y: Math.min(...below.map((other) => other.y)) - HUNG_GAP - object.size.depth };
+          art = artAt(object, origin);
+          const wallTop = cell.y - walls.height - (outerNorth(cell.x, cell.y - 1) ? 1 - walls.thickness : 0);
+          if (origin.y < wallTop) return [];
+        }
         if ([...hung, ...standing].some((other) => overlaps(other, art))) return [];
         // A copy hangs at least a tile away.
         const widened = { ...art, x: art.x - 1, width: art.width + 2 };
@@ -544,9 +581,11 @@ export function furnishFloor(
         const { object, scored } = choice;
         const best = Math.max(...scored.map(({ score }) => score));
         const { origin, cells, clearance } = pick(scored.filter(({ score }) => score >= best - SCORE_SLACK));
-        put(object, origin, rule.id, false, cells, clearance);
-        // What comes with a hung object hangs on it; what comes with a lifted one is lifted with it.
-        fillSlots(object, origin, rule.id, object.furnishing?.stance === 'wall-hung', 0, liftOf(object, origin));
+        const lift = liftOf(object, origin) ||
+          (walls && alongSouthWall(object, origin) && roll() < DROP_CHANCE ? -walls.thickness : 0);
+        put(object, origin, rule.id, false, cells, clearance, lift);
+        // What comes with a hung object hangs on it; what comes with a lifted or dropped one moves with it.
+        fillSlots(object, origin, rule.id, object.furnishing?.stance === 'wall-hung', 0, lift);
       }
       if (missing) unplaced.push({ room: room.id, rule: rule.id, missing, reason: choices.length ? 'no-room' : 'no-object' });
     }

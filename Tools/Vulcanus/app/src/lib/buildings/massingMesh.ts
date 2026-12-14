@@ -1,5 +1,5 @@
 import type { BuildingBlock, BuildingMassing, CompassSide } from '../../types/building';
-import { exteriorTiles, roofHeightAt } from './exterior';
+import { exteriorTiles, openingCentre, roofHeightAt } from './exterior';
 import { wallDirections } from './grid';
 import type { MassingItem } from './massingEdit';
 
@@ -11,7 +11,7 @@ export type MassingPart = { item: MassingItem; positions: number[] };
 
 /** An exterior opening's face and the size of its art in tiles. */
 export type OpeningFrame = Point & {
-  kind: 'entrance' | 'door' | 'window'; id: string; side: CompassSide; bottom: number; width: number; height: number;
+  kind: 'entrance' | 'door' | 'window'; id: string; side: CompassSide; halfStep?: boolean; bottom: number; width: number; height: number;
 };
 
 /** How far hole floors and opening marks stand off the surfaces they lie on, in tiles. */
@@ -84,8 +84,8 @@ export function massingMesh(massing: BuildingMassing, heads: ReadonlyMap<string,
     if (!opening.width) continue;
     const { dx, dy } = wallDirections.find(({ side }) => side === opening.side)!;
     const across = (offset: number): Point => dx
-      ? { x: opening.x + (dx > 0 ? 1 : 0) + dx * STANDOFF, y: opening.y + 0.5 + offset }
-      : { x: opening.x + 0.5 + offset, y: opening.y + (dy > 0 ? 1 : 0) + dy * STANDOFF };
+      ? { x: opening.x + (dx > 0 ? 1 : 0) + dx * STANDOFF, y: openingCentre(opening) + offset }
+      : { x: openingCentre(opening) + offset, y: opening.y + (dy > 0 ? 1 : 0) + dy * STANDOFF };
     const [left, right] = [across(-opening.width / 2), across(opening.width / 2)];
     const [low, high] = [opening.bottom, opening.bottom + opening.height];
     const item: MassingItem = opening.kind === 'entrance' ? { kind: 'entrance' } : { kind: opening.kind, id: opening.id };

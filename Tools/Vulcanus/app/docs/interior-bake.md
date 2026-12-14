@@ -75,7 +75,7 @@ location loader).
   so each room can have its own wall. With an **Inside wainscot material**, boards cover it up to the wainscot height
   under a timber rail. In the kit's frame material it gets a beam under its top, a post at each end and a skirting
   board along its foot. Panels, rail and skirting stop at doors. The kit's **Interior walls and furniture shadows**
-  settings size them; the frame stands out by the façade's trim projection.
+  settings size them; the frame stands out as far as the kit's wall beam member.
 - The map is the plan plus rows above it for the tallest north wall to rise into, and a row below it when the ground
   floor has a door in its south wall. Each floor is drawn twice through
   the game camera, the floor slabs alone and then the walls, which become the floor's `floor` and `walls` layers.
@@ -88,19 +88,31 @@ location loader).
   tops of trim do not count), are the tops, run up the back wall with the side wall tops. They are painted in the
   kit's **Wall top border colour**, shaded as blocks lit from the north-west (a lighter edge along their north and
   west sides, a darker one along their south and east), with two pixels of its inner line colour where they meet the
-  room and one of its outline colour where they meet the dark; corners sticking out into the dark lose their corner pixel. Below each cut outer south wall the
+  room and one of its outline colour where they meet the dark; corners sticking out into the dark lose their corner pixel, and corners round the room gain three, which rounds
+  them. Below each cut outer south wall the
   outside face, and the floor and slab edge under it, are cleared to the dark, except in door gaps. Each door in an
   outer south wall sits in a notch: the wall top runs down both sides of the doorway, as thick as the wall top beside
-  it, and closes a tile below the plan, where the doorway's floor continues. When the ground floor has such a door, the
+  it, and closes a tile below the plan, where the doorway's floor continues. The wall top beside the doorway is closed
+  up to the door's cell so the notch's sides continue it straight, and the notch's floor fades into shadow in four
+  steps towards its bottom, marking the way out. A door between rooms in a wall running north–south shows a whole tile
+  of floor: the cut wall south of it would rise into the doorway, so its top there is cleared and starts at the door's
+  south edge. When the ground floor has such a door, the
   map gets that extra row below the plan (`bottom` in the frame); the door's trigger and arrival stay on the plan. The kit's inside wall beam defaults to none, since the border sits on top of the wall. It is laid over black, so cells that are neither floor nor wall, such as a corner an L-shaped plan leaves out,
   are dark; the game clears round a small interior to black too. Where the floor and walls meet the dark, at the
-  map's border or beside empty cells, the bake frames them: a one-pixel outline, then a band fading into the art. The
-  kit's **Interior walls and furniture shadows** settings set the outline colour, the band colour and the band width.
+  map's border or beside empty cells the dark reaches, the bake frames them: a one-pixel outline, then a band fading
+  into the art; holes inside the building are not framed. The kit's **Interior walls and furniture shadows** settings
+  set the outline colour, the band colour and the band width.
+- A window in a north wall, which shows nothing behind it, is filled with daylight: three bands of sky, lighter
+  downwards, crossed by glazing bars in the wall top's inner line colour.
+- Upstairs, the opening over the stairs reaches the faces of the outer walls beside and behind the flight, as the
+  flight does below, and shows the flight from below, uncut, darkening in four steps towards the opening's south
+  edge. Its edge along the floor takes the grade's outline colour.
 - The cutaway leaves side walls half a tile high, and the taller wall behind them would hide where their tops
   start. The bake runs the tops of outer side walls up that wall's face to its cap, so each room edge is one strip.
 - Everything standing on the floor (not rugs, hung objects or what stands on furniture) is grounded by shadows baked
   into the floor: its shape offset by the kit's shadow offset, darkened towards the shadow colour, and a darker contact
-  line just under it. A prop moved by hand after the bake leaves its baked shadow behind; rebake to move it.
+  line just under it. Only the columns of its art that reach down to its foot (within 3 px) cast, so what overhangs,
+  such as a plant's leaves over its pot, casts nothing and does not look afloat. A prop moved by hand after the bake leaves its baked shadow behind; rebake to move it.
   The **Furnished** preview draws the same.
 - Walls are solid through baked collision rectangles, one per run of wall cells in a row. Doors between rooms stay
   open; doors out of the building or onto a court are open when they lead somewhere.
@@ -109,8 +121,9 @@ location loader).
   tile inside; on the map where the building is placed, a trigger on the door tile and an anchor a tile outside.
   The bake writes both maps. A building placed nowhere keeps its doors closed. After placing or moving the
   building, bake again.
-- Stairs link the floors on the same map: stepping onto the top of the flight goes up to the landing; upstairs,
-  stepping into the opening goes down to the cell south of the flight's foot. Arriving shows the anchor's floor.
+- Stairs link the floors on the same map: stepping onto the stair cell goes up to the landing; upstairs, stepping
+  into the opening goes down to the cell south of the stair cell. The flight climbs over every cell north of the stair
+  cell up to the wall; those cells are solid. Arriving shows the anchor's floor.
 - Unity does not yet sort tiles by `pivotY` (it clamps the pivot to the tile), so the player draws over inner walls
   they stand north of.
 
@@ -154,7 +167,8 @@ location loader).
 - Where an object stands is the object's own `furnishing` (for now edited in its JSON):
   - a **stance**: `back-wall`, `back-corner` (in a north corner: back to the north wall, against a west or east wall),
     `wall`, `corner`, `free` (clear of every wall), or none for anywhere. `wall-hung`
-    objects hang on the face of a room's north wall, `hang` pixels above the floor: over plain wall (not a door,
+    objects hang on the face of a room's north wall, `hang` pixels above the floor (higher, clear of furniture standing
+    below, when they still fit under the top of the wall): over plain wall (not a door,
     window or the stairs), clear of other hung objects and of the art of what stands in front, spread apart and
     towards the middle. They take no floor, and only their `on` slots fill (herbs on a peg rack). `rug` objects lie
     on open floor clear of furniture, towards the room's middle; `doormat` objects lie centred on a cell inside a door.
@@ -180,7 +194,9 @@ location loader).
   other objects lean on walls and objects, so they join what is there. Furniture with its back to the north wall
   leans on the wall and objects alike. The outer north wall's inside face stands within its own row, short of the
   floor, so what stands right under it along its whole top is drawn and baked a row higher to meet it, with what
-  stands on or beside it; the plan keeps the cell it stands on; the rest lean most on the west and east walls, so barrels, sacks and chests
+  stands on or beside it. What is at least 24 px tall (1.5 tiles of art) and stands along plain outer south wall,
+  not a door, stands down on its cut top half the time, as far as the wall is thick. The plan keeps the cell each
+  stands on; the rest lean most on the west and east walls, so barrels, sacks and chests
   fill the sides and corners and leave the back wall to the furniture. Nothing likes to stand right inside a door,
   and back-wall and free-standing objects keep to the room's middle. A rule `near` a tag keeps its objects, rugs
   too, close to what already has that tag, such as a chest near the bed or sacks near the oven; with nothing of

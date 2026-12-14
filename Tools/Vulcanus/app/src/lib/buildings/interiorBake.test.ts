@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
 import kitDocument from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
 import type { Map as GameMap } from '../../types/schema';
-import { assembleInteriorCutaway, parseArchitectureKit } from './architectureKit';
+import { assembleInteriorCutaway, parseArchitectureKit, stairOpening } from './architectureKit';
 import { appearanceSchema } from './kitAppearance';
 import { buildGrid, type Grid } from './grid';
 import { floorPlan, planSize } from './plan';
 import { farmhouse, twoStoreyFarmhouse } from './farmhouse.fixture';
 import { testMap } from './mapPlacement.fixture';
+import { libraryMaterials } from './materialLibrary.fixture';
 import {
   BAKED,
   bakedProps,
@@ -25,16 +26,20 @@ import {
   withOuterBound,
   withPropShadows,
   wallTops,
+  withDaylightWindows,
   withDoorNotches,
+  withInnerDoorways,
+  withStairwell,
   withoutSouthFaces,
   withWallBorder,
   withSideWallTops,
   withStairEdges,
+  withStairsShown,
   withWallOutline,
   type Pixels,
 } from './interiorBake';
 
-const kit = { ...parseArchitectureKit(kitDocument.source, manifest), appearance: appearanceSchema.parse(kitDocument.appearance) };
+const kit = { ...parseArchitectureKit(kitDocument.source, manifest, libraryMaterials), appearance: appearanceSchema.parse(kitDocument.appearance) };
 const wallHeight = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles[1];
 /** The cutaway's north walls stand to the kit's inside back wall height. */
 const backWall = Math.min(wallHeight, kit.appearance.interior.backWallHeight);
@@ -64,38 +69,34 @@ describe('the inside framing', () => {
     const building = farmhouse();
     const appearance = {
       ...kit.appearance,
-      pieces: { ...kit.appearance.pieces, wainscot: 'wood_vertical' },
+      pieces: { ...kit.appearance.pieces, wainscot: 'base:wood_vertical' },
       interior: { ...kit.appearance.interior, wallBeamPixels: 5 },
     };
     const pieces = assembleInteriorCutaway(building, { ...kit, appearance }, 0, INTERIOR_CUT_HEIGHT);
     const { interior } = appearance;
+    // The kit's timber has a drawn border, so the frame is laid as trim boxes in one surface.
     const frames = pieces.filter(({ material }) => material === appearance.pieces.frame);
-    const panels = pieces.filter(({ material }) => material === 'wood_vertical');
-    const height = ({ scale }: (typeof frames)[number]) => scale![1] * wallHeight;
+    expect(frames.map(({ id }) => id)).toEqual(['interior-trim']);
+    const vertices = frames[0].surface!.vertices;
+    const heights = new Set(vertices.filter((_, i) => i % 3 === 1).map((y) => y.toFixed(4)));
     const pixel = 1 / kit.pixelsPerTile;
-    const sized = (pixels: number) => frames.filter((piece) => Math.abs(height(piece) - pixels * pixel) < 1e-6);
-    const beams = sized(interior.wallBeamPixels);
-    const rails = sized(interior.railPixels);
-    const skirtings = sized(interior.skirtingPixels);
-    const posts = frames.filter((piece) => ![...beams, ...rails, ...skirtings].includes(piece));
-    expect(beams.length).toBeGreaterThan(0);
-    expect(posts).toHaveLength(beams.length * 2);
-    expect(skirtings.length).toBeGreaterThan(0);
-    expect(rails).toHaveLength(skirtings.length);
-    expect(panels).toHaveLength(skirtings.length);
-    for (const beam of beams) expect(beam.position[1] + height(beam)).toBeCloseTo(backWall);
-    for (const post of posts) expect(post.position[1]).toBeCloseTo(0);
-    for (const rail of rails) expect(rail.position[1] + height(rail)).toBeCloseTo(interior.wainscotHeight);
-    for (const panel of panels) expect(height(panel)).toBeCloseTo(interior.wainscotHeight);
+    // Beam under the back wall's top, posts down from it to the floor, the rail's top and foot, the skirting's top.
+    const railTop = interior.wainscotHeight;
+    for (const y of [backWall, backWall - interior.wallBeamPixels * pixel, 0, railTop,
+      railTop - interior.railPixels * pixel, interior.skirtingPixels * pixel])
+      expect(heights).toContain(y.toFixed(4));
+    const panels = pieces.filter(({ material }) => material === 'base:wood_vertical');
+    expect(panels.length).toBeGreaterThan(0);
+    for (const panel of panels) expect(panel.scale![1] * wallHeight).toBeCloseTo(interior.wainscotHeight);
   });
 
   it("lines the north wall face of a room with the room's wall material, up to the back wall", () => {
     const appearance = { ...kit.appearance, pieces: { ...kit.appearance.pieces, wainscot: '' } };
     const plain = farmhouse();
     const [first, ...rest] = plain.floors[0].rooms;
-    const lined = { ...plain, floors: [{ ...plain.floors[0], rooms: [{ ...first, wall: 'wood_vertical' }, ...rest] }] };
+    const lined = { ...plain, floors: [{ ...plain.floors[0], rooms: [{ ...first, wall: 'base:wood_vertical' }, ...rest] }] };
     const lining = (building: typeof plain) => assembleInteriorCutaway(building, { ...kit, appearance }, 0, INTERIOR_CUT_HEIGHT)
-      .filter(({ material }) => material === 'wood_vertical');
+      .filter(({ material }) => material === 'base:wood_vertical');
     expect(lining(plain)).toHaveLength(0);
     const pieces = lining(lined);
     expect(pieces.length).toBeGreaterThan(0);
@@ -183,6 +184,57 @@ describe('the outer bound', () => {
   });
 });
 
+it('leaves holes inside the building unframed', () => {
+  const pixels = (hole: boolean) => new Uint8ClampedArray(Array.from({ length: 49 }, (_, n) =>
+    (hole && n === 24 ? [0, 0, 0, 0] : [200, 200, 200, hole ? 255 : 0])).flat());
+  const [ground] = withOuterBound({ width: 7, height: 7, data: pixels(true) }, { width: 7, height: 7, data: pixels(false) },
+    { boundOutline: '#0a0a0a', boundColor: '#505050', boundPixels: 1 });
+  // The border is outlined and banded; the pixels round the hole in the middle keep their art and the hole stays empty.
+  expect([0, 1, 2, 3].map((x) => ground.data[(21 + x) * 4])).toEqual([10, 80, 200, 0]);
+  expect(ground.data[24 * 4 + 3]).toBe(0);
+});
+
+describe('openings in the cutaway', () => {
+  it('fills a window in a north wall with bands of daylight crossed by glazing bars', () => {
+    // A hole in rows 2–5 and columns 2–5 of a wall 8 px wide, in the window's cell at 8 px tiles.
+    const walls = { width: 8, height: 8, data: new Uint8ClampedArray(8 * 8 * 4).fill(200) };
+    for (let y = 2; y < 6; y++) for (let x = 2; x < 6; x++) walls.data[(y * 8 + x) * 4 + 3] = 0;
+    const floor = { width: 8, height: 8, data: new Uint8ClampedArray(8 * 8 * 4) };
+    const lit = withDaylightWindows(walls, floor, [{ x: 0, y: 0 }], { width: 1, height: 1, margin: 0 }, 8, '#101010');
+    const red = (x: number, y: number) => lit.data[(y * 8 + x) * 4];
+    // Sky from top to bottom, the bars through the middle row and column, the wall untouched.
+    expect([red(2, 2), red(2, 4), red(2, 5)]).toEqual([0x8f, 0xa7, 0xc3]);
+    expect([red(2, 3), red(3, 2), red(0, 0)]).toEqual([16, 16, 200]);
+  });
+
+  it('shows the flight from below in the stair opening, rimmed and darker towards its south edge', () => {
+    // Floor 12 px square at 4 px tiles with an opening over cell 1, 1; the flight from below covers everything.
+    const floor = { width: 12, height: 12, data: new Uint8ClampedArray(12 * 12 * 4).fill(200) };
+    for (let y = 4; y < 8; y++) for (let x = 4; x < 8; x++) floor.data[(y * 12 + x) * 4 + 3] = 0;
+    const walls = { width: 12, height: 12, data: new Uint8ClampedArray(12 * 12 * 4) };
+    const below = { width: 12, height: 12, data: new Uint8ClampedArray(12 * 12 * 4).fill(100) };
+    const well = withStairwell(floor, walls, below, [{ x: 1, y: 1 }], { width: 3, height: 3, margin: 0 }, 4, '#101010');
+    const red = (x: number, y: number) => well.data[(y * 12 + x) * 4];
+    // Rows 4–7 darken in four steps of 0.7 / 4; the pixels along the floor take the rim colour.
+    const shaded = (steps: number) => Math.round(100 * (1 - 0.7 * steps / 4));
+    expect([red(4, 5), red(5, 4), red(5, 5), red(5, 6), red(0, 0)]).toEqual([16, 16, shaded(1), shaded(2), 200]);
+  });
+
+  it('opens the floor above over the flight and the outer wall cells it reaches into', () => {
+    const building = twoStoreyFarmhouse();
+    building.floors[0].stairsUp = { x: 1, y: 5 };
+    const opening = stairOpening(building, 0);
+    for (let y = 0; y <= 5; y++) expect(opening).toEqual(expect.arrayContaining([{ x: 1, y }, { x: 0, y }]));
+    expect(opening).toHaveLength(12);
+    const height = (vertices: number[]) => Math.max(...vertices.filter((_, i) => i % 3 === 1));
+    const below = assembleInteriorCutaway(twoStoreyFarmhouse(), kit, 1, INTERIOR_CUT_HEIGHT)
+      .find(({ id }) => id === 'stairs_below')!;
+    // The flight from below rises uncut to the upper floor, a pixel's side board above it.
+    expect(height(below.surface!.vertices)).toBeCloseTo(wallHeight + kit.geometry.find(({ id }) => id === 'floor_slab')!
+      .sizeTiles[1] + 1 / kit.pixelsPerTile);
+  });
+});
+
 describe('the side wall tops', () => {
   it("runs an outer side wall's top up the back wall's face to below its cap", () => {
     // A 3 × 3 room in walls, drawn at 4 px tiles below two margin rows. The back wall's cap is row 0 and its face
@@ -214,6 +266,13 @@ describe('the stair edges', () => {
     expect(red(3, 1)).toBe(16);
     expect(red(2, 1)).toBe(200);
   });
+});
+
+it('lays the stairs over the walls where they show, and leaves the walls where something stands in front', () => {
+  const image = (red: number[], alpha = 255) => ({ width: 3, height: 1,
+    data: new Uint8ClampedArray(red.flatMap((value) => [value, 0, 0, value ? alpha : 0])) });
+  const shown = withStairsShown(image([10, 10, 10]), image([10, 50, 90]), image([0, 50, 50]));
+  expect(Array.from(shown.data.filter((_, i) => i % 4 === 0))).toEqual([10, 50, 10]);
 });
 
 describe('the south faces', () => {
@@ -256,7 +315,7 @@ describe('the door notches', () => {
     expect([...notch(opened)[1].data]).toEqual([...notched.data]);
   });
 
-  it('reaches a tile below the plan into the bottom row, with the doorway floor repeated there', () => {
+  it('reaches a tile below the plan into the bottom row, with the doorway floor repeated there and fading into shadow', () => {
     const grid: Grid = { width: 3, depth: 3, wall: Array.from({ length: 3 }, (_, y) =>
       Array.from({ length: 3 }, (_, x) => x !== 1 || y !== 1)) };
     const empty = () => ({ width: 12, height: 24, data: new Uint8ClampedArray(12 * 24 * 4) });
@@ -273,7 +332,28 @@ describe('the door notches', () => {
     const solid = (y: number) => Array.from({ length: 12 }, (_, x) => (notched.data[(y * 12 + x) * 4 + 3] ? 1 : 0));
     expect(solid(22)).toEqual([0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0]);
     expect(solid(23)).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
-    expect([20, 21, 22].map((y) => ground.data[(y * 12 + 5) * 4])).toEqual([16, 17, 18]);
+    // Rows 20–22 repeat the doorway's rows 16–18, darkened as the floor fades from row 18 down to the notch's bottom.
+    expect([20, 21, 22].map((y) => ground.data[(y * 12 + 5) * 4])).toEqual([16 * 0.55, 17 * 0.4, 18 * 0.4].map(Math.round));
+    expect(ground.data[(18 * 12 + 5) * 4]).toBeLessThan(18);
+  });
+});
+
+describe('doorways between rooms', () => {
+  it('clears the cut wall top that rises into a doorway in a wall running north–south', () => {
+    // Rooms west and east of a wall in column 1, with a door at 1, 1; 4 px tiles below a margin of one row.
+    const grid: Grid = { width: 3, depth: 4, wall: Array.from({ length: 4 }, (_, y) =>
+      Array.from({ length: 3 }, (_, x) => x === 1 || y === 0 || y === 3)) };
+    const frame = { width: 3, height: 5, margin: 1 };
+    // The door's tile spans rows 8–11; the wall south of it rises into rows 10 and 11, under a clear row 9.
+    const walls = { width: 12, height: 20, data: new Uint8ClampedArray(12 * 20 * 4).fill(200) };
+    for (let x = 0; x < 12; x++) walls.data[(9 * 12 + x) * 4 + 3] = 0;
+    const tops = new Uint8Array(12 * 20).fill(1);
+    const [opened, openTops] = withInnerDoorways(walls, tops, [{ x: 1, y: 1 }, { x: 1, y: 3 }], grid, frame, 4);
+    const column = (x: number) => Array.from({ length: 20 }, (_, y) => (opened.data[(y * 12 + x) * 4 + 3] ? 1 : 0));
+    // Rows 10 and 11 of the doorway are cleared; row 8 above the clear row stays. The door in the outer wall is left.
+    expect(column(5)).toEqual(Array.from({ length: 20 }, (_, y) => (y >= 9 && y <= 11 ? 0 : 1)));
+    expect(column(3)).toEqual(Array.from({ length: 20 }, (_, y) => (y === 9 ? 0 : 1)));
+    expect([openTops[10 * 12 + 5], openTops[12 * 12 + 5]]).toEqual([0, 1]);
   });
 });
 
@@ -305,6 +385,23 @@ describe('the wall border', () => {
     expect(row(4)).toEqual([outline, ...Array(6).fill(line), outline]);
     expect(row(5)).toEqual(Array(size).fill(200));
   });
+
+  it('rounds the corners round the room with the line', () => {
+    // Wall tops along the west columns 0–3 and the south rows 4–7 round floor in the north-east; outside is dark.
+    const size = 8;
+    const walls = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4) };
+    const floor = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4) };
+    const wall = (x: number, y: number) => x < 4 || y >= 4;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) (wall(x, y) ? walls : floor).data.set([200, 200, 200, 255], (y * size + x) * 4);
+    const tops = new Uint8Array(size * size).map((_, pixel) => (wall(pixel % size, Math.floor(pixel / size)) ? 1 : 0));
+    const [, bordered] = withWallBorder(floor, walls, tops,
+      { borderColor: '#c0c0c0', borderLineColor: '#404040', borderOutlineColor: '#101010' });
+    const line = (x: number, y: number) => bordered.data[(y * size + x) * 4 + 3] > 0 && bordered.data[(y * size + x) * 4] === 64;
+    // The corner floor pixel at 4, 3 and its neighbours north and east join the border's line; the next ones stay floor.
+    expect([line(4, 3), line(4, 2), line(5, 3)]).toEqual([true, true, true]);
+    expect([line(5, 2), line(4, 1), line(6, 3)]).toEqual([false, false, false]);
+  });
 });
 
 describe('furniture shadows', () => {
@@ -322,6 +419,21 @@ describe('furniture shadows', () => {
       propShadowColor: '#ffffff', propShadowOpacity: 1, propShadowX: 0, propShadowY: 1, propContactOpacity: 1,
     });
     expect(lighter.data[(2 * 4 + 1) * 4]).toBe(0);
+  });
+
+  it('casts nothing under what overhangs, only where the object reaches down to the floor', () => {
+    // A plant 7 px wide at 1, 0: leaves fill its rows 0–2, its pot only columns 2–4 down to its foot in row 7.
+    const floor = { width: 9, height: 10, data: new Uint8ClampedArray(9 * 10 * 4).fill(200) };
+    const mask = { width: 7, height: 8, data: new Uint8ClampedArray(7 * 8 * 4) };
+    for (let my = 0; my < 8; my++)
+      for (let mx = 0; mx < 7; mx++) if (my < 3 || (mx >= 2 && mx <= 4)) mask.data[(my * 7 + mx) * 4 + 3] = 255;
+    const shaded = withPropShadows(floor, [{ x: 1, y: 0, mask }], {
+      propShadowColor: '#000000', propShadowOpacity: 0.5, propShadowX: 0, propShadowY: 1, propContactOpacity: 0.5,
+    });
+    const red = (x: number, y: number) => shaded.data[(y * 9 + x) * 4];
+    // Under the leaves' edge the floor stays as it was; under the pot's foot it darkens.
+    expect([red(1, 3), red(2, 3), red(6, 3), red(7, 3)]).toEqual([200, 200, 200, 200]);
+    expect([red(3, 8), red(4, 8), red(5, 8)]).toEqual([100, 100, 100]);
   });
 });
 
@@ -500,20 +612,23 @@ describe('buildingPassages', () => {
     const frame = interiorFrame(building, kit);
     const { inside, outside, openDoors } = buildingPassages(building, frame, T, 'test:farmhouse_interior');
     expect([outside, openDoors]).toEqual([undefined, []]);
-    // The flight starts at (2, 6) and rises north to (2, 5); its landing upstairs is (2, 4).
+    // The stairs start at (2, 5) and cover the column up to the north wall; upstairs they arrive west of their top.
     expect(inside.triggers.map(({ id, floor, position, size }) => [id, floor, position, size])).toEqual([
       ['baked-stairs-0-up', 'floor_1', [2 * T, (5 + frame.margin) * T], [T, T]],
-      ['baked-stairs-0-down', 'floor_2', [2 * T, (5 + frame.margin) * T], [T, 2 * T]],
+      ['baked-stairs-0-down', 'floor_2', [2 * T, (1 + frame.margin) * T], [T, 5 * T]],
     ]);
     expect(inside.anchors.map(({ id, floor, position }) => [id, floor, position])).toEqual([
-      ['baked-stairs-0-landing', 'floor_2', centre(2, 4 + frame.margin)],
-      ['baked-stairs-0-foot', 'floor_1', centre(2, 7 + frame.margin)],
+      ['baked-stairs-0-landing', 'floor_2', centre(1, 1 + frame.margin)],
+      ['baked-stairs-0-foot', 'floor_1', centre(2, 6 + frame.margin)],
     ]);
     expect(inside.links.map(({ triggerId, targetMapId, targetAnchorId }) => [triggerId, targetMapId, targetAnchorId]))
       .toEqual([
         ['baked-stairs-0-up', 'test:farmhouse_interior', 'baked-stairs-0-landing'],
         ['baked-stairs-0-down', 'test:farmhouse_interior', 'baked-stairs-0-foot'],
       ]);
+    // Past their start the stairs are solid.
+    expect(wallCollisions(building, frame, T).find(({ id }) => id === 'baked-floor_1-stairs'))
+      .toMatchObject({ floor: 'floor_1', position: [2 * T, (1 + frame.margin) * T], size: [T, 4 * T] });
   });
 
   it("replaces only the building's own doors on the map it stands on", () => {

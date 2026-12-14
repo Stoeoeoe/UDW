@@ -129,7 +129,7 @@ const CharacterDetail: React.FC<{
         form.handleSubmit();
       }}
     >
-      <TopTabbedEditorLayout
+      <TopTabbedEditorLayout<CharacterTab>
         title=""
         tabs={[
           { id: 'general', label: 'General' },

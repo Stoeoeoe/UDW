@@ -266,8 +266,11 @@ function turnedPlan(building: Building): Building {
   const cell = <T extends Cell>(at: T): T => ({ ...at, x: depth - 1 - at.y, y: at.x });
   const area = <T extends { x: number; y: number; width: number; depth: number }>(box: T): T =>
     ({ ...box, x: depth - box.y - box.depth, y: box.x, width: box.depth, depth: box.width });
-  const face = <T extends Cell & { side: keyof typeof TURNED_SIDE }>(at: T): T =>
-    ({ ...cell(at), side: TURNED_SIDE[at.side] });
+  // Turned, an east or west wall's southward half step points west, so the window's tile is the one to its west.
+  const face = <T extends Cell & { side: keyof typeof TURNED_SIDE; halfStep?: boolean }>(at: T): T => {
+    const turned = { ...cell(at), side: TURNED_SIDE[at.side] };
+    return at.halfStep && (at.side === 'east' || at.side === 'west') ? { ...turned, x: turned.x - 1 } : turned;
+  };
   const massing = building.massing;
   return {
     ...building,

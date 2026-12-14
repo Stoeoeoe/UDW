@@ -39,8 +39,8 @@
           },
           "name": "Room",
           "kind": "multi-purpose",
-          "floor": "stone_flagstones",
-          "wall": "plaster_blue"
+          "floor": "base:stone_flagstones",
+          "wall": "base:plaster_blue"
         }
       ],
       "openings": [
@@ -83,7 +83,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 1,

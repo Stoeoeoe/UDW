@@ -1,5 +1,6 @@
 import { useEditorStore } from '../../../store/useEditorStore';
 import { fileSystem } from '../../../lib/fileSystem';
+import { loadKitImage } from '../../../lib/buildings/kitAssets';
 import type { BuildingKit } from '../../../types/building';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { buildingColorFilter } from '../../../lib/buildings/buildingArt';
@@ -8,7 +9,7 @@ import { kitPropObjects, kitPropSprites, kitPropsTilesetId, padProp, propLayout 
 
 /** A prop's art as the game camera shows it: its pixels in the kit's colour grade. */
 async function propArt(kit: ArchitectureKit, sprite: ArchitectureKit['sprites'][number]): Promise<Pixels> {
-  const bitmap = await createImageBitmap(await fileSystem.loadAsset(kit.root + sprite.file));
+  const bitmap = await createImageBitmap(await loadKitImage(sprite.file));
   try {
     const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true })!;
     context.filter = buildingColorFilter(kit.appearance.grade);

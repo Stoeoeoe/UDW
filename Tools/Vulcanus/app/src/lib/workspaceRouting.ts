@@ -15,6 +15,7 @@ const CONFIG_TABS = new Set<WorkspaceConfigTab>([
   'locations',
   'itemclasses',
   'emotions',
+  'tags',
 ]);
 
 export function createLocationDocument(
@@ -130,6 +131,10 @@ export function documentToHash(document: WorkspaceDocument): string {
     case 'building-kit':
       params.set('doc', 'building-kit');
       params.set('id', document.kitId);
+      break;
+    case 'material':
+      params.set('doc', 'material');
+      params.set('id', document.materialId);
       break;
     case 'building':
       params.set('doc', 'building');
@@ -304,6 +309,12 @@ export function documentFromHash(
     const kit = snapshot.buildingKits?.find((entry) => entry.id === params.get('id'));
     return kit
       ? createEditorResourceDocument({ type: 'building-kit', id: kit.id, name: kit.name })
+      : null;
+  }
+  if (doc === 'material') {
+    const material = snapshot.materials?.find((entry) => entry.id === params.get('id'));
+    return material
+      ? createEditorResourceDocument({ type: 'material', id: material.id, name: material.name })
       : null;
   }
   if (doc === 'building') {

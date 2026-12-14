@@ -36,7 +36,7 @@ export const twoStoreyFarmhouse = (): Building => {
   return {
     ...ground,
     floors: [
-      { ...ground.floors[0], stairsUp: { x: 2, y: 6 } },
+      { ...ground.floors[0], stairsUp: { x: 2, y: 5 } },
       {
         innerWalls: [],
         rooms: [{ id: 'loft', at: { x: 1, y: 3 }, name: 'Loft', floor: 'floor_boards' }],

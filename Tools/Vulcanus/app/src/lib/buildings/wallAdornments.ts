@@ -12,16 +12,25 @@ interface WallLayout {
   side: Wall;
   bounds: Box;
   openings: Box[];
+  /** Each window sill's span along the wall and its underside, where rain running off it streaks the wall. */
+  sills?: Omit<Box, 'top'>[];
   entrance?: number;
   adornments: KitAppearance['adornments'];
   sprites: Sprite[];
   reverse: boolean;
 }
 
+/**
+ * Weathering over one wall run, in art pixels: how many shade steps darker each texel is, from its lower left as seen
+ * from outside. `along` gives each column's position along the wall, which picks the wall's texel there.
+ */
 export interface WallTint {
+  left: number;
+  bottom: number;
   width: number;
   height: number;
-  alpha: Uint8Array;
+  reverse: boolean;
+  shades: Uint8Array;
 }
 
 function overlaps(a: Box, b: Box, gap: number) {
@@ -31,7 +40,7 @@ function overlaps(a: Box, b: Box, gap: number) {
 
 /** Wall coordinates are compact art pixels, increasing from the plan origin. */
 export function layoutWallAdornments({
-  key, side, bounds, openings, entrance, adornments, sprites, reverse,
+  key, side, bounds, openings, sills = [], entrance, adornments, sprites, reverse,
 }: WallLayout) {
   const { rules, weathering } = adornments;
   const decorations: { art: Sprite; box: Box }[] = [];
@@ -46,6 +55,54 @@ export function layoutWallAdornments({
   const noise = noiseField(width, height, weathering.scalePixels, randomStream(0, `${key}/weather`));
   const dampness = (x: number, y: number) => noise({ x: x - left, y: y - bottom });
   const occupied = [...openings];
+
+  const { patchShades, dampShades } = weathering;
+  // Patches only where the noise runs highest, a shade darker for each band above that, so they stay occasional.
+  const patch = (along: number, up: number) =>
+    Math.max(0, Math.min(patchShades, Math.floor((dampness(along + 0.5, up + 0.5) - 0.68) / 0.12) + 1));
+  // Damp rising from the plinth, darkest at its foot and lighter in steps, its top rolling gently along the wall.
+  const rising = (along: number, up: number) => {
+    if (!weathering.dampPixels) return 0;
+    const reach = weathering.dampPixels * (0.75 + 0.5 * dampness(along + 0.5, bottom + 0.5));
+    return Math.max(0, Math.ceil(dampShades * (1 - (up - bottom) / reach)));
+  };
+  // Under each sill, a streak as wide as the sill narrows and lightens in steps down the wall.
+  const streak = (along: number, up: number) => {
+    if (!weathering.streakPixels) return 0;
+    let shade = 0;
+    for (const sill of sills) {
+      const drop = (sill.bottom - up) / weathering.streakPixels;
+      if (drop <= 0 || drop > 1) continue;
+      const middle = (sill.left + sill.right) / 2;
+      // From a pixel inside the sill's ends at the top to a third of that at the foot.
+      const reach = ((sill.right - sill.left) / 2 - 1) * (1 - drop * 2 / 3);
+      if (Math.abs(along + 0.5 - middle) > reach) continue;
+      shade = Math.max(shade, Math.ceil(dampShades * (1 - drop)));
+    }
+    return shade;
+  };
+  const shades = new Uint8Array(width * height);
+  if (patchShades || dampShades) for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const along = left + (reverse ? width - x - 1 : x);
+      const up = bottom + y;
+      const texel = { left: along, right: along + 1, bottom: up, top: up + 1 };
+      if (openings.some((opening) => overlaps(texel, opening, 0))) continue;
+      shades[y * width + x] = Math.max(patch(along, up), rising(along, up), streak(along, up));
+    }
+  }
+  // The darkest weathering under a box, as a share of the darkest the kit allows.
+  const darkest = Math.max(patchShades, dampShades, 1);
+  const wetness = (box: Box) => {
+    let shade = 0;
+    for (let y = box.bottom - bottom; y < box.top - bottom; y++) {
+      for (let along = box.left; along < box.right; along++) {
+        const x = reverse ? right - along - 1 : along - left;
+        shade = Math.max(shade, shades[y * width + x]);
+      }
+    }
+    return shade / darkest;
+  };
 
   // Centred over the door, with heights counted up from the top of its reserved doorway. Sprites keep a
   // transparent bottom texel row, which overlaps the frame so that a height of zero rests the detail on it.
@@ -106,7 +163,7 @@ export function layoutWallAdornments({
             const centerX = x + w / 2;
             const score = near !== undefined
               ? -Math.abs(centerX - near) + roll / 4
-              : roll + (rule.mode === 'weathered' ? 3 * dampness(centerX, y + h / 2) : 0);
+              : roll + (rule.mode === 'weathered' ? 3 * wetness(box) : 0);
             if (score <= bestScore) continue;
             bestScore = score;
             best = box;
@@ -120,18 +177,7 @@ export function layoutWallAdornments({
     }
   }
 
-  if (!weathering.strength) return { decorations, tint: undefined };
-  const alpha = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const along = left + (reverse ? width - x - 1 : x);
-      const up = bottom + y;
-      const texel = { left: along, right: along + 1, bottom: up, top: up + 1 };
-      if (openings.some((opening) => overlaps(texel, opening, 0))) continue;
-      // A few stepped tones keep the larger damp patches readable at native resolution.
-      const shade = Math.max(0, Math.floor(8 * (dampness(along + 0.5, up + 0.5) - 0.4)));
-      alpha[y * width + x] = shade * 51;
-    }
-  }
-  return { decorations, tint: { left, bottom, width, height, alpha } };
+  if (!patchShades && !dampShades) return { decorations, tint: undefined };
+  const tint: WallTint = { left, bottom, width, height, reverse, shades };
+  return { decorations, tint };
 }

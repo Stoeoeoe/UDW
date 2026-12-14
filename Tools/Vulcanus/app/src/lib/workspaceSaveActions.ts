@@ -47,6 +47,7 @@ export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
     tab.document.kind === 'island-element' ||
     tab.document.kind === 'island-specification' ||
     tab.document.kind === 'building-kit' ||
+    tab.document.kind === 'material' ||
     tab.document.kind === 'building' ||
     tab.document.kind === 'dialogues'
   );
@@ -96,6 +97,12 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
     await editor.saveQuest(document.questId);
     const unit = getSaveUnitStatus(document.saveUnitId);
     if (unit.status === 'error') throw new Error(unit.error ?? 'The quest could not be saved.');
+    return;
+  }
+  if (document.kind === 'material') {
+    await editor.saveMaterial(document.materialId);
+    const unit = getSaveUnitStatus(document.saveUnitId);
+    if (unit.status === 'error') throw new Error(unit.error ?? 'The material could not be saved.');
     return;
   }
   if (document.kind === 'building-kit') {
@@ -185,6 +192,10 @@ export async function saveAllDirtyWorkspaceUnits(): Promise<void> {
       await editor.saveQuest(saveUnitId.slice('quest:'.length));
       continue;
     }
+    if (saveUnitId.startsWith('material:')) {
+      await editor.saveMaterial(saveUnitId.slice('material:'.length));
+      continue;
+    }
     if (saveUnitId.startsWith('building-kit:')) {
       await editor.saveBuildingKit(saveUnitId.slice('building-kit:'.length));
       continue;
@@ -254,6 +265,7 @@ function applyDiscardedProject(nextProject: Project): void {
     locationMetadataDefinitions: nextProject.locationMetadataDefinitions ?? [],
     itemClasses: nextProject.itemClasses ?? [],
     emotions: nextProject.emotions ?? [],
+    tagDefinitions: nextProject.tags ?? [],
     maps: nextMaps,
     currentMap: nextCurrentMap,
   });
@@ -308,6 +320,10 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
   }
   if (document.kind === 'quest') {
     useEditorStore.getState().discardQuest(document.questId);
+    return;
+  }
+  if (document.kind === 'material') {
+    useEditorStore.getState().discardMaterial(document.materialId);
     return;
   }
   if (document.kind === 'building-kit') {

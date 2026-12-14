@@ -6,7 +6,8 @@ import { findRegions, roomsByRegion } from './rooms';
 import { stairFlight, stairPlanIssues } from './stairs';
 import { initialKitAppearance, type KitAppearance } from './kitAppearance';
 import type { WallTint } from './wallAdornments';
-import { assembleExterior, exteriorProblems } from './exterior';
+import { appendTrimBox, assembleExterior, exteriorProblems, ringOf } from './exterior';
+import type { BuildingMaterial } from './buildingMaterial';
 
 /** Art pixels of deck kept clear between roof props and any parapet. */
 export const ROOF_PROP_CLEARANCE = 2;
@@ -16,27 +17,36 @@ const asset = z.object({
   category: z.string(),
   file: z.string().regex(/^[a-z0-9_-]+\/[a-z0-9_.-]+$/),
 });
-const xyz = z.tuple([z.number(), z.number(), z.number()]);
-const xy = z.tuple([z.number(), z.number()]);
+// Typed by hand: zod infers tuple elements as optional when strict mode is off, as in the build's type check.
+const xyz = z.tuple([z.number(), z.number(), z.number()]) as unknown as z.ZodType<[number, number, number]>;
+const xy = z.tuple([z.number(), z.number()]) as unknown as z.ZodType<[number, number]>;
+/** A span along one axis, in art pixels, from low to high. */
+const span = xy.refine(([from, to]) => from < to, 'A span runs from low to high.');
+/** An axis-aligned box of a piece, in tiles and glTF axes, laid in one library material. */
+const pieceBox = z.object({ material: z.string(), min: xyz, max: xyz });
+export type PieceBox = z.infer<typeof pieceBox>;
 const manifestSchema = z.object({
   version: z.literal(1),
   pixelsPerTile: z.literal(16),
   unitsPerTile: z.literal(1),
   upAxis: z.literal('Y'),
+  /** The Blender file the geometry is exported from, relative to the manifest; the export writes `geometry`. */
+  blend: z.string().regex(/\.blend$/).optional(),
   geometry: z.array(
-    asset.extend({ material: z.string(), sizeTiles: xyz, bounds: z.tuple([xyz, xyz]) }),
-  ),
-  materials: z.array(
     asset.extend({
-      pixels: xy,
-      repeatTiles: xy,
-      /** A ring of drawn border texels round the repeating tile, laid on trim edges as a 9-slice. */
-      borderPixels: z.number().int().positive().optional(),
-      /** For a roof material, the bordered material its ridge caps are built from. */
-      ridgeCap: z.string().optional(),
-      filter: z.literal('nearest'),
-      wrap: z.literal('repeat'),
-    }),
+      /** The library material the piece is laid in, unless it is painted. */
+      material: z.string().optional(),
+      /** A piece painted by hand: its texture, relative to the manifest, which its own UVs lay on it. */
+      texture: z.string().regex(/^[a-z0-9_-]+\/[a-z0-9_.-]+\.png$/).optional(),
+      sizeTiles: xyz, bounds: z.tuple([xyz, xyz]),
+      /** The piece's parts, when it is made only of axis-aligned boxes. */
+      boxes: z.array(pieceBox).optional(),
+      /**
+       * Written in Vulcanus: the span along each axis, in art pixels, that stretches to fit where the piece is laid,
+       * such as a door surround's opening. What lies beyond a span moves with its end; what crosses it gets longer.
+       */
+      stretch: z.object({ x: span.optional(), y: span.optional() }).optional(),
+    }).refine(({ material, texture }) => !material !== !texture, 'A piece has a material or a painted texture.'),
   ),
   sprites: z.array(
     asset.extend({
@@ -49,49 +59,66 @@ const manifestSchema = z.object({
   ),
 });
 
+/** A library material as a kit lays it: its texture's project path, its whole image size and its repeat in tiles. */
+export type KitMaterial = Omit<BuildingMaterial, '$schema' | 'formatVersion' | 'name' | 'texture' | 'tilePixels' | 'folderPath'> & {
+  file: string;
+  pixels: [number, number];
+  repeatTiles: [number, number];
+};
+
 export type ArchitectureManifest = z.infer<typeof manifestSchema>;
+/** A kit's manifest and the material library, with every `file` a project-relative path. */
 export type ArchitectureKit = ArchitectureManifest & {
-  root: string;
+  materials: KitMaterial[];
   floors: string[];
   appearance: KitAppearance;
 };
 
-export function parseArchitectureKit(source: string, json: unknown): ArchitectureKit {
+export function kitMaterial(material: BuildingMaterial, pixelsPerTile: number): KitMaterial {
+  const { texture, tilePixels, borderPixels = 0 } = material;
+  return {
+    id: material.id, category: material.category, file: texture,
+    pixels: [tilePixels[0] + 2 * borderPixels, tilePixels[1] + 2 * borderPixels],
+    repeatTiles: [tilePixels[0] / pixelsPerTile, tilePixels[1] / pixelsPerTile],
+    ...(material.borderPixels && { borderPixels: material.borderPixels }),
+    ...(material.ridgeCap && { ridgeCap: material.ridgeCap }),
+    ...(material.roofWear && { roofWear: material.roofWear }),
+    ...(material.verticalCourses && { verticalCourses: material.verticalCourses }),
+    ...(material.ridge && { ridge: material.ridge }),
+    ...(material.edges && { edges: material.edges }),
+    ...(material.fallLine && { fallLine: material.fallLine }),
+  };
+}
+
+export function parseArchitectureKit(source: string, json: unknown, library: BuildingMaterial[]): ArchitectureKit {
   const manifest = manifestSchema.parse(json);
-  for (const entries of [manifest.geometry, manifest.materials, manifest.sprites]) {
+  for (const entries of [manifest.geometry, manifest.sprites]) {
     if (new Set(entries.map(({ id }) => id)).size !== entries.length)
       throw new Error('The kit has duplicate asset IDs.');
   }
+  // A new material without a texture yet cannot be laid.
+  const materials = library.filter(({ texture }) => texture).map((material) => kitMaterial(material, manifest.pixelsPerTile));
   for (const piece of manifest.geometry) {
-    if (!manifest.materials.some(({ id }) => id === piece.material))
-      throw new Error(`Piece ${piece.id} references unknown material ${piece.material}.`);
+    for (const material of [...(piece.material ? [piece.material] : []), ...(piece.boxes ?? []).map((box) => box.material)])
+      if (!materials.some(({ id }) => id === material))
+        throw new Error(`Piece ${piece.id} references unknown material ${material}.`);
   }
-  for (const material of manifest.materials) {
-    if (material.ridgeCap && !manifest.materials.some(({ id, borderPixels }) => id === material.ridgeCap && borderPixels))
+  for (const material of materials) {
+    if (material.ridgeCap && !materials.some(({ id, borderPixels }) => id === material.ridgeCap && borderPixels))
       throw new Error(`Material ${material.id} needs ridge cap ${material.ridgeCap} to be a bordered material.`);
-    const [width, height] = material.pixels;
-    const [repeatX, repeatY] = material.repeatTiles;
-    const ring = 2 * (material.borderPixels ?? 0);
-    if (
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width <= 0 ||
-      height <= 0 ||
-      width !== repeatX * manifest.pixelsPerTile + ring ||
-      height !== repeatY * manifest.pixelsPerTile + ring
-    )
-      throw new Error(
-        `Material ${material.id} must have ${manifest.pixelsPerTile} texture pixels per tile, plus its border on each side.`,
-      );
   }
-  const floors = manifest.materials
-    .filter(({ category }) => category === 'floor')
-    .map(({ id }) => id);
-  if (!floors.length) throw new Error('The kit needs a floor material.');
-  return {
-    ...manifest, root: source.slice(0, source.lastIndexOf('/') + 1), floors,
-    appearance: initialKitAppearance(manifest),
+  const floors = materials.filter(({ category }) => category === 'floor').map(({ id }) => id);
+  if (!floors.length) throw new Error('The material library needs a floor material.');
+  const root = source.slice(0, source.lastIndexOf('/') + 1);
+  const assets = {
+    ...manifest,
+    geometry: manifest.geometry.map((piece) => ({ ...piece, file: root + piece.file,
+      ...(piece.texture && { texture: root + piece.texture }) })),
+    sprites: manifest.sprites.map((sprite) => ({ ...sprite, file: root + sprite.file })),
+    ...(manifest.blend && { blend: root + manifest.blend }),
+    materials,
   };
+  return { ...assets, floors, appearance: initialKitAppearance(assets) };
 }
 
 export const isKitManifestPath = (source: string) => /\.json$/i.test(source);
@@ -113,20 +140,20 @@ export interface ShellPiece {
   roll?: number;
   scale?: [number, number, number];
   sprite?: true;
-  /** A horizontal timber whose grain runs along its length, like the rake boards. */
-  alongGrain?: true;
+  /** A piece painted by hand, drawn with its own texture and texture coordinates. */
+  painted?: true;
   /** A standing sprite that casts its silhouette as a sun shadow in the game camera. */
   castShadow?: true;
   /** Takes no sun shadow, like the plinth: its top lies in the house's own shadow and would show as a black line. */
   sunlit?: true;
-  sill?: true;
   /**
    * Material that fills the transparent top corners of this sprite at the wall face, so
    * recessed arched art reads as an arched opening.
    */
   shoulders?: string;
   tint?: string;
-  wallTint?: WallTint;
+  /** Weathering drawn from the piece's material, its texel columns shifted by `texelOffset` art pixels. */
+  wallTint?: WallTint & { texelOffset: number };
   /** Width and height of a localized ambient shadow on the front wall. */
   contactShadow?: [number, number];
   /** Lays the contact shadow on a horizontal surface, darkest towards the wall. */
@@ -306,6 +333,99 @@ function architectureFloorProblems(building: Building, index: number, wallHeight
   return errors;
 }
 
+/** The rise of each stair step, in tiles, and the side boards' width, in pixels. */
+const STAIR_RISE = 0.25;
+const STAIR_BOARD_PIXELS = 2;
+
+/**
+ * The cells the opening for the stairs up from floor `index` takes in the floor above: the flight's cells, and the
+ * outer wall cells beside and behind it that the flight reaches into, since an outer wall's face stands inside its cell.
+ */
+export function stairOpening(building: Building, index: number) {
+  const floor = floorPlan(building, index);
+  const grid = buildGrid(floor);
+  const { x, y } = floor.stairsUp!;
+  const { run } = stairFlight(grid, floor.stairsUp!);
+  const top = run.at(-1)!;
+  const outer = (cx: number, cy: number) => isWall(grid, cx, cy) && (footprintEdges(grid, cx, cy).length > 0 ||
+    cx === 0 || cy === 0 || cx === floor.width - 1 || cy === floor.depth - 1);
+  const sides = [-1, 1].filter((dx) => run.every((cell) => isWall(grid, cell.x + dx, cell.y)) && outer(x + dx, y));
+  const rows = outer(top.x, top.y - 1) ? [...run, { x, y: top.y - 1 }] : run;
+  return rows.flatMap((cell) => [cell, ...sides.filter((dx) => outer(cell.x + dx, cell.y)).map((dx) => ({ x: cell.x + dx, y: cell.y }))]);
+}
+
+/**
+ * The stairs up from floor `index`, rising its whole storey over their cells, and in a cutaway no higher than the back
+ * wall; `id` names the piece.
+ */
+function stairsPiece(building: Building, index: number, kit: ArchitectureKit, id: string, cutHeight?: number): ShellPiece {
+  const floor = floorPlan(building, index);
+  const stairsUp = floor.stairsUp!;
+  const { width, depth } = floor;
+  const grid = buildGrid(floor);
+  const size = (piece: string) => kit.geometry.find((entry) => entry.id === piece)!.sizeTiles;
+  const [, slabHeight] = size('floor_slab');
+  const [, stockWallHeight, wallThickness] = size('exterior_wall');
+  const wallHeight = floor.height ?? stockWallHeight;
+  const backWall = kit.appearance.interior.backWallHeight;
+  const cut = (full: boolean, top: number) =>
+    (cutHeight === undefined ? top : Math.min(top, full ? backWall : cutHeight));
+  const baseHeight = building.floors.slice(0, index)
+    .reduce((height, level) => height + (level.height ?? stockWallHeight) + slabHeight, 0);
+  const { pieces: finish } = kit.appearance;
+  const { x, y } = stairsUp;
+  const { run } = stairFlight(grid, stairsUp);
+  const pixel = 1 / kit.pixelsPerTile;
+  // The flight meets the faces of the walls beside and behind it: an outer wall's face stands inside its own cell.
+  const besideAll = (dx: number, dy: number) => run.every((cell) => isWall(grid, cell.x + dx, cell.y + dy));
+  const outerCell = (cx: number, cy: number) => footprintEdges(grid, cx, cy).length > 0 ||
+    cx === 0 || cy === 0 || cx === width - 1 || cy === depth - 1;
+  const top = run[run.length - 1];
+  const left = besideAll(-1, 0) ? x - (outerCell(x - 1, y) ? 1 - wallThickness : 0) : x;
+  const right = besideAll(1, 0) ? x + 1 + (outerCell(x + 1, y) ? 1 - wallThickness : 0) : x + 1;
+  const south = y + 1 - depth;
+  const north = (isWall(grid, top.x, top.y - 1) ? top.y - (outerCell(top.x, top.y - 1) ? 1 - wallThickness : 0) : top.y)
+    - depth;
+  // The flight climbs the whole storey over its cells, and in the cutaway rises no higher than the back wall.
+  const height = cut(true, wallHeight + slabHeight);
+  const steps = Math.max(2, Math.round(height / STAIR_RISE));
+  const [rise, tread] = [height / steps, (south - north) / steps];
+  const side = STAIR_BOARD_PIXELS * pixel;
+  const surface: NonNullable<ShellPiece['surface']> = { vertices: [], tiles: [] };
+  const quad = (corners: [number, number, number][], uv: (corner: [number, number, number]) => [number, number]) => {
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      surface.vertices.push(...corners[index]);
+      surface.tiles.push(...uv(corners[index]));
+    }
+  };
+  const front = ([cx, h]: [number, number, number]): [number, number] => [cx, h];
+  // Each riser and tread is one board across the stairs: the material's planks, half a tile wide with a seam pixel
+  // at their start, are turned to run east–west, and each face stays inside one of them, so no seam crosses a step.
+  const plank = (n: number, across: number) => (n % 4) / 2 + pixel + across;
+  // Each step: a riser facing the room, then its tread, between the side boards.
+  for (let i = 0; i < steps; i++) {
+    const [near, far, low, high] = [south - i * tread, south - (i + 1) * tread, i * rise, (i + 1) * rise];
+    quad([[left + side, low, near], [right - side, low, near], [right - side, high, near], [left + side, high, near]],
+      ([cx, h]) => [plank(i, h - low), cx]);
+    quad([[left + side, high, near], [right - side, high, near], [right - side, high, far], [left + side, high, far]],
+      ([cx, , cz]) => [plank(i + 2, near - cz), cx]);
+  }
+  // A side board along each side, standing a pixel proud of the step edges, its end facing the room.
+  for (const [from, to] of [[left, left + side], [right - side, right]]) {
+    const [foot, head] = [rise + pixel, height + pixel];
+    quad([[from, 0, south], [to, 0, south], [to, foot, south], [from, foot, south]], front);
+    quad([[from, foot, south], [to, foot, south], [to, head, north], [from, head, north]],
+      ([cx, h, cz]) => [cx, Math.hypot(cz - south, h - foot)]);
+  }
+  for (const vertex of surface.vertices.keys()) if (vertex % 3 === 1) surface.vertices[vertex] += baseHeight;
+  return {
+    id,
+    material: finish.stairs || kit.geometry.find(({ id }) => id === 'stairs')!.material!,
+    position: [0, 0, 0],
+    surface,
+  };
+}
+
 /**
  * One floor of the full-size interior: its slabs, walls cut by the openings, and stairs. With `cutHeight`, as the
  * game camera sees a room, only the walls along the north of a room stand, up to the kit's inside back wall height; the
@@ -336,11 +456,11 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
   const baseHeight = building.floors.slice(0, index)
     .reduce((height, level) => height + (level.height ?? stockWallHeight) + slabHeight, 0);
   const lowerStairs = building.floors[index - 1]?.stairsUp;
-  const shaft = lowerStairs ? stairFlight(lowerStairs).run : [];
+  const shaft = lowerStairs ? stairOpening(building, index - 1) : [];
   const pieces: ShellPiece[] = [];
   const { pieces: finish } = kit.appearance;
   const stone = kit.materials.some(({ id }) => id === finish.foundation);
-  const wallMaterial = finish.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material;
+  const wallMaterial = finish.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
   const slabEdge = index === 0 && stone ? finish.foundation : wallMaterial;
   const slab = (x: number, y: number, width: number, length: number, material: string) =>
     pieces.push({
@@ -488,19 +608,27 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
   // below a rail (not across doors) and framed in timber like the outside: a skirting board along its foot, a beam
   // under its top, and posts where it ends against the walls running south.
   if (cutHeight !== undefined) {
-    const { facade, interior } = kit.appearance;
+    const { members, interior } = kit.appearance;
     const pixel = 1 / kit.pixelsPerTile;
     const panel = finish.wainscot ? pixel : 0;
-    const proud = panel + Math.max(pixel, facade.trimProjection);
+    // The interior frame stands out as far as the walls' beams.
+    const proud = panel + Math.max(pixel, members.wallBeam.projection * pixel);
     const [boxWidth, boxHeight, boxDepth] = size('exterior_wall');
+    // A bordered material is laid as trim boxes, one surface per material, as on the outside; others scale the wall.
+    const trim = new Map<string, NonNullable<ShellPiece['surface']>>();
     const box = (material: string, from: number, to: number, z: number, bottom: number, top: number, out: number,
       grain: boolean) => {
       if (!material || to <= from || top <= bottom) return;
-      pieces.push({
-        id: 'exterior_wall', material, ...(grain && { alongGrain: true as const }),
-        position: [(from + to) / 2, baseHeight + bottom, z + out / 2 - depth],
-        scale: [(to - from) / boxWidth, (top - bottom) / boxHeight, out / boxDepth],
-      });
+      const position: [number, number, number] = [(from + to) / 2, baseHeight + bottom, z + out / 2 - depth];
+      const ring = ringOf(kit, material);
+      if (!ring) {
+        pieces.push({ id: 'exterior_wall', material, position,
+          scale: [(to - from) / boxWidth, (top - bottom) / boxHeight, out / boxDepth] });
+        return;
+      }
+      if (!trim.has(material)) trim.set(material, { vertices: [], tiles: [], texels: true });
+      appendTrimBox(trim.get(material)!, ring, kit.pixelsPerTile, position, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+        [to - from, top - bottom, out], from, { left: true, right: true, bottom: true, top: true }, grain);
     };
     const frame = (from: number, to: number, z: number, bottom: number, top: number, grain: boolean) =>
       box(finish.frame, from, to, z, bottom, top, proud, grain);
@@ -576,20 +704,13 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
       if (finish.wainscot) frame(from, to, z, railTop - interior.railPixels * pixel, railTop, true);
       frame(from, to, z, 0, interior.skirtingPixels * pixel, true);
     }
+    for (const [material, surface] of trim)
+      pieces.push({ id: 'interior-trim', material, position: [0, 0, 0], surface });
   }
 
-  if (floor.stairsUp) {
-    const [sourceWidth, sourceHeight, sourceDepth] = size('stairs');
-    const { x, y } = floor.stairsUp;
-    const { run } = stairFlight(floor.stairsUp);
-    pieces.push({
-      id: 'stairs',
-      ...(finish.stairs && { material: finish.stairs }),
-      position: [x + 0.5, baseHeight, y + 1 - run.length / 2 - depth],
-      // In the cutaway the flight rises no higher than the back wall behind it.
-      scale: [1 / sourceWidth, cut(true, wallHeight + slabHeight) / sourceHeight, run.length / sourceDepth],
-    });
-  }
+  if (floor.stairsUp) pieces.push(stairsPiece(building, index, kit, 'stairs', cutHeight));
+  // In the cutaway the flight from below shows in the opening it rises into.
+  if (lowerStairs && cutHeight !== undefined) pieces.push(stairsPiece(building, index - 1, kit, 'stairs_below'));
 
   return pieces.map((piece) => ({ ...piece, floor: index }));
 }

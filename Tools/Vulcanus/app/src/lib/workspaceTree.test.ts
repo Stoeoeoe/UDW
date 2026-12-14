@@ -216,6 +216,7 @@ describe('buildWorkspaceTree', () => {
       'group:objects',
       'group:buildings',
       'group:kits',
+      'group:materials',
       'group:characters',
       'group:entities',
       'group:items',

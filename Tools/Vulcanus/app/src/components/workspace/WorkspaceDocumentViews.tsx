@@ -3,6 +3,7 @@ import { ObjectEditor } from '../screens/object/ObjectEditor';
 import { IslandConceptEditor, IslandPlanningEditor } from '../screens/island-planning/IslandPlanningEditor';
 import { BuildingEditor } from '../screens/building/BuildingEditor';
 import { BuildingKitEditor } from '../screens/building/BuildingKitEditor';
+import { MaterialEditor } from '../screens/building/MaterialEditor';
 import React from 'react';
 import { EditorDocumentFrame } from '../common/EditorDocumentFrame';
 import { documentPresentation, documentTitle } from './documentPresentation';
@@ -138,6 +139,8 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <ObjectEditor objectId={tab.document.objectId} />;
     case 'building-kit':
       return <BuildingKitEditor kitId={tab.document.kitId} />;
+    case 'material':
+      return <MaterialEditor materialId={tab.document.materialId} />;
     case 'building':
       return <BuildingEditor buildingId={tab.document.buildingId} />;
     case 'routine':

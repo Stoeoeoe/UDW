@@ -4,6 +4,9 @@
   "id": "base:wide_building",
   "name": "Wide Building",
   "kit": "base:mediterranean",
+  "tags": [
+    "luxurious"
+  ],
   "massing": {
     "blocks": [
       {
@@ -79,6 +82,15 @@
         "side": "south",
         "size": "small",
         "bottom": 4.625
+      },
+      {
+        "id": "window-6",
+        "x": 5,
+        "y": 1,
+        "side": "south",
+        "size": "medium",
+        "bottom": 10,
+        "halfStep": true
       }
     ]
   },
@@ -101,8 +113,8 @@
           },
           "name": "Kitchen",
           "kind": "kitchen",
-          "floor": "terracotta_floor",
-          "wall": "plaster_white"
+          "floor": "base:terracotta_floor",
+          "wall": "base:plaster_white"
         },
         {
           "id": "room-2",
@@ -112,8 +124,8 @@
           },
           "name": "Bedroom",
           "kind": "bedroom",
-          "floor": "wood_floor",
-          "wall": "plaster_terracotta"
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_terracotta"
         }
       ],
       "openings": [
@@ -187,7 +199,8 @@
           },
           "name": "Room",
           "kind": "storage",
-          "floor": "earth_packed"
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_cream"
         },
         {
           "id": "room-3",
@@ -196,7 +209,8 @@
             "y": 1
           },
           "name": "Room 3",
-          "floor": "earth_packed",
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_ochre",
           "kind": "workshop"
         }
       ],
@@ -254,7 +268,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "",
   "furnishingSeed": 1

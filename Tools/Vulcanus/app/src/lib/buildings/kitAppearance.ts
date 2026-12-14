@@ -1,11 +1,35 @@
 import { z } from 'zod';
 import defaults from './kitAppearanceDefaults.json';
+import { RESOURCE_ID_PATTERN } from '../resourceIds';
 
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const fraction = z.number().min(0).max(1);
 const pixels = z.number().min(0).max(32);
 const intensity = z.number().min(0).max(8);
 const distance = z.number().min(0).max(2);
+/** A member's rectangular cross-section, in art pixels. */
+const profile = z.strictObject({
+  /** The face the camera sees: a horizontal member's height, a post's width. */
+  thickness: pixels,
+  /** How far it stands out of the wall face. */
+  projection: pixels,
+});
+/** A member across an opening, longer than the opening by `overhang` pixels, both ends together. */
+const spanning = profile.extend({ overhang: pixels });
+/** A board along a gable's verge. */
+const verge = z.strictObject({
+  /** Its width up the slope, the face the camera sees; also the width of the east and west eave boards. */
+  thickness: pixels,
+  /** How deep it is, out of the gable face. */
+  depth: pixels,
+  /** How far its middle stands past the roof's edge. */
+  projection: pixels,
+});
+/** A ridge cap, as wide as `width` pixels; its height keeps the cap piece's proportions. */
+const ridge = z.strictObject({ width: pixels });
+/** A parapet's crenellation: merlons `thickness` tall and `width` wide, `gap` pixels apart; 0 wide for none. */
+const merlon = z.strictObject({ thickness: pixels, width: pixels, gap: pixels });
+export type MemberProfile = z.infer<typeof spanning> | z.infer<typeof profile>;
 const direction = z.number().min(-20).max(20);
 const light = z.strictObject({ color, intensity });
 const directed = light.extend({ x: direction, y: direction, z: direction }).refine(
@@ -13,6 +37,8 @@ const directed = light.extend({ x: direction, y: direction, z: direction }).refi
   'A directional light needs a direction.',
 );
 const assetId = z.string().regex(/^[a-z0-9_]*$/);
+/** A material of the library, or empty for none. */
+const materialId = z.string().refine((id) => id === '' || RESOURCE_ID_PATTERN.test(id), 'Use a library material ID.');
 /** Block roof kinds a 3D kit can build. Each kit lists the ones its style offers. */
 export const KIT_ROOF_KINDS = ['gable', 'hip', 'shed', 'flat'] as const;
 export const ADORNMENT_WALLS = ['south', 'north', 'west', 'east'] as const;
@@ -33,15 +59,31 @@ const adornmentRule = z.strictObject({
   maxHeight: z.number().int().nonnegative(),
   chance: fraction,
   count: z.number().int().min(1).max(16),
+  /** The project tag a building must have for the rule to apply; absent for every building. */
+  onlyTagged: z.string().regex(/^[a-z0-9_-]+$/).optional(),
 }).refine(({ minHeight, maxHeight }) => minHeight <= maxHeight, 'Maximum height must be at least the minimum.')
   .refine(({ mode, count, walls }) => !isEntranceMode(mode) || (count === 1 && walls.length === 1 && walls[0] === 'south'),
     'An entrance rule places one detail on the front wall.')
   .refine(({ mode, walls }) => !walls.includes('roof') || (walls.length === 1 && mode === 'scatter'),
     'A roof rule scatters details on the roof alone.');
 
-const defaultWeathering = { color: '#705b44', strength: 0, scalePixels: 16 };
+const defaultWeathering = { scalePixels: 16, shadeStep: 0.08, patchShades: 0, dampShades: 0, dampPixels: 0, streakPixels: 0 };
+/**
+ * Weathering darkens the wall's own texels by whole shade steps, so it reuses the wall's colours under the same light
+ * instead of mixing in a tint.
+ */
 const wallWeathering = z.strictObject({
-  color, strength: fraction, scalePixels: z.number().int().min(2).max(128),
+  scalePixels: z.number().int().min(2).max(128),
+  /** How much darker each shade step makes a texel, as a fraction of its colour. */
+  shadeStep: fraction,
+  /** Shade steps at the darkest of the soft patches; 0 for none. */
+  patchShades: z.number().int().min(0).max(3),
+  /** Shade steps at the foot of the damp band and just under each sill; 0 for none. */
+  dampShades: z.number().int().min(0).max(3),
+  /** How high the damp band rises from the plinth, in art pixels; 0 for none. */
+  dampPixels: z.number().int().min(0).max(64),
+  /** How far the streak under each window sill runs down the wall, in art pixels; 0 for none. */
+  streakPixels: z.number().int().min(0).max(64),
 });
 export type AdornmentRule = z.infer<typeof adornmentRule>;
 export type WallWeathering = z.infer<typeof wallWeathering>;
@@ -64,39 +106,75 @@ export const appearanceSchema = z.strictObject({
   }),
   roof: z.strictObject({
     overhang: distance,
-    frontRidgeSize: distance, sideRidgeSize: distance, rakePixels: pixels,
-    rakeDepth: distance, rakeProjection: distance,
     rearRake: z.boolean().default(defaults.roof.rearRake),
     kinds: z.array(z.enum(KIT_ROOF_KINDS)).min(1).default(defaults.roof.kinds as typeof KIT_ROOF_KINDS[number][]),
     shadeVariation: z.number().min(0).max(20).default(0),
+    wearMaterials: z.array(materialId.refine(Boolean, 'Choose a roof material.')).refine(distinct, 'Choose each roof material once.').default([]),
     mossAmount: fraction.default(0), chipAmount: fraction.default(0),
     fineWear: fraction.default(0),
     parapetHeight: distance.default(defaults.roof.parapetHeight),
-    copingPixels: pixels.default(defaults.roof.copingPixels),
-    merlonPixels: pixels.default(defaults.roof.merlonPixels),
-    merlonGapPixels: pixels.default(defaults.roof.merlonGapPixels),
-    merlonHeightPixels: pixels.default(defaults.roof.merlonHeightPixels),
-    eavePixels: pixels,
     lightFace: color, shadeFace: color, underside: color,
   }),
-  facade: z.strictObject({
-    plinthHeight: distance,
-    plinthDepthPixels: pixels.default(defaults.facade.plinthDepthPixels), beamHeight: distance, postPixels: pixels,
-    trimProjection: distance, stepDepthPixels: pixels, stepExtraWidthPixels: pixels,
-    jambWidthPixels: pixels, jambDepthPixels: pixels,
-    sillHeightPixels: pixels, sillDepthPixels: pixels, sillOverhangPixels: pixels, ventTint: color,
-    friezePixels: pixels.default(defaults.facade.friezePixels),
+  facade: z.strictObject({ ventTint: color }),
+  /** The members laid along the walls, each a rectangular cross-section. */
+  members: z.strictObject({
+    /** The foundation band at the foot of the walls; it stands out on south faces only. */
+    plinth: profile,
+    /** The timber beams over each upper floor's slab edge and under the eave. */
+    wallBeam: profile,
+    /** The posts at the outside corners; its thickness is the post's width. */
+    cornerPost: profile,
+    /** Under each window. */
+    sill: spanning,
+    /** Over each window. */
+    lintel: spanning,
+    /** The band along the top of a front wall, under the eave or on a parapet. */
+    frieze: profile,
+    /** The cap along a parapet; its projection is the overhang on the outer front wall. */
+    coping: profile,
+    /** The merlons standing on a flat roof's parapet. */
+    merlon,
+    /** The board along a gable's verge, and its width the east and west eave boards'. */
+    rake: verge,
+    /** The board along the eaves, as deep as the roof's overhang. */
+    eave: z.strictObject({ thickness: pixels }),
+    /** The cap along a ridge running north–south, seen end-on from the front. */
+    frontRidge: ridge,
+    /** The cap along a ridge running east–west, seen along its length. */
+    sideRidge: ridge,
   }),
   pieces: z.strictObject({
     door: assetId, smallWindow: assetId, window: assetId,
     largeWindow: assetId.default(defaults.pieces.largeWindow), vent: assetId,
-    roofMaterial: assetId, ridgeMaterial: assetId.default(defaults.pieces.ridgeMaterial),
-    wall: assetId, gableFill: assetId, frame: assetId,
-    foundation: assetId, trim: assetId.default(defaults.pieces.trim),
-    frieze: assetId.default(defaults.pieces.frieze), rake: assetId, eave: assetId, ridge: assetId,
-    wainscot: assetId.default(defaults.pieces.wainscot),
-    stairs: assetId.default(defaults.pieces.stairs),
+    /** The wall sprite drawn for each floor-beam end on the front and back walls; empty for none. */
+    beamEnd: assetId.default(defaults.pieces.beamEnd),
+    /** The wall sprite standing on the ridge end above each front gable; empty for none. */
+    acroterion: assetId.default(defaults.pieces.acroterion),
+    /** The wall sprite that replaces the window sprite, such as a glazed one on buildings with its tag; empty for none. */
+    glazedWindow: assetId.default(defaults.pieces.glazedWindow),
+    /** The wall sprite that replaces the door sprite, such as a carved one on buildings with its tag; empty for none. */
+    ornateDoor: assetId.default(defaults.pieces.ornateDoor),
+    roofMaterial: materialId, ridgeMaterial: materialId.default(defaults.pieces.ridgeMaterial),
+    wall: materialId, gableFill: materialId, frame: materialId, cornerPost: materialId.default(''),
+    /** The material of the lintel over each window, as deep as its sill; empty for none. */
+    lintel: materialId.default(defaults.pieces.lintel),
+    foundation: materialId, trim: materialId.default(defaults.pieces.trim),
+    frieze: materialId.default(defaults.pieces.frieze), rake: assetId, eave: assetId, ridge: assetId,
+    /**
+     * The piece from the `door` collection built round every door: boxes whose stretch spans fit the doorway. Its
+     * span up starts at the threshold, so the door stands that high; empty for a bare doorway.
+     */
+    doorSurround: assetId.default(defaults.pieces.doorSurround),
+    wainscot: materialId.default(defaults.pieces.wainscot),
+    stairs: materialId.default(defaults.pieces.stairs),
   }),
+  /** The tag a building must have for a finish asset to appear on it; empty for every building. */
+  pieceTags: z.strictObject({
+    acroterion: z.string().regex(/^[a-z0-9_-]*$/).default(defaults.pieceTags.acroterion),
+    frieze: z.string().regex(/^[a-z0-9_-]*$/).default(defaults.pieceTags.frieze),
+    glazedWindow: z.string().regex(/^[a-z0-9_-]*$/).default(defaults.pieceTags.glazedWindow),
+    ornateDoor: z.string().regex(/^[a-z0-9_-]*$/).default(defaults.pieceTags.ornateDoor),
+  }).default(defaults.pieceTags),
   interior: z.strictObject({
     boundOutline: color, boundColor: color, boundPixels: pixels,
     propShadowColor: color.default(defaults.interior.propShadowColor),
@@ -123,15 +201,15 @@ export type KitAppearance = z.infer<typeof appearanceSchema>;
 export const defaultKitAppearance = appearanceSchema.parse(defaults);
 
 export const pieceCatalogs = {
-  door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites',
+  door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites', beamEnd: 'sprites', acroterion: 'sprites', glazedWindow: 'sprites', ornateDoor: 'sprites',
   roofMaterial: 'materials', ridgeMaterial: 'materials',
   wall: 'materials', gableFill: 'materials',
-  frame: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials',
-  rake: 'geometry', eave: 'geometry', ridge: 'geometry',
+  frame: 'materials', cornerPost: 'materials', lintel: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials',
+  rake: 'geometry', eave: 'geometry', ridge: 'geometry', doorSurround: 'geometry',
 } as const;
 
 type AppearanceAssets = {
-  geometry: { id: string }[];
+  geometry: { id: string; category: string; texture?: string; boxes?: unknown[]; stretch?: { x?: unknown; y?: unknown } }[];
   materials: { id: string; category: string }[];
   sprites: { id: string; placement: string; category: string }[];
 };
@@ -140,6 +218,11 @@ export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof
   const catalog = pieceCatalogs[field];
   if (field === 'roofMaterial' || field === 'ridgeMaterial')
     return assets.materials.filter(({ category }) => category === 'roof');
+  if (field === 'doorSurround') return assets.geometry.filter(({ category }) => category === 'door_surround');
+  // A door may also be a piece painted by hand.
+  if (field === 'door' || field === 'ornateDoor')
+    return [...assets.sprites.filter(({ placement }) => placement === 'wall'),
+      ...assets.geometry.filter(({ category, texture }) => category === 'door' && texture)];
   return catalog === 'sprites'
     ? assets.sprites.filter(({ placement }) => placement === 'wall')
     : assets[catalog];
@@ -152,7 +235,7 @@ export function roofAdornmentSprites<T extends AppearanceAssets['sprites'][numbe
 
 export function wallAdornmentSprites<T extends AppearanceAssets['sprites'][number]>(sprites: T[]) {
   return sprites.filter(({ placement, category }) =>
-    placement === 'wall' && (category === 'decal' || category === 'clutter' || category === 'ornament'));
+    placement === 'wall' && ['decal', 'wear', 'clutter', 'ornament'].includes(category));
 }
 
 export function appearanceProblems(appearance: KitAppearance, assets: AppearanceAssets) {
@@ -162,7 +245,13 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
       .some((entry) => entry.id === id);
     return found ? [] : [`Appearance field ${field} references missing ${id}.`];
   });
+  const surround = assets.geometry.find(({ id }) => id === appearance.pieces.doorSurround);
+  if (surround && (!surround.boxes || !surround.stretch?.x || !surround.stretch.y))
+    problems.push(`Door surround ${surround.id} needs to be made of boxes, with a stretch span across and up.`);
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
+  const roofMaterials = availableKitPieces(assets, 'roofMaterial');
+  for (const id of appearance.roof.wearMaterials)
+    if (!roofMaterials.some((material) => material.id === id)) problems.push(`Roof wear requires roof material ${id}.`);
   const roofSprites = new Set(roofAdornmentSprites(assets.sprites).map(({ id }) => id));
   for (const rule of appearance.adornments.rules) {
     const roof = rule.walls.includes('roof');

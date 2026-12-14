@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:fired_brick",
+  "name": "Fired brick",
+  "category": "wall",
+  "texture": "materials/fired_brick.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

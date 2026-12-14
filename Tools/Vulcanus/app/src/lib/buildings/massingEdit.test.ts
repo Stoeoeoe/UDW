@@ -89,6 +89,22 @@ describe('massing edits', () => {
     expect(wallEdgeAt(massing, { x: 2.5, y: 4.2 })).toEqual({ x: 2, y: 3, side: 'south' });
     expect(wallEdgeAt(massing, { x: 6.3, y: 1.5 })).toEqual({ x: 5, y: 1, side: 'east' });
     expect(wallEdgeAt(massing, { x: 1.5, y: 2 })).toBeNull();
+    // The two-storey tower's wall rises above the hall's roof in front of it.
+    expect(wallEdgeAt(massing, { x: 2.5, y: 3.1 })).toEqual({ x: 2, y: 2, side: 'south' });
+  });
+
+  it('picks and moves windows in half-tile steps along a wall', () => {
+    // The hall's front wall: tile centres, and the lines between tiles.
+    expect(wallEdgeAt(massing, { x: 2.5, y: 4.1 }, true)).toEqual({ x: 2, y: 3, side: 'south' });
+    expect(wallEdgeAt(massing, { x: 3.1, y: 4.1 }, true)).toEqual({ x: 2, y: 3, side: 'south', halfStep: true });
+    // The last tile has no line to a next tile on the same wall.
+    expect(wallEdgeAt(massing, { x: 5.9, y: 4.1 }, true)).toEqual({ x: 5, y: 3, side: 'south' });
+    expect(wallEdgeAt(massing, { x: 3.1, y: 4.1 })).toEqual({ x: 3, y: 3, side: 'south' });
+    const moved = withOpeningAt(massing, { kind: 'window', id: 'side' }, { x: 2, y: 3, side: 'south', halfStep: true });
+    expect(massingAt(moved, { x: 2.6, y: 3.9 })).toEqual({ kind: 'window', id: 'side' });
+    expect(massingAt(moved, { x: 3.4, y: 3.9 })).toEqual({ kind: 'window', id: 'side' });
+    expect(withOpeningAt(moved, { kind: 'window', id: 'side' }, { x: 1, y: 3, side: 'south' }).windows![0].halfStep)
+      .toBeUndefined();
   });
 
   it('carries the openings on a moved block along', () => {

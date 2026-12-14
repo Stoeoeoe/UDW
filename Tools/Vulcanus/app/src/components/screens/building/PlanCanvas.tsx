@@ -99,6 +99,8 @@ export function PlanCanvas({
   const ground = floor === 0;
   const top = floor === building.floors.length - 1;
   const stairsDown = floor > 0 ? building.floors[floor - 1].stairsUp : undefined;
+  const shaft = useMemo(() => (stairsDown ? stairFlight(buildGrid(floorPlan(building, floor - 1)), stairsDown).run : []),
+    [building, floor, stairsDown]);
   const changePlan = (next: typeof plan) => onChange(withFloor(building, floor, next));
   const regions = useMemo(() => findRegions(grid), [grid]);
   const tile = 16 * scale;
@@ -115,13 +117,14 @@ export function PlanCanvas({
     if (!ground) return 'Draw courtyards on the ground floor.';
     const issue = courtyardProblem(plan, open);
     if (issue) return issue;
-    if (building.floors.some((level) =>
+    if (building.floors.some((level, index) =>
       level.innerWalls.some((run) => innerWallCells(run).some(({ x, y }) => insideCourtyard(open, x, y))) ||
-      (level.stairsUp && stairFlight(level.stairsUp).run.some(({ x, y }) => insideCourtyard(open, x, y)))))
+      (level.stairsUp && stairFlight(buildGrid(floorPlan(building, index)), level.stairsUp).run
+        .some(({ x, y }) => insideCourtyard(open, x, y)))))
       return 'Move the walls or stairs out of the courtyard first.';
   };
   const covers = (item: Movable, { x, y }: Cell) => {
-    if (item.kind === 'stairs') return !!plan.stairsUp && stairFlight(plan.stairsUp).run.some((cell) => cell.x === x && cell.y === y);
+    if (item.kind === 'stairs') return !!plan.stairsUp && stairFlight(grid, plan.stairsUp).run.some((cell) => cell.x === x && cell.y === y);
     if (item.kind === 'area') return plan.areas?.some((entry) => entry.id === item.id && insideArea(entry, x, y)) ?? false;
     return plan.openings.some((entry) => entry.id === item.id && entry.x === x && entry.y === y);
   };
@@ -130,7 +133,7 @@ export function PlanCanvas({
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     if (target.kind === 'stairs') {
       const at = { x: plan.stairsUp!.x + dx, y: plan.stairsUp!.y + dy };
-      return { cells: stairFlight(at).run, next: { ...plan, stairsUp: at }, refusal: stairsRefusal(at) };
+      return { cells: stairFlight(grid, at).run, next: { ...plan, stairsUp: at }, refusal: stairsRefusal(at) };
     }
     if (target.kind === 'area') {
       const tagged = plan.areas!.find(({ id }) => id === target.id)!;
@@ -164,7 +167,7 @@ export function PlanCanvas({
       ? wallLine(plan, dragStart ?? hover, hover)
       : hover && tool !== 'select'
         ? tool === 'stairs'
-          ? stairFlight(hover).run
+          ? stairFlight(grid, hover).run
           : [hover]
         : [];
   const refusal = move ? move.refusal : !hover
@@ -179,8 +182,8 @@ export function PlanCanvas({
   function stairsRefusal(cell: Cell): string | null {
     if (top) return 'The top floor has no stairs up; add a floor above first.';
     const upper = buildGrid(floorPlan(building, floor + 1));
-    const blocked = blockedStairCells(grid, upper, cell, stairsDown);
-    if (blocked.lower.length) return 'The stairs need two clear floor cells running north.';
+    const blocked = blockedStairCells(grid, upper, cell, shaft);
+    if (blocked.lower.length) return 'The stairs need clear floor cells, with floor south of their start.';
     if (blocked.upper.length) return 'Upstairs, keep the stair opening clear, with a floor cell north, west or east of its top.';
     return null;
   }
@@ -223,10 +226,10 @@ export function PlanCanvas({
         [opening],
         opening.kind === 'door' ? BUILDING_PLAN_DOOR_HEX : BUILDING_PLAN_WINDOW_HEX,
       );
-    if (plan.stairsUp) outline(stairFlight(plan.stairsUp).run, BUILDING_PLAN_LABEL_HEX);
+    if (plan.stairsUp) outline(stairFlight(grid, plan.stairsUp).run, BUILDING_PLAN_LABEL_HEX);
     if (stairsDown) {
-      outline(stairFlight(stairsDown).run, BUILDING_PLAN_LABEL_HEX);
-      const landing = stairLanding(grid, stairsDown);
+      outline(shaft, BUILDING_PLAN_LABEL_HEX);
+      const landing = stairLanding(grid, shaft);
       if (landing) outline([landing.cell], BUILDING_PLAN_DOOR_HEX);
     }
     for (const issue of issues)
@@ -253,7 +256,7 @@ export function PlanCanvas({
         outline(region.cells, BUILDING_PLAN_SELECTION_HEX, 3);
     });
     if (selection?.kind === 'stairs' && plan.stairsUp)
-      outline(stairFlight(plan.stairsUp).run, BUILDING_PLAN_SELECTION_HEX, 3);
+      outline(stairFlight(grid, plan.stairsUp).run, BUILDING_PLAN_SELECTION_HEX, 3);
     if (selection?.kind === 'opening') {
       const opening = plan.openings.find((entry) => entry.id === selection.id);
       if (opening) outline([opening], BUILDING_PLAN_SELECTION_HEX, 3);
@@ -299,7 +302,7 @@ export function PlanCanvas({
     if (tool === 'select') {
       // Everything under the cell, top first. Clicking the same cell again selects the next one down.
       const opening = plan.openings.find((o) => o.x === cell.x && o.y === cell.y);
-      const stairs = plan.stairsUp && stairFlight(plan.stairsUp).run.some(({ x, y }) => x === cell.x && y === cell.y);
+      const stairs = plan.stairsUp && stairFlight(grid, plan.stairsUp).run.some(({ x, y }) => x === cell.x && y === cell.y);
       const areas = [...plan.areas ?? []].reverse().filter((entry) => insideArea(entry, cell.x, cell.y));
       const region = regions.regionAt[cell.y][cell.x] ?? -1;
       const room = region >= 0 ? roomsByRegion(plan, regions).roomsIn[region][0] : undefined;

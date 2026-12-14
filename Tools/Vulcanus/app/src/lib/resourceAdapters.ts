@@ -301,6 +301,20 @@ export function listBuildingKitDescriptors(
   }));
 }
 
+export function listMaterialDescriptors(
+  materials: import('./buildings/buildingMaterial').BuildingMaterial[],
+): ResourceDescriptor[] {
+  return materials.map((material) => ({
+    type: 'material',
+    kind: 'material',
+    id: material.id,
+    name: material.name,
+    folderPath: normalizeFolderPath(material.folderPath),
+    document: createEditorResourceDocument({ type: 'material', id: material.id, name: material.name }),
+    saveUnitId: getEditorResourceSaveUnitId('material', material.id),
+  }));
+}
+
 export function listBuildingDescriptors(
   buildings: import('../types/building').Building[],
 ): ResourceDescriptor[] {
@@ -330,6 +344,7 @@ export interface AllResourceDescriptors {
   objects: ResourceDescriptor[];
   islandElements: ResourceDescriptor[];
   buildingKits: ResourceDescriptor[];
+  materials: ResourceDescriptor[];
   buildings: ResourceDescriptor[];
   routines: ResourceDescriptor[];
   dialogues: ResourceDescriptor[];
@@ -348,6 +363,7 @@ export function buildAllResourceDescriptors(state: {
   objects?: import('../types/object').ObjectDefinition[];
   islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
   buildingKits?: import('../types/building').BuildingKit[];
+  materials?: import('./buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('../types/building').Building[];
   routines: Routine[];
   dialogues: Map<string, DialogueDocument>;
@@ -367,6 +383,7 @@ export function buildAllResourceDescriptors(state: {
     objects: listObjectDescriptors(state.objects ?? []),
     islandElements: listIslandElementDescriptors(state.islandElements ?? []),
     buildingKits: listBuildingKitDescriptors(state.buildingKits ?? []),
+    materials: listMaterialDescriptors(state.materials ?? []),
     buildings: listBuildingDescriptors(state.buildings ?? []),
     routines: listRoutineDescriptors(state.routines, state.characters),
     dialogues: listDialogueDescriptors(Array.from(state.dialogues.values())),
@@ -403,6 +420,7 @@ export function canCreateResourceKind(
   | 'object'
   | 'island-element'
   | 'building-kit'
+  | 'material'
   | 'building'
   | 'dialogue'
   | 'cutscene'
@@ -419,6 +437,7 @@ export function canCreateResourceKind(
     kind === 'object' ||
     kind === 'island-element' ||
     kind === 'building-kit' ||
+    kind === 'material' ||
     kind === 'building' ||
     kind === 'dialogue' ||
     kind === 'cutscene' ||
@@ -457,6 +476,9 @@ export async function setResourceFolderPath(
       break;
     case 'building-kit':
       store.updateBuildingKit(id, { folderPath: normalizedFolderPath });
+      break;
+    case 'material':
+      store.updateMaterial(id, { folderPath: normalizedFolderPath });
       break;
     case 'building':
       store.updateBuilding(id, { folderPath: normalizedFolderPath });
@@ -532,6 +554,8 @@ function listDescriptorsForKind(
       return listIslandArchetypeDescriptors(state.islandSpecifications);
     case 'building-kit':
       return listBuildingKitDescriptors(state.buildingKits);
+    case 'material':
+      return listMaterialDescriptors(state.materials);
     case 'building':
       return listBuildingDescriptors(state.buildings);
     case 'routine':

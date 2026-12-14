@@ -46,8 +46,8 @@
           },
           "name": "Bakehouse",
           "kind": "kitchen",
-          "floor": "terracotta_floor",
-          "wall": "plaster_ochre"
+          "floor": "base:terracotta_floor",
+          "wall": "base:plaster_ochre"
         },
         {
           "id": "flour-store",
@@ -57,7 +57,7 @@
           },
           "name": "Flour store",
           "kind": "storage",
-          "floor": "earth_packed"
+          "floor": "base:earth_packed"
         }
       ],
       "openings": [
@@ -106,7 +106,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 1,

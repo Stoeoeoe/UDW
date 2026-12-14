@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../../Schemas/building-kit.schema.json",
+  "formatVersion": 1,
+  "id": "base:gaulish",
+  "name": "Gaulish",
+  "source": "assets/kits/mediterranean/manifest.json",
+  "appearance": {
+    "grade": {"saturation": 1.12, "contrast": 1.06, "outlinePixels": 1, "outlineColor": "#1f1612", "litEdgeMix": 0.3, "shadeEdgeMix": 0.2},
+    "sun": {"color": "#fff1dc", "intensity": 2, "x": -2, "y": 7, "z": -4.5},
+    "ambient": {"color": "#cfd8e6", "intensity": 1.05},
+    "bounce": {"color": "#f0dcb8", "intensity": 1.15, "x": 0, "y": 2, "z": 5},
+    "orbitSun": {"color": "#ffffff", "intensity": 1.6, "x": -3, "y": 5, "z": 1},
+    "orbitAmbient": {"color": "#ffffff", "intensity": 1.4},
+    "shadows": {"groundColor": "#2e2a38", "groundOpacity": 0.32, "contactColor": "#241a14", "contactOpacity": 0.5, "beamPixels": 7, "sillPixels": 4, "sidePixels": 4},
+    "interior": {"boundOutline": "#2b211a", "boundColor": "#5c4c38", "boundPixels": 5, "borderColor": "#a07848", "borderLineColor": "#4e2c1a", "borderOutlineColor": "#24140e"},
+    "roof": {"overhang": 0.2, "rearRake": true, "kinds": ["hip", "gable", "shed"],
+      "shadeVariation": 6, "mossAmount": 0.25, "chipAmount": 0, "fineWear": 0.15,
+      "wearMaterials": ["base:thatch_straw", "base:thatch_old", "base:roof_thatch", "base:roof_reed"],
+      "parapetHeight": 0.5, "lightFace": "#f3e7de", "shadeFace": "#8a7572", "underside": "#c4afa8"},
+    "facade": {"ventTint": "#ffffff"},
+    "members": {
+      "plinth": {"thickness": 6, "projection": 1.96},
+      "wallBeam": {"thickness": 4, "projection": 0.96},
+      "cornerPost": {"thickness": 4, "projection": 0.96},
+      "sill": {"thickness": 2, "projection": 0.96, "overhang": 1},
+      "lintel": {"thickness": 2, "projection": 0.96, "overhang": 1},
+      "frieze": {"thickness": 0, "projection": 0.96},
+      "coping": {"thickness": 2, "projection": 0.96},
+      "merlon": {"thickness": 4, "width": 0, "gap": 4},
+      "rake": {"thickness": 8, "depth": 3.84, "projection": 0.32},
+      "eave": {"thickness": 8},
+      "frontRidge": {"width": 5.184},
+      "sideRidge": {"width": 3.072}
+    },
+    "adornments": {
+      "weathering": {"scalePixels": 14, "shadeStep": 0.06, "patchShades": 0, "dampShades": 1, "dampPixels": 8, "streakPixels": 0},
+      "rules": [
+        {"id": "door-antlers", "name": "Antlers over the door", "sprites": ["antlers"], "walls": ["south"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 4, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "entrance-herbs", "name": "Herbs by the door", "sprites": ["herb_bundle"], "walls": ["south"], "mode": "entrance", "minHeight": 12, "maxHeight": 14, "chance": 1, "count": 1},
+        {"id": "shields", "name": "Shields", "sprites": ["shield_pair"], "walls": ["south"], "mode": "scatter", "minHeight": 8, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "woodpile", "name": "Woodpile", "sprites": ["woodpile"], "walls": ["south"], "mode": "scatter", "minHeight": 0, "maxHeight": 0, "chance": 0.8, "count": 1},
+        {"id": "cart-wheel", "name": "Cart wheel", "sprites": ["cart_wheel"], "walls": ["south"], "mode": "scatter", "minHeight": 0, "maxHeight": 0, "chance": 0.5, "count": 1},
+        {"id": "base-moss", "name": "Base moss", "sprites": ["moss_at_base", "moss_patch"], "walls": ["south", "west"], "mode": "weathered", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
+        {"id": "daub-cracks", "name": "Daub cracks", "sprites": ["plaster_hairline", "plaster_crack"], "walls": ["south", "east", "north"], "mode": "scatter", "minHeight": 4, "maxHeight": 20, "chance": 0.6, "count": 1},
+        {"id": "daub-patches", "name": "Daub patches", "sprites": ["plaster_patch"], "walls": ["south", "east", "west", "north"], "mode": "scatter", "minHeight": 4, "maxHeight": 20, "chance": 0.4, "count": 1}
+      ]
+    },
+    "pieces": {
+      "doorSurround": "door_surround_timber", "door": "door_oak", "smallWindow": "window_slit_small", "window": "window_wicker", "largeWindow": "window_boards_large", "vent": "smoke_vent", "beamEnd": "", "acroterion": "ridge_poles", "glazedWindow": "", "ornateDoor": "door_carved",
+      "roofMaterial": "base:thatch_straw", "ridgeMaterial": "", "wall": "base:daub_clay", "gableFill": "base:wattle", "frame": "base:timber", "lintel": "base:timber", "cornerPost": "base:timber", "frieze": "", "foundation": "base:fieldstone", "trim": "base:timber", "rake": "thatch_rake", "eave": "thatch_eave", "ridge": "roof_ridge", "wainscot": "", "stairs": "base:timber"
+    },
+    "pieceTags": {"ornateDoor": "luxurious"}
+  },
+  "roomKinds": [
+    {"id": "hall", "name": "Hall", "rules": []},
+    {"id": "byre", "name": "Byre", "rules": []},
+    {"id": "storage", "name": "Storage", "rules": []}
+  ]
+}

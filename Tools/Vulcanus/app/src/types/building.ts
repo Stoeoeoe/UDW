@@ -144,7 +144,11 @@ export interface BuildingMassing {
   entrance: { id: string; x: number; y: number; side: CompassSide };
   /** Further outside ends of ground floor doors with the same IDs, such as a door onto a hole's court. */
   doors?: { id: string; x: number; y: number; side: CompassSide }[];
-  windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number }[];
+  /**
+   * Windows on wall faces. With `halfStep`, a window sits half a tile further along its wall (east on a north or south
+   * wall, south on an east or west wall), centred on the line to the next tile.
+   */
+  windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number; halfStep?: boolean }[];
 }
 
 export interface Courtyard {

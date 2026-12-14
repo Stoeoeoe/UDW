@@ -107,6 +107,7 @@ export type WorkspaceDocument =
       saveUnitId: string;
     }
   | { kind: 'building-kit'; kitId: string; label: string; saveUnitId: string }
+  | { kind: 'material'; materialId: string; label: string; saveUnitId: string }
   | { kind: 'building'; buildingId: string; label: string; saveUnitId: string }
   | {
       kind: 'routine';
@@ -127,7 +128,8 @@ export type WorkspaceConfigTab =
   | 'layers'
   | 'locations'
   | 'itemclasses'
-  | 'emotions';
+  | 'emotions'
+  | 'tags';
 
 export interface WorkspaceTab {
   id: string;
@@ -211,6 +213,7 @@ export interface WorkspaceProjectSnapshot {
   islandElements?: import('../lib/islandPlanningModel').IslandElementDefinition[];
   islandSpecifications?: import('../lib/islandPlanningModel').IslandSpecification[];
   buildingKits?: import('./building').BuildingKit[];
+  materials?: import('../lib/buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('./building').Building[];
   routines?: import('./routine').Routine[];
   dialogues?: DialogueDocument[];

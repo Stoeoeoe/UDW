@@ -12,6 +12,7 @@ import path from 'node:path';
 import { setupIpcHandlers } from './ipcHandlers';
 import { setupLuaLSHandlers } from './luaLanguageServer';
 import { setupMusicHandlers } from './musicHandlers';
+import { setupBlenderHandlers } from './blender';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // The built directory structure
@@ -139,6 +140,7 @@ function createWindow() {
   setupIpcHandlers(win);
   setupLuaLSHandlers(win);
   setupMusicHandlers(win);
+  setupBlenderHandlers();
   setupApplicationMenu();
   win.setMenuBarVisibility(false);
 

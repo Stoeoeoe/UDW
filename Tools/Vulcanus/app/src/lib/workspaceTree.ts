@@ -22,6 +22,7 @@ import {
   listIslandElementDescriptors,
   listIslandArchetypeDescriptors,
   listBuildingKitDescriptors,
+  listMaterialDescriptors,
   listBuildingDescriptors,
   listDialogueDescriptors,
   listMusicDescriptors,
@@ -45,6 +46,7 @@ export interface WorkspaceTreeInput {
   islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
   islandSpecifications?: import('./islandPlanningModel').IslandSpecification[];
   buildingKits?: import('../types/building').BuildingKit[];
+  materials?: import('./buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('../types/building').Building[];
   routines: import('../types/routine').Routine[];
   dialogues: DialogueDocument[];
@@ -164,6 +166,13 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
       'kits',
       listBuildingKitDescriptors(input.buildingKits ?? []),
       'kits',
+    ),
+    buildResourceSection(
+      'material',
+      'Materials',
+      'materials',
+      listMaterialDescriptors(input.materials ?? []),
+      'materials',
     ),
     characterNodes,
     entityNodes,
@@ -361,6 +370,8 @@ function getResourceGroupIdSuffix(resourceKind: ResourceKind): string {
       return 'island-specifications';
     case 'building-kit':
       return 'kits';
+    case 'material':
+      return 'materials';
     case 'building':
       return 'buildings';
     case 'routine':

@@ -8,7 +8,7 @@ import { buildGrid, isFloor, isWall, type Grid } from './grid';
 import { courtyardWallTurn, floorName, floorPlan, planSize } from './plan';
 import { stairFlight, stairLanding } from './stairs';
 import type { ObjectDefinition } from '../../types/object';
-import type { PlacedObject } from './furnish';
+import type { CutawayWalls, PlacedObject } from './furnish';
 
 /** A tile of a rug on the interior map, from the rug object's tileset. */
 export interface RugTile {
@@ -44,6 +44,12 @@ export function bakedProps(
       return tiles.map((tile) => ({ x: x + tile.x, y: y + frame.margin + tile.y, tilesetId, tileIndex: tile.tileIndex }));
     }),
   };
+}
+
+/** The kit's cutaway walls: as high as its inside back wall, as thick as its outer wall. */
+export function cutawayWalls(kit: ArchitectureKit): CutawayWalls {
+  const [, height, thickness] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
+  return { height: Math.min(height, kit.appearance.interior.backWallHeight), thickness };
 }
 
 /** Height, in tiles, that the game camera's cutaway leaves of the walls other than a room's north wall. */
@@ -171,10 +177,14 @@ export interface PropShape {
   mask: Pixels;
 }
 
+/** How far, in pixels, above an object's foot a column of its art may end and still touch the floor. */
+const GROUND_REACH = 3;
+
 /**
- * Grounds standing objects on the floor, even where light would not: each object's shape, offset by the kit's
- * shadow offset, darkens the floor towards the shadow colour, and the floor just under each opaque pixel of its shape
- * darkens more. Where shadows overlap, the floor darkens once; nothing gets lighter, such as the black round the rooms.
+ * Grounds standing objects on the floor, even where light would not: where an object touches the floor, its shape,
+ * offset by the kit's shadow offset, darkens the floor towards the shadow colour, and the floor just under each opaque
+ * pixel of its shape darkens more. It touches the floor in the columns of its art that reach down to its foot, so what
+ * overhangs, such as a plant's leaves over its pot, casts nothing. Where shadows overlap, the floor darkens once; nothing gets lighter, such as the black round the rooms.
  */
 export function withPropShadows(floor: Pixels, shapes: PropShape[], look: PropShadowLook): Pixels {
   const data = new Uint8ClampedArray(floor.data);
@@ -183,13 +193,24 @@ export function withPropShadows(floor: Pixels, shapes: PropShape[], look: PropSh
     if (x < 0 || y < 0 || x >= floor.width || y >= floor.height) return;
     strength[y * floor.width + x] = Math.max(strength[y * floor.width + x], opacity);
   };
-  for (const { x, y, mask } of shapes)
-    for (let my = 0; my < mask.height; my++)
-      for (let mx = 0; mx < mask.width; mx++) {
-        if (!mask.data[(my * mask.width + mx) * 4 + 3]) continue;
+  for (const { x, y, mask } of shapes) {
+    const opaque = (mx: number, my: number) => mask.data[(my * mask.width + mx) * 4 + 3] > 0;
+    // The lowest drawn pixel of each column; only the columns reaching down to the object's foot touch the floor.
+    const lowest = Array.from({ length: mask.width }, (_, mx) => {
+      let my = mask.height - 1;
+      while (my >= 0 && !opaque(mx, my)) my--;
+      return my;
+    });
+    const foot = Math.max(...lowest);
+    for (let mx = 0; mx < mask.width; mx++) {
+      if (lowest[mx] < 0 || foot - lowest[mx] > GROUND_REACH) continue;
+      for (let my = 0; my <= lowest[mx]; my++) {
+        if (!opaque(mx, my)) continue;
         cast(x + mx + look.propShadowX, y + my + look.propShadowY, look.propShadowOpacity);
         cast(x + mx, y + my + 1, look.propContactOpacity);
       }
+    }
+  }
   const shadow = rgb(look.propShadowColor);
   for (let pixel = 0; pixel < strength.length; pixel++) {
     if (!strength[pixel]) continue;
@@ -220,6 +241,19 @@ export function withWallOutline(floor: Pixels, walls: Pixels, grade: { outlineCo
         data[(y * width + x) * 4 + channel] = ink[channel] + walls.data[from + channel] * grade.shadeEdgeMix;
     }
   return { width, height, data };
+}
+
+/**
+ * Lays the stairs over `walls`, drawn without them: each pixel of `drawn`, the walls drawn with the stairs, that shows
+ * the stairs as `stairs`, drawn alone, has them. So passes that copy wall pixels, such as {@link withSideWallTops},
+ * run on the walls alone and never copy the stairs.
+ */
+export function withStairsShown(walls: Pixels, drawn: Pixels, stairs: Pixels): Pixels {
+  const data = new Uint8ClampedArray(walls.data);
+  for (let at = 0; at < data.length; at += 4)
+    if (stairs.data[at + 3] && [0, 1, 2, 3].every((channel) => drawn.data[at + channel] === stairs.data[at + channel]))
+      data.set(stairs.data.subarray(at, at + 4), at);
+  return { width: walls.width, height: walls.height, data };
 }
 
 /**
@@ -267,6 +301,32 @@ export function withoutSouthFaces(
       }
     }
   return [{ width, height: walls.height, data: layers[0] }, { width, height: walls.height, data: layers[1] }];
+}
+
+/**
+ * Opens each door between rooms in a wall running north–south: the cut wall south of the door rises into the
+ * doorway's tile, as the camera sees it, and would leave only a sliver of its floor. Its top is cleared there, from the
+ * door's south edge up to the first row with no wall in the door's columns, so the doorway shows a whole tile of floor
+ * and the wall top south of it starts at the door's south edge.
+ */
+export function withInnerDoorways(
+  walls: Pixels, tops: Uint8Array, doors: readonly { x: number; y: number }[], grid: Grid, frame: InteriorFrame,
+  tileSize: number,
+): [Pixels, Uint8Array] {
+  const data = new Uint8ClampedArray(walls.data);
+  const opened = new Uint8Array(tops);
+  for (const { x, y } of doors) {
+    const between = isWall(grid, x, y + 1) && isFloor(grid, x - 1, y + 1) && isFloor(grid, x + 1, y + 1);
+    if (!between) continue;
+    const columns = Array.from({ length: tileSize }, (_, n) => x * tileSize + n);
+    const opaque = (row: number) => columns.some((column) => data[(row * walls.width + column) * 4 + 3] > 0);
+    for (let row = (y + 1 + frame.margin) * tileSize - 1; row >= (y + frame.margin) * tileSize && opaque(row); row--)
+      for (const column of columns) {
+        data[(row * walls.width + column) * 4 + 3] = 0;
+        opened[row * walls.width + column] = 0;
+      }
+  }
+  return [{ width: walls.width, height: walls.height, data }, opened];
 }
 
 /** How dark the floor of a door's notch gets at its bottom, reached in this many steps. */
@@ -364,18 +424,35 @@ export interface WallBorder {
 
 /**
  * Draws the wall tops as one border round the rooms, each top shaded as a block lit from the north-west, with a
- * two-pixel line where it meets the room (floor or a wall's face) and an outline where it meets the dark. Corners that stick out into the dark lose their
- * corner pixel, which rounds them.
+ * two-pixel line where it meets the room (floor or a wall's face) and an outline where it meets the dark. Corners that
+ * stick out into the dark lose their corner pixel, and corners round the room gain three, which rounds both.
  */
 export function withWallBorder(floor: Pixels, walls: Pixels, tops: Uint8Array, look: WallBorder): [Pixels, Pixels] {
   const { width, height } = walls;
   const ground = new Uint8ClampedArray(floor.data);
   const upright = new Uint8ClampedArray(walls.data);
+  const border = Uint8Array.from(tops);
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height;
   const top = (x: number, y: number) =>
-    inside(x, y) && tops[y * width + x] === 1 && upright[(y * width + x) * 4 + 3] > 0;
+    inside(x, y) && border[y * width + x] === 1 && upright[(y * width + x) * 4 + 3] > 0;
   const dark = (x: number, y: number) => !inside(x, y) ||
     (ground[(y * width + x) * 4 + 3] === 0 && upright[(y * width + x) * 4 + 3] === 0);
+  // Inner corners, where the border turns round the room, are rounded: the room pixel in the corner and the one beside
+  // it along each of the two tops join the border.
+  const rounding = new Set<number>();
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (top(x, y) || dark(x, y)) continue;
+      for (const dx of [-1, 1])
+        for (const dy of [-1, 1])
+          if (top(x + dx, y) && top(x, y + dy))
+            for (const [cx, cy] of [[x, y], [x - dx, y], [x, y - dy]])
+              if (!top(cx, cy) && !dark(cx, cy)) rounding.add(cy * width + cx);
+    }
+  for (const pixel of rounding) {
+    border[pixel] = 1;
+    upright[pixel * 4 + 3] = 255;
+  }
   const corners: number[] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++)
@@ -420,8 +497,8 @@ export interface OuterBound {
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
 /**
- * Frames the building where it meets the dark: along every edge of what the floor and walls cover, against empty
- * pixels or the map's border, a one-pixel outline and then a band of `boundPixels` that fades from the band colour into
+ * Frames the building where it meets the dark: along every edge of what the floor and walls cover, against the empty
+ * pixels the dark round it reaches or the map's border, a one-pixel outline and then a band of `boundPixels` that fades from the band colour into
  * the art. Each pixel changes on the layer that shows it, the walls over the floor.
  */
 export function withOuterBound(floor: Pixels, walls: Pixels, bound: OuterBound): [Pixels, Pixels] {
@@ -429,6 +506,7 @@ export function withOuterBound(floor: Pixels, walls: Pixels, bound: OuterBound):
   const layers = [floor, walls].map((image) => new Uint8ClampedArray(image.data));
   const [ground, upright] = layers;
   const covered = (pixel: number) => ground[pixel * 4 + 3] > 0 || upright[pixel * 4 + 3] > 0;
+  const dark = outsidePixels(floor, walls);
   const reach = bound.boundPixels + 1;
   // Steps to the nearest empty pixel, counting diagonals, up to the band's reach; beyond the map's border is empty.
   const steps = new Int32Array(width * height).fill(reach + 1);
@@ -436,7 +514,8 @@ export function withOuterBound(floor: Pixels, walls: Pixels, bound: OuterBound):
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const pixel = y * width + x;
-      const level = !covered(pixel) ? 0 : x === 0 || y === 0 || x === width - 1 || y === height - 1 ? 1 : -1;
+      const level = dark[pixel] ? 0 : !covered(pixel) ? -1
+        : x === 0 || y === 0 || x === width - 1 || y === height - 1 ? 1 : -1;
       if (level < 0) continue;
       steps[pixel] = level;
       levels[level].push(pixel);
@@ -451,7 +530,7 @@ export function withOuterBound(floor: Pixels, walls: Pixels, bound: OuterBound):
           const ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
           const neighbour = ny * width + nx;
-          if (steps[neighbour] <= level + 1) continue;
+          if (steps[neighbour] <= level + 1 || !covered(neighbour)) continue;
           steps[neighbour] = level + 1;
           levels[level + 1].push(neighbour);
         }
@@ -469,6 +548,103 @@ export function withOuterBound(floor: Pixels, walls: Pixels, bound: OuterBound):
     data[pixel * 4 + 3] = 255;
   }
   return [{ width, height, data: ground }, { width, height, data: upright }];
+}
+
+/**
+ * The empty pixels, in neither layer, that the dark round the building reaches from the map's border. Holes inside it,
+ * such as an opening nothing fills, are not among them.
+ */
+function outsidePixels(floor: Pixels, walls: Pixels): Uint8Array {
+  const { width, height } = floor;
+  const empty = (pixel: number) => floor.data[pixel * 4 + 3] === 0 && walls.data[pixel * 4 + 3] === 0;
+  const outside = new Uint8Array(width * height);
+  const open: number[] = [];
+  const reach = (pixel: number) => {
+    if (outside[pixel] || !empty(pixel)) return;
+    outside[pixel] = 1;
+    open.push(pixel);
+  };
+  for (let x = 0; x < width; x++) [x, (height - 1) * width + x].forEach(reach);
+  for (let y = 0; y < height; y++) [y * width, y * width + width - 1].forEach(reach);
+  while (open.length) {
+    const pixel = open.pop()!;
+    const x = pixel % width;
+    if (x > 0) reach(pixel - 1);
+    if (x < width - 1) reach(pixel + 1);
+    if (pixel >= width) reach(pixel - width);
+    if (pixel < (height - 1) * width) reach(pixel + width);
+  }
+  return outside;
+}
+
+/** The daylight seen through a window in a back wall, from its top down, and its glazing bars. */
+const DAYLIGHT = ['#8fb6c9', '#a7c8d6', '#c3dbe3'];
+
+/**
+ * Fills each window in a north wall with daylight: the hole the wall leaves for it, which shows nothing behind,
+ * becomes bands of sky, lighter downwards, crossed by glazing bars in `barColor`.
+ */
+export function withDaylightWindows(
+  walls: Pixels, floor: Pixels, windows: readonly { x: number; y: number }[], frame: InteriorFrame, tileSize: number,
+  barColor: string,
+): Pixels {
+  const data = new Uint8ClampedArray(walls.data);
+  const outside = outsidePixels(floor, walls);
+  const hole = (pixel: number) => !outside[pixel] && floor.data[pixel * 4 + 3] === 0 && walls.data[pixel * 4 + 3] === 0;
+  const [sky, bar] = [DAYLIGHT.map(rgb), rgb(barColor)];
+  for (const { x, y } of windows) {
+    const pixels: number[] = [];
+    for (let row = 0; row < (y + 1 + frame.margin) * tileSize; row++)
+      for (let column = x * tileSize; column < (x + 1) * tileSize; column++)
+        if (hole(row * walls.width + column)) pixels.push(row * walls.width + column);
+    if (!pixels.length) continue;
+    const rows = pixels.map((pixel) => Math.floor(pixel / walls.width));
+    const columns = pixels.map((pixel) => pixel % walls.width);
+    const [top, bottom] = [Math.min(...rows), Math.max(...rows)];
+    const [left, right] = [Math.min(...columns), Math.max(...columns)];
+    const [middleRow, middleColumn] = [Math.floor((top + bottom) / 2), Math.floor((left + right) / 2)];
+    for (const pixel of pixels) {
+      const [row, column] = [Math.floor(pixel / walls.width), pixel % walls.width];
+      const band = Math.min(sky.length - 1, Math.floor((row - top) / (bottom - top + 1) * sky.length));
+      data.set([...(row === middleRow || column === middleColumn ? bar : sky[band]), 255], pixel * 4);
+    }
+  }
+  return { width: walls.width, height: walls.height, data };
+}
+
+/** How dark the flight in a stair opening gets at the opening's south edge, reached in this many steps. */
+const STAIRWELL_SHADOW = 0.7;
+const STAIRWELL_SHADOW_STEPS = 4;
+
+/**
+ * Shows the flight from the floor below in the opening it rises into: where the floor has its hole over the cells of
+ * `opening`, the pixels of `below`, the flight drawn alone, fill it, darkening in steps towards the opening's south
+ * edge as the steps fall away. The opening's pixels along the floor round it take `rimColor`.
+ */
+export function withStairwell(
+  floor: Pixels, walls: Pixels, below: Pixels, opening: readonly { x: number; y: number }[], frame: InteriorFrame,
+  tileSize: number, rimColor: string,
+): Pixels {
+  const data = new Uint8ClampedArray(floor.data);
+  if (!opening.length) return { width: floor.width, height: floor.height, data };
+  const outside = outsidePixels(floor, walls);
+  const { width, height } = floor;
+  const from = (Math.min(...opening.map(({ y }) => y)) + frame.margin) * tileSize;
+  const to = (Math.max(...opening.map(({ y }) => y)) + 1 + frame.margin) * tileSize;
+  const hole = (column: number, row: number) => row >= from && row < to && column >= 0 && column < width &&
+    !outside[row * width + column] && !floor.data[(row * width + column) * 4 + 3];
+  const rim = rgb(rimColor);
+  for (let row = Math.max(0, from); row < Math.min(height, to); row++)
+    for (let column = 0; column < width; column++) {
+      const at = (row * width + column) * 4;
+      if (!hole(column, row) || !below.data[at + 3]) continue;
+      const edge = [[column - 1, row], [column + 1, row], [column, row - 1], [column, row + 1]]
+        .some(([x, y]) => y >= 0 && y < height && x >= 0 && x < width && floor.data[(y * width + x) * 4 + 3] > 0);
+      const shade = STAIRWELL_SHADOW * Math.floor((row - from) / (to - from) * STAIRWELL_SHADOW_STEPS) / STAIRWELL_SHADOW_STEPS;
+      data.set(edge ? rim : [0, 1, 2].map((channel) => Math.round(below.data[at + channel] * (1 - shade))), at);
+      data[at + 3] = 255;
+    }
+  return { width, height, data };
 }
 
 /**
@@ -579,8 +755,9 @@ export function sliceInteriorTiles(images: Pick<BakedImage, 'image' | 'pivot'>[]
 }
 
 /**
- * Solid rectangles over each floor's wall cells, one per run along a row, in map pixels. Doors between rooms stay
- * open; doors out of the building or onto a court are open when they lead somewhere, as `openDoors` lists.
+ * Solid rectangles over each floor's wall cells, one per run along a row, and over the cells its stairs cover past
+ * their start, in map pixels. Doors between rooms stay open; doors out of the building or onto a court are open when
+ * they lead somewhere, as `openDoors` lists.
  */
 export function wallCollisions(
   building: Building, frame: InteriorFrame, tileSize: number, openDoors: readonly string[] = [],
@@ -611,6 +788,18 @@ export function wallCollisions(
         });
         x = end;
       }
+    // The flight covers the cells behind the one it is walked onto from.
+    const { stairsUp } = building.floors[index];
+    const covered = stairsUp ? stairFlight(grid, stairsUp).run.slice(1) : [];
+    if (covered.length)
+      runs.push({
+        id: `${BAKED}-${floor}-stairs`,
+        floor,
+        shape: 'rectangle',
+        position: [stairsUp!.x * tileSize, (covered.at(-1)!.y + frame.margin) * tileSize],
+        size: [tileSize, covered.length * tileSize],
+        tags: [BAKED],
+      });
     return runs;
   });
 }
@@ -680,16 +869,17 @@ export function buildingPassages(
     if (!stairsUp) return;
     const lower = interiorFloorId(index);
     const upper = interiorFloorId(index + 1);
-    const { run } = stairFlight(stairsUp);
-    const top = run[1];
-    const landing = stairLanding(buildGrid(floorPlan(building, index + 1)), stairsUp);
+    const { run } = stairFlight(buildGrid(floorPlan(building, index)), stairsUp);
+    const top = run.at(-1)!;
+    const landing = stairLanding(buildGrid(floorPlan(building, index + 1)), run);
     if (!landing) throw new Error(`The stairs on ${lower} have no landing upstairs.`);
     const landingId = `${BAKED}-stairs-${index}-landing`;
     const footId = `${BAKED}-stairs-${index}-foot`;
     inside.anchors.push(anchor(landingId, `Top of the stairs to ${upper}`, landing.cell.x, landing.cell.y + frame.margin,
       landing.facing, upper));
     inside.anchors.push(anchor(footId, `Foot of the stairs on ${lower}`, stairsUp.x, stairsUp.y + 1 + frame.margin, [0, 1], lower));
-    pass(inside, `${BAKED}-stairs-${index}-up`, 'Stairs up', tile(top.x, top.y + frame.margin), mapId, landingId, lower);
+    pass(inside, `${BAKED}-stairs-${index}-up`, 'Stairs up', tile(stairsUp.x, stairsUp.y + frame.margin), mapId, landingId,
+      lower);
     // Upstairs the flight is an opening in the floor; stepping into it goes down.
     pass(inside, `${BAKED}-stairs-${index}-down`, 'Stairs down', tile(top.x, top.y + frame.margin, run.length), mapId,
       footId, upper);

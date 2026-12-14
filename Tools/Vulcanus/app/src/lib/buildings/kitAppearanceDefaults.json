@@ -13,17 +13,24 @@
     "contactOpacity": 0.64, "beamPixels": 7, "sillPixels": 5, "sidePixels": 4
   },
   "roof": {
-    "overhang": 0.2, "frontRidgeSize": 0.87,
-    "sideRidgeSize": 1.23, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.06, "rearRake": true,
-    "kinds": ["gable", "hip", "shed"], "parapetHeight": 0.5, "copingPixels": 2,
-    "merlonPixels": 0, "merlonGapPixels": 4, "merlonHeightPixels": 4, "eavePixels": 3,
+    "overhang": 0.2, "rearRake": true,
+    "kinds": ["gable", "hip", "shed"], "parapetHeight": 0.5,
     "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8"
   },
-  "facade": {
-    "plinthHeight": 0.5, "plinthDepthPixels": 0, "beamHeight": 0.25, "postPixels": 3, "trimProjection": 0.05,
-    "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2,
-    "jambDepthPixels": 2, "sillHeightPixels": 2,
-    "sillDepthPixels": 1, "sillOverhangPixels": 4, "ventTint": "#a09081", "friezePixels": 0
+  "facade": { "ventTint": "#a09081" },
+  "members": {
+    "plinth": { "thickness": 8, "projection": 0.8 },
+    "wallBeam": { "thickness": 4, "projection": 0.8 },
+    "cornerPost": { "thickness": 3, "projection": 0.8 },
+    "sill": { "thickness": 2, "projection": 1.8, "overhang": 4 },
+    "lintel": { "thickness": 2, "projection": 0.8, "overhang": 4 },
+    "frieze": { "thickness": 0, "projection": 0.8 },
+    "coping": { "thickness": 2, "projection": 0.8 },
+    "merlon": { "thickness": 4, "width": 0, "gap": 4 },
+    "rake": { "thickness": 4, "depth": 3.84, "projection": 0.96 },
+    "eave": { "thickness": 3 },
+    "frontRidge": { "width": 8.352 },
+    "sideRidge": { "width": 11.808 }
   },
   "interior": {
     "boundOutline": "#2b211a", "boundColor": "#5c4c38", "boundPixels": 5,
@@ -33,8 +40,9 @@
   },
   "pieces": {
     "door": "door_arch", "smallWindow": "window_glazed", "window": "window_rect", "largeWindow": "",
-    "vent": "vent_narrow", "roofMaterial": "", "ridgeMaterial": "", "wall": "", "gableFill": "timber", "frame": "timber",
-    "foundation": "stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge",
+    "vent": "vent_narrow", "beamEnd": "", "acroterion": "", "glazedWindow": "", "ornateDoor": "", "roofMaterial": "", "ridgeMaterial": "", "wall": "", "gableFill": "base:timber", "frame": "base:timber", "lintel": "base:timber",
+    "foundation": "base:stone_trim", "trim": "", "frieze": "", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "doorSurround": "",
     "wainscot": "", "stairs": ""
-  }
+  },
+  "pieceTags": { "acroterion": "", "frieze": "", "glazedWindow": "", "ornateDoor": "" }
 }

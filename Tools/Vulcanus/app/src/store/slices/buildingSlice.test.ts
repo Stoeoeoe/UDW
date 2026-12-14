@@ -19,7 +19,7 @@ const building: Building = newBuilding(
   'Farmhouse',
   '',
   'base:mediterranean',
-  'limestone_paving',
+  'base:limestone_paving',
 );
 const kit: BuildingKit = {
   formatVersion: 1,

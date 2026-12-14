@@ -46,8 +46,8 @@
           },
           "name": "Forge",
           "kind": "workshop",
-          "floor": "stone_flagstones",
-          "wall": "fired_brick",
+          "floor": "base:stone_flagstones",
+          "wall": "base:fired_brick",
           "tags": [
             "smith"
           ]
@@ -60,8 +60,8 @@
           },
           "name": "Bedroom",
           "kind": "bedroom",
-          "floor": "wood_floor",
-          "wall": "plaster_cream"
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_cream"
         }
       ],
       "openings": [
@@ -103,7 +103,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 1

@@ -1,0 +1,7 @@
+VERSION 1
+
+26701376-23d7-5be5-83c3-475572740f4e:Floor:Floor
+80d97283-6c7a-50e3-9c2e-2ab3cb0e2d46:Ornament:Ornament
+a7ebdd53-60c7-5e7b-9278-70abb8a42ee5:Roof:Roof
+e2c93f19-92a4-59ba-b7b5-e250f77d4514:Structure:Structure
+f140ded8-5c5e-5564-9600-44683ca880dd:Wall:Wall

@@ -46,8 +46,8 @@
           },
           "name": "Kitchen",
           "kind": "kitchen",
-          "floor": "terracotta_floor",
-          "wall": "plaster_white"
+          "floor": "base:terracotta_floor",
+          "wall": "base:plaster_white"
         },
         {
           "id": "pantry",
@@ -57,7 +57,7 @@
           },
           "name": "Pantry",
           "kind": "storage",
-          "floor": "earth_packed"
+          "floor": "base:earth_packed"
         }
       ],
       "openings": [
@@ -119,8 +119,8 @@
           },
           "name": "Bedroom",
           "kind": "bedroom",
-          "floor": "wood_floor",
-          "wall": "plaster_terracotta"
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_terracotta"
         },
         {
           "id": "small-bedroom",
@@ -130,8 +130,8 @@
           },
           "name": "Small bedroom",
           "kind": "bedroom",
-          "floor": "wood_floor",
-          "wall": "plaster_blue"
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_blue"
         }
       ],
       "openings": [
@@ -167,7 +167,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 3,

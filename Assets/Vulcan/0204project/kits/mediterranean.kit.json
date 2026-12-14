@@ -13,24 +13,44 @@
     "orbitAmbient": {"color": "#ffffff", "intensity": 1.4},
     "shadows": {"groundColor": "#332744", "groundOpacity": 0.29, "contactColor": "#2a1827", "contactOpacity": 0.46, "beamPixels": 7, "sillPixels": 5, "sidePixels": 4},
     "interior": {"boundOutline": "#2b211a", "boundColor": "#5c4c38", "boundPixels": 5, "borderColor": "#c98b4f", "borderLineColor": "#4e2c1a", "borderOutlineColor": "#24140e"},
-    "roof": {"overhang": 0.2, "frontRidgeSize": 0.54, "sideRidgeSize": 0.5, "rakePixels": 4, "rakeDepth": 0.24, "rakeProjection": 0.02, "rearRake": false, "kinds": ["gable", "hip", "shed"],
+    "roof": {"overhang": 0.2, "rearRake": true, "kinds": ["gable", "hip", "shed"],
       "shadeVariation": 6,
       "mossAmount": 0.15, "chipAmount": 0.1, "fineWear": 0.2,
-      "parapetHeight": 0.5, "copingPixels": 2, "eavePixels": 3, "lightFace": "#f3e7de", "shadeFace": "#c8b1aa", "underside": "#c4afa8"},
-    "facade": {"plinthHeight": 0.5, "plinthDepthPixels": 1, "beamHeight": 0.25, "postPixels": 3, "trimProjection": 0.125, "stepDepthPixels": 7, "stepExtraWidthPixels": 4, "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 0, "sillOverhangPixels": 4, "ventTint": "#ffffff"},
+      "wearMaterials": ["base:roof_terracotta", "base:roof_terracotta_dark", "base:roof_slate_coarse", "base:roof_stone", "base:roof_earth", "base:roof_lime", "base:roof_thatch", "base:roof_reed"],
+      "parapetHeight": 0.5, "lightFace": "#f3e7de", "shadeFace": "#8a7572", "underside": "#c4afa8"},
+    "facade": {"ventTint": "#ffffff"},
+    "members": {
+      "plinth": {"thickness": 8, "projection": 3},
+      "wallBeam": {"thickness": 0, "projection": 2},
+      "cornerPost": {"thickness": 4, "projection": 2},
+      "sill": {"thickness": 2, "projection": 2, "overhang": 4},
+      "lintel": {"thickness": 2, "projection": 2, "overhang": 4},
+      "frieze": {"thickness": 6, "projection": 2},
+      "coping": {"thickness": 2, "projection": 2},
+      "merlon": {"thickness": 4, "width": 0, "gap": 4},
+      "rake": {"thickness": 3, "depth": 3.84, "projection": 0.32},
+      "eave": {"thickness": 3},
+      "frontRidge": {"width": 5.184},
+      "sideRidge": {"width": 3.072}
+    },
     "adornments": {
-      "weathering": {"color": "#705b44", "strength": 0.28, "scalePixels": 14},
+      "weathering": {"scalePixels": 14, "shadeStep": 0.08, "patchShades": 0, "dampShades": 3, "dampPixels": 14, "streakPixels": 16},
       "rules": [
+        {"id": "door-meander", "name": "Meander over the door", "sprites": ["frieze_meander"], "walls": ["south"], "mode": "above-entrance", "minHeight": 2, "maxHeight": 6, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
         {"id": "entrance-lamp", "name": "Entrance lamp", "sprites": ["wall_lamp"], "walls": ["south"], "mode": "entrance", "minHeight": 14, "maxHeight": 14, "chance": 1, "count": 1},
+        {"id": "entrance-banner", "name": "Entrance banner", "sprites": ["hanging_banner"], "walls": ["south"], "mode": "entrance", "minHeight": 10, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
         {"id": "base-moss", "name": "Base moss", "sprites": ["moss_at_base", "moss_patch"], "walls": ["south", "west"], "mode": "weathered", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
-        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack"], "walls": ["south", "east", "north"], "mode": "scatter", "minHeight": 0, "maxHeight": 20, "chance": 0.85, "count": 1},
+        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack", "plaster_crack_branch"], "walls": ["south", "east", "north"], "mode": "scatter", "minHeight": 0, "maxHeight": 20, "chance": 0.85, "count": 1},
+        {"id": "plaster-wear", "name": "Plaster patches and flaking", "sprites": ["plaster_patch", "plaster_spall"], "walls": ["south", "east", "west", "north"], "mode": "scatter", "minHeight": 2, "maxHeight": 24, "chance": 0.6, "count": 1},
+        {"id": "painted-notice", "name": "Faded painted notice", "sprites": ["painted_notice"], "walls": ["south"], "mode": "scatter", "minHeight": 10, "maxHeight": 22, "chance": 0.4, "count": 1},
         {"id": "exposed-masonry", "name": "Exposed masonry", "sprites": ["exposed_masonry"], "walls": ["north"], "mode": "weathered", "minHeight": 6, "maxHeight": 20, "chance": 0.75, "count": 1}
       ]
     },
     "pieces": {
-      "door": "door_panelled", "smallWindow": "window_shutters_small", "window": "window_grille", "largeWindow": "window_shutters_large", "vent": "vent_arch",
-      "roofMaterial": "roof_slate_coarse", "ridgeMaterial": "", "wall": "", "gableFill": "timber", "frame": "timber", "foundation": "ashlar_foundation", "trim": "stone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "wainscot": "wood_vertical", "stairs": "timber"
-    }
+      "doorSurround": "door_surround_stone", "door": "carved_door", "smallWindow": "window_slit_small", "window": "window_grille", "largeWindow": "window_boards_large", "vent": "vent_arch", "beamEnd": "", "acroterion": "acroterion", "glazedWindow": "window_grille_glazed",
+      "roofMaterial": "base:roof_slate_coarse", "ridgeMaterial": "", "wall": "", "gableFill": "base:timber", "frame": "base:timber", "lintel": "base:stone_dressed", "cornerPost": "base:ashlar_limestone", "frieze": "base:frieze_meander_band", "foundation": "base:ashlar_foundation", "trim": "base:stone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "wainscot": "base:wood_vertical", "stairs": "base:timber"
+    },
+    "pieceTags": {"acroterion": "luxurious", "frieze": "luxurious", "glazedWindow": "luxurious"}
   },
   "roomKinds": [
     {"id": "bedroom", "name": "Bedroom", "rules": [

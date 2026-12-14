@@ -5,6 +5,7 @@ import {
   type AdornmentRule, type KitAppearance,
 } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
+import { useEditorStore } from '../../../store/useEditorStore';
 
 const modeNames = {
   scatter: 'Scatter', weathered: 'Cluster in damp areas', entrance: 'Beside entrance', 'above-entrance': 'Above entrance',
@@ -45,6 +46,7 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
   const sprites = wallAdornmentSprites(kit.sprites);
   const roofSprites = roofAdornmentSprites(kit.sprites);
   const { rules, weathering } = settings;
+  const tagDefinitions = useEditorStore((state) => state.tagDefinitions);
   const changeRule = (id: string, updates: Partial<AdornmentRule>) => onChange({
     ...settings,
     rules: rules.map((rule) => rule.id === id ? { ...rule, ...updates } : rule),
@@ -59,14 +61,18 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
 
   return (
     <VStack align="stretch" spacing={3}>
-      <NumberField label="Weathering strength" value={weathering.strength} step={0.05}
-        onChange={(strength) => onChange({ ...settings, weathering: { ...weathering, strength } })} />
       <NumberField label="Weather patch size (pixels)" value={weathering.scalePixels}
         onChange={(scalePixels) => onChange({ ...settings, weathering: { ...weathering, scalePixels } })} />
-      <Field label="Weathering tint">
-        <CompactInput aria-label="Weathering tint" type="color" value={weathering.color}
-          onChange={({ target }) => onChange({ ...settings, weathering: { ...weathering, color: target.value } })} />
-      </Field>
+      <NumberField label="Shade step (darker per step)" value={weathering.shadeStep} step={0.01}
+        onChange={(shadeStep) => onChange({ ...settings, weathering: { ...weathering, shadeStep } })} />
+      <NumberField label="Patch shade steps" value={weathering.patchShades}
+        onChange={(patchShades) => onChange({ ...settings, weathering: { ...weathering, patchShades } })} />
+      <NumberField label="Damp shade steps" value={weathering.dampShades}
+        onChange={(dampShades) => onChange({ ...settings, weathering: { ...weathering, dampShades } })} />
+      <NumberField label="Damp band height (pixels)" value={weathering.dampPixels}
+        onChange={(dampPixels) => onChange({ ...settings, weathering: { ...weathering, dampPixels } })} />
+      <NumberField label="Streak under sills (pixels)" value={weathering.streakPixels}
+        onChange={(streakPixels) => onChange({ ...settings, weathering: { ...weathering, streakPixels } })} />
       <Button size="xs" alignSelf="start" onClick={add} isDisabled={!sprites.length}>Add wall detail</Button>
       {rules.map((rule) => {
         const change = (updates: Partial<AdornmentRule>) => changeRule(rule.id, updates);
@@ -131,6 +137,15 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
                     ))}
                   </CompactSelect>
                 </VStack>
+              </Field>
+              <Field label="Buildings">
+                <CompactSelect aria-label="Buildings" value={rule.onlyTagged ?? ''}
+                  onChange={({ target }) => change({ onlyTagged: target.value || undefined })}>
+                  <option value="">Every building</option>
+                  {/* A tag since deleted from the project stays selectable until it is changed. */}
+                  {[...new Set([...tagDefinitions.map(({ id }) => id), ...(rule.onlyTagged ? [rule.onlyTagged] : [])])]
+                    .map((tag) => <option key={tag} value={tag}>Only buildings tagged {tag}</option>)}
+                </CompactSelect>
               </Field>
               <NumberField label={`Minimum ${heightLabel} (pixels)`}
                 value={rule.minHeight} onChange={(minHeight) => change({ minHeight })} />

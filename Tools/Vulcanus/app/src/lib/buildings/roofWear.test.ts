@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import { weatherRoof } from './roofWear';
 
+it.each(['fiber', 'mineral'] as const)('applies only fine wear to %s finishes', (finish) => {
+  const render = (moss: number, chips: number, fine: number) => {
+    const data = new Uint8ClampedArray(48 * 48 * 4).fill(120);
+    weatherRoof({ data, width: 48, height: 48 }, 'base:fishers-cottage', moss, chips, fine, finish);
+    return data;
+  };
+  expect(render(1, 1, 0)).toEqual(render(0, 0, 0));
+  expect(render(1, 1, 0.2)).toEqual(render(0, 0, 0.2));
+  expect(render(0, 0, 0.2)).not.toEqual(render(0, 0, 0));
+});
+
 it('chips existing edges and clusters moss independently of the chip setting', () => {
   const width = 96, height = 96;
   const render = (moss: number, chips: number, seed = 'base:wide_building', flat = false, fineWear = 0) => {

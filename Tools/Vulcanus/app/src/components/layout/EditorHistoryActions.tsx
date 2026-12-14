@@ -29,6 +29,10 @@ function documentHistoryDepth(
       return (
         (direction === 'past' ? state.shopPast : state.shopFuture)[document.shopId]?.length ?? 0
       );
+    case 'material':
+      return (
+        (direction === 'past' ? state.materialPast : state.materialFuture)[document.materialId]?.length ?? 0
+      );
     case 'building-kit':
       return (
         (direction === 'past' ? state.buildingKitPast : state.buildingKitFuture)[document.kitId]

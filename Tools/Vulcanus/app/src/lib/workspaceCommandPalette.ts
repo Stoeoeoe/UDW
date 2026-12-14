@@ -41,6 +41,7 @@ export type CommandPaletteResourceType =
   | 'quest'
   | 'object'
   | 'building-kit'
+  | 'material'
   | 'building'
   | 'routine'
   | 'dialogue'
@@ -75,6 +76,7 @@ export interface BuildCommandPaletteResourcesOptions {
   quests?: import('../types/quest').Quest[];
   objects?: import('../types/object').ObjectDefinition[];
   buildingKits?: import('../types/building').BuildingKit[];
+  materials?: import('./buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('../types/building').Building[];
   routines?: import('../types/routine').Routine[];
   dialogues: DialogueDocument[];
@@ -229,6 +231,7 @@ export function buildCommandPaletteResources(
   for (const [type, typeLabel, entries] of [
     ['building', 'Building', options.buildings ?? []],
     ['building-kit', 'Kit', options.buildingKits ?? []],
+    ['material', 'Material', options.materials ?? []],
   ] as const)
     entries.forEach((entry) =>
       resources.push({
@@ -479,7 +482,7 @@ function matchesFilter(resource: CommandPaletteResource, filter: CommandPaletteF
     case 'objects':
       return resource.type === 'object';
     case 'buildings':
-      return resource.type === 'building' || resource.type === 'building-kit';
+      return resource.type === 'building' || resource.type === 'building-kit' || resource.type === 'material';
     case 'routines':
       return resource.type === 'routine';
     case 'cutscenes':

@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Building material",
+  "description": "A material of the shared library: a seamless pixel-art texture and how buildings lay it. Kits and buildings refer to it by ID.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatVersion", "id", "name", "category", "texture", "tilePixels"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "formatVersion": {"const": 1},
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
+    },
+    "name": {"type": "string", "pattern": "\\S"},
+    "category": {"enum": ["wall", "roof", "floor", "structure", "ornament"]},
+    "texture": {
+      "type": "string",
+      "pattern": "^$|\\.([pP][nN][gG]|[aA][sS][eE][pP][rR][iI][tT][eE]|[aA][sS][eE])$",
+      "description": "Project-relative path of the texture, a PNG or an Aseprite file; empty while a new material has none. Its size is the tile plus the border ring on each side."
+    },
+    "tilePixels": {
+      "type": "array",
+      "items": {"type": "integer", "minimum": 1},
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Size of the repeating tile in art pixels, without the border ring."
+    },
+    "borderPixels": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "A ring of drawn border texels round the repeating tile, laid on trim edges as a 9-slice."
+    },
+    "ridgeCap": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$",
+      "description": "For a roof material, the bordered material its ridge caps are built from."
+    },
+    "roofWear": {"enum": ["tile", "mineral", "fiber"]},
+    "verticalCourses": {"type": "boolean", "description": "The continuous seams run vertically in the source image."},
+    "ridge": {"enum": ["cap", "saddle"], "description": "How a roof's level ridge is closed: a round cap, or thatched over as a broad saddle."},
+    "edges": {"enum": ["boards", "rolled"], "description": "How a roof's verges and eaves are finished: timber boards, or a round roll of the edge material."},
+    "fallLine": {"type": "boolean", "description": "The courses run down the fall line of every slope, a hip's side slopes too."},
+    "folderPath": {"type": "string"}
+  }
+}

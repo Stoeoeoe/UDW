@@ -14,6 +14,7 @@ function useProjectCatalog() {
   const quests = useEditorStore((state) => state.quests);
   const objects = useEditorStore((state) => state.objects);
   const buildingKits = useEditorStore((state) => state.buildingKits);
+  const materials = useEditorStore((state) => state.materials);
   const buildings = useEditorStore((state) => state.buildings);
   const routines = useEditorStore((state) => state.routines);
   const dialogues = useEditorStore((state) => state.dialogues);
@@ -33,6 +34,7 @@ function useProjectCatalog() {
         quests,
         objects,
         buildingKits,
+        materials,
         buildings,
         routines,
         dialogues: Array.from(dialogues.values()),
@@ -51,6 +53,7 @@ function useProjectCatalog() {
       quests,
       objects,
       buildingKits,
+      materials,
       buildings,
       routines,
       tilesets,

@@ -1,12 +1,14 @@
 import { noiseField, randomStream } from '../islandGeography';
+import type { ArchitectureKit } from './architectureKit';
 
 /** The input is the tiled, Y-flipped roof artwork in texture coordinates. */
 export function weatherRoof(image: Pick<ImageData, 'width' | 'height' | 'data'>, seed: string,
-  mossAmount: number, chipAmount: number, fineWear: number) {
+  mossAmount: number, chipAmount: number, fineWear: number,
+  finish: ArchitectureKit['materials'][number]['roofWear'] = 'tile') {
   const { width, height, data } = image;
   const pixel = (x: number, y: number) => 4 * (y * width + x);
   const brightness = (i: number) => (data[i] + 2 * data[i + 1] + data[i + 2]) / 4;
-  if (chipAmount) {
+  if (finish === 'tile' && chipAmount) {
     const random = randomStream(0, seed + '/chips');
     for (let n = 0; n < Math.floor(width * height * chipAmount / 150); n++) {
       const x = 2 + Math.floor(random() * (width - 4));
@@ -38,6 +40,15 @@ export function weatherRoof(image: Pick<ImageData, 'width' | 'height' | 'data'>,
       const pit = flecks() < 0.65;
       if (flecks() >= fineWear) continue;
       const i = pixel(x, y);
+      if (finish === 'fiber') {
+        // Catch the light along one straw in the bundle, following the vertical grain.
+        const end = Math.min(row + 6, y + 3);
+        for (let strandY = y; strandY < end; strandY++) {
+          const p = pixel(x, strandY);
+          for (let c = 0; c < 3; c++) data[p + c] += (255 - data[p + c]) * 0.06;
+        }
+        continue;
+      }
       if (Math.abs(brightness(i) - brightness(i + 4)) > 10) continue;
       for (let c = 0; c < 3; c++) {
         if (pit) data[i + c] *= 0.91;
@@ -48,7 +59,7 @@ export function weatherRoof(image: Pick<ImageData, 'width' | 'height' | 'data'>,
       }
     }
   }
-  if (!mossAmount) return;
+  if (finish !== 'tile' || !mossAmount) return;
   const random = randomStream(0, seed + '/moss');
   const damp = noiseField(width, height, 4, random);
   const threshold = 0.98 - mossAmount * 0.35;

@@ -8,7 +8,7 @@ import { useEditorStore } from './useEditorStore';
 import { useAppSettingsStore } from './useAppSettingsStore';
 import type { TileDefinition, Tileset } from '../types/schema';
 
-// Mock fileSystem and saveManager used by the store
+// Mock fileSystem used by the store
 vi.mock('../lib/fileSystem', () => ({
   fileSystem: {
     saveJson: vi.fn(async () => undefined),
@@ -19,16 +19,6 @@ vi.mock('../lib/fileSystem', () => ({
     }),
   },
 }));
-
-vi.mock('../lib/saveManager', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../lib/saveManager')>();
-  return {
-    ...actual,
-    useSaveStore: {
-      getState: () => ({ setStatus: vi.fn(), status: 'idle' }),
-    },
-  };
-});
 
 describe('tileset save scheduling', () => {
   beforeEach(() => {

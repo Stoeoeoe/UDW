@@ -6,6 +6,7 @@ import { FiFolder } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { chooseKitManifest } from '../../../lib/buildings/kitAssets';
+import { fileSystem } from '../../../lib/fileSystem';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { Building, BuildingKit } from '../../../types/building';
 import { appearanceProblems, appearanceSchema, initialKitAppearance } from '../../../lib/buildings/kitAppearance';
@@ -56,6 +57,17 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
       setMaking(false);
     }
   };
+  const pieceExport = useResolvedKitsStore((state) => state.exports[kit.source]);
+  const exportPieces = useResolvedKitsStore((state) => state.exportPieces);
+  const [blenderError, setBlenderError] = useState('');
+  const openPieces = async (blend: string) => {
+    setBlenderError('');
+    try {
+      await fileSystem.openInBlender(blend);
+    } catch (failure) {
+      setBlenderError(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
   const choose = async () => {
     setSourceError('');
     try {
@@ -88,6 +100,23 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
         <Text role="alert" color="editorDangerText">
           {sourceError}
         </Text>
+      )}
+      {assets?.blend && (
+        <Field label="Pieces"
+          helperText={`Modelled in ${assets.blend}. Saving it in Blender exports the pieces and measures them into the manifest. To paint a piece by hand, select it in Blender and use Object › Vulcanus › Prepare for painting.`}>
+          <HStack>
+            <Button size="xs" onClick={() => void openPieces(assets.blend!)}>Open in Blender</Button>
+            <Button size="xs" onClick={() => void exportPieces(kit.source)} isLoading={pieceExport?.busy}>
+              Export again
+            </Button>
+          </HStack>
+        </Field>
+      )}
+      {pieceExport?.count !== undefined && !pieceExport.busy && (
+        <Text fontSize="xs" color="editorMutedText">Exported {pieceExport.count} pieces from Blender.</Text>
+      )}
+      {(pieceExport?.error || blenderError) && (
+        <Text role="alert" color="editorDangerText" whiteSpace="pre-wrap">{pieceExport?.error || blenderError}</Text>
       )}
       {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
       {previewKit && kitPropSprites(previewKit).length > 0 && (

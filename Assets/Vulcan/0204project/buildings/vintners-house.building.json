@@ -46,8 +46,8 @@
           },
           "name": "Cellar",
           "kind": "storage",
-          "floor": "stone_flagstones",
-          "wall": "limestone_rubble",
+          "floor": "base:stone_flagstones",
+          "wall": "base:limestone_rubble",
           "tags": [
             "wine"
           ]
@@ -60,8 +60,8 @@
           },
           "name": "Room",
           "kind": "multi-purpose",
-          "floor": "terracotta_floor",
-          "wall": "plaster_cream"
+          "floor": "base:terracotta_floor",
+          "wall": "base:plaster_cream"
         }
       ],
       "openings": [
@@ -103,7 +103,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 2,
