@@ -24,16 +24,6 @@ export function stampFeature(massing: BuildingMassing, module: Module, feature: 
   };
 }
 
-/** The massing without the feature, its block and its windows. */
-export function withoutFeature(massing: BuildingMassing, id: string): BuildingMassing {
-  return {
-    ...massing,
-    features: (massing.features ?? []).filter((feature) => feature.id !== id),
-    blocks: massing.blocks.filter((block) => block.feature !== id),
-    windows: (massing.windows ?? []).filter((window) => window.feature !== id),
-  };
-}
-
 /** A new feature of the module, placed against the south side of the first block. */
 export function withFeature(massing: BuildingMassing, module: Module): { massing: BuildingMassing; id: string } {
   const id = nextMassingId(module.id, massing.features ?? []);

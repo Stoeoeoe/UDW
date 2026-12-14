@@ -13,8 +13,8 @@ import type {
   WindowSize,
 } from '../../../types/building';
 import { floorName, floorPlan, planSize, southEntrance, withFloor } from '../../../lib/buildings/plan';
-import { stampFeature, withFeature, withoutFeature } from '../../../lib/buildings/features';
-import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { stampFeature, withFeature } from '../../../lib/buildings/features';
+import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutFeature, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
 import { openingRefusal, resize, turnBuilding, turnRefusal } from '../../../lib/buildings/edit';
@@ -350,6 +350,12 @@ export function BuildingInspector({
     return (
       <InspectorShell title="Block" subtitle={block.id} deleteLabel="Delete block"
         onDelete={massing.blocks.length > 1 ? removeSelected : undefined}>
+        {block.feature ? (
+          <CaptionText>
+            This block belongs to the feature {block.feature}. Move it by dragging, or with its X and Y under Features
+            in the Building inspector; its shape comes from the kit's module.
+          </CaptionText>
+        ) : <>
         {area(block, changeBlock)}
         <HStack align="flex-start">
           <CommitField label="Storeys" type="number" value={String(block.storeys)}
@@ -376,6 +382,7 @@ export function BuildingInspector({
             const [min, max] = draft.split(/[-–]/).map(Number);
             changeBlock({ widthRange: draft.trim() ? [min, max] : undefined });
           }} />
+        </>}
         {problems}
       </InspectorShell>
     );

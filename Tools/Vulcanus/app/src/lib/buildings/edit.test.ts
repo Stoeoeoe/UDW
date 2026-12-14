@@ -17,6 +17,7 @@ const farmhouse = () => floorPlan(farmhouseBuilding(), 0);
 import { validateBuildingPlan } from './validate';
 import { exteriorProblems } from './exterior';
 import type { Building } from '../../types/building';
+import { stampFeature } from './features';
 
 describe('editing a building', () => {
   it('draws a wall along the axis the drag moved most, inside the outer walls only', () => {
@@ -206,4 +207,18 @@ describe('turning a building', () => {
     narrow.floors[0].footprint = [{ x: 0, y: 0, width: 4, depth: 8 }];
     expect(turnBuilding(narrow)).toMatch(/at least 5 tiles wide/);
   });
+});
+
+it('turns a building with features into plain blocks and windows', () => {
+  const module = { id: 'belfry', name: 'Belfry', width: 2, depth: 2, storeys: 2, height: 6,
+    roof: { kind: 'gable' as const, ridge: 'y' as const, rise: 1 },
+    windows: [{ id: 'front', x: 1, y: 1, side: 'south' as const, size: 'small' as const, bottom: 4 }] };
+  const house = farmhouseBuilding();
+  const withModule = { ...house, massing: stampFeature(house.massing!, module, { id: 'belfry', module: 'belfry', x: 1, y: 6 }) };
+  const turned = turnBuilding(withModule);
+  expect(typeof turned).toBe('object');
+  const { massing } = turned as Building;
+  expect(massing!.features).toBeUndefined();
+  expect(massing!.blocks.some(({ feature }) => feature)).toBe(false);
+  expect(massing!.windows!.some(({ feature }) => feature)).toBe(false);
 });

@@ -94,9 +94,21 @@ export function nextMassingId(prefix: string, taken: readonly { id: string }[]) 
   return `${prefix}-${index}`;
 }
 
+/** The massing without the feature, its block and its windows. */
+export function withoutFeature(massing: BuildingMassing, id: string): BuildingMassing {
+  return {
+    ...massing,
+    features: (massing.features ?? []).filter((feature) => feature.id !== id),
+    blocks: massing.blocks.filter((block) => block.feature !== id),
+    windows: (massing.windows ?? []).filter((window) => window.feature !== id),
+  };
+}
+
 /** The building without the selected block, hole or window. The entrance and a last block cannot go. */
 export function withoutMassingItem(building: Building, kind: string, item: string): Building | undefined {
   const massing = building.massing!;
+  const feature = kind === 'block' ? massing.blocks.find(({ id }) => id === item)?.feature : undefined;
+  if (feature && massing.blocks.length > 1) return { ...building, massing: withoutFeature(massing, feature) };
   if (kind === 'block' && massing.blocks.length > 1)
     return { ...building, massing: { ...massing, blocks: massing.blocks.filter(({ id }) => id !== item) } };
   if (kind === 'hole')
@@ -161,6 +173,7 @@ export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
     entrance: shift(massing.entrance),
     ...(massing.doors && { doors: massing.doors.map(shift) }),
     ...(massing.windows && { windows: massing.windows.map(shift) }),
+    ...(massing.features && { features: massing.features.map(shift) }),
   };
 }
 
@@ -191,7 +204,8 @@ export function wallEdgeAt(massing: BuildingMassing, point: Point, halfSteps = f
 
 /**
  * The massing with a block or hole replaced. A moved block carries the openings on its own tiles along; a resized one
- * carries those on a moved edge with the edge, and keeps those on the other edges within its new length.
+ * carries those on a moved edge with the edge, and keeps those on the other edges within its new length. A feature's
+ * block moves with its windows and its record, and is not resized: its kit module gives its shape.
  */
 export function withArea(massing: BuildingMassing, kind: 'block' | 'hole', area: BuildingBlock | BuildingHole): BuildingMassing {
   if (kind === 'hole') return { ...massing, holes: massing.holes!.map((hole) => hole.id === area.id ? area : hole) };
@@ -212,8 +226,14 @@ export function withArea(massing: BuildingMassing, kind: 'block' | 'hole', area:
   const carry = <T extends Marker>(opening: T): T => !insideArea(before, opening.x, opening.y) ||
     massing.blocks.some((other) => other !== before && insideArea(other, opening.x, opening.y)) ? opening
     : resized ? resize(opening) : { ...opening, x: opening.x + dx, y: opening.y + dy };
-  return { ...massing, blocks, entrance: carry(massing.entrance), doors: massing.doors?.map(carry),
+  const result = { ...massing, blocks, entrance: carry(massing.entrance), doors: massing.doors?.map(carry),
     windows: massing.windows?.map(carry) };
+  if (!before.feature) return result;
+  if (resized) return massing;
+  const moved = <T extends Point>(item: T): T => ({ ...item, x: item.x + dx, y: item.y + dy });
+  return { ...result,
+    features: massing.features?.map((feature) => feature.id === before.feature ? moved(feature) : feature),
+    windows: massing.windows?.map((window) => window.feature === before.feature ? moved(window) : carry(window)) };
 }
 
 /** The massing with the entrance or a window moved onto a wall edge. */

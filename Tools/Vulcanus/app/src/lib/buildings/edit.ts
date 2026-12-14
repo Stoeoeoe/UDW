@@ -290,13 +290,16 @@ function turnedPlan(building: Building): Building {
         blocks: massing.blocks.map((block) => ({
           ...area(block),
           widthRange: undefined,
+          feature: undefined,
           roof: block.roof.kind === 'gable' ? { ...block.roof, ridge: block.roof.ridge === 'x' ? 'y' : 'x' }
             : block.roof.kind === 'shed' ? { ...block.roof, side: TURNED_SIDE[block.roof.side] } : block.roof,
         })),
         ...(massing.holes && { holes: massing.holes.map(area) }),
         entrance: face(massing.entrance),
         ...(massing.doors && { doors: massing.doors.map(face) }),
-        ...(massing.windows && { windows: massing.windows.map(face) }),
+        ...(massing.windows && { windows: massing.windows.map((window) => ({ ...face(window), feature: undefined })) }),
+        // A turned module no longer matches its kit's definition, so its features become plain blocks and windows.
+        features: undefined,
       },
     }),
     ...(building.courtyards && { courtyards: building.courtyards.map(area) }),

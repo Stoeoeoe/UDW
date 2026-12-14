@@ -8,7 +8,8 @@ import { parseArchitectureKit } from './architectureKit';
 import { exteriorProblems } from './exterior';
 import { libraryMaterials } from './materialLibrary.fixture';
 import { appearanceSchema, defaultKitAppearance } from './kitAppearance';
-import { stampFeature, withFeature, withoutFeature } from './features';
+import { stampFeature, withFeature } from './features';
+import { withoutFeature } from './massingEdit';
 import { farmhouse } from './farmhouse.fixture';
 
 const { modules } = appearanceSchema.parse({ ...defaultKitAppearance, modules: [{
