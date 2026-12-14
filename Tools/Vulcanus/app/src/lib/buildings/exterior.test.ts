@@ -5,7 +5,7 @@ import desertHouse from '../../../../../../Assets/Vulcan/0204project/buildings/m
 import desertDocument from '../../../../../../Assets/Vulcan/0204project/kits/middle-eastern.kit.json';
 import type { Building } from '../../types/building';
 import { parseArchitectureKit } from './architectureKit';
-import { assembleExterior, exteriorProblems, lowestWindowBase } from './exterior';
+import { assembleExterior, exteriorOpeningFrames, exteriorProblems, lowestWindowBase, wallRole } from './exterior';
 import { farmhouse } from './farmhouse.fixture';
 import { appearanceProblems, appearanceSchema, availableKitPieces } from './kitAppearance';
 import { placedOpening, wallEdgeAt } from './massingEdit';
@@ -122,7 +122,7 @@ it('sets a corner stone at the foot of each outside front corner, rising above t
 });
 
 it('lays out a wall detail rule only on buildings with the tag it asks for', () => {
-  const rule = { id: 'banner', name: 'Banner', sprites: ['hanging_banner'], walls: ['south' as const], mode: 'entrance' as const,
+  const rule = { id: 'banner', name: 'Banner', sprites: ['hanging_banner'], walls: ['front' as const], mode: 'entrance' as const,
     minHeight: 10, maxHeight: 14, chance: 1, count: 1, onlyTagged: 'luxurious' };
   const banners = (building: Building) => assembleExterior(building, { ...kit, appearance: { ...kit.appearance,
     adornments: { ...kit.appearance.adornments, rules: [rule] } } }).filter(({ id }) => id === 'hanging_banner');
@@ -329,4 +329,26 @@ it("repeats the kit's merlon piece along the front parapet in place of the plain
   expect(placed.length).toBeGreaterThan(4);
   expect(appearanceProblems(kitAsAuthored.appearance, kitAsAuthored)).toEqual([]);
   expect(exteriorProblems(desertHouse as Building, kitAsAuthored)).toEqual([]);
+});
+
+it("adds windows from the kit's bay rules without touching pinned windows or doors", () => {
+  const house = farmhouse();
+  const rule = { id: 'ground', walls: ['front' as const, 'side' as const, 'back' as const], storeys: [0],
+    bays: ['edge' as const, 'middle' as const, 'entrance' as const], size: 'medium' as const };
+  const ruled = { ...kit, appearance: { ...kit.appearance, bays: { width: 2, windows: [rule] } } };
+  const windows = (theKit: typeof kit) => exteriorOpeningFrames(house.massing!, theKit).filter(({ kind }) => kind === 'window');
+  const pinned = windows(kit);
+  expect(pinned).toHaveLength(house.massing!.windows!.length);
+  const added = windows(ruled);
+  expect(added.length).toBeGreaterThan(pinned.length);
+  // Pinned windows stay, and none of the new ones stands on a pinned window or a door.
+  for (const window of pinned) expect(added).toContainEqual(window);
+  const doors = exteriorOpeningFrames(house.massing!, ruled).filter(({ kind }) => kind !== 'window');
+  const centre = ({ x, y, side, halfStep }: { x: number; y: number; side: string; halfStep?: boolean }) =>
+    (side === 'north' || side === 'south' ? x : y) + (halfStep ? 1 : 0.5);
+  for (const window of added.filter(({ id }) => id.startsWith('facade-')))
+    for (const other of [...pinned, ...doors])
+      if (other.side === window.side && (window.side === 'north' || window.side === 'south' ? other.y === window.y : other.x === window.x))
+        expect(Math.abs(centre(other) - centre(window))).toBeGreaterThanOrEqual(1);
+  expect(exteriorProblems(house, ruled)).toEqual([]);
 });

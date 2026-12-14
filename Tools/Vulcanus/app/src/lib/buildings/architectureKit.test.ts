@@ -225,6 +225,8 @@ it('keeps the authored court open through the floor, deck, and compact collision
   };
   // The sills are under test, so the kit's window surround does not replace them.
   courtKit.appearance.pieces.windowSurround = '';
+  // The authored windows are under test, so the kit's bay rules add none.
+  courtKit.appearance.bays = { width: 3, windows: [] };
   expect(validateBuildingPlan(plan, courtKit)).toEqual([]);
   const shell = assembleArchitectureShell(plan, courtKit);
   // Both gallery windows face into the court, each with its size's art.

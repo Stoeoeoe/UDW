@@ -8,7 +8,7 @@ const moss = { id: 'moss', category: 'decal', file: 'details/moss.png', pixels: 
   placement: 'wall' as const, filter: 'nearest' as const };
 
 const layout = (weathering: Partial<typeof defaultKitAppearance.adornments.weathering>, rules: Rule[] = [], key = 'house/south/3/0') => layoutWallAdornments({
-  key, side: 'south', sprites: [moss], reverse: false,
+  key, side: 'front', sprites: [moss], reverse: false,
   bounds: { left: 0, right: 64, bottom: 8, top: 48 },
   // A window at the middle of the wall, its sill's underside 30 pixels up.
   openings: [{ left: 24, right: 40, bottom: 30, top: 46 }],
@@ -39,7 +39,7 @@ it('darkens the wall by whole shade steps above the plinth and under each sill, 
 
 it('puts damp-loving details on the darkest weathering in their height band', () => {
   // Clear of the plinth band, so only the streak under the sill is dark enough.
-  const rule: Rule = { id: 'moss', name: 'Moss', sprites: ['moss'], walls: ['south'], mode: 'weathered',
+  const rule: Rule = { id: 'moss', name: 'Moss', sprites: ['moss'], walls: ['front'], mode: 'weathered',
     minHeight: 10, maxHeight: 30, chance: 1, count: 1 };
   for (const key of ['a/south', 'b/south', 'c/south', 'd/south']) {
     const { decorations: [{ box }], tint } = layout({}, [rule], key);

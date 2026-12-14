@@ -41,14 +41,18 @@ const assetId = z.string().regex(/^[a-z0-9_]*$/);
 const materialId = z.string().refine((id) => id === '' || RESOURCE_ID_PATTERN.test(id), 'Use a library material ID.');
 /** Block roof kinds a 3D kit can build. Each kit lists the ones its style offers. */
 export const KIT_ROOF_KINDS = ['gable', 'hip', 'shed', 'flat'] as const;
-export const ADORNMENT_WALLS = ['south', 'north', 'west', 'east'] as const;
-/** Where a rule places details: one of the walls, or standing on a flat roof's deck. */
+/**
+ * Wall roles, relative to the entrance: the front is the entrance's wall, the back faces away from it and the sides
+ * are the other two.
+ */
+export const ADORNMENT_WALLS = ['front', 'side', 'back'] as const;
+/** Where a rule places details: a wall role, the walls round a court, or a flat roof's deck. */
 export const ADORNMENT_SURFACES = [...ADORNMENT_WALLS, 'courtyard', 'roof'] as const;
 export const ADORNMENT_MODES = ['scatter', 'weathered', 'entrance', 'above-entrance'] as const;
 /** Modes that place a single detail by the front door. */
 export const isEntranceMode = (mode: typeof ADORNMENT_MODES[number]) => mode === 'entrance' || mode === 'above-entrance';
 const ruleId = z.string().regex(/^[a-z0-9_-]+$/);
-const distinct = (items: string[]) => new Set(items).size === items.length;
+const distinct = (items: unknown[]) => new Set(items).size === items.length;
 const adornmentRule = z.strictObject({
   id: ruleId,
   name: z.string().trim().min(1),
@@ -62,10 +66,23 @@ const adornmentRule = z.strictObject({
   /** The project tag a building must have for the rule to apply; absent for every building. */
   onlyTagged: z.string().regex(/^[a-z0-9_-]+$/).optional(),
 }).refine(({ minHeight, maxHeight }) => minHeight <= maxHeight, 'Maximum height must be at least the minimum.')
-  .refine(({ mode, count, walls }) => !isEntranceMode(mode) || (count === 1 && walls.length === 1 && walls[0] === 'south'),
+  .refine(({ mode, count, walls }) => !isEntranceMode(mode) || (count === 1 && walls.length === 1 && walls[0] === 'front'),
     'An entrance rule places one detail on the front wall.')
   .refine(({ mode, walls }) => !walls.includes('roof') || (walls.length === 1 && mode === 'scatter'),
     'A roof rule scatters details on the roof alone.');
+
+export const FACADE_BAYS = ['edge', 'middle', 'entrance'] as const;
+/**
+ * Puts a window in every bay of the walls with a role that the rule's bay kinds and storeys match, unless something
+ * already stands there. `storeys` counts from the ground storey, 0; empty means every storey.
+ */
+const facadeWindowRule = z.strictObject({
+  id: ruleId,
+  walls: z.array(z.enum([...ADORNMENT_WALLS, 'courtyard'])).min(1).refine(distinct, 'Choose each wall once.'),
+  storeys: z.array(z.number().int().nonnegative()).refine(distinct, 'Choose each storey once.'),
+  bays: z.array(z.enum(FACADE_BAYS)).min(1).refine(distinct, 'Choose each bay once.'),
+  size: z.enum(['small', 'medium', 'large']),
+});
 
 const defaultWeathering = { scalePixels: 16, shadeStep: 0.08, patchShades: 0, dampShades: 0, dampPixels: 0, streakPixels: 0 };
 /**
@@ -230,6 +247,12 @@ export const appearanceSchema = z.strictObject({
     borderLineColor: color.default(defaults.interior.borderLineColor),
     borderOutlineColor: color.default(defaults.interior.borderOutlineColor),
   }).default(defaults.interior),
+  /** How walls are cut into bays, and the windows placed in them. */
+  bays: z.strictObject({
+    /** The width of a bay in tiles; a wall run is divided into as many whole bays as come nearest to it. */
+    width: z.number().min(1).max(8),
+    windows: z.array(facadeWindowRule).refine((rules) => distinct(rules.map(({ id }) => id)), 'Window rule IDs must be unique.'),
+  }).default({ width: 3, windows: [] }),
   adornments: z.strictObject({
     rules: z.array(adornmentRule).refine((rules) => distinct(rules.map(({ id }) => id)), 'Adornment rule IDs must be unique.'),
     weathering: wallWeathering,

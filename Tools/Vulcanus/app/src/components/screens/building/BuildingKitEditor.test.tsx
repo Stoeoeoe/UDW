@@ -89,6 +89,25 @@ describe('3D kit editor', () => {
     expect(thickness()).toHaveValue(before);
   });
 
+  it('adds, edits and removes a window rule through kit history', () => {
+    const { container } = show();
+    fireEvent.click(screen.getByText('Bays and windows', { exact: true }));
+    const rules = () => useEditorStore.getState().buildingKits[0].appearance?.bays.windows ?? [];
+    fireEvent.click(screen.getByText('Add window rule'));
+    expect(rules()).toHaveLength(1);
+    expect(rules()[0]).toMatchObject({ walls: ['front'], bays: ['middle'], storeys: [], size: 'medium' });
+    fireEvent.change(container.querySelector('select[aria-label="Window size"]')!, { target: { value: 'small' } });
+    fireEvent.click(screen.getByLabelText('Sides'));
+    const storeys = container.querySelector<HTMLInputElement>('input[aria-label="Storeys"]')!;
+    fireEvent.change(storeys, { target: { value: '0, 1' } });
+    fireEvent.blur(storeys);
+    expect(rules()[0]).toMatchObject({ walls: ['front', 'side'], storeys: [0, 1], size: 'small' });
+    fireEvent.click(screen.getByText('Remove rule'));
+    expect(rules()).toEqual([]);
+    act(() => useEditorStore.getState().undoBuildingKit(document.id));
+    expect(rules()).toHaveLength(1);
+  }, 30000);
+
   it('previews the selected mesh and lets authors pick a manifest', async () => {
     show();
     fireEvent.change(screen.getByRole('combobox', { name: 'Architecture piece' }), {

@@ -39,14 +39,14 @@
     "adornments": {
       "weathering": {"scalePixels": 14, "shadeStep": 0.06, "patchShades": 0, "dampShades": 1, "dampPixels": 8, "streakPixels": 0},
       "rules": [
-        {"id": "door-antlers", "name": "Antlers over the door", "sprites": ["antlers"], "walls": ["south"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 4, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
-        {"id": "entrance-herbs", "name": "Herbs by the door", "sprites": ["herb_bundle"], "walls": ["south"], "mode": "entrance", "minHeight": 12, "maxHeight": 14, "chance": 1, "count": 1},
-        {"id": "shields", "name": "Shields", "sprites": ["shield_pair"], "walls": ["south"], "mode": "scatter", "minHeight": 8, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
-        {"id": "woodpile", "name": "Woodpile", "sprites": ["woodpile"], "walls": ["south"], "mode": "scatter", "minHeight": 0, "maxHeight": 0, "chance": 0.8, "count": 1},
-        {"id": "cart-wheel", "name": "Cart wheel", "sprites": ["cart_wheel"], "walls": ["south"], "mode": "scatter", "minHeight": 0, "maxHeight": 0, "chance": 0.5, "count": 1},
-        {"id": "base-moss", "name": "Base moss", "sprites": ["moss_at_base", "moss_patch"], "walls": ["south", "west"], "mode": "weathered", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
-        {"id": "daub-cracks", "name": "Daub cracks", "sprites": ["plaster_hairline", "plaster_crack"], "walls": ["south", "east", "north"], "mode": "scatter", "minHeight": 4, "maxHeight": 20, "chance": 0.6, "count": 1},
-        {"id": "daub-patches", "name": "Daub patches", "sprites": ["plaster_patch"], "walls": ["south", "east", "west", "north"], "mode": "scatter", "minHeight": 4, "maxHeight": 20, "chance": 0.4, "count": 1}
+        {"id": "door-antlers", "name": "Antlers over the door", "sprites": ["antlers"], "walls": ["front"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 4, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "entrance-herbs", "name": "Herbs by the door", "sprites": ["herb_bundle"], "walls": ["front"], "mode": "entrance", "minHeight": 12, "maxHeight": 14, "chance": 1, "count": 1},
+        {"id": "shields", "name": "Shields", "sprites": ["shield_pair"], "walls": ["front"], "mode": "scatter", "minHeight": 8, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "woodpile", "name": "Woodpile", "sprites": ["woodpile"], "walls": ["front"], "mode": "scatter", "minHeight": 0, "maxHeight": 0, "chance": 0.8, "count": 1},
+        {"id": "cart-wheel", "name": "Cart wheel", "sprites": ["cart_wheel"], "walls": ["front"], "mode": "scatter", "minHeight": 0, "maxHeight": 0, "chance": 0.5, "count": 1},
+        {"id": "base-moss", "name": "Base moss", "sprites": ["moss_at_base", "moss_patch"], "walls": ["front", "side"], "mode": "weathered", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
+        {"id": "daub-cracks", "name": "Daub cracks", "sprites": ["plaster_hairline", "plaster_crack"], "walls": ["front", "side", "back"], "mode": "scatter", "minHeight": 4, "maxHeight": 20, "chance": 0.6, "count": 1},
+        {"id": "daub-patches", "name": "Daub patches", "sprites": ["plaster_patch"], "walls": ["front", "side", "back"], "mode": "scatter", "minHeight": 4, "maxHeight": 20, "chance": 0.4, "count": 1}
       ]
     },
     "pieces": {

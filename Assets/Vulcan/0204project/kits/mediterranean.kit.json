@@ -40,14 +40,14 @@
     "adornments": {
       "weathering": {"scalePixels": 14, "shadeStep": 0.08, "patchShades": 0, "dampShades": 3, "dampPixels": 14, "streakPixels": 16},
       "rules": [
-        {"id": "door-meander", "name": "Meander over the door", "sprites": ["frieze_meander"], "walls": ["south"], "mode": "above-entrance", "minHeight": 2, "maxHeight": 6, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
-        {"id": "entrance-lamp", "name": "Entrance lamp", "sprites": ["wall_lamp"], "walls": ["south"], "mode": "entrance", "minHeight": 14, "maxHeight": 14, "chance": 1, "count": 1},
-        {"id": "entrance-banner", "name": "Entrance banner", "sprites": ["hanging_banner"], "walls": ["south"], "mode": "entrance", "minHeight": 10, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
-        {"id": "base-moss", "name": "Base moss", "sprites": ["moss_at_base", "moss_patch"], "walls": ["south", "west"], "mode": "weathered", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
-        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack", "plaster_crack_branch"], "walls": ["south", "east", "north"], "mode": "scatter", "minHeight": 0, "maxHeight": 20, "chance": 0.85, "count": 1},
-        {"id": "plaster-wear", "name": "Plaster patches and flaking", "sprites": ["plaster_patch", "plaster_spall"], "walls": ["south", "east", "west", "north"], "mode": "scatter", "minHeight": 2, "maxHeight": 24, "chance": 0.6, "count": 1},
-        {"id": "painted-notice", "name": "Faded painted notice", "sprites": ["painted_notice"], "walls": ["south"], "mode": "scatter", "minHeight": 10, "maxHeight": 22, "chance": 0.4, "count": 1},
-        {"id": "exposed-masonry", "name": "Exposed masonry", "sprites": ["exposed_masonry"], "walls": ["north"], "mode": "weathered", "minHeight": 6, "maxHeight": 20, "chance": 0.75, "count": 1}
+        {"id": "door-meander", "name": "Meander over the door", "sprites": ["frieze_meander"], "walls": ["front"], "mode": "above-entrance", "minHeight": 2, "maxHeight": 6, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "entrance-lamp", "name": "Entrance lamp", "sprites": ["wall_lamp"], "walls": ["front"], "mode": "entrance", "minHeight": 14, "maxHeight": 14, "chance": 1, "count": 1},
+        {"id": "entrance-banner", "name": "Entrance banner", "sprites": ["hanging_banner"], "walls": ["front"], "mode": "entrance", "minHeight": 10, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "base-moss", "name": "Base moss", "sprites": ["moss_at_base", "moss_patch"], "walls": ["front", "side"], "mode": "weathered", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
+        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack", "plaster_crack_branch"], "walls": ["front", "side", "back"], "mode": "scatter", "minHeight": 0, "maxHeight": 20, "chance": 0.85, "count": 1},
+        {"id": "plaster-wear", "name": "Plaster patches and flaking", "sprites": ["plaster_patch", "plaster_spall"], "walls": ["front", "side", "back"], "mode": "scatter", "minHeight": 2, "maxHeight": 24, "chance": 0.6, "count": 1},
+        {"id": "painted-notice", "name": "Faded painted notice", "sprites": ["painted_notice"], "walls": ["front"], "mode": "scatter", "minHeight": 10, "maxHeight": 22, "chance": 0.4, "count": 1},
+        {"id": "exposed-masonry", "name": "Exposed masonry", "sprites": ["exposed_masonry"], "walls": ["back"], "mode": "weathered", "minHeight": 6, "maxHeight": 20, "chance": 0.75, "count": 1}
       ]
     },
     "pieces": {

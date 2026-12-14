@@ -6,37 +6,12 @@ import {
 } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { NumberField } from './NumberField';
 
 const modeNames = {
   scatter: 'Scatter', weathered: 'Cluster in damp areas', entrance: 'Beside entrance', 'above-entrance': 'Above entrance',
 };
-const wallNames = { south: 'Front', north: 'Rear', west: 'West', east: 'East', courtyard: 'Courtyard walls', roof: 'Roof' };
-
-function NumberField({ label, value, step = 1, onChange }: {
-  label: string;
-  value: number;
-  step?: number;
-  onChange: (value: number) => boolean;
-}) {
-  return (
-    <Field label={label}>
-      <CompactInput
-        key={value}
-        aria-label={label}
-        type="number"
-        step={step}
-        defaultValue={value}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-        }}
-        onBlur={(event) => {
-          const next = event.currentTarget.valueAsNumber;
-          if (next !== value && !onChange(next)) event.currentTarget.value = String(value);
-        }}
-      />
-    </Field>
-  );
-}
+const wallNames = { front: 'Front (entrance wall)', side: 'Sides', back: 'Back', courtyard: 'Courtyard walls', roof: 'Roof' };
 
 export function KitAdornmentControls({ kit, settings, onChange }: {
   kit: ArchitectureKit;
@@ -54,7 +29,7 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
   const add = () => onChange({
     ...settings,
     rules: [...rules, {
-      id: crypto.randomUUID(), name: 'Wall detail', sprites: [sprites[0].id], walls: ['south'],
+      id: crypto.randomUUID(), name: 'Wall detail', sprites: [sprites[0].id], walls: ['front'],
       mode: 'scatter', minHeight: 0, maxHeight: 16, chance: 1, count: 1,
     }],
   });
@@ -103,7 +78,7 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
               <Field label="Placement">
                 <CompactSelect aria-label="Placement" value={rule.mode} onChange={({ target }) => {
                   const mode = target.value as AdornmentRule['mode'];
-                  change(isEntranceMode(mode) ? { mode, count: 1, walls: ['south'] } : { mode });
+                  change(isEntranceMode(mode) ? { mode, count: 1, walls: ['front'] } : { mode });
                 }}>
                   {ADORNMENT_MODES.map((mode) => <option key={mode} value={mode}>{modeNames[mode]}</option>)}
                 </CompactSelect>

@@ -190,10 +190,76 @@ function surroundAround(kit: ArchitectureKit, door: boolean, width: number, foot
 /** Every exterior opening. Doors stand on the step; only the entrance carries the entrance adornments. */
 type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number } &
   ({ size: WindowSize } | { entrance?: true });
-const openingsOf = ({ entrance, doors = [], windows = [] }: BuildingMassing, kit?: ArchitectureKit): ExteriorOpening[] => {
+const openingsOf = (massing: BuildingMassing, kit?: ArchitectureKit): ExteriorOpening[] => {
+  const { entrance, doors = [], windows = [] } = massing;
   const bottom = kit ? stepRiser(kit) : 0;
-  return [{ ...entrance, bottom, entrance: true }, ...doors.map((door) => ({ ...door, bottom })), ...windows];
+  const pinned: ExteriorOpening[] = [{ ...entrance, bottom, entrance: true }, ...doors.map((door) => ({ ...door, bottom })), ...windows];
+  return kit ? [...pinned, ...facadeWindows(massing, kit, pinned)] : pinned;
 };
+
+/**
+ * The windows the kit's facade rules add: each wall run is cut into bays of about the kit's bay width, and the last
+ * matching rule of each bay and storey puts a window at its centre, unless a pinned opening stands in the bay. The
+ * window sits one tile above its floor, or clear of the roof in front, and is left out when its art would not fit
+ * under the storey's head or the kit has none for its size.
+ */
+function facadeWindows(massing: BuildingMassing, kit: ArchitectureKit, pinned: ExteriorOpening[]) {
+  const { width: bayWidth, windows: rules } = kit.appearance.bays;
+  const result: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number; halfStep?: boolean }[] = [];
+  if (!rules.length) return result;
+  const [wall, slab] = storeyHeights(kit);
+  const storeysAt = (x: number, y: number) => inHole(massing, x, y) ? 0 : Math.max(0, ...massing.blocks
+    .filter((block) => insideArea(block, x, y)).map((block) => block.storeys));
+  const faces = exteriorWallFaces(massing).map((face) => {
+    const { dx, dy } = wallDirections.find(({ side }) => side === face.side)!;
+    return { ...face, dx, dy, line: dx ? face.x : face.y, at: dx ? face.y : face.x };
+  }).sort((a, b) => a.side.localeCompare(b.side) || a.line - b.line || a.at - b.at);
+  type Face = typeof faces[number];
+  const runs: Face[][] = [];
+  for (const face of faces) {
+    const last = runs[runs.length - 1]?.at(-1);
+    if (last && last.side === face.side && last.line === face.line && last.at + 1 === face.at &&
+      inHole(massing, last.x + last.dx, last.y + last.dy) === inHole(massing, face.x + face.dx, face.y + face.dy))
+      runs[runs.length - 1].push(face);
+    else runs.push([face]);
+  }
+  for (const run of runs) {
+    const { side, dx, dy } = run[0];
+    const role = wallRole(side, massing.entrance.side, inHole(massing, run[0].x + dx, run[0].y + dy));
+    const count = Math.max(1, Math.round(run.length / bayWidth));
+    for (let bay = 0; bay < count; bay++) {
+      const from = Math.round(bay * run.length / count);
+      const to = Math.round((bay + 1) * run.length / count);
+      const width = to - from;
+      if (width < 1) continue;
+      const first = run[from].at;
+      const centre = first + width / 2;
+      const taken = pinned.some((opening) => opening.side === side && (dx ? opening.x : opening.y) === run[0].line &&
+        Math.abs(openingCentre(opening) - centre) < width / 2 + 0.5);
+      if (taken) continue;
+      const entrance = pinned.some((opening) => 'entrance' in opening && opening.side === side &&
+        (dx ? opening.x : opening.y) === run[0].line && Math.abs(openingCentre(opening) - centre) < width / 2 + 0.5);
+      const kind = entrance ? 'entrance' : bay === 0 || bay === count - 1 ? 'edge' : 'middle';
+      // An odd-width bay centres on its middle tile; an even one on the line between its two middle tiles.
+      const middle = run[from + Math.floor((width - 1) / 2)];
+      const halfStep = width % 2 === 0 || undefined;
+      const spot = { x: middle.x, y: middle.y, side, ...(halfStep && { halfStep }) };
+      const lowest = lowestWindowBase(massing, kit, spot);
+      const inFront = storeysAt(middle.x + dx, middle.y + dy);
+      for (let storey = Math.max(0, inFront); storey < storeysAt(middle.x, middle.y); storey++) {
+        const rule = [...rules].reverse().find((entry) => entry.walls.includes(role) &&
+          (!entry.storeys.length || entry.storeys.includes(storey)) && entry.bays.includes(kind));
+        if (!rule) continue;
+        const art = windowArt(kit, rule.size);
+        const floor = storey * (wall + slab);
+        const bottom = Math.max(floor + 1, lowest);
+        if (!art || bottom + art.pixels[1] / kit.pixelsPerTile > floor + wall - epsilon) continue;
+        result.push({ id: `facade-${result.length + 1}`, ...spot, size: rule.size, bottom });
+      }
+    }
+  }
+  return result;
+}
 
 /**
  * How high a door's stone surround or a window's lintel reaches, as `dressOpening` builds it, and how far it stands
@@ -1084,6 +1150,14 @@ function kitForBuilding(building: Building, kit: ArchitectureKit): ArchitectureK
   } };
 }
 
+const oppositeSide: Record<CompassSide, CompassSide> = { south: 'north', north: 'south', west: 'east', east: 'west' };
+
+/** The role a wall face plays for the kit's adornment rules, relative to the entrance's wall. */
+export function wallRole(side: CompassSide, entrance: CompassSide, courtyard: boolean) {
+  if (courtyard) return 'courtyard';
+  return side === entrance ? 'front' : side === oppositeSide[entrance] ? 'back' : 'side';
+}
+
 /** Kit adornment rules laid out along every wall run, clear of the openings and their dressing. */
 function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string, Tile>, openings: DressedOpening[],
   depth: number): ShellPiece[] {
@@ -1143,7 +1217,7 @@ function adornWalls(building: Building, kit: ArchitectureKit, tiles: Map<string,
     const top = run.eave - (frame ? beamHeight : 0);
     const { decorations, tint } = layoutWallAdornments({
       key: `${building.id}/${run.side}/${run.line}/${run.from}`,
-      side: run.courtyard ? 'courtyard' : run.side, adornments, sprites: kit.sprites, openings: holes, reverse,
+      side: wallRole(run.side, massing.entrance.side, run.courtyard), adornments, sprites: kit.sprites, openings: holes, reverse,
       sills: onRun.flatMap((opening, i) => opening.door ? [] : [holes[i]]),
       entrance: entrance && openingCentre(entrance) / pixel,
       bounds: {

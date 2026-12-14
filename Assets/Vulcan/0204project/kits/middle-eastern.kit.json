@@ -41,18 +41,21 @@
       "roofMaterial": "base:roof_earth", "ridgeMaterial": "", "wall": "base:adobe_plaster", "gableFill": "base:adobe_plaster", "frame": "", "lintel": "base:sandstone_dressed", "cornerPost": "base:sandstone_dressed", "foundation": "base:sandstone_ashlar", "trim": "base:sandstone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "frieze": "base:tile_frieze", "stairs": "base:sandstone_dressed"
     },
     "pieceTags": {"acroterion": "luxurious", "glazedWindow": "luxurious"},
+    "bays": {"width": 3, "windows": [
+      {"id": "court-windows", "walls": ["courtyard"], "storeys": [0], "bays": ["edge", "middle", "entrance"], "size": "small"}
+    ]},
     "adornments": {
       "rules": [
-        {"id": "door-canopy", "name": "Door canopy", "sprites": ["door_canopy"], "walls": ["south"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
-        {"id": "rain-spouts", "name": "Rain spouts", "sprites": ["rain_spout"], "walls": ["south"], "mode": "scatter", "minHeight": 33, "maxHeight": 33, "chance": 1, "count": 2},
+        {"id": "door-canopy", "name": "Door canopy", "sprites": ["door_canopy"], "walls": ["front"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
+        {"id": "rain-spouts", "name": "Rain spouts", "sprites": ["rain_spout"], "walls": ["front"], "mode": "scatter", "minHeight": 33, "maxHeight": 33, "chance": 1, "count": 2},
         {"id": "roof-clutter", "name": "Rooftop clutter", "sprites": ["roof_jars", "rolled_rug", "roof_basket"], "walls": ["roof"], "mode": "scatter", "minHeight": 6, "maxHeight": 32, "chance": 1, "count": 3},
         {"id": "court-lamps", "name": "Courtyard lamps", "sprites": ["wall_lamp"], "walls": ["courtyard"], "mode": "scatter", "minHeight": 22, "maxHeight": 22, "chance": 1, "count": 1},
-        {"id": "entrance-lamp", "name": "Entrance lamp", "sprites": ["wall_lamp"], "walls": ["south"], "mode": "entrance", "minHeight": 14, "maxHeight": 14, "chance": 1, "count": 1},
-        {"id": "entrance-banner", "name": "Entrance banner", "sprites": ["hanging_banner"], "walls": ["south"], "mode": "entrance", "minHeight": 10, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
-        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack", "plaster_crack_branch"], "walls": ["south", "east", "west", "north", "courtyard"], "mode": "scatter", "minHeight": 2, "maxHeight": 20, "chance": 0.55, "count": 1},
-        {"id": "plaster-wear", "name": "Plaster patches and flaking", "sprites": ["plaster_patch", "plaster_spall"], "walls": ["south", "east", "west", "north", "courtyard"], "mode": "scatter", "minHeight": 2, "maxHeight": 24, "chance": 0.35, "count": 1},
-        {"id": "painted-notice", "name": "Faded painted notice", "sprites": ["painted_notice"], "walls": ["south"], "mode": "scatter", "minHeight": 10, "maxHeight": 22, "chance": 0.25, "count": 1},
-        {"id": "exposed-masonry", "name": "Exposed masonry", "sprites": ["exposed_masonry"], "walls": ["north", "courtyard"], "mode": "scatter", "minHeight": 6, "maxHeight": 20, "chance": 0.3, "count": 1}
+        {"id": "entrance-lamp", "name": "Entrance lamp", "sprites": ["wall_lamp"], "walls": ["front"], "mode": "entrance", "minHeight": 14, "maxHeight": 14, "chance": 1, "count": 1},
+        {"id": "entrance-banner", "name": "Entrance banner", "sprites": ["hanging_banner"], "walls": ["front"], "mode": "entrance", "minHeight": 10, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack", "plaster_crack_branch"], "walls": ["front", "side", "back", "courtyard"], "mode": "scatter", "minHeight": 2, "maxHeight": 20, "chance": 0.55, "count": 1},
+        {"id": "plaster-wear", "name": "Plaster patches and flaking", "sprites": ["plaster_patch", "plaster_spall"], "walls": ["front", "side", "back", "courtyard"], "mode": "scatter", "minHeight": 2, "maxHeight": 24, "chance": 0.35, "count": 1},
+        {"id": "painted-notice", "name": "Faded painted notice", "sprites": ["painted_notice"], "walls": ["front"], "mode": "scatter", "minHeight": 10, "maxHeight": 22, "chance": 0.25, "count": 1},
+        {"id": "exposed-masonry", "name": "Exposed masonry", "sprites": ["exposed_masonry"], "walls": ["back", "courtyard"], "mode": "scatter", "minHeight": 6, "maxHeight": 20, "chance": 0.3, "count": 1}
       ],
       "weathering": {"scalePixels": 16, "shadeStep": 0.04, "patchShades": 1, "dampShades": 0, "dampPixels": 0, "streakPixels": 0}
     }

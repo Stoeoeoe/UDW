@@ -8,10 +8,11 @@ import {
 } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { KitAdornmentControls } from './KitAdornmentControls';
+import { KitBayControls } from './KitBayControls';
 import { KitMemberControls } from './KitMemberControls';
 import { useEditorStore } from '../../../store/useEditorStore';
 
-type AppearanceGroup = Exclude<keyof KitAppearance, 'adornments' | 'members'>;
+type AppearanceGroup = Exclude<keyof KitAppearance, 'adornments' | 'members' | 'bays'>;
 const groups: { key: AppearanceGroup; label: string }[] = [
   { key: 'shadows', label: 'Shadows and contact shading' },
   { key: 'sun', label: 'Game-camera sun' },
@@ -199,6 +200,16 @@ export function KitAppearanceControls({ kit, appearance, onChange }: {
               appearance={appearance}
               onChange={(members, label) => apply({ ...appearance, members }, label)}
             />
+          </AccordionPanel>
+        </AccordionItem>
+        <AccordionItem>
+          <AccordionButton px={0} fontSize="sm">
+            <Box flex={1} textAlign="left">Bays and windows</Box>
+            <AccordionIcon />
+          </AccordionButton>
+          <AccordionPanel px={0}>
+            <KitBayControls settings={appearance.bays}
+              onChange={(bays) => apply({ ...appearance, bays }, 'Bays and windows')} />
           </AccordionPanel>
         </AccordionItem>
         <AccordionItem>
