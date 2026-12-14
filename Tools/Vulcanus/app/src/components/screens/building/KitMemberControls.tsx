@@ -115,11 +115,6 @@ function CrossSections({ kit, appearance }: { kit: ArchitectureKit; appearance: 
   return (
     <VStack align="start" spacing={1}>
       <canvas ref={ref} aria-label="Member cross-sections" width={width} height={height} />
-      <Text fontSize="xs" color="editorMutedText">
-        At {SCALE}× pixel scale, in the order below: each member's thickness up the wall face and its projection out
-        of it; a rake board's depth, an eave board's reach over the roof's overhang, a ridge cap's width, and a
-        merlon's front. The bar on the left is one tile.
-      </Text>
     </VStack>
   );
 }

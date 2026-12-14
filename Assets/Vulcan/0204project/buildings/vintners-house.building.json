@@ -25,7 +25,16 @@
       "x": 6,
       "y": 3,
       "side": "south"
-    }
+    },
+    "features": [
+      {
+        "id": "pergola-terrace-1",
+        "module": "pergola-terrace",
+        "x": 10,
+        "y": 0
+      }
+    ],
+    "windows": []
   },
   "floors": [
     {

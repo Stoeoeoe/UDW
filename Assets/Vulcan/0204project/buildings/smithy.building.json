@@ -25,7 +25,21 @@
       "x": 3,
       "y": 3,
       "side": "south"
-    }
+    },
+    "features": [
+      {
+        "id": "buttress-west",
+        "module": "buttress",
+        "x": 0,
+        "y": 4
+      },
+      {
+        "id": "buttress-east",
+        "module": "buttress",
+        "x": 8,
+        "y": 4
+      }
+    ]
   },
   "floors": [
     {

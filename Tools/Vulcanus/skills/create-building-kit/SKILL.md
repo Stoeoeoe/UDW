@@ -25,9 +25,6 @@ Dimensions below are the known-good Mediterranean reference in tile units, order
 | `floor_slab` | Every building | `4 × 0.2 × 4`. Plain rectangular solid. The assembler places it so the walking surface is the top. |
 | `interior_wall` | Plans with partitions, including the chapel vestibule | `4 × 3 × 0.2`. Same orientation as the exterior wall. |
 | `stairs` | Plans with stairs | `1.4 × 1.5 × 2.4`. Ascends toward negative Z. The assembler scales it to the flight and storey rise. |
-| `gable_roof` | Rectangular buildings with front or side gables | `4.4 × 1.6 × 4.4`. Ridge runs along Z at X = 0, with the eaves along the long sides. Use a pitched shell with a visible roof edge and underside. |
-| `shed_roof` | Older east-wing attachment | `4.4 × 1.4 × 4.4`. Slopes across X, high at positive X in the GLB. The assembler flips it to drain outward. |
-| `hip_roof` | Older entrance-tower attachment | `4.4 × 1.5 × 4.4`. Ridge runs along Z. |
 | `roof_ridge`, `eave_trim`, `timber_beam` | When selected in the kit's finish slots for the rectangular roof | Ridge `0.6 × 0.3 × 4` and eave `0.4 × 0.4 × 4` run along Z. Rake beam `4 × 0.4 × 0.3` runs along X. |
 
 Authored compact exteriors, such as the cross-shaped chapel, construct their gable, hip, and flat roof surfaces from section data. The rectangular flat-roof path also generates its deck and parapets. A new GLB named `corner_post`, `arched_window`, `dome`, or `chimney` will not change assembly on its own. The assembler cuts door and window openings and uses the kit's sprite finish slots. It generates wall beams and corner posts from `pieces.frame`, `facade.beamHeight`, `facade.postPixels`, and `facade.trimProjection`.

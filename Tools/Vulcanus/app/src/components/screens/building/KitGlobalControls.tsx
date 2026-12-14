@@ -226,10 +226,6 @@ function StretchEditor({ kit, source, piece }: {
     <VStack align="stretch" spacing={2}>
       <PieceFront kit={kit} boxes={piece.boxes} stretch={draft} label={`${piece.id} from the front`}
         onDrag={setDraft} onDrop={() => void save(draft)} />
-      <Text fontSize="xs" color="editorMutedText">
-        At {SCALE}× pixel scale, the cross marking the piece's origin. Drag an end of a span on whole pixels: what lies
-        beyond a span moves with its end, what crosses it gets longer.
-      </Text>
       {AXES.map(({ axis, label }) => (
         <HStack key={axis} align="end" spacing={2}>
           {(['from', 'to'] as const).map((name, end) => (
@@ -267,12 +263,9 @@ export function KitGlobalControls({ kit, source }: { kit: ArchitectureKit; sourc
   const piece = boxed.find(({ id }) => id === selected) ?? boxed[0];
   return (
     <VStack align="stretch" spacing={3}>
-      <Text fontSize="xs" color="editorMutedText">
-        Shared by every kit laid from {source}; changes are saved into it at once.
-      </Text>
       {piece ? (
         <>
-          <Field label="Stretching piece" helperText="Pieces made only of boxes can stretch where they are laid.">
+          <Field label="Stretching piece">
             <CompactSelect aria-label="Stretching piece" value={piece.id} onChange={(event) => setSelected(event.target.value)}>
               {boxed.map(({ id, stretch }) => <option key={id} value={id}>{stretch ? `${id} (stretches)` : id}</option>)}
             </CompactSelect>

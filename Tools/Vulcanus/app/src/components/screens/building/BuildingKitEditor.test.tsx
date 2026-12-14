@@ -90,8 +90,10 @@ describe('3D kit editor', () => {
   });
 
   it('adds, edits and removes a window rule through kit history', () => {
+    // Edits within 800 ms merge into one history step; each edit here is its own.
+    let clock = 0;
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
     const { container } = show();
-    fireEvent.click(screen.getByText('Bays and windows', { exact: true }));
     const rules = () => useEditorStore.getState().buildingKits[0].appearance?.bays.windows ?? [];
     fireEvent.click(screen.getByText('Add window rule'));
     expect(rules()).toHaveLength(1);
@@ -106,6 +108,7 @@ describe('3D kit editor', () => {
     expect(rules()).toEqual([]);
     act(() => useEditorStore.getState().undoBuildingKit(document.id));
     expect(rules()).toHaveLength(1);
+    now.mockRestore();
   }, 30000);
 
   it('previews the selected mesh and lets authors pick a manifest', async () => {
@@ -114,6 +117,7 @@ describe('3D kit editor', () => {
       target: { value: 'arched_doorway' },
     });
     expect(screen.getByText('Preview: arched_doorway')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Pieces' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose…' }));
     await waitFor(() => expect(chooseKitManifest).toHaveBeenCalledWith('C:/project'));
   });
@@ -218,6 +222,7 @@ describe('3D kit editor', () => {
       .mockRejectedValue(new Error('test_wall: a piece needs exactly one material from the library, not 2.'));
     try {
       show();
+      fireEvent.click(screen.getByRole('tab', { name: 'Pieces' }));
       fireEvent.click(screen.getByRole('button', { name: 'Export again' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('test_wall: a piece needs exactly one material');
       expect(exportKitPieces).toHaveBeenCalledExactlyOnceWith(document.source);

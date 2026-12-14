@@ -645,6 +645,15 @@ function appendRidgeProfile(surface: Surface, ring: Ring, pixelsPerTile: number,
   }
 }
 
+/** The pieces the modules of the massing's features stand, such as columns or a balcony. */
+function featurePieces(massing: BuildingMassing, kit: ArchitectureKit, depth: number): ShellPiece[] {
+  return (massing.features ?? []).flatMap((feature) => {
+    const module = kit.appearance.modules.find(({ id }) => id === feature.module)!;
+    return module.pieces.map(({ piece, x, y, up = 0, turn = 0 }): ShellPiece => ({
+      id: piece, position: [feature.x + x, up, feature.y + y - depth], turn, exteriorOnly: true }));
+  });
+}
+
 export function assembleExterior(building: Building, sourceKit: ArchitectureKit): ShellPiece[] {
   const kit = kitForBuilding(building, sourceKit);
   const massing = building.massing!;
@@ -962,7 +971,7 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   details.push(...eaveTrim(kit, tiles, depth, roll), ...eaveFrieze(massing, kit, tiles, depth),
     ...sideEaveBoards(kit, tiles, depth, roll),
     ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth),
-    ...pitchedRoofDetails(building, kit, tiles, depth, hipEdges));
+    ...pitchedRoofDetails(building, kit, tiles, depth, hipEdges), ...featurePieces(massing, kit, depth));
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
   const surface = (id: string, geometry: Surface, material?: string, extra?: Partial<ShellPiece>): ShellPiece[] =>
     geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, exteriorOnly: true, ...extra }] : [];

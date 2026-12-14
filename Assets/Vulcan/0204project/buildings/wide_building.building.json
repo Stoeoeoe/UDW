@@ -92,6 +92,14 @@
         "bottom": 10,
         "halfStep": true
       }
+    ],
+    "features": [
+      {
+        "id": "porch",
+        "module": "ionic-portico",
+        "x": 1,
+        "y": 3
+      }
     ]
   },
   "floors": [

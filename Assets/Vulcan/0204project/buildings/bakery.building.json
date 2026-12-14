@@ -25,7 +25,15 @@
       "x": 3,
       "y": 3,
       "side": "south"
-    }
+    },
+    "features": [
+      {
+        "id": "stall",
+        "module": "market-canopy",
+        "x": 5,
+        "y": 4
+      }
+    ]
   },
   "floors": [
     {

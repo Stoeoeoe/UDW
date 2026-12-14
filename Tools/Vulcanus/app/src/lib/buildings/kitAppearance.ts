@@ -97,6 +97,19 @@ const featureModule = z.strictObject({
     bottom: z.number().min(0),
     halfStep: z.boolean().optional(),
   })),
+  /** Without it the module stamps a block; `open` modules, such as a pergola, stamp none and are only their pieces. */
+  open: z.literal(true).optional(),
+  /**
+   * Kit pieces stood with the module, positioned in tiles from its north-west corner. A piece stands centred on its
+   * point, `up` tiles above the ground, turned by `turn` quarter turns.
+   */
+  pieces: z.array(z.strictObject({
+    id: ruleId,
+    piece: z.string().min(1),
+    x: z.number(), y: z.number(),
+    up: z.number().min(0).optional(),
+    turn: z.number().int().min(0).max(3).optional(),
+  })).refine((pieces) => distinct(pieces.map(({ id }) => id)), 'Piece IDs must be unique within a module.').default([]),
 });
 
 export const FACADE_BAYS = ['edge', 'middle', 'entrance'] as const;
@@ -351,6 +364,9 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
     if (surround && (!surround.boxes || !surround.stretch?.x || !surround.stretch.y))
       problems.push(`${name} surround ${surround.id} needs to be made of boxes, with a stretch span across and up.`);
   }
+  for (const module of appearance.modules)
+    for (const { piece } of module.pieces)
+      if (!assets.geometry.some(({ id }) => id === piece)) problems.push(`Module ${module.name} stands missing piece ${piece}.`);
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
   const roofMaterials = availableKitPieces(assets, 'roofMaterial');
   for (const id of appearance.roof.wearMaterials)

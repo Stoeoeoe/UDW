@@ -39,7 +39,47 @@
     },
     "modules": [{"id": "belfry", "name": "Belfry", "width": 3, "depth": 2, "storeys": 2, "height": 7,
       "roof": {"kind": "gable", "ridge": "y", "rise": 0.75},
-      "windows": [{"id": "front", "x": 1, "y": 1, "side": "south", "size": "small", "bottom": 4.125}]}],
+      "windows": [{"id": "front", "x": 1, "y": 1, "side": "south", "size": "small", "bottom": 4.125}]},
+    {"id": "portico", "name": "Portico", "width": 4, "depth": 2, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "left", "piece": "doric_column", "x": 0.5, "y": 1},
+        {"id": "right", "piece": "doric_column", "x": 3.5, "y": 1},
+        {"id": "pediment", "piece": "pediment", "x": 2, "y": 1, "up": 3}]},
+    {"id": "ionic-portico", "name": "Ionic portico", "width": 4, "depth": 2, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "left", "piece": "ionic_column", "x": 0.65, "y": 1},
+        {"id": "right", "piece": "ionic_column", "x": 3.35, "y": 1},
+        {"id": "pediment", "piece": "pediment", "x": 2, "y": 1, "up": 3}]},
+    {"id": "loggia", "name": "Loggia", "width": 5, "depth": 2, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "left", "piece": "arcade", "x": 1.2, "y": 1},
+        {"id": "right", "piece": "arcade", "x": 3.6, "y": 1}]},
+    {"id": "garden-gate", "name": "Garden gate", "width": 5, "depth": 1, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "left", "piece": "square_pillar", "x": 0.45, "y": 0.5},
+        {"id": "gate", "piece": "arched_doorway", "x": 2.5, "y": 0.5},
+        {"id": "right", "piece": "square_pillar", "x": 4.55, "y": 0.5}]},
+    {"id": "garden-wall", "name": "Garden wall", "width": 7, "depth": 1, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "window", "piece": "arched_window", "x": 2, "y": 0.5},
+        {"id": "niche", "piece": "wall_niche", "x": 5.5, "y": 0.5}]},
+    {"id": "balcony", "name": "Balcony", "width": 3, "depth": 2, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "balcony", "piece": "balcony", "x": 1.5, "y": 0.7, "up": 3},
+        {"id": "brace", "piece": "diagonal_brace", "x": 1.5, "y": 0.15, "up": 0.9}]},
+    {"id": "pergola-terrace", "name": "Pergola terrace", "width": 4, "depth": 4, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "plinth", "piece": "stepped_plinth", "x": 2, "y": 2},
+        {"id": "pergola", "piece": "pergola", "x": 2, "y": 2, "up": 0.7}]},
+    {"id": "market-canopy", "name": "Market canopy", "width": 3, "depth": 2, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "canopy", "piece": "canopy", "x": 1.5, "y": 1}]},
+    {"id": "buttress", "name": "Buttress", "width": 2, "depth": 1, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "buttress", "piece": "buttress", "x": 1, "y": 0.4}]},
+    {"id": "entrance-ramp", "name": "Entrance ramp", "width": 3, "depth": 2, "storeys": 1, "roof": {"kind": "flat"}, "windows": [], "open": true,
+      "pieces": [
+        {"id": "ramp", "piece": "ramp", "x": 1.5, "y": 0.7}]}],
     "adornments": {
       "weathering": {"scalePixels": 14, "shadeStep": 0.08, "patchShades": 0, "dampShades": 3, "dampPixels": 14, "streakPixels": 16},
       "rules": [

@@ -47,7 +47,7 @@ export function KitBayControls({ settings, onChange }: { settings: Settings; onC
                 ))}
               </HStack>
             </Field>
-            <Field label="Storeys" helperText="Counted from the ground storey, 0, separated by commas. Empty for every storey.">
+            <Field label="Storeys">
               <CompactInput aria-label="Storeys" key={rule.storeys.join()} defaultValue={rule.storeys.join(', ')}
                 onBlur={({ currentTarget }) => {
                   const storeys = currentTarget.value.split(',').map((text) => text.trim()).filter(Boolean).map(Number);

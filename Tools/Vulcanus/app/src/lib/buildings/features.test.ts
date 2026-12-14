@@ -5,9 +5,9 @@ import desertDocument from '../../../../../../Assets/Vulcan/0204project/kits/mid
 import chapelHouse from '../../../../../../Assets/Vulcan/0204project/buildings/chapel.building.json';
 import type { Building } from '../../types/building';
 import { parseArchitectureKit } from './architectureKit';
-import { exteriorProblems } from './exterior';
+import { assembleExterior, exteriorProblems } from './exterior';
 import { libraryMaterials } from './materialLibrary.fixture';
-import { appearanceSchema, defaultKitAppearance } from './kitAppearance';
+import { appearanceProblems, appearanceSchema, defaultKitAppearance } from './kitAppearance';
 import { stampFeature, withFeature } from './features';
 import { withoutFeature } from './massingEdit';
 import { farmhouse } from './farmhouse.fixture';
@@ -51,4 +51,19 @@ it("stamps the Mediterranean kit's belfry into exactly the chapel's authored mas
   const desertKit = { ...parseArchitectureKit(desertDocument.source, manifest, libraryMaterials),
     appearance: appearanceSchema.parse(desertDocument.appearance) };
   expect(exteriorProblems(chapel, desertKit)).toContain('The kit has no module belfry, placed as belfry.');
+});
+
+it('stands the pieces of an open module without a block, and flags a piece the kit lacks', () => {
+  const kit = { ...parseArchitectureKit(mediterraneanKit.source, manifest, libraryMaterials),
+    appearance: appearanceSchema.parse(mediterraneanKit.appearance) };
+  const portico = kit.appearance.modules.find(({ id }) => id === 'portico')!;
+  const building = farmhouse();
+  const placed = stampFeature(building.massing!, portico, { id: 'porch', module: 'portico', x: 2, y: 5 });
+  expect(placed.blocks).toEqual(building.massing!.blocks);
+  const depth = Math.max(...placed.blocks.map(({ y, depth: d }) => y + d));
+  const columns = assembleExterior({ ...building, massing: placed }, kit).filter(({ id }) => id === 'doric_column');
+  expect(columns.map(({ position }) => position)).toEqual([[2.5, 0, 6 - depth], [5.5, 0, 6 - depth]]);
+  expect(appearanceProblems(kit.appearance, kit)).toEqual([]);
+  const missing = appearanceSchema.parse({ ...kit.appearance, modules: [{ ...portico, pieces: [{ id: 'a', piece: 'no_such_piece', x: 0, y: 0 }] }] });
+  expect(appearanceProblems(missing, kit)).toContain('Module Portico stands missing piece no_such_piece.');
 });

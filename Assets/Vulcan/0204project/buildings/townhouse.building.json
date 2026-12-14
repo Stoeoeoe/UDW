@@ -25,7 +25,21 @@
       "x": 3,
       "y": 3,
       "side": "south"
-    }
+    },
+    "features": [
+      {
+        "id": "porch",
+        "module": "portico",
+        "x": 2,
+        "y": 4
+      },
+      {
+        "id": "balcony",
+        "module": "balcony",
+        "x": 5,
+        "y": 4
+      }
+    ]
   },
   "floors": [
     {

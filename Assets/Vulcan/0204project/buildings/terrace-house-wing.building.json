@@ -70,6 +70,14 @@
         "size": "small",
         "bottom": 0.875
       }
+    ],
+    "features": [
+      {
+        "id": "loggia",
+        "module": "loggia",
+        "x": 2,
+        "y": 5
+      }
     ]
   },
   "floors": [

@@ -11,13 +11,14 @@ type Feature = NonNullable<BuildingMassing['features']>[number];
  */
 export function stampFeature(massing: BuildingMassing, module: Module, feature: Feature): BuildingMassing {
   const { id, x, y } = feature;
-  const { width, depth, storeys, height, roof, windows } = module;
+  const { width, depth, storeys, height, roof, windows, open } = module;
   const features = massing.features ?? [];
   return {
     ...massing,
     features: features.some((entry) => entry.id === id)
       ? features.map((entry) => entry.id === id ? feature : entry) : [...features, feature],
-    blocks: [...massing.blocks.filter((block) => block.feature !== id), { id, x, y, width, depth, storeys, ...(height === undefined ? {} : { height }), roof, feature: id }],
+    blocks: [...massing.blocks.filter((block) => block.feature !== id),
+      ...(open ? [] : [{ id, x, y, width, depth, storeys, ...(height === undefined ? {} : { height }), roof, feature: id }])],
     windows: [...(massing.windows ?? []).filter((window) => window.feature !== id),
       ...windows.map(({ id: windowId, x: dx, y: dy, ...window }) => ({
         id: `${id}-${windowId}`, x: x + dx, y: y + dy, ...window, feature: id }))],
