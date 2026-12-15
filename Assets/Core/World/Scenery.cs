@@ -145,7 +145,7 @@ namespace Core.World
             {
                 var count = curve.Points.Count;
                 var segments = curve.Closed ? count : count - 1;
-                var feet = CliffMeshBuilder.Feet(curve, definition);
+                var wall = CliffMeshBuilder.ResolveWall(curve, heights, definition);
                 List<Vector2> run = null;
                 var runKind = -1;
                 for (var i = 0; i < segments; i++)
@@ -154,10 +154,12 @@ namespace Core.World
                 for (var piece = 0; piece < Pieces(i); piece++)
                 {
                     var pieces = Pieces(i);
-                    Vector2 start = curve.Points[i] * texel, end = curve.Points[(i + 1) % count] * texel;
-                    Vector2 a = Vector2.Lerp(start, end, (float)piece / pieces), b = Vector2.Lerp(start, end, (float)(piece + 1) / pieces);
-                    Vector2 footA = Vector2.Lerp(feet[i], feet[(i + 1) % count], (float)piece / pieces),
-                        footB = Vector2.Lerp(feet[i], feet[(i + 1) % count], (float)(piece + 1) / pieces);
+                    var start = wall[i];
+                    var end = wall[(i + 1) % count];
+                    float startFraction = (float)piece / pieces;
+                    float endFraction = (float)(piece + 1) / pieces;
+                    Vector2 a = Vector2.Lerp(start.Lip, end.Lip, startFraction), b = Vector2.Lerp(start.Lip, end.Lip, endFraction);
+                    Vector2 footA = Vector2.Lerp(start.Foot, end.Foot, startFraction), footB = Vector2.Lerp(start.Foot, end.Foot, endFraction);
                     var middle = (a + b) * 0.5f;
                     var low = new Vector2(b.y - a.y, a.x - b.x).normalized;
                     // The ground behind sits above this level under a taller cliff's wall; beside a ramp it sits lower.
@@ -308,6 +310,63 @@ namespace Core.World
             collision.transform.position = Origin;
             AddEdges(collision, heights, static (a, b) =>
                 !float.IsNegativeInfinity(a) && !float.IsNegativeInfinity(b) && a < SeaLevel != b < SeaLevel);
+        }
+
+        /// <summary>
+        /// Adds island blockers in map coordinates under the physical terrain root. Shore and enclosure walls use the
+        /// same paths as their 2D counterparts; ponds and trees use their gameplay tile footprints.
+        /// </summary>
+        public void CreateIslandBlockers(Transform parent, TerrainHeightField heights,
+            IEnumerable<Vector2Int> trees, IEnumerable<Vector2Int> water)
+        {
+            float bottom = -1, top = heights.TopLevel + 2;
+            foreach (var name in new[] { "Shore collision", "Enclosure" })
+            {
+                var vertices = new List<Vector3>();
+                var triangles = new List<int>();
+                foreach (var edge in _parent.Find(name).GetComponentsInChildren<EdgeCollider2D>())
+                {
+                    var points = edge.points;
+                    for (var i = 1; i < points.Length; i++)
+                    {
+                        var a = points[i - 1] + edge.offset;
+                        var b = points[i] + edge.offset;
+                        int first = vertices.Count;
+                        vertices.Add(new Vector3(a.x, a.y, -bottom));
+                        vertices.Add(new Vector3(b.x, b.y, -bottom));
+                        vertices.Add(new Vector3(b.x, b.y, -top));
+                        vertices.Add(new Vector3(a.x, a.y, -top));
+                        // Walls must block from either side, including a drop into an enclosed pocket.
+                        triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3,
+                            first + 2, first + 1, first, first + 3, first + 2, first });
+                    }
+                }
+
+                if (vertices.Count > 0)
+                {
+                    var mesh = new Mesh { name = $"3D {name}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                    mesh.SetVertices(vertices);
+                    mesh.SetTriangles(triangles, 0);
+                    mesh.RecalculateBounds();
+                    _owned.Add(mesh);
+                    var walls = new GameObject($"3D {name}", typeof(MeshCollider));
+                    walls.transform.SetParent(parent, false);
+                    walls.GetComponent<MeshCollider>().sharedMesh = mesh;
+                }
+            }
+
+            foreach (var tile in trees) AddTile(tile, "Tree collision");
+            foreach (var tile in water)
+                if (!_maps.Sea[tile.y * _maps.Width + tile.x]) AddTile(tile, "Pond collision");
+
+            void AddTile(Vector2Int tile, string name)
+            {
+                var holder = new GameObject($"{name} {tile.x},{tile.y}", typeof(BoxCollider));
+                holder.transform.SetParent(parent, false);
+                var box = holder.GetComponent<BoxCollider>();
+                box.center = new Vector3(tile.x + 0.5f, tile.y + 0.5f, -(bottom + top) * 0.5f);
+                box.size = new Vector3(1, 1, top - bottom);
+            }
         }
 
         /// <summary>

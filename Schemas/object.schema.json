@@ -75,6 +75,115 @@
         }
       }
     },
+    "furnishing": {
+      "type": "object",
+      "description": "How an interior bake stands the object in a room.",
+      "additionalProperties": false,
+      "properties": {
+        "stance": {
+          "type": "string",
+          "enum": [
+            "back-wall",
+            "back-corner",
+            "wall",
+            "corner",
+            "free",
+            "wall-hung",
+            "rug",
+            "doormat"
+          ],
+          "description": "back-wall: its back to the north wall; back-corner: in a north corner, its back to the north wall against a west or east wall; wall: against the north, west or east wall, as the south wall is cut away in the view; corner: where two walls meet; free: clear of every wall; wall-hung: hung on the face of a room's north wall, hang pixels above the floor, taking no floor; rug: lies on open floor; doormat: lies inside a door. Rugs and door mats lie under everything on whole tiles and take no floor. Without a stance it stands anywhere."
+        },
+        "hang": {
+          "type": "number",
+          "minimum": 0,
+          "description": "For wall-hung objects: pixels from the floor up to the object's bottom. Default 0."
+        },
+        "clearance": {
+          "type": "array",
+          "description": "Floor kept walkable around the object, as rectangles of tiles from its top-left; they may reach outside its own tiles.",
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "depth"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "depth": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How often it is chosen against the other objects with the same tag. Default 1."
+        },
+        "slots": {
+          "type": "array",
+          "description": "Places for other objects that come with this one: stools at a table, a candle on a nightstand.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "tag",
+              "kind",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "An object with this tag is chosen at random."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "beside",
+                  "on",
+                  "under"
+                ],
+                "description": "beside: stands on the floor near the point, taking its footprint; on: stands on this object, drawn over it; under: lies flat under this object on the whole tiles nearest the point, like a rug."
+              },
+              "x": {
+                "type": "number",
+                "description": "Where the chosen object's bottom centre goes, in pixels from this object's top-left."
+              },
+              "y": {
+                "type": "number"
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How likely the slot is filled. Default 1."
+              }
+            }
+          }
+        }
+      }
+    },
     "folderPath": {
       "type": "string"
     }

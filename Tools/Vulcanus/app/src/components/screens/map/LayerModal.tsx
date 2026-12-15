@@ -11,6 +11,7 @@ import {
   Input,
   Select,
   FormControl,
+  Checkbox,
   Text,
   VStack,
 } from '@chakra-ui/react';
@@ -26,6 +27,7 @@ export interface LayerFormData {
   zOrder: number;
   icon: string;
   sortingLayer: SortingLayer;
+  floorSurface: boolean;
   /** The floor the layer shows on; empty for every floor. Only on maps with floors. */
   floor: string;
 }
@@ -68,6 +70,7 @@ export const LayerModal: React.FC<LayerModalProps> = ({
   lockedKinds,
 }) => {
   const floors = useEditorStore((state) => state.currentMap?.floors);
+  const indoor = useEditorStore((state) => state.currentMap?.metadata?.locationType === 'Indoor');
   const nameInputRef = React.useRef<HTMLInputElement>(null);
   const kindOptions =
     lockedKinds && lockedKinds.length > 0
@@ -199,6 +202,16 @@ export const LayerModal: React.FC<LayerModalProps> = ({
                   ) : null
                 }
               </form.Subscribe>
+
+              {indoor && <form.Subscribe selector={(state) => state.values.kind}>
+                {(kind) => (kind === 'visual' || kind === 'terrain') && (
+                  <form.Field name="floorSurface">
+                    {(field) => <Checkbox isChecked={field.state.value} onChange={(e) => field.handleChange(e.target.checked)}>
+                      Floor surface (populated tiles support characters)
+                    </Checkbox>}
+                  </form.Field>
+                )}
+              </form.Subscribe>}
 
               {floors?.length ? (
                 <form.Field name="floor">

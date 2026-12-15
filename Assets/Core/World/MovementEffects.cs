@@ -125,7 +125,6 @@ namespace Core.World
         private TerrainMovement _movement;
         internal TerrainMovement Movement => _movement;
         private GameCharacter _character;
-        private Rigidbody2D _body;
         private UrCharacterAnimator _animator;
 
         /// <summary>Seconds of running until the next footstep puff.</summary>
@@ -155,7 +154,6 @@ namespace Core.World
             _movement = GetComponent<TerrainMovement>();
             if (!_movement) throw new InvalidOperationException($"Character '{name}' needs its terrain movement first.");
             _character = GetComponent<GameCharacter>();
-            _body = GetComponent<Rigidbody2D>();
             _animator = GetComponentInChildren<UrCharacterAnimator>(true);
             if (!_animator) throw new InvalidOperationException($"Character '{name}' needs an animator to land with.");
             _movement.TookOff += OnTookOff;
@@ -271,7 +269,7 @@ namespace Core.World
                 return;
             }
 
-            var velocity = _body.linearVelocity;
+            var velocity = _character.Controller.CurrentVelocity;
             var speed = velocity.magnitude;
             if (Time.time - _fastAt <= SkidWindow && speed > 1 && Vector2.Dot(velocity, _fastDirection) < 0)
             {

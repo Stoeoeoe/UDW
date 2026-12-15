@@ -304,6 +304,7 @@ namespace Core.Location
 
             // Custom placement runs after location listeners restore persistent objects, including the home bed.
             placeCharacter?.Invoke(character);
+            character.BindIndoorTraversal();
             if (reveal) yield return _urGUIManager.RevealScene(character.transform);
             
             SceneReady = true;

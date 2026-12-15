@@ -22,6 +22,7 @@ namespace Core.Items
     public class WorldItem : MonoBehaviour
     {
         [Inject] private ItemManager _itemManager;
+        [Inject] private CharacterManager _characters;
 
         [SerializeField] private ItemDefinition item;
         [SerializeField] private int quantity = 1;
@@ -146,12 +147,26 @@ namespace Core.Items
         private void Update()
         {
             if (Time.unscaledTime < _pickupAvailableAt) return;
-            if (!_target) return;
-
             var mgr = _itemManager;
-            var targetPosition = _character.CharacterCenter.position;
-
-            float dist = Vector2.Distance(transform.position, targetPosition);
+            Vector3 targetPosition;
+            float dist;
+            var player = _characters.MainCharacter;
+            if (player && player.TryGetComponent<TerrainMovement>(out var movement) && movement.HasPhysicalBody)
+            {
+                if (!movement.TryGetPickupReach(transform.position, mgr.MagnetRadius, out var feet, out dist))
+                {
+                    if (_target) ClearTarget();
+                    return;
+                }
+                if (!_target) SetTarget(player, player.transform);
+                targetPosition = new Vector3(feet.x, feet.y, transform.position.z);
+            }
+            else
+            {
+                if (!_target) return;
+                targetPosition = _character.CharacterCenter.position;
+                dist = Vector2.Distance(transform.position, targetPosition);
+            }
 
             if (dist <= mgr.PickupRadius)
             {
@@ -178,15 +193,24 @@ namespace Core.Items
             if (_target != null) return;
             if (!other.CompareTag("Player")) return;
 
-            _target = other.transform;
-            _character = other.GetComponentInParent<GameCharacter>();
+            SetTarget(other.GetComponentInParent<GameCharacter>(), other.transform);
+        }
+
+        private void SetTarget(GameCharacter character, Transform target)
+        {
+            _target = target;
+            _character = character;
             _visual?.PlayEnterZone();
         }
 
         private void OnTriggerExit2D(Collider2D other)
         {
             if (other.transform != _target) return;
+            ClearTarget();
+        }
 
+        private void ClearTarget()
+        {
             _target = null;
             _character = null;
             CancelFade();

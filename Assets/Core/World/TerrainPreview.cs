@@ -22,14 +22,17 @@ namespace Core.World
         private Material _material;
         private GameObject _land;
         private LowResCamera _camera;
+        private Transform _surfaceTransform;
 
         /// <summary>Builds the mesh and starts drawing it into every Scene view, hiding the land and the camera's game
         /// image there.</summary>
         public void Show(TerrainHeightField heights, GroundMaterialMap materials, Material material, GameObject land,
-            LowResCamera pixelCamera)
+            LowResCamera pixelCamera, MeshCollider collision)
         {
             if (!material) throw new ArgumentNullException(nameof(material), "The terrain preview needs its material.");
-            _mesh = Build(heights, materials);
+            // The legacy course has only a height field. On imported maps, show the mesh the capsule hits.
+            _mesh = collision ? BuildCollisionPreview(collision.sharedMesh, materials) : Build(heights, materials);
+            _surfaceTransform = collision ? collision.transform : transform;
             _material = material;
             _land = land;
             _camera = pixelCamera;
@@ -49,7 +52,7 @@ namespace Core.World
         private void DrawInSceneView(ScriptableRenderContext context, UnityEngine.Camera camera)
         {
             if (camera.cameraType != CameraType.SceneView) return;
-            Graphics.DrawMesh(_mesh, transform.localToWorldMatrix, _material, gameObject.layer, camera);
+            Graphics.DrawMesh(_mesh, _surfaceTransform.localToWorldMatrix, _material, gameObject.layer, camera);
         }
 
         private void OnDestroy()
@@ -72,6 +75,27 @@ namespace Core.World
         };
 
         private static readonly Color FaceColor = new(0.46f, 0.42f, 0.38f);
+
+        private static Mesh BuildCollisionPreview(Mesh source, GroundMaterialMap materials)
+        {
+            var mesh = Instantiate(source);
+            mesh.name = "Terrain collision preview";
+            var vertices = mesh.vertices;
+            var triangles = mesh.triangles;
+            var colors = new Color[vertices.Length];
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                var normal = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]).normalized;
+                var center = (vertices[a] + vertices[b] + vertices[c]) / 3;
+                int x = Mathf.Clamp(Mathf.FloorToInt(center.x * GroundMaterialMap.CellsPerTile), 0, materials.Width - 1);
+                int y = Mathf.Clamp(Mathf.FloorToInt(center.y * GroundMaterialMap.CellsPerTile), 0, materials.Height - 1);
+                var color = normal.z < -0.5f ? TopColors[(int)materials.At(x, y)] : FaceColor;
+                colors[a] = colors[b] = colors[c] = color.linear;
+            }
+            mesh.colors = colors;
+            return mesh;
+        }
 
         public static Mesh Build(TerrainHeightField heights, GroundMaterialMap materials)
         {

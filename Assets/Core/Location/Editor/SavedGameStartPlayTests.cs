@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using Core.Common.Editor;
 using Core.Game;
+using Core.Tile;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -35,15 +36,13 @@ namespace Core.Location.Editor
 
             // Save in a different map than the one that will be open when the game starts again.
             var level = LiveGame.Get<LevelManager>();
-            var other = LiveGame.Get<DefinitionCatalog>().All<LocationData>()
-                .First(location => location.Id != level.CurrentLocationData.Id &&
-                                   location.ScenePath.StartsWith("Assets/Scenes/Maps/", StringComparison.Ordinal));
+            var other = LiveGame.Get<DefinitionCatalog>().All<LocationData>().Single(location => location.Id == "base:indoor");
             Assert.That(level.LoadLocation(other, null, Vector2.down), Is.True);
             yield return WaitUntilReady(() => level.CurrentLocationData.Id == other.Id);
 
             var player = LiveGame.Player;
-            player.transform.position += new Vector3(1.5f, 0f, 0f);
-            player.Orientation.ForceDirection(Vector2.left);
+            MapManager.PlaceCharacterAt(player, player.transform.position + new Vector3(1.5f, 0f, 0f), Vector2.left);
+            Assert.That(player.PhysicalTerrain.OnGround, Is.True);
             var slot = "test-" + Guid.NewGuid().ToString("N");
             LiveGame.Get<GameStateManager>().Save(slot);
             SessionState.SetString(SlotKey, slot);
@@ -62,8 +61,38 @@ namespace Core.Location.Editor
             Assert.That(LiveGame.Get<LevelManager>().CurrentLocationData.Id, Is.EqualTo(SessionState.GetString(LocationKey, "")));
             Assert.That(Vector2.Distance(LiveGame.Player.transform.position, new Vector2(expected[0], expected[1])), Is.LessThan(0.05f));
             Assert.That(LiveGame.Player.Orientation.FacingDirection, Is.EqualTo(Vector2.left));
+            Assert.That(LiveGame.Player.PhysicalTerrain.OnGround, Is.True, "The saved position must regain its indoor floor.");
             Assert.That(LiveGame.Get<GameStateManager>().CurrentSlot, Is.EqualTo(SessionState.GetString(SlotKey, "")));
             Assert.That(SessionState.GetString(SystemRoot.EditorStartSlotKey, ""), Is.Empty, "A start request is used once.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheAuthoredIndoorExitReturnsThePhysicalPlayerToTheVillage()
+        {
+            EditorSceneManager.OpenScene(MapScene, OpenSceneMode.Single);
+            yield return new EnterPlayMode();
+            yield return WaitUntilReady(null);
+
+            var level = LiveGame.Get<LevelManager>();
+            var maps = LiveGame.Get<MapManager>();
+            var entrance = maps.CurrentMap.GetComponentsInChildren<LocationLink>()
+                .Single(link => link.TargetLocationId == "base:indoor");
+            var village = level.CurrentLocationData.Id;
+            entrance.TriggerInteraction(LiveGame.Player);
+            yield return WaitUntilReady(() => level.CurrentLocationData.Id == "base:indoor");
+
+            var player = LiveGame.Player;
+            Assert.That(player.PhysicalTerrain, Is.Not.Null);
+            Assert.That(player.PhysicalTerrain.OnGround, Is.True);
+            var exit = maps.CurrentMap.GetComponentsInChildren<LocationLink>().Single(link => link.TargetLocationId == village);
+            var route = ((Vector2)exit.GetComponent<Collider2D>().bounds.center - player.PhysicalTerrain.GroundPoint).normalized;
+            for (int step = 0; level.SceneReady && level.CurrentLocationData.Id == "base:indoor" && step < 60; step++)
+            {
+                player.Controller.MoveOnTerrain(route * 2f);
+                yield return new WaitForFixedUpdate();
+            }
+            yield return WaitUntilReady(() => level.CurrentLocationData.Id == village);
+            Assert.That(LiveGame.Player.GetComponent<Rigidbody2D>().simulated, Is.True);
         }
 
         [UnityTearDown]

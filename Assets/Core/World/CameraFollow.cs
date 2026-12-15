@@ -35,7 +35,6 @@ namespace Core.World
         private UnityEngine.Camera _mainCamera;
         private int _mainCameraMask;
         private TerrainMovement _target;
-        private Rigidbody2D _body;
         private Vector2 _lead, _leadVelocity;
 
         /// <summary>When the camera last dipped, and how far, in tiles.</summary>
@@ -75,7 +74,6 @@ namespace Core.World
         {
             if (_target) _target.Landed -= OnLanded;
             _target = target;
-            _body = target.GetComponent<Rigidbody2D>();
             target.Landed += OnLanded;
         }
 
@@ -104,7 +102,7 @@ namespace Core.World
         private void LateUpdate()
         {
             if (!_target) return;
-            var lead = Vector2.ClampMagnitude(_body.linearVelocity * leadTime, leadMax);
+            var lead = Vector2.ClampMagnitude(_target.PlanarVelocity * leadTime, leadMax);
             _lead = Vector2.SmoothDamp(_lead, lead, ref _leadVelocity, leadSmoothing);
             var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
             var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);

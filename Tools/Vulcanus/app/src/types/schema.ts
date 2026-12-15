@@ -215,6 +215,8 @@ export interface Layer {
   // Sorting layer governs how visual/tile layers are sorted at runtime.
   // 'ground' uses the layer's fixed zOrder; 'above' always renders on top.
   sortingLayer?: SortingLayer;
+  /** Each populated tile supplies an indoor floor surface on this layer's floor. */
+  floorSurface?: boolean;
   icon?: string; // Optional icon identifier
   // For tile-like layers this holds encoded tile IDs, row-major [y][x]
   data?: (number | null)[][]; // Encoded tile IDs (tiles only)

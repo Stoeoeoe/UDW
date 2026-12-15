@@ -32,6 +32,7 @@ namespace Core.World
         private float _leapFall;
         private SpriteRenderer _airShadow;
         private Sprite[] _airShadowSizes;
+        private (float Height, bool InAir, float? ShadowHeight)? _resolvedPose;
 
         /// <summary>Height in the air, in tiles, over which the air shadow steps to its next smaller size.</summary>
         private const float ShadowStep = 0.5f;
@@ -105,10 +106,17 @@ namespace Core.World
         }
 
         /// <summary>Whether the sprite is in the air, hopping or leaping.</summary>
-        public bool InAir => _hopDuration > 0 && Time.time - _hopStart < _hopDuration;
+        public bool InAir => _resolvedPose?.InAir ?? (_hopDuration > 0 && Time.time - _hopStart < _hopDuration);
+
+        internal SpriteRenderer AirShadow => _airShadow;
 
         /// <summary>Seconds until the sprite touches down; zero or less on the ground.</summary>
-        public float AirTimeLeft => _hopStart + _hopDuration - Time.time;
+        public float AirTimeLeft => _resolvedPose == null ? _hopStart + _hopDuration - Time.time : float.PositiveInfinity;
+
+        internal void SetResolvedPose(float height, bool inAir, float? shadowHeight) =>
+            _resolvedPose = (height, inAir, shadowHeight);
+
+        internal void ClearResolvedPose() => _resolvedPose = null;
 
         /// <summary>
         /// A shadow lying flat on the ground under the sprite's ground point, shown only while the sprite is in the air,
@@ -156,14 +164,19 @@ namespace Core.World
             var hop = _hopDuration > 0 ? (Time.time - _hopStart) / _hopDuration : 1;
             if (hop < 1 && _leaping) level = _leapFrom + _leapRise * hop - _leapFall * hop * hop;
             else if (hop < 1) level += 4 * _hopHeight * hop * (1 - hop);
+            if (_resolvedPose is { } pose) level = pose.Height;
+            float? shadowHeight = _resolvedPose is { } physical ? physical.ShadowHeight : groundLevel;
             if (_airShadow)
             {
-                _airShadow.enabled = hop < 1;
-                var size = Mathf.Clamp(Mathf.FloorToInt((level - groundLevel) / ShadowStep), 0, _airShadowSizes.Length - 1);
-                _airShadow.sprite = _airShadowSizes[size];
-                // Flat on the ground plane, a hair above the land so it draws over it.
-                _airShadow.transform.SetPositionAndRotation(
-                    new Vector3(Snap(ground.x), Snap(ground.y), -(groundLevel + 0.01f)), Quaternion.identity);
+                _airShadow.enabled = InAir && shadowHeight.HasValue;
+                if (_airShadow.enabled)
+                {
+                    var support = shadowHeight.Value;
+                    var size = Mathf.Clamp(Mathf.FloorToInt((level - support) / ShadowStep), 0, _airShadowSizes.Length - 1);
+                    _airShadow.sprite = _airShadowSizes[size];
+                    _airShadow.transform.SetPositionAndRotation(
+                        new Vector3(Snap(ground.x), Snap(ground.y), -(support + 0.01f)), Quaternion.identity);
+                }
             }
 
             // Snap the sprite's lower-left corner to world texels, then offset back to the pivot.

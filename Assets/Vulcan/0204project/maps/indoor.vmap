@@ -328,6 +328,7 @@
     {
       "id": "layer-1793453797362",
       "name": "Bottom",
+      "floorSurface": true,
       "kind": "visual",
       "visible": true,
       "locked": false,

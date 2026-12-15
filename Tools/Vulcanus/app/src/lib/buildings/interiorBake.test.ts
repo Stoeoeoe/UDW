@@ -398,6 +398,7 @@ describe('bakeInteriorMap', () => {
       ['baked-floor_1-floor', 'floor_1'], ['baked-floor_1-walls', 'floor_1'],
       ['baked-floor_2-floor', 'floor_2'], ['baked-floor_2-walls', 'floor_2'],
     ]);
+    expect(map.layers.map(({ floorSurface }) => floorSurface)).toEqual([true, undefined, true, undefined]);
   });
 
   it('rebakes only baked content and keeps hand work, renamed floors and other tilesets', () => {

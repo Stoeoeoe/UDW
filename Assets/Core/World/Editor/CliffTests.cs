@@ -38,6 +38,55 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void AuthoredTerraceStopsTheCapsuleBelowTheCliffLip()
+        {
+            const string mapPath = "Assets/Vulcan/0204project/maps/authored-terrace.vmap";
+            var mapAsset = AssetDatabase.LoadAssetAtPath<GameObject>(mapPath);
+            Assert.That(mapAsset, Is.Not.Null);
+            var map = Object.Instantiate(mapAsset, new Vector3(1000, 1000, 0), Quaternion.identity);
+            _created.Add(map);
+            var ground = map.GetComponentInChildren<MeshCollider>();
+            Assert.That(ground, Is.Not.Null, "Authored Terrace must import its 3D terrain.");
+
+            var actor = new GameObject("Terrace test character");
+            _created.Add(actor);
+            var shape = new GameObject("Capsule", typeof(CapsuleCollider));
+            shape.transform.SetParent(actor.transform, false);
+            var capsule = shape.GetComponent<CapsuleCollider>();
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Character/Player/TestCharacter.prefab");
+            var box = prefab.GetComponent<BoxCollider2D>();
+            capsule.direction = 2;
+            capsule.radius = Mathf.Min(box.size.x, box.size.y) / 2;
+            capsule.height = 1.5f;
+            capsule.center = new Vector3(0, 0, -capsule.height / 2);
+            var body = new TerrainBody3D(actor.transform, capsule, Vector2.zero, 1 << ground.gameObject.layer);
+
+            // Straight south-facing wall away from the ramp and ladder.
+            var expectedEdge = (Vector2)ground.transform.position + new Vector2(38.5f, 30);
+            Physics.SyncTransforms();
+            Assert.That(ground.Raycast(new Ray(new Vector3(expectedEdge.x, expectedEdge.y - 1, -0.5f),
+                Vector3.up), out var wall, 2), Is.True);
+            Assert.That(wall.point.y, Is.EqualTo(expectedEdge.y).Within(2 * Texel));
+            var edge = (Vector2)wall.point;
+            body.PlaceOnGround(edge - Vector2.up * 0.45f, 0);
+            const float step = 0.02f;
+            var launchStep = new Vector3(0, 9 * step, -0.2f);
+            body.Move(launchStep, step, followGround: false, out _);
+            body.Move(launchStep, step, followGround: false, out _);
+
+            Assert.That(-body.Position.z, Is.InRange(0.3f, 0.6f));
+            Assert.That(body.Position.y, Is.LessThanOrEqualTo(edge.y - capsule.radius + 0.02f),
+                "The capsule must stay south of the face while its feet are below the lip.");
+
+            body.Move(Vector3.back * 0.9f, step, followGround: false, out _);
+            body.Move(Vector3.up * 0.8f, step, followGround: false, out _);
+            body.Move(Vector3.forward * 0.6f, step, followGround: false, out _);
+            Assert.That(body.Position.y, Is.GreaterThan(edge.y));
+            Assert.That(body.IsGrounded, Is.True);
+            Assert.That(-body.Position.z, Is.EqualTo(1).Within(0.02f));
+        }
+
+        [Test]
         public void AStraightCliffIsOneOutlineAlongItsEdgeWithTheHighGroundOnTheLeft()
         {
             var maps = Terrace(6, 4, 2);
@@ -295,12 +344,12 @@ namespace Core.World.Editor
             var definition = Definition();
             var curve = CliffOutlines.Trace(heights, maps, 1).Single();
 
-            var feet = CliffMeshBuilder.Feet(curve, definition);
+            var feet = CliffMeshBuilder.ResolveWall(curve, heights, definition);
 
             // The edge wobbles a little, so the foot stands out by the lean, eastwards.
             for (var i = 0; i < feet.Length; i++)
             {
-                var lean = feet[i] - curve.Points[i] * Texel;
+                var lean = feet[i].Foot - feet[i].Lip;
                 Assert.That(lean.magnitude, Is.EqualTo(definition.leanTexels * Texel).Within(0.01f));
                 Assert.That(lean.x, Is.GreaterThan(0.9f * lean.magnitude));
             }

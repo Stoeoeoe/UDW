@@ -304,6 +304,80 @@ namespace Core.Tile.Editor
             Assert.That(floors.Select(floor => floor.gameObject.activeSelf), Is.EqualTo(new[] { false, true }));
         }
 
+        [Test]
+        public void FloorSurfaceTilemapsPreserveCoverageAndFloorMembership()
+        {
+            AddFloors();
+            _mapJson["layers"][0]["floorSurface"] = true;
+            _mapJson["layers"].Last!["floorSurface"] = true;
+            _mapJson["spatialPrimitives"]["collisions"] = JArray.Parse(
+                "[{'id':'upper-wall','floor':'upper','shape':'rectangle','position':[16,16],'size':[32,16]}]");
+            var map = Object.Instantiate(ImportMap().gameObject);
+            _views.Add(map);
+            var imported = map.GetComponent<VulcanusImportedMap>();
+            Assert.That(imported.FloorSurfaces.Select(layer => layer.name), Is.EqualTo(new[] { "Terrain", "Upper tiles" }));
+            Assert.That(imported.FloorSurfaces[0].HasTile(new Vector3Int(0, 3, 0)), Is.True);
+            Assert.That(imported.FloorSurfaces[0].HasTile(new Vector3Int(1, 3, 0)), Is.False);
+            Assert.That(imported.FloorSurfaces[0].GetComponentInParent<MapFloor>(true), Is.Null);
+            var upper = imported.FloorSurfaces[1];
+            Assert.That(upper.GetComponentInParent<MapFloor>(true).FloorId, Is.EqualTo("upper"));
+            var upperSupport = upper.GetComponentInChildren<BoxCollider>(true);
+            Assert.That(upperSupport.gameObject.activeInHierarchy, Is.False);
+            var upperWall = upper.GetComponentInParent<MapFloor>(true).GetComponentsInChildren<MeshCollider>(true)
+                .Single(collider => collider.transform.parent.name == "upper-wall");
+            Assert.That(upperWall.gameObject.activeInHierarchy, Is.False);
+            MapFloor.ShowFloorOf(upper);
+            Assert.That(upperSupport.gameObject.activeInHierarchy, Is.True);
+            Physics.SyncTransforms();
+            Assert.That(upperWall.Raycast(new Ray(new Vector3(0.5f, 2f, -0.75f), Vector3.right), out var hit, 1), Is.True);
+            Assert.That(hit.point.x, Is.EqualTo(1).Within(0.01f));
+        }
+
+        [Test]
+        public void AuthoredIndoorUsesBottomLayerForFloorSurface()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vulcan/0204project/maps/indoor.vmap");
+            Assert.That(prefab, Is.Not.Null);
+            var instance = Object.Instantiate(prefab, new Vector3(30, 20, 0), Quaternion.identity);
+            _views.Add(instance);
+            var map = instance.GetComponent<VulcanusImportedMap>();
+            Assert.That(map.FloorSurfaces.Select(layer => layer.name), Is.EqualTo(new[] { "Bottom" }));
+            var floor = map.FloorSurfaces[0];
+            var supports = floor.GetComponentsInChildren<BoxCollider>();
+            Physics.SyncTransforms();
+            Assert.That(HasSupport(new Vector3Int(1, 14, 0)), Is.True);
+            Assert.That(HasSupport(new Vector3Int(0, 15, 0)), Is.False);
+
+            // The shipped room has both full cells and partial furniture footprints. Compare the
+            // physical volume against its imported 2D shape on both sides of those boundaries.
+            var objects = instance.GetComponentsInChildren<TilemapCollider2D>().Single(collider => collider.name == "Objects");
+            objects.ProcessTilemapChanges();
+            Physics2D.SyncTransforms();
+            var walls = objects.GetComponentInChildren<MeshCollider>();
+            Assert.That(walls, Is.Not.Null);
+            int blocked = 0, clear = 0;
+            for (int y = 0; y < map.Height; y++)
+            for (int x = 0; x < map.Width; x++)
+            foreach (float offset in new[] { 0.21f, 0.73f })
+            {
+                var point = instance.transform.TransformPoint(x + offset, y - 0.5f + offset, 0);
+                bool inFootprint = objects.OverlapPoint(point);
+                Assert.That(walls.Raycast(new Ray(point + Vector3.back * 2, Vector3.forward), out _, 2),
+                    Is.EqualTo(inFootprint), $"Objects footprint at {point}");
+                if (inFootprint) blocked++;
+                else clear++;
+            }
+            Assert.That(blocked, Is.Positive);
+            Assert.That(clear, Is.Positive);
+
+            bool HasSupport(Vector3Int cell)
+            {
+                var center = floor.GetCellCenterWorld(cell) + (Vector3)MapManager.TileVisualOffset;
+                var ray = new Ray(center + Vector3.back, Vector3.forward);
+                return supports.Any(collider => collider.Raycast(ray, out var hit, 2) && Mathf.Abs(hit.point.z - center.z) < 0.001f);
+            }
+        }
+
         [TestCase("unknown", "names floor 'attic', which is not one of its floors")]
         [TestCase("outdoor", "has floors, which only indoor maps can have")]
         [TestCase("persistent", "puts persistent entity 'crate-1' on floor 'upper'")]

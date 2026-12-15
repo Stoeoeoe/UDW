@@ -31,7 +31,7 @@ namespace Core.World
     /// </summary>
     [DefaultExecutionOrder(-10)]
     [RequireComponent(typeof(GameCharacter))]
-    public sealed class TerrainMovement : MonoBehaviour
+    public sealed partial class TerrainMovement : MonoBehaviour
     {
         private const string AirShadowName = "Air shadow";
 
@@ -91,7 +91,11 @@ namespace Core.World
         public AirMove? CurrentAirMove { get; private set; }
 
         /// <summary>Whether the character walks on the ground: not in the air and not on a ladder.</summary>
-        public bool OnGround => !_jumping && !Upright.InAir && _ladder == null;
+        public bool OnGround => _physicalBody == null ? !_jumping && !Upright.InAir && _ladder == null :
+            _physicalBody.IsGrounded && _ladder == null;
+
+        internal Vector2 PlanarVelocity => _character.Controller.CurrentVelocity;
+        internal bool IsClimbing => _ladder != null;
 
         /// <summary>Raised when the character leaves the ground.</summary>
         public event Action<AirMove> TookOff;
@@ -128,13 +132,10 @@ namespace Core.World
         /// and constraining its controller.
         /// </summary>
         public void Bind(TerrainGround ground, IReadOnlyList<Collider2D> ledges,
-            Material spriteMaterial, Sprite[] airShadows, Material shadowMaterial)
+            Material spriteMaterial, Sprite[] airShadows, Material shadowMaterial, MeshCollider terrainCollision)
         {
             _ledges = ledges;
-            _character = GetComponent<GameCharacter>();
-            _body = GetComponent<Rigidbody2D>();
-            _box = GetComponent<BoxCollider2D>();
-            if (!_body || !_box) throw new InvalidOperationException($"Character '{name}' needs a body and a box collider.");
+            ReadCharacterBody();
             _ground = ground;
             _heights = ground.Heights;
 
@@ -156,6 +157,12 @@ namespace Core.World
             upright.SetAirShadow(shadow, airShadows);
             Upright = upright;
 
+            if (terrainCollision)
+            {
+                BindPhysicalMovement(terrainCollision);
+                return;
+            }
+
             // Steering runs in the physics step, so the ground point follows the body, which leads the transform.
             _steer = velocity => Steer(PhysicsGroundPoint(), velocity);
             // Jumps fly over one-level cliffs and ladders climb through them; otherwise the character stops at them.
@@ -169,10 +176,19 @@ namespace Core.World
 
         private Func<Vector2, Vector2> _steer, _constrain;
 
+        private void ReadCharacterBody()
+        {
+            _character = GetComponent<GameCharacter>();
+            _body = GetComponent<Rigidbody2D>();
+            _box = GetComponent<BoxCollider2D>();
+            if (!_body || !_box) throw new InvalidOperationException($"Character '{name}' needs a body and a box collider.");
+        }
+
         // Hands the controller back, unless a newer movement, e.g. of the next generated location, has taken it over.
         private void OnDestroy()
         {
             if (!_character) return;
+            UnbindPhysicalMovement();
             if (_character.Controller.Steer == _steer) _character.Controller.Steer = null;
             if (_character.Controller.Constrain == _constrain) _character.Controller.Constrain = null;
             if (_ladder != null) _character.Orientation.Unlock(this);
@@ -182,15 +198,24 @@ namespace Core.World
         private Vector2 PhysicsGroundPoint() => _body.position + Upright.GroundPoint - (Vector2)transform.position;
 
         /// <summary>Asks the character to jump: now if it can, or as soon as it can within the jump buffer.</summary>
-        public void RequestJump() => _jumpRequestedAt = Time.time;
+        public void RequestJump()
+        {
+            if (!IsIndoor && (_jumping || !_character.Controller.IsMovementOwned)) _jumpRequestedAt = Time.time;
+        }
 
         private void Update()
         {
-            if (Time.time - _jumpRequestedAt <= JumpBuffer && Jump()) _jumpRequestedAt = float.NegativeInfinity;
+            if (Time.time - _jumpRequestedAt <= JumpBuffer && (_physicalBody == null ? Jump() : BeginPhysicalJump()))
+                _jumpRequestedAt = float.NegativeInfinity;
         }
 
         private void LateUpdate()
         {
+            if (_physicalBody != null)
+            {
+                if (!IsIndoor) UpdatePhysicalPose();
+                return;
+            }
             // Walking off a cliff one level high drops the character down along a short arc.
             var groundHeight = _ground.GroundHeight(Upright.GroundPoint - MapManager.TileVisualOffset);
             if (!_jumping && _lastGroundHeight - groundHeight > 0.5f)

@@ -69,7 +69,6 @@ namespace Core.Scripting
     internal sealed class CutscenePlacement
     {
         internal GameCharacter Character { get; }
-        private readonly Rigidbody2D _body;
         private readonly SpawnedObject _spawn;
         private readonly Transform _root;
         private readonly Vector3 _originalPosition, _endpoint;
@@ -79,8 +78,7 @@ namespace Core.Scripting
         private CutscenePlacement(GameCharacter character, Vector3 endpoint, Vector2 facing)
         {
             Character = character;
-            _body = character.GetComponent<Rigidbody2D>();
-            if (!_body || !_body.simulated || !character.Controller.isActiveAndEnabled)
+            if (!character.HasLiveMovement)
                 throw new InvalidOperationException($"Cutscene character '{character.name}' requires its live physics and controller.");
             _spawn = character.GetComponentInParent<SpawnedObject>();
             _root = _spawn ? _spawn.transform : character.transform; // The player has no spawn record.
@@ -123,7 +121,7 @@ namespace Core.Scripting
             var placement = definition.OnComplete.CharacterPlacements.SingleOrDefault(value => value.Character == id);
             var anchor = placement != null && placement.Position.IsAnchor ? characters.ResolveAnchor(placement.Position.Anchor) : null;
             var endpoint = placement == null ? character.transform.position
-                : characters.ResolvePosition(placement.Position) - (character.Graphics.position - character.transform.position);
+                : character.RootPositionForFeet(characters.ResolvePosition(placement.Position));
             var facing = placement == null || placement.Facing == "preserve" ? Vector2.zero
                 : !string.IsNullOrEmpty(placement.Facing) ? CardinalDirections.Resolve(placement.Facing)
                 : anchor ? anchor.FacingDirection : Vector2.zero;
@@ -132,14 +130,14 @@ namespace Core.Scripting
 
         internal void RequireLive()
         {
-            if (!Character || !Character.isActiveAndEnabled || !_root || !_body || !_body.simulated)
+            if (!Character || !Character.isActiveAndEnabled || !_root || !Character.HasLiveMovement)
                 throw new InvalidOperationException("A required cutscene character left the live world.");
         }
 
         internal void Apply(bool completed)
         {
             // Completion has checked all characters before moving any; cancellation can outlive a destroyed character.
-            if (!completed && (!Character || !_root || !_body)) return;
+            if (!completed && (!Character || !_root)) return;
             // Hold-last-frame belongs to playback inside the sequence, not the post-cutscene pose.
             // A pose that was already held before this run remains owned by its original caller.
             if (Character.Animator.HeldPlayback != null &&
@@ -148,8 +146,7 @@ namespace Core.Scripting
             var position = completed ? _endpoint : _originalPosition;
             var facing = completed ? (_endpointFacing == Vector2.zero ? Character.Orientation.FacingDirection : _endpointFacing) : _originalFacing;
             Character.Controller.Stop();
-            _root.position += position - Character.transform.position;
-            _body.position = position;
+            Character.PlaceWithinRoot(_root, position);
             Character.Orientation.ForceDirection(facing);
             Character.SetMovementState(MovementState.Idle);
             Character.Tiles.OnPlaced();

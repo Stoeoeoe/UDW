@@ -100,6 +100,7 @@ export const LayersPanel: React.FC = () => {
     zOrder: 0,
     icon: '',
     sortingLayer: 'ground',
+    floorSurface: false,
     floor: '',
   });
 
@@ -172,6 +173,7 @@ export const LayersPanel: React.FC = () => {
       zOrder: useEditorStore.getState().currentMap!.layers.length,
       icon: '',
       sortingLayer: 'ground',
+      floorSurface: false,
       floor: useEditorStore.getState().shownFloor ?? '',
     });
     setModalKey((k) => k + 1);
@@ -187,6 +189,7 @@ export const LayersPanel: React.FC = () => {
       zOrder: layer.zOrder,
       icon: layer.icon || '',
       sortingLayer: layer.sortingLayer ?? 'ground',
+      floorSurface: layer.floorSurface ?? false,
       floor: layer.floor ?? '',
     });
     setModalKey((k) => k + 1);
@@ -279,6 +282,7 @@ export const LayersPanel: React.FC = () => {
         zOrder: data.zOrder,
         icon: data.icon || undefined,
         sortingLayer: data.sortingLayer,
+        floorSurface: (data.kind === 'visual' || data.kind === 'terrain') && data.floorSurface || undefined,
         floor: data.floor || undefined,
         ...nextLayerShape,
       });
@@ -295,6 +299,7 @@ export const LayersPanel: React.FC = () => {
         zOrder: data.zOrder,
         icon: data.icon || undefined,
         sortingLayer: data.sortingLayer,
+        floorSurface: (data.kind === 'visual' || data.kind === 'terrain') && data.floorSurface || undefined,
         floor: data.floor || undefined,
       };
 

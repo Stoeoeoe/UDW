@@ -22,6 +22,7 @@ namespace Interaction
         private ContactFilter2D _interactables;
         private readonly List<Collider2D> _hits = new();
         private readonly List<AbstractInteractable> _candidates = new();
+        private readonly List<AbstractInteractable> _characterTargets = new();
 
         /// <summary>The usable target closest to where the character faces, then closest in distance.</summary>
         [ReadOnly] [ShowInInspector] public AbstractInteractable Current { get; private set; }
@@ -91,12 +92,37 @@ namespace Interaction
             // Indoor floors and other cells may have no stored tile data, so reach uses plain coordinates.
             if (!_owner.Tiles.HasMap) return _candidates;
             var tile = _owner.Tiles.Coordinates;
+            var terrain = _owner.PhysicalTerrain;
             Physics2D.OverlapCircle(_owner.ToolInteractionAnchor.position, CandidateRadius, _interactables, _hits);
             foreach (var hit in _hits)
-                if (hit.TryGetComponent<AbstractInteractable>(out var interactable) && !_candidates.Contains(interactable) &&
-                    interactable.RequiresButtonPress && interactable.CanInteract && interactable.IsWithinReach(tile))
-                    _candidates.Add(interactable);
+                if (hit.TryGetComponent<AbstractInteractable>(out var interactable)) AddCandidate(interactable);
+            if (terrain != null)
+            {
+                var feet = terrain.PhysicalCapsule.transform.position;
+                foreach (var hit in Physics.OverlapSphere(feet, CandidateRadius, NavigationMove.CharactersLayerMask,
+                             QueryTriggerInteraction.Ignore))
+                {
+                    var movement = hit.GetComponentInParent<Core.World.TerrainMovement>();
+                    if (!movement || movement == terrain || hit != movement.PhysicalCapsule) continue;
+                    movement.GetComponentsInChildren(false, _characterTargets);
+                    foreach (var interactable in _characterTargets) AddCandidate(interactable);
+                }
+            }
             return _candidates;
+
+            void AddCandidate(AbstractInteractable interactable)
+            {
+                if (_candidates.Contains(interactable) || !interactable.isActiveAndEnabled || !interactable.RequiresButtonPress ||
+                    !interactable.CanInteract || !interactable.IsWithinReach(tile)) return;
+                if (terrain != null)
+                {
+                    bool reachable = interactable.TargetTerrain is { } character
+                        ? terrain.CanReachCharacter(character)
+                        : terrain.CanReachInteraction(interactable.ClosestFootprintPoint(terrain.GroundPoint));
+                    if (!reachable) return;
+                }
+                _candidates.Add(interactable);
+            }
         }
     }
 }

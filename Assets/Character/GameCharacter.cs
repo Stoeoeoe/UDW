@@ -7,6 +7,7 @@ using Core.Inventory;
 using Core.Location;
 using Core.Tile;
 using Core.Tile.TileHighlight;
+using Core.World;
 using Interaction;
 using Interaction.Tools;
 using Interaction.Tools.Stamina;
@@ -63,6 +64,31 @@ namespace Character
 
         public UrCharacterAnimator Animator => animator;
         public Transform Graphics => characterGraphicsGo.transform;
+
+        internal TerrainMovement PhysicalTerrain =>
+            TryGetComponent<TerrainMovement>(out var terrain) && terrain.HasPhysicalBody ? terrain : null;
+
+        internal bool HasLiveMovement =>
+            Controller.isActiveAndEnabled && (PhysicalTerrain != null || GetComponent<Rigidbody2D>().simulated);
+
+        internal Vector3 RootPositionForFeet(Vector3 feet)
+        {
+            var offset = Graphics.position - transform.position;
+            if (PhysicalTerrain is { } terrain)
+            {
+                var groundOffset = terrain.GroundPoint - (Vector2)transform.position;
+                return new Vector3(feet.x - groundOffset.x, feet.y - groundOffset.y, transform.position.z);
+            }
+            return feet - offset;
+        }
+
+        internal void PlaceWithinRoot(Transform placementRoot, Vector3 position)
+        {
+            placementRoot.position += position - transform.position;
+            if (PhysicalTerrain is { } terrain) terrain.RefreshPhysicalSupport();
+            else GetComponent<Rigidbody2D>().position = position;
+        }
+
         public InteractionSensor InteractionSensor => interactionSensor;
         public TileHighlighter TileHighlighter => tileHighlighter;
         public Transform ToolInteractionAnchor => toolInteractionAnchor;
@@ -84,6 +110,7 @@ namespace Character
         /// <summary>The character has received its location entry, so its animator is bound and has played the entry idle.</summary>
         public bool IsInLocation => _locationEntered;
         private bool _locationEntered;
+        private TerrainMovement _indoorMovement;
         private readonly HashSet<object> _controlBlocks = new();
         private CharacterAbility[] _abilities;
         private CharacterEquipmentEffects _equipmentEffects;
@@ -224,12 +251,27 @@ namespace Character
             foreach (var ability in _abilities) ability.OnLocationEnter(location);
             _locationEntered = true;
             SetMovementState(MovementState.Idle);
+            if (!(this is MainCharacter)) BindIndoorTraversal();
             CharacterLocationEvent.Trigger(this, entered: true);
+        }
+
+        internal void BindIndoorTraversal()
+        {
+            var map = _mapManager.CurrentMap;
+            if (!map || map.FloorSurfaces.Count == 0) return;
+            _indoorMovement = gameObject.AddComponent<TerrainMovement>();
+            _indoorMovement.BindIndoor(map);
         }
 
         public void OnLocationLeave(LocationData location)
         {
             CharacterLocationEvent.Trigger(this, entered: false);
+            if (_indoorMovement)
+            {
+                _indoorMovement.UnbindPhysicalMovement();
+                Destroy(_indoorMovement);
+                _indoorMovement = null;
+            }
             _locationEntered = false;
             foreach (var ability in _abilities) ability.OnLocationLeave(location);
             animator.OnLocationLeave(location);

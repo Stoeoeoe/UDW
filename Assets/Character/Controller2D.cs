@@ -25,7 +25,7 @@ namespace Character
         /// <summary>Tiles ahead an obstacle must be within to count as walked into.</summary>
         const float CornerLookAhead = 0.1f;
 
-        public Vector2 CurrentVelocity => _rb.linearVelocity;
+        public Vector2 CurrentVelocity => MoveOnTerrain == null ? _rb.linearVelocity : _terrainVelocity;
 
         /// <summary>
         /// Last non-zero movement direction. Used by Orientation2D and tile queries.
@@ -37,6 +37,9 @@ namespace Character
         float _maxSpeed;
         object _movementOwner;
         bool _immediateAcceleration;
+        Vector2 _terrainVelocity;
+
+        internal Func<Vector2, Vector2> MoveOnTerrain { get; set; }
 
         public bool IsMovementOwned => _movementOwner != null;
 
@@ -115,29 +118,31 @@ namespace Character
         {
             Vector2 target = _movementInput.normalized * _maxSpeed;
             SpeedFactor = 1;
-            if (!IsMovementOwned) target = SlipAroundCorner(target);
-            if (Steer != null && target != Vector2.zero)
+            if (MoveOnTerrain == null && !IsMovementOwned) target = SlipAroundCorner(target);
+            if (Steer != null && (target != Vector2.zero || MoveOnTerrain != null))
             {
                 var steered = Steer(target);
-                SpeedFactor = steered.magnitude / target.magnitude;
+                if (target != Vector2.zero) SpeedFactor = steered.magnitude / target.magnitude;
                 target = steered;
             }
             float rate = _movementInput.sqrMagnitude > 0.01f ? _acceleration : _deceleration;
             // Turning: the more the target turns away from the current movement, the faster the velocity swings over,
             // fully when turning around, half at a right angle.
-            var velocity = _rb.linearVelocity;
+            var velocity = CurrentVelocity;
             if (target != Vector2.zero && velocity.sqrMagnitude > 0.01f)
             {
                 var turn = 0.5f - 0.5f * Vector2.Dot(velocity.normalized, target.normalized);
                 rate = Mathf.Lerp(rate, _turnaroundAcceleration, turn);
             }
 
-            _rb.linearVelocity = _immediateAcceleration
-                ? target : Vector2.MoveTowards(_rb.linearVelocity, target, rate * Time.fixedDeltaTime);
-            if (Constrain != null) _rb.linearVelocity = Constrain(_rb.linearVelocity);
+            velocity = _immediateAcceleration ? target : Vector2.MoveTowards(velocity, target, rate * Time.fixedDeltaTime);
+            if (MoveOnTerrain != null)
+                _terrainVelocity = MoveOnTerrain(velocity);
+            else
+                _rb.linearVelocity = Constrain == null ? velocity : Constrain(velocity);
 
-            if (_rb.linearVelocity.sqrMagnitude > 0.01f)
-                CurrentDirection = _rb.linearVelocity.normalized;
+            if (CurrentVelocity.sqrMagnitude > 0.01f)
+                CurrentDirection = CurrentVelocity.normalized;
         }
 
         /// <summary>
@@ -187,6 +192,7 @@ namespace Character
         public void Stop()
         {
             _movementInput = Vector2.zero;
+            _terrainVelocity = Vector2.zero;
             _rb.linearVelocity = Vector2.zero;
         }
 
