@@ -34,6 +34,7 @@ function documentHistoryDepth(
         (direction === 'past' ? state.materialPast : state.materialFuture)[document.materialId]?.length ?? 0
       );
     case 'building-kit':
+    case 'kit-part':
       return (
         (direction === 'past' ? state.buildingKitPast : state.buildingKitFuture)[document.kitId]
           ?.length ?? 0

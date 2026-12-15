@@ -39,6 +39,7 @@ import {
   FiGrid,
   FiHexagon,
   FiHome,
+  FiSquare,
   FiDroplet,
   FiLayers,
   FiMap,
@@ -74,6 +75,8 @@ import { canCreateResourceKind } from '../../lib/resourceAdapters';
 import { WorkspaceNodeVisual } from './WorkspaceNodeVisual';
 import { WorkspaceCreateDialog, CreateDialogState } from './WorkspaceCreateDialog';
 import { WorkspaceEditDialog, EditDialogState } from './WorkspaceEditDialog';
+import { kitPartTabId } from '../../lib/buildings/kitParts';
+import { kitPartActions } from '../../lib/buildings/kitPartActions';
 
 interface WorkspaceExplorerProps {
   nodes: WorkspaceTreeNode[];
@@ -118,7 +121,10 @@ function getNodeIcon(node: WorkspaceTreeNode) {
     case 'materials':
       return FiDroplet;
     case 'buildings':
+    case 'rooms':
       return FiHome;
+    case 'room':
+      return FiSquare;
     case 'routines':
       return FiClock;
     case 'dialogues':
@@ -682,7 +688,8 @@ function collectBranchIds(nodes: WorkspaceTreeNode[]): string[] {
 
 function countDocuments(nodes: WorkspaceTreeNode[]): number {
   return nodes.reduce(
-    (count, node) => count + (node.document ? 1 : 0) + countDocuments(node.children ?? []),
+    // A resource's parts open from its row and are not counted as documents of their own.
+    (count, node) => count + (node.document && node.document.kind !== 'kit-part' ? 1 : 0) + countDocuments(node.children ?? []),
     0,
   );
 }
@@ -892,9 +899,12 @@ const WorkspaceExplorerNode: React.FC<{
     );
   }
 
-  return (
+  // A row with parts below it, such as a kit's interior, shows a toggle in the indent a leaf leaves free.
+  const hasParts = Boolean(node.children) && !contextLabel;
+  const partActions = kitPartActions(node.document);
+  const row = (
     <HStack
-      pl={contextLabel ? 2 : isUtilityLeaf ? 3 : `${indent + 16}px`}
+      pl={contextLabel ? 2 : isUtilityLeaf ? 3 : `${indent + (hasParts ? 0 : 16)}px`}
       pr={2}
       minH={contextLabel || !isUtilityLeaf ? 6 : 7}
       py={0}
@@ -914,7 +924,9 @@ const WorkspaceExplorerNode: React.FC<{
         borderColor: isActive ? 'whiteAlpha.200' : 'whiteAlpha.50',
       }}
       onClick={() =>
-        onOpenNode(node, { pin: !node.document || !supportsPreviewTab(node.document) })
+        node.document
+          ? onOpenNode(node, { pin: !supportsPreviewTab(node.document) })
+          : onToggleNode(node.id)
       }
       onDoubleClick={() => {
         if (!node.document || !supportsPreviewTab(node.document)) return;
@@ -922,12 +934,65 @@ const WorkspaceExplorerNode: React.FC<{
       }}
       onContextMenu={(event) => onContextMenu(node, event)}
     >
+      {hasParts && (
+        <IconButton
+          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${node.label}`}
+          icon={<Icon as={isExpanded ? FiChevronDown : FiChevronRight} boxSize={3} />}
+          size="xs"
+          variant="ghost"
+          minW={4}
+          w={4}
+          h={4}
+          color={inheritedAccent?.color ?? 'gray.500'}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleNode(node.id);
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+        />
+      )}
       <WorkspaceNodeVisual node={node} icon={IconComponent} isActive={isActive} compact />
       <VStack align="stretch" spacing={0} flex={1} minW={0}>
         <Text fontSize="xs" fontWeight={isActive ? 'semibold' : 'medium'} noOfLines={1}>
           {node.label}
         </Text>
       </VStack>
+      {(partActions.add || partActions.remove) && (
+        <HStack spacing={1} opacity={0} _groupHover={{ opacity: 1 }} _focusWithin={{ opacity: 1 }} flexShrink={0}>
+          {partActions.add && (
+            <IconButton
+              aria-label={partActions.add.label}
+              icon={<AddIcon boxSize={2.5} />}
+              size="xs"
+              variant="ghost"
+              color="gray.400"
+              _hover={{ color: 'white', bg: 'whiteAlpha.100' }}
+              onClick={(event) => {
+                event.stopPropagation();
+                const document = partActions.add!.run();
+                if (!isExpanded) onToggleNode(node.id);
+                onOpenNode({ ...node, document }, { pin: true });
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          )}
+          {partActions.remove && (
+            <IconButton
+              aria-label={partActions.remove.label}
+              icon={<Icon as={FiTrash2} boxSize={3} />}
+              size="xs"
+              variant="ghost"
+              color="gray.500"
+              _hover={{ color: 'red.300', bg: 'whiteAlpha.100' }}
+              onClick={(event) => {
+                event.stopPropagation();
+                partActions.remove!.run();
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          )}
+        </HStack>
+      )}
       {resourceKey && (
         <IconButton
           aria-label={`${isFavorite ? 'Remove' : 'Add'} ${node.label} ${isFavorite ? 'from' : 'to'} favorites`}
@@ -994,6 +1059,16 @@ const WorkspaceExplorerNode: React.FC<{
         )}
     </HStack>
   );
+  if (!hasParts) return row;
+  return (
+    <Box>
+      {row}
+      {isExpanded &&
+        node.children!.map((child) => (
+          <WorkspaceExplorerNode key={child.id} node={child} depth={depth + 1} accent={inheritedAccent} {...childProps} />
+        ))}
+    </Box>
+  );
 };
 
 function getActiveTabId(node: WorkspaceTreeNode): string | null {
@@ -1017,6 +1092,8 @@ function getFallbackTabId(document: WorkspaceDocument): string | null {
     case 'island-planning':
     case 'kit-global':
       return document.kind;
+    case 'kit-part':
+      return kitPartTabId(document.kitId, document.part);
     default:
       return null;
   }

@@ -317,7 +317,7 @@ export function runEditorHistoryCommand(
     else state.redoMaterial(activeDocument.materialId);
     return true;
   }
-  if (activeDocument?.kind === 'building-kit') {
+  if (activeDocument?.kind === 'building-kit' || activeDocument?.kind === 'kit-part') {
     if (command === 'undo') state.undoBuildingKit(activeDocument.kitId);
     else state.redoBuildingKit(activeDocument.kitId);
     return true;

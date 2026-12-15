@@ -24,6 +24,7 @@ import type { IconType } from 'react-icons';
 import type { EditorLayout } from '../common/EditorDocumentFrame';
 import type { WorkspaceDocument } from '../../types/workspace';
 import type { EditorStore } from '../../store/useEditorStore';
+import { kitPartName } from '../../lib/buildings/kitParts';
 
 /** Adding a document kind requires choosing its shared layout and icon at compile time. */
 export const documentPresentation: Record<
@@ -47,6 +48,7 @@ export const documentPresentation: Record<
   object: { layout: 'canvas', icon: FiHexagon },
   'building-kit': { layout: 'canvas', icon: FiLayers },
   'kit-global': { layout: 'form', icon: FiLayers },
+  'kit-part': { layout: 'form', icon: FiLayers },
   material: { layout: 'canvas', icon: FiDroplet },
   building: { layout: 'canvas', icon: FiHome },
   routine: { layout: 'sequence', icon: FiClock },
@@ -88,6 +90,11 @@ export function documentTitle(document: WorkspaceDocument, state: EditorStore): 
       return state.islandSpecifications.find(({ id }) => id === document.specificationId)?.name ?? document.label;
     case 'building-kit':
       return state.buildingKits.find((k) => k.id === document.kitId)?.name ?? document.label;
+    case 'kit-part': {
+      const kit = state.buildingKits.find((k) => k.id === document.kitId);
+      const name = kit && kitPartName(kit, document.part);
+      return kit && name ? `${kit.name} › ${name}` : document.label;
+    }
     case 'material':
       return state.materials.find((m) => m.id === document.materialId)?.name ?? document.label;
     case 'building':

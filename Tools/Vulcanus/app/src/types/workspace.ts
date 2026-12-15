@@ -109,6 +109,8 @@ export type WorkspaceDocument =
       saveUnitId: string;
     }
   | { kind: 'building-kit'; kitId: string; label: string; saveUnitId: string }
+  /** A part of a kit in its own tab, saved and undone with the kit. */
+  | { kind: 'kit-part'; kitId: string; part: import('../lib/buildings/kitParts').KitPart; label: string; saveUnitId: string }
   | { kind: 'material'; materialId: string; label: string; saveUnitId: string }
   | { kind: 'building'; buildingId: string; label: string; saveUnitId: string }
   | {

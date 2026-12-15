@@ -11,6 +11,7 @@ import {
   WorkspaceDocument,
   WorkspaceTab,
 } from '../types/workspace';
+import { kitPartTabId } from '../lib/buildings/kitParts';
 
 interface WorkspaceStore {
   tabs: WorkspaceTab[];
@@ -76,6 +77,8 @@ export function getWorkspaceTabId(document: WorkspaceDocument): string {
       return document.kind;
     case 'terrain':
       return document.saveUnitId;
+    case 'kit-part':
+      return kitPartTabId(document.kitId, document.part);
     default:
       return 'tab';
   }

@@ -58,6 +58,9 @@ tests. For a Unity-facing resource, verify the consumer imports the saved data.
 - The frame owns headers and the form layout. Forms return fields; `DetailPanel`
   supplies the shared reading width, spacing and neutral surface. It accepts no
   styling overrides. Canvas and sequence editors supply their specialized bodies.
+- A resource's parts can open in tabs of their own, such as a kit's room kinds and their furnishing rules: their Explorer
+  rows sit below the resource's row, and their documents share its save unit, so Save, dirty state and Undo/Redo act
+  on the resource. `kit-part` documents are the first; `kitPartActions` supplies their rows' add and remove buttons.
 - `EditorHeaderActions` places Settings and validation in the shared header. It
   requires the workspace frame, including in standalone tests and previews.
 - `EditorWorkspaceShell` owns resizable body panels and has no header API.

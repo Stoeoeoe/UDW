@@ -31,6 +31,7 @@ import {
   ResourceDescriptor,
 } from './resourceAdapters';
 import { createWorkspaceScreenDocument } from './workspaceRouting';
+import { kitPartNodes } from './buildings/kitParts';
 
 // ─── Public input shape ───────────────────────────────────────────────────────
 
@@ -248,9 +249,16 @@ function buildTerrainSection(surfaces: NonNullable<WorkspaceTreeInput['terrainSu
 /** The kits, after the settings every kit laid from the same manifest shares. */
 function buildKitSection(kits: NonNullable<WorkspaceTreeInput['buildingKits']>): WorkspaceTreeNode {
   const group = buildResourceSection('building-kit', 'Kits', 'kits', listBuildingKitDescriptors(kits), 'kits');
+  // Each kit's row holds its parts, such as the interior's room kinds, below it.
+  const withParts = (node: WorkspaceTreeNode): WorkspaceTreeNode => {
+    if (node.children) return { ...node, children: node.children.map(withParts) };
+    const { document } = node;
+    const kit = document?.kind === 'building-kit' ? kits.find(({ id }) => id === document.kitId) : undefined;
+    return kit ? { ...node, children: kitPartNodes(kit) } : node;
+  };
   return { ...group, children: [
     { id: 'kits:global', kind: 'leaf', label: 'Global', icon: 'kits', document: createWorkspaceScreenDocument('kit-global') },
-    ...(group.children ?? []),
+    ...(group.children ?? []).map(withParts),
   ] };
 }
 

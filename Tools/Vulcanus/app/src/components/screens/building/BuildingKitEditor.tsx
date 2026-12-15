@@ -13,7 +13,6 @@ import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { KitSection } from './KitFields';
 import { KitTabs } from './KitTabs';
-import { KitRoomKindControls } from './KitRoomKindControls';
 import { makeKitPropObjects } from './kitPropObjects';
 import { kitPropSprites } from '../../../lib/buildings/kitProps';
 
@@ -38,8 +37,6 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
   );
   const errors = assets && appearance ? appearanceProblems(appearance, assets) : [];
   const [sourceError, setSourceError] = useState('');
-  const objects = useEditorStore((state) => state.objects);
-  const objectTags = useMemo(() => [...new Set(objects.flatMap(({ tags }) => tags ?? []))].sort(), [objects]);
   const toast = useToast();
   const [making, setMaking] = useState(false);
   const makeProps = async () => {
@@ -135,9 +132,7 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
       {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
       {assets && appearance ? (
         <KitTabs kit={assets} appearance={appearance} onChange={(next) => update(kit.id, { appearance: next })}
-          pieces={piecesTab}
-          rooms={<KitRoomKindControls kinds={kit.roomKinds ?? []} tags={objectTags}
-            onChange={(roomKinds) => update(kit.id, { roomKinds })} />} />
+          pieces={piecesTab} />
       ) : piecesTab}
     </VStack>
   );

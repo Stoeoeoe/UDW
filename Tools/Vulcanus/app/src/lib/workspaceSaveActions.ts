@@ -47,6 +47,7 @@ export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
     tab.document.kind === 'island-element' ||
     tab.document.kind === 'island-specification' ||
     tab.document.kind === 'building-kit' ||
+    tab.document.kind === 'kit-part' ||
     tab.document.kind === 'material' ||
     tab.document.kind === 'building' ||
     tab.document.kind === 'dialogues'
@@ -105,7 +106,7 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
     if (unit.status === 'error') throw new Error(unit.error ?? 'The material could not be saved.');
     return;
   }
-  if (document.kind === 'building-kit') {
+  if (document.kind === 'building-kit' || document.kind === 'kit-part') {
     await editor.saveBuildingKit(document.kitId);
     const unit = getSaveUnitStatus(document.saveUnitId);
     if (unit.status === 'error') throw new Error(unit.error ?? 'The kit could not be saved.');
@@ -326,7 +327,7 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
     useEditorStore.getState().discardMaterial(document.materialId);
     return;
   }
-  if (document.kind === 'building-kit') {
+  if (document.kind === 'building-kit' || document.kind === 'kit-part') {
     useEditorStore.getState().discardBuildingKit(document.kitId);
     return;
   }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Box, Tab, TabList, TabPanel, TabPanels, Tabs, Text, VStack } from '@chakra-ui/react';
+import { Tab, TabList, TabPanel, TabPanels, Tabs, Text, VStack } from '@chakra-ui/react';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { KitAppearance } from '../../../lib/buildings/kitAppearance';
 import { KitAdornmentControls } from './KitAdornmentControls';
@@ -14,13 +14,15 @@ import { KitSection } from './KitFields';
 const roofKeys = new Set(['roofMaterial', 'ridgeMaterial', 'rake', 'eave', 'ridge', 'ridgeProfile', 'saddleProfile', 'rollProfile',
   'merlon', 'railing']);
 
-/** The kit's settings, a tab to each thing you look at. `pieces` and `rooms` are the tabs for the manifest and room kinds. */
-export function KitTabs({ kit, appearance, onChange, pieces, rooms }: {
+/**
+ * The kit's settings, a tab to each thing you look at; `pieces` is the tab for the manifest. The interior has its own
+ * parts in the Explorer.
+ */
+export function KitTabs({ kit, appearance, onChange, pieces }: {
   kit: ArchitectureKit;
   appearance: KitAppearance;
   onChange: (appearance: KitAppearance) => void;
   pieces: ReactNode;
-  rooms: ReactNode;
 }) {
   const { error, apply, change } = useAppearanceEditing(appearance, onChange);
   return (
@@ -33,7 +35,6 @@ export function KitTabs({ kit, appearance, onChange, pieces, rooms }: {
           <Tab>Members</Tab>
           <Tab>Details</Tab>
           <Tab>Lighting</Tab>
-          <Tab>Interior</Tab>
           <Tab>Pieces</Tab>
         </TabList>
         <TabPanels flex={1} minH={0} overflowY="auto">
@@ -59,12 +60,6 @@ export function KitTabs({ kit, appearance, onChange, pieces, rooms }: {
           <TabPanel px={0}>
             <KitGroupControls kit={kit} appearance={appearance} change={change}
               groups={['shadows', 'sun', 'ambient', 'bounce', 'grade', 'orbitSun', 'orbitAmbient']} />
-          </TabPanel>
-          <TabPanel px={0}>
-            <VStack align="stretch" spacing={4}>
-              <KitGroupControls kit={kit} appearance={appearance} change={change} groups={['interior']} />
-              <Box>{rooms}</Box>
-            </VStack>
           </TabPanel>
           <TabPanel px={0}>{pieces}</TabPanel>
         </TabPanels>

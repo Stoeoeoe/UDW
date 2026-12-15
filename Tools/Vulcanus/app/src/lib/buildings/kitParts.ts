@@ -1,0 +1,107 @@
+import type { BuildingKit, FurnishingRule, RoomKind } from '../../types/building';
+import type { WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
+import { getEditorResourceSaveUnitId } from '../editorResourceTypes';
+
+/**
+ * A part of a kit that opens in its own tab: the interior settings, the room kinds, one room kind, or one of a room
+ * kind's furnishing rules. A part is saved, undone and redone with its kit.
+ */
+export type KitPart =
+  | { view: 'interior-settings' }
+  | { view: 'rooms' }
+  | { view: 'room'; room: string }
+  | { view: 'room-rule'; room: string; rule: string };
+
+type KitPartDocument = Extract<WorkspaceDocument, { kind: 'kit-part' }>;
+
+/** A key naming the part within its kit, unique among the kit's parts. */
+export function kitPartKey(part: KitPart): string {
+  switch (part.view) {
+    case 'interior-settings':
+    case 'rooms':
+      return part.view;
+    case 'room':
+      return `room:${part.room}`;
+    case 'room-rule':
+      return `room:${part.room}:${part.rule}`;
+  }
+}
+
+/** The part a key names; undefined for a key no part has. */
+export function parseKitPartKey(key: string): KitPart | undefined {
+  if (key === 'interior-settings' || key === 'rooms') return { view: key };
+  const [prefix, room, rule, ...rest] = key.split(':');
+  if (prefix !== 'room' || !room || rest.length) return undefined;
+  return rule ? { view: 'room-rule', room, rule } : { view: 'room', room };
+}
+
+export const kitPartTabId = (kitId: string, part: KitPart) => `kit-part:${kitId}:${kitPartKey(part)}`;
+
+/** What a rule places, as a short name: its tag and how many. */
+export function ruleLabel(rule: FurnishingRule): string {
+  const [fewest, most] = rule.count;
+  return `${rule.tag} ×${fewest === most ? fewest : `${fewest}–${most}`}`;
+}
+
+/** The part's name on its own, live from the kit; undefined when the part is gone. */
+export function kitPartName(kit: BuildingKit, part: KitPart): string | undefined {
+  if (part.view === 'interior-settings') return 'Interior settings';
+  if (part.view === 'rooms') return 'Rooms';
+  const room = kit.roomKinds?.find(({ id }) => id === part.room);
+  if (!room) return undefined;
+  if (part.view === 'room') return room.name;
+  const rule = room.rules.find(({ id }) => id === part.rule);
+  return rule && `${room.name} › ${ruleLabel(rule)}`;
+}
+
+export function kitPartDocument(kit: BuildingKit, part: KitPart): KitPartDocument {
+  const name = kitPartName(kit, part) ?? kitPartKey(part);
+  return { kind: 'kit-part', kitId: kit.id, part, label: `${kit.name} › ${name}`,
+    saveUnitId: getEditorResourceSaveUnitId('building-kit', kit.id) };
+}
+
+/** The kit's parts as Explorer rows: Interior, holding its settings and the room kinds with their rules. */
+export function kitPartNodes(kit: BuildingKit): WorkspaceTreeNode[] {
+  const icons: Record<KitPart['view'], string> = { 'interior-settings': 'configuration', rooms: 'rooms', room: 'room',
+    'room-rule': 'objects' };
+  const node = (part: KitPart, label: string, children?: WorkspaceTreeNode[]): WorkspaceTreeNode => ({
+    id: kitPartTabId(kit.id, part), kind: 'leaf', label, icon: icons[part.view], document: kitPartDocument(kit, part),
+    ...(children ? { children } : {}),
+  });
+  const rooms = (kit.roomKinds ?? []).map((room) => node({ view: 'room', room: room.id }, room.name,
+    room.rules.map((rule) => node({ view: 'room-rule', room: room.id, rule: rule.id }, ruleLabel(rule)))));
+  return [{
+    id: `kit-part:${kit.id}:interior`, kind: 'leaf', label: 'Interior', icon: 'folder',
+    children: [node({ view: 'interior-settings' }, 'Settings'), node({ view: 'rooms' }, 'Rooms', rooms)],
+  }];
+}
+
+/** The first of `base`, `base-2`, `base-3`… not in `taken`. */
+export function freeId(base: string, taken: string[]) {
+  for (let n = 1; ; n++) {
+    const id = n === 1 ? base : `${base}-${n}`;
+    if (!taken.includes(id)) return id;
+  }
+}
+
+/** The kit's room kinds with a new, empty one added last, and that room kind. */
+export function withRoomKind(kinds: RoomKind[]): { kinds: RoomKind[]; room: RoomKind } {
+  const room: RoomKind = { id: freeId('room', kinds.map(({ id }) => id)), name: 'Room', rules: [] };
+  return { kinds: [...kinds, room], room };
+}
+
+/** The kit's room kinds with a new rule added to the room kind, and that rule. */
+export function withRoomRule(kinds: RoomKind[], roomId: string, tag: string): { kinds: RoomKind[]; rule: FurnishingRule } {
+  const room = kinds.find(({ id }) => id === roomId);
+  if (!room) throw new Error(`The kit has no room kind ${roomId}.`);
+  const rule: FurnishingRule = { id: freeId('rule', room.rules.map(({ id }) => id)), tag, count: [1, 1] };
+  return { kinds: kinds.map((kind) => kind === room ? { ...room, rules: [...room.rules, rule] } : kind), rule };
+}
+
+export function withoutRoomKind(kinds: RoomKind[], roomId: string): RoomKind[] {
+  return kinds.filter(({ id }) => id !== roomId);
+}
+
+export function withoutRoomRule(kinds: RoomKind[], roomId: string, ruleId: string): RoomKind[] {
+  return kinds.map((kind) => kind.id === roomId ? { ...kind, rules: kind.rules.filter(({ id }) => id !== ruleId) } : kind);
+}

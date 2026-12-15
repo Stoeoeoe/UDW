@@ -37,6 +37,7 @@ import { TerrainEditor } from '../screens/terrain/TerrainEditor';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { WorkspaceTab } from '../../types/workspace';
+import { KitPartEditor } from '../screens/building/KitPartEditor';
 
 /** Memoized: the open editor re-renders for its own state, not for every App render. */
 export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocument({
@@ -142,6 +143,8 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <ObjectEditor objectId={tab.document.objectId} />;
     case 'building-kit':
       return <BuildingKitEditor kitId={tab.document.kitId} />;
+    case 'kit-part':
+      return <KitPartEditor key={tab.id} kitId={tab.document.kitId} part={tab.document.part} />;
     case 'material':
       return <MaterialEditor materialId={tab.document.materialId} />;
     case 'building':

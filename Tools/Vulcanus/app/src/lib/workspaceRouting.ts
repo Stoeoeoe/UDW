@@ -7,6 +7,7 @@ import {
   WorkspaceProjectSnapshot,
   WorkspaceScreenKind,
 } from '../types/workspace';
+import { kitPartDocument, kitPartKey, kitPartName, parseKitPartKey } from './buildings/kitParts';
 
 const CONFIG_TABS = new Set<WorkspaceConfigTab>([
   'terrain',
@@ -133,6 +134,11 @@ export function documentToHash(document: WorkspaceDocument): string {
     case 'building-kit':
       params.set('doc', 'building-kit');
       params.set('id', document.kitId);
+      break;
+    case 'kit-part':
+      params.set('doc', 'kit-part');
+      params.set('id', document.kitId);
+      params.set('part', kitPartKey(document.part));
       break;
     case 'material':
       params.set('doc', 'material');
@@ -313,6 +319,11 @@ export function documentFromHash(
     return kit
       ? createEditorResourceDocument({ type: 'building-kit', id: kit.id, name: kit.name })
       : null;
+  }
+  if (doc === 'kit-part') {
+    const kit = snapshot.buildingKits?.find((entry) => entry.id === params.get('id'));
+    const part = parseKitPartKey(params.get('part') ?? '');
+    return kit && part && kitPartName(kit, part) ? kitPartDocument(kit, part) : null;
   }
   if (doc === 'material') {
     const material = snapshot.materials?.find((entry) => entry.id === params.get('id'));
