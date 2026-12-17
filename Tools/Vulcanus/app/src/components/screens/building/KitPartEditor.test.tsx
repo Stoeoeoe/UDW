@@ -64,3 +64,16 @@ it('adds, edits and removes a rule, undone through the kit history from the part
     Date.now = now;
   }
 });
+
+it("shows the objects a rule chooses from and opens one, and says when none carries the tag", () => {
+  useEditorStore.setState({ objects: [
+    { formatVersion: 1, id: 'base:bed_oak', name: 'Oak bed', tags: ['bed'], tilesetId: 'base:interior', tiles: [{ x: 0, y: 0, tileIndex: 0 }] },
+  ] });
+  show({ view: 'room-rule', room: 'hall', rule: 'beds' });
+  fireEvent.click(screen.getByRole('button', { name: /Oak bed/ }));
+  expect(useWorkspaceStore.getState().activeTabId).toBe('object:base:bed_oak');
+  cleanup();
+  useEditorStore.setState({ objects: [] });
+  show({ view: 'room-rule', room: 'hall', rule: 'beds' });
+  expect(screen.getByText('No object is tagged bed, so the rule places nothing.')).toBeTruthy();
+});
