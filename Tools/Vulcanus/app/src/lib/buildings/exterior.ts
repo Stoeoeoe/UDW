@@ -387,21 +387,6 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
       occupied.set(line, [...placed, { from: along[0], to: along[1], lo: opening.bottom, hi: top }]);
     }
   }
-  const first = tiles.values().next().value!;
-  const reached = new Set([key(first.x, first.y)]);
-  const todo = [first];
-  for (let i = 0; i < todo.length; i++) {
-    const { x, y } = todo[i];
-    for (const { dx, dy } of wallDirections) {
-      const id = key(x + dx, y + dy);
-      const next = tiles.get(id);
-      if (next && !reached.has(id)) {
-        reached.add(id);
-        todo.push(next);
-      }
-    }
-  }
-  if (reached.size !== tiles.size) problems.push('Blocks must share a wall or overlap, and holes must not split them.');
   return problems;
 }
 

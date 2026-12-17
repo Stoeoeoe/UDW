@@ -116,8 +116,6 @@ it('cuts holes through blocks, stacks storeys and opens the entrance on any side
   const walls = assembleArchitectureShell(court, kit).find(({ id }) => id === 'exterior-wall')!.surface!.vertices;
   const depth = 10;
   expect(walls.some((x, i) => i % 3 === 0 && x === 4 && walls[i + 2] === 2 - depth)).toBe(true);
-  expect(validateBuildingPlan(withMassing({ holes: [{ id: 'cut', x: 0, y: 3, width: 11, depth: 3 }] }), kit))
-    .toContain('Blocks must share a wall or overlap, and holes must not split them.');
 
   const side = withMassing({ entrance: { ...massing.entrance, x: 6, y: 9, side: 'east' } });
   expect(validateBuildingPlan(side, kit)).toEqual([]);
@@ -449,6 +447,19 @@ describe('the Mediterranean terrace house', () => {
     const timber = kit.materials.find(({ id }) => id === 'base:timber')!;
     expect(timber).toMatchObject({ file: 'materials/timber.aseprite', borderPixels: 1 });
     expect(timber.pixels).toEqual(timber.repeatTiles.map((tiles) => tiles * 16 + 2));
+  });
+
+  it('walls a block that stands apart from the rest of the massing', () => {
+    const plan = farmhouse();
+    plan.floors[0].rooms[0].floor = 'base:terracotta_floor';
+    plan.floors[0].rooms[1].floor = 'base:wood_floor';
+    const shed = { id: 'shed', x: 8, y: 1, width: 3, depth: 2, storeys: 1, roof: { kind: 'gable' as const, ridge: 'x' as const, rise: 1 } };
+    const complex = { ...plan, massing: { ...plan.massing!, blocks: [...plan.massing!.blocks, shed] } };
+    expect(architecturePlanProblems(complex, kit)).toEqual([]);
+    const walls = assembleArchitectureShell(complex, kit).find(({ id }) => id === 'exterior-wall')!.surface!.vertices;
+    // The shed's west wall stands at x 8, clear of the house's east wall at x 6.
+    expect(walls.some((x, i) => i % 3 === 0 && x === 8)).toBe(true);
+    expect(walls.some((x, i) => i % 3 === 0 && x === 6)).toBe(true);
   });
 
   it('builds two rooms with distinct floors, a partition door and open windows', () => {
