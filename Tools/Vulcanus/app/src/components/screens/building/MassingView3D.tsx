@@ -125,6 +125,8 @@ export function MassingView3D({ building, kit, tool, selection, onSelect, onChan
       aim(event);
       const { building: current, tool: active, selection: selected } = latest.current;
       const massing = current.massing!;
+      // Compound walls are drawn on the plan.
+      if (active === 'wall' || active === 'gate') return;
       if (active === 'block' || active === 'hole') {
         const point = onLevel(0);
         if (point) start({ kind: 'plan', level: 0, drag: { kind: 'draw', area: active, from: point, to: point } });

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FiRotateCw } from 'react-icons/fi';
-import { Button, HStack, Text, VStack, useToast } from '@chakra-ui/react';
+import { Button, Checkbox, HStack, Text, VStack, useToast } from '@chakra-ui/react';
 import type {
   Building,
   BuildingMassing,
@@ -396,6 +396,27 @@ export function BuildingInspector({
         {problems}
       </InspectorShell>
     );
+
+  const compoundWall = selection?.kind === 'wall' ? massing?.walls?.find(({ id }) => id === selectedId) : undefined;
+  if (massing && compoundWall) {
+    const changeWall = (changes: Partial<typeof compoundWall>) =>
+      changeMassing({ walls: massing.walls!.map((entry) => entry === compoundWall ? { ...compoundWall, ...changes } : entry) });
+    const gates = compoundWall.gates?.length ?? 0;
+    return (
+      <InspectorShell title="Compound wall" subtitle={compoundWall.id} deleteLabel="Delete wall" onDelete={removeSelected}>
+        <CommitField label="Height (tiles, empty for the kit's)" type="number" value={String(compoundWall.height ?? '')}
+          isValid={(draft) => draft.trim() === '' || (Number.isFinite(Number(draft)) && Number(draft) > 0)}
+          onCommit={(draft) => changeWall({ height: draft.trim() === '' ? undefined : Number(draft) })} />
+        <Checkbox size="sm" isChecked={!!compoundWall.closed} isDisabled={compoundWall.points.length < 3}
+          onChange={({ target }) => changeWall({ closed: target.checked || undefined })}>Closed round a yard</Checkbox>
+        <Text fontSize="xs" color="editorMutedText">
+          {compoundWall.points.length} corners, {gates} {gates === 1 ? 'gate' : 'gates'}. Drag a corner to reshape the wall,
+          or the wall to move it; the Gate tool opens and closes gates.
+        </Text>
+        {problems}
+      </InspectorShell>
+    );
+  }
 
   const exteriorWindow = selection?.kind === 'window' ? massing?.windows?.find(({ id }) => id === selectedId) : undefined;
   if (massing && exteriorWindow) {

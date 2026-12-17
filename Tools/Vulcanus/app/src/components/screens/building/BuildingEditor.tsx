@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, Flex, Text, useToast } from '@chakra-ui/react';
 import { FiMinus, FiMousePointer, FiPlus, FiZoomIn, FiZoomOut } from 'react-icons/fi';
 import {
-  TbArmchair, TbBorderOuter, TbBrush, TbDice5, TbDoor, TbEraser, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbTag, TbWall, TbWindow,
+  TbArmchair, TbBorderOuter, TbBrush, TbBuildingArch, TbDice5, TbDoor, TbEraser, TbFence, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbTag, TbWall, TbWindow,
 } from 'react-icons/tb';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
@@ -47,6 +47,8 @@ const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: Reac
   { tool: 'hole', label: 'Draw hole (H)', key: 'h', icon: <TbSquareRoundedMinus /> },
   { tool: 'window', label: 'Window (N)', key: 'n', icon: <TbWindow /> },
   { tool: 'door', label: 'Door (D)', key: 'd', icon: <TbDoor /> },
+  { tool: 'wall', label: 'Draw compound wall (W)', key: 'w', icon: <TbFence /> },
+  { tool: 'gate', label: 'Gate (G)', key: 'g', icon: <TbBuildingArch /> },
 ];
 
 /** Canvas zoom steps, in screen pixels per art pixel. */
@@ -291,7 +293,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
         )}
       </Flex>
       <Flex px={4} pt={2} gap={1} wrap="wrap" align="center">
-        {(massingView ? MASSING_TOOLS : tools).map((entry) => (
+        {(massingView ? MASSING_TOOLS.filter(({ tool: entry }) => !(massingIn3D && kit) || (entry !== 'wall' && entry !== 'gate'))
+          : tools).map((entry) => (
           <ToolbarToggleButton
             key={entry.tool}
             label={entry.label}

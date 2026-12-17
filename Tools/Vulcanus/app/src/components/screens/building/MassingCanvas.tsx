@@ -16,12 +16,14 @@ import {
   roofLabel,
   unlinkedDoors,
   wallEdgeAt,
+  withDrawnWall,
   type MassingDrag as Drag,
   type MassingItem,
 } from '../../../lib/buildings/massingEdit';
 import {
   BUILDING_PLAN_DOOR_HEX,
   BUILDING_PLAN_FLOOR_HEX,
+  BUILDING_PLAN_GHOST_HEX,
   BUILDING_PLAN_GRID_HEX,
   BUILDING_PLAN_LABEL_HEX,
   BUILDING_PLAN_SELECTION_HEX,
@@ -29,12 +31,14 @@ import {
   BUILDING_PLAN_WINDOW_HEX,
 } from '../../../lib/editorColors';
 import type { PlanSelection } from './PlanCanvas';
+import { compoundWallSegments, segmentCells } from '../../../lib/buildings/compoundWalls';
+import { straightOn, wallPointAt, withGateToggled } from '../../../lib/buildings/compoundWallEdit';
 
 type Point = { x: number; y: number };
 /** A window or the entrance: a tile and the side of it the opening faces. */
 type Marker = Point & { side: CompassSide };
 
-export type MassingTool = 'select' | 'block' | 'hole' | 'window' | 'door';
+export type MassingTool = 'select' | 'block' | 'hole' | 'window' | 'door' | 'wall' | 'gate';
 /** Empty tiles round the blocks, to drag and draw them into. The elevation below lines up with the same margin. */
 export const MASSING_MARGIN = 3;
 const direction = (side: CompassSide) => wallDirections.find((entry) => entry.side === side)!;
@@ -56,6 +60,8 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
   const ref = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<Point | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  // The points of a wall being drawn a click at a time.
+  const [path, setPath] = useState<Point[] | null>(null);
   const saved = building.massing!;
   const tile = 16 * scale;
   const margin = MASSING_MARGIN;
@@ -69,6 +75,25 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
   const doorToLink = unlinkedDoors(building)[0];
   const placing = tool === 'window' || (tool === 'door' && doorToLink);
   const spot = placing && hover ? wallEdgeAt(massing, hover, tool === 'window') : null;
+  const nextPoint = path && hover ? straightOn(path[path.length - 1], hover) : null;
+
+  const finishPath = (points: Point[], closed: boolean) => {
+    setPath(null);
+    if (points.length < 2) return;
+    const drawn = withDrawnWall(saved, closed ? { points, closed } : { points });
+    onChange(drawn.massing);
+    onSelect({ kind: 'wall', id: drawn.id });
+  };
+  useEffect(() => setPath(null), [tool]);
+  useEffect(() => {
+    if (!path) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPath(null);
+      if (event.key === 'Enter') finishPath(path, false);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 
   useEffect(() => {
     const context = ref.current!.getContext('2d')!;
@@ -122,6 +147,47 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
         line(context, at(x1), at(y1), at(x2), at(y2));
       }
     context.lineCap = 'butt';
+
+    // Free-standing walls through the tile centres, open at their gates, the selected one with its points.
+    const centre = (value: number) => at(value + 0.5);
+    const wallLine = (cells: Point[], color: string, alpha = 1) => {
+      context.globalAlpha = alpha;
+      context.strokeStyle = color;
+      context.lineWidth = Math.max(4, 1.5 * scale);
+      context.lineCap = 'square';
+      cells.slice(1).forEach((cell, i) => line(context, centre(cells[i].x), centre(cells[i].y), centre(cell.x), centre(cell.y)));
+      context.lineCap = 'butt';
+      context.globalAlpha = 1;
+    };
+    for (const wall of massing.walls ?? []) {
+      const selectedWall = selection?.kind === 'wall' && selection.id === wall.id;
+      const gates = new Set((wall.gates ?? []).map(({ x, y }) => `${x},${y}`));
+      for (const segment of compoundWallSegments(wall)) {
+        let run: Point[] = [];
+        for (const cell of segmentCells(segment)) {
+          if (!gates.has(`${cell.x},${cell.y}`)) {
+            run.push(cell);
+            continue;
+          }
+          wallLine(run, selectedWall ? BUILDING_PLAN_SELECTION_HEX : BUILDING_PLAN_LABEL_HEX);
+          run = [];
+          context.strokeStyle = BUILDING_PLAN_DOOR_HEX;
+          context.lineWidth = 2;
+          context.strokeRect(at(cell.x) + tile / 4, at(cell.y) + tile / 4, tile / 2, tile / 2);
+        }
+        wallLine(run, selectedWall ? BUILDING_PLAN_SELECTION_HEX : BUILDING_PLAN_LABEL_HEX);
+      }
+      if (selectedWall) {
+        context.fillStyle = BUILDING_PLAN_SELECTION_HEX;
+        for (const point of wall.points)
+          context.fillRect(centre(point.x) - tile / 5, centre(point.y) - tile / 5, tile / 2.5, tile / 2.5);
+      }
+    }
+    const ghost = path && [...path, ...(nextPoint ? [nextPoint] : [])];
+    if (ghost) {
+      const cells = ghost.slice(1).flatMap((point, i) => segmentCells([ghost[i], point]));
+      wallLine(cells.length ? cells : ghost, BUILDING_PLAN_GHOST_HEX);
+    }
 
     const marker = (opening: Marker, color: string, length: number, selected: boolean) => {
       const { dx, dy } = direction(opening.side);
@@ -190,6 +256,20 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
 
   const press = (point: Point) => {
     if (tool === 'block' || tool === 'hole') return setDrag({ kind: 'draw', area: tool, from: point, to: point });
+    if (tool === 'wall') {
+      if (!path) return setDrag({ kind: 'draw', area: 'wall', from: point, to: point });
+      const next = straightOn(path[path.length - 1], point);
+      const last = path[path.length - 1];
+      if (next.x === last.x && next.y === last.y) return finishPath(path, false);
+      if (path.length > 2 && next.x === path[0].x && next.y === path[0].y) return finishPath(path, true);
+      return setPath([...path, next]);
+    }
+    if (tool === 'gate') {
+      const toggled = withGateToggled(saved, point);
+      if (!toggled) return;
+      onChange(toggled.massing);
+      return onSelect({ kind: 'wall', id: toggled.id });
+    }
     if (tool === 'window' || tool === 'door') {
       const at = wallEdgeAt(saved, point, tool === 'window');
       const placed = at && placedOpening(building, tool, at, kit);
@@ -198,6 +278,11 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
       return onSelect(toItem(placed.item));
     }
     const hit = massingAt(saved, point);
+    // The selected wall's points move on their own, its neighbours following so its runs stay straight.
+    const selectedWall = selection?.kind === 'wall' ? saved.walls?.find(({ id }) => id === selection.id) : undefined;
+    const pointIndex = selectedWall ? wallPointAt(selectedWall, point) : -1;
+    if (selectedWall && pointIndex >= 0)
+      return setDrag({ kind: 'move', item: { kind: 'wall', id: selectedWall.id }, point: pointIndex, from: point, to: point });
     // The selected block's or hole's edges resize it, except where an opening sits on them.
     const area = selectedArea(selection, saved);
     const handle = area && !isOpening(hit) ? areaHandle(area, point) : null;
@@ -210,6 +295,10 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     if (!drag) return;
     const result = dragged({ ...drag, to: point });
     setDrag(null);
+    // A click without a drag starts a wall drawn a point at a time.
+    if (drag.kind === 'draw' && drag.area === 'wall' &&
+      Math.floor(drag.from.x) === Math.floor(point.x) && Math.floor(drag.from.y) === Math.floor(point.y))
+      return setPath([{ x: Math.floor(point.x), y: Math.floor(point.y) }]);
     if (JSON.stringify(result.massing) === JSON.stringify(saved)) return;
     onChange(result.massing);
     if (drag.kind === 'draw') onSelect({ kind: drag.area, id: result.id! });
@@ -222,7 +311,11 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
   })() : null;
   const drawn = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to) : undefined;
   // Only what the pointer is doing right now: the size being drawn, or why the Door tool has nothing to place.
-  const hoverText = drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth}`
+  const hoverText = drawn && drag?.kind === 'draw' && drag.area === 'wall' ? `Wall ${drawn.width} × ${drawn.depth}`
+    : path ? 'Click to add a corner. Click the first point to close the yard, the last point again or Enter to finish; Esc cancels.'
+    : tool === 'wall' ? 'Drag a rectangle for a walled yard, or click to start a wall a corner at a time.'
+    : tool === 'gate' ? 'Click a wall between its corners to open or close a gate.'
+    : drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth}`
     : tool === 'door' && !doorToLink ? 'Add a door to the interior plan first; this places its outside end.'
     : '';
   const cursor = drag?.kind === 'move' && drag.handle ? handleCursor(drag.handle)
@@ -249,6 +342,7 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
           }}
           onPointerDown={(event) => press(pointAt(event))}
           onPointerUp={(event) => release(pointAt(event))}
+          onDoubleClick={() => path && finishPath(path, false)}
         />
       </Box>
       <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>{hoverText}</Text>
