@@ -6,6 +6,7 @@ import { planSize } from './plan';
 import { layoutWallAdornments } from './wallAdornments';
 import { randomStream } from '../islandGeography';
 import { stretchBoxes } from './stretch';
+import { compoundWallProblems, compoundWallSegments, segmentCells } from './compoundWalls';
 
 type Cell = { x: number; y: number };
 /** A roof plane over a tile, with its block's wall head and the heights where its upper storeys' floors start. */
@@ -325,6 +326,7 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
       problems.push(`The kit has no module ${module}, placed as ${id}.`);
   const tiles = cells(massing);
   if (!tiles.size) return ['The holes leave no part of the blocks standing.'];
+  problems.push(...compoundWallProblems(massing, (cell) => tiles.has(key(cell.x, cell.y))));
   const plan = floors[0]?.footprint ?? [];
   const size = planSize(building);
   const interiorTileCount = Array.from({ length: size.depth }, (_, y) =>
@@ -955,7 +957,7 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   details.push(...adornWalls(building, kit, tiles, openings, depth));
   details.push(...eaveTrim(kit, tiles, depth, roll), ...eaveFrieze(massing, kit, tiles, depth),
     ...sideEaveBoards(kit, tiles, depth, roll),
-    ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth),
+    ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth), ...compoundWallPieces(massing, kit, depth),
     ...pitchedRoofDetails(building, kit, tiles, depth, hipEdges), ...featurePieces(massing, kit, depth));
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
   const surface = (id: string, geometry: Surface, material?: string, extra?: Partial<ShellPiece>): ShellPiece[] =>
@@ -1249,6 +1251,56 @@ function box(kit: ArchitectureKit, material: string, [x0, x1]: [number, number],
   const [wallWidth, wallHeight, wallThickness] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
   return { id: 'exterior_wall', material, exteriorOnly: true, ...extra, position: [(x0 + x1) / 2, up, (y0 + y1) / 2 - depth],
     scale: [(x1 - x0) / wallWidth, height / wallHeight, (y1 - y0) / wallThickness] };
+}
+
+/**
+ * The massing's free-standing walls: a run of wall between gates and corners, with pillars at the ends, corners, beside
+ * the gates and every few tiles, all capped with the kit's coping.
+ */
+function compoundWallPieces(massing: BuildingMassing, kit: ArchitectureKit, depth: number): ShellPiece[] {
+  const look = kit.appearance.compoundWall;
+  const pixel = 1 / kit.pixelsPerTile;
+  const material = look.material || kit.appearance.pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
+  const coping = look.coping;
+  const half = look.thickness * pixel / 2;
+  const pillar = half + 2 * pixel;
+  const cap = 2 * pixel;
+  const result: ShellPiece[] = [];
+  // A box round a stretch of tile centres, standing out `out` beyond them on every side.
+  const stretch = (from: Cell, to: Cell, out: number, up: number, height: number, stone: string) =>
+    result.push(box(kit, stone, [Math.min(from.x, to.x) + 0.5 - out, Math.max(from.x, to.x) + 0.5 + out],
+      [Math.min(from.y, to.y) + 0.5 - out, Math.max(from.y, to.y) + 0.5 + out], up, height, depth));
+  const capped = (from: Cell, to: Cell, out: number, height: number) => {
+    stretch(from, to, out, 0, height, material);
+    if (coping) stretch(from, to, out + pixel, height, cap, coping);
+  };
+  for (const wall of massing.walls ?? []) {
+    const height = wall.height ?? look.height;
+    const gates = new Set((wall.gates ?? []).map(({ x, y }) => key(x, y)));
+    const pillars = new Map(wall.points.map((point) => [key(point.x, point.y), point]));
+    for (const segment of compoundWallSegments(wall)) {
+      const cells = segmentCells(segment);
+      let run: Cell[] = [];
+      const close = () => {
+        if (run.length) capped(run[0], run[run.length - 1], half, height);
+        run = [];
+      };
+      cells.forEach((cell, i) => {
+        if (gates.has(key(cell.x, cell.y))) {
+          close();
+          for (const side of [cells[i - 1], cells[i + 1]])
+            if (side && !gates.has(key(side.x, side.y))) pillars.set(key(side.x, side.y), side);
+          return;
+        }
+        run.push(cell);
+        if (look.pillarEvery && i % look.pillarEvery === 0) pillars.set(key(cell.x, cell.y), cell);
+      });
+      close();
+    }
+    for (const cell of pillars.values())
+      if (!gates.has(key(cell.x, cell.y))) capped(cell, cell, pillar, height + 3 * pixel);
+  }
+  return result;
 }
 
 /** The parapet rim's thickness: half the stock wall, in whole art pixels. */

@@ -462,6 +462,33 @@ describe('the Mediterranean terrace house', () => {
     expect(walls.some((x, i) => i % 3 === 0 && x === 6)).toBe(true);
   });
 
+  it('walls a yard round the house with a gate, and blocks the wall on the map', () => {
+    const plan = farmhouse();
+    plan.floors[0].rooms[0].floor = 'base:terracotta_floor';
+    plan.floors[0].rooms[1].floor = 'base:wood_floor';
+    const house = plan.massing!;
+    // The house moves into the yard: the yard's south wall runs a tile in front of it, with a gate before the door.
+    const moved = { ...house, blocks: house.blocks.map((block) => ({ ...block, x: 1, y: 1 })),
+      entrance: { ...house.entrance, x: 5, y: 4 }, windows: house.windows!.map((window) => ({ ...window, x: 2, y: 4 })) };
+    const yard = { id: 'yard', closed: true, gates: [{ x: 5, y: 6 }],
+      points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 6 }, { x: 0, y: 6 }] };
+    const walled = { ...plan, massing: { ...moved, walls: [yard] } };
+    const coping = 'base:stone_dressed';
+    const withLook = { ...kit, appearance: { ...kit.appearance,
+      compoundWall: { ...kit.appearance.compoundWall, coping, pillarEvery: 0 } } };
+    expect(architecturePlanProblems(walled, withLook)).toEqual([]);
+    // The yard's south wall stands at the middle of row 6, a tile and a half in front of the house front at row 5.
+    const south = assembleArchitectureShell(walled, withLook)
+      .filter(({ id, position }) => id === 'exterior_wall' && position[2] === 6.5 - 5);
+    // Two runs either side of the gate and the pillars flanking it and at the corners, each with its coping.
+    const standing = south.filter(({ position }) => position[1] === 0);
+    expect(standing).toHaveLength(6);
+    expect(south.filter(({ material }) => material === coping)).toHaveLength(6);
+    const cells = footprintCollisionCells(walled, { x: 0, y: 0, id: 'farm', buildingId: walled.id });
+    expect(cells).toContainEqual({ x: 4, y: 6 });
+    expect(cells).not.toContainEqual({ x: 5, y: 6 });
+  });
+
   it('builds two rooms with distinct floors, a partition door and open windows', () => {
     const plan = farmhouse();
     plan.floors[0].rooms[0].floor = 'base:terracotta_floor';

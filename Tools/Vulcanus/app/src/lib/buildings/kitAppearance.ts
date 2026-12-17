@@ -291,6 +291,19 @@ export const appearanceSchema = z.strictObject({
   /** The block templates a building can place as features. */
   modules: z.array(featureModule).refine((modules) => distinct(modules.map(({ id }) => id)), 'Module IDs must be unique.')
     .default([]),
+  /** The look of the free-standing walls a building draws round its yards. */
+  compoundWall: z.strictObject({
+    /** Empty for the kit's wall material. */
+    material: materialId,
+    /** The cap along the top and on the pillars; empty for none. */
+    coping: materialId,
+    /** In tiles, for walls that set no height of their own. */
+    height: z.number().min(0.25).max(6),
+    /** In art pixels. */
+    thickness: z.number().int().min(1).max(16),
+    /** A pillar every this many tiles, besides those at the ends, corners and gates; zero for none between. */
+    pillarEvery: z.number().int().min(0).max(16),
+  }).default({ material: '', coping: '', height: 1.5, thickness: 4, pillarEvery: 4 }),
   /** How walls are cut into bays, and the windows placed in them. */
   bays: z.strictObject({
     /** The width of a bay in tiles; a wall run is divided into as many whole bays as come nearest to it. */
@@ -367,6 +380,12 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
   for (const module of appearance.modules)
     for (const { piece } of module.pieces)
       if (!assets.geometry.some(({ id }) => id === piece)) problems.push(`Module ${module.name} stands missing piece ${piece}.`);
+  const wallMaterials = availableKitPieces(assets, 'wall');
+  for (const [field, name] of [['material', 'material'], ['coping', 'coping']] as const) {
+    const id = appearance.compoundWall[field];
+    if (id && !wallMaterials.some((material) => material.id === id))
+      problems.push(`The compound wall ${name} ${id} is not a wall material of the kit.`);
+  }
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
   const roofMaterials = availableKitPieces(assets, 'roofMaterial');
   for (const id of appearance.roof.wearMaterials)

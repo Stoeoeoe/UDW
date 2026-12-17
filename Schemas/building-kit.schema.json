@@ -201,6 +201,12 @@
           "windows":{"type":"array","description":"Windows in the module's walls, positioned in tiles from its north-west corner.","items":{"type":"object","additionalProperties":false,"required":["id","x","y","side","size","bottom"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"side":{"enum":["north","south","east","west"]},"size":{"enum":["small","medium","large"]},"bottom":{"type":"number","minimum":0},"halfStep":{"type":"boolean"}}}},
           "open":{"const":true,"description":"The module stamps no block and is only its pieces."},
           "pieces":{"type":"array","description":"Kit pieces stood with the module, positioned in tiles from its north-west corner, centred on their point.","items":{"type":"object","additionalProperties":false,"required":["id","piece","x","y"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"piece":{"type":"string","minLength":1},"x":{"type":"number"},"y":{"type":"number"},"up":{"type":"number","minimum":0},"turn":{"type":"integer","minimum":0,"maximum":3}}}}}}},
+        "compoundWall": {"type":"object","additionalProperties":false,"required":["material","coping","height","thickness","pillarEvery"],"description":"The look of the free-standing walls a building draws round its yards.","properties":{
+          "material":{"type":"string","description":"Wall material ID; empty for the kit's wall material."},
+          "coping":{"type":"string","description":"Material of the cap along the top and on the pillars; empty for none."},
+          "height":{"type":"number","minimum":0.25,"maximum":6,"description":"In tiles, for walls that set no height of their own."},
+          "thickness":{"type":"integer","minimum":1,"maximum":16,"description":"In art pixels."},
+          "pillarEvery":{"type":"integer","minimum":0,"maximum":16,"description":"A pillar every this many tiles, besides those at the ends, corners and gates; zero for none between."}}},
         "bays": {"type":"object","additionalProperties":false,"required":["width","windows"],"description":"How walls are cut into bays, and the windows placed in them.","properties":{
           "width":{"type":"number","minimum":1,"maximum":8,"description":"A bay's width in tiles; a wall run is divided into as many whole bays as come nearest to it."},
           "windows":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","walls","storeys","bays","size"],"properties":{

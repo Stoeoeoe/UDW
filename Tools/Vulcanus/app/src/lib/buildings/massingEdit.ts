@@ -161,7 +161,7 @@ export function draggedArea<T extends BuildingArea>(area: T, by: Point, handle?:
  * north of it. Everything else that reads the massing counts from the origin.
  */
 export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
-  const areas = [...massing.blocks, ...massing.holes ?? []];
+  const areas = [...massing.blocks, ...massing.holes ?? [], ...(massing.walls ?? []).flatMap(({ points }) => points)];
   const dx = Math.max(0, -Math.min(...areas.map(({ x }) => x)));
   const dy = Math.max(0, -Math.min(...areas.map(({ y }) => y)));
   if (!dx && !dy) return massing;
@@ -174,6 +174,8 @@ export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
     ...(massing.doors && { doors: massing.doors.map(shift) }),
     ...(massing.windows && { windows: massing.windows.map(shift) }),
     ...(massing.features && { features: massing.features.map(shift) }),
+    ...(massing.walls && { walls: massing.walls.map((wall) => ({ ...wall, points: wall.points.map(shift),
+      ...(wall.gates && { gates: wall.gates.map(shift) }) })) }),
   };
 }
 
