@@ -66,4 +66,14 @@ it('stands the pieces of an open module without a block, and flags a piece the k
   expect(appearanceProblems(kit.appearance, kit)).toEqual([]);
   const missing = appearanceSchema.parse({ ...kit.appearance, modules: [{ ...portico, pieces: [{ id: 'a', piece: 'no_such_piece', x: 0, y: 0 }] }] });
   expect(appearanceProblems(missing, kit)).toContain('Module Portico stands missing piece no_such_piece.');
+
+  // An open module may stand between tiles; one that stamps a block may not.
+  const between = stampFeature(building.massing!, portico, { id: 'porch', module: 'portico', x: 2.25, y: 5.5 });
+  expect(exteriorProblems({ ...building, massing: between }, kit)).toEqual([]);
+  const shifted = assembleExterior({ ...building, massing: between }, kit).filter(({ id }) => id === 'doric_column');
+  expect(shifted.map(({ position }) => position[0])).toEqual([2.75, 5.75]);
+  const withTower = { ...kit, appearance: { ...kit.appearance, modules: [...kit.appearance.modules, tower] } };
+  const towered = stampFeature(building.massing!, tower, { id: 'tower', module: 'tower', x: 6.5, y: 0 });
+  expect(exteriorProblems({ ...building, massing: towered }, withTower))
+    .toContain('Feature tower stamps a block or windows, so it stands on whole tiles.');
 });

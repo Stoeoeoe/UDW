@@ -26,6 +26,7 @@ import type { PlanSelection } from './PlanCanvas';
 import { TagsField } from '../../common/TagsField';
 import { projectTags } from '../../../lib/objects';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { standsOnTiles } from '../../../lib/buildings/kitAppearance';
 
 /** A text field that commits on blur, and only a valid value; an invalid one goes back to the current value. */
 function CommitField({
@@ -569,7 +570,8 @@ export function BuildingInspector({
               <HStack key={feature.id} align="flex-end" aria-label={`Feature ${feature.id}`}>
                 <Text fontSize="xs" flex={1}>{module?.name ?? `${feature.module} (not in the kit)`}</Text>
                 {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`${feature.id} ${axis.toUpperCase()}`}
-                  type="number" value={String(feature[axis])} isValid={size(0)}
+                  type="number" value={String(feature[axis])}
+                  isValid={module && !standsOnTiles(module) ? (draft) => draft.trim() !== '' && Number(draft) >= 0 : size(0)}
                   onCommit={(value) => module && changeMassing(stampFeature(massing, module, { ...feature, [axis]: Number(value) }))} />)}
                 <Button size="xs" aria-label={`Remove feature ${feature.id}`}
                   onClick={() => changeMassing(withoutFeature(massing, feature.id))}>Remove</Button>

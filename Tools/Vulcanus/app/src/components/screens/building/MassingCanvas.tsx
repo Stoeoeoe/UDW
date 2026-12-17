@@ -21,6 +21,7 @@ import {
   type MassingItem,
 } from '../../../lib/buildings/massingEdit';
 import {
+  BUILDING_PLAN_AREA_HEX,
   BUILDING_PLAN_DOOR_HEX,
   BUILDING_PLAN_FLOOR_HEX,
   BUILDING_PLAN_GHOST_HEX,
@@ -35,6 +36,8 @@ import { compoundWallSegments, segmentCells } from '../../../lib/buildings/compo
 import {
   sideRunsAcross, straightOn, wallPointAt, wallSideAt, withCornerAt, withGateToggled, withoutCorner, withWall,
 } from '../../../lib/buildings/compoundWallEdit';
+import { stampFeature } from '../../../lib/buildings/features';
+import { standsOnTiles } from '../../../lib/buildings/kitAppearance';
 
 type Point = { x: number; y: number };
 /** A window or the entrance: a tile and the side of it the opening faces. */
@@ -64,12 +67,19 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
   const [drag, setDrag] = useState<Drag | null>(null);
   // The points of a wall being drawn a click at a time.
   const [path, setPath] = useState<Point[] | null>(null);
+  // An open feature being dragged: it moves in quarter tiles, as it stamps nothing onto the tile grid.
+  const [featureDrag, setFeatureDrag] = useState<{ id: string; from: Point; to: Point } | null>(null);
   const saved = building.massing!;
   const tile = 16 * scale;
   const margin = MASSING_MARGIN;
   const footprint = exteriorFootprint(saved);
-  const columns = footprint.width + 2 * margin;
-  const rows = footprint.depth + 2 * margin;
+  // Open features may stand beyond the blocks; the plan reaches far enough to show them.
+  const placed = (saved.features ?? []).flatMap((feature) => {
+    const module = kit?.appearance.modules.find(({ id }) => id === feature.module);
+    return module ? [{ east: feature.x + module.width, south: feature.y + module.depth }] : [];
+  });
+  const columns = Math.ceil(Math.max(footprint.width, ...placed.map(({ east }) => east))) + 2 * margin;
+  const rows = Math.ceil(Math.max(footprint.depth, ...placed.map(({ south }) => south))) + 2 * margin;
 
   const selectedArea = (item: PlanSelection | MassingItem, within: BuildingMassing) => massingArea(within, item);
   const dragged = (current: Drag) => draggedMassing(saved, current);
@@ -78,6 +88,19 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
   const placing = tool === 'window' || (tool === 'door' && doorToLink);
   const spot = placing && hover ? wallEdgeAt(massing, hover, tool === 'window') : null;
   const nextPoint = path && hover ? straightOn(path[path.length - 1], hover) : null;
+  const quarter = (value: number) => Math.max(0, Math.round(value * 4) / 4);
+  const openFeatures = (saved.features ?? []).flatMap((feature) => {
+    const module = kit?.appearance.modules.find(({ id }) => id === feature.module);
+    if (!module || standsOnTiles(module)) return [];
+    const moved = featureDrag?.id === feature.id ? {
+      ...feature,
+      x: quarter(feature.x + featureDrag.to.x - featureDrag.from.x),
+      y: quarter(feature.y + featureDrag.to.y - featureDrag.from.y),
+    } : feature;
+    return [{ feature: moved, module }];
+  });
+  const openFeatureAt = (point: Point) => [...openFeatures].reverse().find(({ feature: { x, y }, module }) =>
+    point.x >= x && point.x <= x + module.width && point.y >= y && point.y <= y + module.depth);
 
   const finishPath = (points: Point[], closed: boolean) => {
     setPath(null);
@@ -247,6 +270,17 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
         });
     }
 
+    // Open features as dashed outlines of their module, named.
+    context.setLineDash([tile / 5, tile / 6]);
+    context.strokeStyle = BUILDING_PLAN_AREA_HEX;
+    context.fillStyle = BUILDING_PLAN_AREA_HEX;
+    context.lineWidth = 2;
+    for (const { feature, module } of openFeatures) {
+      context.strokeRect(at(feature.x) + 1, at(feature.y) + 1, module.width * tile - 2, module.depth * tile - 2);
+      context.fillText(module.name, at(feature.x + module.width / 2), at(feature.y + module.depth / 2), module.width * tile - 4);
+    }
+    context.setLineDash([]);
+
     const selected = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to) : selectedArea(selection, massing);
     if (selected) {
       context.strokeStyle = BUILDING_PLAN_SELECTION_HEX;
@@ -285,6 +319,8 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
       return onSelect(toItem(placed.item));
     }
     const hit = massingAt(saved, point);
+    const feature = !isOpening(hit) && !shift ? openFeatureAt(point) : undefined;
+    if (feature) return setFeatureDrag({ id: feature.feature.id, from: point, to: point });
     // The selected wall's points move on their own, its neighbours following so its runs stay straight.
     const selectedWall = selection?.kind === 'wall' ? saved.walls?.find(({ id }) => id === selection.id) : undefined;
     // Its sides push out and in; Shift and drag moves the whole wall.
@@ -303,6 +339,13 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     if (hit) setDrag({ kind: 'move', item: hit, from: point, to: point });
   };
   const release = (point: Point) => {
+    if (featureDrag) {
+      const moved = openFeatures.find(({ feature }) => feature.id === featureDrag.id)!;
+      setFeatureDrag(null);
+      const before = saved.features!.find(({ id }) => id === featureDrag.id)!;
+      if (moved.feature.x !== before.x || moved.feature.y !== before.y) onChange(stampFeature(saved, moved.module, moved.feature));
+      return;
+    }
     if (!drag) return;
     const result = dragged({ ...drag, to: point });
     setDrag(null);
@@ -349,7 +392,7 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     : drag?.kind === 'move' && drag.handle ? handleCursor(drag.handle)
     : selectedHandle ? handleCursor(selectedHandle)
     : tool !== 'select' ? 'crosshair'
-    : drag || hovered ? 'move' : 'default';
+    : drag || featureDrag || hovered || (tool === 'select' && hover && openFeatureAt(hover)) ? 'move' : 'default';
 
   return (
     <Box p={4}>
@@ -363,8 +406,10 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
             const point = pointAt(event);
             setHover(point);
             if (drag) setDrag({ ...drag, to: point });
+            if (featureDrag) setFeatureDrag({ ...featureDrag, to: point });
           }}
           onPointerLeave={() => {
+            setFeatureDrag(null);
             setHover(null);
             setDrag(null);
           }}

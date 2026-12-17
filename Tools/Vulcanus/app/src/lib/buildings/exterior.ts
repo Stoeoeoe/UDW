@@ -7,6 +7,7 @@ import { layoutWallAdornments } from './wallAdornments';
 import { randomStream } from '../islandGeography';
 import { stretchBoxes } from './stretch';
 import { compoundWallProblems, compoundWallSegments, segmentCells } from './compoundWalls';
+import { standsOnTiles } from './kitAppearance';
 
 type Cell = { x: number; y: number };
 /** A roof plane over a tile, with its block's wall head and the heights where its upper storeys' floors start. */
@@ -309,6 +310,12 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   if (!massing) return [];
   const { blocks, holes = [], entrance } = massing;
   if (!blocks.length) return ['Add at least one block.'];
+  // Said before the blocks are checked, as a feature between tiles stamps its block there.
+  const offTiles = (massing.features ?? []).filter(({ module, x, y }) => {
+    const found = kit?.appearance.modules.find((entry) => entry.id === module);
+    return found && standsOnTiles(found) && !(Number.isInteger(x) && Number.isInteger(y));
+  });
+  if (offTiles.length) return offTiles.map(({ id }) => `Feature ${id} stamps a block or windows, so it stands on whole tiles.`);
   const tileAligned = ({ x, y, width, depth }: BuildingArea) =>
     [x, y, width, depth].every(Number.isInteger) && x >= 0 && y >= 0 && width >= 1 && depth >= 1;
   if (blocks.some((block) => !tileAligned(block) || !Number.isInteger(block.storeys) || block.storeys < 1 ||
@@ -321,9 +328,10 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   const kinds = kit?.appearance.roof.kinds;
   for (const { id, roof } of blocks)
     if (kinds && !kinds.includes(roof.kind)) problems.push(`The kit does not build ${roof.kind} roofs, as on block ${id}.`);
-  for (const { id, module } of massing.features ?? [])
-    if (kit && !kit.appearance.modules.some((entry) => entry.id === module))
-      problems.push(`The kit has no module ${module}, placed as ${id}.`);
+  for (const { id, module } of massing.features ?? []) {
+    const found = kit?.appearance.modules.find((entry) => entry.id === module);
+    if (kit && !found) problems.push(`The kit has no module ${module}, placed as ${id}.`);
+  }
   const tiles = cells(massing);
   if (!tiles.size) return ['The holes leave no part of the blocks standing.'];
   problems.push(...compoundWallProblems(massing, (cell) => tiles.has(key(cell.x, cell.y))));

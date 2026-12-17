@@ -159,7 +159,7 @@ export interface BuildingMassing {
   entrance: { id: string; x: number; y: number; side: CompassSide };
   /**
    * Placed kit modules, such as a belfry. Each was stamped into a block and windows that carry its ID in `feature`;
-   * placing it again, or moving it, stamps them anew.
+   * placing it again, or moving it, stamps them anew. An open module stamps neither, so it may stand between tiles.
    */
   features?: { id: string; module: string; x: number; y: number }[];
   /** Free-standing walls between and round the blocks. */

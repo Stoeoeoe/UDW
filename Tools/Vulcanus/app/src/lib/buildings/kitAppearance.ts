@@ -350,6 +350,12 @@ export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof
     : assets[catalog];
 }
 
+/**
+ * Whether a module's features stand on whole tiles: those that stamp a block or windows do, as the massing counts in
+ * tiles. An open module is only its pieces, so it may stand between tiles.
+ */
+export const standsOnTiles = (module: KitAppearance['modules'][number]) => !module.open || module.windows.length > 0;
+
 /** Props that stand upright on a flat roof's deck. */
 export function roofAdornmentSprites<T extends AppearanceAssets['sprites'][number]>(sprites: T[]) {
   return sprites.filter(({ placement, category }) => placement === 'billboard' && category === 'clutter');
