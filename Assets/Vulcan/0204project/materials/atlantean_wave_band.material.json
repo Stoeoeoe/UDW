@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:wave_band",
+  "name": "Wave band",
+  "category": "ornament",
+  "texture": "materials/atlantean_wave_band.aseprite",
+  "tilePixels": [
+    32,
+    8
+  ]
+}

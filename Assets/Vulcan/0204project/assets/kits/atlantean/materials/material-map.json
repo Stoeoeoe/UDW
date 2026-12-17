@@ -1,0 +1,109 @@
+{
+  "note": "Preview PNG mapping only. Native .material.json and .aseprite files are supplied in the package-root materials directory.",
+  "materials": [
+    {
+      "id": "atlantean:sea_limestone",
+      "texture": "sea_limestone.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_sea_limestone.material.json"
+    },
+    {
+      "id": "atlantean:stone_blocks",
+      "texture": "stone_blocks.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_stone_blocks.material.json"
+    },
+    {
+      "id": "atlantean:dressed_stone",
+      "texture": "dressed_stone.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_dressed_stone.material.json"
+    },
+    {
+      "id": "atlantean:sea_paving",
+      "texture": "sea_paving.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_sea_paving.material.json"
+    },
+    {
+      "id": "atlantean:teal_shingles",
+      "texture": "teal_shingles.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_teal_shingles.material.json"
+    },
+    {
+      "id": "atlantean:deep_teal_shingles",
+      "texture": "deep_teal_shingles.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_deep_teal_shingles.material.json"
+    },
+    {
+      "id": "atlantean:bronze_trim",
+      "texture": "bronze_trim.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_bronze_trim.material.json"
+    },
+    {
+      "id": "atlantean:patinated_beam",
+      "texture": "patinated_beam.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_patinated_beam.material.json"
+    },
+    {
+      "id": "atlantean:wave_band",
+      "texture": "wave_band.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_wave_band.material.json"
+    },
+    {
+      "id": "atlantean:teal_cloth",
+      "texture": "teal_cloth.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_teal_cloth.material.json"
+    },
+    {
+      "id": "atlantean:crystal",
+      "texture": "crystal.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_crystal.material.json"
+    },
+    {
+      "id": "atlantean:coral_stone",
+      "texture": "coral_stone.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_coral_stone.material.json"
+    },
+    {
+      "id": "atlantean:bronze_ridge",
+      "texture": "bronze_ridge.png",
+      "filter": "nearest",
+      "wrap": "repeat",
+      "pixelsPerTile": 16,
+      "nativeDefinition": "materials/atlantean_bronze_ridge.material.json"
+    }
+  ]
+}
