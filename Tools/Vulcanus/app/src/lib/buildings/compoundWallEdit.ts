@@ -86,3 +86,71 @@ export function withGateToggled(massing: BuildingMassing, point: Cell): { massin
   return { id: wall.id, massing: withWall(massing, wall.id, (entry) =>
     ({ ...entry, gates: open ? gates.filter((gate) => !same(gate, cell)) : [...gates, cell] })) };
 }
+
+/** The index of the wall's side whose tiles between its corners take in a tile, or -1. */
+export function wallSideAt(wall: CompoundWall, point: Cell): number {
+  const cell = tileOf(point);
+  return compoundWallSegments(wall).findIndex((segment) => segmentCells(segment).slice(1, -1).some((at) => same(at, cell)));
+}
+
+/** Whether the wall's side at an index runs east–west. */
+export const sideRunsAcross = (wall: CompoundWall, index: number) => {
+  const [a, b] = compoundWallSegments(wall)[index];
+  return a.y === b.y;
+};
+
+/** The wall without points repeated one after the other, as a side pushed back onto its neighbour leaves them. */
+function withoutRepeats(wall: CompoundWall): CompoundWall {
+  const points = wall.points.filter((point, i, all) => i === 0 || !same(point, all[i - 1]));
+  if (wall.closed && points.length > 1 && same(points[0], points[points.length - 1])) points.pop();
+  return { ...wall, points };
+}
+
+/**
+ * A wall with one side pushed straight out or in by whole tiles, its gates along with it. A neighbouring side that ran
+ * on in line with it gets a corner where the pushed side leaves it, so the wall stays joined.
+ */
+export function movedWallSide(wall: CompoundWall, index: number, by: Cell): CompoundWall {
+  const { points } = wall;
+  const count = points.length;
+  const [a, b] = compoundWallSegments(wall)[index];
+  const across = a.y === b.y;
+  const step = across ? Math.round(by.y) : Math.round(by.x);
+  if (!step) return wall;
+  const shift = (point: Cell) => across ? { x: point.x, y: point.y + step } : { x: point.x + step, y: point.y };
+  const first = index;
+  const last = (index + 1) % count;
+  const inLine = (point: Cell, other: Cell) => across ? point.y === other.y : point.x === other.x;
+  const before = wall.closed || first > 0 ? points[(first - 1 + count) % count] : undefined;
+  const after = wall.closed || last < count - 1 ? points[(last + 1) % count] : undefined;
+  const moved = points.flatMap((point, i) => {
+    if (i === first) return before && inLine(before, point) ? [point, shift(point)] : [shift(point)];
+    if (i === last) return after && inLine(after, point) ? [shift(point), point] : [shift(point)];
+    return [point];
+  });
+  const side = segmentCells([a, b]).slice(1, -1);
+  const gates = wall.gates?.map((gate) => side.some((cell) => same(cell, gate)) ? shift(gate) : gate);
+  return withGatesOnStretches(withoutRepeats({ ...wall, points: moved, ...(gates && { gates }) }));
+}
+
+/** A wall with a new corner on a tile between two of its corners, closing any gate there. Nothing off its sides. */
+export function withCornerAt(wall: CompoundWall, point: Cell): CompoundWall | undefined {
+  const index = wallSideAt(wall, point);
+  if (index < 0) return;
+  const cell = tileOf(point);
+  const points = [...wall.points];
+  points.splice(index + 1, 0, cell);
+  return { ...wall, points, ...(wall.gates && { gates: wall.gates.filter((gate) => !same(gate, cell)) }) };
+}
+
+/**
+ * A wall without one of its corners, when the corners either side of it line up, or it is an end of a wall that keeps
+ * two corners. Nothing otherwise.
+ */
+export function withoutCorner(wall: CompoundWall, index: number): CompoundWall | undefined {
+  const points = wall.points.filter((_, i) => i !== index);
+  const result = withGatesOnStretches({ ...wall, points });
+  const straight = compoundWallSegments(result).every(([a, b]) => (a.x === b.x) !== (a.y === b.y));
+  if (points.length < 2 || (wall.closed && points.length < 4) || !straight) return;
+  return result;
+}

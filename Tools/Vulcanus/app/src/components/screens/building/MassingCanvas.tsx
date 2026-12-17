@@ -32,7 +32,9 @@ import {
 } from '../../../lib/editorColors';
 import type { PlanSelection } from './PlanCanvas';
 import { compoundWallSegments, segmentCells } from '../../../lib/buildings/compoundWalls';
-import { straightOn, wallPointAt, withGateToggled } from '../../../lib/buildings/compoundWallEdit';
+import {
+  sideRunsAcross, straightOn, wallPointAt, wallSideAt, withCornerAt, withGateToggled, withoutCorner, withWall,
+} from '../../../lib/buildings/compoundWallEdit';
 
 type Point = { x: number; y: number };
 /** A window or the entrance: a tile and the side of it the opening faces. */
@@ -178,9 +180,14 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
         wallLine(run, selectedWall ? BUILDING_PLAN_SELECTION_HEX : BUILDING_PLAN_LABEL_HEX);
       }
       if (selectedWall) {
+        // Corner handles, outlined so they stand out from the selected wall's own colour.
         context.fillStyle = BUILDING_PLAN_SELECTION_HEX;
-        for (const point of wall.points)
-          context.fillRect(centre(point.x) - tile / 5, centre(point.y) - tile / 5, tile / 2.5, tile / 2.5);
+        context.strokeStyle = BUILDING_PLAN_LABEL_HEX;
+        context.lineWidth = 2;
+        for (const point of wall.points) {
+          context.fillRect(centre(point.x) - tile / 4, centre(point.y) - tile / 4, tile / 2, tile / 2);
+          context.strokeRect(centre(point.x) - tile / 4, centre(point.y) - tile / 4, tile / 2, tile / 2);
+        }
       }
     }
     const ghost = path && [...path, ...(nextPoint ? [nextPoint] : [])];
@@ -248,13 +255,13 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     }
   });
 
-  const pointAt = (event: React.PointerEvent): Point => {
+  const pointAt = (event: React.MouseEvent): Point => {
     const rect = ref.current!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) / tile - margin, y: (event.clientY - rect.top) / tile - margin };
   };
   const toItem = (item: MassingItem): PlanSelection => item.kind === 'entrance' ? item : { kind: item.kind, id: item.id };
 
-  const press = (point: Point) => {
+  const press = (point: Point, shift = false) => {
     if (tool === 'block' || tool === 'hole') return setDrag({ kind: 'draw', area: tool, from: point, to: point });
     if (tool === 'wall') {
       if (!path) return setDrag({ kind: 'draw', area: 'wall', from: point, to: point });
@@ -280,9 +287,13 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     const hit = massingAt(saved, point);
     // The selected wall's points move on their own, its neighbours following so its runs stay straight.
     const selectedWall = selection?.kind === 'wall' ? saved.walls?.find(({ id }) => id === selection.id) : undefined;
-    const pointIndex = selectedWall ? wallPointAt(selectedWall, point) : -1;
+    // Its sides push out and in; Shift and drag moves the whole wall.
+    const pointIndex = selectedWall && !shift ? wallPointAt(selectedWall, point) : -1;
+    const sideIndex = selectedWall && !shift && pointIndex < 0 ? wallSideAt(selectedWall, point) : -1;
     if (selectedWall && pointIndex >= 0)
       return setDrag({ kind: 'move', item: { kind: 'wall', id: selectedWall.id }, point: pointIndex, from: point, to: point });
+    if (selectedWall && sideIndex >= 0)
+      return setDrag({ kind: 'move', item: { kind: 'wall', id: selectedWall.id }, side: sideIndex, from: point, to: point });
     // The selected block's or hole's edges resize it, except where an opening sits on them.
     const area = selectedArea(selection, saved);
     const handle = area && !isOpening(hit) ? areaHandle(area, point) : null;
@@ -304,7 +315,23 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     if (drag.kind === 'draw') onSelect({ kind: drag.area, id: result.id! });
   };
 
+  // A double-click on the selected wall's side adds a corner there; on a corner, takes it away where the wall allows.
+  const toggleCorner = (point: Point) => {
+    const wall = selection?.kind === 'wall' ? saved.walls?.find(({ id }) => id === selection.id) : undefined;
+    if (!wall) return;
+    const corner = wallPointAt(wall, point);
+    const changed = corner >= 0 ? withoutCorner(wall, corner) : withCornerAt(wall, point);
+    if (changed) onChange(withWall(saved, wall.id, () => changed));
+  };
+
   const hovered = hover && massingAt(massing, hover);
+  const hoveredWall = tool === 'select' && hover && !drag && selection?.kind === 'wall'
+    ? massing.walls?.find(({ id }) => id === selection.id) : undefined;
+  const wallCursor = hoveredWall && hover ? (wallPointAt(hoveredWall, hover) >= 0 ? 'move'
+    : (() => {
+      const side = wallSideAt(hoveredWall, hover);
+      return side < 0 ? null : sideRunsAcross(hoveredWall, side) ? 'ns-resize' : 'ew-resize';
+    })()) : null;
   const selectedHandle = tool === 'select' && hover && !drag ? (() => {
     const area = selectedArea(selection, massing);
     return area && !isOpening(hovered) ? areaHandle(area, hover) : null;
@@ -318,7 +345,8 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     : drawn ? `${drag?.kind === 'draw' && drag.area === 'hole' ? 'Hole' : 'Block'} ${drawn.width} × ${drawn.depth}`
     : tool === 'door' && !doorToLink ? 'Add a door to the interior plan first; this places its outside end.'
     : '';
-  const cursor = drag?.kind === 'move' && drag.handle ? handleCursor(drag.handle)
+  const cursor = wallCursor ? wallCursor
+    : drag?.kind === 'move' && drag.handle ? handleCursor(drag.handle)
     : selectedHandle ? handleCursor(selectedHandle)
     : tool !== 'select' ? 'crosshair'
     : drag || hovered ? 'move' : 'default';
@@ -340,9 +368,9 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
             setHover(null);
             setDrag(null);
           }}
-          onPointerDown={(event) => press(pointAt(event))}
+          onPointerDown={(event) => press(pointAt(event), event.shiftKey)}
           onPointerUp={(event) => release(pointAt(event))}
-          onDoubleClick={() => path && finishPath(path, false)}
+          onDoubleClick={(event) => path ? finishPath(path, false) : tool === 'select' && toggleCorner(pointAt(event))}
         />
       </Box>
       <Text fontSize="xs" color="editorMutedText" mt={2} minH={4}>{hoverText}</Text>

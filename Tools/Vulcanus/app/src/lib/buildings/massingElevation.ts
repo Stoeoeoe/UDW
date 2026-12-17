@@ -1,4 +1,5 @@
-import type { BlockRoof, BuildingBlock, CompassSide } from '../../types/building';
+import type { BlockRoof, BuildingBlock, CompassSide, CompoundWall } from '../../types/building';
+import { compoundWallCells } from './compoundWalls';
 
 /** The front view looks north, west on the left. The side view looks west from the east, south on the left. */
 export type ElevationView = 'front' | 'side';
@@ -94,4 +95,31 @@ export function withDraggedHeight(block: BuildingBlock, handle: 'wall' | 'roof',
   if (handle === 'wall') return { ...block, height: snapHeight(head + by) };
   if (block.roof.kind === 'flat') return block;
   return { ...block, roof: { ...block.roof, rise: snapHeight(block.roof.rise + by) } };
+}
+
+/** A free-standing wall's run across the view, from the left, and how near the viewer its front stands. */
+export function wallElevationSpan(wall: CompoundWall, view: ElevationView, planDepth: number) {
+  const cells = compoundWallCells(wall);
+  const [west, east] = [Math.min(...cells.map(({ x }) => x)), Math.max(...cells.map(({ x }) => x)) + 1];
+  const [north, south] = [Math.min(...cells.map(({ y }) => y)), Math.max(...cells.map(({ y }) => y)) + 1];
+  return view === 'front'
+    ? { from: west, length: east - west, near: south }
+    : { from: planDepth - south, length: south - north, near: east };
+}
+
+/**
+ * The wall under a point, in tiles from the ground, with `top` when the point is on its top: the wall nearest the
+ * viewer, the selected one first.
+ */
+export function wallElevationAt(walls: readonly CompoundWall[], heights: ReadonlyMap<string, number>, view: ElevationView,
+  planDepth: number, point: Point, selected?: string): { id: string; top: boolean } | null {
+  const order = walls
+    .filter((wall) => {
+      const { from, length } = wallElevationSpan(wall, view, planDepth);
+      return point.x >= from && point.x <= from + length && point.y >= 0 && point.y <= heights.get(wall.id)! + HANDLE_PICK;
+    })
+    .sort((a, b) => Number(b.id === selected) - Number(a.id === selected) ||
+      wallElevationSpan(b, view, planDepth).near - wallElevationSpan(a, view, planDepth).near);
+  const [wall] = order;
+  return wall ? { id: wall.id, top: Math.abs(point.y - heights.get(wall.id)!) < HANDLE_PICK } : null;
 }

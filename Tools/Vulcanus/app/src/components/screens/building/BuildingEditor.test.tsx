@@ -311,6 +311,16 @@ describe('building editor', () => {
     expect(walls()).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Select, move and resize (V)' }));
     click(0, 6);
+
+    // The selected yard's west side pushes out; a double-click on its south side adds a corner there.
+    fireEvent.pointerDown(massing(), at(0, 6));
+    fireEvent.pointerMove(massing(), at(-1, 6));
+    fireEvent.pointerUp(massing(), at(-1, 6));
+    // The yard reached west of the house, so the massing shifted back to the origin by a tile.
+    expect(walls()[0].points).toEqual([{ x: 0, y: 5 }, { x: 9, y: 5 }, { x: 9, y: 8 }, { x: 0, y: 8 }]);
+    expect(building().massing!.blocks[0].x).toBe(1);
+    fireEvent.doubleClick(massing(), at(5, 8));
+    expect(walls()[0].points).toHaveLength(5);
     fireEvent.keyDown(massing().closest('[tabindex="0"]')!, { key: 'Delete' });
     expect(walls()).toEqual([]);
     clock.mockRestore();

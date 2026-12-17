@@ -3,7 +3,7 @@ import type { ArchitectureKit } from './architectureKit';
 import { exteriorTiles, exteriorWallFaces, lowestWindowBase, openingCentre } from './exterior';
 import { buildGrid, draggedRectangle, insideArea, isInside, isOpenAir, wallDirections } from './grid';
 import { floorPlan } from './plan';
-import { compoundWallAt, movedWall, movedWallPoint, rectangleWall, withWall } from './compoundWallEdit';
+import { compoundWallAt, movedWall, movedWallPoint, movedWallSide, rectangleWall, withWall } from './compoundWallEdit';
 
 type Point = { x: number; y: number };
 /** Something on the massing an author can select. */
@@ -302,11 +302,11 @@ export function withDoorAt(building: Building, at: Marker) {
 }
 
 /**
- * A drag in progress on the massing: moving or resizing an item, moving one of a wall's points, or drawing a new block,
- * hole or rectangular wall.
+ * A drag in progress on the massing: moving or resizing an item, moving one of a wall's points or pushing one of its
+ * sides, or drawing a new block, hole or rectangular wall.
  */
 export type MassingDrag = { from: Point; to: Point } &
-  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle; point?: number } | { kind: 'draw'; area: 'block' | 'hole' | 'wall' });
+  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle; point?: number; side?: number } | { kind: 'draw'; area: 'block' | 'hole' | 'wall' });
 
 /** The block or hole an item names. */
 export const massingArea = (massing: BuildingMassing, item: { kind: string; id?: string } | null) =>
@@ -320,8 +320,9 @@ export function draggedMassing(massing: BuildingMassing, drag: MassingDrag): { m
   const { item } = drag;
   if (item.kind === 'wall') {
     const by = { x: Math.floor(drag.to.x) - Math.floor(drag.from.x), y: Math.floor(drag.to.y) - Math.floor(drag.from.y) };
-    return { massing: withWall(massing, item.id, (wall) => drag.point === undefined ? movedWall(wall, by)
-      : movedWallPoint(wall, drag.point, { x: Math.floor(drag.to.x), y: Math.floor(drag.to.y) })) };
+    return { massing: withWall(massing, item.id, (wall) => drag.point !== undefined
+      ? movedWallPoint(wall, drag.point, { x: Math.floor(drag.to.x), y: Math.floor(drag.to.y) })
+      : drag.side !== undefined ? movedWallSide(wall, drag.side, by) : movedWall(wall, by)) };
   }
   if (item.kind === 'block' || item.kind === 'hole') {
     const by = { x: drag.to.x - drag.from.x, y: drag.to.y - drag.from.y };

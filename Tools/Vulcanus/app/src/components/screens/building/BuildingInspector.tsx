@@ -410,8 +410,9 @@ export function BuildingInspector({
         <Checkbox size="sm" isChecked={!!compoundWall.closed} isDisabled={compoundWall.points.length < 3}
           onChange={({ target }) => changeWall({ closed: target.checked || undefined })}>Closed round a yard</Checkbox>
         <Text fontSize="xs" color="editorMutedText">
-          {compoundWall.points.length} corners, {gates} {gates === 1 ? 'gate' : 'gates'}. Drag a corner to reshape the wall,
-          or the wall to move it; the Gate tool opens and closes gates.
+          {compoundWall.points.length} corners, {gates} {gates === 1 ? 'gate' : 'gates'}. Drag a corner or a side to
+          reshape the wall, and Shift-drag to move it. Double-click a side to add a corner, or a corner to take it away.
+          Drag its top in the elevation to set its height.
         </Text>
         {problems}
       </InspectorShell>
