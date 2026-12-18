@@ -972,7 +972,7 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
     geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, exteriorOnly: true, ...extra }] : [];
   return [...surface('exterior-roof', roof, roofMaterial, { roof: true, tint: roofTint(1) }),
     ...surface('exterior-valley', valleys, roofMaterial, { roof: true, tint: roofTint(1 - shadows.contactOpacity * 0.5) }),
-    ...surface('exterior-deck', deck, wallMaterial, { roof: true }),
+    ...surface('exterior-deck', deck, pieces.deck || wallMaterial, { roof: true }),
     ...surface('exterior-gable', gable, kit.materials.some(({ id }) => id === pieces.gableFill) ? pieces.gableFill : wallMaterial),
     ...surface('exterior-wall', wall, wallMaterial),
     // Trim tops catch the light even under the house's own shadow, so a ledge doesn't read as a second outline.
@@ -1438,6 +1438,7 @@ function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Ma
       result.push({ id: 'contact_shadow', roof: true, exteriorOnly: true,
         contactShadow: [run.to - run.at, shadows.beamPixels * pixel],
         position: [(run.at + run.to) / 2, top - shadows.beamPixels * pixel / 2, run.line + overhang + 0.004 - depth] });
+    if (!look.merlonSides && !front) continue;
     if (merlon && !inside(-1) && !inside(1)) {
       // The kit's merlon piece repeats along the run from its start; the last gap falls beyond the end.
       lay(merlon, top + coping, ({ from, to, hi }) => [run.at + from, run.to + (to - hi)]);

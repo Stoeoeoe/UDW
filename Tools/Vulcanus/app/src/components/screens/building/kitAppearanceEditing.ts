@@ -30,6 +30,9 @@ export const fieldNames: Record<string, string> = {
   borderOutlineColor: 'Wall top border outline colour',
   wainscot: 'Inside wainscot material',
   stairs: 'Stairs material',
+  deck: 'Flat roof deck material',
+  merlonSides: 'Merlons on side and back parapets',
+  innerOutline: 'Outline inside the house',
 };
 
 // Settings that only apply to gable roofs, or only to flat roofs.
@@ -39,7 +42,7 @@ const gableOnly = new Set([
   'vent', 'roofMaterial', 'ridgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
   'ridgeProfile', 'saddleProfile', 'rollProfile',
 ]);
-const flatOnly = new Set(['parapetHeight']);
+const flatOnly = new Set(['parapetHeight', 'merlonSides', 'deck']);
 
 /** Whether a setting applies to a kit that builds these roof kinds. */
 export const appliesToRoofs = (key: string, kinds: readonly string[]) =>

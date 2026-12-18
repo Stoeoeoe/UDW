@@ -16,7 +16,7 @@ import { configurePixelArtTexture } from '../map/mapThreeUtils';
 import { stairPlanIssues } from '../../../lib/buildings/stairs';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import { planSize } from '../../../lib/buildings/plan';
-import { buildingColorFilter, inkBuildingSilhouette } from '../../../lib/buildings/buildingArt';
+import { buildingColorFilter, inkBuildingSilhouette, inkInnerEdges } from '../../../lib/buildings/buildingArt';
 import { weatherRoof } from '../../../lib/buildings/roofWear';
 import { appearanceProblems, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import type { FurnishingObject, PlacedObject } from '../../../lib/buildings/furnish';
@@ -470,7 +470,7 @@ function lightGameHouse(
   shadowCamera.near = radius;
   shadowCamera.far = radius * 5;
   shadowCamera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.bias = -0.00015;
   sun.shadow.normalBias = 0.02;
   const ambient = new THREE.AmbientLight(appearance.ambient.color, appearance.ambient.intensity);
@@ -538,6 +538,73 @@ export function gameCameraUvs(model: THREE.Group) {
   return () => restore.forEach((reset) => reset());
 }
 
+/**
+ * Each pixel's distance from the game camera in tiles, row by row from the top, drawn as two bytes of the camera's depth
+ * range. Cut-out sprites keep their shapes.
+ */
+function drawDepth(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera, width: number, height: number) {
+  const target = new THREE.WebGLRenderTarget(width, height);
+  const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+  const depthMaterials: THREE.ShaderMaterial[] = [];
+  scene.traverseVisible((part) => {
+    if (!(part instanceof THREE.Mesh)) return;
+    const { map, alphaMap, alphaTest } = part.material as THREE.MeshLambertMaterial;
+    map?.updateMatrix();
+    const material = new THREE.ShaderMaterial({
+      uniforms: { map: { value: map }, alphaMap: { value: alphaMap }, uvTransform: { value: map?.matrix ?? new THREE.Matrix3() },
+        alphaTest: { value: map ? alphaTest : 0 } },
+      defines: { ...(map && { USE_CUTOUT: '' }), ...(alphaMap && { USE_ALPHA_MASK: '' }) },
+      side: (part.material as THREE.Material).side,
+      vertexShader: `uniform mat3 uvTransform;
+        varying vec2 cutoutUv;
+        void main() {
+          cutoutUv = (uvTransform * vec3(uv, 1.0)).xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `uniform sampler2D map;
+        uniform sampler2D alphaMap;
+        uniform float alphaTest;
+        varying vec2 cutoutUv;
+        void main() {
+          #ifdef USE_CUTOUT
+            float alpha = texture2D(map, cutoutUv).a;
+            #ifdef USE_ALPHA_MASK
+              alpha *= texture2D(alphaMap, cutoutUv).g;
+            #endif
+            if (alpha < alphaTest) discard;
+          #endif
+          float scaled = gl_FragCoord.z * 255.0;
+          gl_FragColor = vec4(floor(scaled) / 255.0, fract(scaled), 0.0, 1.0);
+        }`,
+    });
+    swapped.push([part, part.material]);
+    depthMaterials.push(material);
+    part.material = material;
+  });
+  try {
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0xffffff, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    const bytes = new Uint8Array(width * height * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, width, height, bytes);
+    const range = camera.far - camera.near;
+    const depth = new Float32Array(width * height);
+    // The render target's rows run from the bottom.
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const offset = 4 * ((height - 1 - y) * width + x);
+        depth[y * width + x] = camera.near + range * (bytes[offset] + bytes[offset + 1] / 255) / 255;
+      }
+    return depth;
+  } finally {
+    for (const [part, material] of swapped) part.material = material;
+    for (const material of depthMaterials) material.dispose();
+    renderer.setRenderTarget(null);
+    target.dispose();
+  }
+}
+
 export function drawGameCamera(
   canvas: HTMLCanvasElement,
   preview: PreviewScene,
@@ -589,9 +656,11 @@ export function drawGameCamera(
     renderer.shadowMap.enabled = house;
     renderer.shadowMap.type = THREE.BasicShadowMap;
     const restoreUvs = gameCameraUvs(model);
+    let depth: Float32Array | undefined;
     try {
       renderer.setSize(width, height);
       renderer.render(scene, camera);
+      if (house && appearance.grade.innerOutline) depth = drawDepth(renderer, scene, camera, width, height);
     } finally {
       // Release the uploaded projected UV buffers before restoring the orbit coordinates.
       for (const part of model.children) (part as THREE.Mesh).geometry.dispose();
@@ -606,6 +675,7 @@ export function drawGameCamera(
     context.drawImage(renderer.domElement, 0, 0);
     if (house) {
       const image = context.getImageData(0, 0, width, height);
+      if (depth) inkInnerEdges(image, depth, appearance.grade);
       inkBuildingSilhouette(image, appearance.grade);
       context.putImageData(image, 0, 0);
     }

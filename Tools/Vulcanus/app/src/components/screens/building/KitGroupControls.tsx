@@ -53,7 +53,7 @@ export function KitGroupControls({ kit, appearance, change, groups, skip = new S
                         : key === 'roofMaterial' || key === 'wall' || key === 'stairs'
                           ? 'Use mesh material'
                           : key === 'largeWindow' ? 'Match medium window' : key === 'trim' ? 'Match foundation'
-                            : key === 'cornerPost' ? 'Match frame' : 'None'}
+                            : key === 'cornerPost' ? 'Match frame' : key === 'deck' ? 'Match wall' : 'None'}
                     </option>
                     {availableKitPieces(kit, key as keyof typeof pieceCatalogs).map(({ id }) => (
                       <option key={id} value={id}>{id}</option>

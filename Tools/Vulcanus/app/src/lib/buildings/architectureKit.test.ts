@@ -185,6 +185,16 @@ it('builds parapets, a front frieze and roof props on a flat massing block, and 
   expect(shell.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase).length).toBeGreaterThan(8);
   expect(shell.some(({ castShadow, roof }) => castShadow && roof)).toBe(true);
 
+  // A kit may pave its decks and crenellate only the front parapet.
+  const frontOnly = { ...desertKit, appearance: { ...desertKit.appearance, roof: { ...look, merlonSides: false },
+    pieces: { ...pieces, deck: pieces.foundation } } };
+  const paved = assembleArchitectureShell(flat(), frontOnly).filter(({ interiorOnly }) => !interiorOnly);
+  expect(paved.find(({ id }) => id === 'exterior-deck')!.material).toBe(pieces.foundation);
+  const frontMerlons = paved.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase);
+  expect(frontMerlons.length).toBeGreaterThan(4);
+  // The front parapet runs along the block's south edge, the plan's last row.
+  expect(frontMerlons.every(({ position }) => position[2] > -0.5)).toBe(true);
+
   const court = assembleArchitectureShell(flat(true), desertKit).filter(({ interiorOnly }) => !interiorOnly);
   // The rims round the court have no merlons, no frieze, and reach across the corners they meet.
   const rims = court.filter(({ roof, material, position }) => roof && material === pieces.wall && position[1] === wallHeight);

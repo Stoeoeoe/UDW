@@ -1274,7 +1274,7 @@
       "id": "tide_pier",
       "category": "structure",
       "file": "geometry/tide_pier.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:tide_stone",
       "bounds": [
         [
           -0.53,
@@ -1322,7 +1322,7 @@
       "id": "prow_fin",
       "category": "structure",
       "file": "geometry/prow_fin.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:tide_stone",
       "bounds": [
         [
           -0.49,
@@ -1370,7 +1370,7 @@
       "id": "prow_fin_mirror",
       "category": "structure",
       "file": "geometry/prow_fin_mirror.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:tide_stone",
       "bounds": [
         [
           -1.0,
@@ -1418,7 +1418,7 @@
       "id": "wave_gate",
       "category": "structure",
       "file": "geometry/wave_gate.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:tide_stone",
       "bounds": [
         [
           -1.9,
@@ -1466,7 +1466,7 @@
       "id": "moon_gate",
       "category": "structure",
       "file": "geometry/moon_gate.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:tide_stone",
       "bounds": [
         [
           -1.84,
@@ -1875,7 +1875,7 @@
       "id": "merlon_tidal",
       "category": "merlon",
       "file": "geometry/merlon_tidal.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:sea_limestone",
       "bounds": [
         [
           0.0,
@@ -1896,7 +1896,7 @@
       "triangles": 48,
       "boxes": [
         {
-          "material": "atlantean:dressed_stone",
+          "material": "atlantean:sea_limestone",
           "min": [
             0,
             0,
@@ -1909,7 +1909,7 @@
           ]
         },
         {
-          "material": "atlantean:dressed_stone",
+          "material": "atlantean:sea_limestone",
           "min": [
             0.0625,
             0.125,
@@ -1922,7 +1922,7 @@
           ]
         },
         {
-          "material": "atlantean:patinated_beam",
+          "material": "atlantean:crystal",
           "min": [
             0.125,
             0.25,
@@ -1935,7 +1935,7 @@
           ]
         },
         {
-          "material": "atlantean:bronze_trim",
+          "material": "atlantean:crystal",
           "min": [
             0.1875,
             0.375,
@@ -2143,7 +2143,7 @@
       "id": "rib_arch",
       "category": "structure",
       "file": "geometry/rib_arch.glb",
-      "material": "atlantean:sea_limestone",
+      "material": "atlantean:tide_stone",
       "bounds": [
         [
           -1.85,

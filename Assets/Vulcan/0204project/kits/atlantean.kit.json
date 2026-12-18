@@ -5,30 +5,31 @@
   "source": "assets/kits/atlantean/manifest.json",
   "appearance": {
     "grade": {
-      "saturation": 1,
-      "contrast": 1.03,
+      "saturation": 1.15,
+      "contrast": 1.06,
       "outlinePixels": 1,
-      "outlineColor": "#263238",
-      "litEdgeMix": 0.24,
-      "shadeEdgeMix": 0.2
+      "outlineColor": "#0c161d",
+      "litEdgeMix": 0.1,
+      "shadeEdgeMix": 0.08,
+      "innerOutline": true
     },
     "sun": {
       "color": "#fff1d5",
       "intensity": 2,
-      "x": -5,
-      "y": 9,
-      "z": 5
+      "x": -2,
+      "y": 7,
+      "z": -4.5
     },
     "ambient": {
-      "color": "#c5d9d3",
-      "intensity": 0.85
+      "color": "#dfe3e6",
+      "intensity": 0.75
     },
     "bounce": {
-      "color": "#84b7b0",
-      "intensity": 0.28,
-      "x": 2,
+      "color": "#f2efe6",
+      "intensity": 0.7,
+      "x": 0,
       "y": 2,
-      "z": 4
+      "z": 5
     },
     "orbitSun": {
       "color": "#fff1d5",
@@ -46,8 +47,9 @@
       "groundOpacity": 0.35,
       "contactColor": "#273c3e",
       "contactOpacity": 0.45,
-      "beamPixels": 2,
-      "sillPixels": 2
+      "beamPixels": 6,
+      "sillPixels": 4,
+      "sidePixels": 3
     },
     "roof": {
       "overhang": 0.1875,
@@ -60,31 +62,32 @@
         "shed",
         "flat"
       ],
-      "parapetHeight": 0.5
+      "parapetHeight": 0.5,
+      "merlonSides": false
     },
     "facade": {
       "ventTint": "#719990"
     },
     "members": {
       "plinth": {
-        "thickness": 6,
-        "projection": 2
+        "thickness": 8,
+        "projection": 3
       },
       "wallBeam": {
         "thickness": 2,
-        "projection": 1
+        "projection": 2
       },
       "cornerPost": {
         "thickness": 3,
-        "projection": 1
+        "projection": 2
       },
       "frieze": {
         "thickness": 4,
-        "projection": 1
+        "projection": 2
       },
       "coping": {
         "thickness": 2,
-        "projection": 1
+        "projection": 2
       },
       "skirting": {
         "thickness": 2,
@@ -109,7 +112,7 @@
       },
       "lintel": {
         "thickness": 2,
-        "projection": 1,
+        "projection": 2,
         "overhang": 2
       },
       "merlon": {
@@ -159,13 +162,14 @@
       "saddleProfile": "saddle",
       "railing": "railing_tidal",
       "merlon": "merlon_tidal",
-      "stairs": "atlantean:stone_blocks"
+      "stairs": "atlantean:stone_blocks",
+      "deck": "atlantean:sea_paving"
     },
     "adornments": {
       "weathering": {
         "scalePixels": 24,
         "shadeStep": 0.07,
-        "patchShades": 1,
+        "patchShades": 0,
         "dampShades": 1,
         "dampPixels": 6,
         "streakPixels": 3
@@ -374,6 +378,24 @@
           "maxHeight": 92,
           "chance": 0.7,
           "count": 2
+        },
+        {
+          "id": "roof-garden",
+          "name": "Roof garden",
+          "sprites": [
+            "potted_coral",
+            "crystal_cluster",
+            "amphora",
+            "potted_plant"
+          ],
+          "walls": [
+            "roof"
+          ],
+          "mode": "scatter",
+          "minHeight": 6,
+          "maxHeight": 40,
+          "chance": 1,
+          "count": 3
         }
       ]
     },

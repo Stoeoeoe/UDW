@@ -151,6 +151,8 @@ export const appearanceSchema = z.strictObject({
     saturation: z.number().min(0).max(3), contrast: z.number().min(0).max(3),
     outlinePixels: z.number().int().min(0).max(3), outlineColor: color,
     litEdgeMix: fraction, shadeEdgeMix: fraction,
+    /** Whether the outline is also drawn inside the house, wherever a part stands well in front of what lies behind it. */
+    innerOutline: z.boolean().default(defaults.grade.innerOutline),
   }),
   sun: directed.refine(({ y }) => y >= 1, 'Sun Y must be at least 1.'),
   ambient: light,
@@ -171,6 +173,8 @@ export const appearanceSchema = z.strictObject({
     mossAmount: fraction.default(0), chipAmount: fraction.default(0),
     fineWear: fraction.default(0),
     parapetHeight: distance.default(defaults.roof.parapetHeight),
+    /** Whether merlons also stand on the side and back parapets of flat roofs, not only on the front. */
+    merlonSides: z.boolean().default(defaults.roof.merlonSides),
     lightFace: color, shadeFace: color, underside: color,
   }),
   facade: z.strictObject({ ventTint: color }),
@@ -267,6 +271,8 @@ export const appearanceSchema = z.strictObject({
     merlon: assetId.default(defaults.pieces.merlon),
     wainscot: materialId.default(defaults.pieces.wainscot),
     stairs: materialId.default(defaults.pieces.stairs),
+    /** The material of flat roof decks; empty for the wall's. */
+    deck: materialId.default(defaults.pieces.deck),
   }),
   /** The tag a building must have for a finish asset to appear on it; empty for every building. */
   pieceTags: z.strictObject({
@@ -322,7 +328,7 @@ export const pieceCatalogs = {
   door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites', beamEnd: 'sprites', acroterion: 'sprites', glazedWindow: 'sprites', ornateDoor: 'sprites',
   roofMaterial: 'materials', ridgeMaterial: 'materials',
   wall: 'materials', gableFill: 'materials',
-  frame: 'materials', cornerPost: 'materials', lintel: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials',
+  frame: 'materials', cornerPost: 'materials', lintel: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials', deck: 'materials',
   rake: 'geometry', eave: 'geometry', ridge: 'geometry', doorSurround: 'geometry', windowSurround: 'geometry', railing: 'geometry', merlon: 'geometry',
   ridgeProfile: 'profiles', saddleProfile: 'profiles', rollProfile: 'profiles',
 } as const;
