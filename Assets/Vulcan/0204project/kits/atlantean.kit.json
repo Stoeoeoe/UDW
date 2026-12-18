@@ -137,8 +137,8 @@
     },
     "pieces": {
       "door": "door_trident",
-      "smallWindow": "window_slit_small",
-      "window": "window_grille_glazed",
+      "smallWindow": "window_grille_glazed",
+      "window": "window_trident",
       "largeWindow": "window_trident",
       "vent": "vent_arch",
       "roofMaterial": "atlantean:teal_shingles",
@@ -154,7 +154,7 @@
       "trim": "atlantean:dressed_stone",
       "frieze": "atlantean:wave_band",
       "acroterion": "acroterion",
-      "glazedWindow": "window_grille_glazed",
+      "glazedWindow": "window_trident",
       "ornateDoor": "door_trident",
       "doorSurround": "door_surround_tidal",
       "windowSurround": "window_surround_tidal",
@@ -381,21 +381,19 @@
         },
         {
           "id": "roof-garden",
-          "name": "Roof garden",
+          "name": "Roof garden along the front parapet",
           "sprites": [
             "potted_coral",
-            "crystal_cluster",
-            "amphora",
-            "potted_plant"
+            "crystal_cluster"
           ],
           "walls": [
             "roof"
           ],
           "mode": "scatter",
-          "minHeight": 6,
-          "maxHeight": 40,
+          "minHeight": 0,
+          "maxHeight": 3,
           "chance": 1,
-          "count": 3
+          "count": 4
         }
       ]
     },

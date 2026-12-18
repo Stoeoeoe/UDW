@@ -6,7 +6,7 @@
   "category": "wall",
   "texture": "materials/atlantean_sea_limestone.aseprite",
   "tilePixels": [
-    32,
-    32
+    64,
+    64
   ]
 }

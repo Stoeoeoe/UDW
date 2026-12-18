@@ -1586,7 +1586,7 @@
       "id": "shell_relief",
       "category": "structure",
       "file": "geometry/shell_relief.glb",
-      "material": "atlantean:dressed_stone",
+      "material": "atlantean:bronze_trim",
       "bounds": [
         [
           -0.751335,
@@ -1795,7 +1795,7 @@
       "triangles": 60,
       "boxes": [
         {
-          "material": "atlantean:dressed_stone",
+          "material": "atlantean:window_stone",
           "min": [
             -0.75,
             -0.1875,
@@ -1808,7 +1808,7 @@
           ]
         },
         {
-          "material": "atlantean:dressed_stone",
+          "material": "atlantean:window_stone",
           "min": [
             -0.625,
             0,
@@ -1821,7 +1821,7 @@
           ]
         },
         {
-          "material": "atlantean:dressed_stone",
+          "material": "atlantean:window_stone",
           "min": [
             0.5,
             0,
@@ -1878,18 +1878,18 @@
       "material": "atlantean:sea_limestone",
       "bounds": [
         [
-          0.0,
-          0.0,
+          0,
+          0,
           -0.125
         ],
         [
-          0.5,
+          0.75,
           0.5,
           0.125
         ]
       ],
       "sizeTiles": [
-        0.5,
+        0.75,
         0.5,
         0.25
       ],
@@ -1898,12 +1898,12 @@
         {
           "material": "atlantean:sea_limestone",
           "min": [
-            0,
-            0,
+            0.0,
+            0.0,
             -0.125
           ],
           "max": [
-            0.5,
+            0.75,
             0.125,
             0.125
           ]
@@ -1916,21 +1916,8 @@
             -0.125
           ],
           "max": [
-            0.4375,
+            0.6875,
             0.25,
-            0.125
-          ]
-        },
-        {
-          "material": "atlantean:crystal",
-          "min": [
-            0.125,
-            0.25,
-            -0.125
-          ],
-          "max": [
-            0.375,
-            0.375,
             0.125
           ]
         },
@@ -1938,11 +1925,24 @@
           "material": "atlantean:crystal",
           "min": [
             0.1875,
+            0.25,
+            -0.125
+          ],
+          "max": [
+            0.5625,
+            0.375,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:crystal",
+          "min": [
+            0.3125,
             0.375,
             -0.125
           ],
           "max": [
-            0.3125,
+            0.4375,
             0.5,
             0.125
           ]
@@ -1951,7 +1951,7 @@
       "stretch": {
         "x": [
           0,
-          10
+          20
         ],
         "repeat": true
       }
