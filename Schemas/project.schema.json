@@ -163,6 +163,37 @@
     },
     "$schema": {
       "type": "string"
+    },
+    "gameLight": {
+      "type": "object",
+      "description": "The game's light, shared by every map. The sun stands opposite the shadows; the tints multiply the unlit colours.",
+      "required": [
+        "shadowEast",
+        "shadowNorth",
+        "awayTint",
+        "shadowTint"
+      ],
+      "properties": {
+        "shadowEast": {
+          "type": "number",
+          "description": "How far a shadow reaches east per level of height, in tiles; negative reaches west."
+        },
+        "shadowNorth": {
+          "type": "number",
+          "description": "How far a shadow reaches north per level of height, in tiles; negative reaches south."
+        },
+        "awayTint": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Tint of faces turned away from the sun."
+        },
+        "shadowTint": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Tint of faces and ground the sun cannot reach."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "definitions": {

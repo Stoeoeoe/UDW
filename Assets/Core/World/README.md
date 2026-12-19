@@ -198,11 +198,14 @@ hidden on islands.
 
 Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of
 three steps. Lit texels keep their texture color, faces turned away from the sun are multiplied by the away tint, and
-anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purple), set on `TerrainPoc`.
+anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purple). Imported terrain maps take the
+sun and tints from the Vulcanus project's game light (`gameLight` in the project file, set in Vulcanus's project
+settings, imported onto `VulcanusProject.GameLight`), the same light the building editor's game view shows; a terrain
+map in a project without one fails to import. The noise demo sets its own on `TerrainPoc`.
 
 `TerrainShadowBaker` computes cast shadows from the level map, not from Unity shadow maps: one texel per world texel,
 so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows reach per level and in which direction
-(slightly north by default, from a sun almost overhead, as in classic top-down games). The baked map covers tile tops. `WorldLook` bakes it, uploads the
+(the project's default sun stands high in the west and a little to the south, so light falls from the top left and shadows reach east and a little north). The baked map covers tile tops. `WorldLook` bakes it, uploads the
 level map (one texel per tile) and the occluder field and publishes them with the sun and tints as shader globals for the `World/Terrain`
 and `World/Sprite` shaders.
 

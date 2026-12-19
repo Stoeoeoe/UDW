@@ -143,7 +143,7 @@ Later rules override earlier ones, as in CSS. That lets a kit say "everything is
 "roofs": {
   "kinds": ["gable"],
   "overhang": 0.2, "pitch": 1,
-  "faces": { "material": "roof_slate_coarse", "light": "#f3e7de", "shade": "#c8b1aa", "underside": "#c4afa8" },
+  "faces": { "material": "roof_slate_coarse" },
   "edges": [
     { "edge": "ridge", "piece": "roof_ridge", "riseRatio": 0.8125 },
     { "edge": "rake", "piece": "timber_beam", "pixels": 4, "depth": 0.24, "projection": 0.02, "rear": false },

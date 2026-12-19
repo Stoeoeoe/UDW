@@ -19,6 +19,10 @@ namespace Core.World
         private static readonly int PaintedGround = Shader.PropertyToID("_PaintedGround");
 
         [SerializeField] private TerrainMapStyle style;
+        [Tooltip("The project's game light: how far shadows reach per level, and the away and shadow tints.")]
+        [SerializeField] private Vector2 shadowPerLevel;
+        [SerializeField] private Color awayTint;
+        [SerializeField] private Color shadowTint;
         [SerializeField] private Transform sceneryRoot;
         [SerializeField] private MeshRenderer land;
         [SerializeField] private MeshRenderer cliffs;
@@ -45,11 +49,17 @@ namespace Core.World
         internal TerrainMapStyle Style => style;
 
 #if UNITY_EDITOR
-        internal static TerrainMap Bake(VulcanusImportedMap map, TerrainMapStyle style, Action<UnityEngine.Object> addAsset)
+        internal static TerrainMap Bake(VulcanusImportedMap map, TerrainMapStyle style, VulcanusProject.GameLightDefinition light,
+            Action<UnityEngine.Object> addAsset)
         {
             style.Validate(map);
+            if (!light.Authored)
+                throw new InvalidOperationException($"Map '{map.MapId}' needs the project's game light; set it in Vulcanus's project settings.");
             var terrain = map.gameObject.AddComponent<TerrainMap>();
             terrain.style = style;
+            terrain.shadowPerLevel = light.ShadowPerLevel;
+            terrain.awayTint = light.awayTint;
+            terrain.shadowTint = light.shadowTint;
             var source = new TerrainSource(map, style);
             terrain.BakeScenery(map, source, addAsset);
             return terrain;
@@ -178,7 +188,7 @@ namespace Core.World
             if (source.HouseLevel is { } level) occluders.AddHouse(style.house, level);
             foreach (var standing in source.Buildings)
                 occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
-            return new WorldLook(source.Maps, occluders, style.shadowPerLevel, style.awayTint, style.shadowTint, Origin);
+            return new WorldLook(source.Maps, occluders, shadowPerLevel, awayTint, shadowTint, Origin);
         }
 
         private void OnEnable() => this.Subscribe<CharacterLocationEvent>();

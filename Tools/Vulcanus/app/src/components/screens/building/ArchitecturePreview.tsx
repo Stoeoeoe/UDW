@@ -22,6 +22,8 @@ import { appearanceProblems, type KitAppearance } from '../../../lib/buildings/k
 import type { FurnishingObject, PlacedObject } from '../../../lib/buildings/furnish';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { drawInteriorPreview } from './interiorPreview';
+import { drawLitExterior } from './bakeExterior';
+import { projectGameLight } from '../../../lib/gameLight';
 
 const loader = new GLTFLoader();
 const unitPiece = (id: string): ShellPiece => ({ id, position: [0, 0, 0] });
@@ -112,23 +114,6 @@ function scaleUvs(geometry: THREE.BufferGeometry, scale: NonNullable<ShellPiece[
     const v = y >= x && y >= z ? scale[2] : scale[1];
     uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
   }
-}
-
-/** Give the roof planes distinct tones that survive native-resolution rendering. */
-function colorRoof(geometry: THREE.BufferGeometry, roof: KitAppearance['roof']) {
-  const normals = geometry.getAttribute('normal');
-  const colors = new THREE.BufferAttribute(new Float32Array(3 * normals.count), 3);
-  const [underside, shade, light] = [roof.underside, roof.shadeFace, roof.lightFace].map(
-    (color) => new THREE.Color(color),
-  );
-  for (let i = 0; i < normals.count; i++) {
-    const east = normals.getX(i);
-    const south = normals.getZ(i);
-    const shaded = Math.abs(south) > Math.abs(east) ? south < 0 : east > 0;
-    const color = normals.getY(i) <= 0.1 ? underside : shaded ? shade : light;
-    colors.setXYZ(i, color.r, color.g, color.b);
-  }
-  geometry.setAttribute('color', colors);
 }
 
 /** Give edge faces, such as the vertical roof ends, their own material and texture coordinates. */
@@ -362,10 +347,8 @@ export async function loadArchitectureScene(
         }
         // Trim with an inked border shows its painted colours, without the roof's tint on its faces.
         const drawn = Boolean(texels && asset.inkedBorder);
-        const tinted = Boolean(piece.roof) && !drawn;
-        if (tinted) colorRoof(geometry, appearance.roof);
         const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
-          map, color: piece.tint ?? 0xffffff, vertexColors: tinted, side: THREE.DoubleSide,
+          map, color: piece.tint ?? 0xffffff, side: THREE.DoubleSide,
         }));
         mesh.userData.exteriorSurface = true;
         if (piece.roof) mesh.userData.roof = true;
@@ -452,7 +435,7 @@ export async function loadArchitectureScene(
     sun.position.set(appearance.orbitSun.x, appearance.orbitSun.y, appearance.orbitSun.z);
     lights.add(sun);
     scene.add(lights);
-    return { scene, model, lights, house: Boolean(building), appearance, dispose };
+    return { scene, model, lights, appearance, dispose };
   } catch (error) {
     dispose();
     throw error;
@@ -460,58 +443,6 @@ export async function loadArchitectureScene(
 }
 
 export type PreviewScene = NonNullable<Awaited<ReturnType<typeof loadArchitectureScene>>>;
-function lightGameHouse(
-  { scene, model, lights, appearance }: PreviewScene, bounds: THREE.Box3, direction: THREE.Vector3,
-) {
-  const { center, radius } = bounds.getBoundingSphere(new THREE.Sphere());
-  const sun = new THREE.DirectionalLight(appearance.sun.color, appearance.sun.intensity);
-  sun.position
-    .copy(center)
-    .addScaledVector(direction, (3 * radius) / direction.length());
-  sun.target.position.copy(center);
-  sun.castShadow = true;
-  const shadowCamera = sun.shadow.camera;
-  shadowCamera.left = shadowCamera.bottom = -radius;
-  shadowCamera.right = shadowCamera.top = radius;
-  shadowCamera.near = radius;
-  shadowCamera.far = radius * 5;
-  shadowCamera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(4096, 4096);
-  sun.shadow.bias = -0.00015;
-  sun.shadow.normalBias = 0.02;
-  const ambient = new THREE.AmbientLight(appearance.ambient.color, appearance.ambient.intensity);
-  // Bounce from the path keeps the player-facing doorway readable in backlight.
-  const bounce = new THREE.DirectionalLight(appearance.bounce.color, appearance.bounce.intensity);
-  bounce.position.set(appearance.bounce.x, appearance.bounce.y, appearance.bounce.z);
-  const { groundColor, groundOpacity } = appearance.shadows;
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(
-      2 * radius * (1 + Math.abs(direction.x / direction.y)),
-      2 * radius * (1 + Math.abs(direction.z / direction.y)),
-    ),
-    new THREE.ShadowMaterial({ color: groundColor, opacity: groundOpacity }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(center.x, bounds.min.y - 0.002, center.z);
-  ground.receiveShadow = true;
-  lights.visible = false;
-  for (const part of model.children) {
-    const solid = Boolean(part.userData.repeatTiles || part.userData.exteriorSurface || part.userData.painted);
-    // Weathering lies on the wall, so it takes the wall's shadows but casts none of its own.
-    part.receiveShadow = (solid || Boolean(part.userData.weather)) && !part.userData.sunlit;
-    // Standing sprites cast their alpha-tested silhouettes.
-    part.castShadow = solid || Boolean(part.userData.castShadow);
-  }
-  scene.add(ambient, sun, sun.target, bounce, ground);
-  return () => {
-    scene.remove(ambient, sun, sun.target, bounce, ground);
-    lights.visible = true;
-    ground.geometry.dispose();
-    ground.material.dispose();
-    sun.shadow.dispose();
-  };
-}
-
 function projectedExteriorUvs(mesh: THREE.Mesh) {
   const vertex = new THREE.Vector3();
   const positions = mesh.geometry.getAttribute('position');
@@ -657,11 +588,10 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
 }
 
 /**
- * The game camera on the shown model: Unity's view, with a tile round the model and, with `castRoom`, room for the
- * shadow it casts. `focus` is the view's centre, in tiles across and up the screen.
+ * The game camera on the shown model: Unity's view, with a tile round the model and, given the direction towards the
+ * `sun`, room for the shadow it casts. `focus` is the view's centre, in tiles across and up the screen.
  */
-export function gameCamera({ model, appearance }: PreviewScene, pixelsPerTile: number, castRoom: boolean) {
-  const direction = new THREE.Vector3(appearance.sun.x, appearance.sun.y, appearance.sun.z);
+export function gameCamera({ model }: PreviewScene, pixelsPerTile: number, sun?: THREE.Vector3) {
   const viewBounds = new THREE.Box2();
   const bounds = new THREE.Box3();
   // The orbit view may have rendered the model at interior scale. Measure at the current scale.
@@ -672,14 +602,14 @@ export function gameCamera({ model, appearance }: PreviewScene, pixelsPerTile: n
   viewBounds.expandByPoint(new THREE.Vector2(bounds.min.x, bounds.min.y - bounds.max.z));
   viewBounds.expandByPoint(new THREE.Vector2(bounds.max.x, bounds.max.y - bounds.min.z));
   const houseHeight = bounds.max.y - bounds.min.y;
-  if (castRoom) {
-    const cast = (-houseHeight * direction.z) / direction.y;
+  if (sun) {
+    const cast = (-houseHeight * sun.z) / sun.y;
     viewBounds.min.y -= Math.max(0, cast);
     viewBounds.max.y += Math.max(0, -cast);
   }
   const size = viewBounds.getSize(new THREE.Vector2()).addScalar(2);
-  if (castRoom)
-    size.x += (2 * houseHeight * Math.abs(direction.x)) / direction.y;
+  if (sun)
+    size.x += (2 * houseHeight * Math.abs(sun.x)) / sun.y;
   const focus = viewBounds
     .getCenter(new THREE.Vector2())
     .multiplyScalar(pixelsPerTile)
@@ -699,27 +629,23 @@ export function gameCamera({ model, appearance }: PreviewScene, pixelsPerTile: n
   camera.matrixWorldInverse.set(1, 0, 0, -focus.x, 0, 1, -1, -focus.y, 0, 1, 1, -100, 0, 0, 0, 1);
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
-  return { camera, focus, width, height, bounds, direction };
+  return { camera, focus, width, height };
 }
 
+/** Draws a single piece, with no building, through the game camera under the scene's own lights. */
 export function drawGameCamera(
   canvas: HTMLCanvasElement,
   preview: PreviewScene,
   pixelsPerTile: number,
 ) {
-  const { scene, model, house, appearance } = preview;
-  const { camera, width, height, bounds, direction } = gameCamera(preview, pixelsPerTile, house);
+  const { scene, model } = preview;
+  const { camera, width, height } = gameCamera(preview, pixelsPerTile);
   const renderer = new THREE.WebGLRenderer({ alpha: true });
-  const restoreLighting = house ? lightGameHouse(preview, bounds, direction) : undefined;
   try {
-    renderer.shadowMap.enabled = house;
-    renderer.shadowMap.type = THREE.BasicShadowMap;
     const restoreUvs = gameCameraUvs(model);
-    let geometry: GeometryPasses | undefined;
     try {
       renderer.setSize(width, height);
       renderer.render(scene, camera);
-      if (house && appearance.grade.innerOutline) geometry = drawGeometry(renderer, scene, camera, width, height);
     } finally {
       // Release the uploaded projected UV buffers before restoring the orbit coordinates.
       for (const part of model.children) (part as THREE.Mesh).geometry.dispose();
@@ -729,17 +655,8 @@ export function drawGameCamera(
     canvas.height = height;
     canvas.style.width = `${width * 2}px`;
     canvas.style.height = `${height * 2}px`;
-    const context = canvas.getContext('2d')!;
-    if (house) context.filter = buildingColorFilter(appearance.grade);
-    context.drawImage(renderer.domElement, 0, 0);
-    if (house) {
-      const image = context.getImageData(0, 0, width, height);
-      if (geometry) inkGeometryEdges(image, geometry, appearance.grade);
-      inkBuildingSilhouette(image, appearance.grade, geometry);
-      context.putImageData(image, 0, 0);
-    }
+    canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
   } finally {
-    restoreLighting?.();
     renderer.dispose();
     renderer.forceContextLoss();
   }
@@ -832,6 +749,7 @@ export function ArchitecturePreview({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panStart = useRef<{ x: number; y: number; from: { x: number; y: number } }>();
   const objects = useEditorStore((state) => state.objects);
+  const project = useEditorStore((state) => state.project);
   const tilesets = useEditorStore((state) => state.tilesets);
   const sprites = useEditorStore((state) => state.loadedSprites);
   const [showRoof, setShowRoof] = useState(true);
@@ -890,13 +808,16 @@ export function ArchitecturePreview({
         };
       }
       if (mode === 'game' && canvas.current) {
-        showBuilding(preview);
-        drawGameCamera(canvas.current, preview, kit.pixelsPerTile);
+        if (building) drawLitExterior(canvas.current, preview, building, kit, projectGameLight(project));
+        else {
+          showBuilding(preview);
+          drawGameCamera(canvas.current, preview, kit.pixelsPerTile);
+        }
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
-  }, [mode, preview, kit.pixelsPerTile]);
+  }, [mode, preview, building, kit, project]);
   useEffect(() => {
     if (!preview || mode !== 'orbit') return;
     showBuilding(preview, showRoof ? undefined : floor);

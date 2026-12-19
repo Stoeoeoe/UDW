@@ -1,4 +1,5 @@
 import type { Building } from '../../types/building';
+import type { GameLight } from '../gameLight';
 import { footprintCells } from './mapPlacement';
 
 /**
@@ -25,12 +26,33 @@ export function screenUv({ left, top, pixel, width, height }: BakeView, x: numbe
 }
 
 /**
+ * Each shown pixel's distance from the camera: a surface pixel's own, and a pixel the silhouette ink drew beside the
+ * building, where no surface lies, that of a surface pixel beside it (below, right, left, then above). NaN where the
+ * bake shows nothing.
+ */
+export function pixelDistances(width: number, height: number, surface: Uint8ClampedArray, inked: Uint8ClampedArray,
+  depth: Float32Array) {
+  const distances = new Float32Array(width * height).fill(NaN);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      if (surface[index]) distances[index] = depth[index];
+      if (surface[index] || !inked[index]) continue;
+      const beside = [index + width, index + 1, index - 1, index - width].find((other, side) =>
+        (side === 0 ? y < height - 1 : side === 3 ? y > 0 : side === 1 ? x < width - 1 : x > 0) && surface[other]);
+      if (beside !== undefined) distances[index] = depth[beside];
+    }
+  return distances;
+}
+
+/**
  * Square faces, two triangles each, for the pixels the silhouette ink drew beside the building, where no surface lies:
- * each at the distance of a surface pixel beside it, facing the camera. Without them the outline would have no mesh
- * to show on. Returns scene positions (x east, y up, z south), three per vertex.
+ * each at the distance of a surface pixel beside it (see `pixelDistances`), facing the camera. Without them the
+ * outline would have no mesh to show on. Returns scene positions (x east, y up, z south), three per vertex.
  */
 export function outlineFaces(view: BakeView, surface: Uint8ClampedArray, inked: Uint8ClampedArray, depth: Float32Array) {
   const { left, top, pixel, width, height } = view;
+  const distances = pixelDistances(width, height, surface, inked, depth);
   const positions: number[] = [];
   const point = (across: number, up: number, distance: number) => {
     const sum = CAMERA_DISTANCE - distance;
@@ -39,11 +61,8 @@ export function outlineFaces(view: BakeView, surface: Uint8ClampedArray, inked: 
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
-      if (surface[index] || !inked[index]) continue;
-      const beside = [index + width, index + 1, index - 1, index - width].find((other, side) =>
-        (side === 0 ? y < height - 1 : side === 3 ? y > 0 : side === 1 ? x < width - 1 : x > 0) && surface[other]);
-      if (beside === undefined) continue;
-      const distance = depth[beside];
+      const distance = distances[index];
+      if (surface[index] || Number.isNaN(distance)) continue;
       const [x0, x1] = [left + x * pixel, left + (x + 1) * pixel];
       const [y0, y1] = [top - y * pixel, top - (y + 1) * pixel];
       point(x0, y0, distance); point(x0, y1, distance); point(x1, y1, distance);
@@ -169,4 +188,80 @@ export function exteriorBakeManifest(building: Building, view: BakeView, pixelsP
     heights,
     ...(building.interiorMapId && { interiorMapId: building.interiorMapId }),
   };
+}
+
+/** A height image as `heightImage` writes it, `pixelsPerTile` texels per tile, its north-west corner at the scene's `corner`. */
+export interface HeightImage {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+  pixelsPerTile: number;
+  corner: { x: number; z: number };
+}
+
+/**
+ * The bake's colour image lit as the game lights it (Unity's `PixelBuilding` shader and `PixelInShadowAt`), with the
+ * shadow it casts on flat ground at height 0. A pixel facing away from the sun takes the away tint. Any other is in
+ * shadow if a march from just off its surface towards the sun, a texel at a time, meets something standing in the
+ * height image before it rises above the highest top; it then takes the shadow tint. Pixels with no distance show
+ * nothing in the game and are cleared. Ground in shadow is drawn black, as dark as the shadow tint darkens.
+ * `color` and `normal` are RGBA images over `view`, the normal as `normalImage` writes it.
+ */
+export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, distances: Float32Array, view: BakeView,
+  heights: HeightImage, light: GameLight) {
+  const { left, top, pixel, width, height } = view;
+  const { shadowEast, shadowNorth } = light;
+  const tint = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+  const [away, shadow] = [tint(light.awayTint), tint(light.shadowTint)];
+  const groundAlpha = Math.round((1 - (0.2126 * shadow[0] + 0.7152 * shadow[1] + 0.0722 * shadow[2])) * 255);
+  const tops = new Float32Array(heights.width * heights.height);
+  const bottoms = new Float32Array(heights.width * heights.height);
+  let highest = 0;
+  for (let index = 0; index < tops.length; index++) {
+    const [r, g, b] = heights.data.subarray(4 * index, 4 * index + 3);
+    tops[index] = (r * 256 + g) / 256;
+    bottoms[index] = b / 8;
+    highest = Math.max(highest, tops[index]);
+  }
+  const reach = Math.max(Math.abs(shadowEast), Math.abs(shadowNorth));
+  const step = reach > 0 ? 1 / (heights.pixelsPerTile * reach) : 0;
+  // Whether something stands at a height over a scene point (x east, z south).
+  const blocked = (x: number, z: number, at: number) => {
+    const column = Math.floor((x - heights.corner.x) * heights.pixelsPerTile);
+    const row = Math.floor((z - heights.corner.z) * heights.pixelsPerTile);
+    if (column < 0 || row < 0 || column >= heights.width || row >= heights.height) return false;
+    const index = row * heights.width + column;
+    return at > bottoms[index] && at < tops[index];
+  };
+  const inShadow = (x: number, y: number, z: number) => {
+    if (step <= 0) return false;
+    for (let rise = step; rise < highest - y; rise += step)
+      if (blocked(x - shadowEast * rise, z + shadowNorth * rise, y + rise)) return true;
+    return false;
+  };
+  const lit = new Uint8ClampedArray(color);
+  for (let row = 0; row < height; row++)
+    for (let column = 0; column < width; column++) {
+      const index = row * width + column;
+      const across = left + (column + 0.5) * pixel;
+      const up = top - (row + 0.5) * pixel;
+      const distance = distances[index];
+      if (Number.isNaN(distance)) {
+        // The ground, at height 0, starting just above it as the terrain does.
+        const shaded = inShadow(across, 0.01, -up);
+        lit.set(shaded ? [0, 0, 0, groundAlpha] : [0, 0, 0, 0], 4 * index);
+        continue;
+      }
+      const sum = CAMERA_DISTANCE - distance;
+      const [y, z] = [(sum + up) / 2, (sum - up) / 2];
+      const [east, north, upward] = [0, 1, 2].map((axis) => normal[4 * index + axis] / 127.5 - 1);
+      // The sun lies opposite the shadows, up and towards the west and south for positive reaches.
+      const facing = -east * shadowEast - north * shadowNorth + upward;
+      const length = Math.hypot(east, north, upward) || 1;
+      const off = 0.125 / length;
+      const multiply = facing <= 0 ? away
+        : inShadow(across + east * off, y + upward * off, z - north * off) ? shadow : undefined;
+      if (multiply) for (let axis = 0; axis < 3; axis++) lit[4 * index + axis] = Math.round(color[4 * index + axis] * multiply[axis]);
+    }
+  return lit;
 }

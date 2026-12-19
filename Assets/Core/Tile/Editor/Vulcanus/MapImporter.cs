@@ -243,7 +243,10 @@ namespace Core.Tile.Editor.Vulcanus
                     foreach (var dependency in AssetDatabase.GetDependencies(stylePath))
                         ctx.DependsOnArtifact(dependency);
                     var assetIndex = 0;
-                    TerrainMap.Bake(mapComponent, terrainStyle, asset => ctx.AddObjectToAsset($"terrain-{assetIndex++}", asset));
+                    if (!project)
+                        throw new InvalidOperationException($"3D terrain map '{mapId}' needs its Vulcanus project for the game light.");
+                    TerrainMap.Bake(mapComponent, terrainStyle, project.GameLight,
+                        asset => ctx.AddObjectToAsset($"terrain-{assetIndex++}", asset));
                     foreach (Transform layer in gridGo.transform)
                         if (layer != overlayTilemap.transform) layer.gameObject.SetActive(false);
                     objectSource.gameObject.SetActive(false);

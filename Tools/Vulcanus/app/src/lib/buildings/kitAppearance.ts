@@ -159,13 +159,10 @@ export const appearanceSchema = z.strictObject({
     /** How far an inline is drawn from its surface toward the outline colour: 1 matches the outlines, 0 draws none. */
     inlineShade: fraction.default(defaults.grade.inlineShade),
   }),
-  sun: directed.refine(({ y }) => y >= 1, 'Sun Y must be at least 1.'),
-  ambient: light,
-  bounce: directed,
   orbitSun: directed,
   orbitAmbient: light,
   shadows: z.strictObject({
-    groundColor: color, groundOpacity: fraction, contactColor: color, contactOpacity: fraction,
+    contactColor: color, contactOpacity: fraction,
     beamPixels: pixels, sillPixels: pixels,
     sidePixels: pixels.default(defaults.shadows.sidePixels),
   }),
@@ -180,7 +177,6 @@ export const appearanceSchema = z.strictObject({
     parapetHeight: distance.default(defaults.roof.parapetHeight),
     /** Whether merlons also stand on the side and back parapets of flat roofs, not only on the front. */
     merlonSides: z.boolean().default(defaults.roof.merlonSides),
-    lightFace: color, shadeFace: color, underside: color,
   }),
   facade: z.strictObject({ ventTint: color }),
   /** The members laid along the walls, each a rectangular cross-section. */

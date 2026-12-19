@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CAMERA_DISTANCE, heightImage, normalImage, standingHeights, outlineFaces, screenUv, type BakeView } from './exteriorBake';
+import { DEFAULT_GAME_LIGHT, type GameLight } from '../gameLight';
+import {
+  CAMERA_DISTANCE,
+  gameLit,
+  heightImage,
+  normalImage,
+  outlineFaces,
+  pixelDistances,
+  screenUv,
+  standingHeights,
+  type BakeView,
+} from './exteriorBake';
 
 // Four pixels across and two down, a quarter tile each, the top-left corner at screen (1, 2).
 const view: BakeView = { left: 1, top: 2, pixel: 0.25, width: 4, height: 2 };
@@ -113,5 +124,61 @@ describe('standingHeights', () => {
     const half = standingHeights([{ positions: square(3, 0, 0.5), roof: false }], 2, 2, 2, corner, []);
     expect(texel(half, 0)).toEqual([3, 0]);
     expect(texel(half, 1)).toEqual([NaN, NaN]);
+  });
+});
+
+describe('pixelDistances', () => {
+  it('gives surface pixels their own distance and inked pixels beside them that of a neighbour', () => {
+    // The surface is the left pixel of the top row and the one below it; ink drew the pixel to the right of each.
+    const surface = new Uint8ClampedArray([1, 0, 0, 0, 1, 0, 0, 0]);
+    const inked = new Uint8ClampedArray([1, 1, 0, 1, 1, 1, 0, 0]);
+    const depth = new Float32Array([10, 0, 0, 0, 20, 0, 0, 0]);
+    const distances = pixelDistances(4, 2, surface, inked, depth);
+    expect([...distances.slice(0, 2)]).toEqual([10, 10]);
+    expect([...distances.slice(4, 6)]).toEqual([20, 20]);
+    // Ink with no surface beside it, and pixels nothing drew, have none.
+    for (const index of [2, 3, 6, 7]) expect(distances[index]).toBeNaN();
+  });
+});
+
+describe('gameLit', () => {
+  // A one-pixel-per-tile view, three tiles across and four up, its top-left corner at screen (0, 2).
+  const wide: BakeView = { left: 0, top: 2, pixel: 1, width: 3, height: 4 };
+  // Shadows reach a tile north per level; white tints except a half-dark shadow.
+  const light: GameLight = { ...DEFAULT_GAME_LIGHT, shadowEast: 0, shadowNorth: 1, awayTint: '#808080', shadowTint: '#808080' };
+  // A column two tiles tall standing on the tile at x 1, z 0, four texels per tile.
+  const tower = (): Parameters<typeof gameLit>[4] => {
+    const [top, bottom] = [new Float32Array(16).fill(2), new Float32Array(16)];
+    return { data: heightImage(top, bottom, 4, 4), width: 4, height: 4, pixelsPerTile: 4, corner: { x: 1, z: 0 } };
+  };
+  const grey = () => new Uint8ClampedArray(3 * 4 * 4).fill(200);
+  const facingUp = () => {
+    const normal = new Uint8ClampedArray(3 * 4 * 4);
+    for (let index = 0; index < 12; index++) normal.set([128, 128, 255, 255], 4 * index);
+    return normal;
+  };
+
+  it('darkens ground north of the column, as black as the shadow tint darkens, and clears the rest', () => {
+    const lit = gameLit(grey(), facingUp(), new Float32Array(12).fill(NaN), wide, tower(), light);
+    const alpha = (column: number, row: number) => lit[4 * (row * 3 + column) + 3];
+    // Ground north of the column (one row up the screen at x 1) lies in its shadow.
+    expect(alpha(1, 1)).toBe(Math.round((1 - 128 / 255) * 255));
+    expect(alpha(0, 1)).toBe(0);
+    expect(alpha(1, 3)).toBe(0);
+  });
+
+  it('tints faces turned away from the sun and lit faces in a cast shadow, and keeps lit faces', () => {
+    // Every pixel shows a flat top whose height and southing sum to 1.
+    const distances = new Float32Array(12).fill(CAMERA_DISTANCE - 1);
+    const normal = facingUp();
+    // The top-right pixel faces north, away from a sun in the south.
+    normal.set([128, 255, 128, 255], 4 * 2);
+    const lit = gameLit(grey(), normal, distances, wide, tower(), light);
+    const red = (column: number, row: number) => lit[4 * (row * 3 + column)];
+    expect(red(2, 0)).toBe(100);
+    // At screen up 0.5 the top lies at height 0.75 and z 0.25, over the column's tile and below its top: shadowed.
+    expect(red(1, 1)).toBe(100);
+    // West of the column the march meets nothing.
+    expect(red(0, 1)).toBe(200);
   });
 });

@@ -14,24 +14,6 @@
       "innerOutline": true,
       "inlineShade": 1
     },
-    "sun": {
-      "color": "#fff1d5",
-      "intensity": 2,
-      "x": -2,
-      "y": 7,
-      "z": -4.5
-    },
-    "ambient": {
-      "color": "#dfe3e6",
-      "intensity": 0.75
-    },
-    "bounce": {
-      "color": "#f2efe6",
-      "intensity": 0.7,
-      "x": 0,
-      "y": 2,
-      "z": 5
-    },
     "orbitSun": {
       "color": "#fff1d5",
       "intensity": 2,
@@ -44,8 +26,6 @@
       "intensity": 0.85
     },
     "shadows": {
-      "groundColor": "#182a35",
-      "groundOpacity": 0.35,
       "contactColor": "#273c3e",
       "contactOpacity": 0.45,
       "beamPixels": 6,
@@ -54,9 +34,6 @@
     },
     "roof": {
       "overhang": 0.1875,
-      "lightFace": "#ffffff",
-      "shadeFace": "#a1b5b9",
-      "underside": "#685c48",
       "kinds": [
         "gable",
         "hip",

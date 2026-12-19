@@ -64,6 +64,8 @@ export interface Project {
   storyValues?: StoryValueDefinition[];
   // Dialogue content categories.
   dialogueTypes?: DialogueType[];
+  /** The game's light, shared by every map. */
+  gameLight?: import('../lib/gameLight').GameLight;
 }
 
 export type LayerType = 'tile' | 'entity' | 'terrain';

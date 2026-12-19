@@ -7,14 +7,17 @@ import { buildingColorFilter, inkBuildingSilhouette, inkGeometryEdges, type Geom
 import { blockHeight, exteriorTiles } from '../../../lib/buildings/exterior';
 import {
   exteriorBakeManifest,
+  gameLit,
   heightImage,
   normalImage,
-  standingHeights,
   outlineFaces,
+  pixelDistances,
+  standingHeights,
   screenUv,
   type BakeView,
 } from '../../../lib/buildings/exteriorBake';
 import { fileSystem } from '../../../lib/fileSystem';
+import type { GameLight } from '../../../lib/gameLight';
 import { resourceIdToFileStem } from '../../../lib/resourceIds';
 import { useEditorStore } from '../../../store/useEditorStore';
 import {
@@ -31,7 +34,6 @@ function withoutLight(model: THREE.Group) {
   const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
   const unlit = (material: THREE.Material) => {
     if (!(material instanceof THREE.MeshLambertMaterial)) return material;
-    // The roof's vertex colours light its faces, so they are left out.
     return new THREE.MeshBasicMaterial({ map: material.map, alphaMap: material.alphaMap, alphaTest: material.alphaTest,
       color: material.color, side: material.side });
   };
@@ -113,12 +115,15 @@ function heightsOver(model: THREE.Group, building: Building, kit: ArchitectureKi
   return { image: heightImage(top, bottom, width, height), width, height, corner };
 }
 
-/** The exterior through the game camera without light: its colour and normal images and its mesh. */
-async function drawExterior(preview: PreviewScene, building: Building, kit: ArchitectureKit) {
+/**
+ * The exterior through the game camera without light: its colour and normal images, each pixel's distance from the
+ * camera (see `pixelDistances`) and the height image. With `sun`, the view leaves room for the shadow cast away from it.
+ */
+function drawUnlit(preview: PreviewScene, building: Building, kit: ArchitectureKit, sun?: THREE.Vector3) {
   const { pixelsPerTile } = kit;
   const { scene, model, appearance } = preview;
   showBuilding(preview);
-  const { camera, focus, width, height } = gameCamera(preview, pixelsPerTile, false);
+  const { camera, focus, width, height } = gameCamera(preview, pixelsPerTile, sun);
   const view: BakeView = { left: focus.x + camera.left, top: focus.y + camera.top, pixel: 1 / pixelsPerTile, width, height };
   const restoreMaterials = withoutLight(model);
   const renderer = new THREE.WebGLRenderer({ alpha: true });
@@ -144,19 +149,48 @@ async function drawExterior(preview: PreviewScene, building: Building, kit: Arch
     if (lines) inkGeometryEdges(color, lines, appearance.grade);
     inkBuildingSilhouette(color, appearance.grade, lines);
     const inked = opaque(color);
-    const mesh = screenMesh(model, view, outlineFaces(view, surface, inked, geometry.depth));
-    try {
-      const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(mesh), { binary: true }) as ArrayBuffer;
-      const heights = heightsOver(model, building, kit);
-      return { view, color, normal: normalImage(geometry.normal, inked, width, height), heights, glb };
-    } finally {
-      mesh.dispose();
-    }
+    return {
+      view, color, surface, inked, depth: geometry.depth,
+      distances: pixelDistances(width, height, surface, inked, geometry.depth),
+      normal: normalImage(geometry.normal, inked, width, height),
+      heights: heightsOver(model, building, kit),
+    };
   } finally {
     restoreMaterials();
     renderer.dispose();
     renderer.forceContextLoss();
   }
+}
+
+/** The exterior through the game camera without light, as `drawUnlit` draws it, and its mesh as glb. */
+async function drawExterior(preview: PreviewScene, building: Building, kit: ArchitectureKit) {
+  const { view, color, surface, inked, depth, normal, heights } = drawUnlit(preview, building, kit);
+  const mesh = screenMesh(preview.model, view, outlineFaces(view, surface, inked, depth));
+  try {
+    const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(mesh), { binary: true }) as ArrayBuffer;
+    return { view, color, normal, heights, glb };
+  } finally {
+    mesh.dispose();
+  }
+}
+
+/**
+ * Draws the exterior on `canvas`, shown at twice its size, as the game lights it under `light` (see `gameLit`), with
+ * the shadow it casts on the ground.
+ */
+export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene, building: Building, kit: ArchitectureKit,
+  light: GameLight) {
+  // Towards the sun in the scene (x east, y up, z south): opposite the shadows, which reach east and north.
+  const sun = new THREE.Vector3(-light.shadowEast, 1, light.shadowNorth);
+  const { view, color, normal, distances, heights } = drawUnlit(preview, building, kit, sun);
+  const lit = gameLit(color.data, normal, distances, view,
+    { data: heights.image, width: heights.width, height: heights.height, pixelsPerTile: kit.pixelsPerTile, corner: heights.corner },
+    light);
+  canvas.width = view.width;
+  canvas.height = view.height;
+  canvas.style.width = `${view.width * 2}px`;
+  canvas.style.height = `${view.height * 2}px`;
+  canvas.getContext('2d')!.putImageData(new ImageData(lit, view.width, view.height), 0, 0);
 }
 
 /**

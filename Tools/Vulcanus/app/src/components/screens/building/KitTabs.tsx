@@ -64,7 +64,7 @@ export function KitTabs({ kit, appearance, onChange, pieces }: {
           </TabPanel>
           <TabPanel px={0}>
             <KitGroupControls kit={kit} appearance={appearance} change={change}
-              groups={['shadows', 'sun', 'ambient', 'bounce', 'grade', 'orbitSun', 'orbitAmbient']} />
+              groups={['shadows', 'grade', 'orbitSun', 'orbitAmbient']} />
           </TabPanel>
           <TabPanel px={0}>{pieces}</TabPanel>
         </TabPanels>
