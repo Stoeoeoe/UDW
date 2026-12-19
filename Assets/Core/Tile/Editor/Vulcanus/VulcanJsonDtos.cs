@@ -272,6 +272,18 @@ namespace Core.Tile.Editor.Vulcanus
 
         // Object layers (kind == "object")
         [JsonProperty("objectInstances")] public List<MapObjectInstanceDto> ObjectInstances { get; set; } = new();
+
+        // Building layers (kind == "building")
+        [JsonProperty("buildings")] public List<BuildingInstanceDto> Buildings { get; set; } = new();
+    }
+
+    /// <summary>A building placed on the map, with its footprint's north-west tile at (x, y), y down.</summary>
+    internal class BuildingInstanceDto
+    {
+        [JsonProperty("id")] public string Id { get; set; }
+        [JsonProperty("buildingId")] public string BuildingId { get; set; }
+        [JsonProperty("x")] public int X { get; set; }
+        [JsonProperty("y")] public int Y { get; set; }
     }
 
     /// <summary>

@@ -281,6 +281,17 @@ south-west corner on the ground.
 tint, the rest are traced towards the sun for cast shadows. With a high sun every face that the camera sees is lit, so
 the building shows its baked colours.
 
+The prefab's `BakedBuilding` holds the footprint tiles, the entrance tile and, from `exterior_height.png`, the bottom and
+top height of what stands over each texel of the footprint, all from the origin with y north.
+
+A Vulcanus map's building layer places baked buildings (`VulcanusImportedMap.PlacedBuildings`, with the tile the origin
+stands on). The map importer finds each building's bake by its ID among the project's `.vbake` files and fails for a
+building with no bake, or for buildings on a map without a terrain style. On a terrain map each building needs level,
+flat ground under its whole footprint. `Scenery.CreateBuilding` places the prefab on that level with a solid box on each
+footprint tile but the entrance, the navigation grid blocks the same tiles, and the occluder field takes its heights, so
+it casts and receives shadows. The door leads inside through the trigger, arrival anchor and location link that
+Vulcanus's interior bake writes onto the map.
+
 ## Imported 3D maps
 
 `Assets/Scenes/GeneratedLocation.unity` runs the game on the Vulcanus Test Island. Press Play to start at the landing
@@ -307,10 +318,10 @@ sit about a tile below it), so the tile drawn under the feet is the tile the gam
 the main character (`CameraFollow`).
 
 Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
-neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint.
+neighbouring tiles at different levels and around the map, each tree blocks its tile and the house and each placed building their footprints.
 
 Routes (`NavigationPlan`) are planned on the navigation grid built by `WorldMaps`: one cell per tile, all at the default cost, the
-trees' and the house's tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
+trees', the house's and the placed buildings' tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
 steps between them: a character steps onto a tile only where both tops meet at the same height along their shared edge,
 or straight up or down a ladder. Routes therefore change levels only along ramps and ladders, never by dropping or
 jumping. Regular tilemap scenes use their baked collision grid.

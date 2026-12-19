@@ -368,6 +368,7 @@ export async function loadArchitectureScene(
           map, color: piece.tint ?? 0xffffff, vertexColors: tinted, side: THREE.DoubleSide,
         }));
         mesh.userData.exteriorSurface = true;
+        if (piece.roof) mesh.userData.roof = true;
         if (drawn) mesh.userData.drawnArt = true;
         if (piece.sunlit) mesh.userData.sunlit = true;
         addPiece(mesh, piece);

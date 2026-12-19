@@ -90,6 +90,11 @@ namespace Core.World
                 scenery.CreateDecorations(island.Decorations, heights, style.spriteMaterial);
                 scenery.CreatePlaceholders(island.Placeholders, heights);
             }
+            foreach (var standing in source.Buildings)
+            {
+                blocked.AddRange(standing.Blocked);
+                scenery.CreateBuilding(standing.Placed, standing.Level, standing.Blocked);
+            }
             if (source.HouseLevel is { } level)
             {
                 foreach (var tile in style.house.Footprint.allPositionsWithin) blocked.Add(tile);
@@ -171,6 +176,8 @@ namespace Core.World
             var occluders = new OccluderField(source.Maps);
             foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);
             if (source.HouseLevel is { } level) occluders.AddHouse(style.house, level);
+            foreach (var standing in source.Buildings)
+                occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
             return new WorldLook(source.Maps, occluders, style.shadowPerLevel, style.awayTint, style.shadowTint, Origin);
         }
 
@@ -217,6 +224,34 @@ namespace Core.World
         private readonly List<UnityEngine.Object> _testAssets = new();
 #endif
 
+        /// <summary>A placed building on its ground level, with the tiles it blocks: its footprint but the entrance.</summary>
+        internal sealed class StandingBuilding
+        {
+            public VulcanusImportedMap.PlacedBuilding Placed { get; }
+            public int Level { get; }
+            public IReadOnlyList<Vector2Int> Blocked { get; }
+
+            public StandingBuilding(VulcanusImportedMap map, WorldMaps maps, VulcanusImportedMap.PlacedBuilding placed)
+            {
+                Placed = placed;
+                var building = placed.building;
+                var tiles = building.Footprint.Select(tile => placed.origin + tile).ToArray();
+                Level = int.MinValue;
+                foreach (var tile in tiles)
+                {
+                    if (tile.x < 0 || tile.y < 0 || tile.x >= maps.Width || tile.y >= maps.Height)
+                        throw new InvalidOperationException($"Building '{placed.instanceId}' on map '{map.MapId}' stands outside the map.");
+                    var level = maps.LevelAt(tile.x, tile.y);
+                    if (Level == int.MinValue) Level = level;
+                    if (level != Level || maps.SlopeAt(tile.x, tile.y) != TileSlope.Flat)
+                        throw new InvalidOperationException(
+                            $"Map '{map.MapId}' must have level ground under building '{placed.instanceId}' ({building.BuildingId}) at {tile}.");
+                }
+                var entrance = placed.origin + building.Entrance;
+                Blocked = tiles.Where(tile => tile != entrance).ToArray();
+            }
+        }
+
         internal sealed class TerrainSource
         {
             public WorldMaps Maps { get; }
@@ -225,6 +260,7 @@ namespace Core.World
             public IReadOnlyList<Vector2Int> Trees { get; } = Array.Empty<Vector2Int>();
             public BakedIsland Island { get; }
             public int? HouseLevel { get; }
+            public IReadOnlyList<StandingBuilding> Buildings { get; } = Array.Empty<StandingBuilding>();
             public Vector2? Spawn { get; }
 
             public TerrainSource(VulcanusImportedMap map, TerrainMapStyle style)
@@ -244,6 +280,7 @@ namespace Core.World
                     Materials = authored.Materials;
                     HouseLevel = authored.HouseLevel;
                 }
+                Buildings = map.PlacedBuildings.Select(placed => new StandingBuilding(map, Maps, placed)).ToArray();
                 Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed);
                 if (Island != null)
                     Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), style.seaProfile.oceanBeachSlopePixels, 1);

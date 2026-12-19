@@ -4,9 +4,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building } from '../../../types/building';
 import { assembleArchitectureShell, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { buildingColorFilter, inkBuildingSilhouette, inkGeometryEdges, type GeometryPasses } from '../../../lib/buildings/buildingArt';
+import { blockHeight, exteriorTiles } from '../../../lib/buildings/exterior';
+import { exteriorFootprint, footprintCells } from '../../../lib/buildings/mapPlacement';
 import {
   exteriorBakeManifest,
+  heightImage,
   normalImage,
+  standingHeights,
   outlineFaces,
   screenUv,
   type BakeView,
@@ -57,15 +61,7 @@ function screenMesh(model: THREE.Group, view: BakeView, outline: Float32Array) {
     geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     parts.push(geometry);
   };
-  model.updateWorldMatrix(true, true);
-  for (const part of model.children) {
-    if (!part.visible || !(part instanceof THREE.Mesh)) continue;
-    // Overlays such as contact shadows lie on surfaces and add none of their own.
-    if (![part.material].flat().some((material) => material.depthWrite)) continue;
-    const source = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
-    add((source.getAttribute('position') as THREE.BufferAttribute).clone().applyMatrix4(part.matrixWorld));
-    if (source !== part.geometry) source.dispose();
-  }
+  for (const { positions } of shownTriangles(model)) add(positions);
   if (outline.length) add(new THREE.BufferAttribute(outline, 3));
   const merged = mergeGeometries(parts);
   parts.forEach((geometry) => geometry.dispose());
@@ -78,8 +74,40 @@ async function png(data: Uint8ClampedArray<ArrayBuffer>, width: number, height: 
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
+/** The shown, depth-writing parts' triangles in scene space, each as `positions` of three vertices. */
+function shownTriangles(model: THREE.Group) {
+  model.updateWorldMatrix(true, true);
+  return model.children.flatMap((part) => {
+    // Overlays such as contact shadows lie on surfaces and add none of their own.
+    if (!part.visible || !(part instanceof THREE.Mesh) || ![part.material].flat().some((material) => material.depthWrite)) return [];
+    const source = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
+    const positions = (source.getAttribute('position') as THREE.BufferAttribute).clone().applyMatrix4(part.matrixWorld);
+    if (source !== part.geometry) source.dispose();
+    return [{ part, positions }];
+  });
+}
+
+/** The height image over the footprint (see `standingHeights`), from the shown parts' triangles. */
+function heightsOver(model: THREE.Group, building: Building, kit: ArchitectureKit) {
+  const { pixelsPerTile } = kit;
+  const massing = building.massing!;
+  const { width: across, depth } = exteriorFootprint(massing);
+  // The scene's origin is the blocks' south-west corner, so the footprint's north edge lies that far north.
+  const north = Math.max(...massing.blocks.map((block) => block.y + block.depth));
+  const [width, height] = [across * pixelsPerTile, depth * pixelsPerTile];
+  const surfaces = shownTriangles(model).map(({ part, positions }) =>
+    ({ positions: positions.array as Float32Array, roof: !!part.userData.roof }));
+  // Each walled tile's own top: the ridge of the tallest block over it.
+  const walled = exteriorTiles(massing).map(({ x, y }) => ({ x, y, top: Math.max(...massing.blocks
+    .filter((block) => x >= block.x && x < block.x + block.width && y >= block.y && y < block.y + block.depth)
+    .map((block) => blockHeight(block, kit) + ('rise' in block.roof ? block.roof.rise : 0))) }));
+  const { top, bottom } = standingHeights(surfaces, width, height, pixelsPerTile, north, walled);
+  return { image: heightImage(top, bottom, width, height, pixelsPerTile, footprintCells(building)), width, height };
+}
+
 /** The exterior through the game camera without light: its colour and normal images and its mesh. */
-async function drawExterior(preview: PreviewScene, pixelsPerTile: number) {
+async function drawExterior(preview: PreviewScene, building: Building, kit: ArchitectureKit) {
+  const { pixelsPerTile } = kit;
   const { scene, model, appearance } = preview;
   showBuilding(preview);
   const { camera, focus, width, height } = gameCamera(preview, pixelsPerTile, false);
@@ -111,7 +139,8 @@ async function drawExterior(preview: PreviewScene, pixelsPerTile: number) {
     const mesh = screenMesh(model, view, outlineFaces(view, surface, inked, geometry.depth));
     try {
       const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(mesh), { binary: true }) as ArrayBuffer;
-      return { view, color, normal: normalImage(geometry.normal, inked, width, height), glb };
+      const heights = heightsOver(model, building, kit);
+      return { view, color, normal: normalImage(geometry.normal, inked, width, height), heights, glb };
     } finally {
       mesh.dispose();
     }
@@ -125,19 +154,21 @@ async function drawExterior(preview: PreviewScene, pixelsPerTile: number) {
 /**
  * Bakes the building's exterior for the game into `buildings/baked/<building>/`: `exterior.png`, the colours and lines
  * through the game camera without light; `exterior_normal.png`, each pixel's surface normal; `exterior.glb`, the
- * shown surfaces with texture coordinates on those images; and `exterior.vbake`, the bake's description. Returns the
+ * shown surfaces with texture coordinates on those images; `exterior_height.png`, the footprint's top heights seen from
+ * above; and `exterior.vbake`, the bake's description. Returns the
  * folder.
  */
 export async function bakeExterior(building: Building, kit: ArchitectureKit) {
   const preview = await loadArchitectureScene(kit, assembleArchitectureShell(building, kit), building, () => true);
   if (!preview) throw new Error(`${building.name} could not be drawn.`);
   try {
-    const { view, color, normal, glb } = await drawExterior(preview, kit.pixelsPerTile);
+    const { view, color, normal, heights, glb } = await drawExterior(preview, building, kit);
     const prefix = useEditorStore.getState().project?.idPrefix;
     const folder = `buildings/baked/${resourceIdToFileStem(building.id, prefix)}`;
     const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile);
     await fileSystem.saveProjectFile(`${folder}/exterior.png`, await png(color.data, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior_normal.png`, await png(normal, view.width, view.height));
+    await fileSystem.saveProjectFile(`${folder}/exterior_height.png`, await png(heights.image, heights.width, heights.height));
     await fileSystem.saveProjectFile(`${folder}/exterior.glb`, new Blob([glb]));
     await fileSystem.saveProjectFile(`${folder}/exterior.vbake`,
       new Blob([`${JSON.stringify(manifest, null, 2)}\n`], { type: 'application/json' }));

@@ -122,10 +122,20 @@ namespace Core.Tile.Editor.Vulcanus
                 var waterSources = new List<Tilemap>();
                 var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
                 var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
+                var placedBuildings = new List<VulcanusImportedMap.PlacedBuilding>();
 
                 foreach (var layer in dto.Layers)
                 {
                     if (!layer.Visible) continue;
+
+                    if (string.Equals(layer.Kind, "building", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (layer.Buildings.Count > 0 && !terrainStyle)
+                            throw new InvalidOperationException(
+                                $"Map '{mapId}' places buildings; baked buildings stand only on maps with a terrain style.");
+                        placedBuildings.AddRange(PlaceBuildings(ctx, layer, projectAssetPath, height));
+                        continue;
+                    }
 
                     if (string.Equals(layer.Kind, "object", StringComparison.OrdinalIgnoreCase))
                     {
@@ -222,6 +232,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
+                mapComponent.SetPlacedBuildings(placedBuildings.ToArray());
                 mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
                 mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
@@ -612,6 +623,33 @@ namespace Core.Tile.Editor.Vulcanus
             placeholder.transform.localRotation = worldRot;
             Debug.LogWarning(
                 $"[VulcanusImporter] No prefab mapped for entity type '{entityData.typeId}' (id: {entityData.id}). Assign it in VulcanusWorldCatalog.");
+        }
+
+        // ── Building layer → baked buildings for the terrain ─────────────────
+
+        /// <summary>The layer's buildings with their baked exteriors, each at the tile its bake's origin stands on.</summary>
+        private static IEnumerable<VulcanusImportedMap.PlacedBuilding> PlaceBuildings(AssetImportContext ctx, LayerDto layer,
+            string projectAssetPath, int mapHeight)
+        {
+            if (layer.Buildings.Count == 0) yield break;
+            var bakes = VulcanusImportHelpers.BuildBuildingBakeIndex(ctx.assetPath, projectAssetPath);
+            foreach (var placed in layer.Buildings)
+            {
+                if (!bakes.TryGetValue(placed.BuildingId, out var path))
+                    throw new InvalidOperationException(
+                        $"Building '{placed.Id}' places '{placed.BuildingId}', which has no baked exterior; save it in Vulcanus's building editor.");
+                VulcanusImportHelpers.AddDependency(ctx, path);
+                var building = AssetDatabase.LoadAssetAtPath<BakedBuilding>(path);
+                if (!building)
+                    throw new InvalidOperationException($"The baked exterior '{path}' has not imported successfully.");
+                yield return new VulcanusImportedMap.PlacedBuilding
+                {
+                    instanceId = placed.Id,
+                    // Vulcanus counts rows down from the north; the bake's origin lies its north rows south of the footprint's top.
+                    origin = new Vector2Int(placed.X, mapHeight - placed.Y - building.NorthRows),
+                    building = building,
+                };
+            }
         }
 
         // ── Objects layer → baked sprite GameObjects ─────────────────────────

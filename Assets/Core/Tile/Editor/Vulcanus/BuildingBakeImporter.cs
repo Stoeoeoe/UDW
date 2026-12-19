@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
+using Core.World;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEditor.AssetImporters;
@@ -12,18 +14,31 @@ namespace Core.Tile.Editor.Vulcanus
     /// Imports a building exterior baked by Vulcanus as a prefab: <c>exterior.vbake</c> describes the bake, and beside it
     /// <c>exterior.glb</c> holds the shown surfaces, whose texture coordinates point at <c>exterior.png</c> (colours and
     /// lines without light) and <c>exterior_normal.png</c> (each pixel's normal). The prefab's origin is the massing
-    /// blocks' south-west corner on the ground; its mesh lies in world axes, height along -z.
+    /// blocks' south-west corner on the ground; its mesh lies in world axes, height along -z. Its <see cref="BakedBuilding"/>
+    /// holds the footprint and what stands over it from <c>exterior_height.png</c>.
     /// </summary>
-    [ScriptedImporter(1, "vbake")]
+    [ScriptedImporter(3, "vbake")]
     public class BuildingBakeImporter : ScriptedImporter
     {
         private const string ColorFile = "exterior.png";
         private const string NormalFile = "exterior_normal.png";
+        private const string HeightFile = "exterior_height.png";
         private const string MeshFile = "exterior.glb";
 
         private sealed class BakeDto
         {
             [JsonProperty("buildingId")] public string BuildingId { get; set; }
+            [JsonProperty("pixelsPerTile")] public int PixelsPerTile { get; set; }
+            [JsonProperty("meshOrigin")] public CellDto MeshOrigin { get; set; }
+            [JsonProperty("footprint")] public List<CellDto> Footprint { get; set; }
+            [JsonProperty("entrance")] public CellDto Entrance { get; set; }
+        }
+
+        /// <summary>A tile of the building, x east and y south from the footprint's north-west tile.</summary>
+        private sealed class CellDto
+        {
+            [JsonProperty("x")] public int X { get; set; }
+            [JsonProperty("y")] public int Y { get; set; }
         }
 
         private static string Beside(string assetPath, string file) => $"{Path.GetDirectoryName(assetPath)!.Replace('\\', '/')}/{file}";
@@ -36,6 +51,10 @@ namespace Core.Tile.Editor.Vulcanus
             var bake = VulcanusImportHelpers.LoadDto<BakeDto>(ctx.assetPath);
             if (string.IsNullOrEmpty(bake?.BuildingId))
                 throw new InvalidOperationException($"{ctx.assetPath} names no building.");
+            if (bake.PixelsPerTile != BakedBuilding.TexelsPerTile)
+                throw new InvalidOperationException($"{ctx.assetPath} is baked at {bake.PixelsPerTile} pixels per tile; the world uses {BakedBuilding.TexelsPerTile}.");
+            if (bake.MeshOrigin == null || bake.Footprint == null || bake.Footprint.Count == 0 || bake.Entrance == null)
+                throw new InvalidOperationException($"{ctx.assetPath} has no footprint; bake it again in Vulcanus.");
 
             var color = LoadImage(ctx, Beside(ctx.assetPath, ColorFile), linear: false);
             var normal = LoadImage(ctx, Beside(ctx.assetPath, NormalFile), linear: true);
@@ -50,6 +69,7 @@ namespace Core.Tile.Editor.Vulcanus
             var root = new GameObject(bake.BuildingId);
             root.AddComponent<MeshFilter>().sharedMesh = mesh;
             root.AddComponent<MeshRenderer>().sharedMaterial = material;
+            AddFootprint(ctx, root, bake);
 
             ctx.AddObjectToAsset("colour", color);
             ctx.AddObjectToAsset("normals", normal);
@@ -59,8 +79,45 @@ namespace Core.Tile.Editor.Vulcanus
             ctx.SetMainObject(root);
         }
 
+        /// <summary>
+        /// The footprint and heights, turned from Vulcanus's rows (y south from the footprint's north edge, which lies
+        /// <c>meshOrigin.y</c> tiles north of the origin) into tiles and texels north of the origin.
+        /// </summary>
+        private static void AddFootprint(AssetImportContext ctx, GameObject root, BakeDto bake)
+        {
+            var north = bake.MeshOrigin.Y;
+            Vector2Int Tile(CellDto cell) => new(cell.X, north - 1 - cell.Y);
+            var footprint = bake.Footprint.Select(Tile).ToArray();
+            var entrance = Tile(bake.Entrance);
+            if (!footprint.Contains(entrance))
+                throw new InvalidOperationException($"{ctx.assetPath} has its entrance outside its footprint.");
+
+            var path = Beside(ctx.assetPath, HeightFile);
+            var image = LoadImage(ctx, path, linear: true, readable: true);
+            try
+            {
+                var texels = image.GetPixels32();
+                var heights = new float[texels.Length];
+                var bottoms = new float[texels.Length];
+                // Red and green hold the top in 256ths of a level, blue the bottom in eighths. The image's rows run from
+                // the north and Unity's from the south, as the world's do.
+                for (var i = 0; i < texels.Length; i++)
+                {
+                    if (texels[i].a == 0) continue;
+                    heights[i] = (texels[i].r * 256 + texels[i].g) / 256f;
+                    bottoms[i] = texels[i].b / 8f;
+                }
+                var corner = new Vector2Int(0, (north - image.height / BakedBuilding.TexelsPerTile) * BakedBuilding.TexelsPerTile);
+                root.AddComponent<BakedBuilding>().Configure(bake.BuildingId, north, footprint, entrance, corner, image.width, heights, bottoms);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(image);
+            }
+        }
+
         /// <summary>A baked image, one texel per pixel, read as it is rather than through the PNG's own import settings.</summary>
-        private static Texture2D LoadImage(AssetImportContext ctx, string path, bool linear)
+        private static Texture2D LoadImage(AssetImportContext ctx, string path, bool linear, bool readable = false)
         {
             ctx.DependsOnSourceAsset(path);
             var absolute = VulcanusImportHelpers.ToAbsolutePath(path);
@@ -71,7 +128,7 @@ namespace Core.Tile.Editor.Vulcanus
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
             };
-            if (!texture.LoadImage(File.ReadAllBytes(absolute), true))
+            if (!texture.LoadImage(File.ReadAllBytes(absolute), !readable))
                 throw new InvalidOperationException($"{path} is not a readable image.");
             return texture;
         }
