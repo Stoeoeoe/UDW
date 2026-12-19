@@ -53,7 +53,7 @@ Shader "World/Cliff Shadow"
             half4 Fragment(Varyings input) : SV_Target
             {
                 if (input.color.a < 0.5) discard;
-                return half4(PixelDaylit(input.uv.y < 1 ? _OutlineTint.rgb : _PixelShadowTint.rgb), 1);
+                return half4(input.uv.y < 1 ? _OutlineTint.rgb : _PixelShadowTint.rgb, 1);
             }
             ENDHLSL
         }
