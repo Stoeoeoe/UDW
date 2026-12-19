@@ -58,13 +58,13 @@ Shader "World/Terrain"
             {
                 half4 color = PixelLoad(_MainTex, input.uv);
                 if (input.normalWS.z < -0.5)
-                    return half4(PixelLightTop(color.rgb, input.positionWS, input.normalWS, _LipTint.rgb, _OutlineTint.rgb), 1);
+                    return half4(PixelDaylit(PixelLightTop(color.rgb, input.positionWS, input.normalWS, _LipTint.rgb, _OutlineTint.rgb)), 1);
                 // Faces turned away from the sun take the away tint; lit faces trace towards the sun from just in front.
                 if (dot(input.normalWS, _PixelSunDirection.xyz) <= 0)
                     color.rgb *= _PixelAwayTint.rgb;
                 else if (PixelInShadowAt(input.positionWS + input.normalWS * 0.01))
                     color.rgb *= _PixelShadowTint.rgb;
-                return half4(color.rgb, 1);
+                return half4(PixelDaylit(color.rgb), 1);
             }
             ENDHLSL
         }

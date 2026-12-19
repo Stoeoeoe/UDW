@@ -209,6 +209,11 @@ so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows rea
 level map (one texel per tile) and the occluder field and publishes them with the sun and tints as shader globals for the `World/Terrain`
 and `World/Sprite` shaders.
 
+Time of day only colours the picture; the sun and shadows stay put. `WeatherManager` samples the season's (or the
+weather's override) daylight gradient over the day, as it does for the old maps' 2D global light, and publishes it as
+`_PixelDaylight`. Every World shader multiplies its final colour by it through `PixelDaylit` in `World.hlsl`. Its alpha
+says whether it applies: outside play it is clear, so the Scene view shows the plain light.
+
 ## Upright sprites
 
 Logic stays on XY. `UprightSprite` sits on a child of the logical object and stands its sprite upright in a plane

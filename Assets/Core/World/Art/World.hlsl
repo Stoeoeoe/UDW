@@ -11,7 +11,14 @@ float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, 
 float4 _PixelSunDirection;     // direction towards the sun
 half4 _PixelAwayTint;          // faces turned away from the sun
 half4 _PixelShadowTint;        // tops inside a cast shadow
+half4 _PixelDaylight;          // rgb: the time of day's colour; a: how much it applies (0 outside play)
 float4 _WorldOrigin;      // xy: world position of the maps' south-west corner
+
+// The lit colour at the time of day: multiplied by the daylight colour, once everything else is lit.
+half3 PixelDaylit(half3 color)
+{
+    return color * lerp(half3(1, 1, 1), _PixelDaylight.rgb, _PixelDaylight.a);
+}
 
 bool PixelInCastShadow(float2 positionWS)
 {

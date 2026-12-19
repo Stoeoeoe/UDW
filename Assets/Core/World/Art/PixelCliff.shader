@@ -139,7 +139,7 @@ Shader "World/Cliff"
                 half3 color = abs(input.uv.z - 1) < 0.5
                     ? CapColor(input.uv.y, input.positionWS, input.sample)
                     : WallColor(input.uv.y, input.positionWS, input.sample);
-                return half4(color, 1);
+                return half4(PixelDaylit(color), 1);
             }
             ENDHLSL
         }

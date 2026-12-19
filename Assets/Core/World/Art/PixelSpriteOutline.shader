@@ -89,11 +89,11 @@ Shader "World/Sprite Outline"
                     PixelDitherClip(input.color.a, input.positionCS);
                     half3 color = PixelLoad(_MainTex, input.uv).rgb * input.color.rgb;
                     if (PixelInShadowAt(input.positionWS)) color *= _PixelShadowTint.rgb;
-                    return half4(color, 1);
+                    return half4(PixelDaylit(color), 1);
                 }
                 half4 ring = Ring(input.uv);
                 clip(ring.a - 0.001);
-                return half4(ring.rgb, ring.a * input.color.a);
+                return half4(PixelDaylit(ring.rgb), ring.a * input.color.a);
             }
             ENDHLSL
         }

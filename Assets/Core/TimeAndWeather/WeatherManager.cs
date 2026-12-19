@@ -37,6 +37,9 @@ namespace Core.TimeAndWeather
         private AudioLowPassFilter _ambienceLowPass;
         private MMSoundManager _ambienceManager;
         private static readonly int IndoorWeatherCover = Shader.PropertyToID("_IndoorWeatherCover");
+        // The World shaders' time-of-day colour; its alpha says whether it applies, so the Scene view outside play is
+        // drawn without it.
+        private static readonly int PixelDaylight = Shader.PropertyToID("_PixelDaylight");
         private bool IsIndoor => _location && _location.locationType == LocationType.Indoor;
 
         protected override void OnAwake()
@@ -182,7 +185,9 @@ namespace Core.TimeAndWeather
         {
             var gradient = IsIndoor ? CurrentWeather.indoorDaylightColorGradient : CurrentWeather.overrideDaylightColor
                 ? CurrentWeather.daylightColorGradient : _season.daylightColorGradient;
-            DayLightUpdateEvent.Trigger(gradient.Evaluate(_dayProgress));
+            var daylight = gradient.Evaluate(_dayProgress);
+            DayLightUpdateEvent.Trigger(daylight);
+            Shader.SetGlobalColor(PixelDaylight, new Color(daylight.r, daylight.g, daylight.b, 1));
         }
 
         protected override void OnDisable()
@@ -195,6 +200,7 @@ namespace Core.TimeAndWeather
             StopAmbience();
             if (_effectsRoot) StopEffects();
             Shader.SetGlobalFloat(IndoorWeatherCover, 0);
+            Shader.SetGlobalColor(PixelDaylight, Color.clear);
             WaterInteraction.Rain = 0;
             WaterInteraction.SeaState = 0;
         }
