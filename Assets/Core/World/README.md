@@ -282,7 +282,7 @@ tint, the rest are traced towards the sun for cast shadows. With a high sun ever
 the building shows its baked colours.
 
 The prefab's `BakedBuilding` holds the footprint tiles, the entrance tile and, from `exterior_height.png`, the bottom and
-top height of what stands over each texel of the footprint, all from the origin with y north.
+top height of what stands over each texel of the building, features beside the footprint included, all from the origin with y north.
 
 A Vulcanus map's building layer places baked buildings (`VulcanusImportedMap.PlacedBuildings`, with the tile the origin
 stands on). The map importer finds each building's bake by its ID among the project's `.vbake` files and fails for a

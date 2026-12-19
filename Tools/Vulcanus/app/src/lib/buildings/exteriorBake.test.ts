@@ -54,22 +54,22 @@ describe('normalImage', () => {
 });
 
 describe('heightImage', () => {
-  it('stores top heights in 256ths and bottoms in eighths of a tile, inside the footprint only', () => {
-    // Two tiles across of two texels each, one row of tiles; only the western tile is footprint.
-    const top = new Float32Array([2.5, NaN, 1, 1, 2.5, 0, 1, 1]);
-    const bottom = new Float32Array([2, NaN, 0, 0, 0, NaN, 0, 0]);
-    const image = heightImage(top, bottom, 4, 2, 2, [{ x: 0, y: 0 }]);
+  it('stores top heights in 256ths and bottoms in eighths of a tile where something stands', () => {
+    const top = new Float32Array([2.5, NaN, 1, 0]);
+    const bottom = new Float32Array([2, NaN, 0, NaN]);
+    const image = heightImage(top, bottom, 2, 2);
     // 2.5 tiles are 640 steps: 2 * 256 + 128; a bottom of 2 tiles is 16 eighths.
     expect([...image.slice(0, 4)]).toEqual([2, 128, 16, 255]);
     expect(image[4 + 3]).toBe(0);
-    expect(image[4 * 5 + 3]).toBe(0);
-    expect(image[4 * 2 + 3]).toBe(0);
-    expect([...image.slice(16, 20)]).toEqual([2, 128, 0, 255]);
+    expect([...image.slice(8, 12)]).toEqual([1, 0, 0, 255]);
+    expect(image[12 + 3]).toBe(0);
   });
 });
 
 describe('standingHeights', () => {
-  // A level square at the given height over the tile at (0, 0), whose north edge lies a tile north of the origin.
+  // A level square at the given height over the tile at (0, 0), whose north edge lies a tile north of the origin,
+  // where the area's corner lies.
+  const corner = { x: 0, z: -1 };
   const square = (at: number, x0 = 0, x1 = 1) => new Float32Array([
     x0, at, -1, x1, at, 0, x1, at, -1,
     x0, at, -1, x0, at, 0, x1, at, 0,
@@ -78,31 +78,39 @@ describe('standingHeights', () => {
     [heights.top[index], heights.bottom[index]];
 
   it('stands a roof over its own walls, and other pieces, on the ground', () => {
-    const walled = standingHeights([{ positions: square(3), roof: true }], 2, 2, 2, 1, [{ x: 0, y: 0, top: 3 }]);
+    const walled = standingHeights([{ positions: square(3), roof: true }], 2, 2, 2, corner, [{ x: 0, y: 0, top: 3 }]);
     expect(texel(walled, 0)).toEqual([3, 0]);
-    const column = standingHeights([{ positions: square(2), roof: false }], 2, 2, 2, 1, []);
+    const column = standingHeights([{ positions: square(2), roof: false }], 2, 2, 2, corner, []);
     expect(texel(column, 3)).toEqual([2, 0]);
   });
 
   it('makes a thin sheet of an eave over open ground or over a lower roof', () => {
-    const open = standingHeights([{ positions: square(3), roof: true }], 2, 2, 2, 1, []);
+    const open = standingHeights([{ positions: square(3), roof: true }], 2, 2, 2, corner, []);
     expect(texel(open, 0)).toEqual([3, 2.875]);
     const over = standingHeights([{ positions: square(5), roof: true }, { positions: square(2), roof: true }],
-      2, 2, 2, 1, [{ x: 0, y: 0, top: 5 }]);
+      2, 2, 2, corner, [{ x: 0, y: 0, top: 5 }]);
     expect(texel(over, 0)).toEqual([5, 4.875]);
     // The lower block's roof is cut away under the eave, but the eave stands above the tile's own ridge.
-    const taller = standingHeights([{ positions: square(5), roof: true }], 2, 2, 2, 1, [{ x: 0, y: 0, top: 2 }]);
+    const taller = standingHeights([{ positions: square(5), roof: true }], 2, 2, 2, corner, [{ x: 0, y: 0, top: 2 }]);
     expect(texel(taller, 0)).toEqual([5, 4.875]);
   });
 
   it('reaches down through surfaces close under each other', () => {
     const box = standingHeights([{ positions: square(3), roof: true }, { positions: square(2.75), roof: true }],
-      2, 2, 2, 1, []);
+      2, 2, 2, corner, []);
     expect(texel(box, 0)).toEqual([3, 2.75]);
   });
 
+  it('counts texels and walled tiles from the corner', () => {
+    // The square over the tile at (1, 0) lies in the second tile of an area starting a tile further west.
+    const shifted = standingHeights([{ positions: square(3, 1, 2), roof: true }], 4, 2, 2, { x: 0, z: -1 },
+      [{ x: 1, y: 0, top: 3 }]);
+    expect(texel(shifted, 2)).toEqual([3, 0]);
+    expect(texel(shifted, 0)).toEqual([NaN, NaN]);
+  });
+
   it('leaves texels that nothing crosses empty', () => {
-    const half = standingHeights([{ positions: square(3, 0, 0.5), roof: false }], 2, 2, 2, 1, []);
+    const half = standingHeights([{ positions: square(3, 0, 0.5), roof: false }], 2, 2, 2, corner, []);
     expect(texel(half, 0)).toEqual([3, 0]);
     expect(texel(half, 1)).toEqual([NaN, NaN]);
   });

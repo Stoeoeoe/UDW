@@ -17,7 +17,7 @@ namespace Core.Tile.Editor.Vulcanus
     /// blocks' south-west corner on the ground; its mesh lies in world axes, height along -z. Its <see cref="BakedBuilding"/>
     /// holds the footprint and what stands over it from <c>exterior_height.png</c>.
     /// </summary>
-    [ScriptedImporter(3, "vbake")]
+    [ScriptedImporter(4, "vbake")]
     public class BuildingBakeImporter : ScriptedImporter
     {
         private const string ColorFile = "exterior.png";
@@ -32,6 +32,14 @@ namespace Core.Tile.Editor.Vulcanus
             [JsonProperty("meshOrigin")] public CellDto MeshOrigin { get; set; }
             [JsonProperty("footprint")] public List<CellDto> Footprint { get; set; }
             [JsonProperty("entrance")] public CellDto Entrance { get; set; }
+            [JsonProperty("heights")] public CornerDto Heights { get; set; }
+        }
+
+        /// <summary>The height image's north-west corner, in tiles east and south of the mesh's origin.</summary>
+        private sealed class CornerDto
+        {
+            [JsonProperty("x")] public int X { get; set; }
+            [JsonProperty("z")] public int Z { get; set; }
         }
 
         /// <summary>A tile of the building, x east and y south from the footprint's north-west tile.</summary>
@@ -53,7 +61,8 @@ namespace Core.Tile.Editor.Vulcanus
                 throw new InvalidOperationException($"{ctx.assetPath} names no building.");
             if (bake.PixelsPerTile != BakedBuilding.TexelsPerTile)
                 throw new InvalidOperationException($"{ctx.assetPath} is baked at {bake.PixelsPerTile} pixels per tile; the world uses {BakedBuilding.TexelsPerTile}.");
-            if (bake.MeshOrigin == null || bake.Footprint == null || bake.Footprint.Count == 0 || bake.Entrance == null)
+            if (bake.MeshOrigin == null || bake.Footprint == null || bake.Footprint.Count == 0 || bake.Entrance == null
+                || bake.Heights == null)
                 throw new InvalidOperationException($"{ctx.assetPath} has no footprint; bake it again in Vulcanus.");
 
             var color = LoadImage(ctx, Beside(ctx.assetPath, ColorFile), linear: false);
@@ -107,7 +116,10 @@ namespace Core.Tile.Editor.Vulcanus
                     heights[i] = (texels[i].r * 256 + texels[i].g) / 256f;
                     bottoms[i] = texels[i].b / 8f;
                 }
-                var corner = new Vector2Int(0, (north - image.height / BakedBuilding.TexelsPerTile) * BakedBuilding.TexelsPerTile);
+                // South is -z in the mesh's axes and north +y in the world's: the image's south edge lies its height
+                // in tiles south of its north-west corner.
+                var corner = new Vector2Int(bake.Heights.X, -(bake.Heights.Z + image.height / BakedBuilding.TexelsPerTile))
+                    * BakedBuilding.TexelsPerTile;
                 root.AddComponent<BakedBuilding>().Configure(bake.BuildingId, north, footprint, entrance, corner, image.width, heights, bottoms);
             }
             finally

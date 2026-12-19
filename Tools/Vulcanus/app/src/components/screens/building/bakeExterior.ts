@@ -5,7 +5,6 @@ import type { Building } from '../../../types/building';
 import { assembleArchitectureShell, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { buildingColorFilter, inkBuildingSilhouette, inkGeometryEdges, type GeometryPasses } from '../../../lib/buildings/buildingArt';
 import { blockHeight, exteriorTiles } from '../../../lib/buildings/exterior';
-import { exteriorFootprint, footprintCells } from '../../../lib/buildings/mapPlacement';
 import {
   exteriorBakeManifest,
   heightImage,
@@ -87,22 +86,31 @@ function shownTriangles(model: THREE.Group) {
   });
 }
 
-/** The height image over the footprint (see `standingHeights`), from the shown parts' triangles. */
+/**
+ * The height image over the whole building, features beside the footprint included (see `standingHeights`), from the
+ * shown parts' triangles, and its north-west corner in the scene, on whole tiles.
+ */
 function heightsOver(model: THREE.Group, building: Building, kit: ArchitectureKit) {
   const { pixelsPerTile } = kit;
   const massing = building.massing!;
-  const { width: across, depth } = exteriorFootprint(massing);
-  // The scene's origin is the blocks' south-west corner, so the footprint's north edge lies that far north.
-  const north = Math.max(...massing.blocks.map((block) => block.y + block.depth));
-  const [width, height] = [across * pixelsPerTile, depth * pixelsPerTile];
   const surfaces = shownTriangles(model).map(({ part, positions }) =>
     ({ positions: positions.array as Float32Array, roof: !!part.userData.roof }));
-  // Each walled tile's own top: the ridge of the tallest block over it.
-  const walled = exteriorTiles(massing).map(({ x, y }) => ({ x, y, top: Math.max(...massing.blocks
+  const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const { positions } of surfaces)
+    for (let i = 0; i < positions.length; i += 3) {
+      bounds.minX = Math.min(bounds.minX, positions[i]); bounds.maxX = Math.max(bounds.maxX, positions[i]);
+      bounds.minZ = Math.min(bounds.minZ, positions[i + 2]); bounds.maxZ = Math.max(bounds.maxZ, positions[i + 2]);
+    }
+  const corner = { x: Math.floor(bounds.minX), z: Math.floor(bounds.minZ) };
+  const [width, height] = [(Math.ceil(bounds.maxX) - corner.x) * pixelsPerTile, (Math.ceil(bounds.maxZ) - corner.z) * pixelsPerTile];
+  // The scene's origin is the blocks' south-west corner, so the footprint's north edge lies that far north.
+  const north = Math.max(...massing.blocks.map((block) => block.y + block.depth));
+  // Each walled tile's own top: the ridge of the tallest block over it, counted from the corner.
+  const walled = exteriorTiles(massing).map(({ x, y }) => ({ x: x - corner.x, y: y - north - corner.z, top: Math.max(...massing.blocks
     .filter((block) => x >= block.x && x < block.x + block.width && y >= block.y && y < block.y + block.depth)
     .map((block) => blockHeight(block, kit) + ('rise' in block.roof ? block.roof.rise : 0))) }));
-  const { top, bottom } = standingHeights(surfaces, width, height, pixelsPerTile, north, walled);
-  return { image: heightImage(top, bottom, width, height, pixelsPerTile, footprintCells(building)), width, height };
+  const { top, bottom } = standingHeights(surfaces, width, height, pixelsPerTile, corner, walled);
+  return { image: heightImage(top, bottom, width, height), width, height, corner };
 }
 
 /** The exterior through the game camera without light: its colour and normal images and its mesh. */
@@ -165,7 +173,7 @@ export async function bakeExterior(building: Building, kit: ArchitectureKit) {
     const { view, color, normal, heights, glb } = await drawExterior(preview, building, kit);
     const prefix = useEditorStore.getState().project?.idPrefix;
     const folder = `buildings/baked/${resourceIdToFileStem(building.id, prefix)}`;
-    const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile);
+    const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile, heights.corner);
     await fileSystem.saveProjectFile(`${folder}/exterior.png`, await png(color.data, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior_normal.png`, await png(normal, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior_height.png`, await png(heights.image, heights.width, heights.height));

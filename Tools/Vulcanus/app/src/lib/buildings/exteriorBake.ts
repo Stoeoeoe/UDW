@@ -81,22 +81,25 @@ const SOLID_GAP = 0.5;
 const SHEET = 0.125;
 
 /**
- * What stands over each texel of the footprint, `pixelsPerTile` texels per tile, rows from the footprint's north edge,
- * which lies `north` tiles north of the scene's origin: the top and bottom height in tiles, NaN where nothing stands.
+ * What stands over each texel of an area `width` by `height` texels, `pixelsPerTile` per tile, rows from the north, whose
+ * north-west corner lies at the scene's `corner`: the top and bottom height in tiles, NaN where nothing stands. `walled`
+ * tiles count from that corner too.
  * A vertical line through each texel's centre finds the surfaces it crosses. A roof is a thin sheet outside the
  * `walled` tiles, as with an eave over open ground; above a walled tile's own `top` (its roof's ridge), as where a
  * taller block's eave juts over a lower one; and where another surface lies well below it. Everything else stands
  * from the ground: a roof over its own walls, and pieces such as columns.
  */
 export function standingHeights(surfaces: readonly StandingSurfaces[], width: number, height: number, pixelsPerTile: number,
-  north: number, walled: readonly { x: number; y: number; top: number }[]) {
+  corner: { x: number; z: number }, walled: readonly { x: number; y: number; top: number }[]) {
   const crossings: { at: number; roof: boolean }[][] = Array.from({ length: width * height }, () => []);
   for (const { positions, roof } of surfaces)
     for (let t = 0; t < positions.length; t += 9) {
-      // Columns and rows of texels, x east and y south from the footprint's north-west corner.
-      const [ax, ay, az] = [positions[t] * pixelsPerTile, positions[t + 1], (positions[t + 2] + north) * pixelsPerTile];
-      const [bx, by, bz] = [positions[t + 3] * pixelsPerTile, positions[t + 4], (positions[t + 5] + north) * pixelsPerTile];
-      const [cx, cy, cz] = [positions[t + 6] * pixelsPerTile, positions[t + 7], (positions[t + 8] + north) * pixelsPerTile];
+      // Columns and rows of texels, x east and y south from the corner.
+      const across = (i: number) => (positions[i] - corner.x) * pixelsPerTile;
+      const down = (i: number) => (positions[i] - corner.z) * pixelsPerTile;
+      const [ax, ay, az] = [across(t), positions[t + 1], down(t + 2)];
+      const [bx, by, bz] = [across(t + 3), positions[t + 4], down(t + 5)];
+      const [cx, cy, cz] = [across(t + 6), positions[t + 7], down(t + 8)];
       const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
       // Upright faces stand on the line between texels and cross none.
       if (Math.abs(area) < 1e-9) continue;
@@ -132,25 +135,27 @@ export function standingHeights(surfaces: readonly StandingSurfaces[], width: nu
 
 /**
  * The height image of `standingHeights`, rows from the north. Red and green hold the top in 256ths of a tile, red the
- * high byte; blue the bottom in eighths, rounded down; alpha marks texels with something standing inside the footprint.
+ * high byte; blue the bottom in eighths, rounded down; alpha marks texels with something standing.
  */
-export function heightImage(top: Float32Array, bottom: Float32Array, width: number, height: number, pixelsPerTile: number,
-  footprint: readonly { x: number; y: number }[]) {
+export function heightImage(top: Float32Array, bottom: Float32Array, width: number, height: number) {
   const data = new Uint8ClampedArray(new ArrayBuffer(width * height * 4));
-  const cells = new Set(footprint.map(({ x, y }) => `${x},${y}`));
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
       const highest = top[index];
-      if (!(highest > 0) || !cells.has(`${Math.floor(x / pixelsPerTile)},${Math.floor(y / pixelsPerTile)}`)) continue;
+      if (!(highest > 0)) continue;
       const steps = Math.min(65535, Math.round(highest * 256));
       data.set([steps >> 8, steps & 255, Math.min(255, Math.floor(bottom[index] * 8)), 255], 4 * index);
     }
   return data;
 }
 
-/** The bake's description for the game: its image on screen, the tiles it stands on and where the mesh's origin is. */
-export function exteriorBakeManifest(building: Building, view: BakeView, pixelsPerTile: number) {
+/**
+ * The bake's description for the game: its image on screen, the tiles it stands on, where the mesh's origin is and
+ * where the height image's north-west corner lies in the scene.
+ */
+export function exteriorBakeManifest(building: Building, view: BakeView, pixelsPerTile: number,
+  heights: { x: number; z: number }) {
   const massing = building.massing;
   if (!massing) throw new Error(`${building.name} has no massing to bake.`);
   return {
@@ -161,6 +166,7 @@ export function exteriorBakeManifest(building: Building, view: BakeView, pixelsP
     meshOrigin: { x: 0, y: Math.max(...massing.blocks.map((block) => block.y + block.depth)) },
     footprint: footprintCells(building),
     entrance: { x: massing.entrance.x, y: massing.entrance.y },
+    heights,
     ...(building.interiorMapId && { interiorMapId: building.interiorMapId }),
   };
 }
