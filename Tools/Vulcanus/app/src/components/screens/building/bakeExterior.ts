@@ -125,7 +125,7 @@ async function drawExterior(preview: PreviewScene, pixelsPerTile: number) {
 /**
  * Bakes the building's exterior for the game into `buildings/baked/<building>/`: `exterior.png`, the colours and lines
  * through the game camera without light; `exterior_normal.png`, each pixel's surface normal; `exterior.glb`, the
- * shown surfaces with texture coordinates on those images; and `exterior.json`, the bake's description. Returns the
+ * shown surfaces with texture coordinates on those images; and `exterior.vbake`, the bake's description. Returns the
  * folder.
  */
 export async function bakeExterior(building: Building, kit: ArchitectureKit) {
@@ -139,7 +139,7 @@ export async function bakeExterior(building: Building, kit: ArchitectureKit) {
     await fileSystem.saveProjectFile(`${folder}/exterior.png`, await png(color.data, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior_normal.png`, await png(normal, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior.glb`, new Blob([glb]));
-    await fileSystem.saveProjectFile(`${folder}/exterior.json`,
+    await fileSystem.saveProjectFile(`${folder}/exterior.vbake`,
       new Blob([`${JSON.stringify(manifest, null, 2)}\n`], { type: 'application/json' }));
     return folder;
   } finally {

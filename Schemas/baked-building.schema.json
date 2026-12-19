@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Baked building exterior",
-  "description": "exterior.json in buildings/baked/<building>/: how the game places a building's baked exterior. Beside it, exterior.png holds the colours and lines through the game camera without light, exterior_normal.png each pixel's surface normal (east, north, up, each scaled from -1..1 to 0..255), and exterior.glb the shown surfaces, whose texture coordinates point at those images.",
+  "description": "exterior.vbake in buildings/baked/<building>/: how the game places a building's baked exterior. Beside it, exterior.png holds the colours and lines through the game camera without light, exterior_normal.png each pixel's surface normal (east, north, up, each scaled from -1..1 to 0..255), and exterior.glb the shown surfaces, whose texture coordinates point at those images.",
   "type": "object",
   "required": ["buildingId", "pixelsPerTile", "image", "meshOrigin", "footprint", "entrance"],
   "properties": {

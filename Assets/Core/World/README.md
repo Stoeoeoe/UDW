@@ -267,6 +267,20 @@ scenery through the world's sheared low-res camera (`LowResCamera.Aim`). Drag to
 Saving terrain art or saving the map in Vulcanus updates the preview after Unity imports the changes. The preview
 steps aside while the game plays.
 
+## Baked buildings
+
+Vulcanus bakes a building's exterior into `buildings/baked/<building>/` each time the building is saved
+([building-editor.md](../../../Tools/Vulcanus/app/docs/building-editor.md)). `BuildingBakeImporter` imports the bake's
+`exterior.vbake` as a prefab: the mesh from `exterior.glb` (read through glTFast and turned into world axes, height along
+-z), with the `World/Building` material on the baked `exterior.png` and `exterior_normal.png`. The mesh's texture
+coordinates point at each vertex's pixel on those images, so the building shows exactly as Vulcanus drew it through the
+same camera, lines included, while its depth sorts it against characters. The prefab's origin is the massing blocks'
+south-west corner on the ground.
+
+`World/Building` lights the colours like `World/Lit`: a pixel whose baked normal turns away from the sun takes the away
+tint, the rest are traced towards the sun for cast shadows. With a high sun every face that the camera sees is lit, so
+the building shows its baked colours.
+
 ## Imported 3D maps
 
 `Assets/Scenes/GeneratedLocation.unity` runs the game on the Vulcanus Test Island. Press Play to start at the landing
