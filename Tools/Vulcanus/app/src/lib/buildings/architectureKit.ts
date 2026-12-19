@@ -87,6 +87,7 @@ export function kitMaterial(material: BuildingMaterial, pixelsPerTile: number): 
     pixels: [tilePixels[0] + 2 * borderPixels, tilePixels[1] + 2 * borderPixels],
     repeatTiles: [tilePixels[0] / pixelsPerTile, tilePixels[1] / pixelsPerTile],
     ...(material.borderPixels && { borderPixels: material.borderPixels }),
+    ...(material.inkedBorder && { inkedBorder: material.inkedBorder }),
     ...(material.ridgeCap && { ridgeCap: material.ridgeCap }),
     ...(material.roofWear && { roofWear: material.roofWear }),
     ...(material.verticalCourses && { verticalCourses: material.verticalCourses }),

@@ -51,7 +51,8 @@
             "outlineColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "litEdgeMix": {"type":"number","minimum":0,"maximum":1},
             "shadeEdgeMix": {"type":"number","minimum":0,"maximum":1},
-            "innerOutline": {"type":"boolean"}
+            "innerOutline": {"type":"boolean"},
+            "inlineShade": {"type":"number","minimum":0,"maximum":1}
           }
         },
         "sun": {

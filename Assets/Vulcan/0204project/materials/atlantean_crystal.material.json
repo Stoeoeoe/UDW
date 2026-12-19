@@ -8,5 +8,7 @@
   "tilePixels": [
     32,
     32
-  ]
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
 }

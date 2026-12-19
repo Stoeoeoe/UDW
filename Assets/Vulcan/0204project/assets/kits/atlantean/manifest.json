@@ -490,7 +490,7 @@
       "id": "eave_trim",
       "category": "structure",
       "file": "geometry/eave_trim.glb",
-      "material": "atlantean:bronze_trim",
+      "material": "atlantean:bronze_edge",
       "bounds": [
         [
           -0.2,
@@ -1250,7 +1250,7 @@
       "id": "bronze_rake",
       "category": "structure",
       "file": "geometry/bronze_rake.glb",
-      "material": "atlantean:bronze_trim",
+      "material": "atlantean:bronze_edge",
       "bounds": [
         [
           -2.0,
@@ -1875,7 +1875,7 @@
       "id": "merlon_tidal",
       "category": "merlon",
       "file": "geometry/merlon_tidal.glb",
-      "material": "atlantean:sea_limestone",
+      "material": "atlantean:dressed_stone",
       "bounds": [
         [
           0,
@@ -1896,7 +1896,7 @@
       "triangles": 48,
       "boxes": [
         {
-          "material": "atlantean:sea_limestone",
+          "material": "atlantean:dressed_stone",
           "min": [
             0.0,
             0.0,
@@ -1909,7 +1909,7 @@
           ]
         },
         {
-          "material": "atlantean:sea_limestone",
+          "material": "atlantean:dressed_stone",
           "min": [
             0.0625,
             0.125,
@@ -2408,16 +2408,16 @@
       "category": "window",
       "file": "details/window_grille_glazed.png",
       "pixels": [
-        14,
-        20
+        10,
+        14
       ],
       "sizeTiles": [
-        0.875,
-        1.25
+        0.625,
+        0.875
       ],
       "anchorPixels": [
-        7,
-        19
+        5,
+        13
       ],
       "placement": "wall",
       "filter": "nearest"
@@ -3700,16 +3700,16 @@
       "category": "window",
       "file": "details/window_trident.png",
       "pixels": [
-        20,
-        26
+        14,
+        18
       ],
       "sizeTiles": [
-        1.25,
-        1.625
+        0.875,
+        1.125
       ],
       "anchorPixels": [
-        10,
-        25
+        7,
+        17
       ],
       "placement": "wall",
       "filter": "nearest"
@@ -3719,16 +3719,16 @@
       "category": "door",
       "file": "details/door_trident.png",
       "pixels": [
-        16,
-        32
+        12,
+        28
       ],
       "sizeTiles": [
-        1.0,
-        2.0
+        0.75,
+        1.75
       ],
       "anchorPixels": [
-        8,
-        31
+        6,
+        27
       ],
       "placement": "wall",
       "filter": "nearest"

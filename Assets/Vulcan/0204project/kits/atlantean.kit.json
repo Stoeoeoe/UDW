@@ -11,7 +11,8 @@
       "outlineColor": "#0c161d",
       "litEdgeMix": 0.1,
       "shadeEdgeMix": 0.08,
-      "innerOutline": true
+      "innerOutline": true,
+      "inlineShade": 1
     },
     "sun": {
       "color": "#fff1d5",

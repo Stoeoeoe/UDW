@@ -32,7 +32,8 @@ export const fieldNames: Record<string, string> = {
   stairs: 'Stairs material',
   deck: 'Flat roof deck material',
   merlonSides: 'Merlons on side and back parapets',
-  innerOutline: 'Outline inside the house',
+  innerOutline: 'Lines inside the house',
+  inlineShade: 'Inline strength',
 };
 
 // Settings that only apply to gable roofs, or only to flat roofs.

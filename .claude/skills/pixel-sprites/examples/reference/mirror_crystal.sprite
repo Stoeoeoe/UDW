@@ -1,0 +1,19 @@
+sprite mirror_crystal 16x16
+a=water.out b=#616677 c=#909eb3 d=#a2b0b1 e=#d0e9ee
+grid
+.....aaaaaa.....
+.....aeddda.....
+.....aeedda.....
+..aaaaceedaaaa..
+..adcaeceeadda..
+..adcaceceadda.a
+aaadcaccecaedaaa
+adaecabdddaceada
+adaecabdddaccada
+adaeeaaaaaaccada
+aeaddbbbabbddaca
+aeaddbbbabbddac.
+aeaaaaaaaaaaaaca
+addbbaccbbaccbba
+abbbbabbbbabbbba
+aaaaaaaaaaaaaaaa

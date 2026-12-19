@@ -1,0 +1,19 @@
+sprite barrels 33x15
+a=oak.out b=oak.1 c=water.0 d=oak.2 e=water.1 f=oak.3
+g=oak.4 h=water.2 i=water.3
+grid
+...adddddddda......adddddddda....
+..afbbbbbbbbda....afbbbbbbbbda...
+.afbbbbbbbbbada..afbbbbbbbbbada.a
+agabbaaaaaabbadaagabhhhhhiiibadaa
+agabaaaaaaaabadaagaccccccceeiadaa
+agabaaaaaaaabadaagaeccchheceeadaa
+agaaaaaaaaaaaadaagaccccccheceadaa
+abgaaaaaaaaaafbaabgacccccehcafbaa
+abdgaaaaaaaafdbaabdgaaaaaaaafdbaa
+aaddgggggggfddaaaaddgggggggfddaaa
+abadbdddbdbbdabaabadbdddbdbbdabaa
+.adaadddbdbaada..adaadddbdbaada..
+..adbaaaaaabda....adbaaaaaabda...
+...aadddbdbaa......aadddbdbaa....
+.....aaaaaa..........aaaaaa......

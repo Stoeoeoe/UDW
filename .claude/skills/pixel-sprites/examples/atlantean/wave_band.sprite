@@ -1,0 +1,16 @@
+; Atlantean wave band material: 32x8 tile inside a 1 px inked ring (34x10). On the parapet frieze only
+; image rows 2-4 and the bottom ring show on its 4 px front (the kit's wall thickness fixes the 9-slice offset),
+; so the crests sit there; the rest lies under the coping. Ring: lit left, outline elsewhere.
+sprite wave_band 34x10
+o=teal.out b=teal.1 c=teal.2 d=teal.3 f=teal.4
+grid
+oooooooooooooooooooooooooooooooooo
+dcccccccccccccccccccccccccccccccco
+dcccccdfccccccdfccccccdfccccccdfco
+dccccdbcfccccdbcfccccdbcfccccdbcfo
+dcccdbccdcccdbccdcccdbccdcccdbccdo
+dcccccccccccccccccccccccccccccccco
+dcccccccccccccccccccccccccccccccco
+dcccccccccccccccccccccccccccccccco
+dcccccccccccccccccccccccccccccccco
+oooooooooooooooooooooooooooooooooo

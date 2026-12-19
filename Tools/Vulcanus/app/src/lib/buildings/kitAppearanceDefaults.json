@@ -1,7 +1,7 @@
 {
   "grade": {
     "saturation": 1.28, "contrast": 1.06, "outlinePixels": 1,
-    "outlineColor": "#1d131c", "litEdgeMix": 0.34, "shadeEdgeMix": 0.19, "innerOutline": false
+    "outlineColor": "#1d131c", "litEdgeMix": 0.34, "shadeEdgeMix": 0.19, "innerOutline": false, "inlineShade": 0
   },
   "sun": { "color": "#ffefd9", "intensity": 2.15, "x": -2, "y": 7, "z": -4.5 },
   "ambient": { "color": "#d3d7ff", "intensity": 0.77 },

@@ -151,8 +151,13 @@ export const appearanceSchema = z.strictObject({
     saturation: z.number().min(0).max(3), contrast: z.number().min(0).max(3),
     outlinePixels: z.number().int().min(0).max(3), outlineColor: color,
     litEdgeMix: fraction, shadeEdgeMix: fraction,
-    /** Whether the outline is also drawn inside the house, wherever a part stands well in front of what lies behind it. */
+    /**
+     * Whether lines are drawn inside the house from its geometry: outlines where a part stands in front of what lies
+     * behind it, inlines along sharp creases and where a surface stands a little in front of the one beside it.
+     */
     innerOutline: z.boolean().default(defaults.grade.innerOutline),
+    /** How far an inline is drawn from its surface toward the outline colour: 1 matches the outlines, 0 draws none. */
+    inlineShade: fraction.default(defaults.grade.inlineShade),
   }),
   sun: directed.refine(({ y }) => y >= 1, 'Sun Y must be at least 1.'),
   ambient: light,

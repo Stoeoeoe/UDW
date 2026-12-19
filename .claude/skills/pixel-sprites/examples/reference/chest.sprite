@@ -1,0 +1,26 @@
+sprite chest 28x22
+a=oak.out b=oak.0 c=iron.0 d=oak.1 e=oak.2 f=#6b7e8f
+g=oak.3 h=#8193a3 i=oak.4
+grid
+..aaaaaaaaaaaaaaaaaaaaaaaa..
+.adgggeeeeeeeeeeeegggggggda.
+aedggggggegggggggggggggggdea
+aedggggggegggggggggggggggdea
+aedeeeeeeeeeeeeeeeeeeeeeedea
+aedgggggggggggggggggeggggdea
+aedggggeeeggggggeeeeeggggdea
+aedeeeeeeeeeeeeeeeeeeeeeedga
+aedgggeggggggggggggggggggdga
+agdiggegggeeeeggggggeeeeedga
+agdiiiiiiiiiiiiiiiiiiiiiidga
+aiddddddddddddddddddddddddga
+aiiiiiiigggahhffaiiiggggggga
+abdddddddddaccccadddddddddba
+aaaaaaaaaaaaahfaaaaaaaaaaaaa
+abddddddddddaccaddddddddddba
+abgggggeeeeeaccadeeeeeeeedba
+abgggggeedeedaaddeeeeeeeedba
+abbbbdddddddddddddddddddddba
+abeeeeeeeeeeeeeeeeeeeeeeedba
+abbbbbbbbbbbbbbbbbbbbbbbbbba
+.aaaaaaaaaaaaaaaaaaaaaaaaaa.

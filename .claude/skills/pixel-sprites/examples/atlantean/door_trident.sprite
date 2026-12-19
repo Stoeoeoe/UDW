@@ -1,0 +1,34 @@
+; Teal double door filling the opening of the stone door surround (the surround is the frame and
+; carries the outline). Leaves shaded per plank; bronze trident along the seam; a panel rail.
+sprite door_trident 12x28
+p=teal.0 q=teal.1 r=teal.2 s=teal.3
+B=bronze.1 C=bronze.2 D=bronze.3 E=bronze.4
+grid
+pppppppppppp
+srrrrqsrrrrq
+srrrrEsrrrrq
+srErrECrrCrq
+srErrECrrCrq
+srErrECrrCrq
+srEDDEDDDCrq
+srpppECppprq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+sssssECssssq
+pppppECppppp
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrECrrrrq
+srrrrDBrrrrq
+srrrrqsrrrrq
+qqqqqpqqqqqp

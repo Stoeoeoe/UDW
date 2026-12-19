@@ -1,0 +1,16 @@
+sprite stone_slab 13x13
+a=slate.out b=slate.0 c=slate.1 d=slate.2 e=slate.3
+grid
+..aaaaaaaaaa.
+.acccddeeeeea
+.accccdddddda
+.aedccccdeeea
+aaedddddddeea
+aaeeeedddddda
+aaeeeeeddccca
+aaedddddcccca
+aaeeeeeeeeeea
+aacccccccccca
+aabbbbbbbbbca
+accccccccccca
+aaaaaaaaaaaa.

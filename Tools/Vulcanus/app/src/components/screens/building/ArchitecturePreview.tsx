@@ -16,7 +16,7 @@ import { configurePixelArtTexture } from '../map/mapThreeUtils';
 import { stairPlanIssues } from '../../../lib/buildings/stairs';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import { planSize } from '../../../lib/buildings/plan';
-import { buildingColorFilter, inkBuildingSilhouette, inkInnerEdges } from '../../../lib/buildings/buildingArt';
+import { buildingColorFilter, DRAWN_ART, inkBuildingSilhouette, inkGeometryEdges, type GeometryPasses } from '../../../lib/buildings/buildingArt';
 import { weatherRoof } from '../../../lib/buildings/roofWear';
 import { appearanceProblems, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import type { FurnishingObject, PlacedObject } from '../../../lib/buildings/furnish';
@@ -321,6 +321,7 @@ export async function loadArchitectureScene(
             : new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: piece.tint ?? 0xffffff }),
         );
         if (wear) mesh.userData.weather = true;
+        else mesh.userData.drawnArt = true;
         mesh.position.fromArray(piece.position);
         if (piece.turn) mesh.rotation.y = piece.turn * Math.PI / 2;
         if (piece.roof) mesh.userData.roof = true;
@@ -359,11 +360,15 @@ export async function loadArchitectureScene(
           for (let i = 0; i < uv.count; i++)
             uv.setXY(i, uv.getX(i) + (normals.getX(i) > 0.01 ? 1 : 0), uv.getY(i) + (normals.getZ(i) > 0.01 ? 1 : 0));
         }
-        if (piece.roof) colorRoof(geometry, appearance.roof);
+        // Trim with an inked border shows its painted colours, without the roof's tint on its faces.
+        const drawn = Boolean(texels && asset.inkedBorder);
+        const tinted = Boolean(piece.roof) && !drawn;
+        if (tinted) colorRoof(geometry, appearance.roof);
         const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
-          map, color: piece.tint ?? 0xffffff, vertexColors: Boolean(piece.roof), side: THREE.DoubleSide,
+          map, color: piece.tint ?? 0xffffff, vertexColors: tinted, side: THREE.DoubleSide,
         }));
         mesh.userData.exteriorSurface = true;
+        if (drawn) mesh.userData.drawnArt = true;
         if (piece.sunlit) mesh.userData.sunlit = true;
         addPiece(mesh, piece);
         continue;
@@ -539,32 +544,43 @@ export function gameCameraUvs(model: THREE.Group) {
 }
 
 /**
- * Each pixel's distance from the game camera in tiles, row by row from the top, drawn as two bytes of the camera's depth
- * range. Cut-out sprites keep their shapes.
+ * The scene's geometry through the game camera, pixel by pixel, row by row from the top: each pixel's distance from the
+ * camera in tiles, the way its surface faces in view space, and which mesh it shows, counted from one. Cut-out sprites
+ * keep their shapes.
  */
-function drawDepth(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera, width: number, height: number) {
+function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
+  width: number, height: number): GeometryPasses {
   const target = new THREE.WebGLRenderTarget(width, height);
   const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
-  const depthMaterials: THREE.ShaderMaterial[] = [];
+  const passMaterials: THREE.ShaderMaterial[] = [];
   scene.traverseVisible((part) => {
     if (!(part instanceof THREE.Mesh)) return;
     const { map, alphaMap, alphaTest } = part.material as THREE.MeshLambertMaterial;
     map?.updateMatrix();
+    const index = part.userData.drawnArt ? DRAWN_ART : passMaterials.length + 1;
     const material = new THREE.ShaderMaterial({
       uniforms: { map: { value: map }, alphaMap: { value: alphaMap }, uvTransform: { value: map?.matrix ?? new THREE.Matrix3() },
-        alphaTest: { value: map ? alphaTest : 0 } },
+        alphaTest: { value: map ? alphaTest : 0 }, pass: { value: 0 },
+        piece: { value: new THREE.Vector3(index >> 16, (index >> 8) & 255, index & 255).divideScalar(255) } },
       defines: { ...(map && { USE_CUTOUT: '' }), ...(alphaMap && { USE_ALPHA_MASK: '' }) },
       side: (part.material as THREE.Material).side,
+      // Each pixel's facing comes from its surface as drawn, so models without stored normals crease too.
       vertexShader: `uniform mat3 uvTransform;
         varying vec2 cutoutUv;
+        varying vec3 viewPosition;
         void main() {
           cutoutUv = (uvTransform * vec3(uv, 1.0)).xy;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 view = modelViewMatrix * vec4(position, 1.0);
+          viewPosition = view.xyz;
+          gl_Position = projectionMatrix * view;
         }`,
       fragmentShader: `uniform sampler2D map;
         uniform sampler2D alphaMap;
         uniform float alphaTest;
+        uniform int pass;
+        uniform vec3 piece;
         varying vec2 cutoutUv;
+        varying vec3 viewPosition;
         void main() {
           #ifdef USE_CUTOUT
             float alpha = texture2D(map, cutoutUv).a;
@@ -573,33 +589,50 @@ function drawDepth(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
             #endif
             if (alpha < alphaTest) discard;
           #endif
-          float scaled = gl_FragCoord.z * 255.0;
-          gl_FragColor = vec4(floor(scaled) / 255.0, fract(scaled), 0.0, 1.0);
+          if (pass == 0) {
+            float scaled = gl_FragCoord.z * 255.0;
+            gl_FragColor = vec4(floor(scaled) / 255.0, fract(scaled), 0.0, 1.0);
+          } else if (pass == 1) {
+            vec3 normal = normalize(cross(dFdx(viewPosition), dFdy(viewPosition)));
+            gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
+          } else {
+            gl_FragColor = vec4(piece, 1.0);
+          }
         }`,
     });
     swapped.push([part, part.material]);
-    depthMaterials.push(material);
+    passMaterials.push(material);
     part.material = material;
   });
-  try {
+  const draw = (pass: number) => {
+    for (const material of passMaterials) material.uniforms.pass.value = pass;
     renderer.setRenderTarget(target);
-    renderer.setClearColor(0xffffff, 1);
+    renderer.setClearColor(0x000000, 0);
     renderer.clear();
     renderer.render(scene, camera);
     const bytes = new Uint8Array(width * height * 4);
     renderer.readRenderTargetPixels(target, 0, 0, width, height, bytes);
+    return bytes;
+  };
+  try {
+    const [depthBytes, facingBytes, pieceBytes] = [draw(0), draw(1), draw(2)];
     const range = camera.far - camera.near;
     const depth = new Float32Array(width * height);
+    const facing = new Float32Array(width * height * 3);
+    const piece = new Uint32Array(width * height);
     // The render target's rows run from the bottom.
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
         const offset = 4 * ((height - 1 - y) * width + x);
-        depth[y * width + x] = camera.near + range * (bytes[offset] + bytes[offset + 1] / 255) / 255;
+        const pixel = y * width + x;
+        depth[pixel] = camera.near + range * (depthBytes[offset] + depthBytes[offset + 1] / 255) / 255;
+        for (let axis = 0; axis < 3; axis++) facing[3 * pixel + axis] = facingBytes[offset + axis] / 127.5 - 1;
+        piece[pixel] = (pieceBytes[offset] << 16) | (pieceBytes[offset + 1] << 8) | pieceBytes[offset + 2];
       }
-    return depth;
+    return { depth, facing, piece, pixel: (camera.right - camera.left) / camera.zoom / width };
   } finally {
     for (const [part, material] of swapped) part.material = material;
-    for (const material of depthMaterials) material.dispose();
+    for (const material of passMaterials) material.dispose();
     renderer.setRenderTarget(null);
     target.dispose();
   }
@@ -656,11 +689,11 @@ export function drawGameCamera(
     renderer.shadowMap.enabled = house;
     renderer.shadowMap.type = THREE.BasicShadowMap;
     const restoreUvs = gameCameraUvs(model);
-    let depth: Float32Array | undefined;
+    let geometry: GeometryPasses | undefined;
     try {
       renderer.setSize(width, height);
       renderer.render(scene, camera);
-      if (house && appearance.grade.innerOutline) depth = drawDepth(renderer, scene, camera, width, height);
+      if (house && appearance.grade.innerOutline) geometry = drawGeometry(renderer, scene, camera, width, height);
     } finally {
       // Release the uploaded projected UV buffers before restoring the orbit coordinates.
       for (const part of model.children) (part as THREE.Mesh).geometry.dispose();
@@ -675,8 +708,8 @@ export function drawGameCamera(
     context.drawImage(renderer.domElement, 0, 0);
     if (house) {
       const image = context.getImageData(0, 0, width, height);
-      if (depth) inkInnerEdges(image, depth, appearance.grade);
-      inkBuildingSilhouette(image, appearance.grade);
+      if (geometry) inkGeometryEdges(image, geometry, appearance.grade);
+      inkBuildingSilhouette(image, appearance.grade, geometry);
       context.putImageData(image, 0, 0);
     }
   } finally {

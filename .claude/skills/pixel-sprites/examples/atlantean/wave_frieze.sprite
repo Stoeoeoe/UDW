@@ -1,0 +1,13 @@
+; Horizontally tiling wave band: limestone cap, teal field with curling crests and foam,
+; bronze fillet, limestone foot. No outline: it runs on across tiles.
+sprite wave_frieze 32x8
+S=stone.4 a=teal.0 b=teal.1 c=teal.2 d=teal.3 f=teal.4 y=bronze.3 z=bronze.1
+grid
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbdfbbbbbbdfbbbbbbdfbbbbbbdfb
+bbbbdcbfbbbbdcbfbbbbdcbfbbbbdcbf
+bbbdcbbdbbbdcbbdbbbdcbbdbbbdcbbd
+ccdcccccccdcccccccdcccccccdccccc
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz

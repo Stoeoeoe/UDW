@@ -6,8 +6,8 @@
   "category": "roof",
   "texture": "materials/atlantean_teal_shingles.aseprite",
   "tilePixels": [
-    64,
-    64
+    48,
+    48
   ],
   "verticalCourses": true,
   "ridgeCap": "atlantean:bronze_ridge"

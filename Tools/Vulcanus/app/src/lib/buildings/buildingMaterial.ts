@@ -23,6 +23,8 @@ export const buildingMaterialSchema = z.strictObject({
   tilePixels: pixelSize,
   /** A ring of drawn border texels round the repeating tile, laid on trim edges as a 9-slice. */
   borderPixels: z.number().int().positive().optional(),
+  /** The border ring is painted with the trim's own lines, so the render draws none on or round its trim. */
+  inkedBorder: z.boolean().optional(),
   /** For a roof material, the bordered material its ridge caps are built from. */
   ridgeCap: z.string().regex(RESOURCE_ID_PATTERN).optional(),
   roofWear: z.enum(['tile', 'mineral', 'fiber']).optional(),

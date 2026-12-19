@@ -1,0 +1,145 @@
+{
+  "_doc": "Approved material ramps. shades run darkest to lightest; outline is the tinted near-black drawn around the material; glint is the single specular pixel. Sprites refer to these as material.N, material.out and material.glint.",
+  "materials": {
+    "teal": {
+      "use": "Atlantean crystal and sea glass",
+      "shades": [
+        "#1e3a54",
+        "#286876",
+        "#3e9c9a",
+        "#76ceba",
+        "#d6f6dc"
+      ],
+      "outline": "#14222e",
+      "glint": "#f6ffee"
+    },
+    "roof_teal": {
+      "use": "Atlantean teal roof tiles: muted, darker than crystal teal",
+      "shades": [
+        "#183442",
+        "#22545e",
+        "#2c7276",
+        "#3a8c88",
+        "#5aa89a"
+      ],
+      "outline": "#0c161d"
+    },
+    "coral": {
+      "use": "Atlantean coral",
+      "shades": [
+        "#602c3a",
+        "#964848",
+        "#ca7060",
+        "#e8a080",
+        "#f8d6b4"
+      ],
+      "outline": "#3a1822"
+    },
+    "stone": {
+      "use": "Atlantean pale limestone: pots, dishes, small masonry",
+      "shades": [
+        "#46484c",
+        "#70726c",
+        "#9c9a8a",
+        "#c4bea6",
+        "#e6dec4"
+      ],
+      "outline": "#28282c"
+    },
+    "brass": {
+      "use": "Atlantean lantern brackets and fittings",
+      "shades": [
+        "#65452e",
+        "#a47b42",
+        "#d0aa68"
+      ],
+      "outline": "#3a2414",
+      "glint": "#f4e0a8"
+    },
+    "bronze": {
+      "use": "Atlantean cast bronze: shell crest, spouts, fittings (warmer and darker than brass)",
+      "shades": [
+        "#3e2620",
+        "#6c4230",
+        "#9a6638",
+        "#c4924e",
+        "#e6c078"
+      ],
+      "outline": "#22140e",
+      "glint": "#fff2c4"
+    },
+    "wicker": {
+      "use": "Woven baskets and wickerwork",
+      "shades": [
+        "#6a3f1e",
+        "#9a6430",
+        "#c08a44",
+        "#dcae62",
+        "#f0d494"
+      ],
+      "outline": "#3a2210"
+    },
+    "oak": {
+      "use": "Furniture wood, planks, barrels (from the reference sheet)",
+      "shades": [
+        "#59341a",
+        "#6b4022",
+        "#976633",
+        "#a97a3e",
+        "#cb9552"
+      ],
+      "outline": "#381c0a"
+    },
+    "iron": {
+      "use": "Cast iron pots, hinges, locks",
+      "shades": [
+        "#3f4457",
+        "#545469",
+        "#80869a"
+      ],
+      "outline": "#0b1917",
+      "glint": "#c8d0dc"
+    },
+    "slate": {
+      "use": "Cool grey stone slabs and mirrors",
+      "shades": [
+        "#798391",
+        "#a1adc1",
+        "#b4bfd2",
+        "#cfdbf0"
+      ],
+      "outline": "#263138"
+    },
+    "terracotta": {
+      "use": "Roof tiles, clay",
+      "shades": [
+        "#601500",
+        "#9f3b11",
+        "#ac471b",
+        "#b85328",
+        "#cc6239"
+      ],
+      "outline": "#440e00"
+    },
+    "cheese": {
+      "use": "Soft warm foods; outlines in its own darkest shade, not near-black",
+      "shades": [
+        "#b6561d",
+        "#d08a1a",
+        "#eebf2e",
+        "#f4ca46"
+      ],
+      "outline": "#b6561d"
+    },
+    "water": {
+      "use": "Water surfaces in barrels and troughs",
+      "shades": [
+        "#3d46bc",
+        "#5b6ee1",
+        "#7babe6",
+        "#c2e3fa"
+      ],
+      "outline": "#2a2919"
+    }
+  }
+}

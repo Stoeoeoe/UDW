@@ -1,0 +1,18 @@
+; Arched vent: limestone frame lit on the left, teal louvres each with a lit top edge,
+; a shaded face and a dark gap below; a stone sill.
+sprite vent_arch 10x12
+outline auto
+a=teal.0 b=teal.1 c=teal.2 d=teal.3 B=stone.1 C=stone.2 D=stone.3 E=stone.4
+grid
+..........
+...EEDC...
+..EDDDCB..
+.EaaaaaaB.
+.EddddcaB.
+.EbbbbbaB.
+.EaaaaaaB.
+.EddddcaB.
+.EbbbbbaB.
+.EaaaaaaB.
+.EDDCCCCB.
+..........

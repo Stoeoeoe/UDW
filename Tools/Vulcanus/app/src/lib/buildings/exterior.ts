@@ -1433,7 +1433,8 @@ function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Ma
     const front = run.side === 'south' && !run.courtyard;
     const overhang = front ? members.coping.projection * pixel : 0;
     if (coping) result.push(strip(trim, rim, overhang, top, coping, ends, [run.at, run.to], copingRing));
-    if (front && frieze) result.push(strip(pieces.frieze, rim, members.frieze.projection * pixel, top - frieze, frieze, [0, 0]));
+    if (front && frieze) result.push(strip(pieces.frieze, rim, members.frieze.projection * pixel, top - frieze, frieze, [0, 0],
+      [run.at, run.to], ringOf(kit, pieces.frieze)));
     if (front && coping && shadows.beamPixels && shadows.contactOpacity)
       result.push({ id: 'contact_shadow', roof: true, exteriorOnly: true,
         contactShadow: [run.to - run.at, shadows.beamPixels * pixel],
