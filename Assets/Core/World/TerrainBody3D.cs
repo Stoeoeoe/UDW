@@ -152,9 +152,22 @@ namespace Core.World
             if (!Cast(Position, Vector3.forward, Probe + Skin, out var hit) ||
                 Vector3.Dot(hit.normal, Vector3.back) < MinGroundDot) return;
             if (hit.distance > Skin * 2 && !snap) return;
+            // The capsule's round bottom still touches a cliff lip while its middle hangs over the drop. It stands only
+            // with ground under its feet, else it slides off the lip.
+            if (!HasGroundUnderFeet()) return;
             if (snap) Position += Vector3.forward * Mathf.Max(0, hit.distance - Skin);
             IsGrounded = true;
             GroundNormal = hit.normal;
+        }
+
+        // A ray down the capsule's middle. It reaches below the feet as far as a 45-degree ramp lies under the middle
+        // of a capsule resting on it, plus the probe.
+        private bool HasGroundUnderFeet()
+        {
+            var origin = Position + Vector3.back * _capsule.radius;
+            var hits = Physics.RaycastAll(origin, Vector3.forward, _capsule.radius * 1.5f + Probe, _mask,
+                QueryTriggerInteraction.Ignore);
+            return Closest(hits, Vector3.forward, out _);
         }
 
         private bool Cast(Vector3 feet, Vector3 direction, float distance, out RaycastHit hit)

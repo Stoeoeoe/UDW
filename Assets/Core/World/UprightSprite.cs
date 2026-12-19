@@ -105,6 +105,9 @@ namespace Core.World
             return hop < 1 && _leaping ? Mathf.Lerp(_leapFrom, _leapTo, hop) : _ground.GroundHeight(GroundPoint - _origin);
         }
 
+        /// <summary>The height of the character's physical body, on the ground or in the air; null without one.</summary>
+        public float? PhysicalHeight => _resolvedPose?.Height;
+
         /// <summary>Whether the sprite is in the air, hopping or leaping.</summary>
         public bool InAir => _resolvedPose?.InAir ?? (_hopDuration > 0 && Time.time - _hopStart < _hopDuration);
 

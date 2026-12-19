@@ -21,6 +21,10 @@ namespace Core.World
         [Tooltip("Seconds the camera takes to ease to a new lead, e.g. after turning around.")]
         [Min(0.01f)] [SerializeField] private float leadSmoothing = 0.8f;
 
+        [Header("Height")]
+        [Tooltip("Seconds the camera takes to ease to a new height, such as after a drop or onto a ledge.")]
+        [Min(0.01f)] [SerializeField] private float heightSmoothing = 0.6f;
+
         [Header("Landing dip")]
         [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
         [Min(0)] [SerializeField] private float heavyDipPixels;
@@ -31,11 +35,14 @@ namespace Core.World
         /// <summary>Seconds the camera takes to recover from a landing dip.</summary>
         private const float DipDuration = 0.2f;
 
+
         private LowResCamera _camera;
         private UnityEngine.Camera _mainCamera;
         private int _mainCameraMask;
         private TerrainMovement _target;
         private Vector2 _lead, _leadVelocity;
+        private float? _height;
+        private float _takeOff, _heightVelocity;
 
         /// <summary>When the camera last dipped, and how far, in tiles.</summary>
         private float _dipStart = float.NegativeInfinity, _dipDepth;
@@ -74,6 +81,8 @@ namespace Core.World
         {
             if (_target) _target.Landed -= OnLanded;
             _target = target;
+            _height = null;
+            _heightVelocity = 0;
             target.Landed += OnLanded;
         }
 
@@ -92,9 +101,10 @@ namespace Core.World
             _dipDepth = (move == AirMove.Hop ? lightDipPixels : heavyDipPixels) / LowResCamera.PixelsPerUnit;
         }
 
-        // Follow the character, raised by the height it stands on, so it stays on screen on ramps too. During a jump or
-        // drop that height moves steadily from start to landing, so the camera neither jerks at the cliff edge nor bobs
-        // with the arc. The focus is not snapped: the camera renders on whole texels and moves the image by the remainder
+        // Follow the character, raised by the height of its body, so it stays on screen on ramps too. In the air the
+        // camera never rises above the height the body left from, so a jump does not bob it. The camera eases slowly to
+        // each new height, so a drop or a ledge barely shows. A character without a physical body is raised by the
+        // terrain under its feet. The focus is not snapped: the camera renders on whole texels and moves the image by the remainder
         // in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel steps; the character,
         // drawn on whole texels, wobbles by less than a texel instead.
         // The camera also leads a little in the direction the character moves, easing there and back so turning around
@@ -106,7 +116,13 @@ namespace Core.World
             _lead = Vector2.SmoothDamp(_lead, lead, ref _leadVelocity, leadSmoothing);
             var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
             var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);
-            _camera.Focus = (Vector2)_target.transform.position + Vector2.up * (_target.Upright.BaseHeight() + dipOffset) + _lead;
+            var upright = _target.Upright;
+            float target;
+            if (upright.PhysicalHeight is not { } body) target = upright.BaseHeight();
+            else if (upright.InAir) target = Mathf.Min(body, _takeOff);
+            else target = _takeOff = body;
+            _height = _height is { } height ? Mathf.SmoothDamp(height, target, ref _heightVelocity, heightSmoothing) : target;
+            _camera.Focus = (Vector2)_target.transform.position + Vector2.up * (_height.Value + dipOffset) + _lead;
         }
     }
 }
