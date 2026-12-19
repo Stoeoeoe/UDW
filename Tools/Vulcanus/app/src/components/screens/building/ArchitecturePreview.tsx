@@ -9,6 +9,8 @@ import { loadKitImage } from '../../../lib/buildings/kitAssets';
 import {
   architecturePlanProblems,
   assembleArchitectureShell,
+  kitInSeason,
+  kitSeasons,
   type ArchitectureKit,
   type ShellPiece,
 } from '../../../lib/buildings/architectureKit';
@@ -24,6 +26,8 @@ import { useEditorStore } from '../../../store/useEditorStore';
 import { drawInteriorPreview } from './interiorPreview';
 import { drawLitExterior } from './bakeExterior';
 import { projectGameLight } from '../../../lib/gameLight';
+import { SEASON_NAMES, type Season } from '../../../lib/seasons';
+import { CompactSelect } from '../../common/Fields';
 
 const loader = new GLTFLoader();
 const unitPiece = (id: string): ShellPiece => ({ id, position: [0, 0, 0] });
@@ -725,7 +729,7 @@ export function showBuilding({ model }: PreviewScene, floor?: number) {
 }
 
 export function ArchitecturePreview({
-  kit,
+  kit: baseKit,
   building,
   floor = 0,
   pieceId,
@@ -745,6 +749,10 @@ export function ArchitecturePreview({
   const orbitHost = useRef<HTMLDivElement>(null);
   const orbit = useRef<ReturnType<typeof mountOrbitView>>();
   const [mode, setMode] = useState<'game' | 'orbit' | 'interior'>('game');
+  // The season the kit's materials are shown in; none shows their own textures.
+  const [season, setSeason] = useState<Season>();
+  const seasons = useMemo(() => kitSeasons(baseKit), [baseKit]);
+  const kit = useMemo(() => season ? kitInSeason(baseKit, season) : baseKit, [baseKit, season]);
   // The Furnished view sits centred and is dragged to pan.
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panStart = useRef<{ x: number; y: number; from: { x: number; y: number } }>();
@@ -754,6 +762,8 @@ export function ArchitecturePreview({
   const sprites = useEditorStore((state) => state.loadedSprites);
   const [showRoof, setShowRoof] = useState(true);
   const [preview, setPreview] = useState<PreviewScene>();
+  // What the shown preview was loaded from. A kit or building change disposes it before its replacement loads.
+  const loadedFor = useRef<{ kit: ArchitectureKit; building?: Building }>();
   const [error, setError] = useState('');
   const problems = useMemo(
     () =>
@@ -785,6 +795,7 @@ export function ArchitecturePreview({
           return;
         }
         dispose = result.dispose;
+        loadedFor.current = { kit, building };
         setPreview(result);
       })
       .catch((failure: unknown) => {
@@ -796,7 +807,7 @@ export function ArchitecturePreview({
     };
   }, [kit, pieces, building]);
   useEffect(() => {
-    if (!preview) return;
+    if (!preview || loadedFor.current?.kit !== kit || loadedFor.current.building !== building) return;
     setError('');
     try {
       if (mode === 'orbit' && orbitHost.current) {
@@ -885,6 +896,13 @@ export function ArchitecturePreview({
                 ? 'Hide roof'
                 : 'Show roof'}
           </Button>
+        )}
+        {seasons.length > 0 && (
+          <CompactSelect aria-label="Season" w="auto" value={season ?? ''}
+            onChange={(event) => setSeason((event.target.value || undefined) as Season | undefined)}>
+            <option value="">Own textures</option>
+            {seasons.map((entry) => <option key={entry} value={entry}>{SEASON_NAMES[entry]}</option>)}
+          </CompactSelect>
         )}
         <Box flex={1} />
         {building && exterior && (
