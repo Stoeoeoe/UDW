@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:roof_earth",
+  "name": "Roof earth",
+  "category": "roof",
+  "texture": "materials/roof_earth.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "roofWear": "mineral",
+  "ridgeCap": "base:timber"
+}

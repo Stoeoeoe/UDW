@@ -12,6 +12,7 @@ import {
   interiorMapId,
   interiorTileset,
   interiorTilesetId,
+  cutawayWalls,
   sliceInteriorTiles,
   wallCollisions,
   withBuildingDoors,
@@ -37,7 +38,8 @@ export async function bakeInterior(building: Building, kit: ArchitectureKit) {
   const frame = interiorFrame(building, kit);
   const furnishing = furnishingCatalog(useEditorStore.getState(), building, tileSize);
   const furnished = building.floors.map((_, index) => {
-    const { placed, unplaced } = furnishFloor(building, index, furnishing.roomKinds, furnishing.objects);
+    const { placed, unplaced } = furnishFloor(building, index, furnishing.roomKinds, furnishing.objects,
+      cutawayWalls(kit));
     return { placed: asDrawn(placed), unplaced };
   });
   const rendered = await renderInteriorFloors(building, kit, frame, tileSize);

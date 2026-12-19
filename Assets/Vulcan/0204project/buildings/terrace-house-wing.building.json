@@ -70,6 +70,14 @@
         "size": "small",
         "bottom": 0.875
       }
+    ],
+    "features": [
+      {
+        "id": "loggia",
+        "module": "loggia",
+        "x": 2,
+        "y": 5
+      }
     ]
   },
   "floors": [
@@ -91,8 +99,8 @@
           },
           "name": "Room",
           "kind": "multi-purpose",
-          "floor": "limestone_paving",
-          "wall": "plaster_cream"
+          "floor": "base:limestone_paving",
+          "wall": "base:plaster_cream"
         },
         {
           "id": "storage",
@@ -102,8 +110,8 @@
           },
           "name": "Storage",
           "kind": "storage",
-          "floor": "wood_floor",
-          "wall": "wood_vertical"
+          "floor": "base:wood_floor",
+          "wall": "base:wood_vertical"
         }
       ],
       "openings": [

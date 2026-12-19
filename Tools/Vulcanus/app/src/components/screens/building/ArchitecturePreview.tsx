@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Building } from '../../../types/building';
 import { fileSystem } from '../../../lib/fileSystem';
+import { loadKitImage } from '../../../lib/buildings/kitAssets';
 import {
   architecturePlanProblems,
   assembleArchitectureShell,
@@ -32,7 +33,7 @@ async function textureFor(
   whole = false,
   wearSeed?: string,
 ) {
-  const image = await fileSystem.loadAsset(kit.root + asset.file);
+  const image = await loadKitImage(asset.file);
   const source = await createImageBitmap(image);
   const [width, height] = [source.width, source.height];
   source.close();
@@ -56,7 +57,7 @@ async function textureFor(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const { mossAmount, chipAmount, fineWear } = kit.appearance.roof;
-    weatherRoof(pixels, wearSeed, mossAmount, chipAmount, fineWear);
+    weatherRoof(pixels, wearSeed, mossAmount, chipAmount, fineWear, 'roofWear' in asset ? asset.roofWear : undefined);
     ctx.putImageData(pixels, 0, 0);
     texture.image = canvas.transferToImageBitmap();
     bitmap.close();
@@ -147,42 +148,6 @@ function splitEdgeFaces(geometry: THREE.BufferGeometry, isEdge: (normal: THREE.V
   geometry.userData.edgeFaces = endFaces;
 }
 
-/** Ink the underside and ends of the sill and shade its top's ends, in its own coordinates, so orbit keeps the same edge. */
-function outlineSill(
-  material: THREE.MeshLambertMaterial,
-  geometry: THREE.BufferGeometry,
-  scale: NonNullable<ShellPiece['scale']>,
-  pixelsPerTile: number,
-  grade: KitAppearance['grade'],
-) {
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox!;
-  const width = grade.outlinePixels / pixelsPerTile;
-  const bottom = min.y + Math.min(width / scale[1], (max.y - min.y) / 2);
-  const end = Math.min(width / scale[0], (max.x - min.x) / 2);
-  material.customProgramCacheKey = () => 'window-sill-outline';
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.sillInk = { value: new THREE.Color(grade.outlineColor) };
-    shader.uniforms.sillEdges = { value: new THREE.Vector3(min.x + end, max.x - end, bottom) };
-    const coordinates = 'varying vec3 sillPosition; varying float sillFace; varying float sillTop;';
-    shader.vertexShader = coordinates + '\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\nsillPosition = position; sillFace = abs(normal.z); sillTop = normal.y;',
-    );
-    shader.fragmentShader = `${coordinates}
-uniform vec3 sillInk;
-uniform vec3 sillEdges;
-${shader.fragmentShader.replace('#include <color_fragment>', `
-  #include <color_fragment>
-  bool outside = sillPosition.x < sillEdges.x || sillPosition.x > sillEdges.y;
-  bool sillEnd = sillFace > 0.5 && outside;
-  if (sillEnd || sillPosition.y < sillEdges.z) diffuseColor.rgb = sillInk;
-  // The ends of the ledge's top are shaded, so it reads as a stone standing out from the wall.
-  else if (sillTop > 0.5 && outside) diffuseColor.rgb *= 0.6;
-`)}`;
-  };
-}
-
 function contactShadowMesh([width, height]: [number, number], shadows: KitAppearance['shadows']) {
   const geometry = new THREE.PlaneGeometry(width, height, 1, 3);
   const positions = geometry.getAttribute('position');
@@ -237,6 +202,18 @@ export async function loadArchitectureScene(
       texture.dispose();
     });
   };
+  const pixelData = new Map<string, ImageData>();
+  /** A material's texels as drawn, top row first. */
+  const texels = async (asset: ArchitectureKit['materials'][number]) => {
+    if (!pixelData.has(asset.id)) {
+      const bitmap = await createImageBitmap(await loadKitImage(asset.file));
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      pixelData.set(asset.id, context.getImageData(0, 0, context.canvas.width, context.canvas.height));
+    }
+    return pixelData.get(asset.id)!;
+  };
   const texture = async (asset: Parameters<typeof textureFor>[1], whole = false, wearSeed?: string) => {
     const key = 'repeatTiles' in asset ? `material:${asset.id}${whole ? ':whole' : ''}${wearSeed === undefined ? '' : ':weathered'}` : `sprite:${asset.id}`;
     if (!textures.has(key)) textures.set(key, await textureFor(kit, asset, whole, wearSeed));
@@ -245,24 +222,46 @@ export async function loadArchitectureScene(
   try {
         for (const piece of pieces) {
       if (piece.wallTint) {
-        const { width, height, alpha } = piece.wallTint;
-        const pixels = new Uint8Array(4 * alpha.length);
-        alpha.forEach((value, index) => { pixels[4 * index + 1] = value; });
-        const mask = new THREE.DataTexture(pixels, width, height);
-        mask.needsUpdate = true;
-        masks.push(mask);
-        const weathering = appearance.adornments.weathering;
+        const tint = piece.wallTint;
+        const asset = kit.materials.find(({ id }) => id === piece.material);
+        if (!asset) throw new Error(`The kit has no material ${piece.material} for ${piece.id}.`);
+        const source = await texels(asset);
+        if (!isCurrent()) {
+          dispose();
+          return;
+        }
+        // Each weathered texel is the wall's own texel there, darkened by whole shade steps, and lit like the wall.
+        const { shadeStep } = appearance.adornments.weathering;
+        const { width, height, shades } = tint;
+        const wrap = (value: number, size: number) => ((value % size) + size) % size;
+        const pixels = new Uint8Array(4 * shades.length);
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const index = y * width + x;
+            if (!shades[index]) continue;
+            const along = tint.left + (tint.reverse ? width - x - 1 : x) + tint.texelOffset;
+            // The wall's texture starts at its foot, so its first texel row is the image's last.
+            const row = source.height - 1 - wrap(tint.bottom + y, source.height);
+            const from = 4 * (row * source.width + wrap(along, source.width));
+            const darken = Math.max(0, 1 - shades[index] * shadeStep);
+            for (let channel = 0; channel < 3; channel++)
+              pixels[4 * index + channel] = Math.round(source.data[from + channel] * darken);
+            pixels[4 * index + 3] = 255;
+          }
+        }
+        const map = new THREE.DataTexture(pixels, width, height);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.magFilter = THREE.NearestFilter;
+        map.minFilter = THREE.NearestFilter;
+        map.needsUpdate = true;
+        masks.push(map);
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(width / kit.pixelsPerTile, height / kit.pixelsPerTile),
-          new THREE.MeshBasicMaterial({
-            color: weathering.color, opacity: weathering.strength, alphaMap: mask,
-            transparent: true, depthWrite: false,
-          }),
+          new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 }),
         );
         mesh.position.fromArray(piece.position);
         mesh.rotation.y = (piece.turn ?? 0) * Math.PI / 2;
-        mesh.renderOrder = -1;
-        mesh.userData.exteriorOnly = true;
+        mesh.userData.weather = true;
         addPiece(mesh, piece);
         continue;
       }
@@ -314,10 +313,14 @@ export async function loadArchitectureScene(
           dispose();
           return;
         }
+        // Wear such as cracks is drawn in the wall's own colours, so it is lit and shaded like the wall.
+        const wear = sprite.category === 'wear';
         const mesh = new THREE.Mesh(
           wallSpriteGeometry(sprite, kit.pixelsPerTile),
-          new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: piece.tint ?? 0xffffff }),
+          wear ? new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 })
+            : new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: piece.tint ?? 0xffffff }),
         );
+        if (wear) mesh.userData.weather = true;
         mesh.position.fromArray(piece.position);
         if (piece.turn) mesh.rotation.y = piece.turn * Math.PI / 2;
         if (piece.roof) mesh.userData.roof = true;
@@ -331,7 +334,11 @@ export async function loadArchitectureScene(
         if (!asset) throw new Error(`The kit has no material ${piece.material} for ${piece.id}.`);
         const { texels } = piece.surface;
         if (texels && !asset.borderPixels) throw new Error(`Material ${asset.id} has no border for ${piece.id}.`);
-        const wearSeed = piece.id === 'exterior-roof' && (appearance.roof.mossAmount || appearance.roof.chipAmount || appearance.roof.fineWear)
+        const roof = appearance.roof;
+        const tiled = (asset.roofWear ?? 'tile') === 'tile';
+        const pitchedSurface = piece.id === 'exterior-roof' || piece.id === 'exterior-valley';
+        const wearSeed = pitchedSurface && roof.wearMaterials.includes(asset.id)
+          && (roof.fineWear || (tiled && (roof.mossAmount || roof.chipAmount)))
           ? building?.id : undefined;
         const map = await texture(asset, texels, wearSeed);
         if (!isCurrent()) {
@@ -363,15 +370,9 @@ export async function loadArchitectureScene(
       }
       const entry = kit.geometry.find(({ id }) => id === piece.id);
       if (!entry) throw new Error(`The kit has no piece ${piece.id}.`);
-      const materialId = piece.material ?? entry.material;
-      const materialAsset = kit.materials.find(({ id }) => id === materialId);
-      if (!materialAsset) throw new Error(`The kit has no material ${materialId}.`);
-      const map = await texture(materialAsset);
-      const edgeAsset = piece.edgeMaterial ? kit.materials.find(({ id }) => id === piece.edgeMaterial) : undefined;
-      if (piece.edgeMaterial && !edgeAsset) throw new Error(`The kit has no edge material ${piece.edgeMaterial}.`);
-      const edgeMap = edgeAsset && await texture(edgeAsset);
-      if (!meshes.has(piece.id)) {
-        const data = await (await fileSystem.loadAsset(kit.root + entry.file)).arrayBuffer();
+      const loadMesh = async () => {
+        if (meshes.has(piece.id)) return;
+        const data = await (await fileSystem.loadAsset(entry.file)).arrayBuffer();
         const gltf = await loader.parseAsync(data, '');
         gltf.scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
@@ -381,7 +382,39 @@ export async function loadArchitectureScene(
           material.dispose();
         });
         if (!meshes.has(piece.id)) throw new Error(`Piece ${piece.id} has no mesh.`);
+      };
+      if (piece.painted) {
+        if (!entry.texture) throw new Error(`Piece ${piece.id} is not painted.`);
+        const key = `painted:${entry.texture}`;
+        // glTF texture coordinates start at the image's top left, so the image is not flipped.
+        if (!textures.has(key)) {
+          const map = new THREE.Texture(await createImageBitmap(await loadKitImage(entry.texture)));
+          configurePixelArtTexture(map);
+          map.flipY = false;
+          textures.set(key, map);
+        }
+        await loadMesh();
+        if (!isCurrent()) {
+          dispose();
+          return;
+        }
+        const mesh = new THREE.Mesh(meshes.get(piece.id)!.clone(),
+          new THREE.MeshLambertMaterial({ map: textures.get(key)!, alphaTest: 0.5 }));
+        mesh.position.fromArray(piece.position);
+        if (piece.turn) mesh.rotation.y = (piece.turn * Math.PI) / 2;
+        if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
+        mesh.userData.painted = true;
+        addPiece(mesh, piece);
+        continue;
       }
+      const materialId = piece.material ?? entry.material;
+      const materialAsset = kit.materials.find(({ id }) => id === materialId);
+      if (!materialAsset) throw new Error(`The kit has no material ${materialId}.`);
+      const map = await texture(materialAsset);
+      const edgeAsset = piece.edgeMaterial ? kit.materials.find(({ id }) => id === piece.edgeMaterial) : undefined;
+      if (piece.edgeMaterial && !edgeAsset) throw new Error(`The kit has no edge material ${piece.edgeMaterial}.`);
+      const edgeMap = edgeAsset && await texture(edgeAsset);
+      await loadMesh();
       if (!isCurrent()) {
         dispose();
         return;
@@ -390,8 +423,6 @@ export async function loadArchitectureScene(
       const geometry = edgeAsset && sourceGeometry.index ? sourceGeometry.toNonIndexed() : sourceGeometry.clone();
       if (edgeAsset) splitEdgeFaces(geometry, (normal) => Math.abs(normal.y) < 0.5);
       const material = new THREE.MeshLambertMaterial({ map, color: piece.tint ?? 0xffffff, side: THREE.DoubleSide });
-      if (piece.sill && appearance.grade.outlinePixels)
-        outlineSill(material, geometry, piece.scale!, kit.pixelsPerTile, appearance.grade);
       const edge = edgeMap && new THREE.MeshLambertMaterial({ map: edgeMap, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geometry, edge ? [material, edge] : material);
       mesh.position.fromArray(piece.position);
@@ -399,7 +430,6 @@ export async function loadArchitectureScene(
       if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
       mesh.userData.floor = piece.floor;
       mesh.userData.repeatTiles = materialAsset.repeatTiles;
-      if (piece.alongGrain) mesh.userData.alongGrain = true;
       if (piece.turn) mesh.rotation.y = (piece.turn * Math.PI) / 2;
       if (piece.roll) mesh.rotation.z = piece.roll;
       if (piece.scale) {
@@ -460,8 +490,9 @@ function lightGameHouse(
   ground.receiveShadow = true;
   lights.visible = false;
   for (const part of model.children) {
-    const solid = Boolean(part.userData.repeatTiles || part.userData.exteriorSurface);
-    part.receiveShadow = solid && !part.userData.sunlit;
+    const solid = Boolean(part.userData.repeatTiles || part.userData.exteriorSurface || part.userData.painted);
+    // Weathering lies on the wall, so it takes the wall's shadows but casts none of its own.
+    part.receiveShadow = (solid || Boolean(part.userData.weather)) && !part.userData.sunlit;
     // Standing sprites cast their alpha-tested silhouettes.
     part.castShadow = solid || Boolean(part.userData.castShadow);
   }
@@ -481,7 +512,6 @@ function projectedExteriorUvs(mesh: THREE.Mesh) {
   const [repeatX, repeatY]: [number, number] = mesh.userData.repeatTiles;
   const edgeFaces: Uint8Array | undefined = mesh.geometry.userData.edgeFaces;
   const edgeRepeat: [number, number] | undefined = mesh.userData.edgeRepeat;
-  const rakeSlope = Math.tan(mesh.rotation.z);
   const projected = new THREE.BufferAttribute(new Float32Array(positions.count * 2), 2);
   for (let i = 0; i < positions.count; i++) {
     vertex.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
@@ -489,10 +519,6 @@ function projectedExteriorUvs(mesh: THREE.Mesh) {
     const edge = edgeRepeat && edgeFaces?.[i] ? edgeRepeat : undefined;
     if (edge) {
       projected.setXY(i, vertex.x / edge[0], screenY / edge[1]);
-    } else if (rakeSlope || mesh.userData.alongGrain) {
-      // Sample one texel column along the board. Across a few pixels at a shallow pitch, plank
-      // seams and grain would step into stray lines parallel to the rake.
-      projected.setXY(i, 0.4, vertex.x / repeatY);
     } else {
       projected.setXY(i, vertex.x / repeatX, screenY / repeatY);
     }
@@ -512,7 +538,7 @@ export function gameCameraUvs(model: THREE.Group) {
   return () => restore.forEach((reset) => reset());
 }
 
-function drawGameCamera(
+export function drawGameCamera(
   canvas: HTMLCanvasElement,
   preview: PreviewScene,
   pixelsPerTile: number,
@@ -646,7 +672,7 @@ export function mountOrbitView(host: HTMLDivElement, scene: THREE.Scene, label =
   return { render, frame, dispose, camera, canvas, controls };
 }
 
-function showBuilding({ model }: PreviewScene, floor?: number) {
+export function showBuilding({ model }: PreviewScene, floor?: number) {
   for (const part of model.children)
     part.visible = floor === undefined ? !part.userData.interiorOnly :
       (!part.userData.roof && !part.userData.exteriorOnly && part.userData.floor <= floor);

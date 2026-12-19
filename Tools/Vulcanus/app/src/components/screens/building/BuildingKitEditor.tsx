@@ -1,21 +1,18 @@
 import { useMemo, useState } from 'react';
-import {
-  Accordion, AccordionButton, AccordionIcon, AccordionItem, AccordionPanel, Box, Button, HStack, Text, VStack, useToast,
-} from '@chakra-ui/react';
+import { Box, Button, HStack, Tag, Text, VStack, Wrap, useToast } from '@chakra-ui/react';
 import { FiFolder } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { chooseKitManifest } from '../../../lib/buildings/kitAssets';
+import { fileSystem } from '../../../lib/fileSystem';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { Building, BuildingKit } from '../../../types/building';
 import { appearanceProblems, appearanceSchema, initialKitAppearance } from '../../../lib/buildings/kitAppearance';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
-import { InspectorShell } from '../../common/InspectorShell';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
-import { SectionLabel } from '../../common/Typography';
 import { ArchitecturePreview } from './ArchitecturePreview';
-import { KitAppearanceControls } from './KitAppearanceControls';
-import { KitRoomKindControls } from './KitRoomKindControls';
+import { KitSection } from './KitFields';
+import { KitTabs } from './KitTabs';
 import { makeKitPropObjects } from './kitPropObjects';
 import { kitPropSprites } from '../../../lib/buildings/kitProps';
 
@@ -40,8 +37,6 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
   );
   const errors = assets && appearance ? appearanceProblems(appearance, assets) : [];
   const [sourceError, setSourceError] = useState('');
-  const objects = useEditorStore((state) => state.objects);
-  const objectTags = useMemo(() => [...new Set(objects.flatMap(({ tags }) => tags ?? []))].sort(), [objects]);
   const toast = useToast();
   const [making, setMaking] = useState(false);
   const makeProps = async () => {
@@ -56,6 +51,17 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
       setMaking(false);
     }
   };
+  const pieceExport = useResolvedKitsStore((state) => state.exports[kit.source]);
+  const exportPieces = useResolvedKitsStore((state) => state.exportPieces);
+  const [blenderError, setBlenderError] = useState('');
+  const openPieces = async (blend: string) => {
+    setBlenderError('');
+    try {
+      await fileSystem.openInBlender(blend);
+    } catch (failure) {
+      setBlenderError(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
   const choose = async () => {
     setSourceError('');
     try {
@@ -66,66 +72,77 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
     }
   };
 
-  const inspector = (
-    <InspectorShell title="Kit" subtitle={kit.id}>
-      <Field label="Name">
-        <CompactInput
-          value={kit.name}
-          onChange={(event) => update(kit.id, { name: event.target.value })}
-        />
-      </Field>
-      <Field label="Kit manifest" helperText="Choose a 3D kit manifest in this project.">
+  const piecesTab = (
+    <VStack align="stretch" spacing={4}>
+      <KitSection title="Manifest">
         <HStack>
           <Text fontSize="xs" fontFamily="mono" flex={1} noOfLines={1} title={kit.source}>
             {kit.source || 'None chosen'}
           </Text>
-          <Button size="xs" leftIcon={<FiFolder />} onClick={choose}>
-            Choose…
-          </Button>
+          <Button size="xs" leftIcon={<FiFolder />} onClick={choose}>Choose…</Button>
         </HStack>
-      </Field>
-      {sourceError && (
-        <Text role="alert" color="editorDangerText">
-          {sourceError}
-        </Text>
+        {sourceError && <Text role="alert" color="editorDangerText">{sourceError}</Text>}
+      </KitSection>
+      {assets?.blend && (
+        <KitSection title="Blender pieces">
+          <Text fontSize="xs" fontFamily="mono" noOfLines={1} title={assets.blend}>{assets.blend}</Text>
+          <HStack>
+            <Button size="xs" onClick={() => void openPieces(assets.blend!)}>Open in Blender</Button>
+            <Button size="xs" onClick={() => void exportPieces(kit.source)} isLoading={pieceExport?.busy}>
+              Export again
+            </Button>
+          </HStack>
+          {pieceExport?.count !== undefined && !pieceExport.busy && (
+            <Text fontSize="xs" color="editorMutedText">Exported {pieceExport.count} pieces from Blender.</Text>
+          )}
+          {(pieceExport?.error || blenderError) && (
+            <Text role="alert" color="editorDangerText" whiteSpace="pre-wrap">{pieceExport?.error || blenderError}</Text>
+          )}
+        </KitSection>
       )}
-      {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
       {previewKit && kitPropSprites(previewKit).length > 0 && (
-        <Field label="Props">
+        <KitSection title="Props">
           <Button size="xs" alignSelf="start" onClick={() => void makeProps()} isLoading={making} isDisabled={errors.length > 0}
             title="Make the kit's furniture and clutter objects to place on maps; making them again redraws them">
             Make prop objects
           </Button>
+        </KitSection>
+      )}
+      {assets && (
+        <>
+          <KitSection title={`Materials (${assets.materials.length})`}>
+            <Wrap>{assets.materials.map(({ id }) => <Tag key={id} size="sm">{id}</Tag>)}</Wrap>
+          </KitSection>
+          <KitSection title={`Detail sprites (${assets.sprites.length})`}>
+            <Wrap>{assets.sprites.map(({ id }) => <Tag key={id} size="sm">{id}</Tag>)}</Wrap>
+          </KitSection>
+        </>
+      )}
+    </VStack>
+  );
+
+  const inspector = (
+    <VStack align="stretch" spacing={3} p={4} h="full" minH={0}>
+      <HStack align="end">
+        <Field label="Name">
+          <CompactInput value={kit.name} onChange={(event) => update(kit.id, { name: event.target.value })} />
         </Field>
-      )}
-      {assets && appearance && (
-        <KitAppearanceControls
-          kit={assets}
-          appearance={appearance}
-          onChange={(next) => update(kit.id, { appearance: next })}
-        />
-      )}
-      <Accordion allowToggle>
-        <AccordionItem>
-          <AccordionButton px={0} fontSize="sm">
-            <Box flex={1} textAlign="left">Rooms</Box>
-            <AccordionIcon />
-          </AccordionButton>
-          <AccordionPanel px={0}>
-            <KitRoomKindControls kinds={kit.roomKinds ?? []} tags={objectTags}
-              onChange={(roomKinds) => update(kit.id, { roomKinds })} />
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
-    </InspectorShell>
+        <Text fontSize="xs" color="editorMutedText" pb={1}>{kit.id}</Text>
+      </HStack>
+      {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
+      {assets && appearance ? (
+        <KitTabs kit={assets} appearance={appearance} onChange={(next) => update(kit.id, { appearance: next })}
+          pieces={piecesTab} />
+      ) : piecesTab}
+    </VStack>
   );
 
   return (
     <ResizableEditorLayout
       viewportBackground={false}
       rightPanel={inspector}
-      rightPanelDefaultSize={30}
-      rightPanelMinSize={22}
+      rightPanelDefaultSize={62}
+      rightPanelMinSize={40}
       content={
         previewKit ? (
           <ArchitectureCatalog kit={previewKit} houses={buildings.filter(({ kit: id }) => id === kit.id)} />
@@ -180,10 +197,6 @@ function ArchitectureCatalog({ kit, houses }: { kit: ArchitectureKit; houses: Bu
           <ArchitecturePreview kit={kit} building={house} pieceId={piece?.id} />
         </Box>
       )}
-      <SectionLabel>Materials</SectionLabel>
-      <Text fontSize="xs">{kit.materials.map(({ id }) => id).join(', ')}</Text>
-      <SectionLabel>Detail sprites</SectionLabel>
-      <Text fontSize="xs">{kit.sprites.map(({ id }) => id).join(', ')}</Text>
     </VStack>
   );
 }

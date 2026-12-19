@@ -13,7 +13,8 @@ import type {
   WindowSize,
 } from '../../../types/building';
 import { floorName, floorPlan, planSize, southEntrance, withFloor } from '../../../lib/buildings/plan';
-import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { stampFeature, withFeature } from '../../../lib/buildings/features';
+import { ROOF_CHOICES, roofChoice, roofFromChoice, withoutFeature, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import type { PlanIssue } from '../../../lib/buildings/validate';
 import { openingRefusal, resize, turnBuilding, turnRefusal } from '../../../lib/buildings/edit';
@@ -98,8 +99,11 @@ export function BuildingInspector({
     selection?.kind === 'opening' ? plan.openings.find((o) => o.id === selection.id) : undefined;
   const objects = useEditorStore((state) => state.objects);
   const tilesets = useEditorStore((state) => state.tilesets);
-  // Furnishing tags steer towards objects with the same tags, so suggest the objects' tags.
-  const tagSuggestions = useMemo(() => projectTags(objects, tilesets.values()), [objects, tilesets]);
+  const tagDefinitions = useEditorStore((state) => state.tagDefinitions);
+  // Suggest the project's predefined tags, then the objects' tags, since furnishing steers towards objects with the
+  // same tags.
+  const tagSuggestions = useMemo(() => [...new Set([...tagDefinitions.map(({ id }) => id),
+    ...projectTags(objects, tilesets.values())])], [tagDefinitions, objects, tilesets]);
 
   // Without massing the plan is a rectangle sized here; with massing it grows to the footprint painted on it.
   const resizeTo = (width: number, depth: number) => {
@@ -132,7 +136,7 @@ export function BuildingInspector({
     const depth = Math.max(2, Math.floor(size.depth / 2));
     onChange({ ...building, massing: {
       blocks: [{ id: 'main', x: 0, y: 0, width, depth, storeys: building.floors.length,
-        roof: { kind: 'gable', ridge: 'x', rise: 1 } }],
+        roof: { kind: 'gable', ridge: 'x', rise: depth / 4 } }],
       entrance: { id: door.id, x: Math.floor((door.x + 0.5) * width / size.width), y: depth - 1, side: 'south' },
     } });
   };
@@ -346,6 +350,12 @@ export function BuildingInspector({
     return (
       <InspectorShell title="Block" subtitle={block.id} deleteLabel="Delete block"
         onDelete={massing.blocks.length > 1 ? removeSelected : undefined}>
+        {block.feature ? (
+          <CaptionText>
+            This block belongs to the feature {block.feature}. Move it by dragging, or with its X and Y under Features
+            in the Building inspector; its shape comes from the kit's module.
+          </CaptionText>
+        ) : <>
         {area(block, changeBlock)}
         <HStack align="flex-start">
           <CommitField label="Storeys" type="number" value={String(block.storeys)}
@@ -372,6 +382,7 @@ export function BuildingInspector({
             const [min, max] = draft.split(/[-–]/).map(Number);
             changeBlock({ widthRange: draft.trim() ? [min, max] : undefined });
           }} />
+        </>}
         {problems}
       </InspectorShell>
     );
@@ -502,8 +513,8 @@ export function BuildingInspector({
           </Field>
         )}
       </HStack>
-      <Field label="Furnishing tags">
-        <TagsField label="Furnishing tags" value={building.tags ?? []} suggestions={tagSuggestions}
+      <Field label="Tags">
+        <TagsField label="Tags" value={building.tags ?? []} suggestions={tagSuggestions}
           onChange={(tags) => onChange({ ...building, tags: tags.length ? tags : undefined })} />
       </Field>
       {!massing && (
@@ -528,6 +539,31 @@ export function BuildingInspector({
         <SectionLabel>{floorName(floor)} wall heights</SectionLabel>
         <CommitField label="Walls" type="number" value={String(plan.height ?? stockWallHeight ?? '')}
           isValid={positive} onCommit={(height) => changePlan({ height: Number(height) })} />
+        {kit && <>
+          <SectionLabel>Features</SectionLabel>
+          {(massing.features ?? []).map((feature) => {
+            const module = kit.appearance.modules.find(({ id }) => id === feature.module);
+            return (
+              <HStack key={feature.id} align="flex-end" aria-label={`Feature ${feature.id}`}>
+                <Text fontSize="xs" flex={1}>{module?.name ?? `${feature.module} (not in the kit)`}</Text>
+                {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`${feature.id} ${axis.toUpperCase()}`}
+                  type="number" value={String(feature[axis])} isValid={size(0)}
+                  onCommit={(value) => module && changeMassing(stampFeature(massing, module, { ...feature, [axis]: Number(value) }))} />)}
+                <Button size="xs" aria-label={`Remove feature ${feature.id}`}
+                  onClick={() => changeMassing(withoutFeature(massing, feature.id))}>Remove</Button>
+              </HStack>
+            );
+          })}
+          {kit.appearance.modules.length > 0 && (
+            <CompactSelect aria-label="Add feature" value="" onChange={({ target }) => {
+              const module = kit.appearance.modules.find(({ id }) => id === target.value);
+              if (module) changeMassing(withFeature(massing, module).massing);
+            }}>
+              <option value="" disabled>Add a feature…</option>
+              {kit.appearance.modules.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </CompactSelect>
+          )}
+        </>}
         {/* A floor made of one area has nothing to set apart from the walls above. */}
         {plan.footprint && plan.footprint.length > 1 && plan.footprint.map((area, index) => <CommitField
           key={`${area.x},${area.y},${index}`}

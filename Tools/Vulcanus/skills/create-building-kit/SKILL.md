@@ -25,9 +25,6 @@ Dimensions below are the known-good Mediterranean reference in tile units, order
 | `floor_slab` | Every building | `4 × 0.2 × 4`. Plain rectangular solid. The assembler places it so the walking surface is the top. |
 | `interior_wall` | Plans with partitions, including the chapel vestibule | `4 × 3 × 0.2`. Same orientation as the exterior wall. |
 | `stairs` | Plans with stairs | `1.4 × 1.5 × 2.4`. Ascends toward negative Z. The assembler scales it to the flight and storey rise. |
-| `gable_roof` | Rectangular buildings with front or side gables | `4.4 × 1.6 × 4.4`. Ridge runs along Z at X = 0, with the eaves along the long sides. Use a pitched shell with a visible roof edge and underside. |
-| `shed_roof` | Older east-wing attachment | `4.4 × 1.4 × 4.4`. Slopes across X, high at positive X in the GLB. The assembler flips it to drain outward. |
-| `hip_roof` | Older entrance-tower attachment | `4.4 × 1.5 × 4.4`. Ridge runs along Z. |
 | `roof_ridge`, `eave_trim`, `timber_beam` | When selected in the kit's finish slots for the rectangular roof | Ridge `0.6 × 0.3 × 4` and eave `0.4 × 0.4 × 4` run along Z. Rake beam `4 × 0.4 × 0.3` runs along X. |
 
 Authored compact exteriors, such as the cross-shaped chapel, construct their gable, hip, and flat roof surfaces from section data. The rectangular flat-roof path also generates its deck and parapets. A new GLB named `corner_post`, `arched_window`, `dome`, or `chimney` will not change assembly on its own. The assembler cuts door and window openings and uses the kit's sprite finish slots. It generates wall beams and corner posts from `pieces.frame`, `facade.beamHeight`, `facade.postPixels`, and `facade.trimProjection`.
@@ -43,7 +40,7 @@ Authored compact exteriors, such as the cross-shaped chapel, construct their gab
 
 - Use original or supplied artwork at native resolution. One texture pixel is one art pixel, with 16 art pixels per tile. Material PNGs tile seamlessly with nearest filtering. Compute `repeatTiles: [pixelWidth / 16, pixelHeight / 16]`, so a 64 × 48 slate texture repeats every 4 × 3 tiles. Include a `floor` material, a wall material, and a `roof` material for the authored compact exterior.
 - Door and window sprites are transparent PNGs with `placement: "wall"` and nearest filtering. Set `sizeTiles` to the pixel dimensions divided by 16. `anchorPixels` is measured from the top left. Use a bottom-center anchor, such as `[8, 31]` for a 16 × 32 door. For structural opening sprites, leave a one-texel transparent border along the sides and bottom. The cutter uses the actual sprite dimensions. Check fit on a compact one-tile wall bay and beneath the intended beam.
-- Keep moss, cracks, lamps, and similar details in separate transparent sprites. Wall adornments use categories `decal`, `clutter`, or `ornament`. Flat-roof props use `placement: "billboard"` and `category: "clutter"`. Set style-specific placement, weathering, trim, corner posts, and shadows in kit appearance. The packaged [appearance starter](assets/appearance.json) is a complete example. Replace its IDs with assets in the new manifest, using `""` for unused finish slots.
+- Keep moss, cracks, lamps, and similar details in separate transparent sprites. Wall adornments use categories `decal`, `wear`, `clutter`, or `ornament`. Draw `wear` sprites (cracks, patches, painted signs) opaque in the wall's own colours; the preview lights them like the wall. Flat-roof props use `placement: "billboard"` and `category: "clutter"`. Set style-specific placement, weathering, trim, corner posts, and shadows in kit appearance. The packaged [appearance starter](assets/appearance.json) is a complete example. Replace its IDs with assets in the new manifest, using `""` for unused finish slots.
 
 ## Package the result
 

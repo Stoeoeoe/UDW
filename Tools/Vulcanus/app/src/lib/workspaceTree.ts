@@ -22,6 +22,7 @@ import {
   listIslandElementDescriptors,
   listIslandArchetypeDescriptors,
   listBuildingKitDescriptors,
+  listMaterialDescriptors,
   listBuildingDescriptors,
   listDialogueDescriptors,
   listMusicDescriptors,
@@ -30,6 +31,7 @@ import {
   ResourceDescriptor,
 } from './resourceAdapters';
 import { createWorkspaceScreenDocument } from './workspaceRouting';
+import { kitPartNodes } from './buildings/kitParts';
 
 // ─── Public input shape ───────────────────────────────────────────────────────
 
@@ -45,6 +47,7 @@ export interface WorkspaceTreeInput {
   islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
   islandSpecifications?: import('./islandPlanningModel').IslandSpecification[];
   buildingKits?: import('../types/building').BuildingKit[];
+  materials?: import('./buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('../types/building').Building[];
   routines: import('../types/routine').Routine[];
   dialogues: DialogueDocument[];
@@ -158,12 +161,13 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
       listBuildingDescriptors(input.buildings ?? []),
       'buildings',
     ),
+    buildKitSection(input.buildingKits ?? []),
     buildResourceSection(
-      'building-kit',
-      'Kits',
-      'kits',
-      listBuildingKitDescriptors(input.buildingKits ?? []),
-      'kits',
+      'material',
+      'Materials',
+      'materials',
+      listMaterialDescriptors(input.materials ?? []),
+      'materials',
     ),
     characterNodes,
     entityNodes,
@@ -239,6 +243,22 @@ function buildTerrainSection(surfaces: NonNullable<WorkspaceTreeInput['terrainSu
   return { ...group, children: [
     { id: 'terrain:palette', kind: 'leaf', label: 'Terrain Palette', icon: 'terrain', document: createWorkspaceScreenDocument('terrain') },
     ...(group.children ?? []),
+  ] };
+}
+
+/** The kits, after the settings every kit laid from the same manifest shares. */
+function buildKitSection(kits: NonNullable<WorkspaceTreeInput['buildingKits']>): WorkspaceTreeNode {
+  const group = buildResourceSection('building-kit', 'Kits', 'kits', listBuildingKitDescriptors(kits), 'kits');
+  // Each kit's row holds its parts, such as the interior's room kinds, below it.
+  const withParts = (node: WorkspaceTreeNode): WorkspaceTreeNode => {
+    if (node.children) return { ...node, children: node.children.map(withParts) };
+    const { document } = node;
+    const kit = document?.kind === 'building-kit' ? kits.find(({ id }) => id === document.kitId) : undefined;
+    return kit ? { ...node, children: kitPartNodes(kit) } : node;
+  };
+  return { ...group, children: [
+    { id: 'kits:global', kind: 'leaf', label: 'Global', icon: 'kits', document: createWorkspaceScreenDocument('kit-global') },
+    ...(group.children ?? []).map(withParts),
   ] };
 }
 
@@ -361,6 +381,8 @@ function getResourceGroupIdSuffix(resourceKind: ResourceKind): string {
       return 'island-specifications';
     case 'building-kit':
       return 'kits';
+    case 'material':
+      return 'materials';
     case 'building':
       return 'buildings';
     case 'routine':

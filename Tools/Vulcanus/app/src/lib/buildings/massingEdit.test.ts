@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BuildingMassing } from '../../types/building';
 import { draggedRectangle } from './grid';
 import { farmhouse } from './farmhouse.fixture';
+import { stampFeature } from './features';
 import {
   areaHandle,
   draggedArea,
@@ -89,6 +90,22 @@ describe('massing edits', () => {
     expect(wallEdgeAt(massing, { x: 2.5, y: 4.2 })).toEqual({ x: 2, y: 3, side: 'south' });
     expect(wallEdgeAt(massing, { x: 6.3, y: 1.5 })).toEqual({ x: 5, y: 1, side: 'east' });
     expect(wallEdgeAt(massing, { x: 1.5, y: 2 })).toBeNull();
+    // The two-storey tower's wall rises above the hall's roof in front of it.
+    expect(wallEdgeAt(massing, { x: 2.5, y: 3.1 })).toEqual({ x: 2, y: 2, side: 'south' });
+  });
+
+  it('picks and moves windows in half-tile steps along a wall', () => {
+    // The hall's front wall: tile centres, and the lines between tiles.
+    expect(wallEdgeAt(massing, { x: 2.5, y: 4.1 }, true)).toEqual({ x: 2, y: 3, side: 'south' });
+    expect(wallEdgeAt(massing, { x: 3.1, y: 4.1 }, true)).toEqual({ x: 2, y: 3, side: 'south', halfStep: true });
+    // The last tile has no line to a next tile on the same wall.
+    expect(wallEdgeAt(massing, { x: 5.9, y: 4.1 }, true)).toEqual({ x: 5, y: 3, side: 'south' });
+    expect(wallEdgeAt(massing, { x: 3.1, y: 4.1 })).toEqual({ x: 3, y: 3, side: 'south' });
+    const moved = withOpeningAt(massing, { kind: 'window', id: 'side' }, { x: 2, y: 3, side: 'south', halfStep: true });
+    expect(massingAt(moved, { x: 2.6, y: 3.9 })).toEqual({ kind: 'window', id: 'side' });
+    expect(massingAt(moved, { x: 3.4, y: 3.9 })).toEqual({ kind: 'window', id: 'side' });
+    expect(withOpeningAt(moved, { kind: 'window', id: 'side' }, { x: 1, y: 3, side: 'south' }).windows![0].halfStep)
+      .toBeUndefined();
   });
 
   it('carries the openings on a moved block along', () => {
@@ -138,5 +155,33 @@ describe('massing edits', () => {
     expect(withoutMassingItem(building, 'hole', 'court')!.massing!.holes).toEqual([]);
     expect(withoutMassingItem(building, 'window', 'side')!.massing!.windows).toEqual([]);
     expect(withoutMassingItem(farmhouse(), 'block', 'main')).toBeUndefined();
+  });
+});
+
+describe('feature blocks', () => {
+  const module = { id: 'belfry', name: 'Belfry', width: 2, depth: 2, storeys: 2, height: 6,
+    roof: { kind: 'gable' as const, ridge: 'y' as const, rise: 1 },
+    windows: [{ id: 'front', x: 1, y: 1, side: 'south' as const, size: 'small' as const, bottom: 4 }] };
+  const placed = stampFeature(farmhouse().massing!, module, { id: 'belfry', module: 'belfry', x: 1, y: 6 });
+  const block = () => placed.blocks.find(({ feature }) => feature)!;
+
+  it('moves the block with its windows and its record, and refuses to resize it', () => {
+    const moved = withArea(placed, 'block', draggedArea(block(), { x: 2, y: 0 }));
+    expect(moved.features).toEqual([{ id: 'belfry', module: 'belfry', x: 3, y: 6 }]);
+    expect(moved.blocks.find(({ feature }) => feature)).toMatchObject({ x: 3, y: 6 });
+    expect(moved.windows!.find(({ feature }) => feature)).toMatchObject({ x: 4, y: 7 });
+    expect(withArea(placed, 'block', draggedArea(block(), { x: 1, y: 0 }, { east: true }))).toBe(placed);
+  });
+
+  it('shifts with the massing, and goes whole when its block is deleted', () => {
+    // The feature stands one tile west of the origin, so the whole massing moves a tile east.
+    const west = { ...placed, features: [{ ...placed.features![0], x: -1 }],
+      blocks: placed.blocks.map((entry) => entry.feature ? { ...entry, x: -1 } : entry) };
+    expect(massingAtOrigin(west).features![0].x).toBe(0);
+    const building = { ...farmhouse(), massing: placed };
+    const without = withoutMassingItem(building, 'block', 'belfry')!.massing!;
+    expect(without.features).toEqual([]);
+    expect(without.blocks.some(({ feature }) => feature)).toBe(false);
+    expect(without.windows!.some(({ feature }) => feature)).toBe(false);
   });
 });

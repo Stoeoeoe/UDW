@@ -20,6 +20,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:unit": "vitest run --config vitest.unit.config.ts",
+    "audit:buildings": "node scripts/audit-buildings.mjs",
     "test:coverage": "vitest run --config vitest.unit.config.ts --coverage",
     "test:watch": "vitest",
     "test:e2e": "playwright test --config playwright.e2e.config.ts",

@@ -156,7 +156,7 @@
             "y": 2
           },
           "name": "Gallery",
-          "floor": "earth_packed"
+          "floor": "base:earth_packed"
         }
       ],
       "openings": [

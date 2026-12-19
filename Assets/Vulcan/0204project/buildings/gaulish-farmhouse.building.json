@@ -1,0 +1,176 @@
+{
+  "$schema": "../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:gaulish-farmhouse",
+  "name": "Gaulish Farmhouse",
+  "kit": "base:gaulish",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 3,
+        "y": 0,
+        "width": 8,
+        "depth": 5,
+        "storeys": 1,
+        "height": 2.125,
+        "roof": {
+          "kind": "hip",
+          "rise": 3.25
+        }
+      },
+      {
+        "id": "store",
+        "x": 0,
+        "y": 2,
+        "width": 3,
+        "depth": 3,
+        "storeys": 1,
+        "height": 1.5,
+        "roof": {
+          "kind": "shed",
+          "side": "west",
+          "rise": 0.5
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 7,
+      "y": 4,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "west-window",
+        "x": 5,
+        "y": 4,
+        "side": "south",
+        "size": "medium",
+        "bottom": 0.75
+      },
+      {
+        "id": "east-window",
+        "x": 9,
+        "y": 4,
+        "side": "south",
+        "size": "medium",
+        "bottom": 0.75
+      }
+    ]
+  },
+  "floors": [
+    {
+      "innerWalls": [
+        {
+          "x": 5,
+          "y": 4,
+          "direction": "south",
+          "length": 4
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "direction": "east",
+          "length": 1
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "direction": "east",
+          "length": 1
+        }
+      ],
+      "rooms": [
+        {
+          "id": "hall",
+          "at": {
+            "x": 10,
+            "y": 4
+          },
+          "name": "Hall",
+          "kind": "hall",
+          "floor": "base:earth_packed"
+        },
+        {
+          "id": "store",
+          "at": {
+            "x": 2,
+            "y": 5
+          },
+          "name": "Store",
+          "kind": "storage",
+          "floor": "base:earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 11,
+          "y": 8
+        },
+        {
+          "id": "store-door",
+          "kind": "door",
+          "x": 5,
+          "y": 6
+        },
+        {
+          "id": "west-window",
+          "kind": "window",
+          "size": "medium",
+          "x": 8,
+          "y": 8
+        },
+        {
+          "id": "east-window",
+          "kind": "window",
+          "size": "medium",
+          "x": 15,
+          "y": 8
+        },
+        {
+          "id": "window-1",
+          "kind": "window",
+          "size": "medium",
+          "x": 9,
+          "y": 0
+        },
+        {
+          "id": "window-2",
+          "kind": "window",
+          "size": "medium",
+          "x": 13,
+          "y": 0
+        }
+      ],
+      "footprint": [
+        {
+          "x": 5,
+          "y": 1,
+          "width": 13,
+          "depth": 8
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "width": 6,
+          "depth": 6
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "width": 13,
+          "depth": 1
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "base:thatch_straw"
+  },
+  "folderPath": "Gaulish",
+  "furnishingSeed": 1,
+  "tags": []
+}

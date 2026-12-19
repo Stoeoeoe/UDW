@@ -34,7 +34,11 @@ function filterCommandPaletteMatch(
     case 'objects':
       return match.resource.type === 'object';
     case 'buildings':
-      return match.resource.type === 'building' || match.resource.type === 'building-kit';
+      return (
+        match.resource.type === 'building' ||
+        match.resource.type === 'building-kit' ||
+        match.resource.type === 'material'
+      );
     case 'routines':
       return match.resource.type === 'routine';
     case 'cutscenes':

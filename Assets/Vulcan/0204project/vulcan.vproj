@@ -234,5 +234,11 @@
       "name": "Scared",
       "icon": "GiScreaming"
     }
+  ],
+  "tags": [
+    {
+      "id": "luxurious",
+      "description": "A well-off household's building, with finer details such as the gable apex ornament."
+    }
   ]
 }

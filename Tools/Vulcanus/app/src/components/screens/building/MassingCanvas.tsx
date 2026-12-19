@@ -3,6 +3,7 @@ import { Box, Text } from '@chakra-ui/react';
 import type { BlockRoof, Building, BuildingArea, BuildingMassing, CompassSide } from '../../../types/building';
 import { draggedRectangle, wallDirections } from '../../../lib/buildings/grid';
 import { exteriorTiles } from '../../../lib/buildings/exterior';
+import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
 import {
   areaHandle,
@@ -42,8 +43,10 @@ const isOpening = (item: MassingItem | null) => item?.kind === 'window' || item?
  * The exterior seen from above in exterior tiles: each block with its roof shape and label, the merged outer walls,
  * holes, and the entrance and windows as bars on the walls they open.
  */
-export function MassingCanvas({ building, tool, scale, selection, onSelect, onChange }: {
+export function MassingCanvas({ building, kit, tool, scale, selection, onSelect, onChange }: {
   building: Building;
+  /** Places new windows on a wall above a lower block clear of its roof. */
+  kit?: ArchitectureKit;
   tool: MassingTool;
   scale: number;
   selection: PlanSelection;
@@ -65,7 +68,7 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
   const massing = drag ? dragged(drag).massing : saved;
   const doorToLink = unlinkedDoors(building)[0];
   const placing = tool === 'window' || (tool === 'door' && doorToLink);
-  const spot = placing && hover ? wallEdgeAt(massing, hover) : null;
+  const spot = placing && hover ? wallEdgeAt(massing, hover, tool === 'window') : null;
 
   useEffect(() => {
     const context = ref.current!.getContext('2d')!;
@@ -188,8 +191,8 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
   const press = (point: Point) => {
     if (tool === 'block' || tool === 'hole') return setDrag({ kind: 'draw', area: tool, from: point, to: point });
     if (tool === 'window' || tool === 'door') {
-      const at = wallEdgeAt(saved, point);
-      const placed = at && placedOpening(building, tool, at);
+      const at = wallEdgeAt(saved, point, tool === 'window');
+      const placed = at && placedOpening(building, tool, at, kit);
       if (!placed) return;
       if (placed.massing) onChange(placed.massing);
       return onSelect(toItem(placed.item));
@@ -254,12 +257,17 @@ export function MassingCanvas({ building, tool, scale, selection, onSelect, onCh
 }
 
 /** The edge of a tile on one side, inset along it by `inset` tiles at each end. */
-function edge({ x, y }: Point, dx: number, dy: number, inset = 0): [number, number, number, number] {
+function edge({ x, y, halfStep }: Point & { halfStep?: boolean }, dx: number, dy: number, inset = 0):
+  [number, number, number, number] {
+  // A half-step window is centred on the line to the next tile along the wall.
+  const step = halfStep ? 0.5 : 0;
   if (dx) {
+    y += step;
     const across = x + (dx > 0 ? 1 : 0);
     return [across, y + inset, across, y + 1 - inset];
   }
   const across = y + (dy > 0 ? 1 : 0);
+  x += step;
   return [x + inset, across, x + 1 - inset, across];
 }
 

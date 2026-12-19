@@ -4,6 +4,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import { useMusicStore } from '../store/useMusicStore';
 import { useTerrainStore } from '../store/useTerrainStore';
 import { mapsPlacingObject } from './mapObjects';
+import { materialUsers } from './buildings/materialUsers';
 import { WorkspaceDocument } from '../types/workspace';
 import {
   EditorResourceDescriptor,
@@ -428,6 +429,40 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     getFolderPath: (id) =>
       useEditorStore.getState().buildingKits.find((kit) => kit.id === id)?.folderPath ?? '',
   },
+  material: {
+    id: 'material',
+    documentDefinition: resourceRegistry.material,
+    label: 'Material',
+    collectionLabel: 'Materials',
+    editorIcon: 'materials',
+    createFlow: 'simple',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'material:',
+    accentColor: 'teal.300',
+    tint: 'teal.900',
+    hoverTint: 'teal.800',
+    rowGradient: 'linear(to-r, teal.900, transparent)',
+    headerGradient: 'linear(to-r, teal.900, transparent)',
+    canCreate: true,
+    canRename: true,
+    canEditMetadata: false,
+    canDelete: true,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) =>
+      `materials/${fileSystem.resolveFilename('materials', resourceFileKey('material', id))}`,
+    renameResource: async (id, name) => {
+      useEditorStore.getState().updateMaterial(id, { name });
+    },
+    deleteResource: async (id) => {
+      await useEditorStore.getState().deleteMaterial(id);
+    },
+    deleteRefusal: (id) => {
+      const users = materialUsers(id);
+      return users.length ? `The material is used by ${users.join(', ')}. Choose another material there first.` : null;
+    },
+    getFolderPath: (id) =>
+      useEditorStore.getState().materials.find((material) => material.id === id)?.folderPath ?? '',
+  },
   building: {
     id: 'building',
     documentDefinition: resourceRegistry.building,
@@ -760,6 +795,8 @@ export function getEditorResourceDocumentId(
       return document.specificationId;
     case 'building-kit':
       return document.kitId;
+    case 'material':
+      return document.materialId;
     case 'building':
       return document.buildingId;
     case 'routine':
@@ -911,6 +948,8 @@ export function createEditorResourceDocument(
       return { kind: 'island-specification', specificationId: resource.id, label: resource.name, saveUnitId };
     case 'building-kit':
       return { kind: 'building-kit', kitId: resource.id, label: resource.name, saveUnitId };
+    case 'material':
+      return { kind: 'material', materialId: resource.id, label: resource.name, saveUnitId };
     case 'building':
       return { kind: 'building', buildingId: resource.id, label: resource.name, saveUnitId };
     case 'routine':
@@ -945,6 +984,7 @@ export function getEditorResourceTypeFromDocument(
     case 'island-element':
     case 'island-specification':
     case 'building-kit':
+    case 'material':
     case 'building':
     case 'dialogue':
     case 'cutscene':

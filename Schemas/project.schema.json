@@ -147,6 +147,13 @@
         "$ref": "#/definitions/Emotion"
       }
     },
+    "tags": {
+      "type": "array",
+      "description": "Project-level predefined tags that buildings and rooms pick from; building kits key details to them, and furnishing steers by them.",
+      "items": {
+        "$ref": "#/definitions/ProjectTag"
+      }
+    },
     "itemClasses": {
       "type": "array",
       "description": "Project-level item class definitions that add extra typed property schemas to items.",
@@ -460,6 +467,24 @@
         "icon": {
           "type": "string",
           "description": "Icon identifier shown next to the name."
+        }
+      }
+    },
+    "ProjectTag": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+$",
+          "description": "The tag itself, such as luxurious."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the tag means."
         }
       }
     },

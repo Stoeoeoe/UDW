@@ -22,7 +22,7 @@ Shader "World/Model Sprite"
         Pass
         {
             Name "PixelModelSprite"
-            Tags { "LightMode" = "UniversalForward" }
+            Tags { "LightMode" = "SRPDefaultUnlit" }
 
             HLSLPROGRAM
             #pragma vertex Vertex

@@ -15,6 +15,11 @@
       to: 'lua-language-server',
       filter: ['**/*'],
     },
+    {
+      from: 'resources/blender',
+      to: 'blender',
+      filter: ['*.py'],
+    },
   ],
   mac: {
     target: ['dmg'],

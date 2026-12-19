@@ -14,9 +14,9 @@
         "depth": 4,
         "storeys": 1,
         "roof": {
-          "kind": "gable",
-          "ridge": "x",
-          "rise": 1
+          "kind": "shed",
+          "side": "west",
+          "rise": 2
         }
       }
     ],
@@ -25,7 +25,21 @@
       "x": 2,
       "y": 3,
       "side": "south"
-    }
+    },
+    "features": [
+      {
+        "id": "gate",
+        "module": "garden-gate",
+        "x": 1,
+        "y": 5
+      },
+      {
+        "id": "wall",
+        "module": "garden-wall",
+        "x": 6,
+        "y": 5
+      }
+    ]
   },
   "floors": [
     {
@@ -46,8 +60,8 @@
           },
           "name": "Room",
           "kind": "multi-purpose",
-          "floor": "wood_floor",
-          "wall": "plaster_ochre"
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_ochre"
         },
         {
           "id": "drying-room",
@@ -57,7 +71,7 @@
           },
           "name": "Drying room",
           "kind": "storage",
-          "floor": "earth_packed"
+          "floor": "base:earth_packed"
         }
       ],
       "openings": [
@@ -112,7 +126,7 @@
     }
   ],
   "roof": {
-    "material": "roof_terracotta"
+    "material": "base:roof_terracotta"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 4,

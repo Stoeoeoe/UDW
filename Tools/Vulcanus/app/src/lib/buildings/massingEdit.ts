@@ -1,13 +1,14 @@
 import type { BlockRoof, Building, BuildingArea, BuildingBlock, BuildingHole, BuildingMassing, CompassSide } from '../../types/building';
-import { exteriorTiles } from './exterior';
+import type { ArchitectureKit } from './architectureKit';
+import { exteriorTiles, exteriorWallFaces, lowestWindowBase, openingCentre } from './exterior';
 import { buildGrid, draggedRectangle, insideArea, isInside, isOpenAir, wallDirections } from './grid';
 import { floorPlan } from './plan';
 
 type Point = { x: number; y: number };
 /** Something on the massing an author can select. */
 export type MassingItem = { kind: 'block' | 'hole' | 'window' | 'door'; id: string } | { kind: 'entrance' };
-/** A window or the entrance: a tile and the side of it the opening faces. */
-type Marker = Point & { side: CompassSide };
+/** A window or the entrance: a tile and the side of it the opening faces; a window may sit half a tile further on. */
+type Marker = Point & { side: CompassSide; halfStep?: boolean };
 
 /** Share of a tile next to a wall edge that picks the opening on that edge. */
 const EDGE_PICK = 0.3;
@@ -24,12 +25,13 @@ export function roofLabel(roof: BlockRoof) {
 /** The massing item under a point in tiles: an opening on the wall edge nearest it, then a hole, then a block. */
 export function massingAt(massing: BuildingMassing, point: Point): MassingItem | null {
   const cell = { x: Math.floor(point.x), y: Math.floor(point.y) };
-  const near = ({ x, y, side }: Marker) => {
-    if (x !== cell.x || y !== cell.y) return false;
-    const { dx, dy } = direction(side);
-    const along = dx ? point.x - x : point.y - y;
-    const toward = (dx || dy) > 0 ? along : 1 - along;
-    return toward > 1 - EDGE_PICK;
+  // Just inside the opening's wall, within half a tile of its centre along it.
+  const near = (opening: Marker) => {
+    const { dx, dy } = direction(opening.side);
+    const line = dx ? opening.x + Number(dx > 0) : opening.y + Number(dy > 0);
+    const inward = (dx ? line - point.x : line - point.y) * (dx + dy);
+    const along = (dx ? point.y : point.x) - openingCentre(opening);
+    return inward >= 0 && inward < EDGE_PICK && Math.abs(along) < 0.5;
   };
   const window = (massing.windows ?? []).find(near);
   if (window) return { kind: 'window', id: window.id };
@@ -92,9 +94,21 @@ export function nextMassingId(prefix: string, taken: readonly { id: string }[]) 
   return `${prefix}-${index}`;
 }
 
+/** The massing without the feature, its block and its windows. */
+export function withoutFeature(massing: BuildingMassing, id: string): BuildingMassing {
+  return {
+    ...massing,
+    features: (massing.features ?? []).filter((feature) => feature.id !== id),
+    blocks: massing.blocks.filter((block) => block.feature !== id),
+    windows: (massing.windows ?? []).filter((window) => window.feature !== id),
+  };
+}
+
 /** The building without the selected block, hole or window. The entrance and a last block cannot go. */
 export function withoutMassingItem(building: Building, kind: string, item: string): Building | undefined {
   const massing = building.massing!;
+  const feature = kind === 'block' ? massing.blocks.find(({ id }) => id === item)?.feature : undefined;
+  if (feature && massing.blocks.length > 1) return { ...building, massing: withoutFeature(massing, feature) };
   if (kind === 'block' && massing.blocks.length > 1)
     return { ...building, massing: { ...massing, blocks: massing.blocks.filter(({ id }) => id !== item) } };
   if (kind === 'hole')
@@ -159,31 +173,39 @@ export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
     entrance: shift(massing.entrance),
     ...(massing.doors && { doors: massing.doors.map(shift) }),
     ...(massing.windows && { windows: massing.windows.map(shift) }),
+    ...(massing.features && { features: massing.features.map(shift) }),
   };
 }
 
-/** The outer wall edge of the shell nearest a point, within half a tile of it. */
-export function wallEdgeAt(massing: BuildingMassing, point: Point): Marker | null {
-  const tiles = exteriorTiles(massing);
-  const solid = new Set(tiles.map(({ x, y }) => `${x},${y}`));
+/**
+ * The outside wall face of the shell nearest a point, within half a tile of it. With `halfSteps`, as for windows, the
+ * line between two tiles of the same wall is a spot too, each spot reaching a quarter tile either way along the wall.
+ */
+export function wallEdgeAt(massing: BuildingMassing, point: Point, halfSteps = false): Marker | null {
+  const faces = exteriorWallFaces(massing);
+  const has = new Set(faces.map(({ x, y, side }) => `${x},${y},${side}`));
+  const reach = halfSteps ? 0.25 : 0.5;
   let best: Marker | null = null;
   let distance = 0.5;
-  for (const { x, y } of tiles)
-    for (const { dx, dy, side } of wallDirections) {
-      if (solid.has(`${x + dx},${y + dy}`)) continue;
-      // The edge's midpoint, with its length along the wall counted as half a tile either way.
-      const [mx, my] = [x + 0.5 + dx / 2, y + 0.5 + dy / 2];
-      const across = Math.abs(dx ? point.x - mx : point.y - my);
-      const along = Math.max(0, Math.abs(dx ? point.y - my : point.x - mx) - 0.5);
+  for (const face of faces) {
+    const { dx, dy } = direction(face.side);
+    const next = dx ? `${face.x},${face.y + 1},${face.side}` : `${face.x + 1},${face.y},${face.side}`;
+    const spots: Marker[] = halfSteps && has.has(next) ? [face, { ...face, halfStep: true }] : [face];
+    for (const spot of spots) {
+      const line = dx ? face.x + 0.5 + dx / 2 : face.y + 0.5 + dy / 2;
+      const across = Math.abs((dx ? point.x : point.y) - line);
+      const along = Math.max(0, Math.abs((dx ? point.y : point.x) - openingCentre(spot)) - reach);
       const away = Math.hypot(across, along);
-      if (away < distance) [best, distance] = [{ x, y, side }, away];
+      if (away < distance) [best, distance] = [spot, away];
     }
+  }
   return best;
 }
 
 /**
  * The massing with a block or hole replaced. A moved block carries the openings on its own tiles along; a resized one
- * carries those on a moved edge with the edge, and keeps those on the other edges within its new length.
+ * carries those on a moved edge with the edge, and keeps those on the other edges within its new length. A feature's
+ * block moves with its windows and its record, and is not resized: its kit module gives its shape.
  */
 export function withArea(massing: BuildingMassing, kind: 'block' | 'hole', area: BuildingBlock | BuildingHole): BuildingMassing {
   if (kind === 'hole') return { ...massing, holes: massing.holes!.map((hole) => hole.id === area.id ? area : hole) };
@@ -197,13 +219,21 @@ export function withArea(massing: BuildingMassing, kind: 'block' | 'hole', area:
       : side === 'north' ? y === before.y : y === before.y + before.depth - 1;
   const resize = <T extends Marker>(opening: T): T => !onEdge(opening) ? opening
     : opening.side === 'west' || opening.side === 'east'
-      ? { ...opening, x: opening.side === 'west' ? area.x : area.x + area.width - 1, y: clamp(opening.y, area.y, area.depth) }
-      : { ...opening, y: opening.side === 'north' ? area.y : area.y + area.depth - 1, x: clamp(opening.x, area.x, area.width) };
+      ? { ...opening, x: opening.side === 'west' ? area.x : area.x + area.width - 1,
+        y: clamp(opening.y, area.y, area.depth - Number(!!opening.halfStep)) }
+      : { ...opening, y: opening.side === 'north' ? area.y : area.y + area.depth - 1,
+        x: clamp(opening.x, area.x, area.width - Number(!!opening.halfStep)) };
   const carry = <T extends Marker>(opening: T): T => !insideArea(before, opening.x, opening.y) ||
     massing.blocks.some((other) => other !== before && insideArea(other, opening.x, opening.y)) ? opening
     : resized ? resize(opening) : { ...opening, x: opening.x + dx, y: opening.y + dy };
-  return { ...massing, blocks, entrance: carry(massing.entrance), doors: massing.doors?.map(carry),
+  const result = { ...massing, blocks, entrance: carry(massing.entrance), doors: massing.doors?.map(carry),
     windows: massing.windows?.map(carry) };
+  if (!before.feature) return result;
+  if (resized) return massing;
+  const moved = <T extends Point>(item: T): T => ({ ...item, x: item.x + dx, y: item.y + dy });
+  return { ...result,
+    features: massing.features?.map((feature) => feature.id === before.feature ? moved(feature) : feature),
+    windows: massing.windows?.map((window) => window.feature === before.feature ? moved(window) : carry(window)) };
 }
 
 /** The massing with the entrance or a window moved onto a wall edge. */
@@ -212,7 +242,8 @@ export function withOpeningAt(massing: BuildingMassing, item: MassingItem, at: M
   if (item.kind === 'door')
     return { ...massing, doors: massing.doors!.map((door) => door.id === item.id ? { ...door, ...at } : door) };
   if (item.kind !== 'window') return massing;
-  return { ...massing, windows: massing.windows!.map((window) => window.id === item.id ? { ...window, ...at } : window) };
+  return { ...massing, windows: massing.windows!.map((window) => window.id === item.id
+    ? { ...window, ...at, halfStep: at.halfStep || undefined } : window) };
 }
 
 /**
@@ -232,10 +263,12 @@ export function withDrawnArea(massing: BuildingMassing, kind: 'block' | 'hole', 
 }
 
 /** A medium window on a wall edge. Returns the new ID. */
-export function withWindowAt(massing: BuildingMassing, at: Marker) {
+/** A new medium window on a wall face, one tile up, or just clear of the roof in front on a wall above a lower block. */
+export function withWindowAt(massing: BuildingMassing, at: Marker, kit?: ArchitectureKit) {
   const windows = massing.windows ?? [];
   const id = nextMassingId('window', windows);
-  return { massing: { ...massing, windows: [...windows, { id, ...at, size: 'medium' as const, bottom: 1 }] }, id };
+  const bottom = Math.max(1, kit ? lowestWindowBase(massing, kit, at) : 0);
+  return { massing: { ...massing, windows: [...windows, { id, ...at, size: 'medium' as const, bottom }] }, id };
 }
 
 /** Ground floor doors that lead outside or into a court but have no outside end yet. */
@@ -272,17 +305,17 @@ export function draggedMassing(massing: BuildingMassing, drag: MassingDrag): { m
     const by = { x: drag.to.x - drag.from.x, y: drag.to.y - drag.from.y };
     return { massing: withArea(massing, item.kind, draggedArea(massingArea(massing, item)!, by, drag.handle)) };
   }
-  const at = wallEdgeAt(massing, drag.to);
+  const at = wallEdgeAt(massing, drag.to, item.kind === 'window');
   return { massing: at ? withOpeningAt(massing, item, at) : massing };
 }
 
-const sameSpot = (a: Marker, b: Marker) => a.x === b.x && a.y === b.y && a.side === b.side;
+const sameSpot = (a: Marker, b: Marker) => a.x === b.x && a.y === b.y && a.side === b.side && !a.halfStep === !b.halfStep;
 
 /**
  * What the Window or Door tool does on a wall edge: selects the opening already there, or adds a window or the outside
  * end of the next unlinked door and selects it. Nothing when every door already has an outside end.
  */
-export function placedOpening(building: Building, tool: 'window' | 'door', at: Marker):
+export function placedOpening(building: Building, tool: 'window' | 'door', at: Marker, kit?: ArchitectureKit):
   { item: MassingItem; massing?: BuildingMassing } | undefined {
   const massing = building.massing!;
   if (sameSpot(massing.entrance, at)) return { item: { kind: 'entrance' } };
@@ -290,7 +323,10 @@ export function placedOpening(building: Building, tool: 'window' | 'door', at: M
   if (door) return { item: { kind: 'door', id: door.id } };
   const window = massing.windows?.find((entry) => sameSpot(entry, at));
   if (window) return { item: { kind: 'window', id: window.id } };
-  const added = tool === 'window' ? withWindowAt(massing, at) : withDoorAt(building, at);
+  // Doors lead out onto open ground, never onto a lower roof.
+  const { dx, dy } = direction(at.side);
+  if (tool === 'door' && exteriorTiles(massing).some(({ x, y }) => x === at.x + dx && y === at.y + dy)) return;
+  const added = tool === 'window' ? withWindowAt(massing, at, kit) : withDoorAt(building, at);
   return added && { item: { kind: tool, id: added.id }, massing: added.massing };
 }
 

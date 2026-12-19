@@ -33,7 +33,9 @@ storybook-static
 # Playwright
 coverage/
 /test-results/
+/building-audit-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+__pycache__/

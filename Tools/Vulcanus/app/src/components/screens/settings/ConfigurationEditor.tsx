@@ -50,7 +50,8 @@ type ConfigurationTab =
   | 'layers'
   | 'locations'
   | 'itemclasses'
-  | 'emotions';
+  | 'emotions'
+  | 'tags';
 
 interface ConfigurationEditorProps {
   initialTab?: ConfigurationTab;
@@ -782,6 +783,10 @@ export const ConfigurationEditor: React.FC<ConfigurationEditorProps> = ({
   const deleteEmotion = useEditorStore((state) => state.deleteEmotion);
   const emotionDialog = useDisclosure();
   const [editingEmotionId, setEditingEmotionId] = useState<string | null>(null);
+  const tagDefinitions = useEditorStore((state) => state.tagDefinitions);
+  const deleteTagDefinition = useEditorStore((state) => state.deleteTagDefinition);
+  const tagDialog = useDisclosure();
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const [editingItemClassId, setEditingItemClassId] = useState<string | null>(null);
 
   const sortedLayers = useMemo(
@@ -886,6 +891,18 @@ export const ConfigurationEditor: React.FC<ConfigurationEditorProps> = ({
     subtitle: emotion.id,
     badge: <GameIcon iconName={emotion.icon} size={16} fallback={<FiSmile />} />,
   }));
+
+  const tagItems: DialogListItem[] = tagDefinitions.map((tag) => ({
+    id: tag.id,
+    title: tag.id,
+    subtitle: tag.description,
+  }));
+
+  const deleteTagById = async (id: string) => {
+    if (!confirm(`Delete tag "${id}"? Buildings and rooms keep it until you remove it there.`)) return;
+    await deleteTagDefinition(id);
+    toast({ title: 'Tag deleted', status: 'info', duration: 1200 });
+  };
 
   const deleteEmotionById = async (id: string) => {
     const emotion = emotions.find((entry) => entry.id === id);
@@ -1053,6 +1070,28 @@ export const ConfigurationEditor: React.FC<ConfigurationEditorProps> = ({
         emptyTitle="No emotions"
         emptyDescription="Create emotions such as Happy or Angry to give characters a portrait for each."
       />
+    ) : activeTab === 'tags' ? (
+      <DialogListWorkspace
+        title="Tags"
+        description="Tags that buildings and rooms pick from. Kits can key details to them, and furnishing steers by them."
+        items={tagItems}
+        enableSearch={true}
+        addLabel="Add Tag"
+        onAdd={() => {
+          setEditingTagId(null);
+          tagDialog.onOpen();
+        }}
+        onOpenItem={(id) => {
+          setEditingTagId(id);
+          tagDialog.onOpen();
+        }}
+        onDeleteItem={(id) => {
+          void deleteTagById(id);
+        }}
+        emptyIcon={<FiTag />}
+        emptyTitle="No tags"
+        emptyDescription="Create tags such as luxurious for buildings and rooms to pick from."
+      />
     ) : (
       <DialogListWorkspace
         title="Layer Definitions"
@@ -1095,6 +1134,7 @@ export const ConfigurationEditor: React.FC<ConfigurationEditorProps> = ({
           },
           { id: 'itemclasses', label: 'Item Classes', badge: itemClasses.length },
           { id: 'emotions', label: 'Emotions', badge: emotions.length },
+          { id: 'tags', label: 'Tags', badge: tagDefinitions.length },
         ]}
         activeTab={activeTab}
         onTabChange={(tab) => setActiveTab(tab)}
@@ -1136,6 +1176,15 @@ export const ConfigurationEditor: React.FC<ConfigurationEditorProps> = ({
           isOpen={emotionDialog.isOpen}
           onClose={emotionDialog.onClose}
           editingId={editingEmotionId}
+        />
+      )}
+
+      {tagDialog.isOpen && (
+        <TagDialogModal
+          key={editingTagId ?? 'new-tag'}
+          isOpen={tagDialog.isOpen}
+          onClose={tagDialog.onClose}
+          editingId={editingTagId}
         />
       )}
 
@@ -1238,6 +1287,87 @@ const EmotionDialogModal: React.FC<{
                 <IconPicker
                   value={field.state.value}
                   onChange={(icon) => field.handleChange(icon ?? '')}
+                />
+              </FormControl>
+            )}
+          </form.Field>
+        </VStack>
+      </EntityFormDialog>
+    </EditorModal>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TagDialogModal
+// ─────────────────────────────────────────────────────────────────────────────
+
+const TagDialogModal: React.FC<{
+  isOpen: boolean;
+  onClose: () => void;
+  editingId: string | null;
+}> = ({ isOpen, onClose, editingId }) => {
+  const tagDefinitions = useEditorStore((s) => s.tagDefinitions);
+  const addTagDefinition = useEditorStore((s) => s.addTagDefinition);
+  const updateTagDefinition = useEditorStore((s) => s.updateTagDefinition);
+  const toast = useToast();
+
+  const existing = tagDefinitions.find((entry) => entry.id === editingId);
+
+  const form = useForm({
+    defaultValues: { id: '', description: existing?.description ?? '' },
+    onSubmit: async ({ value }) => {
+      const id = value.id.trim();
+      const description = value.description.trim() || undefined;
+      if (!editingId && !id) return;
+      try {
+        if (editingId) await updateTagDefinition(editingId, { description });
+        else await addTagDefinition({ id, ...(description && { description }) });
+      } catch (error) {
+        toast({ title: (error as Error).message, status: 'warning', duration: 2000 });
+        return;
+      }
+      onClose();
+    },
+  });
+
+  const title = editingId ? `Edit Tag "${editingId}"` : 'New Tag';
+  return (
+    <EditorModal isOpen={isOpen} onClose={onClose} title={title} size="md">
+      <EntityFormDialog
+        title={title}
+        onCancel={onClose}
+        onSubmit={() => form.handleSubmit()}
+        submitLabel={editingId ? 'Save Changes' : 'Create'}
+      >
+        <VStack spacing={4} align="stretch">
+          {!editingId && (
+            <form.Field name="id">
+              {(field) => (
+                <FormControl>
+                  <FormLabel>Tag</FormLabel>
+                  <Input
+                    value={field.state.value}
+                    onChange={(e) => field.handleChange(e.target.value.replace(/[^a-z0-9_-]/g, ''))}
+                    onBlur={field.handleBlur}
+                    placeholder="luxurious, fish…"
+                    fontFamily="mono"
+                    size="sm"
+                  />
+                </FormControl>
+              )}
+            </form.Field>
+          )}
+
+          <form.Field name="description">
+            {(field) => (
+              <FormControl>
+                <FormLabel>Description</FormLabel>
+                <Input
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                  placeholder="What the tag means"
+                  size="sm"
                 />
               </FormControl>
             )}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Building } from '../../../types/building';
-import { assembleInteriorCutaway, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
+import { assembleInteriorCutaway, exteriorSide, stairOpening, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { buildGrid } from '../../../lib/buildings/grid';
 import { floorPlan } from '../../../lib/buildings/plan';
 import { buildingColorFilter } from '../../../lib/buildings/buildingArt';
@@ -12,10 +12,14 @@ import {
   overVoid,
   withOuterBound,
   wallTops,
+  withDaylightWindows,
   withDoorNotches,
+  withInnerDoorways,
   withoutSouthFaces,
   withSideWallTops,
+  withStairwell,
   withStairEdges,
+  withStairsShown,
   withWallBorder,
   withWallOutline,
   withWallShadows,
@@ -107,21 +111,31 @@ export async function renderInteriorFloor(
     const show = (shown: (id: string) => boolean) => {
       for (const part of scene.model.children) part.visible = shown(part.userData.pieceId);
     };
-    const grid = buildGrid(floorPlan(building, index));
+    const plan = floorPlan(building, index);
+    const grid = buildGrid(plan);
     const { grade, shadows, interior } = kit.appearance;
     show((id) => id === 'floor_slab');
     const slabs = drawFrame(scene, frame, base, tileSize);
+    show((id) => id === 'stairs_below');
+    const below = drawFrame(scene, frame, base, tileSize);
     show((id) => id === 'stairs');
     const stairs = drawFrame(scene, frame, base, tileSize);
-    show((id) => id !== 'floor_slab');
-    const drawn = withStairEdges(withSideWallTops(drawFrame(scene, frame, base, tileSize), grid, frame, tileSize), stairs,
-      grade.outlineColor, shadows.sidePixels);
-    show((id) => id !== 'floor_slab' && id !== 'stairs');
-    const [cleared, upright, tops] = withDoorNotches(
+    show((id) => id !== 'floor_slab' && id !== 'stairs_below');
+    const withStairs = drawFrame(scene, frame, base, tileSize);
+    show((id) => id !== 'floor_slab' && id !== 'stairs_below' && id !== 'stairs');
+    const bare = withSideWallTops(drawFrame(scene, frame, base, tileSize), grid, frame, tileSize);
+    const drawn = withStairEdges(withStairsShown(bare, withStairs, stairs), stairs, grade.outlineColor, shadows.sidePixels);
+    const [cleared, notched, notchedTops] = withDoorNotches(
       withoutSouthFaces([slabs, drawn], grid, frame, tileSize, INTERIOR_CUT_HEIGHT),
       wallTops(withSideWallTops(drawFacing(scene, frame, base, tileSize), grid, frame, tileSize)),
       grid, frame, tileSize, INTERIOR_CUT_HEIGHT);
-    const grounded = withWallOutline(withWallShadows(cleared, upright, tileSize), upright, grade);
+    const doors = plan.openings.filter(({ kind }) => kind === 'door');
+    const [opened, tops] = withInnerDoorways(notched, notchedTops, doors, grid, frame, tileSize);
+    const windows = plan.openings.filter((opening) => opening.kind === 'window' && exteriorSide(grid, opening) === 'north');
+    const upright = withDaylightWindows(opened, cleared, windows, frame, tileSize, interior.borderLineColor);
+    const opening = building.floors[index - 1]?.stairsUp ? stairOpening(building, index - 1) : [];
+    const well = withStairwell(cleared, upright, below, opening, frame, tileSize, grade.outlineColor);
+    const grounded = withWallOutline(withWallShadows(well, upright, tileSize), upright, grade);
     const [ground, walls] = withWallBorder(...withOuterBound(grounded, upright, interior), tops, interior);
     return [
       { floor, part: 'floor', image: overVoid(ground) },

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:frieze_meander_band",
+  "name": "Frieze meander band",
+  "category": "ornament",
+  "texture": "materials/frieze_meander_band.aseprite",
+  "tilePixels": [
+    16,
+    6
+  ],
+  "borderPixels": 1
+}

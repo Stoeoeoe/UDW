@@ -9,8 +9,6 @@
     "id",
     "name",
     "kit",
-    "width",
-    "depth",
     "floors",
     "roof"
   ],
@@ -38,16 +36,6 @@
       "type": "string",
       "pattern": "^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$",
       "description": "ID of the kit it is built from; empty until one is chosen."
-    },
-    "width": {
-      "type": "integer",
-      "minimum": 3,
-      "description": "Interior plan width in tiles, outer walls included. The massing gives the smaller exterior."
-    },
-    "depth": {
-      "type": "integer",
-      "minimum": 5,
-      "description": "Interior plan depth in tiles, outer walls included. The massing gives the smaller exterior."
     },
     "floors": {
       "type": "array",
@@ -82,6 +70,7 @@
                 "type": "array", "minItems": 2, "maxItems": 2,
                 "items": {"type": "integer", "minimum": 1}
               },
+              "feature": {"type": "string", "description": "The feature this block was stamped from; it moves and goes with it."},
               "roof": {
                 "oneOf": [
                   {
@@ -157,6 +146,21 @@
             }
           }
         },
+        "features": {
+          "type": "array",
+          "description": "Placed kit modules, such as a belfry. Each was stamped into a block and windows that carry its ID in `feature`; placing it again, or moving it, stamps them anew.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "module", "x", "y"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "module": {"type": "string", "description": "A module of the building's kit."},
+              "x": {"type": "integer", "minimum": 0},
+              "y": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
         "windows": {
           "type": "array",
           "items": {
@@ -169,7 +173,9 @@
               "y": {"type": "integer", "minimum": 0},
               "side": {"enum": ["north", "south", "east", "west"]},
               "size": {"enum": ["small", "medium", "large"]},
-              "bottom": {"type": "number", "minimum": 0}
+              "bottom": {"type": "number", "minimum": 0},
+              "halfStep": {"type": "boolean", "description": "Half a tile further along the wall (east on north and south walls, south on east and west walls), centred on the line to the next tile."},
+              "feature": {"type": "string", "description": "The feature this window was stamped from."}
             }
           }
         }
@@ -196,7 +202,7 @@
         "material": {
           "type": "string",
           "minLength": 1,
-          "description": "Roof material ID from the building kit. The roof piece supplies the default."
+          "description": "Roof material ID from the material library. The roof piece supplies the default."
         }
       }
     },
@@ -204,6 +210,16 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$",
       "description": "ID of the map that is this building's interior."
+    },
+    "furnishingSeed": {
+      "type": "integer",
+      "description": "Picks among the ways the rooms can be furnished; another seed furnishes them another way."
+    },
+    "tags": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "\\S"},
+      "uniqueItems": true,
+      "description": "Tags every room has, such as fish for a fisher's house or luxurious; usually the project's predefined tags. Furnishing steers by them, and kit details such as the gable apex ornament can require one."
     },
     "folderPath": {
       "type": "string"
@@ -215,14 +231,33 @@
       "required": [
         "innerWalls",
         "rooms",
-        "openings"
+        "openings",
+        "footprint"
       ],
       "additionalProperties": false,
       "properties": {
         "height": {"type": "number", "exclusiveMinimum": 0},
+        "areas": {
+          "type": "array",
+          "description": "Rectangles whose tags steer the furnishing of the room cells inside them.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "x", "y", "width", "depth", "tags"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"},
+              "x": {"type": "integer", "minimum": 0},
+              "y": {"type": "integer", "minimum": 0},
+              "width": {"type": "integer", "minimum": 1},
+              "depth": {"type": "integer", "minimum": 1},
+              "tags": {"type": "array", "items": {"type": "string", "pattern": "\\S"}, "uniqueItems": true}
+            }
+          }
+        },
         "footprint": {
           "type": "array",
           "minItems": 1,
+          "description": "Rectangles of the plan in interior tiles, outer walls included. The footprints of all floors together size the building's interior plan, which starts at 0; the massing gives the smaller exterior.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -316,8 +351,24 @@
               },
               "floor": {
                 "type": "string",
-                "pattern": "^(?:[a-z0-9_]+)?$",
-                "description": "Floor material ID from the kit. May be empty while editing a draft."
+                "pattern": "^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$",
+                "description": "Floor material ID from the material library. May be empty while editing a draft."
+              },
+              "wall": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$",
+                "description": "Material ID from the material library lining the inside of the room's north wall. Without one the kit's wall shows."
+              },
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$",
+                "description": "ID of one of the kit's room kinds; a bake furnishes the room by its rules."
+              },
+              "tags": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "\\S"},
+                "uniqueItems": true,
+                "description": "Furnishing tags: objects with these tags are preferred, and rules only for them apply."
               }
             }
           }

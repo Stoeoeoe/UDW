@@ -35,7 +35,7 @@ Play Mode on the authored Island verified close jumps into the straight south fa
 
 An import check cast against the centers of 574 visible wall triangles and found a physical hit within 0.019 tiles at each point. Ground rays found continuous ramp support along the center and on either side of the centerline.
 
-The shared placement and navigation paths now accept either character body. The 3D body is active for characters on Authored Terrace. A test crossed the terrace face using a scripted walk with collision bypass, cancelled the walk, and verified that movement control was released and the face blocked the 3D body again. Fabia can be targeted and start dialogue with her physical body. She also reached House Door via a ramp using the routine service's route API. The physical walk planner skips ladder links because its waypoints execute as walks. Her shipped schedule runs on the village and Indoor maps, so the full scheduled behavior still needs verification there. Before cutover, verify an authored sequence through the same placement and navigation paths.
+The shared placement and navigation paths now accept either character body. The 3D body is active for characters on Authored Terrace. A test crossed the terrace face using a scripted walk with collision bypass, cancelled the walk, and verified that movement control was released and the face blocked the 3D body again. Fabia can be targeted and start dialogue with her physical body. She also reached House Door via a ramp using the routine service's route API. The physical walk planner skips ladder links because its waypoints execute as walks. Before broader cutover, verify an authored sequence through the same placement and navigation paths.
 
 ## Implementation rules
 
@@ -107,6 +107,8 @@ The shared placement and navigation paths now accept either character body. The 
 Vulcanus marks floor coverage with `floorSurface` on the tile layer. The building baker marks the slab layer on each floor. Hand-authored rooms use the Floor surface setting in the layer dialog. `base:indoor` marks its Bottom layer because the terrain layer contains a single tile. The importer bakes support from populated cells under the tilemap's existing floor root. For rooms with floor coverage, it also extrudes the static tile, placed-object, and spatial collision footprints that Unity built for the 2D map, preserving the floor hierarchy.
 
 Characters on a map with floor coverage now use the shared 3D capsule and the original tile sprites. The room keeps its flat movement with no jump. Unity verified entering the shipped Indoor from the village, walking into the authored exit to return, and restarting from an Indoor save with the player grounded and facing the saved direction. The village still uses its existing body. There are no shipped floor-to-floor links in the current authored maps, so stair activation has importer coverage and still needs a playable acceptance case. Saving a selected floor across restart needs a persistence decision because the save stores the planar position.
+
+Fabia walked her shipped schedule from home to the Indoor exit and from the arrival anchor back home. The indoor route checks capsule clearance along each step using the exact starting and ending feet positions. Keeping the checked waypoints prevents a merged segment from cutting a corner beside furniture.
 
 ## Package 6 · Gameplay contacts
 

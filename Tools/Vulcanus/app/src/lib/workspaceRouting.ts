@@ -7,6 +7,7 @@ import {
   WorkspaceProjectSnapshot,
   WorkspaceScreenKind,
 } from '../types/workspace';
+import { kitPartDocument, kitPartKey, kitPartName, parseKitPartKey } from './buildings/kitParts';
 
 const CONFIG_TABS = new Set<WorkspaceConfigTab>([
   'terrain',
@@ -15,6 +16,7 @@ const CONFIG_TABS = new Set<WorkspaceConfigTab>([
   'locations',
   'itemclasses',
   'emotions',
+  'tags',
 ]);
 
 export function createLocationDocument(
@@ -39,6 +41,8 @@ export function createWorkspaceScreenDocument(kind: WorkspaceScreenKind): Worksp
       return { kind, label: 'Terrain Palette', saveUnitId: kind };
     case 'island-planning':
       return { kind, label: 'Island Planning', saveUnitId: kind };
+    case 'kit-global':
+      return { kind, label: 'Global kit settings', saveUnitId: kind };
     case 'data':
       return { kind, label: 'Data', saveUnitId: 'configuration' };
     case 'cutscenes':
@@ -131,6 +135,15 @@ export function documentToHash(document: WorkspaceDocument): string {
       params.set('doc', 'building-kit');
       params.set('id', document.kitId);
       break;
+    case 'kit-part':
+      params.set('doc', 'kit-part');
+      params.set('id', document.kitId);
+      params.set('part', kitPartKey(document.part));
+      break;
+    case 'material':
+      params.set('doc', 'material');
+      params.set('id', document.materialId);
+      break;
     case 'building':
       params.set('doc', 'building');
       params.set('id', document.buildingId);
@@ -159,6 +172,7 @@ export function documentToHash(document: WorkspaceDocument): string {
     case 'scripting':
     case 'data':
     case 'island-planning':
+    case 'kit-global':
       params.set('doc', document.kind);
       break;
     case 'terrain':
@@ -306,6 +320,17 @@ export function documentFromHash(
       ? createEditorResourceDocument({ type: 'building-kit', id: kit.id, name: kit.name })
       : null;
   }
+  if (doc === 'kit-part') {
+    const kit = snapshot.buildingKits?.find((entry) => entry.id === params.get('id'));
+    const part = parseKitPartKey(params.get('part') ?? '');
+    return kit && part && kitPartName(kit, part) ? kitPartDocument(kit, part) : null;
+  }
+  if (doc === 'material') {
+    const material = snapshot.materials?.find((entry) => entry.id === params.get('id'));
+    return material
+      ? createEditorResourceDocument({ type: 'material', id: material.id, name: material.name })
+      : null;
+  }
   if (doc === 'building') {
     const building = snapshot.buildings?.find((entry) => entry.id === params.get('id'));
     return building
@@ -361,7 +386,8 @@ export function documentFromHash(
     doc === 'scripting' ||
     doc === 'data' ||
     doc === 'terrain' ||
-    doc === 'island-planning'
+    doc === 'island-planning' ||
+    doc === 'kit-global'
   ) {
     return createWorkspaceScreenDocument(doc);
   }

@@ -1,8 +1,10 @@
 import { QuestEditor } from '../screens/quest/QuestEditor';
 import { ObjectEditor } from '../screens/object/ObjectEditor';
 import { IslandConceptEditor, IslandPlanningEditor } from '../screens/island-planning/IslandPlanningEditor';
+import { KitGlobalEditor } from '../screens/building/KitGlobalEditor';
 import { BuildingEditor } from '../screens/building/BuildingEditor';
 import { BuildingKitEditor } from '../screens/building/BuildingKitEditor';
+import { MaterialEditor } from '../screens/building/MaterialEditor';
 import React from 'react';
 import { EditorDocumentFrame } from '../common/EditorDocumentFrame';
 import { documentPresentation, documentTitle } from './documentPresentation';
@@ -35,6 +37,7 @@ import { TerrainEditor } from '../screens/terrain/TerrainEditor';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { WorkspaceTab } from '../../types/workspace';
+import { KitPartEditor } from '../screens/building/KitPartEditor';
 
 /** Memoized: the open editor re-renders for its own state, not for every App render. */
 export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocument({
@@ -128,6 +131,8 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <ShopResourceDocument shopId={tab.document.shopId} />;
     case 'island-planning':
       return <IslandPlanningEditor />;
+    case 'kit-global':
+      return <KitGlobalEditor />;
     case 'island-element':
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.elementId} />;
     case 'island-specification':
@@ -138,6 +143,10 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <ObjectEditor objectId={tab.document.objectId} />;
     case 'building-kit':
       return <BuildingKitEditor kitId={tab.document.kitId} />;
+    case 'kit-part':
+      return <KitPartEditor key={tab.id} kitId={tab.document.kitId} part={tab.document.part} />;
+    case 'material':
+      return <MaterialEditor materialId={tab.document.materialId} />;
     case 'building':
       return <BuildingEditor buildingId={tab.document.buildingId} />;
     case 'routine':

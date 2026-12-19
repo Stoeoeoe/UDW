@@ -26,6 +26,7 @@ import { splitTileRef } from './tileRef';
 import type { Cutscene } from '../types/cutscene';
 import type { Routine, RoutineEntry, RoutineGoal, RoutinePlace } from '../types/routine';
 import { parseCutscene } from './cutscenes';
+import { buildingMaterialSchema } from './buildings/buildingMaterial';
 import {
   islandCandidateResourceSchema, islandElementSchema, islandSpecificationSchema,
   type IslandCandidateResource, type IslandElementDefinition, type IslandSpecification,
@@ -51,6 +52,7 @@ export interface ResourceDocuments {
   'dialogue-i18n': DialogueI18nExport;
   object: import('../types/object').ObjectDefinition;
   'building-kit': import('../types/building').BuildingKit;
+  material: import('./buildings/buildingMaterial').BuildingMaterial;
   building: import('../types/building').Building;
 }
 export type ResourceDocumentKind = keyof ResourceDocuments;
@@ -73,6 +75,7 @@ export type ResourceFolder =
   | 'cutscenes'
   | 'objects'
   | 'kits'
+  | 'materials'
   | 'buildings';
 
 export interface ResourceDefinition<K extends ResourceDocumentKind = ResourceDocumentKind> {
@@ -448,6 +451,18 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     schemaFile: 'building-kit.schema.json',
     idScope: 'resource',
     normalize: (kit, prefix) => ({ ...kit, id: qualifyResourceId(kit.id, prefix) }),
+  },
+  material: {
+    kind: 'material',
+    folder: 'materials',
+    extension: '.material.json',
+    schemaFile: 'material.schema.json',
+    idScope: 'resource',
+    normalize: (material, prefix) => buildingMaterialSchema.parse({
+      ...material,
+      id: qualifyResourceId(material.id, prefix),
+      ridgeCap: resourceReference(material.ridgeCap, prefix),
+    }),
   },
   building: {
     kind: 'building',

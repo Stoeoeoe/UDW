@@ -9,7 +9,10 @@ import { watchBuildingKits } from '../../../store/watchBuildingKits';
 import { parseArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { chooseKitManifest, loadKit } from '../../../lib/buildings/kitAssets';
 import { BuildingKitEditor } from './BuildingKitEditor';
+import { KitGlobalEditor } from './KitGlobalEditor';
+import { fileSystem } from '../../../lib/fileSystem';
 import type { BuildingKit } from '../../../types/building';
+import { libraryMaterials } from '../../../lib/buildings/materialLibrary.fixture';
 
 vi.mock('../../../lib/buildings/kitAssets', () => ({
   chooseKitManifest: vi.fn(async () => 'assets/kits/mediterranean/manifest.json'),
@@ -26,12 +29,13 @@ const document: BuildingKit = {
   name: 'Mediterranean',
   source: 'assets/kits/mediterranean/manifest.json',
 };
-const kit = parseArchitectureKit(document.source, manifest);
+const kit = parseArchitectureKit(document.source, manifest, libraryMaterials);
 
 beforeEach(() => {
   useEditorStore.setState({
     projectPath: 'C:/project',
     buildingKits: [document],
+    materials: libraryMaterials,
     savedBuildingKits: { [document.id]: document },
     buildingKitPast: {},
     buildingKitFuture: {},
@@ -39,6 +43,7 @@ beforeEach(() => {
   useResolvedKitsStore.setState({
     kits: { [document.id]: { status: 'ready', kit } },
     sources: { [document.id]: document.source },
+    exports: {},
   });
 });
 
@@ -67,12 +72,52 @@ describe('3D kit editor', () => {
     expect(shadeInput()).toHaveValue(0);
   });
 
+  it("edits a member's cross-section through kit history and refuses one out of range", () => {
+    const { container } = show();
+    fireEvent.click(screen.getByText('Members', { exact: true }));
+    expect(container.querySelector('canvas[aria-label="Member cross-sections"]')).toBeTruthy();
+    const thickness = () => container.querySelector<HTMLInputElement>('input[aria-label="Wall beam thickness (pixels)"]')!;
+    const before = thickness().valueAsNumber;
+    fireEvent.change(thickness(), { target: { value: '5' } });
+    fireEvent.blur(thickness());
+    expect(useEditorStore.getState().buildingKits[0].appearance?.members.wallBeam.thickness).toBe(5);
+    fireEvent.change(thickness(), { target: { value: '40' } });
+    fireEvent.blur(thickness());
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Wall beam thickness (pixels)');
+    expect(useEditorStore.getState().buildingKits[0].appearance?.members.wallBeam.thickness).toBe(5);
+    act(() => useEditorStore.getState().undoBuildingKit(document.id));
+    expect(thickness()).toHaveValue(before);
+  });
+
+  it('adds, edits and removes a window rule through kit history', () => {
+    // Edits within 800 ms merge into one history step; each edit here is its own.
+    let clock = 0;
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
+    const { container } = show();
+    const rules = () => useEditorStore.getState().buildingKits[0].appearance?.bays.windows ?? [];
+    fireEvent.click(screen.getByText('Add window rule'));
+    expect(rules()).toHaveLength(1);
+    expect(rules()[0]).toMatchObject({ walls: ['front'], bays: ['middle'], storeys: [], size: 'medium' });
+    fireEvent.change(container.querySelector('select[aria-label="Window size"]')!, { target: { value: 'small' } });
+    fireEvent.click(screen.getByLabelText('Sides'));
+    const storeys = container.querySelector<HTMLInputElement>('input[aria-label="Storeys"]')!;
+    fireEvent.change(storeys, { target: { value: '0, 1' } });
+    fireEvent.blur(storeys);
+    expect(rules()[0]).toMatchObject({ walls: ['front', 'side'], storeys: [0, 1], size: 'small' });
+    fireEvent.click(screen.getByText('Remove rule'));
+    expect(rules()).toEqual([]);
+    act(() => useEditorStore.getState().undoBuildingKit(document.id));
+    expect(rules()).toHaveLength(1);
+    now.mockRestore();
+  }, 30000);
+
   it('previews the selected mesh and lets authors pick a manifest', async () => {
     show();
     fireEvent.change(screen.getByRole('combobox', { name: 'Architecture piece' }), {
       target: { value: 'arched_doorway' },
     });
     expect(screen.getByText('Preview: arched_doorway')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Pieces' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose…' }));
     await waitFor(() => expect(chooseKitManifest).toHaveBeenCalledWith('C:/project'));
   });
@@ -93,9 +138,124 @@ describe('3D kit editor', () => {
       );
       expect(loadKit).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ source: 'assets/kits/other/manifest.json' }),
+        libraryMaterials,
       );
     } finally {
       stop();
+    }
+  });
+
+  it('reloads every kit when the material library changes', async () => {
+    vi.mocked(loadKit).mockResolvedValue(kit);
+    const stop = watchBuildingKits();
+    try {
+      const materials = libraryMaterials.slice(1);
+      act(() => useEditorStore.setState({ materials }));
+      await waitFor(() => expect(loadKit).toHaveBeenCalledExactlyOnceWith(document, materials));
+    } finally {
+      stop();
+    }
+  });
+
+  it('exports the pieces once per manifest when its Blender file is saved, and again for a save during it', async () => {
+    const listeners = new Map<string, (event: unknown, payload: { relativePath: string }) => void>();
+    Object.assign(window, { ipcRenderer: {
+      on: (channel: string, listener: (event: unknown, payload: { relativePath: string }) => void) =>
+        listeners.set(channel, listener),
+      off: (channel: string) => listeners.delete(channel),
+    } });
+    const finishes: ((count: number) => void)[] = [];
+    const exportKitPieces = vi.spyOn(fileSystem, 'exportKitPieces')
+      .mockImplementation(() => new Promise((resolve) => finishes.push(resolve)));
+    // Two kits on one manifest export it once.
+    const twin = { ...document, id: 'base:twin', name: 'Twin' };
+    useEditorStore.setState({ buildingKits: [document, twin] });
+    useResolvedKitsStore.setState({
+      kits: { [document.id]: { status: 'ready', kit }, [twin.id]: { status: 'ready', kit } },
+      sources: { [document.id]: document.source, [twin.id]: twin.source },
+      exports: {},
+    });
+    const stop = watchBuildingKits();
+    try {
+      expect(kit.blend).toBe('assets/kits/mediterranean/blender~/pieces.blend');
+      const save = () => listeners.get('app:asset-changed')!(undefined, { relativePath: kit.blend! });
+      act(save);
+      act(save);
+      expect(exportKitPieces).toHaveBeenCalledExactlyOnceWith(document.source);
+      await act(async () => finishes[0](41));
+      await waitFor(() => expect(exportKitPieces).toHaveBeenCalledTimes(2));
+      await act(async () => finishes[1](42));
+      expect(useResolvedKitsStore.getState().exports[document.source]).toEqual({ busy: false, count: 42 });
+      expect(exportKitPieces).toHaveBeenCalledTimes(2);
+    } finally {
+      stop();
+      exportKitPieces.mockRestore();
+      delete (window as { ipcRenderer?: unknown }).ipcRenderer;
+    }
+  });
+
+  it('reloads a kit when the texture of one of its painted pieces is saved', async () => {
+    const listeners = new Map<string, (event: unknown, payload: { relativePath: string }) => void>();
+    Object.assign(window, { ipcRenderer: {
+      on: (channel: string, listener: (event: unknown, payload: { relativePath: string }) => void) =>
+        listeners.set(channel, listener),
+      off: (channel: string) => listeners.delete(channel),
+    } });
+    const texture = 'assets/kits/mediterranean/painted/test_door.png';
+    const painted = { ...kit, geometry: [...kit.geometry, { ...kit.geometry[0], id: 'test_door', texture }] };
+    useResolvedKitsStore.setState({ kits: { [document.id]: { status: 'ready', kit: painted } } });
+    vi.mocked(loadKit).mockResolvedValue(painted);
+    const stop = watchBuildingKits();
+    try {
+      act(() => listeners.get('app:asset-changed')!(undefined, { relativePath: 'assets/kits/other/unrelated.png' }));
+      expect(loadKit).not.toHaveBeenCalled();
+      act(() => listeners.get('app:asset-changed')!(undefined, { relativePath: texture }));
+      await waitFor(() => expect(loadKit).toHaveBeenCalledExactlyOnceWith(document, libraryMaterials));
+    } finally {
+      stop();
+      delete (window as { ipcRenderer?: unknown }).ipcRenderer;
+    }
+  });
+
+  it("exports the kit's pieces on request and shows why an export failed", async () => {
+    const exportKitPieces = vi.spyOn(fileSystem, 'exportKitPieces')
+      .mockRejectedValue(new Error('test_wall: a piece needs exactly one material from the library, not 2.'));
+    try {
+      show();
+      fireEvent.click(screen.getByRole('tab', { name: 'Pieces' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Export again' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('test_wall: a piece needs exactly one material');
+      expect(exportKitPieces).toHaveBeenCalledExactlyOnceWith(document.source);
+    } finally {
+      exportKitPieces.mockRestore();
+    }
+  });
+
+  it("edits a boxed piece's stretch spans in the shared manifest and refuses one running backwards", async () => {
+    const setPieceStretch = vi.spyOn(fileSystem, 'setPieceStretch').mockResolvedValue();
+    try {
+      const { container } = render(<ChakraProvider theme={theme}><KitGlobalEditor /></ChakraProvider>);
+      fireEvent.change(container.querySelector('select[aria-label="Stretching piece"]')!,
+        { target: { value: 'door_surround_stone' } });
+      expect(container.querySelector('canvas[aria-label="door_surround_stone from the front"]')).toBeTruthy();
+      expect(container.querySelector('canvas[aria-label="door_surround_stone stretched"]')).toBeTruthy();
+      const field = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      expect(field('Stretch across from (pixels)')).toHaveValue(-8);
+      fireEvent.change(field('Stretch across from (pixels)'), { target: { value: '-7' } });
+      fireEvent.blur(field('Stretch across from (pixels)'));
+      await waitFor(() => expect(setPieceStretch).toHaveBeenLastCalledWith(document.source, 'door_surround_stone',
+        { x: [-7, 8], y: [3, 34] }));
+      // Emptying an end drops the span along that axis.
+      fireEvent.change(field('Stretch up from (pixels)'), { target: { value: '' } });
+      fireEvent.blur(field('Stretch up from (pixels)'));
+      await waitFor(() => expect(setPieceStretch).toHaveBeenLastCalledWith(document.source, 'door_surround_stone',
+        { x: [-7, 8] }));
+      fireEvent.change(field('Stretch across to (pixels)'), { target: { value: '-9' } });
+      fireEvent.blur(field('Stretch across to (pixels)'));
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('A span runs from low to high.');
+      expect(setPieceStretch).toHaveBeenCalledTimes(2);
+    } finally {
+      setPieceStretch.mockRestore();
     }
   });
 

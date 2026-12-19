@@ -37,10 +37,12 @@ import { createQuestSlice, QuestSlice } from './slices/questSlice';
 import { createObjectSlice, ObjectSlice } from './slices/objectSlice';
 import { createIslandConceptSlice, IslandConceptSlice } from './slices/islandConceptSlice';
 import { createBuildingKitSlice, BuildingKitSlice } from './slices/buildingKitSlice';
+import { createMaterialSlice, MaterialSlice } from './slices/materialSlice';
 import { createBuildingSlice, BuildingSlice } from './slices/buildingSlice';
 import { createRoutineSlice, RoutineSlice } from './slices/routineSlice';
 import { createItemClassSlice, ItemClassSlice } from './slices/itemClassSlice';
 import { createEmotionSlice, EmotionSlice } from './slices/emotionSlice';
+import { createTagSlice, TagSlice } from './slices/tagSlice';
 import { createTerrainSlice, TerrainSlice } from './slices/terrainSlice';
 import { createEntityTypeSlice, EntityTypeSlice } from './slices/entityTypeSlice';
 import { createLayerDefinitionSlice, LayerDefinitionSlice } from './slices/layerDefinitionSlice';
@@ -75,9 +77,11 @@ export interface EditorStore
     ObjectSlice,
     IslandConceptSlice,
     BuildingKitSlice,
+    MaterialSlice,
     BuildingSlice,
     ItemClassSlice,
     EmotionSlice,
+    TagSlice,
     TerrainSlice,
     EntityTypeSlice,
     LayerDefinitionSlice,
@@ -308,7 +312,12 @@ export function runEditorHistoryCommand(
     else state.redoQuest(activeDocument.questId);
     return true;
   }
-  if (activeDocument?.kind === 'building-kit') {
+  if (activeDocument?.kind === 'material') {
+    if (command === 'undo') state.undoMaterial(activeDocument.materialId);
+    else state.redoMaterial(activeDocument.materialId);
+    return true;
+  }
+  if (activeDocument?.kind === 'building-kit' || activeDocument?.kind === 'kit-part') {
     if (command === 'undo') state.undoBuildingKit(activeDocument.kitId);
     else state.redoBuildingKit(activeDocument.kitId);
     return true;
@@ -372,9 +381,11 @@ export const useEditorStore = create<EditorStore>()(
           ...createObjectSlice(set, get, {} as never),
           ...createIslandConceptSlice(set, get, {} as never),
           ...createBuildingKitSlice(set, get, {} as never),
+          ...createMaterialSlice(set, get, {} as never),
           ...createBuildingSlice(set, get, {} as never),
           ...createItemClassSlice(set, get, {} as never),
           ...createEmotionSlice(set, get, {} as never),
+          ...createTagSlice(set, get, {} as never),
           ...createTerrainSlice(set, get, {} as never),
           ...createEntityTypeSlice(set, get, {} as never),
           ...createLayerDefinitionSlice(set, get, {} as never),
@@ -421,6 +432,7 @@ export const useEditorStore = create<EditorStore>()(
             get().resetObjects();
             get().resetIslandConcepts();
             get().resetBuildingKits();
+            get().resetMaterials();
             get().resetBuildings();
             project = normalizeProject(project);
             withHistorySuppressed(
@@ -462,6 +474,7 @@ export const useEditorStore = create<EditorStore>()(
             get().resetObjects();
             get().resetIslandConcepts();
             get().resetBuildingKits();
+            get().resetMaterials();
             get().resetBuildings();
             for (const timeoutId of pendingTilesetSaves.values()) clearTimeout(timeoutId);
             pendingTilesetSaves.clear();

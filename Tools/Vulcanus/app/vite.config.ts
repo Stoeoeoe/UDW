@@ -64,5 +64,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/setupTests.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // With a worker per core, the jsdom editor suites starve each other and time out.
+    maxWorkers: '50%',
   },
 });

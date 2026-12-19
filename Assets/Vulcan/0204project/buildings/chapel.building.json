@@ -31,7 +31,7 @@
         "roof": {
           "kind": "gable",
           "ridge": "x",
-          "rise": 1.5
+          "rise": 0.75
         }
       },
       {
@@ -46,15 +46,24 @@
           "kind": "gable",
           "ridge": "y",
           "rise": 0.75
-        }
+        },
+        "feature": "belfry"
       }
     ],
     "entrance": {
       "id": "entrance",
-      "x": 4,
+      "x": 5,
       "y": 9,
       "side": "south"
     },
+    "features": [
+      {
+        "id": "belfry",
+        "module": "belfry",
+        "x": 4,
+        "y": 8
+      }
+    ],
     "windows": [
       {
         "id": "west-front-arch",
@@ -94,23 +103,8 @@
         "y": 9,
         "side": "south",
         "size": "small",
-        "bottom": 4.125
-      },
-      {
-        "id": "belfry-west",
-        "x": 4,
-        "y": 8,
-        "side": "west",
-        "size": "small",
-        "bottom": 4.125
-      },
-      {
-        "id": "belfry-east",
-        "x": 6,
-        "y": 8,
-        "side": "east",
-        "size": "small",
-        "bottom": 4.125
+        "bottom": 4.125,
+        "feature": "belfry"
       }
     ]
   },
@@ -132,7 +126,8 @@
             "y": 7
           },
           "name": "Nave",
-          "floor": "limestone_paving"
+          "floor": "base:limestone_paving",
+          "kind": "workshop"
         },
         {
           "id": "vestibule",
@@ -141,7 +136,7 @@
             "y": 19
           },
           "name": "Vestibule",
-          "floor": "limestone_paving"
+          "floor": "base:limestone_paving"
         }
       ],
       "openings": [
@@ -196,5 +191,6 @@
       "height": 3.25
     }
   ],
-  "roof": {}
+  "roof": {},
+  "furnishingSeed": 14
 }

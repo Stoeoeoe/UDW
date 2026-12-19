@@ -129,6 +129,8 @@ export interface BuildingBlock extends BuildingArea {
   roof: BlockRoof;
   /** Inclusive tile range sampled from an archetype. The block's west edge stays anchored. */
   widthRange?: [number, number];
+  /** The feature this block was stamped from; it moves and goes with it. */
+  feature?: string;
 }
 
 /** An open area cut through every block it overlaps, such as a courtyard. */
@@ -142,9 +144,19 @@ export interface BuildingMassing {
   holes?: BuildingHole[];
   /** The map-facing threshold of the ground floor door with the same ID. */
   entrance: { id: string; x: number; y: number; side: CompassSide };
+  /**
+   * Placed kit modules, such as a belfry. Each was stamped into a block and windows that carry its ID in `feature`;
+   * placing it again, or moving it, stamps them anew.
+   */
+  features?: { id: string; module: string; x: number; y: number }[];
   /** Further outside ends of ground floor doors with the same IDs, such as a door onto a hole's court. */
   doors?: { id: string; x: number; y: number; side: CompassSide }[];
-  windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number }[];
+  /**
+   * Windows on wall faces. With `halfStep`, a window sits half a tile further along its wall (east on a north or south
+   * wall, south on an east or west wall), centred on the line to the next tile.
+   */
+  windows?: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number; halfStep?: boolean;
+    feature?: string }[];
 }
 
 export interface Courtyard {

@@ -15,6 +15,7 @@ import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { PlanCanvas, type PlanFurniture, type PlanSelection, type PlanTool } from './PlanCanvas';
 import { CompactInput } from '../../common/Fields';
 import { asDrawn, furnishFloor } from '../../../lib/buildings/furnish';
+import { cutawayWalls } from '../../../lib/buildings/interiorBake';
 import { furnishingCatalog } from './furnishingCatalog';
 import { MassingCanvas, type MassingTool } from './MassingCanvas';
 import { MassingElevation } from './MassingElevation';
@@ -135,10 +136,11 @@ function BuildingWorkspace({ building }: { building: Building }) {
   );
   const furnished = useMemo(
     () => {
-      const { placed, unplaced } = furnishFloor(building, floor, catalog.roomKinds, catalog.objects);
+      const { placed, unplaced } = furnishFloor(building, floor, catalog.roomKinds, catalog.objects,
+        kit ? cutawayWalls(kit) : undefined);
       return { placed: asDrawn(placed), unplaced };
     },
-    [building, floor, catalog],
+    [building, floor, catalog, kit],
   );
   const furniture = useMemo(() => {
     if (!showFurniture) return [];
@@ -328,6 +330,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
           <>
             <MassingCanvas
               building={building}
+              kit={kit ?? undefined}
               tool={massingTool}
               scale={scale}
               selection={selection}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:roof_ridge_slate",
+  "name": "Roof ridge slate",
+  "category": "roof",
+  "texture": "materials/roof_ridge_slate.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

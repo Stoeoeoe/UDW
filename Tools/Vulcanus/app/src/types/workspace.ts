@@ -20,11 +20,13 @@ export type WorkspaceScreenKind =
   | 'scripting'
   | 'island-planning'
   | 'terrain'
+  | 'kit-global'
   | 'data';
 
 export type WorkspaceDocument =
   | { kind: 'terrain'; label: string; surfaceId?: string; saveUnitId: 'terrain' | `terrain:${string}` }
   | { kind: 'island-planning'; label: string; saveUnitId: 'island-planning' }
+  | { kind: 'kit-global'; label: string; saveUnitId: 'kit-global' }
   | { kind: 'island-element'; elementId: string; label: string; saveUnitId: string }
   | { kind: 'island-specification'; specificationId: string; label: string; saveUnitId: string }
   | { kind: 'quest'; questId: string; label: string; saveUnitId: string }
@@ -107,6 +109,9 @@ export type WorkspaceDocument =
       saveUnitId: string;
     }
   | { kind: 'building-kit'; kitId: string; label: string; saveUnitId: string }
+  /** A part of a kit in its own tab, saved and undone with the kit. */
+  | { kind: 'kit-part'; kitId: string; part: import('../lib/buildings/kitParts').KitPart; label: string; saveUnitId: string }
+  | { kind: 'material'; materialId: string; label: string; saveUnitId: string }
   | { kind: 'building'; buildingId: string; label: string; saveUnitId: string }
   | {
       kind: 'routine';
@@ -127,7 +132,8 @@ export type WorkspaceConfigTab =
   | 'layers'
   | 'locations'
   | 'itemclasses'
-  | 'emotions';
+  | 'emotions'
+  | 'tags';
 
 export interface WorkspaceTab {
   id: string;
@@ -211,6 +217,7 @@ export interface WorkspaceProjectSnapshot {
   islandElements?: import('../lib/islandPlanningModel').IslandElementDefinition[];
   islandSpecifications?: import('../lib/islandPlanningModel').IslandSpecification[];
   buildingKits?: import('./building').BuildingKit[];
+  materials?: import('../lib/buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('./building').Building[];
   routines?: import('./routine').Routine[];
   dialogues?: DialogueDocument[];

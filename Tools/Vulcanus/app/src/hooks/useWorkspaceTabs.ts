@@ -141,6 +141,10 @@ export function useWorkspaceTabs() {
       markRecentResource(`object:${doc.objectId}`);
       return;
     }
+    if (doc.kind === 'material') {
+      markRecentResource(`material:${doc.materialId}`);
+      return;
+    }
     if (doc.kind === 'building-kit') {
       markRecentResource(`building-kit:${doc.kitId}`);
       return;

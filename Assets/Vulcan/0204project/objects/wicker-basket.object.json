@@ -5,8 +5,7 @@
   "name": "Wicker basket",
   "tags": [
     "basket",
-    "container",
-    "filler"
+    "container"
   ],
   "tilesetId": "base:villagetileset",
   "tiles": [

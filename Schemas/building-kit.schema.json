@@ -38,7 +38,7 @@
     "appearance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["grade","sun","ambient","bounce","orbitSun","orbitAmbient","shadows","roof","facade","pieces"],
+      "required": ["grade","sun","ambient","bounce","orbitSun","orbitAmbient","shadows","roof","facade","members","pieces"],
       "properties": {
         "grade": {
           "type": "object",
@@ -124,22 +124,17 @@
         "roof": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["overhang","frontRidgeSize","sideRidgeSize","rakePixels","rakeDepth","rakeProjection","eavePixels","lightFace","shadeFace","underside"],
+          "required": ["overhang","lightFace","shadeFace","underside"],
           "properties": {
             "overhang": {"type":"number","minimum":0,"maximum":2},
-            "frontRidgeSize": {"type":"number","minimum":0,"maximum":2},
-            "sideRidgeSize": {"type":"number","minimum":0,"maximum":2},
-            "rakePixels": {"type":"number","minimum":0,"maximum":32},
-            "rakeDepth": {"type":"number","minimum":0,"maximum":2},
-            "rakeProjection": {"type":"number","minimum":0,"maximum":2},
             "rearRake": {"type":"boolean"},
+            "shadeVariation": {"type":"number","minimum":0,"maximum":20,"default":0,"description":"Maximum neutral tint on a house's pitched roof, in percent."},
+            "mossAmount": {"type":"number","minimum":0,"maximum":1,"default":0},
+            "wearMaterials": {"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"},"default":[],"description":"Roof materials eligible for their authored surface wear."},
+            "chipAmount": {"type":"number","minimum":0,"maximum":1,"default":0},
+            "fineWear": {"type":"number","minimum":0,"maximum":1,"default":0},
             "kinds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["gable","hip","shed","flat"]},"description":"Block roof kinds this kit builds."},
             "parapetHeight": {"type":"number","minimum":0,"maximum":2},
-            "copingPixels": {"type":"number","minimum":0,"maximum":32},
-            "merlonPixels": {"type":"number","minimum":0,"maximum":32},
-            "merlonGapPixels": {"type":"number","minimum":0,"maximum":32},
-            "merlonHeightPixels": {"type":"number","minimum":0,"maximum":32},
-            "eavePixels": {"type":"number","minimum":0,"maximum":32},
             "lightFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "shadeFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "underside": {"type":"string","pattern":"^#[\\da-f]{6}$"}
@@ -148,24 +143,72 @@
         "facade": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["plinthHeight","beamHeight","postPixels","trimProjection","stepDepthPixels","stepExtraWidthPixels","jambWidthPixels","jambDepthPixels","sillHeightPixels","sillDepthPixels","sillOverhangPixels","ventTint"],
+          "required": ["ventTint"],
           "properties": {
-            "plinthHeight": {"type":"number","minimum":0,"maximum":2},
-            "plinthDepthPixels": {"type":"number","minimum":0,"maximum":32},
-            "beamHeight": {"type":"number","minimum":0,"maximum":2},
-            "postPixels": {"type":"number","minimum":0,"maximum":32},
-            "trimProjection": {"type":"number","minimum":0,"maximum":2},
-            "stepDepthPixels": {"type":"number","minimum":0,"maximum":32},
-            "stepExtraWidthPixels": {"type":"number","minimum":0,"maximum":32},
-            "jambWidthPixels": {"type":"number","minimum":0,"maximum":32},
-            "jambDepthPixels": {"type":"number","minimum":0,"maximum":32},
-            "sillHeightPixels": {"type":"number","minimum":0,"maximum":32},
-            "sillDepthPixels": {"type":"number","minimum":0,"maximum":32},
-            "sillOverhangPixels": {"type":"number","minimum":0,"maximum":32},
-            "ventTint": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "friezePixels": {"type":"number","minimum":0,"maximum":32}
+            "ventTint": {"type":"string","pattern":"^#[\\da-f]{6}$"}
           }
         },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The members laid along the walls, each a rectangular cross-section in art pixels: thickness is the face the camera sees, projection how far it stands out of the wall face.",
+          "required": ["plinth","wallBeam","cornerPost","sill","lintel","frieze","coping","merlon","rake","eave","frontRidge","sideRidge","skirting","insideBeam","insidePost","rail"],
+          "properties": {
+            "plinth": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"The foundation band at the foot of the walls; it stands out on south faces only.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "wallBeam": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"The timber beams over each upper floor's slab edge and under the eave.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "cornerPost": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"The posts at the outside corners; its thickness is the post's width.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "sill": {"type":"object","additionalProperties":false,"required":["thickness","projection","overhang"],"description":"Under each window; overhang is how much longer than the window it is, both ends together.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32},"overhang":{"type":"number","minimum":0,"maximum":32}}},
+            "lintel": {"type":"object","additionalProperties":false,"required":["thickness","projection","overhang"],"description":"Over each window; overhang is how much longer than the window it is, both ends together.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32},"overhang":{"type":"number","minimum":0,"maximum":32}}},
+            "frieze": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"The band along the top of a front wall, under the eave or on a parapet.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "coping": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"The cap along a parapet; its projection is the overhang on the outer front wall.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "merlon": {"type":"object","additionalProperties":false,"required":["thickness","width","gap"],"description":"The merlons on a flat roof's parapet: thickness is their height; 0 wide for none.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"width":{"type":"number","minimum":0,"maximum":32},"gap":{"type":"number","minimum":0,"maximum":32}}},
+            "rake": {"type":"object","additionalProperties":false,"required":["thickness","depth","projection"],"description":"The board along a gable's verge: thickness up the slope (also the east and west eave boards' width), depth out of the gable face, and how far its middle stands past the roof's edge.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"depth":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "eave": {"type":"object","additionalProperties":false,"required":["thickness"],"description":"The board along the eaves, as deep as the roof's overhang.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32}}},
+            "frontRidge": {"type":"object","additionalProperties":false,"required":["width"],"description":"The cap along a ridge running north–south; its height keeps the cap piece's proportions.","properties":{"width":{"type":"number","minimum":0,"maximum":32}}},
+            "sideRidge": {"type":"object","additionalProperties":false,"required":["width"],"description":"The cap along a ridge running east–west; its height keeps the cap piece's proportions.","properties":{"width":{"type":"number","minimum":0,"maximum":32}}},
+            "skirting": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"Inside, along the foot of each visible north wall face; it stands out of the wainscot panels where there are any.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "insideBeam": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"Inside, under the top of each visible north wall face.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "insidePost": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"Inside, at each end of a north wall face; its thickness is the post's width.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}},
+            "rail": {"type":"object","additionalProperties":false,"required":["thickness","projection"],"description":"Inside, along the top of the wainscot panels.","properties":{"thickness":{"type":"number","minimum":0,"maximum":32},"projection":{"type":"number","minimum":0,"maximum":32}}}
+          }
+        },
+        "interior": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["boundOutline", "boundColor", "boundPixels"],
+          "description": "How a baked interior is framed where it meets the dark, a one-pixel outline then a band fading into the walls, and how its furniture is grounded by baked shadows.",
+          "properties": {
+            "boundOutline": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "boundColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "boundPixels": {"type":"number","minimum":0,"maximum":32},
+            "propShadowColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "propShadowOpacity": {"type":"number","minimum":0,"maximum":1},
+            "propShadowX": {"type":"integer","minimum":-8,"maximum":8},
+            "propShadowY": {"type":"integer","minimum":-8,"maximum":8},
+            "propContactOpacity": {"type":"number","minimum":0,"maximum":1},
+            "wainscotHeight": {"type":"number","minimum":0,"maximum":2},
+            "backWallHeight": {"type":"number","minimum":0.5,"maximum":8},
+            "borderColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "borderLineColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
+            "borderOutlineColor": {"type":"string","pattern":"^#[\\da-f]{6}$"}
+          }
+        },
+        "modules": {"type":"array","description":"Block templates a building can place as features, such as a belfry or a wind tower.","items":{"type":"object","additionalProperties":false,"required":["id","name","width","depth","storeys","roof","windows"],"properties":{
+          "id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"name":{"type":"string","minLength":1},
+          "width":{"type":"integer","minimum":1},"depth":{"type":"integer","minimum":1},"storeys":{"type":"integer","minimum":1},
+          "height":{"type":"number","exclusiveMinimum":0,"description":"Wall head in tiles; without it, the kit's storey height times the storeys."},
+          "roof":{"type":"object","required":["kind"],"properties":{"kind":{"enum":["flat","gable","hip","shed"]},"ridge":{"enum":["x","y"]},"side":{"enum":["north","south","east","west"]},"rise":{"type":"number","exclusiveMinimum":0}}},
+          "windows":{"type":"array","description":"Windows in the module's walls, positioned in tiles from its north-west corner.","items":{"type":"object","additionalProperties":false,"required":["id","x","y","side","size","bottom"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"side":{"enum":["north","south","east","west"]},"size":{"enum":["small","medium","large"]},"bottom":{"type":"number","minimum":0},"halfStep":{"type":"boolean"}}}},
+          "open":{"const":true,"description":"The module stamps no block and is only its pieces."},
+          "pieces":{"type":"array","description":"Kit pieces stood with the module, positioned in tiles from its north-west corner, centred on their point.","items":{"type":"object","additionalProperties":false,"required":["id","piece","x","y"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"piece":{"type":"string","minLength":1},"x":{"type":"number"},"y":{"type":"number"},"up":{"type":"number","minimum":0},"turn":{"type":"integer","minimum":0,"maximum":3}}}}}}},
+        "bays": {"type":"object","additionalProperties":false,"required":["width","windows"],"description":"How walls are cut into bays, and the windows placed in them.","properties":{
+          "width":{"type":"number","minimum":1,"maximum":8,"description":"A bay's width in tiles; a wall run is divided into as many whole bays as come nearest to it."},
+          "windows":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","walls","storeys","bays","size"],"properties":{
+            "id":{"type":"string","pattern":"^[a-z0-9_-]+$"},
+            "walls":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["front","side","back","courtyard"]}},
+            "storeys":{"type":"array","uniqueItems":true,"items":{"type":"integer","minimum":0},"description":"Storeys counted from the ground storey, 0. Empty for every storey."},
+            "bays":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["edge","middle","entrance"]}},
+            "size":{"enum":["small","medium","large"]}}}}}},
         "adornments": {
           "type": "object",
           "additionalProperties": false,
@@ -174,11 +217,15 @@
             "weathering": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["color", "strength", "scalePixels"],
+              "description": "Darkens the wall's own texels by whole shade steps, lit like the wall.",
+              "required": ["scalePixels", "shadeStep", "patchShades", "dampShades", "dampPixels", "streakPixels"],
               "properties": {
-                "color": {"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
-                "strength": {"type":"number","minimum":0,"maximum":1},
-                "scalePixels": {"type":"integer","minimum":2,"maximum":128}
+                "scalePixels": {"type":"integer","minimum":2,"maximum":128},
+                "shadeStep": {"type":"number","minimum":0,"maximum":1,"description":"How much darker each shade step makes a texel."},
+                "patchShades": {"type":"integer","minimum":0,"maximum":3,"description":"Shade steps at the darkest of the soft patches; 0 for none."},
+                "dampShades": {"type":"integer","minimum":0,"maximum":3,"description":"Shade steps at the foot of the damp band and under each sill; 0 for none."},
+                "dampPixels": {"type":"integer","minimum":0,"maximum":64,"description":"Height of the damp band rising from the plinth; 0 for none."},
+                "streakPixels": {"type":"integer","minimum":0,"maximum":64,"description":"Length of the streak under each window sill; 0 for none."}
               }
             },
             "rules": {
@@ -191,15 +238,16 @@
                   "id": {"type":"string","pattern":"^[a-z0-9_-]+$"},
                   "name": {"type":"string","minLength":1},
                   "sprites": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9_]+$"}},
-                  "walls": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["south","north","west","east","courtyard","roof"]}},
+                  "walls": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["front","side","back","courtyard","roof"]}},
                   "mode": {"enum":["scatter","weathered","entrance","above-entrance"]},
                   "minHeight": {"type":"integer","minimum":0},
                   "maxHeight": {"type":"integer","minimum":0},
                   "chance": {"type":"number","minimum":0,"maximum":1},
-                  "count": {"type":"integer","minimum":1,"maximum":16}
+                  "count": {"type":"integer","minimum":1,"maximum":16},
+                  "onlyTagged": {"type":"string","pattern":"^[a-z0-9_-]+$","description":"The project tag a building must have for the rule to apply; absent for every building."}
                 },
                 "if": {"properties":{"mode":{"enum":["entrance","above-entrance"]}}},
-                "then": {"properties":{"walls":{"const":["south"]},"count":{"const":1}}}
+                "then": {"properties":{"walls":{"const":["front"]},"count":{"const":1}}}
               }
             }
           }
@@ -210,21 +258,85 @@
           "required": ["door","smallWindow","window","vent","roofMaterial","wall","gableFill","frame","foundation","rake","eave","ridge"],
           "properties": {
             "door": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "ridgeProfile": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Manifest profile swept along bordered ridges and hips, scaled to the ridge width. Empty to lay the ridge piece."},
+            "saddleProfile": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Manifest profile swept along level ridges of a roof material with ridge: saddle, scaled as the ridge cap profile is. Empty for the ridge cap there too."},
+            "rollProfile": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Manifest profile swept along the edges of a roof material with edges: rolled, scaled to the eave or rake board thickness, its origin on the edge. Empty for boards there too."},
+            "merlon": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Geometry piece in the merlon category, made of boxes whose stretch span across repeats, each module one merlon and its gap, laid along the front parapet of flat roofs in place of the merlon member's plain merlons. Empty for plain merlons."},
+            "railing": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Geometry piece in the railing category, made of boxes whose stretch span across repeats to fill the run, laid along the flat roof edges that face a court in place of the solid parapet. Empty for the parapet."},
+            "windowSurround": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Geometry piece in the window_surround category, made of boxes and stretched round each window in place of its sill and lintel, its origin at the window art's foot. Empty for a sill and lintel."},
+            "doorSurround": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Geometry piece in the door_surround category, made of boxes and stretched round each door: its step and frame. Empty for bare doorways."},
             "smallWindow": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "window": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "largeWindow": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "vent": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "roofMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "ridgeMaterial": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "wall": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "gableFill": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "frame": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "foundation": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "trim": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "frieze": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "beamEnd": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "acroterion": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "glazedWindow": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Wall sprite that replaces the window sprite; empty for none."},
+            "ornateDoor": {"type":"string","pattern":"^[a-z0-9_]*$","description":"Wall sprite that replaces the door sprite; empty for none."},
+            "roofMaterial": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "ridgeMaterial": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "wall": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "gableFill": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "frame": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "lintel": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$","description":"Material of the lintel over each window; empty for none."},
+            "cornerPost": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$","description":"Corner post finish. Empty uses the frame material."},
+            "foundation": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "trim": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "frieze": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
             "rake": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "eave": {"type":"string","pattern":"^[a-z0-9_]*$"},
-            "ridge": {"type":"string","pattern":"^[a-z0-9_]*$"}
+            "ridge": {"type":"string","pattern":"^[a-z0-9_]*$"},
+            "wainscot": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "stairs": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"}
+          }
+        },
+        "pieceTags": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The project tag a building must have for a finish asset to appear on it; empty for every building.",
+          "properties": {
+            "acroterion": {"type":"string","pattern":"^[a-z0-9_-]*$"},
+            "frieze": {"type":"string","pattern":"^[a-z0-9_-]*$"},
+            "glazedWindow": {"type":"string","pattern":"^[a-z0-9_-]*$"},
+            "ornateDoor": {"type":"string","pattern":"^[a-z0-9_-]*$"}
+          }
+        }
+      }
+    },
+    "roomKinds": {
+      "type": "array",
+      "description": "The kinds of room a plan room can be, and how a bake furnishes each.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "rules"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"},
+          "name": {"type": "string", "pattern": "\\S"},
+          "rules": {
+            "type": "array",
+            "description": "Applied in order; earlier rules take their places first.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "tag", "count"],
+              "properties": {
+                "id": {"type": "string", "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"},
+                "tag": {"type": "string", "pattern": "\\S", "description": "Objects with this tag are chosen at random; each object's furnishing says where it stands."},
+                "count": {
+                  "type": "array",
+                  "items": {"type": "integer", "minimum": 0},
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "The fewest and most objects to place."
+                },
+                "perTiles": {"type": "integer", "minimum": 1, "description": "Places count again for every this many floor tiles of the room, so larger rooms get more."},
+                "perWall": {"type": "integer", "minimum": 1, "description": "Places count again for every this many tiles of the room's north wall, for things hung on it."},
+                "spread": {"type": "boolean", "description": "Each object keeps away from what already stands in the room, instead of joining it."},
+                "onlyIn": {"type": "string", "pattern": "\\S", "description": "Only in rooms with this tag, or within their areas with it."},
+                "near": {"type": "string", "pattern": "\\S", "description": "Keeps each object close to what already stands or lies in the room with this tag."}
+              }
+            }
           }
         }
       }

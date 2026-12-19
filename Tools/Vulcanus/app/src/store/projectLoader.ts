@@ -104,6 +104,7 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       items,
       shops,
       buildingKits,
+      materials,
       buildings,
       quests,
       objects,
@@ -114,6 +115,7 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       fileSystem.loadAllItems(),
       fileSystem.loadAllShops(),
       fileSystem.loadAllBuildingKits(),
+      fileSystem.loadAllMaterials(),
       fileSystem.loadAllBuildings(),
       fileSystem.loadAllQuests(),
       fileSystem.loadAllObjects(),
@@ -133,6 +135,7 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
 
     set((state) => {
       state.emotions = castDraft(proj?.emotions ?? []);
+      state.tagDefinitions = castDraft(proj?.tags ?? []);
     });
 
     // 1.82 Items
@@ -155,6 +158,10 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       );
       state.buildingKitPast = {};
       state.buildingKitFuture = {};
+      state.materials = castDraft(materials);
+      state.savedMaterials = castDraft(Object.fromEntries(materials.map((material) => [material.id, material])));
+      state.materialPast = {};
+      state.materialFuture = {};
       state.buildings = castDraft(buildings);
       state.savedBuildings = castDraft(
         Object.fromEntries(buildings.map((building) => [building.id, building])),

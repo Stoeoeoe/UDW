@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:sand_compacted",
+  "name": "Sand compacted",
+  "category": "floor",
+  "texture": "materials/sand_compacted.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

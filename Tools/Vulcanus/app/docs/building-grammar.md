@@ -130,9 +130,8 @@ Later rules override earlier ones, as in CSS. That lets a kit say "everything is
   ]
 },
 "openings": {
-  "frame": { "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 1,
-             "sillOverhangPixels": 4, "trim": "stone_dressed", "trimProjection": 0.05 },
-  "door": { "piece": "door_arch", "step": { "depthPixels": 7, "extraWidthPixels": 4 } },
+  "frame": { "trim": "stone_dressed" },  // sill and lintel sizes come from the kit's members
+  "door": { "piece": "door_arch", "surround": "door_surround_stone" },
   "pieces": { "smallWindow": "window_arch_glazed", "window": "window_arch_medium",
               "largeWindow": "window_arch_large", "vent": "vent_arch" },
   "placement": [
@@ -167,9 +166,8 @@ Later rules override earlier ones, as in CSS. That lets a kit say "everything is
   ]
 },
 "openings": {
-  "frame": { "jambWidthPixels": 2, "jambDepthPixels": 2, "sillHeightPixels": 2, "sillDepthPixels": 1,
-             "sillOverhangPixels": 2, "trim": "sandstone_dressed", "trimProjection": 0.05 },
-  "door": { "piece": "door_pointed_teal", "step": { "depthPixels": 7, "extraWidthPixels": 4 } },
+  "frame": { "trim": "sandstone_dressed" },  // sill and lintel sizes come from the kit's members
+  "door": { "piece": "door_pointed_teal", "surround": "door_surround_sandstone" },
   "pieces": { "smallWindow": "window_lattice_small", "window": "window_lattice_medium",
               "largeWindow": "window_lattice_large" },
   "placement": [
@@ -180,7 +178,7 @@ Later rules override earlier ones, as in CSS. That lets a kit say "everything is
 "roofs": {
   "kinds": ["flat"],
   "edges": [
-    { "edge": "parapet", "height": 0.5, "copingPixels": 2 },
+    { "edge": "parapet", "height": 0.5 },  // the coping member sizes its cap
     { "edge": "parapet", "when": { "role": "front" }, "merlons": { "pixels": 4, "gapPixels": 4, "heightPixels": 4 } }
   ]
 },

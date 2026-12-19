@@ -133,8 +133,8 @@ export function MassingView3D({ building, kit, tool, selection, onSelect, onChan
       if (active === 'window' || active === 'door') {
         controls.enabled = false;
         const point = onBlocks();
-        const at = point && wallEdgeAt(massing, point);
-        const placed = at && placedOpening(current, active, at);
+        const at = point && wallEdgeAt(massing, point, active === 'window');
+        const placed = at && placedOpening(current, active, at, latest.current.kit);
         if (!placed) return;
         if (placed.massing) latest.current.onChange(placed.massing);
         latest.current.onSelect(toSelection(placed.item));

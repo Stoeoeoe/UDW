@@ -86,12 +86,18 @@ namespace Core.World
             !_physicalBody.TryFindSupport(feet, HeightAt(feet), out var support, out _) ||
             _physicalBody.OverlappingObstacles(support).Length != 0;
 
-        internal bool HasClearWalk(Vector2 destinationFeet, out string obstruction)
+        internal bool HasClearWalk(Vector2 destinationFeet, out string obstruction) =>
+            HasClearWalk(_physicalBody.Position, destinationFeet, out obstruction);
+
+        internal bool HasClearWalkBetween(Vector2 startFeet, Vector2 destinationFeet) =>
+            _physicalBody.TryFindSupport(startFeet, HeightAt(startFeet), out var support, out _) &&
+            HasClearWalk(support, destinationFeet, out _);
+
+        private bool HasClearWalk(Vector3 support, Vector2 destinationFeet, out string obstruction)
         {
             // Follow the ramp as the walking body does. A single straight 3D cast would cut through the ramp.
             const float sampleDistance = 0.125f;
             const float maxRise = 0.22f;
-            var support = _physicalBody.Position;
             var start = (Vector2)support;
             int steps = Mathf.CeilToInt(Vector2.Distance(start, destinationFeet) / sampleDistance);
             for (int i = 1; i <= steps; i++)

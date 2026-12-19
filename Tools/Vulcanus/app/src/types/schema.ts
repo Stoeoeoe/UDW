@@ -50,6 +50,8 @@ export interface Project {
   itemClasses?: ItemClass[];
   // Project-level emotions, picked from dropdowns such as character portraits
   emotions?: Emotion[];
+  // Project-level predefined tags, offered for buildings and rooms
+  tags?: ProjectTag[];
   // Default layer definitions for maps
   layerDefinitions?: LayerDefinition[];
   // Project-level entity type definitions
@@ -539,6 +541,12 @@ export interface Emotion {
   id: string; // Namespaced id, e.g. "base:angry"
   name: string; // Display name shown in dropdowns
   icon: string; // Icon identifier shown next to the name
+}
+
+/** A predefined tag, such as luxurious: building kits key details to it, and furnishing steers by it. */
+export interface ProjectTag {
+  id: string; // The tag itself, e.g. "luxurious"
+  description?: string;
 }
 
 export interface DialogueType {

@@ -76,21 +76,31 @@ namespace Character
 
             var mapBounds = new RectInt(0, 0, grid.Width, grid.Height);
             var ladders = maps.CurrentMap.Ladders;
+            var indoor = terrain != null && terrain.IsIndoor;
             var found = GridPathfinder.TryFindPath(start, goal, mapBounds, (Vector2Int cell, out int cost) =>
             {
                 cost = 0;
-                if (!grid.Contains(cell) || IsBlocked(cell)) return false;
+                if (!grid.Contains(cell) || (!(indoor && cell == goal) && IsBlocked(cell))) return false;
                 cost = grid.GetCost(cell);
                 return true;
-            }, out var cells, out var totalCost, CanWalkStep);
+            }, out var cells, out var totalCost, CanWalkStep, mergeStraightRuns: !indoor);
 
             bool CanWalkStep(Vector2Int from, Vector2Int to)
             {
+                if (!grid.CanStep(from, to)) return false;
+                if (indoor)
+                {
+                    var fromFeet = from == start ? startFeet : maps.TileToVisualCenter(from);
+                    var toFeet = to == goal ? destinationFeet : maps.TileToVisualCenter(to);
+                    return terrain.HasClearWalkBetween(fromFeet, toFeet);
+                }
                 // These waypoints are executed as walks. A physically bound actor must use the ramp
                 // around the terrace face when the shorter grid path involves a ladder climb.
-                return grid.CanStep(from, to) && (terrain == null || from.x != to.x ||
-                    !ladders.Contains(from.y < to.y ? from : to));
+                return terrain == null || from.x != to.x || !ladders.Contains(from.y < to.y ? from : to);
             }
+
+            if (found && indoor && start == goal)
+                found = terrain.HasClearWalkBetween(startFeet, destinationFeet);
 
 #if UNITY_EDITOR
             NavigationDebug.Publish(start, goal, blocked, cells, found);

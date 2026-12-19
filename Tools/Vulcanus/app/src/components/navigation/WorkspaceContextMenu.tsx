@@ -64,6 +64,7 @@ interface WorkspaceContextMenuProps {
       | 'object'
       | 'island-element'
       | 'building-kit'
+      | 'material'
       | 'building'
       | 'dialogue'
       | 'cutscene',
@@ -165,6 +166,7 @@ export const CreateNewResourceDialog: React.FC<{
     | 'object'
     | 'island-element'
     | 'building-kit'
+    | 'material'
     | 'building';
   folderPath: string;
   onClose: () => void;
@@ -194,6 +196,8 @@ export const CreateNewResourceDialog: React.FC<{
         return useEditorStore.getState().islandElements.map(({ id }) => id);
       case 'building-kit':
         return useEditorStore.getState().buildingKits.map((kit) => kit.id);
+      case 'material':
+        return useEditorStore.getState().materials.map((material) => material.id);
       case 'building':
         return useEditorStore.getState().buildings.map((building) => building.id);
     }
@@ -282,6 +286,13 @@ export const CreateNewResourceDialog: React.FC<{
           onOpenDocument(createEditorResourceDocument({ type: 'building-kit', id, name }), {
             pin: true,
           });
+          break;
+        case 'material':
+          // The texture is chosen in the material editor.
+          await store.addMaterial({
+            formatVersion: 1, id, name, category: 'wall', texture: '', tilePixels: [32, 32], folderPath,
+          });
+          onOpenDocument(createEditorResourceDocument({ type: 'material', id, name }), { pin: true });
           break;
         case 'building': {
           if (archetypeId) {
@@ -406,6 +417,7 @@ function buildMenuItems(
       | 'object'
       | 'island-element'
       | 'building-kit'
+      | 'material'
       | 'building'
       | 'dialogue'
       | 'cutscene',
@@ -446,6 +458,7 @@ function buildMenuItems(
             | 'object'
             | 'island-element'
             | 'building-kit'
+            | 'material'
             | 'building'
             | 'dialogue'
             | 'cutscene',
