@@ -401,7 +401,7 @@ Shader "World/Ocean"
                 // Shadows are tested from beach height: the shadow test reads whole tile levels, and a beach tile the
                 // rounded shore leaves water in would otherwise shade that water; taller land still casts shadows on it.
                 if (PixelInShadowAt(input.positionWS - float3(0, 0, 1.0 / 16))) color *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color), alpha);
+                return half4(PixelDaylit(color, input.positionWS), alpha);
             }
             ENDHLSL
         }

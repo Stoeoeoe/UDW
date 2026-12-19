@@ -74,7 +74,7 @@ Shader "World/Model"
                 half3 color = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _Tint.rgb;
 
                 float3 normal = normalize(input.normalWS);
-                if (TransformWorldToViewDir(normal, true).z < _InnerLine) return half4(PixelDaylit(_LineColor.rgb), 1);
+                if (TransformWorldToViewDir(normal, true).z < _InnerLine) return half4(PixelDaylit(_LineColor.rgb, input.positionWS), 1);
                 float facing = dot(normal, _PixelSunDirection.xyz);
                 if (facing <= _AwayBelow)
                     color *= _PixelAwayTint.rgb;
@@ -82,7 +82,7 @@ Shader "World/Model"
                     color *= _PixelShadowTint.rgb;
                 else if (facing <= _HalfBelow)
                     color *= lerp(half3(1, 1, 1), _PixelAwayTint.rgb, _HalfStrength);
-                return half4(PixelDaylit(color), 1);
+                return half4(PixelDaylit(color, input.positionWS), 1);
             }
             ENDHLSL
         }

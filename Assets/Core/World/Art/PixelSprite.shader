@@ -60,7 +60,7 @@ Shader "World/Sprite"
                 color.rgb *= input.color.rgb;
                 if (PixelInShadowAt(input.positionWS))
                     color.rgb *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color.rgb), 1);
+                return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }
             ENDHLSL
         }

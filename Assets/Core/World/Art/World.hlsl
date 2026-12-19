@@ -14,10 +14,32 @@ half4 _PixelShadowTint;        // tops inside a cast shadow
 half4 _PixelDaylight;          // rgb: the time of day's colour; a: how much it applies (0 outside play)
 float4 _WorldOrigin;      // xy: world position of the maps' south-west corner
 
-// The lit colour at the time of day: multiplied by the daylight colour, once everything else is lit.
-half3 PixelDaylit(half3 color)
+// Local lights (PixelLight), those nearest the camera.
+#define PIXEL_MAX_LIGHTS 32
+float4 _PixelLightPositions[PIXEL_MAX_LIGHTS]; // xyz: where it shines from (height along -z); w: radius in tiles
+half4 _PixelLightColors[PIXEL_MAX_LIGHTS];
+float _PixelLightCount;
+
+// The local light falling on a point: two hard rings per light, full within half its radius and half out to it.
+half3 PixelLocalLight(float3 positionWS)
 {
-    return color * lerp(half3(1, 1, 1), _PixelDaylight.rgb, _PixelDaylight.a);
+    half3 light = 0;
+    for (int i = 0; i < (int)_PixelLightCount; i++)
+    {
+        float4 source = _PixelLightPositions[i];
+        float reach = distance(positionWS, source.xyz) / source.w;
+        light += _PixelLightColors[i].rgb * (reach < 0.5 ? 1.0 : reach < 1 ? 0.5 : 0.0);
+    }
+    return light;
+}
+
+// The lit colour at the time of day: multiplied by the daylight colour, once everything else is lit, and brightened by
+// local lights as far as the day is dark: not at all under white daylight, fully under black.
+half3 PixelDaylit(half3 color, float3 positionWS)
+{
+    half3 daylight = lerp(half3(1, 1, 1), _PixelDaylight.rgb, _PixelDaylight.a);
+    half darkness = 1 - max(daylight.r, max(daylight.g, daylight.b));
+    return color * min(daylight + PixelLocalLight(positionWS) * darkness, 1);
 }
 
 bool PixelInCastShadow(float2 positionWS)

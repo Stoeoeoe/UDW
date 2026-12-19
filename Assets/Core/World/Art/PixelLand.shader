@@ -288,7 +288,7 @@ Shader "World/Land"
                 float shadowHeight = shownHeight;
                 float2 shadowGround = shown + 0.5;
                 if (InShadow(shadowGround, shadowHeight)) color *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color), 1);
+                return half4(PixelDaylit(color, input.positionWS), 1);
             }
             ENDHLSL
         }

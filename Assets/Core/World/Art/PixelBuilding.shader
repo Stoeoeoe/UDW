@@ -63,7 +63,7 @@ Shader "World/Building"
                 // Start two texels off the surface so the building does not shadow itself in the occluder field.
                 else if (PixelInShadowAt(input.positionWS + normalWS * 0.125))
                     color.rgb *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color.rgb), 1);
+                return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }
             ENDHLSL
         }

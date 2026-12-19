@@ -241,7 +241,7 @@ Shader "World/Pond"
                 color = lerp(color, _GlintColor.rgb, ring * 0.8);
                 alpha = max(alpha, ring);
                 if (PixelInShadowAt(input.positionWS - float3(0, 0, 1.0 / 16))) color *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color), alpha);
+                return half4(PixelDaylit(color, input.positionWS), alpha);
             }
             ENDHLSL
         }

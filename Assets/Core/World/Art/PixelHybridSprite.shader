@@ -82,14 +82,14 @@ Shader "World/HybridSprite"
                     float3 normal = (surface - _ProxyCenter.xyz) * inverseRadii * inverseRadii;
                     float3 normalWS = normalize(float3(normal.xy, -normal.z));
                     if (dot(normalWS, _PixelSunDirection.xyz) <= _AwayBelow)
-                        return half4(PixelDaylit(color.rgb * _PixelAwayTint.rgb), 1);
+                        return half4(PixelDaylit(color.rgb * _PixelAwayTint.rgb, input.positionWS), 1);
                     // Step off the surface towards the sun so the canopy does not shadow its own lit side.
                     traceFrom = float3(surface.xy, -surface.z) + _PixelSunDirection.xyz * 0.25;
                 }
 
                 if (PixelInShadowAt(traceFrom))
                     color.rgb *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color.rgb), 1);
+                return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }
             ENDHLSL
         }

@@ -214,6 +214,11 @@ weather's override) daylight gradient over the day, as it does for the old maps'
 `_PixelDaylight`. Every World shader multiplies its final colour by it through `PixelDaylit` in `World.hlsl`. Its alpha
 says whether it applies: outside play it is clear, so the Scene view shows the plain light.
 
+`PixelLight` is a local light such as a torch: two hard rings of its colour, full within half its radius and half out
+to it, measured in 3D from a point `height` tiles above the object. It reaches through walls and cliffs. The 32 lights
+nearest the drawing camera go to the shaders (`_PixelLightPositions`, `_PixelLightColors`), where `PixelDaylit` adds
+them as far as the daylight is dark: not at noon, fully at night, and not outside play.
+
 ## Upright sprites
 
 Logic stays on XY. `UprightSprite` sits on a child of the logical object and stands its sprite upright in a plane
