@@ -275,6 +275,14 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     return `${relativeDir}/${filename}`;
   });
 
+  ipcMain.handle('app:fs-write-file', async (_event, { projectPath, relativePath, buffer }) => {
+    // Generated files the game imports, such as a building's bake; the path stays inside the project.
+    const filePath = path.resolve(projectPath, relativePath);
+    if (!filePath.startsWith(path.resolve(projectPath) + path.sep)) throw new Error(`${relativePath} lies outside the project.`);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, Buffer.from(buffer));
+  });
+
   ipcMain.handle('app:fs-read-asset', async (_event, { projectPath, relativePath }) => {
     const filePath = path.join(projectPath, relativePath);
     const data = await fs.readFile(filePath);

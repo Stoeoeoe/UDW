@@ -458,7 +458,7 @@ export async function loadArchitectureScene(
   }
 }
 
-type PreviewScene = NonNullable<Awaited<ReturnType<typeof loadArchitectureScene>>>;
+export type PreviewScene = NonNullable<Awaited<ReturnType<typeof loadArchitectureScene>>>;
 function lightGameHouse(
   { scene, model, lights, appearance }: PreviewScene, bounds: THREE.Box3, direction: THREE.Vector3,
 ) {
@@ -548,8 +548,13 @@ export function gameCameraUvs(model: THREE.Group) {
  * camera in tiles, the way its surface faces in view space, and which mesh it shows, counted from one. Cut-out sprites
  * keep their shapes.
  */
-function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
-  width: number, height: number): GeometryPasses {
+export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
+  width: number, height: number): GeometryPasses;
+export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
+  width: number, height: number, worldNormals: true): GeometryPasses & { normal: Float32Array };
+/** With `worldNormals`, also each pixel's surface normal in world space, turned toward the camera. */
+export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
+  width: number, height: number, worldNormals = false): GeometryPasses & { normal?: Float32Array } {
   const target = new THREE.WebGLRenderTarget(width, height);
   const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
   const passMaterials: THREE.ShaderMaterial[] = [];
@@ -568,8 +573,10 @@ function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
       vertexShader: `uniform mat3 uvTransform;
         varying vec2 cutoutUv;
         varying vec3 viewPosition;
+        varying vec3 worldPosition;
         void main() {
           cutoutUv = (uvTransform * vec3(uv, 1.0)).xy;
+          worldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
           vec4 view = modelViewMatrix * vec4(position, 1.0);
           viewPosition = view.xyz;
           gl_Position = projectionMatrix * view;
@@ -581,6 +588,7 @@ function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
         uniform vec3 piece;
         varying vec2 cutoutUv;
         varying vec3 viewPosition;
+        varying vec3 worldPosition;
         void main() {
           #ifdef USE_CUTOUT
             float alpha = texture2D(map, cutoutUv).a;
@@ -595,8 +603,13 @@ function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
           } else if (pass == 1) {
             vec3 normal = normalize(cross(dFdx(viewPosition), dFdy(viewPosition)));
             gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
-          } else {
+          } else if (pass == 2) {
             gl_FragColor = vec4(piece, 1.0);
+          } else {
+            // The game camera looks along -(0, 1, 1): up and south face it.
+            vec3 normal = normalize(cross(dFdx(worldPosition), dFdy(worldPosition)));
+            if (dot(normal, vec3(0.0, 1.0, 1.0)) < 0.0) normal = -normal;
+            gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
           }
         }`,
     });
@@ -616,10 +629,12 @@ function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   };
   try {
     const [depthBytes, facingBytes, pieceBytes] = [draw(0), draw(1), draw(2)];
+    const normalBytes = worldNormals ? draw(3) : undefined;
     const range = camera.far - camera.near;
     const depth = new Float32Array(width * height);
     const facing = new Float32Array(width * height * 3);
     const piece = new Uint32Array(width * height);
+    const normal = normalBytes && new Float32Array(width * height * 3);
     // The render target's rows run from the bottom.
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
@@ -627,9 +642,11 @@ function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
         const pixel = y * width + x;
         depth[pixel] = camera.near + range * (depthBytes[offset] + depthBytes[offset + 1] / 255) / 255;
         for (let axis = 0; axis < 3; axis++) facing[3 * pixel + axis] = facingBytes[offset + axis] / 127.5 - 1;
+        if (normal && normalBytes[offset + 3])
+          for (let axis = 0; axis < 3; axis++) normal[3 * pixel + axis] = normalBytes[offset + axis] / 127.5 - 1;
         piece[pixel] = (pieceBytes[offset] << 16) | (pieceBytes[offset + 1] << 8) | pieceBytes[offset + 2];
       }
-    return { depth, facing, piece, pixel: (camera.right - camera.left) / camera.zoom / width };
+    return { depth, facing, piece, pixel: (camera.right - camera.left) / camera.zoom / width, normal };
   } finally {
     for (const [part, material] of swapped) part.material = material;
     for (const material of passMaterials) material.dispose();
@@ -638,12 +655,11 @@ function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   }
 }
 
-export function drawGameCamera(
-  canvas: HTMLCanvasElement,
-  preview: PreviewScene,
-  pixelsPerTile: number,
-) {
-  const { scene, model, house, appearance } = preview;
+/**
+ * The game camera on the shown model: Unity's view, with a tile round the model and, with `castRoom`, room for the
+ * shadow it casts. `focus` is the view's centre, in tiles across and up the screen.
+ */
+export function gameCamera({ model, appearance }: PreviewScene, pixelsPerTile: number, castRoom: boolean) {
   const direction = new THREE.Vector3(appearance.sun.x, appearance.sun.y, appearance.sun.z);
   const viewBounds = new THREE.Box2();
   const bounds = new THREE.Box3();
@@ -655,13 +671,13 @@ export function drawGameCamera(
   viewBounds.expandByPoint(new THREE.Vector2(bounds.min.x, bounds.min.y - bounds.max.z));
   viewBounds.expandByPoint(new THREE.Vector2(bounds.max.x, bounds.max.y - bounds.min.z));
   const houseHeight = bounds.max.y - bounds.min.y;
-  if (house) {
+  if (castRoom) {
     const cast = (-houseHeight * direction.z) / direction.y;
     viewBounds.min.y -= Math.max(0, cast);
     viewBounds.max.y += Math.max(0, -cast);
   }
   const size = viewBounds.getSize(new THREE.Vector2()).addScalar(2);
-  if (house)
+  if (castRoom)
     size.x += (2 * houseHeight * Math.abs(direction.x)) / direction.y;
   const focus = viewBounds
     .getCenter(new THREE.Vector2())
@@ -682,7 +698,16 @@ export function drawGameCamera(
   camera.matrixWorldInverse.set(1, 0, 0, -focus.x, 0, 1, -1, -focus.y, 0, 1, 1, -100, 0, 0, 0, 1);
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
+  return { camera, focus, width, height, bounds, direction };
+}
 
+export function drawGameCamera(
+  canvas: HTMLCanvasElement,
+  preview: PreviewScene,
+  pixelsPerTile: number,
+) {
+  const { scene, model, house, appearance } = preview;
+  const { camera, width, height, bounds, direction } = gameCamera(preview, pixelsPerTile, house);
   const renderer = new THREE.WebGLRenderer({ alpha: true });
   const restoreLighting = house ? lightGameHouse(preview, bounds, direction) : undefined;
   try {
