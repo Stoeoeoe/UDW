@@ -19,6 +19,17 @@
       "pattern": "^$|\\.([pP][nN][gG]|[aA][sS][eE][pP][rR][iI][tT][eE]|[aA][sS][eE])$",
       "description": "Project-relative path of the texture, a PNG or an Aseprite file; empty while a new material has none. Its size is the tile plus the border ring on each side."
     },
+    "seasons": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The texture the material shows in a season, in place of texture: the same size, laid the same way. Seasons without one show texture.",
+      "properties": {
+        "spring": {"type": "string", "pattern": "\\.([pP][nN][gG]|[aA][sS][eE][pP][rR][iI][tT][eE]|[aA][sS][eE])$"},
+        "summer": {"type": "string", "pattern": "\\.([pP][nN][gG]|[aA][sS][eE][pP][rR][iI][tT][eE]|[aA][sS][eE])$"},
+        "autumn": {"type": "string", "pattern": "\\.([pP][nN][gG]|[aA][sS][eE][pP][rR][iI][tT][eE]|[aA][sS][eE])$"},
+        "winter": {"type": "string", "pattern": "\\.([pP][nN][gG]|[aA][sS][eE][pP][rR][iI][tT][eE]|[aA][sS][eE])$"}
+      }
+    },
     "tilePixels": {
       "type": "array",
       "items": {"type": "integer", "minimum": 1},

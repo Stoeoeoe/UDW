@@ -16,6 +16,7 @@ import { InspectorShell } from '../../common/InspectorShell';
 import { CompactInput, CompactNumberInput, CompactSelect, Field, InlineNumberPair } from '../../common/Fields';
 import { SectionLabel } from '../../common/Typography';
 import { ArchitecturePreview } from './ArchitecturePreview';
+import { SEASONS, SEASON_NAMES, type Season } from '../../../lib/seasons';
 
 const categoryNames: Record<BuildingMaterial['category'], string> = {
   wall: 'Wall', roof: 'Roof', floor: 'Floor', structure: 'Structure (timber, stone trim)', ornament: 'Ornament',
@@ -174,6 +175,15 @@ function MaterialWorkspace({ material }: { material: BuildingMaterial }) {
           </HStack>
         </VStack>
       </Field>
+      <SectionLabel>Seasons</SectionLabel>
+      {SEASONS.map((season) => (
+        <SeasonTexture key={season} material={material} season={season} imageSize={imageSize}
+          onChange={(path) => {
+            const seasons = { ...material.seasons, [season]: path };
+            if (!path) delete seasons[season];
+            set({ seasons: Object.keys(seasons).length ? seasons : undefined });
+          }} />
+      ))}
       <Field label="Repeating tile (pixels)" helperText="16 pixels make one tile.">
         <InlineNumberPair labels={['W', 'H']} values={material.tilePixels} min={1}
           onChange={(tilePixels) => set({ tilePixels })} />
@@ -353,5 +363,45 @@ function HouseSample({ material }: { material: BuildingMaterial }) {
         </Box>
       )}
     </VStack>
+  );
+}
+
+/**
+ * The texture the material shows in one season, in place of its own, with a check that it has the same size.
+ * `imageSize` is the size of the material's own texture.
+ */
+function SeasonTexture({ material, season, imageSize, onChange }: {
+  material: BuildingMaterial; season: Season; imageSize?: [number, number]; onChange: (path: string | undefined) => void;
+}) {
+  const projectPath = useEditorStore((state) => state.projectPath);
+  const path = material.seasons?.[season] ?? '';
+  const texture = useTexture(path);
+  const [fileError, setFileError] = useState('');
+  const size = texture.bitmap && [texture.bitmap.width, texture.bitmap.height];
+  const sizeProblem = size && imageSize && (size[0] !== imageSize[0] || size[1] !== imageSize[1])
+    ? `The ${SEASON_NAMES[season].toLowerCase()} texture is ${size.join(' × ')} pixels; it needs the material's ${imageSize.join(' × ')}.`
+    : undefined;
+  const choose = async () => {
+    setFileError('');
+    try {
+      const chosen = projectPath && (await chooseMaterialTexture(projectPath));
+      if (chosen) onChange(chosen);
+    } catch (failure) {
+      setFileError(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
+  return (
+    <Field label={SEASON_NAMES[season]}>
+      <VStack align="stretch" spacing={1}>
+        <Text fontSize="xs" fontFamily="mono" noOfLines={1} title={path}>{path || "Shows the material's texture"}</Text>
+        <HStack>
+          <Button size="xs" leftIcon={<FiFolder />} onClick={() => void choose()}>Choose…</Button>
+          <Button size="xs" isDisabled={!path} onClick={() => onChange(undefined)}>Clear</Button>
+        </HStack>
+        {[fileError, texture.error, sizeProblem].filter(Boolean).map((problem) => (
+          <Text key={problem} role="alert" fontSize="xs" color="editorDangerText">{problem}</Text>
+        ))}
+      </VStack>
+    </Field>
   );
 }

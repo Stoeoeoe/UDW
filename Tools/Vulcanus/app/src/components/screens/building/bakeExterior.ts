@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building } from '../../../types/building';
-import { assembleArchitectureShell, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
+import { assembleArchitectureShell, kitInSeason, kitSeasons, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { buildingColorFilter, inkBuildingSilhouette, inkGeometryEdges, type GeometryPasses } from '../../../lib/buildings/buildingArt';
 import { blockHeight, exteriorTiles } from '../../../lib/buildings/exterior';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../../lib/buildings/exteriorBake';
 import { fileSystem } from '../../../lib/fileSystem';
 import type { GameLight } from '../../../lib/gameLight';
+import type { Season } from '../../../lib/seasons';
 import { resourceIdToFileStem } from '../../../lib/resourceIds';
 import { useEditorStore } from '../../../store/useEditorStore';
 import {
@@ -194,21 +195,44 @@ export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene
 }
 
 /**
+ * The building's colour image in each of the kit's seasons (see `kitSeasons`) that looks different from `own`, the
+ * colour image with the materials' own textures.
+ */
+async function seasonColors(building: Building, kit: ArchitectureKit, own: ImageData) {
+  const colors: { season: Season; color: ImageData }[] = [];
+  for (const season of kitSeasons(kit)) {
+    const seasonal = kitInSeason(kit, season);
+    const preview = await loadArchitectureScene(seasonal, assembleArchitectureShell(building, seasonal), building, () => true);
+    if (!preview) throw new Error(`${building.name} could not be drawn in ${season}.`);
+    try {
+      const { color } = drawUnlit(preview, building, seasonal);
+      if (color.data.some((value, index) => value !== own.data[index])) colors.push({ season, color });
+    } finally {
+      preview.dispose();
+    }
+  }
+  return colors;
+}
+
+/**
  * Bakes the building's exterior for the game into `buildings/baked/<building>/`: `exterior.png`, the colours and lines
- * through the game camera without light; `exterior_normal.png`, each pixel's surface normal; `exterior.glb`, the
- * shown surfaces with texture coordinates on those images; `exterior_height.png`, the footprint's top heights seen from
- * above; and `exterior.vbake`, the bake's description. Returns the
- * folder.
+ * through the game camera without light; `exterior_<season>.png` the same in each season whose material textures change
+ * it; `exterior_normal.png`, each pixel's surface normal; `exterior.glb`, the shown surfaces with texture coordinates on
+ * those images; `exterior_height.png`, what stands over the ground seen from above; and `exterior.vbake`, the bake's
+ * description. Returns the folder.
  */
 export async function bakeExterior(building: Building, kit: ArchitectureKit) {
   const preview = await loadArchitectureScene(kit, assembleArchitectureShell(building, kit), building, () => true);
   if (!preview) throw new Error(`${building.name} could not be drawn.`);
   try {
     const { view, color, normal, heights, glb } = await drawExterior(preview, building, kit);
+    const seasons = await seasonColors(building, kit, color);
     const prefix = useEditorStore.getState().project?.idPrefix;
     const folder = `buildings/baked/${resourceIdToFileStem(building.id, prefix)}`;
-    const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile, heights.corner);
+    const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile, heights.corner, seasons.map(({ season }) => season));
     await fileSystem.saveProjectFile(`${folder}/exterior.png`, await png(color.data, view.width, view.height));
+    for (const { season, color: seasonal } of seasons)
+      await fileSystem.saveProjectFile(`${folder}/exterior_${season}.png`, await png(seasonal.data, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior_normal.png`, await png(normal, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/exterior_height.png`, await png(heights.image, heights.width, heights.height));
     await fileSystem.saveProjectFile(`${folder}/exterior.glb`, new Blob([glb]));

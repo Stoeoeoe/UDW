@@ -6,6 +6,12 @@
   "required": ["buildingId", "pixelsPerTile", "image", "meshOrigin", "footprint", "entrance", "heights"],
   "properties": {
     "buildingId": { "type": "string", "description": "The baked building's ID." },
+    "seasons": {
+      "type": "array",
+      "description": "The seasons in which the building looks different, each with its colour image exterior_<season>.png beside exterior.png; other seasons show exterior.png.",
+      "items": { "enum": ["spring", "summer", "autumn", "winter"] },
+      "uniqueItems": true
+    },
     "pixelsPerTile": { "type": "integer", "minimum": 1 },
     "image": {
       "type": "object",

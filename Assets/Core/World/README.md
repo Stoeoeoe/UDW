@@ -280,6 +280,10 @@ coordinates point at each vertex's pixel on those images, so the building shows 
 same camera, lines included, while its depth sorts it against characters. The prefab's origin is the massing blocks'
 south-west corner on the ground.
 
+A bake that lists `seasons` has a colour image per listed season, `exterior_<season>.png`, each imported as a material of
+its own. The prefab's `SeasonalBuilding` swaps to the material of `TileSeason.Current` and back to the base material in
+other seasons, as `SeasonalSprite` does for objects; the Scene view's season switch applies it too.
+
 `World/Building` lights the colours like `World/Lit`: a pixel whose baked normal turns away from the sun takes the away
 tint, the rest are traced towards the sun for cast shadows. With a high sun every face that the camera sees is lit, so
 the building shows its baked colours.

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { RESOURCE_ID_PATTERN } from '../resourceIds';
 
+const texturePath = z.string().regex(/\.(png|aseprite|ase)$/i);
+
 export const MATERIAL_CATEGORIES = ['wall', 'roof', 'floor', 'structure', 'ornament'] as const;
 
 const pixelSize = z.tuple([z.number().int().positive(), z.number().int().positive()]) as unknown as z.ZodType<
@@ -19,6 +21,16 @@ export const buildingMaterialSchema = z.strictObject({
   category: z.enum(MATERIAL_CATEGORIES),
   /** Project-relative path of the texture, a PNG or an Aseprite file; empty while a new material has none. */
   texture: z.string().regex(/^$|\.(png|aseprite|ase)$/i),
+  /**
+   * The texture the material shows in a season, in place of `texture`: the same size, laid the same way. Seasons
+   * without one show `texture`.
+   */
+  seasons: z.strictObject({
+    spring: texturePath.optional(),
+    summer: texturePath.optional(),
+    autumn: texturePath.optional(),
+    winter: texturePath.optional(),
+  }).optional(),
   /** Size of the repeating tile in art pixels, without the border ring. */
   tilePixels: pixelSize,
   /** A ring of drawn border texels round the repeating tile, laid on trim edges as a 9-slice. */

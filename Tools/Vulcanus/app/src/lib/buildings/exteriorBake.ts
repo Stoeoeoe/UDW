@@ -1,5 +1,6 @@
 import type { Building } from '../../types/building';
 import type { GameLight } from '../gameLight';
+import type { Season } from '../seasons';
 import { footprintCells } from './mapPlacement';
 
 /**
@@ -170,11 +171,11 @@ export function heightImage(top: Float32Array, bottom: Float32Array, width: numb
 }
 
 /**
- * The bake's description for the game: its image on screen, the tiles it stands on, where the mesh's origin is and
- * where the height image's north-west corner lies in the scene.
+ * The bake's description for the game: its image on screen, the tiles it stands on, where the mesh's origin is, where
+ * the height image's north-west corner lies in the scene and the `seasons` with a colour image of their own.
  */
 export function exteriorBakeManifest(building: Building, view: BakeView, pixelsPerTile: number,
-  heights: { x: number; z: number }) {
+  heights: { x: number; z: number }, seasons: readonly Season[] = []) {
   const massing = building.massing;
   if (!massing) throw new Error(`${building.name} has no massing to bake.`);
   return {
@@ -186,6 +187,7 @@ export function exteriorBakeManifest(building: Building, view: BakeView, pixelsP
     footprint: footprintCells(building),
     entrance: { x: massing.entrance.x, y: massing.entrance.y },
     heights,
+    ...(seasons.length > 0 && { seasons: [...seasons] }),
     ...(building.interiorMapId && { interiorMapId: building.interiorMapId }),
   };
 }

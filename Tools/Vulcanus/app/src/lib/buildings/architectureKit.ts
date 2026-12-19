@@ -8,6 +8,7 @@ import { initialKitAppearance, type KitAppearance, type MemberProfile } from './
 import type { WallTint } from './wallAdornments';
 import { appendTrimBox, assembleExterior, exteriorProblems, ringOf } from './exterior';
 import type { BuildingMaterial } from './buildingMaterial';
+import { SEASONS, type Season } from '../seasons';
 
 /** Art pixels of deck kept clear between roof props and any parapet. */
 export const ROOF_PROP_CLEARANCE = 2;
@@ -94,7 +95,18 @@ export function kitMaterial(material: BuildingMaterial, pixelsPerTile: number): 
     ...(material.ridge && { ridge: material.ridge }),
     ...(material.edges && { edges: material.edges }),
     ...(material.fallLine && { fallLine: material.fallLine }),
+    ...(material.seasons && { seasons: material.seasons }),
   };
+}
+
+/** The kit as it looks in `season`: each material that has a texture for it shows that one. */
+export function kitInSeason(kit: ArchitectureKit, season: Season): ArchitectureKit {
+  return { ...kit, materials: kit.materials.map((material) => ({ ...material, file: material.seasons?.[season] ?? material.file })) };
+}
+
+/** The seasons in which some material of the kit shows a texture of its own. */
+export function kitSeasons(kit: ArchitectureKit): Season[] {
+  return SEASONS.filter((season) => kit.materials.some((material) => material.seasons?.[season]));
 }
 
 export function parseArchitectureKit(source: string, json: unknown, library: BuildingMaterial[]): ArchitectureKit {

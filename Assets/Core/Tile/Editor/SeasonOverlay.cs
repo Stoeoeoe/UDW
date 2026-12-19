@@ -38,10 +38,11 @@ namespace Core.Tile.Editor
             ApplyObjects();
         }
 
-        // Objects follow the season by themselves only while playing.
+        // Objects and buildings follow the season by themselves only while playing.
         private static void ApplyObjects()
         {
             foreach (var sprite in Object.FindObjectsByType<SeasonalSprite>(FindObjectsInactive.Include)) sprite.Apply();
+            foreach (var building in Object.FindObjectsByType<SeasonalBuilding>(FindObjectsInactive.Include)) building.Apply();
         }
 
         [InitializeOnLoadMethod]
