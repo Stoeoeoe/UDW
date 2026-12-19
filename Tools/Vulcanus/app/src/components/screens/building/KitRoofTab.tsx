@@ -3,7 +3,7 @@ import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { availableKitPieces, KIT_ROOF_KINDS, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import { Field } from '../../common/Fields';
 import { labelFor, type useAppearanceEditing } from './kitAppearanceEditing';
-import { ColorField, KitRow, KitSection, PieceSelect, SliderField, ToggleGroup } from './KitFields';
+import { KitRow, KitSection, PieceSelect, SliderField, ToggleGroup } from './KitFields';
 
 const kindNames = { gable: 'Gable', hip: 'Hip', shed: 'Shed', flat: 'Flat' };
 
@@ -20,9 +20,6 @@ export function KitRoofTab({ kit, appearance, change }: {
   const slider = (key: keyof KitAppearance['roof'] & string, min: number, max: number, step: number) => (
     <SliderField label={labelFor(key)} value={roof[key] as number} min={min} max={max} step={step}
       onChange={(value) => change('roof', key, value)} />
-  );
-  const color = (key: 'lightFace' | 'shadeFace' | 'underside') => (
-    <ColorField label={labelFor(key)} value={roof[key]} onChange={(value) => change('roof', key, value)} />
   );
   const piece = (key: keyof KitAppearance['pieces'] & string, empty = 'None') => (
     <PieceSelect label={labelFor(key)} value={pieces[key]} empty={empty}
@@ -49,7 +46,6 @@ export function KitRoofTab({ kit, appearance, change }: {
             {piece('roofMaterial', 'Use mesh material')}
             {piece('ridgeMaterial', 'Match roof')}
           </KitRow>
-          <KitRow>{color('lightFace')}{color('shadeFace')}{color('underside')}</KitRow>
           {slider('shadeVariation', 0, 20, 1)}
           {slider('mossAmount', 0, 1, 0.05)}
           {slider('chipAmount', 0, 1, 0.05)}

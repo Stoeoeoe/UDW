@@ -596,6 +596,20 @@ namespace Core.World
             collider.size = footprint.size;
         }
 
+        /// <summary>A baked building on its ground level, with a solid box on each tile it blocks.</summary>
+        public void CreateBuilding(VulcanusImportedMap.PlacedBuilding placed, int level, IEnumerable<Vector2Int> blocked)
+        {
+            var building = UnityEngine.Object.Instantiate(placed.building.gameObject, _parent, false);
+            building.name = $"{placed.building.BuildingId} ({placed.instanceId})";
+            building.transform.position = (Vector3)(Origin + placed.origin) + Vector3.back * level;
+            foreach (var tile in blocked)
+            {
+                var box = building.AddComponent<BoxCollider2D>();
+                box.offset = tile - placed.origin + new Vector2(0.5f, 0.5f);
+                box.size = Vector2.one;
+            }
+        }
+
         /// <summary>Texels per side of the cells collision is traced on.</summary>
         private const int CollisionCell = 4;
 

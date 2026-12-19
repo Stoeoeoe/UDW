@@ -240,5 +240,11 @@
       "id": "luxurious",
       "description": "A well-off household's building, with finer details such as the gable apex ornament."
     }
-  ]
+  ],
+  "gameLight": {
+    "shadowEast": 0.6,
+    "shadowNorth": 0.3,
+    "awayTint": "#b8b8e6",
+    "shadowTint": "#858ccc"
+  }
 }

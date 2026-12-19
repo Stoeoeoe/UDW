@@ -295,6 +295,8 @@ function turnedPlan(building: Building): Building {
             : block.roof.kind === 'shed' ? { ...block.roof, side: TURNED_SIDE[block.roof.side] } : block.roof,
         })),
         ...(massing.holes && { holes: massing.holes.map(area) }),
+        ...(massing.walls && { walls: massing.walls.map((wall) => ({ ...wall, points: wall.points.map(cell),
+          ...(wall.gates && { gates: wall.gates.map(cell) }) })) }),
         entrance: face(massing.entrance),
         ...(massing.doors && { doors: massing.doors.map(face) }),
         ...(massing.windows && { windows: massing.windows.map((window) => ({ ...face(window), feature: undefined })) }),

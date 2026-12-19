@@ -435,6 +435,27 @@ export class FileSystemManager {
     }
   }
 
+  /** Write a generated file at `relativePath` in the project, such as a building's bake for the game. */
+  async saveProjectFile(relativePath: string, blob: Blob): Promise<void> {
+    if (!/^[a-z0-9_~-]+(\/[a-z0-9_~.-]+)+$/i.test(relativePath) || relativePath.includes('..'))
+      throw new Error(`Invalid project file "${relativePath}".`);
+    if (this.isElectron()) {
+      await window.ipcRenderer.invoke('app:fs-write-file', {
+        projectPath: this.projectPath,
+        relativePath,
+        buffer: new Uint8Array(await blob.arrayBuffer()),
+      });
+      return;
+    }
+    if (!this.projectRoot) throw new Error('No project open.');
+    const parts = relativePath.split('/');
+    let dir = this.projectRoot;
+    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part, { create: true });
+    const writable = await (await dir.getFileHandle(parts.at(-1)!, { create: true })).createWritable();
+    await writable.write(blob);
+    await writable.close();
+  }
+
   /**
    * Load an asset file as a Blob
    */

@@ -18,9 +18,6 @@ MonoBehaviour:
   cliffMaterial: {fileID: 2100000, guid: d5fd3ceef3806124ea2d0f45d426c30b, type: 2}
   cliffShadowMaterial: {fileID: 2100000, guid: 506a4ec907481d0498d64e07b15169d1, type: 2}
   ladderSprite: {fileID: 21300000, guid: 17e13d3e0828ee642aa1908c01db7b38, type: 3}
-  shadowPerLevel: {x: 0, y: 0.3}
-  awayTint: {r: 0.72, g: 0.72, b: 0.9, a: 1}
-  shadowTint: {r: 0.52, g: 0.55, b: 0.8, a: 1}
   spriteMaterial: {fileID: 2100000, guid: c684f511939120d468997b248490943e, type: 2}
   airShadows:
   - {fileID: 21300000, guid: 38c2a637c9c5bce42975dbab84c7b5c8, type: 3}

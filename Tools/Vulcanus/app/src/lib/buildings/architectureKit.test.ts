@@ -116,8 +116,6 @@ it('cuts holes through blocks, stacks storeys and opens the entrance on any side
   const walls = assembleArchitectureShell(court, kit).find(({ id }) => id === 'exterior-wall')!.surface!.vertices;
   const depth = 10;
   expect(walls.some((x, i) => i % 3 === 0 && x === 4 && walls[i + 2] === 2 - depth)).toBe(true);
-  expect(validateBuildingPlan(withMassing({ holes: [{ id: 'cut', x: 0, y: 3, width: 11, depth: 3 }] }), kit))
-    .toContain('Blocks must share a wall or overlap, and holes must not split them.');
 
   const side = withMassing({ entrance: { ...massing.entrance, x: 6, y: 9, side: 'east' } });
   expect(validateBuildingPlan(side, kit)).toEqual([]);
@@ -186,6 +184,16 @@ it('builds parapets, a front frieze and roof props on a flat massing block, and 
   const merlonBase = wallHeight + look.parapetHeight + members.coping.thickness / desertKit.pixelsPerTile;
   expect(shell.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase).length).toBeGreaterThan(8);
   expect(shell.some(({ castShadow, roof }) => castShadow && roof)).toBe(true);
+
+  // A kit may pave its decks and crenellate only the front parapet.
+  const frontOnly = { ...desertKit, appearance: { ...desertKit.appearance, roof: { ...look, merlonSides: false },
+    pieces: { ...pieces, deck: pieces.foundation } } };
+  const paved = assembleArchitectureShell(flat(), frontOnly).filter(({ interiorOnly }) => !interiorOnly);
+  expect(paved.find(({ id }) => id === 'exterior-deck')!.material).toBe(pieces.foundation);
+  const frontMerlons = paved.filter(({ material, position }) => material === pieces.wall && position[1] === merlonBase);
+  expect(frontMerlons.length).toBeGreaterThan(4);
+  // The front parapet runs along the block's south edge, the plan's last row.
+  expect(frontMerlons.every(({ position }) => position[2] > -0.5)).toBe(true);
 
   const court = assembleArchitectureShell(flat(true), desertKit).filter(({ interiorOnly }) => !interiorOnly);
   // The rims round the court have no merlons, no frieze, and reach across the corners they meet.
@@ -449,6 +457,46 @@ describe('the Mediterranean terrace house', () => {
     const timber = kit.materials.find(({ id }) => id === 'base:timber')!;
     expect(timber).toMatchObject({ file: 'materials/timber.aseprite', borderPixels: 1 });
     expect(timber.pixels).toEqual(timber.repeatTiles.map((tiles) => tiles * 16 + 2));
+  });
+
+  it('walls a block that stands apart from the rest of the massing', () => {
+    const plan = farmhouse();
+    plan.floors[0].rooms[0].floor = 'base:terracotta_floor';
+    plan.floors[0].rooms[1].floor = 'base:wood_floor';
+    const shed = { id: 'shed', x: 8, y: 1, width: 3, depth: 2, storeys: 1, roof: { kind: 'gable' as const, ridge: 'x' as const, rise: 1 } };
+    const complex = { ...plan, massing: { ...plan.massing!, blocks: [...plan.massing!.blocks, shed] } };
+    expect(architecturePlanProblems(complex, kit)).toEqual([]);
+    const walls = assembleArchitectureShell(complex, kit).find(({ id }) => id === 'exterior-wall')!.surface!.vertices;
+    // The shed's west wall stands at x 8, clear of the house's east wall at x 6.
+    expect(walls.some((x, i) => i % 3 === 0 && x === 8)).toBe(true);
+    expect(walls.some((x, i) => i % 3 === 0 && x === 6)).toBe(true);
+  });
+
+  it('walls a yard round the house with a gate, and blocks the wall on the map', () => {
+    const plan = farmhouse();
+    plan.floors[0].rooms[0].floor = 'base:terracotta_floor';
+    plan.floors[0].rooms[1].floor = 'base:wood_floor';
+    const house = plan.massing!;
+    // The house moves into the yard: the yard's south wall runs a tile in front of it, with a gate before the door.
+    const moved = { ...house, blocks: house.blocks.map((block) => ({ ...block, x: 1, y: 1 })),
+      entrance: { ...house.entrance, x: 5, y: 4 }, windows: house.windows!.map((window) => ({ ...window, x: 2, y: 4 })) };
+    const yard = { id: 'yard', closed: true, gates: [{ x: 5, y: 6 }],
+      points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 6 }, { x: 0, y: 6 }] };
+    const walled = { ...plan, massing: { ...moved, walls: [yard] } };
+    const coping = 'base:stone_dressed';
+    const withLook = { ...kit, appearance: { ...kit.appearance,
+      compoundWall: { ...kit.appearance.compoundWall, coping, pillarEvery: 0 } } };
+    expect(architecturePlanProblems(walled, withLook)).toEqual([]);
+    // The yard's south wall stands at the middle of row 6, a tile and a half in front of the house front at row 5.
+    const south = assembleArchitectureShell(walled, withLook)
+      .filter(({ id, position }) => id === 'exterior_wall' && position[2] === 6.5 - 5);
+    // Two runs either side of the gate and the pillars flanking it and at the corners, each with its coping.
+    const standing = south.filter(({ position }) => position[1] === 0);
+    expect(standing).toHaveLength(6);
+    expect(south.filter(({ material }) => material === coping)).toHaveLength(6);
+    const cells = footprintCollisionCells(walled, { x: 0, y: 0, id: 'farm', buildingId: walled.id });
+    expect(cells).toContainEqual({ x: 4, y: 6 });
+    expect(cells).not.toContainEqual({ x: 5, y: 6 });
   });
 
   it('builds two rooms with distinct floors, a partition door and open windows', () => {

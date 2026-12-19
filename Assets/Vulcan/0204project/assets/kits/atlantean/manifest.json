@@ -1,0 +1,3827 @@
+{
+  "version": 1,
+  "pixelsPerTile": 16,
+  "unitsPerTile": 1,
+  "upAxis": "Y",
+  "blend": "blender~/pieces.blend",
+  "geometryCatalog": "geometry/catalog.glb",
+  "geometry": [
+    {
+      "id": "exterior_wall",
+      "category": "wall",
+      "file": "geometry/exterior_wall.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.2
+        ],
+        [
+          2,
+          3,
+          0.2
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        3,
+        0.4
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "interior_wall",
+      "category": "wall",
+      "file": "geometry/interior_wall.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.1
+        ],
+        [
+          2,
+          3,
+          0.1
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        3,
+        0.2
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "arched_doorway",
+      "category": "wall",
+      "file": "geometry/arched_doorway.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.2
+        ],
+        [
+          2,
+          3,
+          0.2
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        3,
+        0.4
+      ],
+      "triangles": 64
+    },
+    {
+      "id": "arched_window",
+      "category": "wall",
+      "file": "geometry/arched_window.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.2
+        ],
+        [
+          2,
+          3,
+          0.2
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        3,
+        0.4
+      ],
+      "triangles": 68
+    },
+    {
+      "id": "wall_niche",
+      "category": "wall",
+      "file": "geometry/wall_niche.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -1.5,
+          0,
+          -0.3
+        ],
+        [
+          1.5,
+          3,
+          0.3
+        ]
+      ],
+      "sizeTiles": [
+        3,
+        3,
+        0.6
+      ],
+      "triangles": 64
+    },
+    {
+      "id": "arcade",
+      "category": "wall",
+      "file": "geometry/arcade.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -1.2,
+          0,
+          -0.25
+        ],
+        [
+          1.2,
+          3,
+          0.25
+        ]
+      ],
+      "sizeTiles": [
+        2.4,
+        3,
+        0.5
+      ],
+      "triangles": 64
+    },
+    {
+      "id": "buttress",
+      "category": "wall",
+      "file": "geometry/buttress.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          -0.7,
+          0,
+          -0.4
+        ],
+        [
+          0.7,
+          3,
+          0.4
+        ]
+      ],
+      "sizeTiles": [
+        1.4,
+        3,
+        0.8
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "floor_slab",
+      "category": "structure",
+      "file": "geometry/floor_slab.glb",
+      "material": "atlantean:sea_paving",
+      "bounds": [
+        [
+          -2,
+          0,
+          -2
+        ],
+        [
+          2,
+          0.2,
+          2
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        0.2,
+        4
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "foundation",
+      "category": "structure",
+      "file": "geometry/foundation.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -2.1,
+          0,
+          -2.1
+        ],
+        [
+          2.1,
+          0.9,
+          2.1
+        ]
+      ],
+      "sizeTiles": [
+        4.2,
+        0.9,
+        4.2
+      ],
+      "triangles": 28
+    },
+    {
+      "id": "stepped_plinth",
+      "category": "structure",
+      "file": "geometry/stepped_plinth.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -2.2,
+          0,
+          -2.2
+        ],
+        [
+          2.2,
+          0.7,
+          2.2
+        ]
+      ],
+      "sizeTiles": [
+        4.4,
+        0.7,
+        4.4
+      ],
+      "triangles": 44
+    },
+    {
+      "id": "barrel_vault",
+      "category": "roof",
+      "file": "geometry/barrel_vault.glb",
+      "material": "atlantean:teal_shingles",
+      "bounds": [
+        [
+          -2,
+          0,
+          -2
+        ],
+        [
+          2,
+          2,
+          2
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        2,
+        4
+      ],
+      "triangles": 132
+    },
+    {
+      "id": "dome",
+      "category": "roof",
+      "file": "geometry/dome.glb",
+      "material": "atlantean:teal_shingles",
+      "bounds": [
+        [
+          -1.791332,
+          0,
+          -1.791333
+        ],
+        [
+          1.791332,
+          1.791332,
+          1.791333
+        ]
+      ],
+      "sizeTiles": [
+        3.582665,
+        1.791332,
+        3.582666
+      ],
+      "triangles": 1148
+    },
+    {
+      "id": "doric_column",
+      "category": "structure",
+      "file": "geometry/doric_column.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.5,
+          0,
+          -0.5
+        ],
+        [
+          0.5,
+          3,
+          0.5
+        ]
+      ],
+      "sizeTiles": [
+        1,
+        3,
+        1
+      ],
+      "triangles": 340
+    },
+    {
+      "id": "ionic_column",
+      "category": "structure",
+      "file": "geometry/ionic_column.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.65,
+          0,
+          -0.5
+        ],
+        [
+          0.65,
+          3,
+          0.5
+        ]
+      ],
+      "sizeTiles": [
+        1.3,
+        3,
+        1
+      ],
+      "triangles": 404
+    },
+    {
+      "id": "square_pillar",
+      "category": "structure",
+      "file": "geometry/square_pillar.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.45,
+          0,
+          -0.45
+        ],
+        [
+          0.45,
+          3,
+          0.45
+        ]
+      ],
+      "sizeTiles": [
+        0.9,
+        3,
+        0.9
+      ],
+      "triangles": 44
+    },
+    {
+      "id": "stairs",
+      "category": "structure",
+      "file": "geometry/stairs.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.7,
+          0,
+          -1.2
+        ],
+        [
+          0.7,
+          1.5,
+          1.2
+        ]
+      ],
+      "sizeTiles": [
+        1.4,
+        1.5,
+        2.4
+      ],
+      "triangles": 52
+    },
+    {
+      "id": "balcony",
+      "category": "structure",
+      "file": "geometry/balcony.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -1.5,
+          0,
+          -0.7
+        ],
+        [
+          1.5,
+          1.2,
+          0.7
+        ]
+      ],
+      "sizeTiles": [
+        3,
+        1.2,
+        1.4
+      ],
+      "triangles": 144
+    },
+    {
+      "id": "pergola",
+      "category": "structure",
+      "file": "geometry/pergola.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -1.5,
+          0,
+          -1.5
+        ],
+        [
+          1.5,
+          2.8,
+          1.5
+        ]
+      ],
+      "sizeTiles": [
+        3,
+        2.8,
+        3
+      ],
+      "triangles": 240
+    },
+    {
+      "id": "pediment",
+      "category": "structure",
+      "file": "geometry/pediment.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.2
+        ],
+        [
+          2,
+          1.3,
+          0.2
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        1.3,
+        0.4
+      ],
+      "triangles": 24
+    },
+    {
+      "id": "roof_ridge",
+      "category": "roof",
+      "file": "geometry/roof_ridge.glb",
+      "material": "atlantean:bronze_ridge",
+      "bounds": [
+        [
+          -0.3,
+          0,
+          -2
+        ],
+        [
+          0.3,
+          0.3,
+          2
+        ]
+      ],
+      "sizeTiles": [
+        0.6,
+        0.3,
+        4
+      ],
+      "triangles": 84
+    },
+    {
+      "id": "eave_trim",
+      "category": "structure",
+      "file": "geometry/eave_trim.glb",
+      "material": "atlantean:bronze_edge",
+      "bounds": [
+        [
+          -0.2,
+          0,
+          -2
+        ],
+        [
+          0.2,
+          0.4,
+          2
+        ]
+      ],
+      "sizeTiles": [
+        0.4,
+        0.4,
+        4
+      ],
+      "triangles": 20
+    },
+    {
+      "id": "ramp",
+      "category": "structure",
+      "file": "geometry/ramp.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -1.2,
+          0,
+          -0.7
+        ],
+        [
+          1.2,
+          1.2,
+          0.7
+        ]
+      ],
+      "sizeTiles": [
+        2.4,
+        1.2,
+        1.4
+      ],
+      "triangles": 8
+    },
+    {
+      "id": "timber_beam",
+      "category": "structure",
+      "file": "geometry/timber_beam.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.15
+        ],
+        [
+          2,
+          0.4,
+          0.15
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        0.4,
+        0.3
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "diagonal_brace",
+      "category": "structure",
+      "file": "geometry/diagonal_brace.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -1.05,
+          0,
+          -0.15
+        ],
+        [
+          1.05,
+          2.1,
+          0.15
+        ]
+      ],
+      "sizeTiles": [
+        2.1,
+        2.1,
+        0.3
+      ],
+      "triangles": 16
+    },
+    {
+      "id": "railing",
+      "category": "structure",
+      "file": "geometry/railing.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -1.5,
+          0,
+          -0.15
+        ],
+        [
+          1.5,
+          1.2,
+          0.15
+        ]
+      ],
+      "sizeTiles": [
+        3,
+        1.2,
+        0.3
+      ],
+      "triangles": 144
+    },
+    {
+      "id": "canopy",
+      "category": "structure",
+      "file": "geometry/canopy.glb",
+      "material": "atlantean:teal_cloth",
+      "bounds": [
+        [
+          -1.3,
+          0,
+          -0.85
+        ],
+        [
+          1.3,
+          2.1,
+          0.85
+        ]
+      ],
+      "sizeTiles": [
+        2.6,
+        2.1,
+        1.7
+      ],
+      "triangles": 60
+    },
+    {
+      "id": "thatch_eave",
+      "category": "structure",
+      "file": "geometry/thatch_eave.glb",
+      "material": "atlantean:patinated_beam",
+      "bounds": [
+        [
+          -0.2,
+          0,
+          -2
+        ],
+        [
+          0.2,
+          0.4,
+          2
+        ]
+      ],
+      "sizeTiles": [
+        0.4,
+        0.4,
+        4
+      ],
+      "triangles": 20
+    },
+    {
+      "id": "thatch_rake",
+      "category": "structure",
+      "file": "geometry/thatch_rake.glb",
+      "material": "atlantean:patinated_beam",
+      "bounds": [
+        [
+          -2,
+          0,
+          -0.15
+        ],
+        [
+          2,
+          0.4,
+          0.15
+        ]
+      ],
+      "sizeTiles": [
+        4,
+        0.4,
+        0.3
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "door_surround_timber",
+      "category": "door_surround",
+      "file": "geometry/door_surround_timber.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.625,
+          0,
+          -0.0625
+        ],
+        [
+          0.625,
+          2.4375,
+          0.3125
+        ]
+      ],
+      "sizeTiles": [
+        1.25,
+        2.4375,
+        0.375
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:stone_blocks",
+          "min": [
+            -0.5625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.5625,
+            0.1895,
+            0.3125
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            0.5,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            2.3125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.625,
+            2.3125,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            2.4375,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          3,
+          34
+        ]
+      }
+    },
+    {
+      "id": "door_surround_stone",
+      "category": "door_surround",
+      "file": "geometry/door_surround_stone.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.625,
+          0,
+          -0.0625
+        ],
+        [
+          0.625,
+          2.4375,
+          0.4375
+        ]
+      ],
+      "sizeTiles": [
+        1.25,
+        2.4375,
+        0.5
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "atlantean:stone_blocks",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            0.1895,
+            0.4375
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.5,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            2.3125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            2.3125,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            2.4375,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          3,
+          34
+        ]
+      }
+    },
+    {
+      "id": "door_surround_sandstone",
+      "category": "door_surround",
+      "file": "geometry/door_surround_sandstone.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -0.625,
+          0,
+          -0.0625
+        ],
+        [
+          0.625,
+          2.4375,
+          0.4375
+        ]
+      ],
+      "sizeTiles": [
+        1.25,
+        2.4375,
+        0.5
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "atlantean:stone_blocks",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            0.1895,
+            0.4375
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.5,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            2.3125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            2.3125,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            2.4375,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          3,
+          34
+        ]
+      }
+    },
+    {
+      "id": "carved_door",
+      "category": "door",
+      "file": "geometry/carved_door.glb",
+      "texture": "painted/carved_door.png",
+      "bounds": [
+        [
+          -0.5,
+          0,
+          -0.0625
+        ],
+        [
+          0.5,
+          1.4375,
+          0.0625
+        ]
+      ],
+      "sizeTiles": [
+        1,
+        1.4375,
+        0.125
+      ],
+      "triangles": 36
+    },
+    {
+      "id": "window_surround_stone",
+      "category": "window_surround",
+      "file": "geometry/window_surround_stone.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -0.625,
+          -0.125,
+          -0.0625
+        ],
+        [
+          0.625,
+          1.125,
+          0.1875
+        ]
+      ],
+      "sizeTiles": [
+        1.25,
+        1.25,
+        0.25
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            -0.125,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            0,
+            0.1875
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            1,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.5,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            1,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.625,
+            1,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            1.125,
+            0.0625
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          0,
+          16
+        ]
+      }
+    },
+    {
+      "id": "railing_timber",
+      "category": "railing",
+      "file": "geometry/railing_timber.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -0.125,
+          0,
+          -0.0625
+        ],
+        [
+          0.625,
+          0.6875,
+          0.0625
+        ]
+      ],
+      "sizeTiles": [
+        0.75,
+        0.6875,
+        0.125
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.125,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0,
+            0.6875,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            0.1875,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.3125,
+            0.5625,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            0.5,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            0.6875,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.125,
+            0.5625,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            0.6875,
+            0.0625
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          0,
+          8
+        ],
+        "repeat": true
+      }
+    },
+    {
+      "id": "merlon_stepped",
+      "category": "merlon",
+      "file": "geometry/merlon_stepped.glb",
+      "material": "atlantean:sea_limestone",
+      "bounds": [
+        [
+          0,
+          0,
+          -0.0625
+        ],
+        [
+          0.375,
+          0.3125,
+          0.0625
+        ]
+      ],
+      "sizeTiles": [
+        0.375,
+        0.3125,
+        0.125
+      ],
+      "triangles": 24,
+      "boxes": [
+        {
+          "material": "atlantean:sea_limestone",
+          "min": [
+            0.0625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.3125,
+            0.25,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0,
+            0.25,
+            -0.0625
+          ],
+          "max": [
+            0.375,
+            0.3125,
+            0.0625
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          0,
+          10
+        ],
+        "repeat": true
+      }
+    },
+    {
+      "id": "atlantean_pillar",
+      "category": "structure",
+      "file": "geometry/atlantean_pillar.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -0.45,
+          0.0,
+          -0.45
+        ],
+        [
+          0.45,
+          3.0,
+          0.45
+        ]
+      ],
+      "sizeTiles": [
+        0.9,
+        3.0,
+        0.9
+      ],
+      "triangles": 60
+    },
+    {
+      "id": "crystal_finial",
+      "category": "structure",
+      "file": "geometry/crystal_finial.glb",
+      "material": "atlantean:crystal",
+      "bounds": [
+        [
+          -0.22,
+          0.0,
+          -0.22
+        ],
+        [
+          0.22,
+          0.84,
+          0.22
+        ]
+      ],
+      "sizeTiles": [
+        0.44,
+        0.84,
+        0.44
+      ],
+      "triangles": 20
+    },
+    {
+      "id": "bronze_rake",
+      "category": "structure",
+      "file": "geometry/bronze_rake.glb",
+      "material": "atlantean:bronze_edge",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.145
+        ],
+        [
+          2.0,
+          0.2275,
+          0.145
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.2275,
+        0.29
+      ],
+      "triangles": 24
+    },
+    {
+      "id": "tide_pier",
+      "category": "structure",
+      "file": "geometry/tide_pier.glb",
+      "material": "atlantean:tide_stone",
+      "bounds": [
+        [
+          -0.53,
+          0.0,
+          -0.388029
+        ],
+        [
+          0.53,
+          2.82,
+          0.388029
+        ]
+      ],
+      "sizeTiles": [
+        1.06,
+        2.82,
+        0.776059
+      ],
+      "triangles": 104
+    },
+    {
+      "id": "tide_pier_inlay",
+      "category": "structure",
+      "file": "geometry/tide_pier_inlay.glb",
+      "material": "atlantean:crystal",
+      "bounds": [
+        [
+          -0.17,
+          0.45,
+          -0.09
+        ],
+        [
+          0.17,
+          2.14,
+          0.09
+        ]
+      ],
+      "sizeTiles": [
+        0.34,
+        1.69,
+        0.18
+      ],
+      "triangles": 24
+    },
+    {
+      "id": "prow_fin",
+      "category": "structure",
+      "file": "geometry/prow_fin.glb",
+      "material": "atlantean:tide_stone",
+      "bounds": [
+        [
+          -0.49,
+          0.0,
+          -0.24
+        ],
+        [
+          1.0,
+          3.05,
+          0.24
+        ]
+      ],
+      "sizeTiles": [
+        1.49,
+        3.05,
+        0.48
+      ],
+      "triangles": 44
+    },
+    {
+      "id": "prow_fin_inlay",
+      "category": "structure",
+      "file": "geometry/prow_fin_inlay.glb",
+      "material": "atlantean:patinated_beam",
+      "bounds": [
+        [
+          -0.278463,
+          0.166508,
+          -0.04
+        ],
+        [
+          0.814673,
+          2.754715,
+          0.04
+        ]
+      ],
+      "sizeTiles": [
+        1.093137,
+        2.588207,
+        0.08
+      ],
+      "triangles": 36
+    },
+    {
+      "id": "prow_fin_mirror",
+      "category": "structure",
+      "file": "geometry/prow_fin_mirror.glb",
+      "material": "atlantean:tide_stone",
+      "bounds": [
+        [
+          -1.0,
+          0.0,
+          -0.24
+        ],
+        [
+          0.49,
+          3.05,
+          0.24
+        ]
+      ],
+      "sizeTiles": [
+        1.49,
+        3.05,
+        0.48
+      ],
+      "triangles": 44
+    },
+    {
+      "id": "prow_fin_inlay_mirror",
+      "category": "structure",
+      "file": "geometry/prow_fin_inlay_mirror.glb",
+      "material": "atlantean:patinated_beam",
+      "bounds": [
+        [
+          -0.814673,
+          0.166508,
+          -0.04
+        ],
+        [
+          0.278463,
+          2.754715,
+          0.04
+        ]
+      ],
+      "sizeTiles": [
+        1.093137,
+        2.588207,
+        0.08
+      ],
+      "triangles": 36
+    },
+    {
+      "id": "wave_gate",
+      "category": "structure",
+      "file": "geometry/wave_gate.glb",
+      "material": "atlantean:tide_stone",
+      "bounds": [
+        [
+          -1.9,
+          0.0,
+          -0.34
+        ],
+        [
+          1.9,
+          3.55,
+          0.34
+        ]
+      ],
+      "sizeTiles": [
+        3.8,
+        3.55,
+        0.68
+      ],
+      "triangles": 92
+    },
+    {
+      "id": "wave_gate_inlay",
+      "category": "structure",
+      "file": "geometry/wave_gate_inlay.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -1.567075,
+          1.469977,
+          -0.035
+        ],
+        [
+          1.567075,
+          3.335,
+          0.035
+        ]
+      ],
+      "sizeTiles": [
+        3.134151,
+        1.865023,
+        0.07
+      ],
+      "triangles": 52
+    },
+    {
+      "id": "moon_gate",
+      "category": "structure",
+      "file": "geometry/moon_gate.glb",
+      "material": "atlantean:tide_stone",
+      "bounds": [
+        [
+          -1.84,
+          0.0,
+          -0.32
+        ],
+        [
+          1.84,
+          3.2,
+          0.32
+        ]
+      ],
+      "sizeTiles": [
+        3.68,
+        3.2,
+        0.64
+      ],
+      "triangles": 140
+    },
+    {
+      "id": "trident_cradle",
+      "category": "structure",
+      "file": "geometry/trident_cradle.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -0.903526,
+          0.0,
+          -0.397268
+        ],
+        [
+          0.903526,
+          1.88,
+          0.397268
+        ]
+      ],
+      "sizeTiles": [
+        1.807052,
+        1.88,
+        0.794536
+      ],
+      "triangles": 140
+    },
+    {
+      "id": "beacon_gem",
+      "category": "structure",
+      "file": "geometry/beacon_gem.glb",
+      "material": "atlantean:crystal",
+      "bounds": [
+        [
+          -0.37,
+          0.0,
+          -0.251147
+        ],
+        [
+          0.37,
+          1.42,
+          0.251147
+        ]
+      ],
+      "sizeTiles": [
+        0.74,
+        1.42,
+        0.502295
+      ],
+      "triangles": 44
+    },
+    {
+      "id": "octagonal_dais",
+      "category": "structure",
+      "file": "geometry/octagonal_dais.glb",
+      "material": "atlantean:stone_blocks",
+      "bounds": [
+        [
+          -1.589073,
+          0.0,
+          -1.385819
+        ],
+        [
+          1.589073,
+          0.55,
+          1.385819
+        ]
+      ],
+      "sizeTiles": [
+        3.178146,
+        0.55,
+        2.771639
+      ],
+      "triangles": 92
+    },
+    {
+      "id": "shell_canopy",
+      "category": "roof",
+      "file": "geometry/shell_canopy.glb",
+      "material": "atlantean:teal_shingles",
+      "bounds": [
+        [
+          -1.6,
+          0.0,
+          -1.05
+        ],
+        [
+          1.6,
+          1.06,
+          1.05
+        ]
+      ],
+      "sizeTiles": [
+        3.2,
+        1.06,
+        2.1
+      ],
+      "triangles": 140
+    },
+    {
+      "id": "shell_relief",
+      "category": "structure",
+      "file": "geometry/shell_relief.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -0.751335,
+          0.0,
+          -0.05
+        ],
+        [
+          0.751335,
+          0.93,
+          0.175
+        ]
+      ],
+      "sizeTiles": [
+        1.502669,
+        0.93,
+        0.225
+      ],
+      "triangles": 36
+    },
+    {
+      "id": "cantilever_lookout",
+      "category": "structure",
+      "file": "geometry/cantilever_lookout.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -1.55,
+          0.0,
+          -0.7
+        ],
+        [
+          1.55,
+          1.02,
+          0.9
+        ]
+      ],
+      "sizeTiles": [
+        3.1,
+        1.02,
+        1.6
+      ],
+      "triangles": 36
+    },
+    {
+      "id": "door_surround_tidal",
+      "category": "door_surround",
+      "file": "geometry/door_surround_tidal.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -0.8125,
+          0.0,
+          -0.0625
+        ],
+        [
+          0.8125,
+          2.6875,
+          0.4375
+        ]
+      ],
+      "sizeTiles": [
+        1.625,
+        2.6875,
+        0.5
+      ],
+      "triangles": 96,
+      "boxes": [
+        {
+          "material": "atlantean:stone_blocks",
+          "min": [
+            -0.75,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.75,
+            0.1875,
+            0.4375
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.6875,
+            0.1875,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.1875
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.5,
+            0.1875,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            2.3125,
+            0.1875
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.75,
+            2.1875,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.25
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            0.5,
+            2.1875,
+            -0.0625
+          ],
+          "max": [
+            0.75,
+            2.3125,
+            0.25
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.8125,
+            2.3125,
+            -0.0625
+          ],
+          "max": [
+            0.8125,
+            2.5,
+            0.25
+          ]
+        },
+        {
+          "material": "atlantean:patinated_beam",
+          "min": [
+            -0.6875,
+            2.5,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            2.625,
+            0.1875
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.5625,
+            2.625,
+            -0.0625
+          ],
+          "max": [
+            0.5625,
+            2.6875,
+            0.25
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          3,
+          34
+        ]
+      }
+    },
+    {
+      "id": "window_surround_tidal",
+      "category": "window_surround",
+      "file": "geometry/window_surround_tidal.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -0.75,
+          -0.1875,
+          -0.0625
+        ],
+        [
+          0.75,
+          1.1875,
+          0.25
+        ]
+      ],
+      "sizeTiles": [
+        1.5,
+        1.375,
+        0.3125
+      ],
+      "triangles": 60,
+      "boxes": [
+        {
+          "material": "atlantean:window_stone",
+          "min": [
+            -0.75,
+            -0.1875,
+            -0.0625
+          ],
+          "max": [
+            0.75,
+            0,
+            0.25
+          ]
+        },
+        {
+          "material": "atlantean:window_stone",
+          "min": [
+            -0.625,
+            0,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            1,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:window_stone",
+          "min": [
+            0.5,
+            0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            1,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:patinated_beam",
+          "min": [
+            -0.6875,
+            1,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            1.125,
+            0.1875
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.75,
+            1.125,
+            -0.0625
+          ],
+          "max": [
+            0.75,
+            1.1875,
+            0.25
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          0,
+          16
+        ]
+      }
+    },
+    {
+      "id": "merlon_tidal",
+      "category": "merlon",
+      "file": "geometry/merlon_tidal.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          0,
+          0,
+          -0.125
+        ],
+        [
+          0.75,
+          0.5,
+          0.125
+        ]
+      ],
+      "sizeTiles": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.0,
+            0.0,
+            -0.125
+          ],
+          "max": [
+            0.75,
+            0.125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.0625,
+            0.125,
+            -0.125
+          ],
+          "max": [
+            0.6875,
+            0.25,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:crystal",
+          "min": [
+            0.1875,
+            0.25,
+            -0.125
+          ],
+          "max": [
+            0.5625,
+            0.375,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:crystal",
+          "min": [
+            0.3125,
+            0.375,
+            -0.125
+          ],
+          "max": [
+            0.4375,
+            0.5,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          0,
+          20
+        ],
+        "repeat": true
+      }
+    },
+    {
+      "id": "railing_tidal",
+      "category": "railing",
+      "file": "geometry/railing_tidal.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -0.125,
+          0.0,
+          -0.125
+        ],
+        [
+          0.625,
+          0.75,
+          0.125
+        ]
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75,
+        0.25
+      ],
+      "triangles": 72,
+      "boxes": [
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.125,
+            0,
+            -0.125
+          ],
+          "max": [
+            0.625,
+            0.125,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            -0.125,
+            0.125,
+            -0.125
+          ],
+          "max": [
+            0,
+            0.75,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:dressed_stone",
+          "min": [
+            0.5,
+            0.125,
+            -0.125
+          ],
+          "max": [
+            0.625,
+            0.75,
+            0.125
+          ]
+        },
+        {
+          "material": "atlantean:patinated_beam",
+          "min": [
+            0.125,
+            0.125,
+            -0.0625
+          ],
+          "max": [
+            0.375,
+            0.375,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:patinated_beam",
+          "min": [
+            0.1875,
+            0.375,
+            -0.0625
+          ],
+          "max": [
+            0.3125,
+            0.625,
+            0.0625
+          ]
+        },
+        {
+          "material": "atlantean:bronze_trim",
+          "min": [
+            -0.125,
+            0.625,
+            -0.125
+          ],
+          "max": [
+            0.625,
+            0.75,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          0,
+          8
+        ],
+        "repeat": true
+      }
+    },
+    {
+      "id": "lookout_rail",
+      "category": "structure",
+      "file": "geometry/lookout_rail.glb",
+      "material": "atlantean:patinated_beam",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -0.12
+        ],
+        [
+          1.5,
+          0.8,
+          0.12
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        0.8,
+        0.24
+      ],
+      "triangles": 124
+    },
+    {
+      "id": "spiral_spire",
+      "category": "structure",
+      "file": "geometry/spiral_spire.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -0.450484,
+          0.0,
+          -0.487464
+        ],
+        [
+          0.5,
+          3.6,
+          0.487464
+        ]
+      ],
+      "sizeTiles": [
+        0.950484,
+        3.6,
+        0.974928
+      ],
+      "triangles": 166
+    },
+    {
+      "id": "crystal_spires",
+      "category": "structure",
+      "file": "geometry/crystal_spires.glb",
+      "material": "atlantean:crystal",
+      "bounds": [
+        [
+          -0.986334,
+          -0.073643,
+          -0.709541
+        ],
+        [
+          0.818618,
+          2.5,
+          0.790403
+        ]
+      ],
+      "sizeTiles": [
+        1.804952,
+        2.573643,
+        1.499943
+      ],
+      "triangles": 132
+    },
+    {
+      "id": "rib_arch",
+      "category": "structure",
+      "file": "geometry/rib_arch.glb",
+      "material": "atlantean:tide_stone",
+      "bounds": [
+        [
+          -1.85,
+          -0.005429,
+          -0.3
+        ],
+        [
+          1.85,
+          3.697596,
+          0.3
+        ]
+      ],
+      "sizeTiles": [
+        3.7,
+        3.703025,
+        0.6
+      ],
+      "triangles": 560
+    },
+    {
+      "id": "halo_ring",
+      "category": "structure",
+      "file": "geometry/halo_ring.glb",
+      "material": "atlantean:bronze_trim",
+      "bounds": [
+        [
+          -1.08,
+          -0.11,
+          -0.126741
+        ],
+        [
+          1.08,
+          2.05,
+          0.126741
+        ]
+      ],
+      "sizeTiles": [
+        2.16,
+        2.16,
+        0.253481
+      ],
+      "triangles": 392
+    },
+    {
+      "id": "onion_dome",
+      "category": "roof",
+      "file": "geometry/onion_dome.glb",
+      "material": "atlantean:teal_shingles",
+      "bounds": [
+        [
+          -1.52,
+          0.0,
+          -1.52
+        ],
+        [
+          1.52,
+          3.4,
+          1.52
+        ]
+      ],
+      "sizeTiles": [
+        3.04,
+        3.4,
+        3.04
+      ],
+      "triangles": 442
+    }
+  ],
+  "sprites": [
+    {
+      "id": "door_plank",
+      "category": "door",
+      "file": "details/door_plank.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_blue",
+      "category": "door",
+      "file": "details/door_blue.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_double",
+      "category": "door",
+      "file": "details/door_double.png",
+      "pixels": [
+        32,
+        32
+      ],
+      "sizeTiles": [
+        2,
+        2
+      ],
+      "anchorPixels": [
+        16,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "beam_end",
+      "category": "ornament",
+      "file": "details/beam_end.png",
+      "pixels": [
+        8,
+        9
+      ],
+      "sizeTiles": [
+        0.5,
+        0.5625
+      ],
+      "anchorPixels": [
+        4,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "ridge_poles",
+      "category": "ornament",
+      "file": "details/ridge_poles.png",
+      "pixels": [
+        20,
+        16
+      ],
+      "sizeTiles": [
+        1.25,
+        1
+      ],
+      "anchorPixels": [
+        10,
+        12
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "acroterion",
+      "category": "ornament",
+      "file": "details/acroterion.png",
+      "pixels": [
+        8,
+        9
+      ],
+      "sizeTiles": [
+        0.5,
+        0.5625
+      ],
+      "anchorPixels": [
+        4,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_panelled",
+      "category": "door",
+      "file": "details/door_panelled.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_shutters_small",
+      "category": "window",
+      "file": "details/window_shutters_small.png",
+      "pixels": [
+        12,
+        12
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75
+      ],
+      "anchorPixels": [
+        6,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_grille",
+      "category": "window",
+      "file": "details/window_grille.png",
+      "pixels": [
+        14,
+        20
+      ],
+      "sizeTiles": [
+        0.875,
+        1.25
+      ],
+      "anchorPixels": [
+        7,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_casement",
+      "category": "window",
+      "file": "details/window_casement.png",
+      "pixels": [
+        14,
+        20
+      ],
+      "sizeTiles": [
+        0.875,
+        1.25
+      ],
+      "anchorPixels": [
+        7,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_grille_glazed",
+      "category": "window",
+      "file": "details/window_grille_glazed.png",
+      "pixels": [
+        10,
+        14
+      ],
+      "sizeTiles": [
+        0.625,
+        0.875
+      ],
+      "anchorPixels": [
+        5,
+        13
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_slit_small",
+      "category": "window",
+      "file": "details/window_slit_small.png",
+      "pixels": [
+        8,
+        14
+      ],
+      "sizeTiles": [
+        0.5,
+        0.875
+      ],
+      "anchorPixels": [
+        4,
+        13
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_boards_large",
+      "category": "window",
+      "file": "details/window_boards_large.png",
+      "pixels": [
+        20,
+        26
+      ],
+      "sizeTiles": [
+        1.25,
+        1.625
+      ],
+      "anchorPixels": [
+        10,
+        25
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_shutters_large",
+      "category": "window",
+      "file": "details/window_shutters_large.png",
+      "pixels": [
+        20,
+        26
+      ],
+      "sizeTiles": [
+        1.25,
+        1.625
+      ],
+      "anchorPixels": [
+        10,
+        25
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_arch",
+      "category": "door",
+      "file": "details/door_arch.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_warehouse",
+      "category": "door",
+      "file": "details/door_warehouse.png",
+      "pixels": [
+        32,
+        40
+      ],
+      "sizeTiles": [
+        2,
+        2.5
+      ],
+      "anchorPixels": [
+        16,
+        39
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "gate_arch",
+      "category": "door",
+      "file": "details/gate_arch.png",
+      "pixels": [
+        32,
+        40
+      ],
+      "sizeTiles": [
+        2,
+        2.5
+      ],
+      "anchorPixels": [
+        16,
+        39
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_small",
+      "category": "window",
+      "file": "details/window_small.png",
+      "pixels": [
+        12,
+        12
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75
+      ],
+      "anchorPixels": [
+        6,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "vent_arch",
+      "category": "window",
+      "file": "details/vent_arch.png",
+      "pixels": [
+        10,
+        12
+      ],
+      "sizeTiles": [
+        0.625,
+        0.75
+      ],
+      "anchorPixels": [
+        5,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "roof_jars",
+      "category": "clutter",
+      "file": "details/roof_jars.png",
+      "pixels": [
+        13,
+        13
+      ],
+      "sizeTiles": [
+        0.8125,
+        0.8125
+      ],
+      "anchorPixels": [
+        6,
+        12
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "rolled_rug",
+      "category": "clutter",
+      "file": "details/rolled_rug.png",
+      "pixels": [
+        15,
+        7
+      ],
+      "sizeTiles": [
+        0.9375,
+        0.4375
+      ],
+      "anchorPixels": [
+        7,
+        6
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "roof_basket",
+      "category": "clutter",
+      "file": "details/roof_basket.png",
+      "pixels": [
+        11,
+        8
+      ],
+      "sizeTiles": [
+        0.6875,
+        0.5
+      ],
+      "anchorPixels": [
+        5,
+        7
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "rain_spout",
+      "category": "ornament",
+      "file": "details/rain_spout.png",
+      "pixels": [
+        6,
+        8
+      ],
+      "sizeTiles": [
+        0.375,
+        0.5
+      ],
+      "anchorPixels": [
+        3,
+        7
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_canopy",
+      "category": "ornament",
+      "file": "details/door_canopy.png",
+      "pixels": [
+        20,
+        8
+      ],
+      "sizeTiles": [
+        1.25,
+        0.5
+      ],
+      "anchorPixels": [
+        10,
+        7
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_pointed_teal",
+      "category": "door",
+      "file": "details/door_pointed_teal.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice_small",
+      "category": "window",
+      "file": "details/window_lattice_small.png",
+      "pixels": [
+        12,
+        12
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75
+      ],
+      "anchorPixels": [
+        6,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice_medium",
+      "category": "window",
+      "file": "details/window_lattice_medium.png",
+      "pixels": [
+        14,
+        20
+      ],
+      "sizeTiles": [
+        0.875,
+        1.25
+      ],
+      "anchorPixels": [
+        7,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice_large",
+      "category": "window",
+      "file": "details/window_lattice_large.png",
+      "pixels": [
+        20,
+        26
+      ],
+      "sizeTiles": [
+        1.25,
+        1.625
+      ],
+      "anchorPixels": [
+        10,
+        25
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_arch_medium",
+      "category": "window",
+      "file": "details/window_arch_medium.png",
+      "pixels": [
+        14,
+        20
+      ],
+      "sizeTiles": [
+        0.875,
+        1.25
+      ],
+      "anchorPixels": [
+        7,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_arch_large",
+      "category": "window",
+      "file": "details/window_arch_large.png",
+      "pixels": [
+        20,
+        26
+      ],
+      "sizeTiles": [
+        1.25,
+        1.625
+      ],
+      "anchorPixels": [
+        10,
+        25
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_arch_glazed",
+      "category": "window",
+      "file": "details/window_arch_glazed.png",
+      "pixels": [
+        12,
+        12
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75
+      ],
+      "anchorPixels": [
+        6,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_glazed",
+      "category": "window",
+      "file": "details/window_glazed.png",
+      "pixels": [
+        12,
+        12
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75
+      ],
+      "anchorPixels": [
+        6,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_rect",
+      "category": "window",
+      "file": "details/window_rect.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1,
+        1.25
+      ],
+      "anchorPixels": [
+        8,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_shutters",
+      "category": "window",
+      "file": "details/window_shutters.png",
+      "pixels": [
+        24,
+        20
+      ],
+      "sizeTiles": [
+        1.5,
+        1.25
+      ],
+      "anchorPixels": [
+        12,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lattice",
+      "category": "window",
+      "file": "details/window_lattice.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1,
+        1.25
+      ],
+      "anchorPixels": [
+        8,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_bars",
+      "category": "window",
+      "file": "details/window_bars.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1,
+        1
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_lit",
+      "category": "window",
+      "file": "details/window_lit.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1,
+        1.25
+      ],
+      "anchorPixels": [
+        8,
+        19
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "vent_narrow",
+      "category": "window",
+      "file": "details/vent_narrow.png",
+      "pixels": [
+        10,
+        12
+      ],
+      "sizeTiles": [
+        0.625,
+        0.75
+      ],
+      "anchorPixels": [
+        5,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "trim_stone",
+      "category": "ornament",
+      "file": "details/trim_stone.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2,
+        0.5
+      ],
+      "anchorPixels": [
+        0,
+        0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "frieze_meander",
+      "category": "ornament",
+      "file": "details/frieze_meander.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2,
+        0.5
+      ],
+      "anchorPixels": [
+        0,
+        0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "frieze_diamond",
+      "category": "ornament",
+      "file": "details/frieze_diamond.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2,
+        0.5
+      ],
+      "anchorPixels": [
+        0,
+        0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_hairline",
+      "category": "wear",
+      "file": "details/plaster_hairline.png",
+      "pixels": [
+        10,
+        13
+      ],
+      "sizeTiles": [
+        0.625,
+        0.8125
+      ],
+      "anchorPixels": [
+        5,
+        12
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "moss_at_base",
+      "category": "decal",
+      "file": "details/moss_at_base.png",
+      "pixels": [
+        18,
+        8
+      ],
+      "sizeTiles": [
+        1.125,
+        0.5
+      ],
+      "anchorPixels": [
+        9,
+        7
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_crack",
+      "category": "wear",
+      "file": "details/plaster_crack.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1,
+        1.5
+      ],
+      "anchorPixels": [
+        8,
+        12
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_crack_branch",
+      "category": "wear",
+      "file": "details/plaster_crack_branch.png",
+      "pixels": [
+        12,
+        16
+      ],
+      "sizeTiles": [
+        0.75,
+        1
+      ],
+      "anchorPixels": [
+        6,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_patch",
+      "category": "wear",
+      "file": "details/plaster_patch.png",
+      "pixels": [
+        14,
+        9
+      ],
+      "sizeTiles": [
+        0.875,
+        0.5625
+      ],
+      "anchorPixels": [
+        7,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "plaster_spall",
+      "category": "wear",
+      "file": "details/plaster_spall.png",
+      "pixels": [
+        12,
+        8
+      ],
+      "sizeTiles": [
+        0.75,
+        0.5
+      ],
+      "anchorPixels": [
+        6,
+        7
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "painted_notice",
+      "category": "wear",
+      "file": "details/painted_notice.png",
+      "pixels": [
+        18,
+        6
+      ],
+      "sizeTiles": [
+        1.125,
+        0.375
+      ],
+      "anchorPixels": [
+        9,
+        5
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "exposed_masonry",
+      "category": "decal",
+      "file": "details/exposed_masonry.png",
+      "pixels": [
+        24,
+        16
+      ],
+      "sizeTiles": [
+        1.5,
+        1
+      ],
+      "anchorPixels": [
+        12,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "moss_patch",
+      "category": "decal",
+      "file": "details/moss_patch.png",
+      "pixels": [
+        24,
+        12
+      ],
+      "sizeTiles": [
+        1.5,
+        0.75
+      ],
+      "anchorPixels": [
+        12,
+        6
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "wall_stain",
+      "category": "decal",
+      "file": "details/wall_stain.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1,
+        1.5
+      ],
+      "anchorPixels": [
+        8,
+        12
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "amphora",
+      "category": "clutter",
+      "file": "details/amphora.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1,
+        1.5
+      ],
+      "anchorPixels": [
+        8,
+        23
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "clay_jar",
+      "category": "clutter",
+      "file": "details/clay_jar.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1,
+        1
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "crate",
+      "category": "clutter",
+      "file": "details/crate.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1,
+        1
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "basket",
+      "category": "clutter",
+      "file": "details/basket.png",
+      "pixels": [
+        16,
+        12
+      ],
+      "sizeTiles": [
+        1,
+        0.75
+      ],
+      "anchorPixels": [
+        8,
+        11
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "potted_plant",
+      "category": "clutter",
+      "file": "details/potted_plant.png",
+      "pixels": [
+        20,
+        28
+      ],
+      "sizeTiles": [
+        1.25,
+        1.75
+      ],
+      "anchorPixels": [
+        10,
+        27
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "wall_lamp",
+      "category": "clutter",
+      "file": "details/wall_lamp.png",
+      "pixels": [
+        12,
+        18
+      ],
+      "sizeTiles": [
+        0.75,
+        1.125
+      ],
+      "anchorPixels": [
+        6,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "hanging_banner",
+      "category": "clutter",
+      "file": "details/hanging_banner.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1,
+        1.5
+      ],
+      "anchorPixels": [
+        8,
+        23
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "table",
+      "category": "furniture",
+      "file": "details/table.png",
+      "pixels": [
+        32,
+        24
+      ],
+      "sizeTiles": [
+        2,
+        1.5
+      ],
+      "anchorPixels": [
+        16,
+        23
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "stool",
+      "category": "furniture",
+      "file": "details/stool.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1,
+        1
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "bench",
+      "category": "furniture",
+      "file": "details/bench.png",
+      "pixels": [
+        32,
+        20
+      ],
+      "sizeTiles": [
+        2,
+        1.25
+      ],
+      "anchorPixels": [
+        16,
+        19
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "bed",
+      "category": "furniture",
+      "file": "details/bed.png",
+      "pixels": [
+        24,
+        32
+      ],
+      "sizeTiles": [
+        1.5,
+        2
+      ],
+      "anchorPixels": [
+        12,
+        31
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "shelf",
+      "category": "furniture",
+      "file": "details/shelf.png",
+      "pixels": [
+        24,
+        32
+      ],
+      "sizeTiles": [
+        1.5,
+        2
+      ],
+      "anchorPixels": [
+        12,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_oak",
+      "category": "door",
+      "file": "details/door_oak.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1,
+        1.5
+      ],
+      "anchorPixels": [
+        8,
+        23
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_carved",
+      "category": "door",
+      "file": "details/door_carved.png",
+      "pixels": [
+        16,
+        24
+      ],
+      "sizeTiles": [
+        1,
+        1.5
+      ],
+      "anchorPixels": [
+        8,
+        23
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_wicker",
+      "category": "window",
+      "file": "details/window_wicker.png",
+      "pixels": [
+        14,
+        14
+      ],
+      "sizeTiles": [
+        0.875,
+        0.875
+      ],
+      "anchorPixels": [
+        7,
+        13
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "smoke_vent",
+      "category": "window",
+      "file": "details/smoke_vent.png",
+      "pixels": [
+        13,
+        9
+      ],
+      "sizeTiles": [
+        0.8125,
+        0.5625
+      ],
+      "anchorPixels": [
+        6,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "antlers",
+      "category": "ornament",
+      "file": "details/antlers.png",
+      "pixels": [
+        20,
+        15
+      ],
+      "sizeTiles": [
+        1.25,
+        0.9375
+      ],
+      "anchorPixels": [
+        10,
+        14
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "shield_pair",
+      "category": "ornament",
+      "file": "details/shield_pair.png",
+      "pixels": [
+        24,
+        18
+      ],
+      "sizeTiles": [
+        1.5,
+        1.125
+      ],
+      "anchorPixels": [
+        12,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "herb_bundle",
+      "category": "clutter",
+      "file": "details/herb_bundle.png",
+      "pixels": [
+        11,
+        16
+      ],
+      "sizeTiles": [
+        0.6875,
+        1
+      ],
+      "anchorPixels": [
+        5,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "woodpile",
+      "category": "clutter",
+      "file": "details/woodpile.png",
+      "pixels": [
+        25,
+        17
+      ],
+      "sizeTiles": [
+        1.5625,
+        1.0625
+      ],
+      "anchorPixels": [
+        12,
+        16
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "cart_wheel",
+      "category": "clutter",
+      "file": "details/cart_wheel.png",
+      "pixels": [
+        17,
+        17
+      ],
+      "sizeTiles": [
+        1.0625,
+        1.0625
+      ],
+      "anchorPixels": [
+        8,
+        16
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "shell_crest",
+      "category": "ornament",
+      "file": "details/shell_crest.png",
+      "pixels": [
+        16,
+        13
+      ],
+      "sizeTiles": [
+        1.0,
+        0.8125
+      ],
+      "anchorPixels": [
+        8,
+        12
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "wave_frieze",
+      "category": "ornament",
+      "file": "details/wave_frieze.png",
+      "pixels": [
+        32,
+        8
+      ],
+      "sizeTiles": [
+        2.0,
+        0.5
+      ],
+      "anchorPixels": [
+        16,
+        7
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "coral_ornament",
+      "category": "ornament",
+      "file": "details/coral_ornament.png",
+      "pixels": [
+        20,
+        25
+      ],
+      "sizeTiles": [
+        1.25,
+        1.5625
+      ],
+      "anchorPixels": [
+        10,
+        24
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "potted_coral",
+      "category": "clutter",
+      "file": "details/potted_coral.png",
+      "pixels": [
+        20,
+        25
+      ],
+      "sizeTiles": [
+        1.25,
+        1.5625
+      ],
+      "anchorPixels": [
+        10,
+        24
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "crystal_cluster",
+      "category": "clutter",
+      "file": "details/crystal_cluster.png",
+      "pixels": [
+        16,
+        20
+      ],
+      "sizeTiles": [
+        1.0,
+        1.25
+      ],
+      "anchorPixels": [
+        8,
+        19
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "crystal_lantern",
+      "category": "ornament",
+      "file": "details/crystal_lantern.png",
+      "pixels": [
+        12,
+        18
+      ],
+      "sizeTiles": [
+        0.75,
+        1.125
+      ],
+      "anchorPixels": [
+        6,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "window_trident",
+      "category": "window",
+      "file": "details/window_trident.png",
+      "pixels": [
+        14,
+        18
+      ],
+      "sizeTiles": [
+        0.875,
+        1.125
+      ],
+      "anchorPixels": [
+        7,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_trident",
+      "category": "door",
+      "file": "details/door_trident.png",
+      "pixels": [
+        12,
+        28
+      ],
+      "sizeTiles": [
+        0.75,
+        1.75
+      ],
+      "anchorPixels": [
+        6,
+        27
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    }
+  ],
+  "notes": [
+    "Sprite anchor pixels use top-left image coordinates.",
+    "Wall sprites are surface-aligned; billboard sprites are camera-facing.",
+    "Mesh UVs are planar prototype UVs and may have seams, especially on curved meshes.",
+    "Original 35 mesh IDs and geometry retained; 3 Atlantean meshes added. Materials are external IDs.",
+    "Catalog reconstructed from individual GLBs; meshes share their local origin.",
+    "pieces.blend is the original editable source until rebuild_blend.py is executed.",
+    "v0.4 new authored geometry: Y-up, local origin at foot unless the part is an overlay; module offsets compose separate materials. Custom roofs are feature meshes, not massing roof kinds."
+  ],
+  "profiles": [
+    {
+      "id": "ridge_cap",
+      "points": [
+        [
+          0.25,
+          0
+        ],
+        [
+          0.176777,
+          0.176777
+        ],
+        [
+          0,
+          0.25
+        ],
+        [
+          -0.176777,
+          0.176777
+        ],
+        [
+          -0.25,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "saddle",
+      "points": [
+        [
+          0.5,
+          0
+        ],
+        [
+          0.3,
+          0.3
+        ],
+        [
+          -0.3,
+          0.3
+        ],
+        [
+          -0.5,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "thatch_roll",
+      "points": [
+        [
+          0,
+          -0.3375
+        ],
+        [
+          0.176777,
+          -0.264277
+        ],
+        [
+          0.25,
+          -0.0875
+        ],
+        [
+          0.176777,
+          0.089277
+        ],
+        [
+          0,
+          0.1625
+        ],
+        [
+          -0.176777,
+          0.089277
+        ],
+        [
+          -0.25,
+          -0.0875
+        ]
+      ]
+    }
+  ]
+}

@@ -179,6 +179,26 @@ namespace Core.Tile.Editor.Vulcanus
             return result;
         }
 
+        private sealed class BakedBuildingDto
+        {
+            [JsonProperty("buildingId")] public string BuildingId { get; set; }
+        }
+
+        /// <summary>The project's baked building exteriors (<c>exterior.vbake</c>) by building ID.</summary>
+        public static Dictionary<string, string> BuildBuildingBakeIndex(string assetPath, string projectAssetPath)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var filePath in Directory.GetFiles(ProjectRoot(assetPath, projectAssetPath), "*.vbake", SearchOption.AllDirectories)
+                         .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!TryAbsoluteToAssetPath(filePath, out var path)) continue;
+                var id = LoadDto<BakedBuildingDto>(filePath).BuildingId;
+                if (!result.TryAdd(id, path))
+                    throw new InvalidOperationException($"Duplicate baked building '{id}' in '{result[id]}' and '{path}'.");
+            }
+            return result;
+        }
+
         // The project folder, or the parent of the asset's folder outside a project.
         private static string ProjectRoot(string assetPath, string projectAssetPath)
         {

@@ -1,8 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, Flex, Text, useToast } from '@chakra-ui/react';
 import { FiMinus, FiMousePointer, FiPlus, FiZoomIn, FiZoomOut } from 'react-icons/fi';
 import {
-  TbArmchair, TbBorderOuter, TbBrush, TbDice5, TbDoor, TbEraser, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbTag, TbWall, TbWindow,
+  TbArmchair, TbBorderOuter, TbBrush, TbBuildingArch, TbDice5, TbDoor, TbEraser, TbFence, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbTag, TbWall, TbWindow,
 } from 'react-icons/tb';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
@@ -21,6 +21,8 @@ import { MassingCanvas, type MassingTool } from './MassingCanvas';
 import { MassingElevation } from './MassingElevation';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { bakeInterior } from './bakeInterior';
+import { bakeExterior } from './bakeExterior';
+import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, planSize, withFloor } from '../../../lib/buildings/plan';
@@ -47,6 +49,8 @@ const MASSING_TOOLS: { tool: MassingTool; label: string; key: string; icon: Reac
   { tool: 'hole', label: 'Draw hole (H)', key: 'h', icon: <TbSquareRoundedMinus /> },
   { tool: 'window', label: 'Window (N)', key: 'n', icon: <TbWindow /> },
   { tool: 'door', label: 'Door (D)', key: 'd', icon: <TbDoor /> },
+  { tool: 'wall', label: 'Draw compound wall (W)', key: 'w', icon: <TbFence /> },
+  { tool: 'gate', label: 'Gate (G)', key: 'g', icon: <TbBuildingArch /> },
 ];
 
 /** Canvas zoom steps, in screen pixels per art pixel. */
@@ -178,6 +182,42 @@ function BuildingWorkspace({ building }: { building: Building }) {
       setBaking(false);
     }
   };
+  const [bakingExterior, setBakingExterior] = useState(false);
+  // One exterior bake at a time; a save during a bake bakes again once it finishes, from the latest save.
+  const exteriorBakes = useRef({ running: false, again: false });
+  const bakeForGame = async (shownKit: ArchitectureKit, announce: boolean) => {
+    const bakes = exteriorBakes.current;
+    if (bakes.running) {
+      bakes.again = true;
+      return;
+    }
+    bakes.running = true;
+    setBakingExterior(true);
+    try {
+      do {
+        bakes.again = false;
+        const saved = useEditorStore.getState().savedBuildings[building.id] ?? building;
+        const folder = await bakeExterior(saved, shownKit);
+        if (announce) toast({ title: `Baked the exterior into ${folder}.`, status: 'success', duration: 3000 });
+      } while (bakes.again);
+    } catch (failure) {
+      toast({ title: 'Exterior bake failed', description: failure instanceof Error ? failure.message : String(failure),
+        status: 'error', duration: null, isClosable: true });
+    } finally {
+      bakes.running = false;
+      setBakingExterior(false);
+    }
+  };
+  // Each save of the building bakes its exterior for the game. Kit changes need Bake exterior.
+  const saved = useEditorStore((state) => state.savedBuildings[building.id]);
+  const bakedSave = useRef(saved);
+  useEffect(() => {
+    if (saved === bakedSave.current) return;
+    bakedSave.current = saved;
+    if (kit && !issues.length && saved?.massing) void bakeForGame(kit, false);
+    // Only a new save bakes; the other values are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved]);
   // The plan is sized to its painted footprints, and blocks moved or drawn west or north of the origin shift the
   // massing back to it.
   const change = (next: Building) => {
@@ -291,7 +331,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
         )}
       </Flex>
       <Flex px={4} pt={2} gap={1} wrap="wrap" align="center">
-        {(massingView ? MASSING_TOOLS : tools).map((entry) => (
+        {(massingView ? MASSING_TOOLS.filter(({ tool: entry }) => !(massingIn3D && kit) || (entry !== 'wall' && entry !== 'gate'))
+          : tools).map((entry) => (
           <ToolbarToggleButton
             key={entry.tool}
             label={entry.label}
@@ -372,6 +413,11 @@ function BuildingWorkspace({ building }: { building: Building }) {
           title={building.interiorMapId ? 'Rebake the baked floors and walls of the interior map' :
             'Create the interior map from the plan'}>
           Bake interior
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => void bakeForGame(kit!, true)} isLoading={bakingExterior}
+          isDisabled={!kit || issues.length > 0 || !building.massing}
+          title="Bake the exterior's colours, normals and mesh for the game">
+          Bake exterior
         </Button>
         <EditorValidationStatus
           errors={issues.map((issue) => issue.message)}

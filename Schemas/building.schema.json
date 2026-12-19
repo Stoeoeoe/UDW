@@ -131,6 +131,22 @@
             "side": {"enum": ["north", "south", "east", "west"]}
           }
         },
+        "walls": {
+          "type": "array",
+          "description": "Free-standing walls, such as round a yard, standing through the middle of a row of tiles. Each runs straight between its points, back to the first when closed; a gate leaves its tile open.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "points"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "points": {"type": "array", "minItems": 2, "items": {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0}}}},
+              "closed": {"type": "boolean"},
+              "height": {"type": "number", "exclusiveMinimum": 0, "description": "In exterior tiles. Without it, the kit's compound wall height."},
+              "gates": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0}}}}
+            }
+          }
+        },
         "doors": {
           "type": "array",
           "description": "Further outside ends of ground floor doors with the same IDs, such as a door onto a hole's court.",
@@ -156,8 +172,8 @@
             "properties": {
               "id": {"type": "string", "minLength": 1},
               "module": {"type": "string", "description": "A module of the building's kit."},
-              "x": {"type": "integer", "minimum": 0},
-              "y": {"type": "integer", "minimum": 0}
+              "x": {"type": "number", "minimum": 0, "description": "In tiles. Whole tiles for a module that stamps a block or windows; an open module may stand between them."},
+              "y": {"type": "number", "minimum": 0}
             }
           }
         },

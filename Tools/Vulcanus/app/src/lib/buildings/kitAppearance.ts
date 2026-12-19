@@ -151,14 +151,18 @@ export const appearanceSchema = z.strictObject({
     saturation: z.number().min(0).max(3), contrast: z.number().min(0).max(3),
     outlinePixels: z.number().int().min(0).max(3), outlineColor: color,
     litEdgeMix: fraction, shadeEdgeMix: fraction,
+    /**
+     * Whether lines are drawn inside the house from its geometry: outlines where a part stands in front of what lies
+     * behind it, inlines along sharp creases and where a surface stands a little in front of the one beside it.
+     */
+    innerOutline: z.boolean().default(defaults.grade.innerOutline),
+    /** How far an inline is drawn from its surface toward the outline colour: 1 matches the outlines, 0 draws none. */
+    inlineShade: fraction.default(defaults.grade.inlineShade),
   }),
-  sun: directed.refine(({ y }) => y >= 1, 'Sun Y must be at least 1.'),
-  ambient: light,
-  bounce: directed,
   orbitSun: directed,
   orbitAmbient: light,
   shadows: z.strictObject({
-    groundColor: color, groundOpacity: fraction, contactColor: color, contactOpacity: fraction,
+    contactColor: color, contactOpacity: fraction,
     beamPixels: pixels, sillPixels: pixels,
     sidePixels: pixels.default(defaults.shadows.sidePixels),
   }),
@@ -171,7 +175,8 @@ export const appearanceSchema = z.strictObject({
     mossAmount: fraction.default(0), chipAmount: fraction.default(0),
     fineWear: fraction.default(0),
     parapetHeight: distance.default(defaults.roof.parapetHeight),
-    lightFace: color, shadeFace: color, underside: color,
+    /** Whether merlons also stand on the side and back parapets of flat roofs, not only on the front. */
+    merlonSides: z.boolean().default(defaults.roof.merlonSides),
   }),
   facade: z.strictObject({ ventTint: color }),
   /** The members laid along the walls, each a rectangular cross-section. */
@@ -267,6 +272,8 @@ export const appearanceSchema = z.strictObject({
     merlon: assetId.default(defaults.pieces.merlon),
     wainscot: materialId.default(defaults.pieces.wainscot),
     stairs: materialId.default(defaults.pieces.stairs),
+    /** The material of flat roof decks; empty for the wall's. */
+    deck: materialId.default(defaults.pieces.deck),
   }),
   /** The tag a building must have for a finish asset to appear on it; empty for every building. */
   pieceTags: z.strictObject({
@@ -291,6 +298,19 @@ export const appearanceSchema = z.strictObject({
   /** The block templates a building can place as features. */
   modules: z.array(featureModule).refine((modules) => distinct(modules.map(({ id }) => id)), 'Module IDs must be unique.')
     .default([]),
+  /** The look of the free-standing walls a building draws round its yards. */
+  compoundWall: z.strictObject({
+    /** Empty for the kit's wall material. */
+    material: materialId,
+    /** The cap along the top and on the pillars; empty for none. */
+    coping: materialId,
+    /** In tiles, for walls that set no height of their own. */
+    height: z.number().min(0.25).max(6),
+    /** In art pixels. */
+    thickness: z.number().int().min(1).max(16),
+    /** A pillar every this many tiles, besides those at the ends, corners and gates; zero for none between. */
+    pillarEvery: z.number().int().min(0).max(16),
+  }).default({ material: '', coping: '', height: 1.5, thickness: 4, pillarEvery: 4 }),
   /** How walls are cut into bays, and the windows placed in them. */
   bays: z.strictObject({
     /** The width of a bay in tiles; a wall run is divided into as many whole bays as come nearest to it. */
@@ -309,7 +329,7 @@ export const pieceCatalogs = {
   door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites', beamEnd: 'sprites', acroterion: 'sprites', glazedWindow: 'sprites', ornateDoor: 'sprites',
   roofMaterial: 'materials', ridgeMaterial: 'materials',
   wall: 'materials', gableFill: 'materials',
-  frame: 'materials', cornerPost: 'materials', lintel: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials',
+  frame: 'materials', cornerPost: 'materials', lintel: 'materials', foundation: 'materials', trim: 'materials', frieze: 'materials', wainscot: 'materials', stairs: 'materials', deck: 'materials',
   rake: 'geometry', eave: 'geometry', ridge: 'geometry', doorSurround: 'geometry', windowSurround: 'geometry', railing: 'geometry', merlon: 'geometry',
   ridgeProfile: 'profiles', saddleProfile: 'profiles', rollProfile: 'profiles',
 } as const;
@@ -336,6 +356,12 @@ export function availableKitPieces(assets: AppearanceAssets, field: keyof typeof
     ? assets.sprites.filter(({ placement }) => placement === 'wall')
     : assets[catalog];
 }
+
+/**
+ * Whether a module's features stand on whole tiles: those that stamp a block or windows do, as the massing counts in
+ * tiles. An open module is only its pieces, so it may stand between tiles.
+ */
+export const standsOnTiles = (module: KitAppearance['modules'][number]) => !module.open || module.windows.length > 0;
 
 /** Props that stand upright on a flat roof's deck. */
 export function roofAdornmentSprites<T extends AppearanceAssets['sprites'][number]>(sprites: T[]) {
@@ -367,6 +393,12 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
   for (const module of appearance.modules)
     for (const { piece } of module.pieces)
       if (!assets.geometry.some(({ id }) => id === piece)) problems.push(`Module ${module.name} stands missing piece ${piece}.`);
+  const wallMaterials = availableKitPieces(assets, 'wall');
+  for (const [field, name] of [['material', 'material'], ['coping', 'coping']] as const) {
+    const id = appearance.compoundWall[field];
+    if (id && !wallMaterials.some((material) => material.id === id))
+      problems.push(`The compound wall ${name} ${id} is not a wall material of the kit.`);
+  }
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
   const roofMaterials = availableKitPieces(assets, 'roofMaterial');
   for (const id of appearance.roof.wearMaterials)

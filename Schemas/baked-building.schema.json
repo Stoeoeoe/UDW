@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Baked building exterior",
+  "description": "exterior.vbake in buildings/baked/<building>/: how the game places a building's baked exterior. Beside it, exterior.png holds the colours and lines through the game camera without light, exterior_normal.png each pixel's surface normal (east, north, up, each scaled from -1..1 to 0..255), exterior.glb the shown surfaces, whose texture coordinates point at those images, and exterior_height.png what stands over the ground, seen from above (red and green the top in 256ths of a tile, blue the bottom in eighths, alpha where something stands).",
+  "type": "object",
+  "required": ["buildingId", "pixelsPerTile", "image", "meshOrigin", "footprint", "entrance", "heights"],
+  "properties": {
+    "buildingId": { "type": "string", "description": "The baked building's ID." },
+    "pixelsPerTile": { "type": "integer", "minimum": 1 },
+    "image": {
+      "type": "object",
+      "description": "The images on the game camera's screen, relative to the mesh's origin: width and height in pixels, and the top-left corner's position in tiles, across and up the screen (up is height minus southing).",
+      "required": ["width", "height", "left", "top"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "left": { "type": "number" },
+        "top": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "meshOrigin": {
+      "$ref": "#/definitions/cell",
+      "description": "Where the mesh's origin lies in footprint tiles: the massing blocks' south-west corner on the ground. The mesh's axes are glTF's: x east, y up, z south, one unit per tile."
+    },
+    "footprint": {
+      "type": "array",
+      "description": "The tiles the building stands on, x east and y south from the massing's north-west corner.",
+      "items": { "$ref": "#/definitions/cell" }
+    },
+    "entrance": { "$ref": "#/definitions/cell", "description": "The entrance tile, in footprint tiles." },
+    "heights": {
+      "type": "object",
+      "description": "Where the height image's north-west corner lies in the mesh's axes, in whole tiles: x east and z south of the mesh's origin.",
+      "required": ["x", "z"],
+      "properties": { "x": { "type": "integer" }, "z": { "type": "integer" } },
+      "additionalProperties": false
+    },
+    "interiorMapId": { "type": "string", "description": "The building's interior map, once baked." }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "cell": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+      "additionalProperties": false
+    }
+  }
+}

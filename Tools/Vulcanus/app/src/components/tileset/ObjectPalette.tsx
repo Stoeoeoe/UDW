@@ -3,55 +3,7 @@ import { Box, Flex, Input, Text, VStack, Wrap, WrapItem } from '@chakra-ui/react
 import PanelHeader from '../common/PanelHeader';
 import { CaptionText } from '../common/Typography.tsx';
 import { useEditorStore } from '../../store/useEditorStore';
-import { objectSize } from '../../lib/objects';
-import type { Tileset } from '../../types/schema';
-import type { ObjectDefinition } from '../../types/object';
-
-const PREVIEW_SCALE = 1.25;
-
-const ObjectPreviewCanvas: React.FC<{
-  tileset: Tileset;
-  object: ObjectDefinition;
-  tileSize: number;
-  sprite?: HTMLImageElement;
-}> = ({ tileset, object, tileSize, sprite }) => {
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const size = objectSize(object.tiles);
-  const width = Math.ceil(Math.max(1, size.width) * tileSize * PREVIEW_SCALE);
-  const height = Math.ceil(Math.max(1, size.height) * tileSize * PREVIEW_SCALE);
-
-  React.useEffect(() => {
-    const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
-    ctx.imageSmoothingEnabled = false;
-    if (!sprite) {
-      ctx.fillStyle = '#1f2937';
-      ctx.fillRect(0, 0, width, height);
-      return;
-    }
-    const scaled = tileSize * PREVIEW_SCALE;
-    for (const tile of object.tiles) {
-      ctx.drawImage(
-        sprite,
-        (tile.tileIndex % tileset.columns) * tileSize,
-        Math.floor(tile.tileIndex / tileset.columns) * tileSize,
-        tileSize,
-        tileSize,
-        tile.x * scaled,
-        tile.y * scaled,
-        scaled,
-        scaled,
-      );
-    }
-  }, [height, object.tiles, sprite, tileSize, tileset.columns, width]);
-
-  return (
-    <Box bg="editorCanvasBg" borderRadius="sm" p={1.5} display="flex" justifyContent="center">
-      <canvas ref={canvasRef} className="image-pixelated" width={width} height={height} />
-    </Box>
-  );
-};
+import { ObjectThumbnail } from '../common/ObjectThumbnail';
 
 /** The project's objects, to choose one to place on the selected object layer. */
 export const ObjectPalette: React.FC = () => {
@@ -59,8 +11,6 @@ export const ObjectPalette: React.FC = () => {
   const tilesets = useEditorStore((state) => state.tilesets);
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const setSelectedObject = useEditorStore((state) => state.setSelectedObject);
-  const tileSize = useEditorStore((state) => state.project?.tileSize ?? 16);
-  const loadedSprites = useEditorStore((state) => state.loadedSprites);
   const [search, setSearch] = React.useState('');
 
   const query = search.trim().toLowerCase();
@@ -123,14 +73,7 @@ export const ObjectPalette: React.FC = () => {
                     transition="border-color 0.1s ease"
                   >
                     <VStack spacing={1.5} align="stretch">
-                      {tileset && (
-                        <ObjectPreviewCanvas
-                          tileset={tileset}
-                          object={object}
-                          tileSize={tileSize}
-                          sprite={loadedSprites.get(tileset.spriteSheet)}
-                        />
-                      )}
+                      {tileset && <ObjectThumbnail object={object} />}
                       <VStack spacing={0.25} align="stretch">
                         <Text fontSize="10px" fontWeight="bold" color="gray.100" noOfLines={1}>
                           {object.name}

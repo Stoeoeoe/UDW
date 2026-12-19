@@ -1,5 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
-import { Button, HStack, Table, Tbody, Td, Text, Th, Thead, Tr, VStack } from '@chakra-ui/react';
+import { Box, Button, HStack, Table, Tbody, Td, Text, Th, Thead, Tr, VStack, Wrap, WrapItem } from '@chakra-ui/react';
+import type { ObjectDefinition } from '../../../types/object';
+import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
+import { ObjectThumbnail } from '../../common/ObjectThumbnail';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
@@ -81,6 +84,48 @@ function InteriorSettingsForm({ kit, assets, appearance }: {
       {error && <Text role="alert" color="editorDangerText" fontSize="xs">{error}</Text>}
       <KitGroupControls kit={assets} appearance={appearance} change={change} groups={['interior']} />
     </VStack>
+  );
+}
+
+/** The project's objects carrying the tag, the ones a rule chooses from. */
+function useTaggedObjects(tag: string) {
+  const objects = useEditorStore((state) => state.objects);
+  return useMemo(() => objects.filter(({ tags }) => tags?.includes(tag)).sort((a, b) => a.name.localeCompare(b.name)),
+    [objects, tag]);
+}
+
+const openObject = (object: ObjectDefinition) => useWorkspaceStore.getState().openDocument(
+  createEditorResourceDocument({ type: 'object', id: object.id, name: object.name }));
+
+/** Every object a rule may place, each opening its object resource. */
+function TaggedObjects({ tag }: { tag: string }) {
+  const objects = useTaggedObjects(tag);
+  if (!objects.length) return <Text color="editorDangerText" fontSize="sm">No object is tagged {tag}, so the rule places nothing.</Text>;
+  return (
+    <Wrap spacing={2.5}>
+      {objects.map((object) => (
+        <WrapItem key={object.id}>
+          <Button variant="outline" h="auto" p={2} onClick={() => openObject(object)} title={`Open ${object.name}`}>
+            <VStack spacing={1}>
+              <ObjectThumbnail object={object} scale={2} />
+              <Text fontSize="xs" fontWeight="semibold">{object.name}</Text>
+            </VStack>
+          </Button>
+        </WrapItem>
+      ))}
+    </Wrap>
+  );
+}
+
+/** A few of the objects a rule may place, small, with how many more there are. */
+function ObjectStrip({ tag }: { tag: string }) {
+  const objects = useTaggedObjects(tag);
+  if (!objects.length) return <Text as="span" color="editorDangerText">none</Text>;
+  return (
+    <HStack spacing={1}>
+      {objects.slice(0, 4).map((object) => <Box key={object.id} title={object.name}><ObjectThumbnail object={object} scale={0.75} /></Box>)}
+      {objects.length > 4 && <Text as="span" fontSize="xs">+{objects.length - 4}</Text>}
+    </HStack>
   );
 }
 
@@ -172,11 +217,11 @@ function RoomKindPart({ kit, room }: { kit: BuildingKit; room: RoomKind }) {
         <InspectorSection title="Furnishing rules">
           <Text color="editorMutedText" fontSize="xs">Applied in order; earlier rules take their places first.</Text>
           {room.rules.length > 0 && (
-            <PartTable columns={['Places', 'Per tiles', 'Per wall tiles', 'Only in', 'Near', 'Spread']}
+            <PartTable columns={['Places', 'Objects', 'Per tiles', 'Per wall tiles', 'Only in', 'Near', 'Spread']}
               rows={room.rules.map((rule) => ({
                 key: rule.id,
                 label: ruleLabel(rule),
-                cells: [rule.perTiles ?? '—', rule.perWall ?? '—', rule.onlyIn ?? '—', rule.near ?? '—', rule.spread ? 'Yes' : '—'],
+                cells: [<ObjectStrip key="objects" tag={rule.tag} />, rule.perTiles ?? '—', rule.perWall ?? '—', rule.onlyIn ?? '—', rule.near ?? '—', rule.spread ? 'Yes' : '—'],
                 onOpen: () => open(kit, { view: 'room-rule', room: room.id, rule: rule.id }),
                 onRemove: () => write(withoutRoomRule(kinds, room.id, rule.id)),
                 removeLabel: `Remove ${ruleLabel(rule)}`,
@@ -207,6 +252,9 @@ function RoomRulePart({ kit, room, rule }: { kit: BuildingKit; room: RoomKind; r
           {room.name}
         </Button>
         <RoomRuleFields rule={rule} onChange={change} />
+        <InspectorSection title={`Objects tagged ${rule.tag}`}>
+          <TaggedObjects tag={rule.tag} />
+        </InspectorSection>
         <Button size="sm" variant="ghost" colorScheme="red" alignSelf="start"
           onClick={() => write(withoutRoomRule(kinds, room.id, rule.id))}>
           Remove rule

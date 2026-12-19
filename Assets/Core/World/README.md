@@ -198,11 +198,14 @@ hidden on islands.
 
 Textures keep their own colors; there is no global palette. Light never varies smoothly: every texel is in one of
 three steps. Lit texels keep their texture color, faces turned away from the sun are multiplied by the away tint, and
-anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purple), set on `TerrainPoc`.
+anything inside a cast shadow by the shadow tint. Both tints are cool (blue-purple). Imported terrain maps take the
+sun and tints from the Vulcanus project's game light (`gameLight` in the project file, set in Vulcanus's project
+settings, imported onto `VulcanusProject.GameLight`), the same light the building editor's game view shows; a terrain
+map in a project without one fails to import. The noise demo sets its own on `TerrainPoc`.
 
 `TerrainShadowBaker` computes cast shadows from the level map, not from Unity shadow maps: one texel per world texel,
 so shadow edges are crisp texel steps. `shadowPerLevel` sets how far shadows reach per level and in which direction
-(slightly north by default, from a sun almost overhead, as in classic top-down games). The baked map covers tile tops. `WorldLook` bakes it, uploads the
+(the project's default sun stands high in the west and a little to the south, so light falls from the top left and shadows reach east and a little north). The baked map covers tile tops. `WorldLook` bakes it, uploads the
 level map (one texel per tile) and the occluder field and publishes them with the sun and tints as shader globals for the `World/Terrain`
 and `World/Sprite` shaders.
 
@@ -267,6 +270,31 @@ scenery through the world's sheared low-res camera (`LowResCamera.Aim`). Drag to
 Saving terrain art or saving the map in Vulcanus updates the preview after Unity imports the changes. The preview
 steps aside while the game plays.
 
+## Baked buildings
+
+Vulcanus bakes a building's exterior into `buildings/baked/<building>/` each time the building is saved
+([building-editor.md](../../../Tools/Vulcanus/app/docs/building-editor.md)). `BuildingBakeImporter` imports the bake's
+`exterior.vbake` as a prefab: the mesh from `exterior.glb` (read through glTFast and turned into world axes, height along
+-z), with the `World/Building` material on the baked `exterior.png` and `exterior_normal.png`. The mesh's texture
+coordinates point at each vertex's pixel on those images, so the building shows exactly as Vulcanus drew it through the
+same camera, lines included, while its depth sorts it against characters. The prefab's origin is the massing blocks'
+south-west corner on the ground.
+
+`World/Building` lights the colours like `World/Lit`: a pixel whose baked normal turns away from the sun takes the away
+tint, the rest are traced towards the sun for cast shadows. With a high sun every face that the camera sees is lit, so
+the building shows its baked colours.
+
+The prefab's `BakedBuilding` holds the footprint tiles, the entrance tile and, from `exterior_height.png`, the bottom and
+top height of what stands over each texel of the building, features beside the footprint included, all from the origin with y north.
+
+A Vulcanus map's building layer places baked buildings (`VulcanusImportedMap.PlacedBuildings`, with the tile the origin
+stands on). The map importer finds each building's bake by its ID among the project's `.vbake` files and fails for a
+building with no bake, or for buildings on a map without a terrain style. On a terrain map each building needs level,
+flat ground under its whole footprint. The prefab, navigation grid and collision use the same blocked footprint tiles,
+leaving the entrance open. On maps with 3D traversal, each blocked tile has a solid box up to its highest baked texel.
+The occluder field uses the baked heights for shadows. The door leads inside through the trigger, arrival anchor and location link that
+Vulcanus's interior bake writes onto the map.
+
 ## Imported 3D maps
 
 `Assets/Scenes/GeneratedLocation.unity` runs the game on the Vulcanus Test Island. Press Play to start at the landing
@@ -293,10 +321,10 @@ sit about a tile below it), so the tile drawn under the feet is the tile the gam
 the main character (`CameraFollow`).
 
 Collision covers the tiles where they are drawn, like imported maps' tile colliders: edge colliders run between
-neighbouring tiles at different levels and around the map, each tree blocks its tile and the house its footprint.
+neighbouring tiles at different levels and around the map, each tree blocks its tile and the house and each placed building their footprints.
 
 Routes (`NavigationPlan`) are planned on the navigation grid built by `WorldMaps`: one cell per tile, all at the default cost, the
-trees' and the house's tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
+trees', the house's and the placed buildings' tiles blocked. Cliffs lie between cells, so the grid's step rule (`WorldMaps.CanStep`) limits the
 steps between them: a character steps onto a tile only where both tops meet at the same height along their shared edge,
 or straight up or down a ladder. Routes therefore change levels only along ramps and ladders, never by dropping or
 jumping. Regular tilemap scenes use their baked collision grid.

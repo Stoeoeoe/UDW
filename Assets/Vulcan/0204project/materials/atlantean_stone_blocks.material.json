@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:stone_blocks",
+  "name": "Stone blocks",
+  "category": "structure",
+  "texture": "materials/atlantean_stone_blocks.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

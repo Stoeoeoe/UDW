@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ProjectSettingsEditor } from './ProjectSettingsEditor';
+import { DEFAULT_GAME_LIGHT } from '../../lib/gameLight';
 import { ChakraProvider } from '@chakra-ui/react';
 import React from 'react';
 
@@ -47,6 +48,20 @@ describe('ProjectSettingsEditor', () => {
           idPrefix: 'base',
         }),
       );
+    });
+  });
+
+  it('saves the game light, starting a project without one at the default', async () => {
+    const onSave = vi.fn();
+    renderWithChakra(<ProjectSettingsEditor initialProject={mockProject} onSave={onSave} />);
+
+    fireEvent.change(screen.getByLabelText(/Shadow East/i), { target: { value: '-0.5' } });
+    fireEvent.click(screen.getByText(/Save Project/i));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+        gameLight: { ...DEFAULT_GAME_LIGHT, shadowEast: -0.5 },
+      }));
     });
   });
 

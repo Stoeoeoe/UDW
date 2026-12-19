@@ -58,6 +58,24 @@ namespace Core.Tile.Vulcanus
             }
         }
 
+        /// <summary>
+        /// The game's light, shared by every map: shadows reach <c>shadowEast</c> and <c>shadowNorth</c> tiles per level
+        /// of height, and the sun stands opposite them. The tints multiply faces turned from the sun and places in shadow.
+        /// </summary>
+        [Serializable]
+        public struct GameLightDefinition
+        {
+            public float shadowEast;
+            public float shadowNorth;
+            [JsonConverter(typeof(HexColorJsonConverter))] public Color awayTint;
+            [JsonConverter(typeof(HexColorJsonConverter))] public Color shadowTint;
+
+            public Vector2 ShadowPerLevel => new(shadowEast, shadowNorth);
+
+            /// <summary>Whether the project sets it: authored tints are opaque, and a project without one leaves them clear.</summary>
+            public bool Authored => awayTint.a > 0 && shadowTint.a > 0;
+        }
+
         [Serializable]
         public struct DialogueTypeDefinition
         {
@@ -75,6 +93,7 @@ namespace Core.Tile.Vulcanus
         [field: SerializeField] public LayerDefinition[] LayerDefinitions { get; private set; } = Array.Empty<LayerDefinition>();
         [field: SerializeField] public PropertyDefinition[] TileMetadataDefinitions { get; private set; } = Array.Empty<PropertyDefinition>();
         [field: SerializeField] public DialogueTypeDefinition[] DialogueTypes { get; private set; } = Array.Empty<DialogueTypeDefinition>();
+        [field: SerializeField] public GameLightDefinition GameLight { get; private set; }
 
         [field: Header("Mappings")]
         [field: SerializeField] public ItemClassMapping[] ItemClasses { get; private set; } = Array.Empty<ItemClassMapping>();

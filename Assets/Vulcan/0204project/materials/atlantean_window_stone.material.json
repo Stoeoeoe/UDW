@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:window_stone",
+  "name": "Window stone",
+  "category": "structure",
+  "texture": "materials/atlantean_window_stone.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

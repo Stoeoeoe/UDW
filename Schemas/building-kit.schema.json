@@ -38,7 +38,7 @@
     "appearance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["grade","sun","ambient","bounce","orbitSun","orbitAmbient","shadows","roof","facade","members","pieces"],
+      "required": ["grade","orbitSun","orbitAmbient","shadows","roof","facade","members","pieces"],
       "properties": {
         "grade": {
           "type": "object",
@@ -50,40 +50,9 @@
             "outlinePixels": {"type":"integer","minimum":0,"maximum":3},
             "outlineColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "litEdgeMix": {"type":"number","minimum":0,"maximum":1},
-            "shadeEdgeMix": {"type":"number","minimum":0,"maximum":1}
-          }
-        },
-        "sun": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["color","intensity","x","y","z"],
-          "properties": {
-            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "intensity": {"type":"number","minimum":0,"maximum":8},
-            "x": {"type":"number","minimum":-20,"maximum":20},
-            "y": {"type":"number","minimum":1,"maximum":20},
-            "z": {"type":"number","minimum":-20,"maximum":20}
-          }
-        },
-        "ambient": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["color","intensity"],
-          "properties": {
-            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "intensity": {"type":"number","minimum":0,"maximum":8}
-          }
-        },
-        "bounce": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["color","intensity","x","y","z"],
-          "properties": {
-            "color": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "intensity": {"type":"number","minimum":0,"maximum":8},
-            "x": {"type":"number","minimum":-20,"maximum":20},
-            "y": {"type":"number","minimum":-20,"maximum":20},
-            "z": {"type":"number","minimum":-20,"maximum":20}
+            "shadeEdgeMix": {"type":"number","minimum":0,"maximum":1},
+            "innerOutline": {"type":"boolean"},
+            "inlineShade": {"type":"number","minimum":0,"maximum":1}
           }
         },
         "orbitSun": {
@@ -110,10 +79,8 @@
         "shadows": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["groundColor","groundOpacity","contactColor","contactOpacity","beamPixels","sillPixels"],
+          "required": ["contactColor","contactOpacity","beamPixels","sillPixels"],
           "properties": {
-            "groundColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "groundOpacity": {"type":"number","minimum":0,"maximum":1},
             "contactColor": {"type":"string","pattern":"^#[\\da-f]{6}$"},
             "contactOpacity": {"type":"number","minimum":0,"maximum":1},
             "beamPixels": {"type":"number","minimum":0,"maximum":32},
@@ -124,7 +91,7 @@
         "roof": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["overhang","lightFace","shadeFace","underside"],
+          "required": ["overhang"],
           "properties": {
             "overhang": {"type":"number","minimum":0,"maximum":2},
             "rearRake": {"type":"boolean"},
@@ -135,9 +102,7 @@
             "fineWear": {"type":"number","minimum":0,"maximum":1,"default":0},
             "kinds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["gable","hip","shed","flat"]},"description":"Block roof kinds this kit builds."},
             "parapetHeight": {"type":"number","minimum":0,"maximum":2},
-            "lightFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "shadeFace": {"type":"string","pattern":"^#[\\da-f]{6}$"},
-            "underside": {"type":"string","pattern":"^#[\\da-f]{6}$"}
+            "merlonSides": {"type":"boolean"}
           }
         },
         "facade": {
@@ -201,6 +166,12 @@
           "windows":{"type":"array","description":"Windows in the module's walls, positioned in tiles from its north-west corner.","items":{"type":"object","additionalProperties":false,"required":["id","x","y","side","size","bottom"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"side":{"enum":["north","south","east","west"]},"size":{"enum":["small","medium","large"]},"bottom":{"type":"number","minimum":0},"halfStep":{"type":"boolean"}}}},
           "open":{"const":true,"description":"The module stamps no block and is only its pieces."},
           "pieces":{"type":"array","description":"Kit pieces stood with the module, positioned in tiles from its north-west corner, centred on their point.","items":{"type":"object","additionalProperties":false,"required":["id","piece","x","y"],"properties":{"id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"piece":{"type":"string","minLength":1},"x":{"type":"number"},"y":{"type":"number"},"up":{"type":"number","minimum":0},"turn":{"type":"integer","minimum":0,"maximum":3}}}}}}},
+        "compoundWall": {"type":"object","additionalProperties":false,"required":["material","coping","height","thickness","pillarEvery"],"description":"The look of the free-standing walls a building draws round its yards.","properties":{
+          "material":{"type":"string","description":"Wall material ID; empty for the kit's wall material."},
+          "coping":{"type":"string","description":"Material of the cap along the top and on the pillars; empty for none."},
+          "height":{"type":"number","minimum":0.25,"maximum":6,"description":"In tiles, for walls that set no height of their own."},
+          "thickness":{"type":"integer","minimum":1,"maximum":16,"description":"In art pixels."},
+          "pillarEvery":{"type":"integer","minimum":0,"maximum":16,"description":"A pillar every this many tiles, besides those at the ends, corners and gates; zero for none between."}}},
         "bays": {"type":"object","additionalProperties":false,"required":["width","windows"],"description":"How walls are cut into bays, and the windows placed in them.","properties":{
           "width":{"type":"number","minimum":1,"maximum":8,"description":"A bay's width in tiles; a wall run is divided into as many whole bays as come nearest to it."},
           "windows":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","walls","storeys","bays","size"],"properties":{
@@ -287,7 +258,8 @@
             "eave": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "ridge": {"type":"string","pattern":"^[a-z0-9_]*$"},
             "wainscot": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
-            "stairs": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"}
+            "stairs": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"},
+            "deck": {"type":"string","pattern":"^(?:[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"}
           }
         },
         "pieceTags": {

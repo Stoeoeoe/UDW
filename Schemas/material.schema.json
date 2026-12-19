@@ -31,6 +31,10 @@
       "minimum": 1,
       "description": "A ring of drawn border texels round the repeating tile, laid on trim edges as a 9-slice."
     },
+    "inkedBorder": {
+      "type": "boolean",
+      "description": "The border ring is painted with the trim's own lines, so the render draws none on or round its trim."
+    },
     "ridgeCap": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$",

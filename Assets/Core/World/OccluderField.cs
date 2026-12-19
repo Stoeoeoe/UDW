@@ -90,6 +90,22 @@ namespace Core.World
             }
         }
 
+        /// <summary>A baked building standing with its origin at the given tile on the given level.</summary>
+        public void AddBuilding(BakedBuilding building, Vector2Int origin, int baseLevel)
+        {
+            var corner = origin * TexelsPerTile + building.HeightsCorner;
+            var heights = building.Heights;
+            var bottoms = building.Bottoms;
+            for (var i = 0; i < heights.Count; i++)
+            {
+                if (heights[i] <= 0) continue;
+                int x = corner.x + i % building.HeightsWidth, y = corner.y + i / building.HeightsWidth;
+                if (x < 0 || y < 0 || x >= Width || y >= Height)
+                    throw new ArgumentOutOfRangeException(nameof(origin), $"Building '{building.BuildingId}' stands outside the world.");
+                Add(x, y, baseLevel + bottoms[i], baseLevel + heights[i]);
+            }
+        }
+
         private void Add(int x, int y, float bottom, float top)
         {
             var i = y * Width + x;

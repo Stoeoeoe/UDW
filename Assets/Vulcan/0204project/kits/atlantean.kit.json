@@ -1,0 +1,839 @@
+{
+  "formatVersion": 1,
+  "id": "atlantean:building_kit",
+  "name": "Atlantean",
+  "source": "assets/kits/atlantean/manifest.json",
+  "appearance": {
+    "grade": {
+      "saturation": 1.15,
+      "contrast": 1.06,
+      "outlinePixels": 1,
+      "outlineColor": "#0c161d",
+      "litEdgeMix": 0.1,
+      "shadeEdgeMix": 0.08,
+      "innerOutline": true,
+      "inlineShade": 1
+    },
+    "orbitSun": {
+      "color": "#fff1d5",
+      "intensity": 2,
+      "x": -5,
+      "y": 9,
+      "z": 5
+    },
+    "orbitAmbient": {
+      "color": "#c5d9d3",
+      "intensity": 0.85
+    },
+    "shadows": {
+      "contactColor": "#273c3e",
+      "contactOpacity": 0.45,
+      "beamPixels": 6,
+      "sillPixels": 4,
+      "sidePixels": 3
+    },
+    "roof": {
+      "overhang": 0.1875,
+      "kinds": [
+        "gable",
+        "hip",
+        "shed",
+        "flat"
+      ],
+      "parapetHeight": 0.5,
+      "merlonSides": false
+    },
+    "facade": {
+      "ventTint": "#719990"
+    },
+    "members": {
+      "plinth": {
+        "thickness": 8,
+        "projection": 3
+      },
+      "wallBeam": {
+        "thickness": 2,
+        "projection": 2
+      },
+      "cornerPost": {
+        "thickness": 3,
+        "projection": 2
+      },
+      "frieze": {
+        "thickness": 4,
+        "projection": 2
+      },
+      "coping": {
+        "thickness": 2,
+        "projection": 2
+      },
+      "skirting": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "insideBeam": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "insidePost": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "rail": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "sill": {
+        "thickness": 2,
+        "projection": 2,
+        "overhang": 2
+      },
+      "lintel": {
+        "thickness": 2,
+        "projection": 2,
+        "overhang": 2
+      },
+      "merlon": {
+        "thickness": 3,
+        "width": 5,
+        "gap": 3
+      },
+      "rake": {
+        "thickness": 2,
+        "depth": 2,
+        "projection": 1
+      },
+      "eave": {
+        "thickness": 2
+      },
+      "frontRidge": {
+        "width": 3
+      },
+      "sideRidge": {
+        "width": 3
+      }
+    },
+    "pieces": {
+      "door": "door_trident",
+      "smallWindow": "window_grille_glazed",
+      "window": "window_trident",
+      "largeWindow": "window_trident",
+      "vent": "vent_arch",
+      "roofMaterial": "atlantean:teal_shingles",
+      "wall": "atlantean:sea_limestone",
+      "gableFill": "atlantean:dressed_stone",
+      "frame": "atlantean:bronze_trim",
+      "foundation": "atlantean:stone_blocks",
+      "rake": "bronze_rake",
+      "eave": "eave_trim",
+      "ridge": "roof_ridge",
+      "ridgeMaterial": "atlantean:bronze_ridge",
+      "cornerPost": "atlantean:dressed_stone",
+      "trim": "atlantean:dressed_stone",
+      "frieze": "atlantean:wave_band",
+      "acroterion": "acroterion",
+      "glazedWindow": "window_trident",
+      "ornateDoor": "door_trident",
+      "doorSurround": "door_surround_tidal",
+      "windowSurround": "window_surround_tidal",
+      "ridgeProfile": "ridge_cap",
+      "saddleProfile": "saddle",
+      "railing": "railing_tidal",
+      "merlon": "merlon_tidal",
+      "stairs": "atlantean:stone_blocks",
+      "deck": "atlantean:sea_paving"
+    },
+    "adornments": {
+      "weathering": {
+        "scalePixels": 24,
+        "shadeStep": 0.07,
+        "patchShades": 0,
+        "dampShades": 1,
+        "dampPixels": 6,
+        "streakPixels": 3
+      },
+      "rules": [
+        {
+          "id": "lantern",
+          "name": "Crystal lantern",
+          "sprites": [
+            "crystal_lantern"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "entrance",
+          "minHeight": 1,
+          "maxHeight": 4,
+          "chance": 1,
+          "count": 1
+        },
+        {
+          "id": "shell",
+          "name": "Shell crest",
+          "sprites": [
+            "shell_crest"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "above-entrance",
+          "minHeight": 2,
+          "maxHeight": 6,
+          "chance": 0.8,
+          "count": 1
+        },
+        {
+          "id": "coral",
+          "name": "Coral relief",
+          "sprites": [
+            "coral_ornament"
+          ],
+          "walls": [
+            "front",
+            "side"
+          ],
+          "mode": "scatter",
+          "minHeight": 0,
+          "maxHeight": 2,
+          "chance": 0.6,
+          "count": 2
+        },
+        {
+          "id": "weather",
+          "name": "Sea weathering",
+          "sprites": [
+            "moss_patch",
+            "plaster_hairline"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "weathered",
+          "minHeight": 0,
+          "maxHeight": 4,
+          "chance": 0.4,
+          "count": 3
+        },
+        {
+          "id": "side-lanterns",
+          "name": "Crystal lanterns on the sides",
+          "sprites": [
+            "crystal_lantern"
+          ],
+          "walls": [
+            "side",
+            "back"
+          ],
+          "mode": "scatter",
+          "minHeight": 10,
+          "maxHeight": 16,
+          "chance": 0.8,
+          "count": 1
+        },
+        {
+          "id": "wave-frieze",
+          "name": "Wave frieze",
+          "sprites": [
+            "wave_frieze"
+          ],
+          "walls": [
+            "front",
+            "side"
+          ],
+          "mode": "scatter",
+          "minHeight": 30,
+          "maxHeight": 34,
+          "chance": 0.7,
+          "count": 2
+        },
+        {
+          "id": "shell-crests",
+          "name": "Shell crests",
+          "sprites": [
+            "shell_crest"
+          ],
+          "walls": [
+            "side",
+            "back"
+          ],
+          "mode": "scatter",
+          "minHeight": 20,
+          "maxHeight": 28,
+          "chance": 0.6,
+          "count": 1
+        },
+        {
+          "id": "spouts",
+          "name": "Rain spouts",
+          "sprites": [
+            "rain_spout"
+          ],
+          "walls": [
+            "front",
+            "side"
+          ],
+          "mode": "scatter",
+          "minHeight": 36,
+          "maxHeight": 42,
+          "chance": 0.6,
+          "count": 2
+        },
+        {
+          "id": "back-coral",
+          "name": "Coral at the back",
+          "sprites": [
+            "coral_ornament"
+          ],
+          "walls": [
+            "back"
+          ],
+          "mode": "scatter",
+          "minHeight": 0,
+          "maxHeight": 2,
+          "chance": 0.5,
+          "count": 1
+        },
+        {
+          "id": "base-moss",
+          "name": "Sea moss at the base",
+          "sprites": [
+            "moss_at_base"
+          ],
+          "walls": [
+            "front",
+            "side",
+            "back"
+          ],
+          "mode": "weathered",
+          "minHeight": 0,
+          "maxHeight": 0,
+          "chance": 0.5,
+          "count": 2
+        },
+        {
+          "id": "upper-lanterns",
+          "name": "Crystal lanterns upstairs",
+          "sprites": [
+            "crystal_lantern"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "scatter",
+          "minHeight": 54,
+          "maxHeight": 62,
+          "chance": 0.7,
+          "count": 2
+        },
+        {
+          "id": "upper-shells",
+          "name": "Shell crests upstairs",
+          "sprites": [
+            "shell_crest"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "scatter",
+          "minHeight": 70,
+          "maxHeight": 80,
+          "chance": 0.6,
+          "count": 1
+        },
+        {
+          "id": "crown-frieze",
+          "name": "Wave frieze under the eaves",
+          "sprites": [
+            "wave_frieze"
+          ],
+          "walls": [
+            "front",
+            "side"
+          ],
+          "mode": "scatter",
+          "minHeight": 86,
+          "maxHeight": 92,
+          "chance": 0.7,
+          "count": 2
+        },
+        {
+          "id": "roof-garden",
+          "name": "Roof garden along the front parapet",
+          "sprites": [
+            "potted_coral",
+            "crystal_cluster"
+          ],
+          "walls": [
+            "roof"
+          ],
+          "mode": "scatter",
+          "minHeight": 0,
+          "maxHeight": 3,
+          "chance": 1,
+          "count": 4
+        }
+      ]
+    },
+    "modules": [
+      {
+        "id": "belfry",
+        "name": "Sea tower",
+        "width": 3,
+        "depth": 2,
+        "storeys": 2,
+        "height": 6,
+        "roof": {
+          "kind": "gable",
+          "ridge": "y",
+          "rise": 0.75
+        },
+        "windows": [
+          {
+            "id": "front",
+            "x": 1,
+            "y": 1,
+            "side": "south",
+            "size": "small",
+            "bottom": 4.125
+          }
+        ]
+      },
+      {
+        "id": "ionic-portico",
+        "name": "Atlantean portico",
+        "width": 3,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "left",
+            "piece": "tide_pier",
+            "x": 0.35,
+            "y": 0.5
+          },
+          {
+            "id": "right",
+            "piece": "tide_pier",
+            "x": 2.65,
+            "y": 0.5
+          },
+          {
+            "id": "left-inlay",
+            "piece": "tide_pier_inlay",
+            "x": 0.35,
+            "y": 0.84
+          },
+          {
+            "id": "right-inlay",
+            "piece": "tide_pier_inlay",
+            "x": 2.65,
+            "y": 0.84
+          }
+        ]
+      },
+      {
+        "id": "wave-gate",
+        "name": "Wave gate",
+        "width": 4,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "arch",
+            "piece": "wave_gate",
+            "x": 2,
+            "y": 0.5
+          },
+          {
+            "id": "inlay",
+            "piece": "wave_gate_inlay",
+            "x": 2,
+            "y": 0.8
+          },
+          {
+            "id": "crest",
+            "piece": "shell_relief",
+            "x": 2,
+            "y": 0.82,
+            "up": 2.93
+          }
+        ]
+      },
+      {
+        "id": "moon-gate",
+        "name": "Moon gate",
+        "width": 4,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "arch",
+            "piece": "moon_gate",
+            "x": 2,
+            "y": 0.5
+          },
+          {
+            "id": "crest",
+            "piece": "shell_relief",
+            "x": 2,
+            "y": 0.82,
+            "up": 2.75
+          }
+        ]
+      },
+      {
+        "id": "tide-pier",
+        "name": "Tide pier",
+        "width": 1,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "pier",
+            "piece": "tide_pier",
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "id": "inlay",
+            "piece": "tide_pier_inlay",
+            "x": 0.5,
+            "y": 0.84
+          }
+        ]
+      },
+      {
+        "id": "prow-buttress",
+        "name": "Prow buttress",
+        "width": 2,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "fin",
+            "piece": "prow_fin",
+            "x": 0.75,
+            "y": 0.5
+          },
+          {
+            "id": "inlay",
+            "piece": "prow_fin_inlay",
+            "x": 0.75,
+            "y": 0.76
+          }
+        ]
+      },
+      {
+        "id": "prow-buttress-mirror",
+        "name": "Mirrored prow buttress",
+        "width": 2,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "fin",
+            "piece": "prow_fin_mirror",
+            "x": 1.25,
+            "y": 0.5
+          },
+          {
+            "id": "inlay",
+            "piece": "prow_fin_inlay_mirror",
+            "x": 1.25,
+            "y": 0.76
+          }
+        ]
+      },
+      {
+        "id": "trident-beacon",
+        "name": "Trident beacon",
+        "width": 4,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "dais",
+            "piece": "octagonal_dais",
+            "x": 2,
+            "y": 2
+          },
+          {
+            "id": "cradle",
+            "piece": "trident_cradle",
+            "x": 2,
+            "y": 2,
+            "up": 0.55
+          },
+          {
+            "id": "gem",
+            "piece": "beacon_gem",
+            "x": 2,
+            "y": 2,
+            "up": 0.87
+          }
+        ]
+      },
+      {
+        "id": "shell-portico",
+        "name": "Shell portico",
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "left",
+            "piece": "tide_pier",
+            "x": 0.7,
+            "y": 1
+          },
+          {
+            "id": "right",
+            "piece": "tide_pier",
+            "x": 3.3,
+            "y": 1
+          },
+          {
+            "id": "left-inlay",
+            "piece": "tide_pier_inlay",
+            "x": 0.7,
+            "y": 1.34
+          },
+          {
+            "id": "right-inlay",
+            "piece": "tide_pier_inlay",
+            "x": 3.3,
+            "y": 1.34
+          },
+          {
+            "id": "roof",
+            "piece": "shell_canopy",
+            "x": 2,
+            "y": 1,
+            "up": 2.82
+          }
+        ]
+      },
+      {
+        "id": "lookout",
+        "name": "Cantilever lookout",
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "deck",
+            "piece": "cantilever_lookout",
+            "x": 2,
+            "y": 0.85
+          },
+          {
+            "id": "rail",
+            "piece": "lookout_rail",
+            "x": 2,
+            "y": 1.65,
+            "up": 1.02
+          }
+        ]
+      },
+      {
+        "id": "horn-gate",
+        "name": "Whale-rib gate",
+        "width": 4,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "ribs",
+            "piece": "rib_arch",
+            "x": 2,
+            "y": 0.5
+          },
+          {
+            "id": "gem",
+            "piece": "crystal_finial",
+            "x": 2,
+            "y": 0.5,
+            "up": 3.62
+          }
+        ]
+      },
+      {
+        "id": "halo-shrine",
+        "name": "Halo shrine",
+        "width": 4,
+        "depth": 3,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "dais",
+            "piece": "octagonal_dais",
+            "x": 2,
+            "y": 1.5
+          },
+          {
+            "id": "ring",
+            "piece": "halo_ring",
+            "x": 2,
+            "y": 1.5,
+            "up": 0.95
+          },
+          {
+            "id": "gem",
+            "piece": "crystal_finial",
+            "x": 2,
+            "y": 1.5,
+            "up": 0.55
+          }
+        ]
+      },
+      {
+        "id": "nautilus-spire",
+        "name": "Nautilus spire",
+        "width": 1,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "spire",
+            "piece": "spiral_spire",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      },
+      {
+        "id": "crystal-grove",
+        "name": "Crystal grove",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "crystals",
+            "piece": "crystal_spires",
+            "x": 1,
+            "y": 1
+          }
+        ]
+      },
+      {
+        "id": "onion-pavilion",
+        "name": "Onion pavilion",
+        "width": 4,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "nw",
+            "piece": "atlantean_pillar",
+            "x": 0.9,
+            "y": 0.9
+          },
+          {
+            "id": "ne",
+            "piece": "atlantean_pillar",
+            "x": 3.1,
+            "y": 0.9
+          },
+          {
+            "id": "sw",
+            "piece": "atlantean_pillar",
+            "x": 0.9,
+            "y": 3.1
+          },
+          {
+            "id": "se",
+            "piece": "atlantean_pillar",
+            "x": 3.1,
+            "y": 3.1
+          },
+          {
+            "id": "dome",
+            "piece": "onion_dome",
+            "x": 2,
+            "y": 2,
+            "up": 3
+          },
+          {
+            "id": "gem",
+            "piece": "crystal_finial",
+            "x": 2,
+            "y": 2,
+            "up": 6.35
+          }
+        ]
+      }
+    ]
+  }
+}

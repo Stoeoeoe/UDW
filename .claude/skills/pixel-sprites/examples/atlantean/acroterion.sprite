@@ -1,0 +1,14 @@
+; Small faceted limestone finial on a plinth: lit left face, shaded right face.
+sprite acroterion 8x9
+outline auto
+b=stone.1 c=stone.2 d=stone.3 e=stone.4
+grid
+........
+...d....
+..edc...
+..edcb..
+.eddcb..
+.edccb..
+.eeddcc.
+.ddccbb.
+........

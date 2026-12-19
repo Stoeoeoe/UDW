@@ -138,6 +138,19 @@ export interface BuildingHole extends BuildingArea {
   id: string;
 }
 
+/**
+ * A free-standing wall, such as round a yard, standing through the middle of a row of tiles. It runs straight between
+ * its points, back to the first when `closed`. A gate leaves its tile open.
+ */
+export interface CompoundWall {
+  id: string;
+  points: { x: number; y: number }[];
+  closed?: boolean;
+  /** In exterior tiles. Without it, the kit's compound wall height. */
+  height?: number;
+  gates?: { x: number; y: number }[];
+}
+
 /** The exterior's shape: blocks, the holes cut through them, the entrance and pinned windows. */
 export interface BuildingMassing {
   blocks: BuildingBlock[];
@@ -146,9 +159,11 @@ export interface BuildingMassing {
   entrance: { id: string; x: number; y: number; side: CompassSide };
   /**
    * Placed kit modules, such as a belfry. Each was stamped into a block and windows that carry its ID in `feature`;
-   * placing it again, or moving it, stamps them anew.
+   * placing it again, or moving it, stamps them anew. An open module stamps neither, so it may stand between tiles.
    */
   features?: { id: string; module: string; x: number; y: number }[];
+  /** Free-standing walls between and round the blocks. */
+  walls?: CompoundWall[];
   /** Further outside ends of ground floor doors with the same IDs, such as a door onto a hole's court. */
   doors?: { id: string; x: number; y: number; side: CompassSide }[];
   /**

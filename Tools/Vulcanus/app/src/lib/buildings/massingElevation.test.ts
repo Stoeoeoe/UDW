@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BuildingBlock } from '../../types/building';
-import { elevationAt, elevationOutline, withDraggedHeight } from './massingElevation';
+import type { BuildingBlock, CompoundWall } from '../../types/building';
+import { elevationAt, elevationOutline, wallElevationAt, wallElevationSpan, withDraggedHeight } from './massingElevation';
 
 const hall: BuildingBlock = { id: 'hall', x: 0, y: 0, width: 6, depth: 4, storeys: 1, roof: { kind: 'gable', ridge: 'x', rise: 1 } };
 const porch: BuildingBlock = { id: 'porch', x: 1, y: 4, width: 4, depth: 2, storeys: 1, roof: { kind: 'hip', rise: 1 } };
@@ -36,5 +36,16 @@ describe('massing elevation', () => {
     expect(withDraggedHeight(hall, 'wall', 3, 0.6).height).toBe(3.5);
     expect(withDraggedHeight(hall, 'roof', 3, -0.9).roof).toEqual({ kind: 'gable', ridge: 'x', rise: 0.25 });
     expect(withDraggedHeight({ ...hall, roof: { kind: 'flat' } }, 'roof', 3, 1).roof).toEqual({ kind: 'flat' });
+  });
+
+  it('stands free-standing walls across both views, their tops grabbed before their bodies', () => {
+    const yard: CompoundWall = { id: 'yard', closed: true,
+      points: [{ x: 0, y: 1 }, { x: 7, y: 1 }, { x: 7, y: 5 }, { x: 0, y: 5 }] };
+    expect(wallElevationSpan(yard, 'front', planDepth)).toEqual({ from: 0, length: 8, near: 6 });
+    expect(wallElevationSpan(yard, 'side', planDepth)).toEqual({ from: 0, length: 5, near: 8 });
+    const heights = new Map([['yard', 1.5]]);
+    expect(wallElevationAt([yard], heights, 'front', planDepth, { x: 3, y: 1.45 })).toEqual({ id: 'yard', top: true });
+    expect(wallElevationAt([yard], heights, 'front', planDepth, { x: 3, y: 0.5 })).toEqual({ id: 'yard', top: false });
+    expect(wallElevationAt([yard], heights, 'front', planDepth, { x: 3, y: 2 })).toBeNull();
   });
 });

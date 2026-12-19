@@ -1,0 +1,13 @@
+; Bronze rain spout seen end-on: lit top and left, dark mouth, shaded underside.
+sprite rain_spout 6x8
+outline auto
+a=bronze.0 b=bronze.1 c=bronze.2 d=bronze.3 e=bronze.4 o=bronze.out
+grid
+......
+.eddc.
+.eoob.
+.doob.
+.dccb.
+.dcbb.
+.cbba.
+......

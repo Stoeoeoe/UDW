@@ -1,0 +1,19 @@
+; Small glazing filling the stone surround's opening: glass with a light streak, bronze diamond grille.
+sprite window_grille_glazed 10x14
+p=teal.0 q=teal.1 r=teal.2 G=teal.glint
+C=bronze.2 D=bronze.3
+grid
+pppppppppp
+DrrrrrqqDq
+rDrrrqqCqD
+rrDrqqCqqq
+rrrDqCqqqq
+rrqqDqqqqq
+rqqCqDqqqq
+qqCqqqDqqq
+qCqqqqqDqC
+DqqqqqqqDq
+qDqqqqqCqD
+qqDqqqCqqq
+qqqDqCqqqq
+qqqqDqqqqq

@@ -1,0 +1,14 @@
+sprite sack 9x11
+a=oak.out b=#4b2717 c=#793a28 d=#945a39 e=#bc8f66
+grid
+..aaaa...
+.aeddda..
+.aeaaada.
+..aeeeaa.
+..accaa..
+.acddbca.
+acddeebca
+acddddbca
+accddeeca
+.accccba.
+..aaaaa..

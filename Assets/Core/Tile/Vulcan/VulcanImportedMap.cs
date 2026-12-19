@@ -114,6 +114,17 @@ namespace Core.Tile.Vulcanus
 
         [SerializeField] private PlacedObject[] placedObjects = Array.Empty<PlacedObject>();
 
+        /// <summary>A baked building placed on the map, with the tile its origin (the massing's south-west corner) stands on.</summary>
+        [Serializable]
+        public struct PlacedBuilding
+        {
+            public string instanceId;
+            public Vector2Int origin;
+            public BakedBuilding building;
+        }
+
+        [SerializeField] private PlacedBuilding[] placedBuildings = Array.Empty<PlacedBuilding>();
+
         private Dictionary<Vector2Int, TerrainType> _terrainByCoord;
 
         public string MapId => mapId;
@@ -146,6 +157,8 @@ namespace Core.Tile.Vulcanus
         /// <summary>The objects of the map's object layers, which the map also shows as child objects.</summary>
         public IReadOnlyList<PlacedObject> PlacedObjects => placedObjects;
         public void SetPlacedObjects(PlacedObject[] objects) => placedObjects = objects;
+        public IReadOnlyList<PlacedBuilding> PlacedBuildings => placedBuildings;
+        public void SetPlacedBuildings(PlacedBuilding[] buildings) => placedBuildings = buildings;
 
         /// <summary>The baked island's roads as curves (<see cref="RoadPath"/>); empty on other maps.</summary>
         public IReadOnlyList<RoadPath> Roads => roads;

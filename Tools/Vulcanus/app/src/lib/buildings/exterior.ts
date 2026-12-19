@@ -6,6 +6,8 @@ import { planSize } from './plan';
 import { layoutWallAdornments } from './wallAdornments';
 import { randomStream } from '../islandGeography';
 import { stretchBoxes } from './stretch';
+import { compoundWallProblems, compoundWallSegments, segmentCells } from './compoundWalls';
+import { standsOnTiles } from './kitAppearance';
 
 type Cell = { x: number; y: number };
 /** A roof plane over a tile, with its block's wall head and the heights where its upper storeys' floors start. */
@@ -308,6 +310,12 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   if (!massing) return [];
   const { blocks, holes = [], entrance } = massing;
   if (!blocks.length) return ['Add at least one block.'];
+  // Said before the blocks are checked, as a feature between tiles stamps its block there.
+  const offTiles = (massing.features ?? []).filter(({ module, x, y }) => {
+    const found = kit?.appearance.modules.find((entry) => entry.id === module);
+    return found && standsOnTiles(found) && !(Number.isInteger(x) && Number.isInteger(y));
+  });
+  if (offTiles.length) return offTiles.map(({ id }) => `Feature ${id} stamps a block or windows, so it stands on whole tiles.`);
   const tileAligned = ({ x, y, width, depth }: BuildingArea) =>
     [x, y, width, depth].every(Number.isInteger) && x >= 0 && y >= 0 && width >= 1 && depth >= 1;
   if (blocks.some((block) => !tileAligned(block) || !Number.isInteger(block.storeys) || block.storeys < 1 ||
@@ -320,11 +328,13 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
   const kinds = kit?.appearance.roof.kinds;
   for (const { id, roof } of blocks)
     if (kinds && !kinds.includes(roof.kind)) problems.push(`The kit does not build ${roof.kind} roofs, as on block ${id}.`);
-  for (const { id, module } of massing.features ?? [])
-    if (kit && !kit.appearance.modules.some((entry) => entry.id === module))
-      problems.push(`The kit has no module ${module}, placed as ${id}.`);
+  for (const { id, module } of massing.features ?? []) {
+    const found = kit?.appearance.modules.find((entry) => entry.id === module);
+    if (kit && !found) problems.push(`The kit has no module ${module}, placed as ${id}.`);
+  }
   const tiles = cells(massing);
   if (!tiles.size) return ['The holes leave no part of the blocks standing.'];
+  problems.push(...compoundWallProblems(massing, (cell) => tiles.has(key(cell.x, cell.y))));
   const plan = floors[0]?.footprint ?? [];
   const size = planSize(building);
   const interiorTileCount = Array.from({ length: size.depth }, (_, y) =>
@@ -387,21 +397,6 @@ export function exteriorProblems(building: Building, kit?: ArchitectureKit): str
       occupied.set(line, [...placed, { from: along[0], to: along[1], lo: opening.bottom, hi: top }]);
     }
   }
-  const first = tiles.values().next().value!;
-  const reached = new Set([key(first.x, first.y)]);
-  const todo = [first];
-  for (let i = 0; i < todo.length; i++) {
-    const { x, y } = todo[i];
-    for (const { dx, dy } of wallDirections) {
-      const id = key(x + dx, y + dy);
-      const next = tiles.get(id);
-      if (next && !reached.has(id)) {
-        reached.add(id);
-        todo.push(next);
-      }
-    }
-  }
-  if (reached.size !== tiles.size) problems.push('Blocks must share a wall or overlap, and holes must not split them.');
   return problems;
 }
 
@@ -970,14 +965,14 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   details.push(...adornWalls(building, kit, tiles, openings, depth));
   details.push(...eaveTrim(kit, tiles, depth, roll), ...eaveFrieze(massing, kit, tiles, depth),
     ...sideEaveBoards(kit, tiles, depth, roll),
-    ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth),
+    ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth), ...compoundWallPieces(massing, kit, depth),
     ...pitchedRoofDetails(building, kit, tiles, depth, hipEdges), ...featurePieces(massing, kit, depth));
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
   const surface = (id: string, geometry: Surface, material?: string, extra?: Partial<ShellPiece>): ShellPiece[] =>
     geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, exteriorOnly: true, ...extra }] : [];
   return [...surface('exterior-roof', roof, roofMaterial, { roof: true, tint: roofTint(1) }),
     ...surface('exterior-valley', valleys, roofMaterial, { roof: true, tint: roofTint(1 - shadows.contactOpacity * 0.5) }),
-    ...surface('exterior-deck', deck, wallMaterial, { roof: true }),
+    ...surface('exterior-deck', deck, pieces.deck || wallMaterial, { roof: true }),
     ...surface('exterior-gable', gable, kit.materials.some(({ id }) => id === pieces.gableFill) ? pieces.gableFill : wallMaterial),
     ...surface('exterior-wall', wall, wallMaterial),
     // Trim tops catch the light even under the house's own shadow, so a ledge doesn't read as a second outline.
@@ -1266,6 +1261,56 @@ function box(kit: ArchitectureKit, material: string, [x0, x1]: [number, number],
     scale: [(x1 - x0) / wallWidth, height / wallHeight, (y1 - y0) / wallThickness] };
 }
 
+/**
+ * The massing's free-standing walls: a run of wall between gates and corners, with pillars at the ends, corners, beside
+ * the gates and every few tiles, all capped with the kit's coping.
+ */
+function compoundWallPieces(massing: BuildingMassing, kit: ArchitectureKit, depth: number): ShellPiece[] {
+  const look = kit.appearance.compoundWall;
+  const pixel = 1 / kit.pixelsPerTile;
+  const material = look.material || kit.appearance.pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
+  const coping = look.coping;
+  const half = look.thickness * pixel / 2;
+  const pillar = half + 2 * pixel;
+  const cap = 2 * pixel;
+  const result: ShellPiece[] = [];
+  // A box round a stretch of tile centres, standing out `out` beyond them on every side.
+  const stretch = (from: Cell, to: Cell, out: number, up: number, height: number, stone: string) =>
+    result.push(box(kit, stone, [Math.min(from.x, to.x) + 0.5 - out, Math.max(from.x, to.x) + 0.5 + out],
+      [Math.min(from.y, to.y) + 0.5 - out, Math.max(from.y, to.y) + 0.5 + out], up, height, depth));
+  const capped = (from: Cell, to: Cell, out: number, height: number) => {
+    stretch(from, to, out, 0, height, material);
+    if (coping) stretch(from, to, out + pixel, height, cap, coping);
+  };
+  for (const wall of massing.walls ?? []) {
+    const height = wall.height ?? look.height;
+    const gates = new Set((wall.gates ?? []).map(({ x, y }) => key(x, y)));
+    const pillars = new Map(wall.points.map((point) => [key(point.x, point.y), point]));
+    for (const segment of compoundWallSegments(wall)) {
+      const cells = segmentCells(segment);
+      let run: Cell[] = [];
+      const close = () => {
+        if (run.length) capped(run[0], run[run.length - 1], half, height);
+        run = [];
+      };
+      cells.forEach((cell, i) => {
+        if (gates.has(key(cell.x, cell.y))) {
+          close();
+          for (const side of [cells[i - 1], cells[i + 1]])
+            if (side && !gates.has(key(side.x, side.y))) pillars.set(key(side.x, side.y), side);
+          return;
+        }
+        run.push(cell);
+        if (look.pillarEvery && i % look.pillarEvery === 0) pillars.set(key(cell.x, cell.y), cell);
+      });
+      close();
+    }
+    for (const cell of pillars.values())
+      if (!gates.has(key(cell.x, cell.y))) capped(cell, cell, pillar, height + 3 * pixel);
+  }
+  return result;
+}
+
 /** The parapet rim's thickness: half the stock wall, in whole art pixels. */
 function parapetRim(kit: ArchitectureKit) {
   const thickness = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles[2];
@@ -1388,11 +1433,13 @@ function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Ma
     const front = run.side === 'south' && !run.courtyard;
     const overhang = front ? members.coping.projection * pixel : 0;
     if (coping) result.push(strip(trim, rim, overhang, top, coping, ends, [run.at, run.to], copingRing));
-    if (front && frieze) result.push(strip(pieces.frieze, rim, members.frieze.projection * pixel, top - frieze, frieze, [0, 0]));
+    if (front && frieze) result.push(strip(pieces.frieze, rim, members.frieze.projection * pixel, top - frieze, frieze, [0, 0],
+      [run.at, run.to], ringOf(kit, pieces.frieze)));
     if (front && coping && shadows.beamPixels && shadows.contactOpacity)
       result.push({ id: 'contact_shadow', roof: true, exteriorOnly: true,
         contactShadow: [run.to - run.at, shadows.beamPixels * pixel],
         position: [(run.at + run.to) / 2, top - shadows.beamPixels * pixel / 2, run.line + overhang + 0.004 - depth] });
+    if (!look.merlonSides && !front) continue;
     if (merlon && !inside(-1) && !inside(1)) {
       // The kit's merlon piece repeats along the run from its start; the last gap falls beyond the end.
       lay(merlon, top + coping, ({ from, to, hi }) => [run.at + from, run.to + (to - hi)]);

@@ -1,12 +1,13 @@
-import type { BlockRoof, Building, BuildingArea, BuildingBlock, BuildingHole, BuildingMassing, CompassSide } from '../../types/building';
+import type { BlockRoof, Building, BuildingArea, BuildingBlock, BuildingHole, BuildingMassing, CompassSide, CompoundWall } from '../../types/building';
 import type { ArchitectureKit } from './architectureKit';
 import { exteriorTiles, exteriorWallFaces, lowestWindowBase, openingCentre } from './exterior';
 import { buildGrid, draggedRectangle, insideArea, isInside, isOpenAir, wallDirections } from './grid';
 import { floorPlan } from './plan';
+import { compoundWallAt, movedWall, movedWallPoint, movedWallSide, rectangleWall, withWall } from './compoundWallEdit';
 
 type Point = { x: number; y: number };
 /** Something on the massing an author can select. */
-export type MassingItem = { kind: 'block' | 'hole' | 'window' | 'door'; id: string } | { kind: 'entrance' };
+export type MassingItem = { kind: 'block' | 'hole' | 'window' | 'door' | 'wall'; id: string } | { kind: 'entrance' };
 /** A window or the entrance: a tile and the side of it the opening faces; a window may sit half a tile further on. */
 type Marker = Point & { side: CompassSide; halfStep?: boolean };
 
@@ -22,7 +23,7 @@ export function roofLabel(roof: BlockRoof) {
   return roof.ridge === 'x' ? 'gable east–west' : 'gable north–south';
 }
 
-/** The massing item under a point in tiles: an opening on the wall edge nearest it, then a hole, then a block. */
+/** The massing item under a point in tiles: an opening on the wall edge nearest it, then a wall, a hole, a block. */
 export function massingAt(massing: BuildingMassing, point: Point): MassingItem | null {
   const cell = { x: Math.floor(point.x), y: Math.floor(point.y) };
   // Just inside the opening's wall, within half a tile of its centre along it.
@@ -38,6 +39,8 @@ export function massingAt(massing: BuildingMassing, point: Point): MassingItem |
   if (near(massing.entrance)) return { kind: 'entrance' };
   const door = (massing.doors ?? []).find(near);
   if (door) return { kind: 'door', id: door.id };
+  const wall = compoundWallAt(massing, point);
+  if (wall) return { kind: 'wall', id: wall.id };
   const hole = (massing.holes ?? []).find((area) => insideArea(area, cell.x, cell.y));
   if (hole) return { kind: 'hole', id: hole.id };
   // The smallest block wins where blocks overlap, so a tower inside a hall stays reachable.
@@ -117,6 +120,8 @@ export function withoutMassingItem(building: Building, kind: string, item: strin
     return { ...building, massing: { ...massing, windows: massing.windows!.filter(({ id }) => id !== item) } };
   if (kind === 'door')
     return { ...building, massing: { ...massing, doors: massing.doors!.filter(({ id }) => id !== item) } };
+  if (kind === 'wall')
+    return { ...building, massing: { ...massing, walls: massing.walls!.filter(({ id }) => id !== item) } };
 }
 
 /** Which edges of an area a point grabs, within a quarter tile of them; none when it is not on an edge. */
@@ -161,7 +166,7 @@ export function draggedArea<T extends BuildingArea>(area: T, by: Point, handle?:
  * north of it. Everything else that reads the massing counts from the origin.
  */
 export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
-  const areas = [...massing.blocks, ...massing.holes ?? []];
+  const areas = [...massing.blocks, ...massing.holes ?? [], ...(massing.walls ?? []).flatMap(({ points }) => points)];
   const dx = Math.max(0, -Math.min(...areas.map(({ x }) => x)));
   const dy = Math.max(0, -Math.min(...areas.map(({ y }) => y)));
   if (!dx && !dy) return massing;
@@ -174,6 +179,8 @@ export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
     ...(massing.doors && { doors: massing.doors.map(shift) }),
     ...(massing.windows && { windows: massing.windows.map(shift) }),
     ...(massing.features && { features: massing.features.map(shift) }),
+    ...(massing.walls && { walls: massing.walls.map((wall) => ({ ...wall, points: wall.points.map(shift),
+      ...(wall.gates && { gates: wall.gates.map(shift) }) })) }),
   };
 }
 
@@ -262,7 +269,13 @@ export function withDrawnArea(massing: BuildingMassing, kind: 'block' | 'hole', 
   return { massing: { ...massing, blocks: [...massing.blocks, block] }, id };
 }
 
-/** A medium window on a wall edge. Returns the new ID. */
+/** The massing with a new free-standing wall through the points. Returns the new ID. */
+export function withDrawnWall(massing: BuildingMassing, wall: Pick<CompoundWall, 'points' | 'closed'>) {
+  const walls = massing.walls ?? [];
+  const id = nextMassingId('wall', walls);
+  return { massing: { ...massing, walls: [...walls, { id, ...wall }] }, id };
+}
+
 /** A new medium window on a wall face, one tile up, or just clear of the roof in front on a wall above a lower block. */
 export function withWindowAt(massing: BuildingMassing, at: Marker, kit?: ArchitectureKit) {
   const windows = massing.windows ?? [];
@@ -288,9 +301,12 @@ export function withDoorAt(building: Building, at: Marker) {
   return { massing: { ...massing, doors: [...massing.doors ?? [], { id: door.id, ...at }] }, id: door.id };
 }
 
-/** A drag in progress on the massing: moving or resizing an item, or drawing a new block or hole. */
+/**
+ * A drag in progress on the massing: moving or resizing an item, moving one of a wall's points or pushing one of its
+ * sides, or drawing a new block, hole or rectangular wall.
+ */
 export type MassingDrag = { from: Point; to: Point } &
-  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle } | { kind: 'draw'; area: 'block' | 'hole' });
+  ({ kind: 'move'; item: MassingItem; handle?: AreaHandle; point?: number; side?: number } | { kind: 'draw'; area: 'block' | 'hole' | 'wall' });
 
 /** The block or hole an item names. */
 export const massingArea = (massing: BuildingMassing, item: { kind: string; id?: string } | null) =>
@@ -299,8 +315,15 @@ export const massingArea = (massing: BuildingMassing, item: { kind: string; id?:
 
 /** The massing as a drag would leave it, and the ID of a drawn block or hole. Openings move to the wall edge nearest. */
 export function draggedMassing(massing: BuildingMassing, drag: MassingDrag): { massing: BuildingMassing; id?: string } {
-  if (drag.kind === 'draw') return withDrawnArea(massing, drag.area, draggedRectangle(drag.from, drag.to));
+  if (drag.kind === 'draw') return drag.area === 'wall' ? withDrawnWall(massing, rectangleWall(drag.from, drag.to))
+    : withDrawnArea(massing, drag.area, draggedRectangle(drag.from, drag.to));
   const { item } = drag;
+  if (item.kind === 'wall') {
+    const by = { x: Math.floor(drag.to.x) - Math.floor(drag.from.x), y: Math.floor(drag.to.y) - Math.floor(drag.from.y) };
+    return { massing: withWall(massing, item.id, (wall) => drag.point !== undefined
+      ? movedWallPoint(wall, drag.point, { x: Math.floor(drag.to.x), y: Math.floor(drag.to.y) })
+      : drag.side !== undefined ? movedWallSide(wall, drag.side, by) : movedWall(wall, by)) };
+  }
   if (item.kind === 'block' || item.kind === 'hole') {
     const by = { x: drag.to.x - drag.from.x, y: drag.to.y - drag.from.y };
     return { massing: withArea(massing, item.kind, draggedArea(massingArea(massing, item)!, by, drag.handle)) };

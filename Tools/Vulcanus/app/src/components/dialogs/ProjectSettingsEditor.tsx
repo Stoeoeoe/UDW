@@ -1,6 +1,6 @@
 import { DEFAULT_ID_PREFIX, ID_PREFIX_PATTERN } from '../../lib/resourceIds';
 import React from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -17,6 +17,9 @@ import {
 } from '@chakra-ui/react';
 import { Project } from '../../types/schema';
 import { FormLabel } from '../common/FormLabel';
+import { CaptionText, SectionLabel } from '../common/Typography';
+import { ColorPicker } from '../screens/common/FormFields';
+import { DEFAULT_GAME_LIGHT } from '../../lib/gameLight';
 
 interface ProjectSettingsEditorProps {
   initialProject?: Project;
@@ -36,6 +39,7 @@ const DEFAULT_PROJECT: Project = {
     author: '',
     description: '',
   },
+  gameLight: DEFAULT_GAME_LIGHT,
 };
 
 // Validation Schema
@@ -61,6 +65,12 @@ const schema = z.object({
     author: z.string(),
     description: z.string(),
   }),
+  gameLight: z.object({
+    shadowEast: z.number(),
+    shadowNorth: z.number(),
+    awayTint: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    shadowTint: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  }),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -72,6 +82,7 @@ export const ProjectSettingsEditor: React.FC<ProjectSettingsEditorProps> = ({
 }) => {
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<FormData>({
@@ -87,6 +98,7 @@ export const ProjectSettingsEditor: React.FC<ProjectSettingsEditorProps> = ({
         author: initialProject?.metadata?.author || '',
         description: initialProject?.metadata?.description || '',
       },
+      gameLight: initialProject?.gameLight ?? DEFAULT_PROJECT.gameLight,
     },
     mode: 'onSubmit',
   });
@@ -193,6 +205,51 @@ export const ProjectSettingsEditor: React.FC<ProjectSettingsEditorProps> = ({
                   })}
                 />
                 <FormErrorMessage>{errors.defaultMapHeight?.message}</FormErrorMessage>
+              </FormControl>
+            </SimpleGrid>
+
+            <SectionLabel>Game Light</SectionLabel>
+            <CaptionText>
+              The game&apos;s light for every map: shadows reach this far per level of height, and the sun stands
+              opposite them. The tints darken faces turned from the sun and places in shadow.
+            </CaptionText>
+
+            <SimpleGrid columns={2} spacing={4}>
+              <FormControl>
+                <FormLabel>Shadow East (tiles per level)</FormLabel>
+                <Input
+                  bg="gray.950"
+                  borderColor="editorBorderLight"
+                  type="number"
+                  step="0.05"
+                  {...register('gameLight.shadowEast', { setValueAs: (v) => (v === '' ? 0 : Number(v)) })}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel>Shadow North (tiles per level)</FormLabel>
+                <Input
+                  bg="gray.950"
+                  borderColor="editorBorderLight"
+                  type="number"
+                  step="0.05"
+                  {...register('gameLight.shadowNorth', { setValueAs: (v) => (v === '' ? 0 : Number(v)) })}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel>Away Tint</FormLabel>
+                <Controller
+                  control={control}
+                  name="gameLight.awayTint"
+                  render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel>Shadow Tint</FormLabel>
+                <Controller
+                  control={control}
+                  name="gameLight.shadowTint"
+                  render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />}
+                />
               </FormControl>
             </SimpleGrid>
           </VStack>

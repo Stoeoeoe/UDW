@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FiRotateCw } from 'react-icons/fi';
-import { Button, HStack, Text, VStack, useToast } from '@chakra-ui/react';
+import { Button, Checkbox, HStack, Text, VStack, useToast } from '@chakra-ui/react';
 import type {
   Building,
   BuildingMassing,
@@ -26,6 +26,7 @@ import type { PlanSelection } from './PlanCanvas';
 import { TagsField } from '../../common/TagsField';
 import { projectTags } from '../../../lib/objects';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { standsOnTiles } from '../../../lib/buildings/kitAppearance';
 
 /** A text field that commits on blur, and only a valid value; an invalid one goes back to the current value. */
 function CommitField({
@@ -397,6 +398,28 @@ export function BuildingInspector({
       </InspectorShell>
     );
 
+  const compoundWall = selection?.kind === 'wall' ? massing?.walls?.find(({ id }) => id === selectedId) : undefined;
+  if (massing && compoundWall) {
+    const changeWall = (changes: Partial<typeof compoundWall>) =>
+      changeMassing({ walls: massing.walls!.map((entry) => entry === compoundWall ? { ...compoundWall, ...changes } : entry) });
+    const gates = compoundWall.gates?.length ?? 0;
+    return (
+      <InspectorShell title="Compound wall" subtitle={compoundWall.id} deleteLabel="Delete wall" onDelete={removeSelected}>
+        <CommitField label="Height (tiles, empty for the kit's)" type="number" value={String(compoundWall.height ?? '')}
+          isValid={(draft) => draft.trim() === '' || (Number.isFinite(Number(draft)) && Number(draft) > 0)}
+          onCommit={(draft) => changeWall({ height: draft.trim() === '' ? undefined : Number(draft) })} />
+        <Checkbox size="sm" isChecked={!!compoundWall.closed} isDisabled={compoundWall.points.length < 3}
+          onChange={({ target }) => changeWall({ closed: target.checked || undefined })}>Closed round a yard</Checkbox>
+        <Text fontSize="xs" color="editorMutedText">
+          {compoundWall.points.length} corners, {gates} {gates === 1 ? 'gate' : 'gates'}. Drag a corner or a side to
+          reshape the wall, and Shift-drag to move it. Double-click a side to add a corner, or a corner to take it away.
+          Drag its top in the elevation to set its height.
+        </Text>
+        {problems}
+      </InspectorShell>
+    );
+  }
+
   const exteriorWindow = selection?.kind === 'window' ? massing?.windows?.find(({ id }) => id === selectedId) : undefined;
   if (massing && exteriorWindow) {
     const changeWindow = (changes: Partial<typeof exteriorWindow>) =>
@@ -547,7 +570,8 @@ export function BuildingInspector({
               <HStack key={feature.id} align="flex-end" aria-label={`Feature ${feature.id}`}>
                 <Text fontSize="xs" flex={1}>{module?.name ?? `${feature.module} (not in the kit)`}</Text>
                 {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`${feature.id} ${axis.toUpperCase()}`}
-                  type="number" value={String(feature[axis])} isValid={size(0)}
+                  type="number" value={String(feature[axis])}
+                  isValid={module && !standsOnTiles(module) ? (draft) => draft.trim() !== '' && Number(draft) >= 0 : size(0)}
                   onCommit={(value) => module && changeMassing(stampFeature(massing, module, { ...feature, [axis]: Number(value) }))} />)}
                 <Button size="xs" aria-label={`Remove feature ${feature.id}`}
                   onClick={() => changeMassing(withoutFeature(massing, feature.id))}>Remove</Button>

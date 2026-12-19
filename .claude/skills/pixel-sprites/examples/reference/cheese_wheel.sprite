@@ -1,0 +1,18 @@
+sprite cheese_wheel 18x15
+a=cheese.0 b=cheese.1 c=cheese.2 d=cheese.3
+grid
+......bbbbbb......
+...bbbbbbbbbbbb...
+..bbbbbbbbbbbbbb..
+.bbbcccdbccddcbbb.
+bbcccccccccbdcccbb
+bcddcccccccccccdcb
+bcbbccccbccccccccb
+bdcccbccccccccbcdb
+abdccccccbbccccdba
+abbdddccccccdddbba
+abbaabddddddaabbba
+.abbabbbbbbbaabba.
+..abbbbbbabbbbba..
+...aaabbbbbbaaa...
+......aaaaaa......

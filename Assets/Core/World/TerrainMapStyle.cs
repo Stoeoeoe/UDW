@@ -18,10 +18,7 @@ namespace Core.World
         public Material cliffShadowMaterial;
         public Sprite ladderSprite;
 
-        [Header("Light and sprites")]
-        public Vector2 shadowPerLevel;
-        public Color awayTint;
-        public Color shadowTint;
+        [Header("Sprites")]
         public Material spriteMaterial;
         public Sprite[] airShadows;
         public Material shadowMaterial;

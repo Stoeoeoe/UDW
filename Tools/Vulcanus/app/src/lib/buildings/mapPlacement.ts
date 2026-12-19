@@ -1,14 +1,16 @@
 import type { Building, BuildingMassing } from '../../types/building';
 import type { BuildingInstance, Layer, Map as GameMap } from '../../types/schema';
 import { exteriorProblems, exteriorTiles } from './exterior';
+import { compoundWallBlockedCells } from './compoundWalls';
 
 type Cell = { x: number; y: number };
 
-/** The massing's bounding box in map tiles. */
-export function exteriorFootprint({ blocks }: Pick<BuildingMassing, 'blocks'>) {
+/** The massing's bounding box in map tiles, its walls included. */
+export function exteriorFootprint({ blocks, walls = [] }: Pick<BuildingMassing, 'blocks' | 'walls'>) {
+  const points = walls.flatMap((wall) => wall.points);
   return {
-    width: Math.max(0, ...blocks.map((area) => area.x + area.width)),
-    depth: Math.max(0, ...blocks.map((area) => area.y + area.depth)),
+    width: Math.max(0, ...blocks.map((area) => area.x + area.width), ...points.map(({ x }) => x + 1)),
+    depth: Math.max(0, ...blocks.map((area) => area.y + area.depth), ...points.map(({ y }) => y + 1)),
   };
 }
 
@@ -73,7 +75,7 @@ export function footprintCollisionCells(building: Building, instance: BuildingIn
 }
 
 export function footprintCells(building: Building): Cell[] {
-  return building.massing ? exteriorTiles(building.massing) : [];
+  return building.massing ? [...exteriorTiles(building.massing), ...compoundWallBlockedCells(building.massing)] : [];
 }
 
 export function createBuildingInstanceId(): string {

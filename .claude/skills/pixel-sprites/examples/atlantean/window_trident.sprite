@@ -1,0 +1,24 @@
+; Glazing filling the opening of the stone window surround: glass with a light streak and glint,
+; bronze mullion and transom with a small trident head. No frame or outline: the surround is the frame.
+sprite window_trident 14x18
+p=teal.0 q=teal.1 r=teal.2 G=teal.glint
+C=bronze.2 D=bronze.3 E=bronze.4
+grid
+ppppppECpppppp
+GrqqqqECrrqqqq
+rrqEqqECrrCqqq
+qrrEqqECqrCqqq
+qqrEqqECqqCrqq
+qqqDDDECDDCrrq
+qqqqrrECqqqqrr
+qqqqqrECqqqqqr
+DDDDDDEDDDDDDC
+ppppppECpppppp
+rqqqqqECrqqqqq
+qqqqqqECqqqqqq
+qqqqqqECqqqqqq
+qqqqqqECqqqqqq
+qqqqqqECqqqqqq
+qqqqqqECqqqqqq
+qqqqqqECqqqqqq
+qqqqqqECqqqqqq

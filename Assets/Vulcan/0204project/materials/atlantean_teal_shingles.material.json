@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:teal_shingles",
+  "name": "Teal shingles",
+  "category": "roof",
+  "texture": "materials/atlantean_teal_shingles.aseprite",
+  "tilePixels": [
+    48,
+    48
+  ],
+  "verticalCourses": true,
+  "ridgeCap": "atlantean:bronze_ridge"
+}

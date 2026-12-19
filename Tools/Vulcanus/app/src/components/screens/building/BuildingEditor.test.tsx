@@ -263,6 +263,69 @@ describe('building editor', () => {
     clock.mockRestore();
   });
 
+  it('builds compound walls: a dragged yard, a gate, a reshaped corner and a wall drawn a corner at a time', () => {
+    const shell = { ...start(), massing: farmhouse().massing };
+    useEditorStore.setState({ buildings: [shell], savedBuildings: { [shell.id]: shell } });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior' }));
+    const massing = () => screen.getByLabelText('Building massing');
+    const at = (x: number, y: number) => ({ clientX: (x + 0.5 + MASSING_MARGIN) * 48, clientY: (y + 0.5 + MASSING_MARGIN) * 48 });
+    const click = (x: number, y: number) => {
+      fireEvent.pointerDown(massing(), at(x, y));
+      fireEvent.pointerUp(massing(), at(x, y));
+    };
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now += 1000);
+    const walls = () => building().massing!.walls!;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Draw compound wall (W)' }));
+    fireEvent.pointerDown(massing(), at(0, 5));
+    fireEvent.pointerMove(massing(), at(6, 7));
+    fireEvent.pointerUp(massing(), at(6, 7));
+    expect(walls()).toEqual([{ id: 'wall-1', closed: true,
+      points: [{ x: 0, y: 5 }, { x: 6, y: 5 }, { x: 6, y: 7 }, { x: 0, y: 7 }] }]);
+    expect(screen.getByText('Delete wall')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gate (G)' }));
+    click(3, 7);
+    click(0, 7);
+    expect(walls()[0].gates).toEqual([{ x: 3, y: 7 }]);
+
+    // Dragging the selected wall's corner takes its neighbours along, so the yard stays rectangular.
+    fireEvent.click(screen.getByRole('button', { name: 'Select, move and resize (V)' }));
+    fireEvent.pointerDown(massing(), at(6, 7));
+    fireEvent.pointerMove(massing(), at(8, 8));
+    fireEvent.pointerUp(massing(), at(8, 8));
+    expect(walls()[0].points).toEqual([{ x: 0, y: 5 }, { x: 8, y: 5 }, { x: 8, y: 8 }, { x: 0, y: 8 }]);
+
+    // A click starts a wall; each click adds a corner straight on from the last, and clicking the last again ends it.
+    fireEvent.click(screen.getByRole('button', { name: 'Draw compound wall (W)' }));
+    click(10, 0);
+    click(10, 3);
+    // Off the line, the corner still goes straight on along the axis the pointer is further along.
+    click(13, 4);
+    click(13, 3);
+    expect(walls()[1]).toEqual({ id: 'wall-2', points: [{ x: 10, y: 0 }, { x: 10, y: 3 }, { x: 13, y: 3 }] });
+
+    act(() => useEditorStore.getState().undoBuilding('test:farmhouse'));
+    expect(walls()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Select, move and resize (V)' }));
+    click(0, 6);
+
+    // The selected yard's west side pushes out; a double-click on its south side adds a corner there.
+    fireEvent.pointerDown(massing(), at(0, 6));
+    fireEvent.pointerMove(massing(), at(-1, 6));
+    fireEvent.pointerUp(massing(), at(-1, 6));
+    // The yard reached west of the house, so the massing shifted back to the origin by a tile.
+    expect(walls()[0].points).toEqual([{ x: 0, y: 5 }, { x: 9, y: 5 }, { x: 9, y: 8 }, { x: 0, y: 8 }]);
+    expect(building().massing!.blocks[0].x).toBe(1);
+    fireEvent.doubleClick(massing(), at(5, 8));
+    expect(walls()[0].points).toHaveLength(5);
+    fireEvent.keyDown(massing().closest('[tabindex="0"]')!, { key: 'Delete' });
+    expect(walls()).toEqual([]);
+    clock.mockRestore();
+  });
+
   it('adds the outside end of a second ground floor door with the Door tool', () => {
     const plan = farmhouse();
     const ground = plan.floors[0];

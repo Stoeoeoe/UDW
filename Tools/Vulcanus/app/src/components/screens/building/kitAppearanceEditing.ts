@@ -30,16 +30,20 @@ export const fieldNames: Record<string, string> = {
   borderOutlineColor: 'Wall top border outline colour',
   wainscot: 'Inside wainscot material',
   stairs: 'Stairs material',
+  deck: 'Flat roof deck material',
+  merlonSides: 'Merlons on side and back parapets',
+  innerOutline: 'Lines inside the house',
+  inlineShade: 'Inline strength',
 };
 
 // Settings that only apply to gable roofs, or only to flat roofs.
 const gableOnly = new Set([
-  'overhang', 'rearRake', 'lightFace', 'shadeFace', 'underside',
+  'overhang', 'rearRake',
   'ventTint', 'shadeVariation', 'wearMaterials', 'mossAmount', 'chipAmount', 'fineWear',
   'vent', 'roofMaterial', 'ridgeMaterial', 'gableFill', 'rake', 'eave', 'ridge',
   'ridgeProfile', 'saddleProfile', 'rollProfile',
 ]);
-const flatOnly = new Set(['parapetHeight']);
+const flatOnly = new Set(['parapetHeight', 'merlonSides', 'deck']);
 
 /** Whether a setting applies to a kit that builds these roof kinds. */
 export const appliesToRoofs = (key: string, kinds: readonly string[]) =>
@@ -51,8 +55,7 @@ export function labelFor(key: string) {
 }
 
 export const groupLabels: Record<string, string> = {
-  shadows: 'Shadows and contact shading', sun: 'Game-camera sun', ambient: 'Game-camera ambient light',
-  bounce: 'Foreground fill', grade: 'Color and outline', roof: 'Roof', facade: 'Façade', pieces: 'Finish assets',
+  shadows: 'Contact shading', grade: 'Color and outline', roof: 'Roof', facade: 'Façade', pieces: 'Finish assets',
   pieceTags: 'Finish assets by building tag', interior: 'Interior walls and furniture shadows',
   orbitSun: 'Orbit key light', orbitAmbient: 'Orbit ambient light',
 };

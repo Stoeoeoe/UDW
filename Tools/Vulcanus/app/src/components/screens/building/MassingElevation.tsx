@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, Text } from '@chakra-ui/react';
-import type { Building, BuildingMassing } from '../../../types/building';
+import type { Building, BuildingMassing, CompoundWall } from '../../../types/building';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { blockHeight } from '../../../lib/buildings/exterior';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
@@ -8,6 +8,9 @@ import {
   elevationAt,
   elevationOutline,
   elevationSpan,
+  snapHeight,
+  wallElevationAt,
+  wallElevationSpan,
   withDraggedHeight,
   type ElevationHit,
   type ElevationView,
@@ -23,11 +26,13 @@ import type { PlanSelection } from './PlanCanvas';
 import { MASSING_MARGIN } from './MassingCanvas';
 
 type Point = { x: number; y: number };
-type Drag = { id: string; handle: 'wall' | 'roof'; from: Point; to: Point };
+/** A block's wall head or roof peak, or the top of a free-standing wall, being dragged. */
+type Drag = { id: string; handle: 'wall' | 'roof' | 'compound'; from: Point; to: Point };
 
 /**
- * The blocks seen from the south or the east, in tiles: walls up to their heads, roofs above them and storey lines.
- * Dragging a wall head sets the block's height; dragging a roof's peak sets its rise.
+ * The blocks seen from the south or the east, in tiles: walls up to their heads, roofs above them and storey lines,
+ * with the free-standing walls. Dragging a wall head sets the block's height; dragging a roof's peak sets its rise;
+ * dragging the top of a free-standing wall sets its height.
  */
 export function MassingElevation({ building, kit, scale, selection, onSelect, onChange }: {
   building: Building;
@@ -50,20 +55,28 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
   const across = view === 'front' ? footprint.width : footprint.depth;
   const planDepth = footprint.depth;
 
+  const wallHeight = (wall: CompoundWall) => wall.height ?? kit.appearance.compoundWall.height;
   const dragged = (current: Drag): BuildingMassing => {
     const by = current.to.y - current.from.y;
+    const { handle } = current;
+    if (handle === 'compound')
+      return { ...saved, walls: saved.walls!.map((wall) => wall.id === current.id
+        ? { ...wall, height: snapHeight(wallHeight(wall) + by) } : wall) };
     return { ...saved, blocks: saved.blocks.map((block) => block.id === current.id
-      ? withDraggedHeight(block, current.handle, blockHeight(block, kit), by) : block) };
+      ? withDraggedHeight(block, handle, blockHeight(block, kit), by) : block) };
   };
   const massing = drag ? dragged(drag) : saved;
+  const walls = massing.walls ?? [];
   const heads = new Map(massing.blocks.map((block) => [block.id, blockHeight(block, kit)]));
+  const wallHeights = new Map(walls.map((wall) => [wall.id, wallHeight(wall)]));
   // Sized from the saved blocks, so the ground stays put while a drag grows a roof.
   const tallest = Math.max(...saved.blocks.map((block) => blockHeight(block, kit) +
-    (block.roof.kind === 'flat' ? 0 : block.roof.rise)));
+    (block.roof.kind === 'flat' ? 0 : block.roof.rise)), ...(saved.walls ?? []).map(wallHeight));
   const columns = across + 2 * margin;
   // Room above the tallest roof to drag it higher.
   const rows = Math.ceil(tallest) + 2 + below;
   const selectedId = selection?.kind === 'block' ? selection.id : undefined;
+  const selectedWall = selection?.kind === 'wall' ? selection.id : undefined;
 
   useEffect(() => {
     const context = ref.current!.getContext('2d')!;
@@ -79,10 +92,26 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
     line(context, 0, up(0), columns * tile, up(0));
 
     const [wall, slab] = ['exterior_wall', 'floor_slab'].map((piece) => kit.geometry.find(({ id }) => id === piece)!.sizeTiles[1]);
-    // Far blocks first, so nearer ones stand in front of them.
-    const order = [...massing.blocks].sort((a, b) =>
-      elevationSpan(a, view, planDepth).near - elevationSpan(b, view, planDepth).near);
-    for (const block of order) {
+    // Far blocks and walls first, so nearer ones stand in front of them.
+    const order = [
+      ...massing.blocks.map((block) => ({ block, near: elevationSpan(block, view, planDepth).near })),
+      ...walls.map((wall) => ({ wall, near: wallElevationSpan(wall, view, planDepth).near })),
+    ].sort((a, b) => a.near - b.near);
+    for (const item of order) {
+      if ('wall' in item) {
+        const { wall } = item;
+        const { from, length } = wallElevationSpan(wall, view, planDepth);
+        const height = wallHeights.get(wall.id)!;
+        context.globalAlpha = 0.85;
+        context.fillStyle = BUILDING_PLAN_WALL_HEX;
+        context.fillRect(at(from), up(height), length * tile, height * tile);
+        context.globalAlpha = 1;
+        context.strokeStyle = wall.id === selectedWall ? BUILDING_PLAN_SELECTION_HEX : BUILDING_PLAN_LABEL_HEX;
+        context.lineWidth = wall.id === selectedWall ? 3 : 1.5;
+        context.strokeRect(at(from), up(height), length * tile, height * tile);
+        continue;
+      }
+      const { block } = item;
       const head = heads.get(block.id)!;
       const outline = elevationOutline(block, view, planDepth, head);
       const { from, length } = elevationSpan(block, view, planDepth);
@@ -123,7 +152,15 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
   };
   const hitAt = (point: Point): ElevationHit | null =>
     elevationAt(massing.blocks, heads, view, planDepth, point, selectedId);
+  // A wall's top wins over the blocks behind it; its body only where no block is.
+  const wallAt = (point: Point) => wallElevationAt(walls, wallHeights, view, planDepth, point, selectedWall);
   const press = (point: Point) => {
+    const onWall = wallAt(point);
+    if (onWall && (onWall.top || !hitAt(point))) {
+      onSelect({ kind: 'wall', id: onWall.id });
+      if (onWall.top) setDrag({ id: onWall.id, handle: 'compound', from: point, to: point });
+      return;
+    }
     const hit = hitAt(point);
     onSelect(hit && { kind: 'block', id: hit.id });
     if (hit?.handle) setDrag({ id: hit.id, handle: hit.handle, from: point, to: point });
@@ -135,10 +172,13 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
     if (JSON.stringify(next) !== JSON.stringify(saved)) onChange(next);
   };
 
-  const hovered = !drag && hover ? hitAt(hover) : null;
-  const shown = drag ?? hovered;
+  const hoveredWall = !drag && hover ? wallAt(hover) : null;
+  const hovered = !drag && hover && !(hoveredWall && (hoveredWall.top || !hitAt(hover))) ? hitAt(hover) : null;
+  const shownWall = drag?.handle === 'compound' ? { id: drag.id, top: true } : hovered ? null : hoveredWall;
+  const shown = drag?.handle === 'compound' ? null : drag ?? hovered;
   const block = shown && massing.blocks.find(({ id }) => id === shown.id);
-  const describe = block && `${block.id}: wall ${heads.get(block.id)}` +
+  const describe = shownWall ? `${shownWall.id}: wall ${wallHeights.get(shownWall.id)} high`
+    : block && `${block.id}: wall ${heads.get(block.id)}` +
     (block.roof.kind === 'flat' ? ', flat roof' : `, roof rise ${block.roof.rise}`);
 
   return (
@@ -148,7 +188,7 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
         <Button isActive={view === 'side'} title="Seen from the east" onClick={() => setView('side')}>Side</Button>
       </ButtonGroup>
       <Box as="span" display="inline-block"
-        cursor={drag || hovered?.handle ? 'ns-resize' : hovered ? 'pointer' : 'default'}>
+        cursor={drag || hovered?.handle || shownWall?.top ? 'ns-resize' : hovered || shownWall ? 'pointer' : 'default'}>
         <canvas
           ref={ref}
           aria-label="Building elevation"
