@@ -76,19 +76,19 @@ namespace Character
 
             var mapBounds = new RectInt(0, 0, grid.Width, grid.Height);
             var ladders = maps.CurrentMap.Ladders;
-            var indoor = terrain != null && terrain.IsIndoor;
+            var flatGround = terrain != null && terrain.UsesFlatGround;
             var found = GridPathfinder.TryFindPath(start, goal, mapBounds, (Vector2Int cell, out int cost) =>
             {
                 cost = 0;
-                if (!grid.Contains(cell) || (!(indoor && cell == goal) && IsBlocked(cell))) return false;
+                if (!grid.Contains(cell) || (!(flatGround && cell == goal) && IsBlocked(cell))) return false;
                 cost = grid.GetCost(cell);
                 return true;
-            }, out var cells, out var totalCost, CanWalkStep, mergeStraightRuns: !indoor);
+            }, out var cells, out var totalCost, CanWalkStep, mergeStraightRuns: !flatGround);
 
             bool CanWalkStep(Vector2Int from, Vector2Int to)
             {
                 if (!grid.CanStep(from, to)) return false;
-                if (indoor)
+                if (flatGround)
                 {
                     var fromFeet = from == start ? startFeet : maps.TileToVisualCenter(from);
                     var toFeet = to == goal ? destinationFeet : maps.TileToVisualCenter(to);
@@ -99,7 +99,7 @@ namespace Character
                 return terrain == null || from.x != to.x || !ladders.Contains(from.y < to.y ? from : to);
             }
 
-            if (found && indoor && start == goal)
+            if (found && flatGround && start == goal)
                 found = terrain.HasClearWalkBetween(startFeet, destinationFeet);
 
 #if UNITY_EDITOR

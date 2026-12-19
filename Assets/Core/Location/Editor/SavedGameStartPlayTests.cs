@@ -78,6 +78,7 @@ namespace Core.Location.Editor
             var entrance = maps.CurrentMap.GetComponentsInChildren<LocationLink>()
                 .Single(link => link.TargetLocationId == "base:indoor");
             var village = level.CurrentLocationData.Id;
+            Assert.That(LiveGame.Player.PhysicalTerrain.OnGround, Is.True);
             entrance.TriggerInteraction(LiveGame.Player);
             yield return WaitUntilReady(() => level.CurrentLocationData.Id == "base:indoor");
 
@@ -92,7 +93,7 @@ namespace Core.Location.Editor
                 yield return new WaitForFixedUpdate();
             }
             yield return WaitUntilReady(() => level.CurrentLocationData.Id == village);
-            Assert.That(LiveGame.Player.GetComponent<Rigidbody2D>().simulated, Is.True);
+            Assert.That(LiveGame.Player.PhysicalTerrain.OnGround, Is.True);
         }
 
         [UnityTearDown]

@@ -200,7 +200,7 @@ namespace Core.World
         /// <summary>Asks the character to jump: now if it can, or as soon as it can within the jump buffer.</summary>
         public void RequestJump()
         {
-            if (!IsIndoor && (_jumping || !_character.Controller.IsMovementOwned)) _jumpRequestedAt = Time.time;
+            if (!UsesFlatGround && (_jumping || !_character.Controller.IsMovementOwned)) _jumpRequestedAt = Time.time;
         }
 
         private void Update()
@@ -213,7 +213,7 @@ namespace Core.World
         {
             if (_physicalBody != null)
             {
-                if (!IsIndoor) UpdatePhysicalPose();
+                if (!UsesFlatGround) UpdatePhysicalPose();
                 return;
             }
             // Walking off a cliff one level high drops the character down along a short arc.

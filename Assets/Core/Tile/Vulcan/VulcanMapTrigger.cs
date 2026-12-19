@@ -33,12 +33,9 @@ namespace Core.Tile.Vulcanus
         {
             var player = _characters.MainCharacter;
             var terrain = player ? player.PhysicalTerrain : null;
-            if (!terrain || !terrain.IsIndoor) return;
-            // An indoor trigger belongs to the active floor. The 3D body uses the authored
-            // trigger footprint and its capsule's XY circle, including partial tile contact.
-            var capsule = terrain.PhysicalCapsule;
-            var point = (Vector2)capsule.transform.position;
-            bool overlaps = (_footprint.ClosestPoint(point) - point).sqrMagnitude <= capsule.radius * capsule.radius;
+            if (!terrain || !terrain.UsesFlatGround) return;
+            // Active map floors keep their own authored trigger footprints.
+            bool overlaps = terrain.OverlapsFootprint(_footprint);
             if (overlaps == _physicalOverlap) return;
             _physicalOverlap = overlaps;
             if (overlaps)

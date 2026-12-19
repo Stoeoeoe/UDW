@@ -173,7 +173,7 @@ namespace Interaction
             target.GetComponentsInChildren(false, result);
             // A terrain character's generated shadow lives under its root, outside its selectable art.
             var movement = target.GetComponentInParent<TerrainMovement>();
-            if (movement && !movement.IsIndoor) result.Remove(movement.Upright.AirShadow);
+            if (movement && !movement.UsesFlatGround) result.Remove(movement.Upright.AirShadow);
         }
 
         /// <summary>World bounds of what the player sees: the target's active sprites, or the interaction collider without art.</summary>

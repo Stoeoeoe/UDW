@@ -110,7 +110,7 @@ namespace Character
         /// <summary>The character has received its location entry, so its animator is bound and has played the entry idle.</summary>
         public bool IsInLocation => _locationEntered;
         private bool _locationEntered;
-        private TerrainMovement _indoorMovement;
+        private TerrainMovement _flatMovement;
         private readonly HashSet<object> _controlBlocks = new();
         private CharacterAbility[] _abilities;
         private CharacterEquipmentEffects _equipmentEffects;
@@ -251,26 +251,26 @@ namespace Character
             foreach (var ability in _abilities) ability.OnLocationEnter(location);
             _locationEntered = true;
             SetMovementState(MovementState.Idle);
-            if (!(this is MainCharacter)) BindIndoorTraversal();
+            if (!(this is MainCharacter)) BindFlatTraversal();
             CharacterLocationEvent.Trigger(this, entered: true);
         }
 
-        internal void BindIndoorTraversal()
+        internal void BindFlatTraversal()
         {
             var map = _mapManager.CurrentMap;
-            if (!map || map.FloorSurfaces.Count == 0) return;
-            _indoorMovement = gameObject.AddComponent<TerrainMovement>();
-            _indoorMovement.BindIndoor(map);
+            if (!map || map.TryGetComponent<TerrainMap>(out _)) return;
+            _flatMovement = gameObject.AddComponent<TerrainMovement>();
+            _flatMovement.BindFlatGround(map);
         }
 
         public void OnLocationLeave(LocationData location)
         {
             CharacterLocationEvent.Trigger(this, entered: false);
-            if (_indoorMovement)
+            if (_flatMovement)
             {
-                _indoorMovement.UnbindPhysicalMovement();
-                Destroy(_indoorMovement);
-                _indoorMovement = null;
+                _flatMovement.UnbindPhysicalMovement();
+                Destroy(_flatMovement);
+                _flatMovement = null;
             }
             _locationEntered = false;
             foreach (var ability in _abilities) ability.OnLocationLeave(location);

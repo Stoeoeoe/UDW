@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Character;
 using Core.Location;
 using UnityEngine;
@@ -17,7 +16,7 @@ namespace Core.Scripting
         [Inject] private LevelManager _level;
         [Inject] private CutsceneRunner _runner;
         [Inject] private CharacterManager _characters;
-        private readonly HashSet<Collider2D> _playerColliders = new();
+        private bool _playerInside;
         private bool _attempted;
         private bool _leftDuringCutscene;
         public string CutsceneId => cutsceneId;
@@ -47,7 +46,7 @@ namespace Core.Scripting
         {
             _level.LocationReady -= OnReady;
             _runner.Finished -= OnCutsceneFinished;
-            _playerColliders.Clear();
+            _playerInside = false;
             _attempted = false;
             _leftDuringCutscene = false;
         }
@@ -60,31 +59,17 @@ namespace Core.Scripting
             TryActivate();
         }
 
-        private void RefreshPlayerOverlap()
+        private void FixedUpdate()
         {
-            // Entry placement may have changed transforms since the last physics step.
-            Physics2D.SyncTransforms();
-            var overlaps = new List<Collider2D>();
-            _area.Overlap(new ContactFilter2D().NoFilter(), overlaps);
-            _playerColliders.Clear();
-            foreach (var collider in overlaps)
-                if (IsPlayer(collider)) _playerColliders.Add(collider);
-        }
-
-        private bool IsPlayer(Collider2D collider) =>
-            !collider.isTrigger && _characters.MainCharacter &&
-            collider.GetComponentInParent<MainCharacter>() == _characters.MainCharacter;
-
-        private void OnTriggerEnter2D(Collider2D collider)
-        {
-            if (!IsPlayer(collider)) return;
-            _playerColliders.Add(collider);
-            TryActivate();
-        }
-
-        private void OnTriggerExit2D(Collider2D collider)
-        {
-            if (!_playerColliders.Remove(collider) || _playerColliders.Count != 0) return;
+            if (!_level.SceneReady) return;
+            bool wasInside = _playerInside;
+            RefreshPlayerOverlap();
+            if (_playerInside)
+            {
+                TryActivate();
+                return;
+            }
+            if (!wasInside) return;
             if (_attempted && _runner.IsRunning) _leftDuringCutscene = true;
             else
             {
@@ -93,19 +78,21 @@ namespace Core.Scripting
             }
         }
 
+        private void RefreshPlayerOverlap() =>
+            _playerInside = _characters.MainCharacter.PhysicalTerrain.OverlapsFootprint(_area);
+
         private void OnCutsceneFinished(CutsceneRun run)
         {
             if (!_leftDuringCutscene) return;
             _leftDuringCutscene = false;
-            // Staging and restoration belong to the same player visit. Physics enter/exit
-            // callbacks for the restored position may not have run yet.
+            // Staging and restoration belong to the same player visit.
             RefreshPlayerOverlap();
-            _attempted = _playerColliders.Count > 0;
+            _attempted = _playerInside;
         }
 
         private void TryActivate()
         {
-            if (_attempted || !_level.SceneReady || _playerColliders.Count == 0) return;
+            if (_attempted || !_level.SceneReady || !_playerInside) return;
             _attempted = true; // Busy requests are rejected once, never queued until the other scene finishes.
             _runner.TryStart(cutsceneId, out _);
         }

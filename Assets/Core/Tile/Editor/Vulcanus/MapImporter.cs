@@ -124,7 +124,8 @@ namespace Core.Tile.Editor.Vulcanus
                 var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
                 var placedBuildings = new List<VulcanusImportedMap.PlacedBuilding>();
                 var floorSurfaces = new List<Tilemap>();
-                var indoorWalls = dto.Layers.Any(layer => layer.FloorSurface) ? new List<Collider2D>() : null;
+                var floorSupport = new List<BoxCollider>();
+                var flatWalls = terrainStyle ? null : new List<Collider2D>();
 
                 foreach (var layer in dto.Layers)
                 {
@@ -147,7 +148,7 @@ namespace Core.Tile.Editor.Vulcanus
                     if (string.Equals(layer.Kind, "object", StringComparison.OrdinalIgnoreCase))
                     {
                         SpawnObjectLayer(objectSource ? objectSource : ContentRoot(layer.Floor), layer, height, tileSize, objectsById,
-                            placedObjects, indoorWalls);
+                            placedObjects, flatWalls);
                         continue;
                     }
 
@@ -177,11 +178,11 @@ namespace Core.Tile.Editor.Vulcanus
                         layer.SortingLayer,
                         hasTileCollision);
                     PopulateTileLayer(tilemap, layer.Data, height, tilesetsByIndex);
-                    if (indoorWalls != null && hasTileCollision && HasTileCollision(tilemap))
-                        indoorWalls.Add(tilemap.GetComponent<TilemapCollider2D>());
+                    if (flatWalls != null && hasTileCollision && HasTileCollision(tilemap))
+                        flatWalls.Add(tilemap.GetComponent<TilemapCollider2D>());
                     if (layer.FloorSurface)
                     {
-                        BakeFloorSupport(mapId, tilemap);
+                        BakeFloorSupport(mapId, tilemap, floorSupport);
                         floorSurfaces.Add(tilemap);
                     }
                     waterSources.Add(tilemap);
@@ -232,14 +233,20 @@ namespace Core.Tile.Editor.Vulcanus
                         catalog);
                     if (!terrainStyle)
                         VulcanusMapTriggerImporter.SpawnColliders(ContentRoot(floor),
-                            spatial.Collisions.Where(collision => collision?.Floor == floor).ToList(), height, tileSize, indoorWalls);
+                            spatial.Collisions.Where(collision => collision?.Floor == floor).ToList(), height, tileSize, flatWalls);
                 }
 
-                if (indoorWalls != null)
+                if (flatWalls != null)
                 {
+                    if (floorSurfaces.Count == 0)
+                    {
+                        var support = CreateFloorSupport(mapRoot.transform);
+                        var center = new Vector2(width * 0.5f, height * 0.5f) + MapManager.TileVisualOffset;
+                        floorSupport.Add(CreateFloorBox(support, center, width, height));
+                    }
                     var initiallyHidden = floorRoots.Values.Where(floor => !floor.gameObject.activeSelf).ToArray();
                     foreach (var floor in initiallyHidden) floor.gameObject.SetActive(true);
-                    try { IndoorWallBake.Build(ctx, mapId, indoorWalls); }
+                    try { IndoorWallBake.Build(ctx, mapId, flatWalls); }
                     finally { foreach (var floor in initiallyHidden) floor.gameObject.SetActive(false); }
                 }
 
@@ -253,6 +260,7 @@ namespace Core.Tile.Editor.Vulcanus
 
                 mapComponent.SetTilemaps(terrainTilemap, farmlandTilemap, plowedTilemap, irrigatedTilemap, overlayTilemap);
                 mapComponent.SetFloorSurfaces(floorSurfaces.ToArray());
+                mapComponent.SetFloorSupport(floorSupport.ToArray());
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
@@ -688,7 +696,7 @@ namespace Core.Tile.Editor.Vulcanus
             int tileSize,
             IReadOnlyDictionary<string, VulcanusObjectAsset> objectsById,
             List<VulcanusImportedMap.PlacedObject> placedObjects,
-            List<Collider2D> indoorWalls)
+            List<Collider2D> flatWalls)
         {
             if (layer.ObjectInstances.Count == 0) return;
 
@@ -704,8 +712,8 @@ namespace Core.Tile.Editor.Vulcanus
                 instance.transform.localPosition = VulcanusMapTriggerImporter.PixelToLocalPosition(
                     inst.X + placed.WidthTiles * 0.5f * tileSize, inst.Y + placed.HeightTiles * tileSize, mapHeight, tileSize);
                 ApplyObjectSorting(instance, layer.ZOrder);
-                if (indoorWalls != null)
-                    indoorWalls.AddRange(instance.GetComponentsInChildren<Collider2D>(true).Where(collider => !collider.isTrigger));
+                if (flatWalls != null)
+                    flatWalls.AddRange(instance.GetComponentsInChildren<Collider2D>(true).Where(collider => !collider.isTrigger));
                 placedObjects.Add(new VulcanusImportedMap.PlacedObject
                 {
                     objectId = inst.ObjectId, position = instance.transform.localPosition, asset = placed,
@@ -729,15 +737,30 @@ namespace Core.Tile.Editor.Vulcanus
             }
         }
 
-        private static void BakeFloorSupport(string mapId, Tilemap tilemap)
+        private static GameObject CreateFloorSupport(Transform parent)
         {
             int obstacles = LayerMask.NameToLayer("Obstacles");
-            if (obstacles < 0) throw new InvalidOperationException("Indoor floor support requires the Obstacles layer.");
-            const float thickness = 0.25f;
-            var bounds = tilemap.cellBounds;
+            if (obstacles < 0) throw new InvalidOperationException("Flat floor support requires the Obstacles layer.");
             var support = new GameObject("Floor support") { layer = obstacles };
-            support.transform.SetParent(tilemap.transform, false);
-            bool hasSupport = false;
+            support.transform.SetParent(parent, false);
+            return support;
+        }
+
+        private static BoxCollider CreateFloorBox(GameObject support, Vector3 center, int width, int height)
+        {
+            const float thickness = 0.25f;
+            center.z += thickness * 0.5f;
+            var floor = support.AddComponent<BoxCollider>();
+            floor.center = center;
+            floor.size = new Vector3(width, height, thickness);
+            return floor;
+        }
+
+        private static void BakeFloorSupport(string mapId, Tilemap tilemap, List<BoxCollider> floorSupport)
+        {
+            var support = CreateFloorSupport(tilemap.transform);
+            var bounds = tilemap.cellBounds;
+            int startCount = floorSupport.Count;
             for (int y = bounds.yMin; y < bounds.yMax; y++)
             for (int x = bounds.xMin; x < bounds.xMax;)
             {
@@ -752,14 +775,10 @@ namespace Core.Tile.Editor.Vulcanus
                 while (end < bounds.xMax && tilemap.HasTile(new Vector3Int(end, y, 0))) end++;
                 var center = tilemap.GetCellCenterLocal(cell) + (Vector3)MapManager.TileVisualOffset;
                 center.x += (end - x - 1) * 0.5f;
-                center.z += thickness * 0.5f;
-                var floor = support.AddComponent<BoxCollider>();
-                floor.center = center;
-                floor.size = new Vector3(end - x, 1f, thickness);
-                hasSupport = true;
+                floorSupport.Add(CreateFloorBox(support, center, end - x, 1));
                 x = end;
             }
-            if (!hasSupport)
+            if (floorSupport.Count == startCount)
                 throw new InvalidOperationException($"Map '{mapId}' has no populated tiles in floor surface layer '{tilemap.name}'.");
         }
 

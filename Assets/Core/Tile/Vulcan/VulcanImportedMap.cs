@@ -202,6 +202,9 @@ namespace Core.Tile.Vulcanus
         /// <summary>Authored indoor floor coverage; each populated cell is a surface on its tilemap's floor.</summary>
         public IReadOnlyList<Tilemap> FloorSurfaces => floorSurfaces;
         public void SetFloorSurfaces(Tilemap[] layers) => floorSurfaces = layers;
+        [SerializeField] private BoxCollider[] floorSupport = Array.Empty<BoxCollider>();
+        public IReadOnlyList<BoxCollider> FloorSupport => floorSupport;
+        public void SetFloorSupport(BoxCollider[] support) => floorSupport = support;
 
         public void Configure(string id, string displayName, int mapWidth, int mapHeight, int mapTileSize)
         {

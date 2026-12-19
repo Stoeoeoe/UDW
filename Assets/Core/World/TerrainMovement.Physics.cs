@@ -1,7 +1,7 @@
 using Core.Tile;
 using Core.Tile.Vulcanus;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Core.World
@@ -15,7 +15,7 @@ namespace Core.World
         private CapsuleCollider _physicalCapsule;
         private MeshCollider _physicalTerrain;
         private Bounds _physicalBounds;
-        private BoxCollider[] _indoorFloors;
+        private IReadOnlyList<BoxCollider> _flatFloors;
         private Vector2 _physicalFeetOffset;
         private bool _previousBodySimulation;
         private float _verticalSpeed;
@@ -27,8 +27,14 @@ namespace Core.World
 
         internal bool HasPhysicalBody => _physicalBody != null;
         internal CapsuleCollider PhysicalCapsule => _physicalCapsule;
-        internal bool IsIndoor => _indoorFloors != null;
+        internal bool UsesFlatGround => _flatFloors != null;
         internal Vector2 GroundPoint => (Vector2)transform.position + _physicalFeetOffset;
+
+        internal bool OverlapsFootprint(Collider2D footprint)
+        {
+            var feet = (Vector2)_physicalBody.Position;
+            return (footprint.ClosestPoint(feet) - feet).sqrMagnitude <= _physicalCapsule.radius * _physicalCapsule.radius;
+        }
 
         internal bool TryGetPickupReach(Vector2 worldPoint, float radius, out Vector2 target, out float distance)
         {
@@ -64,9 +70,9 @@ namespace Core.World
 
         private float HeightAt(Vector2 worldPoint)
         {
-            if (IsIndoor)
+            if (UsesFlatGround)
             {
-                foreach (var floor in _indoorFloors)
+                foreach (var floor in _flatFloors)
                 {
                     if (!floor.gameObject.activeInHierarchy) continue;
                     var bounds = floor.bounds;
@@ -134,13 +140,13 @@ namespace Core.World
             CreatePhysicalBody(Upright.GroundPoint - (Vector2)transform.position, terrainCollision.gameObject.layer);
         }
 
-        internal void BindIndoor(VulcanusImportedMap map)
+        internal void BindFlatGround(VulcanusImportedMap map)
         {
             ReadCharacterBody();
-            _indoorFloors = map.FloorSurfaces.SelectMany(layer => layer.GetComponentsInChildren<BoxCollider>(true)).ToArray();
+            _flatFloors = map.FloorSupport;
             int layer = LayerMask.NameToLayer("Obstacles");
-            if (layer < 0 || _indoorFloors.Length == 0)
-                throw new InvalidOperationException($"Indoor map '{map.MapId}' requires baked floor support on the Obstacles layer.");
+            if (layer < 0 || _flatFloors.Count == 0)
+                throw new InvalidOperationException($"Flat map '{map.MapId}' requires baked floor support on the Obstacles layer.");
             // Keep the center of the old walking footprint under the same part of the sprite.
             CreatePhysicalBody(transform.TransformVector(_box.offset), layer);
         }
@@ -179,7 +185,7 @@ namespace Core.World
             _body.simulated = _previousBodySimulation;
             _physicalCapsule.enabled = false;
             Destroy(_physicalCapsule.gameObject);
-            if (!IsIndoor) Upright.ClearResolvedPose();
+            if (!UsesFlatGround) Upright.ClearResolvedPose();
             _physicalBody = null;
         }
 
@@ -201,7 +207,7 @@ namespace Core.World
             _gravity = JumpGravity(JumpApex, JumpDuration);
             _lastSupportedAt = Time.fixedTime;
             CurrentAirMove = null;
-            if (!IsIndoor) UpdatePhysicalPose();
+            if (!UsesFlatGround) UpdatePhysicalPose();
         }
 
         private bool BeginPhysicalJump()
@@ -231,7 +237,7 @@ namespace Core.World
 
         private Vector2 TargetOnPhysicalGround(Vector2 target)
         {
-            if (IsIndoor) return target;
+            if (UsesFlatGround) return target;
             if (_ladder != null)
             {
                 _ladderInput = Mathf.Abs(target.y) > Mathf.Abs(target.x) ? target.y : 0;
@@ -250,9 +256,9 @@ namespace Core.World
                 _physicalBody.FollowCinematicGround(feet, HeightAt(feet));
                 return velocity;
             }
-            if (IsIndoor && !float.IsFinite(HeightAt(_physicalBody.Position + (Vector3)(velocity * dt))))
+            if (UsesFlatGround && !float.IsFinite(HeightAt(_physicalBody.Position + (Vector3)(velocity * dt))))
                 velocity = Vector2.zero;
-            if (!IsIndoor && !_jumping && _ladder == null) TryMountPhysicalLadder(velocity);
+            if (!UsesFlatGround && !_jumping && _ladder == null) TryMountPhysicalLadder(velocity);
             if (_ladder is { } ladder) return MoveOnPhysicalLadder(ladder, dt);
 
             bool followGround = _physicalBody.IsGrounded && _verticalSpeed <= 0;
