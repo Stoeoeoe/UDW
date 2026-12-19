@@ -244,11 +244,11 @@ namespace Core.Routines.Editor
 
             SetTime(Mathf.FloorToInt(leaving.StartMinute));
             yield return WaitUntil(() => fabia.Controller.IsMovementOwned, "Fabia starts her physical walking route.");
-            var lastFeet = fabia.PhysicalTerrain.GroundPoint;
+            var lastFeet = (Vector2)fabia.Graphics.position;
             yield return WaitUntil(() =>
             {
                 if (!fabia) return true;
-                lastFeet = fabia.PhysicalTerrain.GroundPoint;
+                lastFeet = fabia.Graphics.position;
                 return false;
             }, "Fabia walks to the door and leaves.");
             Assert.That(Vector2.Distance(lastFeet, End(leaving)), Is.LessThan(0.1f));
@@ -261,7 +261,7 @@ namespace Core.Routines.Editor
             var returned = service.Characters.Single(actor => actor.CharacterId == fabiaId);
             yield return WaitUntil(() => !returned.Controller.IsMovementOwned, "Fabia finishes the route home.");
             Assert.That(returned.PhysicalTerrain.OnGround, Is.True);
-            Assert.That(Vector2.Distance(returned.PhysicalTerrain.GroundPoint, End(returning)), Is.LessThan(0.1f));
+            Assert.That(Vector2.Distance(returned.Graphics.position, End(returning)), Is.LessThan(0.1f));
         }
 
         private static RoutineTimetable FabiasDay(RoutineNpcService service)

@@ -71,15 +71,19 @@ namespace Character
         internal bool HasLiveMovement =>
             Controller.isActiveAndEnabled && (PhysicalTerrain != null || GetComponent<Rigidbody2D>().simulated);
 
+        // Flat-map anchors were authored under the sprite's feet. The capsule is offset to match the old collision footprint.
+        internal Vector2 PlacementFeet => PhysicalTerrain is { UsesFlatGround: false } terrain
+            ? terrain.GroundPoint
+            : (Vector2)Graphics.position;
+
         internal Vector3 RootPositionForFeet(Vector3 feet)
         {
-            var offset = Graphics.position - transform.position;
-            if (PhysicalTerrain is { } terrain)
+            if (PhysicalTerrain != null)
             {
-                var groundOffset = terrain.GroundPoint - (Vector2)transform.position;
-                return new Vector3(feet.x - groundOffset.x, feet.y - groundOffset.y, transform.position.z);
+                var offset = PlacementFeet - (Vector2)transform.position;
+                return new Vector3(feet.x - offset.x, feet.y - offset.y, transform.position.z);
             }
-            return feet - offset;
+            return feet - (Graphics.position - transform.position);
         }
 
         internal void PlaceWithinRoot(Transform placementRoot, Vector3 position)

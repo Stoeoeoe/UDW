@@ -106,7 +106,7 @@ The shared placement and navigation paths now accept either character body. The 
 
 Vulcanus marks floor coverage with `floorSurface` on the tile layer. The building baker marks the slab layer on each floor. Hand-authored rooms use the Floor surface setting in the layer dialog. `base:indoor` marks its Bottom layer because the terrain layer contains a single tile. The importer bakes support from populated cells under the tilemap's existing floor root. For rooms with floor coverage, it also extrudes the static tile, placed-object, and spatial collision footprints that Unity built for the 2D map, preserving the floor hierarchy.
 
-Characters on a map with floor coverage now use the shared 3D capsule and the original tile sprites. The room keeps its flat movement with no jump. Unity verified entering the shipped Indoor from the village, walking into the authored exit to return, and restarting from an Indoor save with the player grounded and facing the saved direction. The village still uses its existing body. There are no shipped floor-to-floor links in the current authored maps, so stair activation has importer coverage and still needs a playable acceptance case. Saving a selected floor across restart needs a persistence decision because the save stores the planar position.
+Tile maps use the shared 3D capsule and keep their original sprites and flat movement. Authored floor layers provide support for rooms. Other flat maps use their authored bounds for support and extrude the existing tile, object and spatial collision footprints. Unity verified entering the shipped Indoor from the village, walking into the authored exit to return, and restarting from an Indoor save with the player grounded and facing the saved direction. Both locations ground the player with the 3D capsule. Floor persistence is tracked in [STO-137](https://linear.app/stoeoeoe/issue/STO-137/restore-the-players-floor-when-loading-an-interior-save).
 
 Fabia walked her shipped schedule from home to the Indoor exit and from the arrival anchor back home. The indoor route checks capsule clearance along each step using the exact starting and ending feet positions. Keeping the checked waypoints prevents a merged segment from cutting a corner beside furniture.
 
@@ -131,6 +131,8 @@ The terrace player can target Fabia's physical body and start her dialogue when 
 3. Confirm map reimport, indoor and outdoor arrival, save and reload, NPC route completion, interrupted cutscenes, and item and trigger contacts. Keep the last playable integration commit available as a rollback point until those checks pass.
 
 **Done when:** outdoor and indoor actors share one movement and contact path, the authored map and save contracts still work, and the implementation branch has recorded Play Mode evidence. Follow [CLI operations](cli_operations.md) and run `graphify update .` after code edits as directed by the repository.
+
+All seven maps in the base catalog import with 3D ground support. Authored Terrace and Test Island use their terrain meshes. Indoor, the village, Map 2 and the two wilderness seed maps use flat support and their existing wall footprints. The wilderness seed maps keep their current tile rendering. Giving them playable elevation requires extending the island cliff bake beyond Test Island's single plateau. Terrain movement no longer creates 2D cliff effectors or runs the old projected jump path. Existing 2D interaction and tile footprint queries still use their authored shapes.
 
 ## Subagent schedule
 

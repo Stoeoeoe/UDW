@@ -27,7 +27,6 @@ namespace Core.World
         [SerializeField] private Transform sceneryRoot;
         [SerializeField] private MeshRenderer land;
         [SerializeField] private MeshRenderer cliffs;
-        [SerializeField] private Collider2D[] ledges;
         [SerializeField] private float[] aprons;
         [SerializeField] private Sprite footprint;
         [SerializeField] private MeshRenderer ocean;
@@ -86,7 +85,6 @@ namespace Core.World
             var curves = scenery.CreateCliffs(landObject, heights, style.cliff, style.cliffMaterial, style.cliffShadowMaterial,
                 island != null ? 2 : 1);
             cliffs = sceneryRoot.Find("Cliffs").GetComponent<MeshRenderer>();
-            ledges = scenery.CreateCliffCollision(curves, heights, style.cliff).ToArray();
             aprons = CliffMeshBuilder.Aprons(curves, heights, style.cliff);
             footprint = scenery.CreateFootprintSprite();
             scenery.CreateLadders(heights, style.ladderSprite, style.spriteMaterial);
@@ -122,29 +120,28 @@ namespace Core.World
                 spawn.transform.SetParent(sceneryRoot, false);
                 spawn.transform.localPosition = position;
             }
-            if (source.HouseLevel.HasValue || island != null)
-            {
-                var collision = new GameObject("3D terrain collision", typeof(MeshCollider));
-                collision.transform.SetParent(sceneryRoot, false);
-                collision.transform.localPosition = Origin;
-                physicalTerrain = collision.GetComponent<MeshCollider>();
-                physicalTerrain.sharedMesh = island == null ? TerrainCollision.Build(heights, maps)
-                    : IslandCliffCollision.Build(map.MapId, heights, maps, curves, style.cliff);
-                if (source.HouseLevel is { } houseLevel)
-                    TerrainCollision.CreateHouse(collision.transform, style.house, houseLevel);
-                foreach (var standing in source.Buildings)
-                    TerrainCollision.CreateBuilding(collision.transform, standing);
-                if (island != null)
-                    scenery.CreateIslandBlockers(collision.transform, heights, source.Trees, island.Water);
-                TerrainCollision.CreateBoundary(collision.transform, maps, -1, heights.TopLevel + 2);
-                var layer = LayerMask.NameToLayer(CollisionLayer);
-                if (layer < 0)
-                    throw new InvalidOperationException($"Terrain map '{map.MapId}' needs the '{CollisionLayer}' collision layer.");
-                foreach (var holder in collision.GetComponentsInChildren<Collider>())
-                    holder.gameObject.layer = layer;
-            }
+            var collision = new GameObject("3D terrain collision", typeof(MeshCollider));
+            collision.transform.SetParent(sceneryRoot, false);
+            collision.transform.localPosition = Origin;
+            physicalTerrain = collision.GetComponent<MeshCollider>();
+            physicalTerrain.sharedMesh = island == null ? TerrainCollision.Build(heights, maps)
+                : IslandCliffCollision.Build(map.MapId, heights, maps, curves, style.cliff);
+            if (source.HouseLevel is { } houseLevel)
+                TerrainCollision.CreateHouse(collision.transform, style.house, houseLevel);
+            foreach (var standing in source.Buildings)
+                TerrainCollision.CreateBuilding(collision.transform, standing);
+            if (island != null)
+                scenery.CreateIslandBlockers(collision.transform, heights, source.Trees, island.Water);
+            else
+                scenery.CreateTreeBlockers(collision.transform, heights, source.Trees);
+            TerrainCollision.CreateBoundary(collision.transform, maps, -1, heights.TopLevel + 2);
+            var layer = LayerMask.NameToLayer(CollisionLayer);
+            if (layer < 0)
+                throw new InvalidOperationException($"Terrain map '{map.MapId}' needs the '{CollisionLayer}' collision layer.");
+            foreach (var holder in collision.GetComponentsInChildren<Collider>())
+                holder.gameObject.layer = layer;
             scenery.TransferAssets(addAsset);
-            if (physicalTerrain) addAsset(physicalTerrain.sharedMesh);
+            addAsset(physicalTerrain.sharedMesh);
         }
 #endif
 
@@ -164,7 +161,7 @@ namespace Core.World
             else
 #endif
                 source = new TerrainSource(map, style);
-            if ((source.HouseLevel.HasValue || source.Island != null) && !physicalTerrain)
+            if (!physicalTerrain)
                 throw new InvalidOperationException($"Terrain map '{map.MapId}' is missing its baked 3D collision.");
             var pixelCamera = gameObject.scene.GetRootGameObjects()
                 .Select(root => root.GetComponentInChildren<LowResCamera>()).FirstOrDefault(camera => camera);
@@ -231,7 +228,7 @@ namespace Core.World
             }
             if (SceneManager.GetActiveScene() != gameObject.scene || _movement.ContainsKey(character)) return;
             var movement = character.gameObject.AddComponent<TerrainMovement>();
-            movement.Bind(_ground, ledges, style.spriteMaterial, style.airShadows, style.shadowMaterial, physicalTerrain);
+            movement.Bind(_ground, style.spriteMaterial, style.airShadows, style.shadowMaterial, physicalTerrain);
             var effects = character.gameObject.AddComponent<MovementEffects>();
             effects.Bind(style.effects, _canvas.Materials, _ground, style.shadowMaterial, transform, footprint, _terrainDefinitions);
             _movement.Add(character, effects);

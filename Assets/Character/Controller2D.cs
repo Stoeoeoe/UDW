@@ -50,13 +50,6 @@ namespace Character
         /// </summary>
         public Func<Vector2, Vector2> Steer { get; set; }
 
-        /// <summary>
-        /// Optional limit by the world on the actor's actual velocity, applied every physics step after acceleration,
-        /// with or without input, e.g. stopping it at once against a cliff the world treats as a wall, which gradual
-        /// deceleration would carry it into. Null leaves the velocity as it is.
-        /// </summary>
-        public Func<Vector2, Vector2> Constrain { get; set; }
-
         /// <summary>How fast the actor moves compared with what its input asked for (1 without steering), so the walk
         /// cycle can keep pace.</summary>
         public float SpeedFactor { get; private set; } = 1;
@@ -139,7 +132,7 @@ namespace Character
             if (MoveOnTerrain != null)
                 _terrainVelocity = MoveOnTerrain(velocity);
             else
-                _rb.linearVelocity = Constrain == null ? velocity : Constrain(velocity);
+                _rb.linearVelocity = velocity;
 
             if (CurrentVelocity.sqrMagnitude > 0.01f)
                 CurrentDirection = CurrentVelocity.normalized;

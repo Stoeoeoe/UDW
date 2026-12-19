@@ -67,6 +67,17 @@ namespace Core.Location.Editor
         }
 
         [UnityTest]
+        public IEnumerator FlatLocationsStartWithPhysicalSupport(
+            [Values("map-2", "wilderness-island-seed-44", "wilderness-island-seed-107")] string map)
+        {
+            EditorSceneManager.OpenScene($"Assets/Scenes/Maps/{map}.unity", OpenSceneMode.Single);
+            yield return new EnterPlayMode();
+            yield return WaitUntilReady(() => LiveGame.Get<LevelManager>().CurrentLocationData.Id == $"base:{map}");
+            Assert.That(LiveGame.Player.PhysicalTerrain, Is.Not.Null);
+            Assert.That(LiveGame.Player.PhysicalTerrain.OnGround, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator TheAuthoredIndoorExitReturnsThePhysicalPlayerToTheVillage()
         {
             EditorSceneManager.OpenScene(MapScene, OpenSceneMode.Single);

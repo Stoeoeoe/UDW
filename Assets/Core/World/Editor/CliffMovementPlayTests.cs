@@ -58,9 +58,8 @@ namespace Core.World.Editor
         private InputSettings.EditorInputBehaviorInPlayMode _editorInput;
         private Keyboard _keyboard;
         private Mouse _mouse;
-        private Rigidbody2D _body;
-        private BoxCollider2D _box;
-        private UprightSprite _sprite;
+        private MainCharacter _player;
+        private TerrainMovement _movement;
 
         /// <summary>Where each case starts the player's feet, by test name and whether its argument is true.</summary>
         private static readonly System.Collections.Generic.Dictionary<string, System.Func<bool, Vector2>> Starts = new()
@@ -70,11 +69,11 @@ namespace Core.World.Editor
             [nameof(WalkingOffALowCliffCornerDiagonallyDropsBelowIt)] = _ => new Vector2(12.5f, 11.5f),
             [nameof(WalkingIntoALowCliffFromBelowStopsAtItsFoot)] = _ => new Vector2(6.5f, 7),
             [nameof(JumpingAtALowCliffFromBelowLandsOnItOrBeforeIt)] = _ => new Vector2(6.5f, 8.5f),
-            [nameof(WalkingOffALowCliffEastwardsLandsPastItsLeaningWall)] = _ => new Vector2(12, 15),
-            [nameof(WalkingAndJumpingIntoALeaningWallFromBelowStopsAtItsFoot)] = _ => new Vector2(17, 15),
+            [nameof(WalkingOffALowCliffEastwardsLandsPastItsWall)] = _ => new Vector2(12, 15),
+            [nameof(WalkingAndJumpingIntoTheCourseWallStopsAtItsFoot)] = _ => new Vector2(17, 15),
             [nameof(DroppingOrJumpingOntoATreeAtACliffsFootLeavesThePlayerFree)] = _ => new Vector2(11.5f, 11.5f),
             [nameof(ATallCliffStopsThePlayerFromBelowEvenJumping)] = _ => new Vector2(26.5f, 7),
-            [nameof(ATallCliffStopsThePlayerFromAboveEvenJumping)] = _ => new Vector2(26.5f, 12),
+            [nameof(LeavingATallCliffFromAboveLandsBelowIt)] = _ => new Vector2(26.5f, 12),
             [nameof(TheRampAndTheLadderLeadUpTheLowCliff)] = ladder => new Vector2(ladder ? 4.5f : 8.5f, 6),
         };
 
@@ -118,9 +117,8 @@ namespace Core.World.Editor
                 yield return null;
             }
 
-            _body = player.GetComponent<Rigidbody2D>();
-            _box = player.GetComponent<BoxCollider2D>();
-            _sprite = player.GetComponentInChildren<UprightSprite>();
+            _player = player;
+            _movement = player.PhysicalTerrain;
             var playerInput = Object.FindAnyObjectByType<Input.InputManager>().GetComponent<PlayerInput>();
             playerInput.SwitchCurrentControlScheme("Keyboard&Mouse", _keyboard, _mouse);
             yield return Hold(0.5f);
@@ -170,27 +168,25 @@ namespace Core.World.Editor
 
         private static Key[] Keys(bool run, params Key[] directions) => run ? directions.Append(Key.LeftShift).ToArray() : directions;
 
-        private Vector2 Feet => _sprite.GroundPoint - MapManager.TileVisualOffset;
+        private Vector2 Feet => _movement.GroundPoint - MapManager.TileVisualOffset;
 
-        private float Height => GroundSurface.Current.Heights.GroundHeight(Feet);
+        private int Height => Mathf.RoundToInt(-_movement.PhysicalCapsule.transform.position.z);
 
         /// <summary>Where the player is, for failure messages.</summary>
         private string Where => $"feet at {Feet}, height {Height}";
 
-        /// <summary>The player overlaps no collider, ledges included, and can walk away in some direction.</summary>
+        /// <summary>The player overlaps no solid geometry and can walk away in some direction.</summary>
         private IEnumerator AssertFreeAndNotStuck(string where)
         {
-            var bounds = _box.bounds;
-            var overlaps = Physics2D.OverlapBoxAll(bounds.center, (Vector2)bounds.size * 0.96f, 0)
-                .Where(other => other != _box && !other.isTrigger && other.attachedRigidbody != _body).ToArray();
+            var overlaps = _movement.PhysicalObstacleOverlaps();
             Assert.That(overlaps.Select(other => other.name), Is.Empty, $"{where}: the player must not stand inside a collider.");
 
             var moved = false;
             foreach (var key in new[] { Key.S, Key.W, Key.A, Key.D })
             {
-                var before = _body.position;
+                var before = _movement.GroundPoint;
                 yield return Hold(0.4f, new[] { key });
-                if (Vector2.Distance(before, _body.position) > 0.15f)
+                if (Vector2.Distance(before, _movement.GroundPoint) > 0.15f)
                 {
                     moved = true;
                     break;
@@ -244,19 +240,19 @@ namespace Core.World.Editor
         }
 
         [UnityTest]
-        public IEnumerator WalkingOffALowCliffEastwardsLandsPastItsLeaningWall([Values(false, true)] bool run)
+        public IEnumerator WalkingOffALowCliffEastwardsLandsPastItsWall([Values(false, true)] bool run)
         {
             yield return Hold(1.5f, Keys(run, Key.D));
             Assert.That(Height, Is.EqualTo(0), Where);
-            Assert.That(Feet.x, Is.GreaterThan(14.3f), "Past the foot of the leaning wall.");
+            Assert.That(Feet.x, Is.GreaterThan(14f), "Past the foot of the test-course wall.");
             yield return AssertFreeAndNotStuck("East of the low cliff");
         }
 
         [UnityTest]
-        public IEnumerator WalkingAndJumpingIntoALeaningWallFromBelowStopsAtItsFoot([Values(false, true)] bool jump)
+        public IEnumerator WalkingAndJumpingIntoTheCourseWallStopsAtItsFoot([Values(false, true)] bool jump)
         {
             yield return Hold(1.5f, Keys(false, Key.A), jump ? 0.3f : -1);
-            if (Height == 0) Assert.That(Feet.x, Is.GreaterThan(14.3f), "Not inside the leaning wall.");
+            if (Height == 0) Assert.That(Feet.x, Is.GreaterThan(14f), "Outside the test-course wall.");
             yield return AssertFreeAndNotStuck("At the leaning wall's foot");
         }
 
@@ -277,17 +273,27 @@ namespace Core.World.Editor
         }
 
         [UnityTest]
-        public IEnumerator ATallCliffStopsThePlayerFromAboveEvenJumping([Values(false, true)] bool jump)
+        public IEnumerator LeavingATallCliffFromAboveLandsBelowIt([Values(false, true)] bool jump)
         {
             yield return Hold(1.5f, Keys(true, Key.S), jump ? 0.3f : -1);
-            Assert.That(Height, Is.EqualTo(2), "A drop of two levels is a wall, not a ledge.");
-            yield return AssertFreeAndNotStuck("On the tall cliff's edge");
+            Assert.That(Height, Is.EqualTo(0), Where);
+            yield return AssertFreeAndNotStuck("Below the tall cliff");
         }
 
         [UnityTest]
         public IEnumerator TheRampAndTheLadderLeadUpTheLowCliff([Values(false, true)] bool ladder)
         {
-            yield return Hold(ladder ? 4f : 2.5f, Keys(false, Key.W));
+            var ground = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
+            var start = (Vector2)ground.transform.position + new Vector2(ladder ? 4.5f : 8.5f, 8f);
+            MapManager.PlaceCharacterAt(_player, _player.RootPositionForFeet(start), Vector2.up);
+            Press(Key.W);
+            var deadline = Time.time + 4f;
+            while (!_movement.OnGround || Height != 1 || Feet.y < 10.15f)
+            {
+                Assert.That(Time.time, Is.LessThan(deadline), $"{(ladder ? "Climbing the ladder" : "Walking up the ramp")}: {Where}");
+                yield return new WaitForFixedUpdate();
+            }
+            Press();
             Assert.That(Height, Is.EqualTo(1), ladder ? "Up the ladder." : "Up the ramp.");
             yield return AssertFreeAndNotStuck("On top of the low cliff");
         }
@@ -295,7 +301,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator JumpingIntoTheTestIslandCliffStopsAtItsFace([Values(false, true)] bool leaning)
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.GetComponent<TerrainMovement>();
             Assert.That(movement.HasPhysicalBody, Is.True, "Test Island must bind the player to 3D terrain.");
             var capsule = movement.PhysicalCapsule;
@@ -315,11 +321,11 @@ namespace Core.World.Editor
 
             Press(into, Key.LeftShift);
             float deadline = Time.time + 2;
-            float takeoffDistance = capsule.radius + (leaning ? 0.20f : 0.12f);
+            float takeoffDistance = capsule.radius + 0.20f;
             while (DistanceOutsideWall() > takeoffDistance)
             {
                 Assert.That(Time.time, Is.LessThan(deadline), "The player must approach the authored cliff.");
-                yield return null;
+                yield return new WaitForFixedUpdate();
             }
             movement.RequestJump();
 
@@ -346,10 +352,10 @@ namespace Core.World.Editor
                     Assert.That(movement.PhysicalObstacleOverlaps(), Is.Empty, "The capsule must remain outside terrain.");
                 }
                 landed = observedLowJump && movement.OnGround;
-                yield return null;
+                yield return new WaitForFixedUpdate();
             }
             Press();
-            Assert.That(observedLowJump, Is.True, "The test must observe a moving jump below the cliff lip.");
+            Assert.That(observedLowJump, Is.True, $"The test must observe a moving jump below the cliff lip.\n{string.Join("\n", flight)}");
             Assert.That(metWall, Is.True, $"The jump must meet the face below the lip. Radius {capsule.radius:F3}\n{string.Join("\n", flight)}");
             Assert.That(landed, Is.True, "The jump must land.");
             Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.06f), "The intercepted jump lands below the cliff.");
@@ -365,7 +371,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator WalkingTheTestIslandRampReachesThePlateau()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.PhysicalTerrain;
             var capsule = movement.PhysicalCapsule;
             var ground = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
@@ -387,7 +393,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator AJumpCloseToTheAuthoredTerraceFaceStopsBeforeTheLip()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.GetComponent<TerrainMovement>();
             var capsule = player.GetComponentInChildren<CapsuleCollider>();
             Assert.That(capsule, Is.Not.Null, "The terrace player must use the 3D capsule.");
@@ -436,7 +442,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator TheAuthoredTerraceRampAndLadderReachTheUpperGround([Values(false, true)] bool ladder)
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.GetComponent<TerrainMovement>();
             var capsule = player.GetComponentInChildren<CapsuleCollider>();
             Assert.That(capsule, Is.Not.Null);
@@ -461,7 +467,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator WalkingOffAuthoredTerraceLandsInTheLowerYard()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.GetComponent<TerrainMovement>();
             var capsule = player.GetComponentInChildren<CapsuleCollider>();
             Assert.That(capsule, Is.Not.Null);
@@ -487,7 +493,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator AuthoredTerraceCollectsDropsOnItsOwnSurfaceOnly()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.GetComponent<TerrainMovement>();
             Assert.That(movement.HasPhysicalBody, Is.True);
             var terrain = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
@@ -519,7 +525,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator AuthoredTerraceTalkTargetRequiresReachableGround()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var terrain = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
             var origin = (Vector2)terrain.transform.position;
             var playerFeet = origin + new Vector2(38.5f, 29.35f);
@@ -556,7 +562,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator AuthoredTerraceScriptPlacementUsesPhysicalSupport()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var mapManager = LiveGame.Get<MapManager>();
             var characters = LiveGame.Inject(MapActorLuaApi.BindCurrentMap(LiveGame.Get<LevelManager>(),
                 mapManager, LiveGame.Get<WorldObjectSpawner>(), player));
@@ -574,7 +580,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator AuthoredTerraceNavigationWalksTheRamp()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var movement = player.GetComponent<TerrainMovement>();
             var terrain = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
             var origin = (Vector2)terrain.transform.position;
@@ -633,7 +639,7 @@ namespace Core.World.Editor
         [UnityTest]
         public IEnumerator AuthoredTerraceCancellingScriptedWalkRestoresCliffCollision()
         {
-            var player = _body.GetComponent<MainCharacter>();
+            var player = _player;
             var capsule = player.GetComponentInChildren<CapsuleCollider>();
             var terrain = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
             var origin = (Vector2)terrain.transform.position;

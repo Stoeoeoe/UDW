@@ -52,6 +52,7 @@ namespace Character
 
             // Destinations and cells are feet positions; the body is offset from the feet like in characters.walkPath.
             var startFeet = (terrain != null ? (Vector2)actor.transform.position : body.position) + FeetOffset(actor);
+            var capsuleOffset = terrain != null ? terrain.GroundPoint - startFeet : Vector2.zero;
             var start = maps.WorldToVisualTile(startFeet);
             var goal = maps.WorldToVisualTile(destinationFeet);
             var blocked = new Dictionary<Vector2Int, bool>();
@@ -61,7 +62,7 @@ namespace Character
             {
                 if (blocked.TryGetValue(cell, out var cached)) return cached;
                 var shift = maps.TileToVisualCenter(cell) - startFeet;
-                var result = terrain != null && terrain.BlocksNavigationAt(maps.TileToVisualCenter(cell));
+                var result = terrain != null && terrain.BlocksNavigationAt(maps.TileToVisualCenter(cell) + capsuleOffset);
                 foreach (var (center, size, filter) in footprint)
                 {
                     if (Physics2D.OverlapBox(center + shift, size, 0f, filter, hits) > 0)
@@ -92,7 +93,7 @@ namespace Character
                 {
                     var fromFeet = from == start ? startFeet : maps.TileToVisualCenter(from);
                     var toFeet = to == goal ? destinationFeet : maps.TileToVisualCenter(to);
-                    return terrain.HasClearWalkBetween(fromFeet, toFeet);
+                    return terrain.HasClearWalkBetween(fromFeet + capsuleOffset, toFeet + capsuleOffset);
                 }
                 // These waypoints are executed as walks. A physically bound actor must use the ramp
                 // around the terrace face when the shorter grid path involves a ladder climb.
@@ -100,7 +101,7 @@ namespace Character
             }
 
             if (found && flatGround && start == goal)
-                found = terrain.HasClearWalkBetween(startFeet, destinationFeet);
+                found = terrain.HasClearWalkBetween(startFeet + capsuleOffset, destinationFeet + capsuleOffset);
 
 #if UNITY_EDITOR
             NavigationDebug.Publish(start, goal, blocked, cells, found);
@@ -143,9 +144,7 @@ namespace Character
             return previous;
         }
 
-        internal static Vector2 FeetOffset(GameCharacter actor) => actor.PhysicalTerrain is { } terrain
-            ? terrain.GroundPoint - (Vector2)actor.transform.position
-            : (Vector2)(actor.Graphics.position - actor.transform.position);
+        internal static Vector2 FeetOffset(GameCharacter actor) => actor.PlacementFeet - (Vector2)actor.transform.position;
     }
 
     /// <summary>

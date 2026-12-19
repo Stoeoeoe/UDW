@@ -373,44 +373,5 @@ namespace Core.World.Editor
             Assert.That(ground.GroundHeight(new Vector2(4 + 9 * Texel, 2)), Is.EqualTo(0), "Past its foot.");
         }
 
-        [Test]
-        public void CollisionIsALedgeAlongOneLevelDropsASolidWallAlongTallerOnesAndOpenAtALadder()
-        {
-            // A plateau one level up across the north half, with a ladder up its face at x = 2, and a block two levels
-            // above it in the north-east corner.
-            var maps = Terrace(6, 5, 2);
-            maps.Levels[maps.Index(5, 4)] = 3;
-            maps.Ladders.Add(new Vector2Int(2, 1));
-            var heights = new TerrainHeightField(maps, 1);
-            var root = new GameObject("World");
-            _created.Add(root);
-            var scenery = new Scenery(maps, Vector2.zero, root.transform);
-
-            var ledges = scenery.CreateCliffCollision(CliffOutlines.Trace(heights, maps, 1), heights, Definition());
-
-            var north = root.transform.Find("Ledges (high to the north)");
-            var effectors = north.GetComponentsInChildren<PlatformEffector2D>();
-            Assert.That(effectors, Is.Not.Empty);
-            Assert.That(effectors.All(effector => effector.useOneWay && effector.rotationalOffset == 180), Is.True,
-                "Solid towards the low ground to the south.");
-            var edges = north.GetComponentsInChildren<EdgeCollider2D>();
-            Assert.That(edges.All(edge => edge.usedByEffector), Is.True);
-            Assert.That(ledges, Is.SupersetOf(edges));
-
-            // Along the plateau's south edge (y = 2) the ledge runs on both sides of the ladder but not across it.
-            bool Covers(IEnumerable<EdgeCollider2D> colliders, float x, float y) => colliders.Any(edge =>
-                Enumerable.Range(0, edge.pointCount - 1).Any(i =>
-                {
-                    Vector2 a = edge.points[i], b = edge.points[i + 1];
-                    return Mathf.Abs((a.y + b.y) * 0.5f - y) < 0.2f && Mathf.Min(a.x, b.x) <= x && x <= Mathf.Max(a.x, b.x);
-                }));
-            Assert.That(Covers(edges, 0.5f, 2), Is.True);
-            Assert.That(Covers(edges, 3.5f, 2), Is.True);
-            Assert.That(Covers(edges, 2.5f, 2), Is.False, "The ladder's face is open.");
-
-            // The block's south face drops two levels onto the plateau: solid from both sides.
-            var solid = root.transform.Find("Cliff collision").GetComponentsInChildren<EdgeCollider2D>();
-            Assert.That(Covers(solid, 5.5f, 4), Is.True);
-        }
     }
 }

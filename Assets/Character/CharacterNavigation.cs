@@ -130,7 +130,7 @@ namespace Character
         private bool HasClearDirectRoute(out string obstruction)
         {
             if (_terrain != null)
-                return _terrain.HasClearWalk(_destination + NavigationPlan.FeetOffset(_actor), out obstruction);
+                return _terrain.HasClearWalk(_destination + _terrain.GroundPoint - (Vector2)_actor.transform.position, out obstruction);
             obstruction = null;
             var colliders = _body.GetComponentsInChildren<Collider2D>(true);
             var hasFootprint = false;

@@ -166,13 +166,14 @@ namespace Core.World
             RefreshPhysicalSupport();
             _previousBodySimulation = _body.simulated;
             _body.simulated = false;
-            _character.Controller.Steer = _steer = TargetOnPhysicalGround;
+            _character.Controller.Steer = TargetOnPhysicalGround;
             _character.Controller.MoveOnTerrain = MovePhysicalBody;
         }
 
         internal void UnbindPhysicalMovement()
         {
             if (_physicalBody == null) return;
+            enabled = false;
             if (_ladder != null)
             {
                 _character.Orientation.Unlock(this);
