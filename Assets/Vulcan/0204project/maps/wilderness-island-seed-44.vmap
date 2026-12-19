@@ -3807,7 +3807,8 @@
           -1
         ],
         "tags": [
-          "island-landing"
+          "island-landing",
+          "debug_spawn_point"
         ]
       }
     ],

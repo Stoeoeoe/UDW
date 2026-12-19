@@ -132,16 +132,16 @@ namespace Interaction.Pointer
         // Runs in menus too, where world hovering stops. The system cursor shows only outside the game view (Editor).
         private void LateUpdate()
         {
-            _drawCursor = IsMouseOverGame(Mouse.current.position.ReadValue());
+            _drawCursor = Mouse.current is { } mouse && IsMouseOverGame(mouse.position.ReadValue());
             Cursor.visible = !_drawCursor;
         }
 
         private void OnGUI()
         {
-            if (!_drawCursor || Event.current.type != EventType.Repaint) return;
+            if (!_drawCursor || Event.current.type != EventType.Repaint || Mouse.current is not { } mouse) return;
             var texture = _cursorTexture ? _cursorTexture : defaultCursor;
             var scale = Mathf.Max(1, Mathf.RoundToInt(PixelScale() * cursorScale));
-            var position = Mouse.current.position.ReadValue();
+            var position = mouse.position.ReadValue();
             GUI.depth = int.MinValue; // Above every other IMGUI drawing; IMGUI draws after all other UI.
             GUI.DrawTexture(new Rect(position.x - cursorHotspot.x * scale, Screen.height - position.y - cursorHotspot.y * scale,
                 texture.width * scale, texture.height * scale), texture);
@@ -160,7 +160,8 @@ namespace Interaction.Pointer
             if (_playerInteractionContext.CurrentSnapshot.WorldInteractionBlocked) return;
             if (!_locationContext.SceneReady || Camera.main == null) return;
 
-            var mouseScreenPos = Mouse.current.position.ReadValue();
+            if (Mouse.current is not { } mouse) return;
+            var mouseScreenPos = mouse.position.ReadValue();
             if (!IsMouseOverGame(mouseScreenPos)) return;
 
             // On ground with heights the pointer points at the ground shown under it; elsewhere at the flat world.

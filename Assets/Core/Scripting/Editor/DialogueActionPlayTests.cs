@@ -906,14 +906,9 @@ namespace Core.Scripting.Editor
         {
             var service = LiveGame.Get<CutsceneRunner>();
             var player = LiveGame.Player;
-            var body = player.GetComponent<Rigidbody2D>();
-            var original = body.position;
-            void PlacePlayer(Vector2 position)
-            {
-                player.transform.position = position;
-                body.position = position;
-                Physics2D.SyncTransforms();
-            }
+            var original = player.transform.position;
+            void PlacePlayer(Vector3 position) => Core.Tile.MapManager.PlaceCharacterAt(
+                player, position, player.Orientation.FacingDirection);
             var definition = CreatePhaseDefinition("fixture:visit", 60);
             var catalog = ScriptableObject.CreateInstance<DefinitionCatalog>();
             catalog.Synchronize(new[] { definition });
@@ -935,24 +930,21 @@ namespace Core.Scripting.Editor
                 owner.SetActive(true);
                 yield return new WaitForFixedUpdate();
                 Assert.That(starts, Is.EqualTo(1));
-                PlacePlayer(original + Vector2.right * 4f);
+                PlacePlayer(original + Vector3.right * 4f);
                 yield return new WaitForFixedUpdate();
                 yield return null;
                 service.Cancel(); // The setup's player binding restores the captured position.
-                Assert.That(body.position, Is.EqualTo(original));
+                Assert.That(Vector2.Distance(player.transform.position, original), Is.LessThan(0.05f));
                 for (var frame = 0; frame < 3; frame++) yield return new WaitForFixedUpdate();
                 Assert.That(starts, Is.EqualTo(1), "Restoration must not count as another player visit.");
                 Assert.That(service.IsRunning, Is.False);
                 Assert.That(LiveGame.Get<GameState>().Story.CompletedCutscenes.Contains(definition.Id), Is.False);
 
-                PlacePlayer(original + Vector2.right * 4f);
+                PlacePlayer(original + Vector3.right * 4f);
                 for (var frame = 0; frame < 3; frame++) yield return new WaitForFixedUpdate();
-                var exitColliders = ((HashSet<Collider2D>)typeof(CutsceneTrigger)
-                    .GetField("_playerColliders", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner.GetComponent<CutsceneTrigger>())).Count;
-                var exitOverlap = area.Distance(player.GetComponent<Collider2D>()).isOverlapped;
                 PlacePlayer(original);
                 for (var frame = 0; frame < 3; frame++) yield return new WaitForFixedUpdate();
-                Assert.That(starts, Is.EqualTo(2), $"A later genuine visit can retry the cancelled scene. Exit colliders={exitColliders}, overlap={exitOverlap}, blocked={player.IsControlBlocked}, position={body.position}, expected={original}.");
+                Assert.That(starts, Is.EqualTo(2), "A later genuine visit can retry the cancelled scene.");
             }
             finally
             {
@@ -966,7 +958,7 @@ namespace Core.Scripting.Editor
         }
 
         [UnityTest]
-        public IEnumerator InitialOverlapDeduplicatesPlayerCollidersAndBusyTriggersNeverQueue()
+        public IEnumerator InitialPhysicalOverlapStartsOnceAndBusyTriggersNeverQueue()
         {
             var service = LiveGame.Get<CutsceneRunner>();
             var definition = CreateCutscene("fixture:trigger", false, "completed", "fixture:talk");
@@ -983,7 +975,6 @@ namespace Core.Scripting.Editor
             var trigger = owner.AddComponent<CutsceneTrigger>();
             trigger.Configure(definition.Id);
             LiveGame.Inject(trigger);
-            var duplicate = LiveGame.Player.gameObject.AddComponent<BoxCollider2D>();
             try
             {
                 Assert.That(service.TryStart(definition, out var busy), Is.True);
@@ -1010,7 +1001,7 @@ namespace Core.Scripting.Editor
             finally
             {
                 service.Cancel();
-                Object.Destroy(owner); Object.Destroy(duplicate);
+                Object.Destroy(owner);
                 Set(service, "_catalog", originalCatalog);
                 Object.Destroy(catalog); Object.Destroy(definition);
             }

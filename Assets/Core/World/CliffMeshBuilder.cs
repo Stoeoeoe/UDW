@@ -24,6 +24,21 @@ namespace Core.World
         private const float Pull = 0.025f;
         private const float TexelsPerUnit = TerrainHeightField.TexelsPerTile;
 
+        internal readonly struct WallPoint
+        {
+            public readonly Vector2 Lip, Foot, Normal;
+            public readonly float Top, Bottom;
+
+            public WallPoint(Vector2 lip, Vector2 foot, Vector2 normal, float top, float bottom)
+            {
+                Lip = lip;
+                Foot = foot;
+                Normal = normal;
+                Top = top;
+                Bottom = bottom;
+            }
+        }
+
         public static Mesh Build(IReadOnlyList<CliffCurve> curves, TerrainHeightField heights, CliffDefinition definition)
         {
             var vertices = new List<Vector3>();
@@ -36,11 +51,8 @@ namespace Core.World
 
             foreach (var curve in curves)
             {
-                var count = curve.Points.Count;
-                var points = new Vector2[count];
-                for (var i = 0; i < count; i++) points[i] = curve.Points[i] / TexelsPerUnit;
-
-                var pointNormals = PointNormals(points, curve.Closed);
+                var wall = ResolveWall(curve, heights, definition);
+                var count = wall.Length;
                 var segments = curve.Closed ? count : count - 1;
 
                 float level = curve.Level, below = curve.Level - 1;
@@ -48,27 +60,20 @@ namespace Core.World
                 var underWall = new bool[segments];
                 for (var i = 0; i < segments; i++)
                 {
-                    var b = points[(i + 1) % count];
-                    segmentNormals[i] = RightNormal(b - points[i]);
-                    underWall[i] = Ground((points[i] + b) * 0.5f, -segmentNormals[i], 1.5f) > level + 0.25f;
+                    var a = wall[i].Lip;
+                    var b = wall[(i + 1) % count].Lip;
+                    segmentNormals[i] = RightNormal(b - a);
+                    underWall[i] = Ground((a + b) * 0.5f, -segmentNormals[i], 1.5f) > level + 0.25f;
                 }
 
-                var tops = new float[count];
-                var bottoms = new float[count];
-                var feet = new Vector2[count];
                 var styles = new Vector2[count];
                 for (var i = 0; i < count; i++)
                 {
-                    // Read both sides of a corner so adjacent quads share a single top and foot, including where a ramp tapers.
                     var previous = i > 0 ? i - 1 : curve.Closed ? segments - 1 : 0;
                     var next = Mathf.Min(i, segments - 1);
-                    Vector2 p = points[i], n = pointNormals[i];
-                    float top = tops[i] = Mathf.Max(Top(p, n, level), Mathf.Max(Top(p, segmentNormals[previous], level),
-                        Top(p, segmentNormals[next], level)));
-                    float bottom = bottoms[i] = Mathf.Min(Bottom(p, n, top, level), Mathf.Min(Bottom(p, segmentNormals[previous], top, level),
-                        Bottom(p, segmentNormals[next], top, level)));
-                    float height = top - bottom;
-                    feet[i] = p + n * (Lean(n, definition) * height);
+                    var point = wall[i];
+                    var n = point.Normal;
+                    float height = point.Top - point.Bottom;
 
                     // Moss fades towards side walls, ramp tapers and the join with a taller wall.
                     float growth = underWall[previous] || underWall[next] ? 0 :
@@ -79,15 +84,17 @@ namespace Core.World
                 for (var i = 0; i < segments; i++)
                 {
                     var j = (i + 1) % count;
-                    Vector2 a = points[i], b = points[j], na = pointNormals[i], nb = pointNormals[j];
+                    var first = wall[i];
+                    var second = wall[j];
+                    Vector2 a = first.Lip, b = second.Lip, na = first.Normal, nb = second.Normal;
                     var segmentNormal = segmentNormals[i];
                     var middle = (a + b) * 0.5f;
 
                     // The wall, unless it faces mostly north: walls facing east or west a little north still lean into view.
                     // Its top and foot follow the ground on either side within this level's band, so beside a ramp it
                     // tapers; the strip stays anchored to its top edge.
-                    float topA = tops[i], topB = tops[j], bottomA = bottoms[i], bottomB = bottoms[j];
-                    Vector2 footA = feet[i], footB = feet[j];
+                    float topA = first.Top, topB = second.Top, bottomA = first.Bottom, bottomB = second.Bottom;
+                    Vector2 footA = first.Foot, footB = second.Foot;
                     if ((segmentNormal.y < 0.35f || Mathf.Abs(segmentNormal.x) > 0.6f) && topA + topB - bottomA - bottomB > 0.04f)
                     {
                         var down = Point(footA, bottomA) - Point(a, topA);
@@ -167,13 +174,6 @@ namespace Core.World
                     Point(b, heightB, 2), Vector3.back, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Color.white);
             }
 
-            // The ground either side of an outline point, within the curve's band: the wall's top behind it and its foot in
-            // front, no higher than its top. Straightening and snapping each let an outline stray up to two texels from the
-            // texel borders, so each reads the ground at 1.5, 3 and 4.5 texels out and takes the highest top and lowest foot.
-            float Top(Vector2 point, Vector2 normal, float level) => Mathf.Clamp(
-                Mathf.Max(Ground(point, -normal, 1.5f), Ground(point, -normal, 3), Ground(point, -normal, 4.5f)), level - 1, level);
-            float Bottom(Vector2 point, Vector2 normal, float top, float level) => Mathf.Clamp(
-                Mathf.Min(Ground(point, normal, 1.5f), Ground(point, normal, 3), Ground(point, normal, 4.5f)), level - 1, top);
             float Ground(Vector2 point, Vector2 direction, float texels) =>
                 heights.GroundHeight(point + direction * (texels / TexelsPerUnit));
 
@@ -223,13 +223,14 @@ namespace Core.World
             System.Array.Fill(aprons, float.NegativeInfinity);
             foreach (var curve in curves)
             {
-                var feet = Feet(curve, definition);
+                var wall = ResolveWall(curve, heights, definition);
                 var count = curve.Points.Count;
                 var segments = curve.Closed ? count : count - 1;
                 for (var i = 0; i < segments; i++)
                 {
                     var j = (i + 1) % count;
-                    Vector2 a = curve.Points[i], b = curve.Points[j], footA = feet[i] * TexelsPerUnit, footB = feet[j] * TexelsPerUnit;
+                    Vector2 a = curve.Points[i], b = curve.Points[j], footA = wall[i].Foot * TexelsPerUnit,
+                        footB = wall[j].Foot * TexelsPerUnit;
                     // Only where the wall leans out, at full height (the ground behind at this level).
                     if ((footA - a).sqrMagnitude + (footB - b).sqrMagnitude < 0.25f) continue;
                     var normal = RightNormal(b - a);
@@ -258,14 +259,35 @@ namespace Core.World
             }
         }
 
-        /// <summary>Where each point of an outline's wall stands on the lower ground, in map units.</summary>
-        public static Vector2[] Feet(CliffCurve curve, CliffDefinition definition)
+        /// <summary>The cliff's lip and foot in map units before the renderer offsets the walls towards the camera.</summary>
+        internal static WallPoint[] ResolveWall(CliffCurve curve, TerrainHeightField heights, CliffDefinition definition)
         {
             var points = new Vector2[curve.Points.Count];
             for (var i = 0; i < points.Length; i++) points[i] = curve.Points[i] / TexelsPerUnit;
             var normals = PointNormals(points, curve.Closed);
-            for (var i = 0; i < points.Length; i++) points[i] += normals[i] * Lean(normals[i], definition);
-            return points;
+            var wall = new WallPoint[points.Length];
+            var last = points.Length - 1;
+            float level = curve.Level;
+            for (var i = 0; i < points.Length; i++)
+            {
+                int previous = i > 0 ? i - 1 : curve.Closed ? last : i;
+                int next = i < last ? i + 1 : curve.Closed ? 0 : i;
+                var lip = points[i];
+                var normal = normals[i];
+                // Open endpoints use their only segment on both sides. Reading both sides of each other corner
+                // gives adjacent faces the same top and foot, including at the taper beside a ramp.
+                var incoming = previous == i ? RightNormal(points[next] - lip) : RightNormal(lip - points[previous]);
+                var outgoing = next == i ? incoming : RightNormal(points[next] - lip);
+                float top = Mathf.Max(Top(normal), Mathf.Max(Top(incoming), Top(outgoing)));
+                float bottom = Mathf.Min(Bottom(normal), Mathf.Min(Bottom(incoming), Bottom(outgoing)));
+                wall[i] = new WallPoint(lip, lip + normal * (Lean(normal, definition) * (top - bottom)), normal, top, bottom);
+
+                // Straightening and snapping move the outline away from texel borders. Sample beyond both shifts.
+                float Top(Vector2 side) => Mathf.Clamp(Mathf.Max(Ground(-side, 1.5f), Ground(-side, 3), Ground(-side, 4.5f)), level - 1, level);
+                float Bottom(Vector2 side) => Mathf.Clamp(Mathf.Min(Ground(side, 1.5f), Ground(side, 3), Ground(side, 4.5f)), level - 1, top);
+                float Ground(Vector2 side, float texels) => heights.GroundHeight(lip + side * (texels / TexelsPerUnit));
+            }
+            return wall;
         }
 
         /// <summary>Each point's normal towards the lower ground: the mean of its segments' right-hand normals.</summary>

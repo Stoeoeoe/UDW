@@ -969,6 +969,7 @@ export function bakeInteriorMap({
     opacity: 1,
     zOrder: index,
     sortingLayer: 'ground',
+    ...(part === 'floor' && { floorSurface: true }),
     floor,
     data,
   }));

@@ -224,6 +224,46 @@ namespace Core.Routines.Editor
             yield return WaitUntil(() => slot.Occupant == null && fabia.Controller.IsMovementOwned, "Fabia gets up and walks on.");
         }
 
+        [UnityTest]
+        public IEnumerator FabiaLeavesAndReturnsHomeOnTheShippedPhysicalFloor()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/Maps/indoor.unity", OpenSceneMode.Single);
+            yield return new EnterPlayMode();
+            yield return WaitForGame();
+
+            const string indoor = "base:indoor";
+            const string fabiaId = "base:fabia";
+            var service = LiveGame.Get<RoutineNpcService>();
+            var timetable = service.Timetables.Single(day => day.Plan.Routine.Character == fabiaId);
+            var leaving = timetable.Segments.First(segment => segment.MapId == indoor && segment.IsWalk && segment.Leaves != null);
+            var returning = timetable.Segments.First(segment => segment.MapId == indoor && segment.IsWalk && segment.Enters != null);
+            yield return WaitUntil(() => service.Characters.Any(actor => actor.CharacterId == fabiaId), "Fabia starts at home.");
+            var fabia = service.Characters.Single(actor => actor.CharacterId == fabiaId);
+            Assert.That(fabia.PhysicalTerrain, Is.Not.Null);
+            Assert.That(fabia.PhysicalTerrain.OnGround, Is.True);
+
+            SetTime(Mathf.FloorToInt(leaving.StartMinute));
+            yield return WaitUntil(() => fabia.Controller.IsMovementOwned, "Fabia starts her physical walking route.");
+            var lastFeet = (Vector2)fabia.Graphics.position;
+            yield return WaitUntil(() =>
+            {
+                if (!fabia) return true;
+                lastFeet = fabia.Graphics.position;
+                return false;
+            }, "Fabia walks to the door and leaves.");
+            Assert.That(Vector2.Distance(lastFeet, End(leaving)), Is.LessThan(0.1f));
+            Assert.That(LiveGame.Get<LevelManager>().CurrentLocationData.Id, Is.EqualTo(indoor),
+                "An NPC reaching the open door must not take the player through it.");
+
+            SetTime(Mathf.CeilToInt(returning.StartMinute));
+            yield return WaitUntil(() => service.Characters.Any(actor => actor.CharacterId == fabiaId && actor.Controller.IsMovementOwned),
+                "Fabia returns through the door and starts walking home.");
+            var returned = service.Characters.Single(actor => actor.CharacterId == fabiaId);
+            yield return WaitUntil(() => !returned.Controller.IsMovementOwned, "Fabia finishes the route home.");
+            Assert.That(returned.PhysicalTerrain.OnGround, Is.True);
+            Assert.That(Vector2.Distance(returned.Graphics.position, End(returning)), Is.LessThan(0.1f));
+        }
+
         private static RoutineTimetable FabiasDay(RoutineNpcService service)
         {
             var day = service.Timetables.Single(each => each.Plan.Routine.Character == Fabia);

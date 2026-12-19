@@ -169,7 +169,11 @@ namespace Interaction
         public void GetTargetSprites(List<SpriteRenderer> result)
         {
             result.Clear();
-            if (target) target.GetComponentsInChildren(false, result);
+            if (!target) return;
+            target.GetComponentsInChildren(false, result);
+            // A terrain character's generated shadow lives under its root, outside its selectable art.
+            var movement = target.GetComponentInParent<TerrainMovement>();
+            if (movement && !movement.UsesFlatGround) result.Remove(movement.Upright.AirShadow);
         }
 
         /// <summary>World bounds of what the player sees: the target's active sprites, or the interaction collider without art.</summary>
@@ -218,21 +222,30 @@ namespace Interaction
         /// <summary>Whether a tile the footprint covers is the character's tile or one of the eight around it.</summary>
         public bool IsWithinReach(Vector2Int characterTile)
         {
+            if (TargetTerrain is { } terrain) return IsNearTile(terrain.PhysicalCapsule.bounds);
             foreach (var footprint in Footprint(_interactionCollider))
+                if (IsNearTile(footprint.bounds)) return true;
+            return false;
+
+            bool IsNearTile(Bounds bounds)
             {
-                var bounds = footprint.bounds;
                 var min = _map.WorldToTileCoordinates(bounds.min + TileEdgeInset);
                 var max = _map.WorldToTileCoordinates(bounds.max - TileEdgeInset);
                 var dx = Mathf.Max(min.x - characterTile.x, 0, characterTile.x - max.x);
                 var dy = Mathf.Max(min.y - characterTile.y, 0, characterTile.y - max.y);
-                if (dx <= 1 && dy <= 1) return true;
+                return dx <= 1 && dy <= 1;
             }
-            return false;
         }
 
         /// <summary>The footprint point nearest to the given point; the point itself when it is inside.</summary>
         public Vector2 ClosestFootprintPoint(Vector2 point)
         {
+            if (TargetTerrain is { } terrain)
+            {
+                var capsule = terrain.PhysicalCapsule;
+                var center = (Vector2)capsule.transform.position;
+                return center + Vector2.ClampMagnitude(point - center, capsule.radius);
+            }
             var closest = point;
             var best = float.PositiveInfinity;
             foreach (var footprint in Footprint(_interactionCollider))
@@ -245,6 +258,8 @@ namespace Interaction
             }
             return closest;
         }
+
+        internal TerrainMovement TargetTerrain => target ? target.GetComponentInParent<GameCharacter>()?.PhysicalTerrain : null;
 
         // The target's enabled solid colliders, or the interaction collider when there are none.
         // Returns a shared buffer: read it before the next call.
@@ -431,8 +446,7 @@ namespace Interaction
         {
             var character = other.GetComponentInParent<GameCharacter>();
             if (!character || character != _characterManager.MainCharacter) return;
-            OnCharacterEntered(character);
-            if (!RequiresButtonPress && _levelManager.SceneReady) TriggerInteraction(character);
+            EnterFootprint(character);
         }
 
         protected virtual void OnTriggerExit2D(Collider2D other)
@@ -443,5 +457,13 @@ namespace Interaction
 
         protected virtual void OnCharacterEntered(GameCharacter character) => EnterFeedback?.PlayFeedbacks();
         protected virtual void OnCharacterExited(GameCharacter character) => ExitFeedback?.PlayFeedbacks();
+
+        internal void EnterFootprint(GameCharacter character)
+        {
+            OnCharacterEntered(character);
+            if (!RequiresButtonPress && _levelManager.SceneReady) TriggerInteraction(character);
+        }
+
+        internal void ExitPhysicalFootprint(GameCharacter character) => OnCharacterExited(character);
     }
 }

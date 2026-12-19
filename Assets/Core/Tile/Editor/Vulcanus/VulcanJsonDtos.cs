@@ -247,6 +247,7 @@ namespace Core.Tile.Editor.Vulcanus
     {
         /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
         [JsonProperty("floor")] public string Floor { get; set; }
+        [JsonProperty("floorSurface")] public bool FloorSurface { get; set; }
         [JsonProperty("id")] public string Id { get; set; } = "";
         [JsonProperty("name")] public string Name { get; set; } = "Layer";
         [JsonProperty("kind")] public string Kind { get; set; } = "visual";

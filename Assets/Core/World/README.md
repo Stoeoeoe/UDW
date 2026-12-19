@@ -304,9 +304,9 @@ top height of what stands over each texel of the building, features beside the f
 A Vulcanus map's building layer places baked buildings (`VulcanusImportedMap.PlacedBuildings`, with the tile the origin
 stands on). The map importer finds each building's bake by its ID among the project's `.vbake` files and fails for a
 building with no bake, or for buildings on a map without a terrain style. On a terrain map each building needs level,
-flat ground under its whole footprint. `Scenery.CreateBuilding` places the prefab on that level with a solid box on each
-footprint tile but the entrance, the navigation grid blocks the same tiles, and the occluder field takes its heights, so
-it casts and receives shadows. The door leads inside through the trigger, arrival anchor and location link that
+flat ground under its whole footprint. The prefab, navigation grid and collision use the same blocked footprint tiles,
+leaving the entrance open. On maps with 3D traversal, each blocked tile has a solid box up to its highest baked texel.
+The occluder field uses the baked heights for shadows. The door leads inside through the trigger, arrival anchor and location link that
 Vulcanus's interior bake writes onto the map.
 
 ## Imported 3D maps

@@ -127,6 +127,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -5065008782303154099, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
+      propertyPath: terrainPreviewMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: 562d36bb1e230184eb97beacfd0d8ac2, type: 2}
     - target: {fileID: -1675531942655197613, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

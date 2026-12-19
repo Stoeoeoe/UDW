@@ -17,6 +17,7 @@ namespace Core.World
     {
         private static readonly Vector2 Origin = MapManager.TileVisualOffset;
         private static readonly int PaintedGround = Shader.PropertyToID("_PaintedGround");
+        private const string CollisionLayer = "Obstacles";
 
         [SerializeField] private TerrainMapStyle style;
         [Tooltip("The project's game light: how far shadows reach per level, and the away and shadow tints.")]
@@ -26,7 +27,6 @@ namespace Core.World
         [SerializeField] private Transform sceneryRoot;
         [SerializeField] private MeshRenderer land;
         [SerializeField] private MeshRenderer cliffs;
-        [SerializeField] private Collider2D[] ledges;
         [SerializeField] private float[] aprons;
         [SerializeField] private Sprite footprint;
         [SerializeField] private MeshRenderer ocean;
@@ -36,6 +36,7 @@ namespace Core.World
         [SerializeField] private float[] inlandDistances;
         [SerializeField] private bool terrainPreview;
         [SerializeField] private Material terrainPreviewMaterial;
+        [SerializeField] private MeshCollider physicalTerrain;
 
         [Inject] private CharacterManager _characters;
         private readonly Dictionary<GameCharacter, MovementEffects> _movement = new();
@@ -84,7 +85,6 @@ namespace Core.World
             var curves = scenery.CreateCliffs(landObject, heights, style.cliff, style.cliffMaterial, style.cliffShadowMaterial,
                 island != null ? 2 : 1);
             cliffs = sceneryRoot.Find("Cliffs").GetComponent<MeshRenderer>();
-            ledges = scenery.CreateCliffCollision(curves, heights, style.cliff).ToArray();
             aprons = CliffMeshBuilder.Aprons(curves, heights, style.cliff);
             footprint = scenery.CreateFootprintSprite();
             scenery.CreateLadders(heights, style.ladderSprite, style.spriteMaterial);
@@ -120,7 +120,28 @@ namespace Core.World
                 spawn.transform.SetParent(sceneryRoot, false);
                 spawn.transform.localPosition = position;
             }
+            var collision = new GameObject("3D terrain collision", typeof(MeshCollider));
+            collision.transform.SetParent(sceneryRoot, false);
+            collision.transform.localPosition = Origin;
+            physicalTerrain = collision.GetComponent<MeshCollider>();
+            physicalTerrain.sharedMesh = island == null ? TerrainCollision.Build(heights, maps)
+                : IslandCliffCollision.Build(map.MapId, heights, maps, curves, style.cliff);
+            if (source.HouseLevel is { } houseLevel)
+                TerrainCollision.CreateHouse(collision.transform, style.house, houseLevel);
+            foreach (var standing in source.Buildings)
+                TerrainCollision.CreateBuilding(collision.transform, standing);
+            if (island != null)
+                scenery.CreateIslandBlockers(collision.transform, heights, source.Trees, island.Water);
+            else
+                scenery.CreateTreeBlockers(collision.transform, heights, source.Trees);
+            TerrainCollision.CreateBoundary(collision.transform, maps, -1, heights.TopLevel + 2);
+            var layer = LayerMask.NameToLayer(CollisionLayer);
+            if (layer < 0)
+                throw new InvalidOperationException($"Terrain map '{map.MapId}' needs the '{CollisionLayer}' collision layer.");
+            foreach (var holder in collision.GetComponentsInChildren<Collider>())
+                holder.gameObject.layer = layer;
             scenery.TransferAssets(addAsset);
+            addAsset(physicalTerrain.sharedMesh);
         }
 #endif
 
@@ -133,12 +154,15 @@ namespace Core.World
             if (TestCourse is { } course)
             {
                 sceneryRoot.gameObject.SetActive(false);
+                physicalTerrain = null;
                 source = course;
                 BakeScenery(map, source, _testAssets.Add);
             }
             else
 #endif
                 source = new TerrainSource(map, style);
+            if (!physicalTerrain)
+                throw new InvalidOperationException($"Terrain map '{map.MapId}' is missing its baked 3D collision.");
             var pixelCamera = gameObject.scene.GetRootGameObjects()
                 .Select(root => root.GetComponentInChildren<LowResCamera>()).FirstOrDefault(camera => camera);
             if (!pixelCamera || !pixelCamera.TryGetComponent(out _follow))
@@ -166,7 +190,7 @@ namespace Core.World
                 preview.transform.SetParent(transform, false);
                 preview.transform.localPosition = Origin;
                 preview.GetComponent<TerrainPreview>().Show(source.Heights, source.Materials, terrainPreviewMaterial,
-                    land.gameObject, pixelCamera);
+                    land.gameObject, pixelCamera, physicalTerrain);
             }
         }
 
@@ -204,7 +228,7 @@ namespace Core.World
             }
             if (SceneManager.GetActiveScene() != gameObject.scene || _movement.ContainsKey(character)) return;
             var movement = character.gameObject.AddComponent<TerrainMovement>();
-            movement.Bind(_ground, ledges, style.spriteMaterial, style.airShadows, style.shadowMaterial);
+            movement.Bind(_ground, style.spriteMaterial, style.airShadows, style.shadowMaterial, physicalTerrain);
             var effects = character.gameObject.AddComponent<MovementEffects>();
             effects.Bind(style.effects, _canvas.Materials, _ground, style.shadowMaterial, transform, footprint, _terrainDefinitions);
             _movement.Add(character, effects);
@@ -214,6 +238,7 @@ namespace Core.World
         private static void Detach(MovementEffects effects)
         {
             if (!effects) return;
+            effects.Movement.UnbindPhysicalMovement();
             Destroy(effects.Movement);
             Destroy(effects);
         }
@@ -232,6 +257,18 @@ namespace Core.World
 #if UNITY_EDITOR
         internal static TerrainSource TestCourse { get; set; }
         private readonly List<UnityEngine.Object> _testAssets = new();
+
+        private void OnDrawGizmosSelected()
+        {
+            if (!physicalTerrain) return;
+            var previousMatrix = Gizmos.matrix;
+            var previousColor = Gizmos.color;
+            Gizmos.matrix = physicalTerrain.transform.localToWorldMatrix;
+            Gizmos.color = new Color(0.2f, 0.9f, 1);
+            Gizmos.DrawWireMesh(physicalTerrain.sharedMesh);
+            Gizmos.matrix = previousMatrix;
+            Gizmos.color = previousColor;
+        }
 #endif
 
         /// <summary>A placed building on its ground level, with the tiles it blocks: its footprint but the entrance.</summary>

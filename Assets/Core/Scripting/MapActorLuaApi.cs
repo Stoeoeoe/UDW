@@ -151,7 +151,10 @@ namespace Core.Scripting
             [LuaReference("anchorRef", "mapAnchor")] string destination, bool immediateAcceleration = true, bool ignoreCollisions = false)
         {
             RequireCurrentMap();
-            return new MoveToAction(ResolveActor(character), ResolveAnchor(destination).transform.position, immediateAcceleration, ignoreCollisions);
+            var actor = ResolveActor(character);
+            var point = ResolveAnchor(destination).transform.position;
+            var target = actor.PhysicalTerrain != null ? actor.RootPositionForFeet(point) : point;
+            return new MoveToAction(actor, target, immediateAcceleration, ignoreCollisions);
         }
 
         [UnityEngine.Scripting.Preserve]
@@ -173,7 +176,7 @@ namespace Core.Scripting
             RequireCurrentMap();
             var walker = ResolveActor(character);
             var points = path.ToWorld(_map);
-            var feetOffset = (Vector2)(walker.Graphics.position - walker.transform.position);
+            var feetOffset = NavigationPlan.FeetOffset(walker);
             for (var i = 0; i < points.Length; i++) points[i] -= feetOffset;
             return new WalkPathAction(walker, points, immediateAcceleration, ignoreCollisions);
         }
@@ -248,9 +251,7 @@ namespace Core.Scripting
             var spawn = placedCharacter.GetComponentInParent<SpawnedObject>();
             var root = spawn ? spawn.transform : placedCharacter.transform;
             placedCharacter.Controller.Stop();
-            // CharacterGraphics' authored sprite pivot is the feet/ground origin, not the Rigidbody's origin.
-            root.position += point - placedCharacter.Graphics.position;
-            placedCharacter.GetComponent<Rigidbody2D>().position = placedCharacter.transform.position;
+            placedCharacter.PlaceWithinRoot(root, placedCharacter.RootPositionForFeet(point));
             placedCharacter.SetMovementState(MovementState.Idle);
             placedCharacter.Tiles.OnPlaced();
             if (spawn) spawn.SavePosition();

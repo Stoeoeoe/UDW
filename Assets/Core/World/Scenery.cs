@@ -90,7 +90,7 @@ namespace Core.World
         /// The lips along their tops show the land's painted ground.
         /// </summary>
         /// <param name="lowestLevel">The lowest level whose drops become cliffs.</param>
-        /// <returns>The traced outlines, which collision follows too (<see cref="CreateCliffCollision"/>).</returns>
+        /// <returns>The traced outlines used by the island's physical cliff bake.</returns>
         public List<CliffCurve> CreateCliffs(GameObject land, TerrainHeightField heights, CliffDefinition definition,
             Material cliffMaterial, Material shadowMaterial, int lowestLevel)
         {
@@ -118,107 +118,6 @@ namespace Core.World
             var cliffs = Create("Cliffs", mesh, material);
             cliffs.GetComponent<MeshRenderer>().sharedMaterials = new[] { material, outlines };
             return curves;
-        }
-
-        /// <summary>
-        /// Cliff collision along the cliff meshes' outlines: drops of one level become one-way ledges, solid from the
-        /// lower ground so nothing walks into the face, open from the higher ground so a character drops down; taller
-        /// drops become solid walls, and the map's border is solid. Ledges are grouped by the direction of their high
-        /// side. Each ledge's <see cref="PlatformEffector2D"/> faces the low ground. Collision runs along each wall's foot, so a leaning wall
-        /// keeps characters off the rock it shows on the lower ground. Only the top outline of stacked drops collides, and
-        /// a ladder's face stays open. Beside a ramp, a wall collides where it drops more than half a level.
-        /// </summary>
-        /// <returns>The ledges, which a jump passes over.</returns>
-        public List<Collider2D> CreateCliffCollision(IReadOnlyList<CliffCurve> curves, TerrainHeightField heights,
-            CliffDefinition definition)
-        {
-            const float texel = 1f / TerrainHeightField.TexelsPerTile;
-            var solid = new GameObject("Cliff collision");
-            solid.transform.SetParent(_parent, false);
-            solid.transform.position = Origin;
-            AddEdges(solid, heights, static (a, b) => float.IsNegativeInfinity(a) != float.IsNegativeInfinity(b));
-
-            // Runs of points by what they become: 0 to 3 ledges by the side the high ground lies on (north, south, east,
-            // west), 4 solid.
-            var runs = new List<(int Kind, List<Vector2> Points)>();
-            foreach (var curve in curves)
-            {
-                var count = curve.Points.Count;
-                var segments = curve.Closed ? count : count - 1;
-                var feet = CliffMeshBuilder.Feet(curve, definition);
-                List<Vector2> run = null;
-                var runKind = -1;
-                for (var i = 0; i < segments; i++)
-                // A straightened outline may run in one segment past a ladder or a change of drop, so each is judged in
-                // pieces of at most a quarter tile.
-                for (var piece = 0; piece < Pieces(i); piece++)
-                {
-                    var pieces = Pieces(i);
-                    Vector2 start = curve.Points[i] * texel, end = curve.Points[(i + 1) % count] * texel;
-                    Vector2 a = Vector2.Lerp(start, end, (float)piece / pieces), b = Vector2.Lerp(start, end, (float)(piece + 1) / pieces);
-                    Vector2 footA = Vector2.Lerp(feet[i], feet[(i + 1) % count], (float)piece / pieces),
-                        footB = Vector2.Lerp(feet[i], feet[(i + 1) % count], (float)(piece + 1) / pieces);
-                    var middle = (a + b) * 0.5f;
-                    var low = new Vector2(b.y - a.y, a.x - b.x).normalized;
-                    // The ground behind sits above this level under a taller cliff's wall; beside a ramp it sits lower.
-                    // An outline strays up to four texels from the texel borders, so the ground is read at three distances.
-                    var top = Mathf.Max(Ground(middle, -low, 1.5f), Ground(middle, -low, 3), Ground(middle, -low, 4.5f));
-                    var drop = top - Mathf.Min(Ground(middle, low, 1.5f), Ground(middle, low, 3), Ground(middle, low, 4.5f));
-                    var kind = top > curve.Level + 0.25f || AtLadder(middle) || drop <= 0.5f
-                        ? -1
-                        : drop > OneLevel ? 4
-                        : Mathf.Abs(low.y) >= Mathf.Abs(low.x) ? (low.y < 0 ? 0 : 1)
-                        : low.x < 0 ? 2 : 3;
-                    if (kind != runKind)
-                    {
-                        run = kind < 0 ? null : new List<Vector2> { footA };
-                        if (run != null) runs.Add((kind, run));
-                        runKind = kind;
-                    }
-
-                    run?.Add(footB);
-                }
-
-                int Pieces(int segment) => Mathf.Max(1, Mathf.CeilToInt(
-                    Vector2.Distance(curve.Points[segment], curve.Points[(segment + 1) % count]) * texel / 0.25f));
-            }
-
-            foreach (var (kind, points) in runs)
-                if (kind == 4) CreateEdge(solid, points);
-
-            var names = new[] { "north", "south", "east", "west" };
-            var turns = new[] { 180f, 0f, 90f, -90f };
-            var ledges = new List<Collider2D>();
-            for (var i = 0; i < 4; i++)
-            {
-                var holder = new GameObject($"Ledges (high to the {names[i]})");
-                holder.transform.SetParent(_parent, false);
-                holder.transform.position = Origin;
-                foreach (var (kind, points) in runs)
-                {
-                    if (kind != i) continue;
-                    var edge = CreateEdge(holder, points);
-                    edge.usedByEffector = true;
-                    ledges.Add(edge);
-                    var effector = edge.gameObject.AddComponent<PlatformEffector2D>();
-                    effector.useOneWay = true;
-                    effector.surfaceArc = 180;
-                    effector.rotationalOffset = turns[i];
-                }
-            }
-
-            return ledges;
-
-            float Ground(Vector2 point, Vector2 direction, float texels) => heights.GroundHeight(point + direction * (texels * texel));
-
-            // A ladder's face runs along the north edge of its foot tile.
-            bool AtLadder(Vector2 point)
-            {
-                foreach (var foot in _maps.Ladders)
-                    if (point.x > foot.x && point.x < foot.x + 1 && Mathf.Abs(point.y - (foot.y + 1)) < 0.3f)
-                        return true;
-                return false;
-            }
         }
 
         /// <summary>Height of the sea's surface, in levels: one texel below the lowest land, so a beach meets the water.</summary>
@@ -308,6 +207,70 @@ namespace Core.World
             collision.transform.position = Origin;
             AddEdges(collision, heights, static (a, b) =>
                 !float.IsNegativeInfinity(a) && !float.IsNegativeInfinity(b) && a < SeaLevel != b < SeaLevel);
+        }
+
+        /// <summary>
+        /// Adds island blockers in map coordinates under the physical terrain root. Shore and enclosure walls use the
+        /// same paths as their 2D counterparts; ponds and trees use their gameplay tile footprints.
+        /// </summary>
+        public void CreateIslandBlockers(Transform parent, TerrainHeightField heights,
+            IEnumerable<Vector2Int> trees, IEnumerable<Vector2Int> water)
+        {
+            float bottom = -1, top = heights.TopLevel + 2;
+            foreach (var name in new[] { "Shore collision", "Enclosure" })
+            {
+                var vertices = new List<Vector3>();
+                var triangles = new List<int>();
+                foreach (var edge in _parent.Find(name).GetComponentsInChildren<EdgeCollider2D>())
+                {
+                    var points = edge.points;
+                    for (var i = 1; i < points.Length; i++)
+                    {
+                        var a = points[i - 1] + edge.offset;
+                        var b = points[i] + edge.offset;
+                        int first = vertices.Count;
+                        vertices.Add(new Vector3(a.x, a.y, -bottom));
+                        vertices.Add(new Vector3(b.x, b.y, -bottom));
+                        vertices.Add(new Vector3(b.x, b.y, -top));
+                        vertices.Add(new Vector3(a.x, a.y, -top));
+                        // Walls must block from either side, including a drop into an enclosed pocket.
+                        triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3,
+                            first + 2, first + 1, first, first + 3, first + 2, first });
+                    }
+                }
+
+                if (vertices.Count > 0)
+                {
+                    var mesh = new Mesh { name = $"3D {name}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                    mesh.SetVertices(vertices);
+                    mesh.SetTriangles(triangles, 0);
+                    mesh.RecalculateBounds();
+                    _owned.Add(mesh);
+                    var walls = new GameObject($"3D {name}", typeof(MeshCollider));
+                    walls.transform.SetParent(parent, false);
+                    walls.GetComponent<MeshCollider>().sharedMesh = mesh;
+                }
+            }
+
+            CreateTreeBlockers(parent, heights, trees);
+            foreach (var tile in water)
+                if (!_maps.Sea[tile.y * _maps.Width + tile.x])
+                    CreateTileBlocker(parent, tile, "Pond collision", bottom, top);
+        }
+
+        internal void CreateTreeBlockers(Transform parent, TerrainHeightField heights, IEnumerable<Vector2Int> trees)
+        {
+            foreach (var tile in trees)
+                CreateTileBlocker(parent, tile, "Tree collision", -1, heights.TopLevel + 2);
+        }
+
+        private static void CreateTileBlocker(Transform parent, Vector2Int tile, string name, float bottom, float top)
+        {
+            var holder = new GameObject($"{name} {tile.x},{tile.y}", typeof(BoxCollider));
+            holder.transform.SetParent(parent, false);
+            var box = holder.GetComponent<BoxCollider>();
+            box.center = new Vector3(tile.x + 0.5f, tile.y + 0.5f, -(bottom + top) * 0.5f);
+            box.size = new Vector3(1, 1, top - bottom);
         }
 
         /// <summary>
@@ -553,9 +516,6 @@ namespace Core.World
 
         /// <summary>Texels per side of the cells collision is traced on.</summary>
         private const int CollisionCell = 4;
-
-        /// <summary>Levels between two neighbouring collision cells above which a cliff is taller than one level.</summary>
-        private const float OneLevel = 1.5f;
 
         /// <summary>
         /// Edges between neighbouring cells of the height field that the rule makes solid, given both cells' heights

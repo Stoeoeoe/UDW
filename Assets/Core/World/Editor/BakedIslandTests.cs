@@ -57,6 +57,68 @@ namespace Core.World.Editor
         [TearDown]
         public void TearDown() => Object.DestroyImmediate(_root);
 
+        [Test]
+        public void AuthoredTestIslandBakesSupportAndPhysicalBlockers()
+        {
+            const string mapPath = "Assets/Vulcan/0204project/maps/test_island.vmap";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(mapPath);
+            Assert.That(prefab, Is.Not.Null, "Test Island must import.");
+            var map = Object.Instantiate(prefab, new Vector3(1000, 1000, 0), Quaternion.identity);
+            try
+            {
+                var style = map.GetComponent<TerrainMap>().Style;
+                var island = new BakedIsland(map.GetComponent<VulcanusImportedMap>(),
+                    style.terrainPalette.mapTerrain, style.tree.ObjectId);
+                var scenery = map.transform.Find("Terrain scenery");
+                var collision = scenery.Find("3D terrain collision");
+                Assert.That(collision, Is.Not.Null);
+                var floor = collision.GetComponent<MeshCollider>();
+                var obstacles = LayerMask.NameToLayer("Obstacles");
+                Assert.That(collision.GetComponentsInChildren<Collider>().All(shape => shape.gameObject.layer == obstacles), Is.True);
+                Physics.SyncTransforms();
+
+                var landing = collision.TransformPoint(island.Landing + new Vector2(0.5f, 0.5f));
+                Assert.That(floor.Raycast(new Ray(landing + Vector3.back * 16, Vector3.forward), out var support, 32), Is.True);
+                Assert.That(-support.point.z, Is.GreaterThanOrEqualTo(Scenery.SeaLevel));
+
+                // This east face was more than a quarter tile in front of the old texel wall.
+                var witness = collision.TransformPoint(new Vector3(38.218f, 30.505f, -1.333f));
+                Assert.That(floor.Raycast(new Ray(witness + Vector3.right, Vector3.left), out var cliff, 2), Is.True);
+                Assert.That(Vector3.Distance(cliff.point, witness), Is.LessThan(0.02f));
+
+                for (float y = 10.75f; y <= 13.25f; y += 0.125f)
+                {
+                    var point = collision.TransformPoint(new Vector3(23.5f, y, -3));
+                    Assert.That(floor.Raycast(new Ray(point, Vector3.forward), out var ramp, 3), Is.True, $"Ramp y={y}");
+                    Assert.That(-ramp.point.z, Is.EqualTo(1 + Mathf.Clamp01((y - 11) / 2)).Within(0.005f), $"Ramp y={y}");
+                }
+
+                var boxes = collision.GetComponentsInChildren<BoxCollider>();
+                var trees = boxes.Where(box => box.name.StartsWith("Tree collision ", StringComparison.Ordinal)).ToArray();
+                var ponds = boxes.Where(box => box.name.StartsWith("Pond collision ", StringComparison.Ordinal)).ToArray();
+                Assert.That(trees, Has.Length.EqualTo(island.Trees.Count).And.Not.Empty);
+                Assert.That(ponds, Is.Not.Empty);
+                foreach (var blocker in trees.Concat(ponds))
+                {
+                    Assert.That((Vector2)blocker.size, Is.EqualTo(Vector2.one));
+                    Assert.That(blocker.Raycast(new Ray(blocker.bounds.center + Vector3.left, Vector3.right), out _, 1), Is.True);
+                }
+
+                var oldShore = scenery.Find("Shore collision").GetComponentInChildren<EdgeCollider2D>();
+                var a = oldShore.points[0] + oldShore.offset;
+                var b = oldShore.points[1] + oldShore.offset;
+                var middle = collision.TransformPoint((a + b) / 2) + Vector3.back * (Scenery.SeaLevel + 0.25f);
+                var normal = (Vector3)Vector2.Perpendicular(b - a).normalized;
+                var shore = collision.Find("3D Shore collision").GetComponent<MeshCollider>();
+                Assert.That(shore.Raycast(new Ray(middle + normal * 0.08f, -normal), out _, 0.16f), Is.True);
+                Assert.That(shore.Raycast(new Ray(middle - normal * 0.08f, normal), out _, 0.16f), Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(map);
+            }
+        }
+
         private void AddAnchor(string id, Vector2Int tile, params string[] tags)
         {
             var anchor = new GameObject(id).AddComponent<VulcanusMapAnchor>();

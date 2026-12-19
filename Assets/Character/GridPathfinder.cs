@@ -21,10 +21,11 @@ namespace Character
         /// cell's cost, times sqrt(2) for diagonal steps. A diagonal step needs both orthogonal neighbours walkable.
         /// When <paramref name="canStep"/> is given, it must also allow each step from a cell to its neighbour.
         /// The start cell is never checked or charged. <paramref name="waypoints"/> excludes the start, includes the goal,
-        /// and merges straight runs into their end cells; it is empty when start equals goal.
+        /// and can merge straight runs into their end cells; it is empty when start equals goal.
         /// </summary>
         public static bool TryFindPath(Vector2Int start, Vector2Int goal, RectInt bounds, CellCost cellCost,
-            out List<Vector2Int> waypoints, out float totalCost, Func<Vector2Int, Vector2Int, bool> canStep = null)
+            out List<Vector2Int> waypoints, out float totalCost, Func<Vector2Int, Vector2Int, bool> canStep = null,
+            bool mergeStraightRuns = true)
         {
             waypoints = new List<Vector2Int>();
             totalCost = 0f;
@@ -48,7 +49,7 @@ namespace Character
                 if (current == goal)
                 {
                     totalCost = cost[goal];
-                    waypoints = BuildWaypoints(cameFrom, start, goal);
+                    waypoints = BuildWaypoints(cameFrom, start, goal, mergeStraightRuns);
                     return true;
                 }
 
@@ -81,7 +82,8 @@ namespace Character
             return Mathf.Abs(dx - dy) + Mathf.Sqrt(2f) * Mathf.Min(dx, dy);
         }
 
-        private static List<Vector2Int> BuildWaypoints(Dictionary<Vector2Int, Vector2Int> cameFrom, Vector2Int start, Vector2Int goal)
+        private static List<Vector2Int> BuildWaypoints(Dictionary<Vector2Int, Vector2Int> cameFrom,
+            Vector2Int start, Vector2Int goal, bool mergeStraightRuns)
         {
             var cells = new List<Vector2Int> { goal };
             for (var cell = goal; cameFrom[cell] != start; cell = cameFrom[cell]) cells.Add(cameFrom[cell]);
@@ -92,7 +94,8 @@ namespace Character
             for (var i = 1; i < cells.Count; i++)
             {
                 var isLast = i == cells.Count - 1;
-                if (isLast || cells[i + 1] - cells[i] != cells[i] - cells[i - 1]) waypoints.Add(cells[i]);
+                if (!mergeStraightRuns || isLast || cells[i + 1] - cells[i] != cells[i] - cells[i - 1])
+                    waypoints.Add(cells[i]);
             }
             return waypoints;
         }

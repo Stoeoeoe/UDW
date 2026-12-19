@@ -20,13 +20,14 @@ namespace Core.Tile.Editor.Vulcanus
     /// holds the footprint and what stands over it from <c>exterior_height.png</c>. Each season the bake lists has its own
     /// colour image, <c>exterior_&lt;season&gt;.png</c>, shown through a <see cref="SeasonalBuilding"/>.
     /// </summary>
-    [ScriptedImporter(6, "vbake")]
+    [ScriptedImporter(7, "vbake")]
     public class BuildingBakeImporter : ScriptedImporter
     {
         private const string ColorFile = "exterior.png";
         private const string NormalFile = "exterior_normal.png";
         private const string HeightFile = "exterior_height.png";
         private const string MeshFile = "exterior.glb";
+        private const string ShaderPath = "Assets/Core/World/Art/PixelBuilding.shader";
 
         private sealed class BakeDto
         {
@@ -55,8 +56,8 @@ namespace Core.Tile.Editor.Vulcanus
 
         private static string Beside(string assetPath, string file) => $"{Path.GetDirectoryName(assetPath)!.Replace('\\', '/')}/{file}";
 
-        // The mesh is imported by glTFast first, so this importer can read it.
-        private static string[] GatherDependenciesFromSourceFile(string assetPath) => new[] { Beside(assetPath, MeshFile) };
+        private static string[] GatherDependenciesFromSourceFile(string assetPath) =>
+            new[] { Beside(assetPath, MeshFile), ShaderPath };
 
         public override void OnImportAsset(AssetImportContext ctx)
         {
@@ -74,7 +75,8 @@ namespace Core.Tile.Editor.Vulcanus
             var mesh = WorldMesh(ctx, Beside(ctx.assetPath, MeshFile));
             mesh.name = $"{bake.BuildingId} exterior";
 
-            var shader = Shader.Find("World/Building") ?? throw new InvalidOperationException("The World/Building shader is missing.");
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
+            if (!shader) throw new InvalidOperationException($"The building shader '{ShaderPath}' has not imported.");
             var material = new Material(shader) { name = $"{bake.BuildingId} exterior" };
             material.SetTexture("_MainTex", color);
             material.SetTexture("_NormalTex", normal);

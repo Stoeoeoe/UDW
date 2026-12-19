@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Core.Tile;
 using UnityEngine;
 
@@ -34,9 +35,10 @@ namespace Character
                 ?? throw new InvalidOperationException($"Map '{maps.CurrentMap.MapId}' has no baked navigation costs; reimport it.");
 
             var body = actor.GetComponent<Rigidbody2D>();
+            var terrain = actor.PhysicalTerrain;
             // Boxes and filters stay constant while planning, so each collider is read once.
             var footprint = new List<(Vector2 center, Vector2 size, ContactFilter2D filter)>();
-            foreach (var collider in body.GetComponentsInChildren<Collider2D>(true))
+            foreach (var collider in terrain == null ? body.GetComponentsInChildren<Collider2D>(true) : Array.Empty<Collider2D>())
             {
                 if (collider.attachedRigidbody != body || collider.isTrigger || !collider.isActiveAndEnabled) continue;
                 // Characters never block navigation, so their layer is left out of the query (this includes the walker).
@@ -45,11 +47,12 @@ namespace Character
                 var bounds = collider.bounds;
                 footprint.Add((bounds.center, (Vector2)bounds.size * FootprintShrink, filter));
             }
-            if (footprint.Count == 0)
+            if (terrain == null && footprint.Count == 0)
                 throw new InvalidOperationException("Character navigation requires an active physical collider.");
 
             // Destinations and cells are feet positions; the body is offset from the feet like in characters.walkPath.
-            var startFeet = body.position + FeetOffset(actor);
+            var startFeet = (terrain != null ? (Vector2)actor.transform.position : body.position) + FeetOffset(actor);
+            var capsuleOffset = terrain != null ? terrain.GroundPoint - startFeet : Vector2.zero;
             var start = maps.WorldToVisualTile(startFeet);
             var goal = maps.WorldToVisualTile(destinationFeet);
             var blocked = new Dictionary<Vector2Int, bool>();
@@ -59,7 +62,7 @@ namespace Character
             {
                 if (blocked.TryGetValue(cell, out var cached)) return cached;
                 var shift = maps.TileToVisualCenter(cell) - startFeet;
-                var result = false;
+                var result = terrain != null && terrain.BlocksNavigationAt(maps.TileToVisualCenter(cell) + capsuleOffset);
                 foreach (var (center, size, filter) in footprint)
                 {
                     if (Physics2D.OverlapBox(center + shift, size, 0f, filter, hits) > 0)
@@ -73,13 +76,32 @@ namespace Character
             }
 
             var mapBounds = new RectInt(0, 0, grid.Width, grid.Height);
+            var ladders = maps.CurrentMap.Ladders;
+            var flatGround = terrain != null && terrain.UsesFlatGround;
             var found = GridPathfinder.TryFindPath(start, goal, mapBounds, (Vector2Int cell, out int cost) =>
             {
                 cost = 0;
-                if (!grid.Contains(cell) || IsBlocked(cell)) return false;
+                if (!grid.Contains(cell) || (!(flatGround && cell == goal) && IsBlocked(cell))) return false;
                 cost = grid.GetCost(cell);
                 return true;
-            }, out var cells, out var totalCost, grid.CanStep);
+            }, out var cells, out var totalCost, CanWalkStep, mergeStraightRuns: !flatGround);
+
+            bool CanWalkStep(Vector2Int from, Vector2Int to)
+            {
+                if (!grid.CanStep(from, to)) return false;
+                if (flatGround)
+                {
+                    var fromFeet = from == start ? startFeet : maps.TileToVisualCenter(from);
+                    var toFeet = to == goal ? destinationFeet : maps.TileToVisualCenter(to);
+                    return terrain.HasClearWalkBetween(fromFeet + capsuleOffset, toFeet + capsuleOffset);
+                }
+                // These waypoints are executed as walks. A physically bound actor must use the ramp
+                // around the terrace face when the shorter grid path involves a ladder climb.
+                return terrain == null || from.x != to.x || !ladders.Contains(from.y < to.y ? from : to);
+            }
+
+            if (found && flatGround && start == goal)
+                found = terrain.HasClearWalkBetween(startFeet + capsuleOffset, destinationFeet + capsuleOffset);
 
 #if UNITY_EDITOR
             NavigationDebug.Publish(start, goal, blocked, cells, found);
@@ -122,7 +144,7 @@ namespace Character
             return previous;
         }
 
-        internal static Vector2 FeetOffset(GameCharacter actor) => (Vector2)(actor.Graphics.position - actor.transform.position);
+        internal static Vector2 FeetOffset(GameCharacter actor) => actor.PlacementFeet - (Vector2)actor.transform.position;
     }
 
     /// <summary>

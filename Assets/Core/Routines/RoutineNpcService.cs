@@ -551,6 +551,11 @@ namespace Core.Routines
 
         private static void PlaceFeet(GameCharacter character, Vector2 feet)
         {
+            if (character.PhysicalTerrain != null)
+            {
+                character.PlaceWithinRoot(character.transform, character.RootPositionForFeet(feet));
+                return;
+            }
             character.transform.position = feet - NavigationPlan.FeetOffset(character);
             Physics2D.SyncTransforms();
         }

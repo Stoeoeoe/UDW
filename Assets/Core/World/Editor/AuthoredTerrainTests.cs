@@ -11,6 +11,48 @@ namespace Core.World.Editor
     public sealed class AuthoredTerrainTests
     {
         [Test]
+        public void BakedBuildingBlocksPhysicalMovementAndKeepsEntranceClear()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Vulcan/0204project/buildings/baked/atlantean~atlantean_hall/exterior.vbake");
+            Assert.That(asset, Is.Not.Null, "The authored hall must import with its building shader.");
+            var root = new GameObject("Building collision test");
+            try
+            {
+                var map = root.AddComponent<VulcanusImportedMap>();
+                map.Configure("test:building", "Building test", 32, 32, 16);
+                var ground = new WorldMaps(32, 32);
+                System.Array.Fill(ground.Levels, 2);
+                var placed = new VulcanusImportedMap.PlacedBuilding
+                {
+                    instanceId = "hall",
+                    origin = new Vector2Int(8, 10),
+                    building = asset.GetComponent<BakedBuilding>(),
+                };
+                var standing = new TerrainMap.StandingBuilding(map, ground, placed);
+                TerrainCollision.CreateBuilding(root.transform, standing);
+                var boxes = root.GetComponentsInChildren<BoxCollider>();
+                Assert.That(boxes, Has.Length.EqualTo(placed.building.Footprint.Count - 1).And.Not.Empty);
+                Physics.SyncTransforms();
+
+                foreach (var box in boxes)
+                {
+                    var center = box.bounds.center;
+                    var walkHeight = new Vector3(center.x, center.y, -standing.Level - 0.25f);
+                    Assert.That(box.Raycast(new Ray(walkHeight + Vector3.left, Vector3.right), out _, 1), Is.True);
+                }
+
+                var entrance = placed.origin + placed.building.Entrance;
+                var aboveDoor = new Vector3(entrance.x + 0.5f, entrance.y + 0.5f, -standing.Level - 32);
+                Assert.That(boxes.Any(box => box.Raycast(new Ray(aboveDoor, Vector3.forward), out _, 32)), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void ImportedYardReachesTheHouseThroughThePaintedNorthRamp()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(

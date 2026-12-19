@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Core.World;
 using UnityEngine;
 
 namespace Character
@@ -32,6 +33,7 @@ namespace Character
         private readonly GameCharacter _actor;
         private readonly Controller2D _controller;
         private readonly Rigidbody2D _body;
+        private readonly TerrainMovement _terrain;
         private readonly Vector2 _destination;
         private readonly Vector2 _facing;
         private readonly float _speed;
@@ -41,7 +43,10 @@ namespace Character
         private readonly List<(Collider2D collider, LayerMask excluded, int priority, int queryMask)> _collisionOverrides = new();
         private readonly List<Collider2D> _overlaps = new();
         private readonly HashSet<Collider2D> _warnedObstacles = new();
+        private readonly HashSet<Collider> _warnedPhysicalObstacles = new();
         private bool _disposed;
+
+        private Vector2 Position => _terrain != null ? (Vector2)_actor.transform.position : _body.position;
 
         public NavigationMoveStatus Status { get; private set; } = NavigationMoveStatus.Moving;
         public string Error { get; private set; }
@@ -74,8 +79,9 @@ namespace Character
             _actor = actor;
             _controller = actor.Controller;
             _body = actor.GetComponent<Rigidbody2D>();
-            if (!_controller.isActiveAndEnabled || !_body.simulated || _body.bodyType != RigidbodyType2D.Dynamic)
-                throw new InvalidOperationException("MoveTo requires an active controller and simulated dynamic Rigidbody2D.");
+            _terrain = actor.PhysicalTerrain;
+            if (!actor.HasLiveMovement || (_terrain == null && _body.bodyType != RigidbodyType2D.Dynamic))
+                throw new InvalidOperationException("MoveTo requires an active movement controller and body.");
             _speed = actor.Attributes.WalkSpeed;
             if (!float.IsFinite(_speed) || _speed <= 0)
                 throw new InvalidOperationException("MoveTo requires a positive walk speed.");
@@ -86,7 +92,7 @@ namespace Character
             // A straight segment keeps one animation facing even when physics nudges the
             // remaining direction across a diagonal boundary. Exact diagonals face horizontally,
             // matching the animation library's 45-degree sectors.
-            var direction = destination - _body.position;
+            var direction = destination - Position;
             _facing = Mathf.Abs(direction.x) >= Mathf.Abs(direction.y)
                 ? (direction.x >= 0 ? Vector2.right : Vector2.left)
                 : (direction.y >= 0 ? Vector2.up : Vector2.down);
@@ -96,7 +102,7 @@ namespace Character
             {
                 Status = NavigationMoveStatus.Unreachable;
                 Error = $"No clear straight-line route to the destination. Character '{actor.name}', " +
-                    $"from {_body.position.ToString("F3")} to {_destination.ToString("F3")}: {obstruction}";
+                    $"from {Position.ToString("F3")} to {_destination.ToString("F3")}: {obstruction}";
                 _disposed = true;
                 return;
             }
@@ -104,7 +110,9 @@ namespace Character
             // Block ordinary input while this move controls the character.
             _controller.ClaimMovement(this);
             _actor.SetControlBlocked(this, true);
-            if (ignoreCollisions || passThroughCharacters)
+            if (_terrain != null && ignoreCollisions)
+                _terrain.SetCinematicPassThrough(true);
+            else if (_terrain == null && (ignoreCollisions || passThroughCharacters))
             {
                 foreach (var collider in _body.GetComponentsInChildren<Collider2D>(true))
                 {
@@ -121,6 +129,8 @@ namespace Character
 
         private bool HasClearDirectRoute(out string obstruction)
         {
+            if (_terrain != null)
+                return _terrain.HasClearWalk(_destination + _terrain.GroundPoint - (Vector2)_actor.transform.position, out obstruction);
             obstruction = null;
             var colliders = _body.GetComponentsInChildren<Collider2D>(true);
             var hasFootprint = false;
@@ -155,14 +165,15 @@ namespace Character
                 Finish(NavigationMoveStatus.Cancelled, "The actor left the live world.");
                 return;
             }
-            if (_actor.ConditionState != ConditionState.Normal || _actor.Occupation.IsOccupied || !_body.simulated)
+            if (_actor.ConditionState != ConditionState.Normal || _actor.Occupation.IsOccupied ||
+                !_actor.HasLiveMovement || !ReferenceEquals(_actor.PhysicalTerrain, _terrain))
             {
                 Finish(NavigationMoveStatus.Cancelled, "The actor can no longer walk.");
                 return;
             }
 
             if (_ignoreCollisions) WarnAboutOverlaps();
-            var remaining = _destination - _body.position;
+            var remaining = _destination - Position;
             if (remaining.magnitude <= ArrivalDistance)
             {
                 Finish(NavigationMoveStatus.Arrived, null);
@@ -180,6 +191,15 @@ namespace Character
 
         private void WarnAboutOverlaps()
         {
+            if (_terrain != null)
+            {
+                foreach (var obstacle in _terrain.PhysicalObstacleOverlaps())
+                    if (_warnedPhysicalObstacles.Add(obstacle))
+                        Debug.LogWarning($"Collision ignored during movement: character '{_actor.name}' overlaps " +
+                            $"'{obstacle.name}' ({obstacle.GetType().Name}, layer '{LayerMask.LayerToName(obstacle.gameObject.layer)}'). " +
+                            "Adjust the cutscene staging or path if this overlap is unintended.", _actor);
+                return;
+            }
             foreach (var state in _collisionOverrides)
             {
                 var filter = new ContactFilter2D { useTriggers = false };
@@ -207,6 +227,7 @@ namespace Character
             if (_disposed) return;
             _disposed = true;
             if (Status == NavigationMoveStatus.Moving) Status = NavigationMoveStatus.Cancelled;
+            if (_terrain != null && _ignoreCollisions) _terrain.SetCinematicPassThrough(false);
             foreach (var state in _collisionOverrides)
             {
                 // A scene unload may have destroyed the collider before its action is disposed.

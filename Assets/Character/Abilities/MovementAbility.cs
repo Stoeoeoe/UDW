@@ -32,6 +32,11 @@ namespace Character.Abilities
 
         public override void Tick()
         {
+            // Let terrain keep a jump pressed just before the current jump lands.
+            Character.TryGetComponent<TerrainMovement>(out var terrain);
+            if (_inputManager.JumpPressed && AbilityAuthorized && terrain)
+                terrain.RequestJump();
+
             // An action such as cutscene walking supplies movement and facing while it owns the controller.
             if (Controller.IsMovementOwned) return;
 
@@ -50,15 +55,14 @@ namespace Character.Abilities
 
             bool moving = input.sqrMagnitude > 0.01f;
             // Pushing against a wall is not moving: the character stands facing it instead of walking in place.
-            _blockedFrames = moving && Controller.CurrentVelocity.sqrMagnitude < BlockedSpeed * BlockedSpeed ? _blockedFrames + 1 : 0;
+            bool climbing = terrain && terrain.IsClimbing;
+            _blockedFrames = moving && !climbing && Controller.CurrentVelocity.sqrMagnitude < BlockedSpeed * BlockedSpeed
+                ? _blockedFrames + 1 : 0;
             if (_blockedFrames >= BlockedFramesToStand) moving = false;
             var state = !moving ? MovementState.Idle
                       : run     ? MovementState.Running
                                 : MovementState.Walking;
             Character.SetMovementState(state);
-
-            // Only terrain has heights to jump between.
-            if (_inputManager.JumpPressed && Character.TryGetComponent<TerrainMovement>(out var terrain)) terrain.RequestJump();
 
             HandleFootsteps(state);
         }

@@ -336,7 +336,7 @@ namespace Core.Tile
         /// <summary>Puts the character at a world position facing a direction (down when none is given).</summary>
         public static void PlaceCharacterAt(GameCharacter character, Vector3 position, Vector2 facingDirection)
         {
-            character.transform.position = position;
+            character.PlaceWithinRoot(character.transform, position);
             character.Orientation.ForceDirection(facingDirection != Vector2.zero ? facingDirection : Vector2.down);
             character.Tiles.OnPlaced();
         }

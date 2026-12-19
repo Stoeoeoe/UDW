@@ -387,7 +387,8 @@ namespace Core.Tile.Editor.Vulcanus
             Transform mapRoot,
             IReadOnlyList<MapCollisionDto> collisions,
             int mapHeight,
-            int tileSize)
+            int tileSize,
+            List<Collider2D> indoorWalls)
         {
             if (collisions == null || collisions.Count == 0)
                 return;
@@ -400,11 +401,12 @@ namespace Core.Tile.Editor.Vulcanus
                 if (dto == null || string.IsNullOrWhiteSpace(dto.Id))
                     continue;
 
-                CreateCollisionObject(group.transform, dto, mapHeight, tileSize);
+                var collider = CreateCollisionObject(group.transform, dto, mapHeight, tileSize);
+                if (collider) indoorWalls?.Add(collider);
             }
         }
 
-        private static void CreateCollisionObject(
+        private static Collider2D CreateCollisionObject(
             Transform parent,
             MapCollisionDto dto,
             int mapHeight,
@@ -424,6 +426,7 @@ namespace Core.Tile.Editor.Vulcanus
                 cc.radius = dto.Radius / ts;
                 // position is center for circles; offset collider so it stays at center
                 cc.offset = Vector2.zero;
+                return cc;
             }
             else if (dto.Shape.Equals("polygon", StringComparison.OrdinalIgnoreCase))
             {
@@ -432,7 +435,7 @@ namespace Core.Tile.Editor.Vulcanus
                 {
                     Debug.LogWarning($"[VulcanusImporter] Collision '{dto.Id}' is a polygon but has fewer than 3 points.");
                     Object.DestroyImmediate(go);
-                    return;
+                    return null;
                 }
 
                 var pc = go.AddComponent<PolygonCollider2D>();
@@ -445,6 +448,7 @@ namespace Core.Tile.Editor.Vulcanus
                     verts[i] = new Vector2((p[0] - px) / ts, -(p[1] - py) / ts);
                 }
                 pc.points = verts;
+                return pc;
             }
             else // rectangle (default)
             {
@@ -454,6 +458,7 @@ namespace Core.Tile.Editor.Vulcanus
                 bc.size = new Vector2(w / ts, h / ts);
                 // position is top-left for rectangles; offset so center is correct
                 bc.offset = new Vector2(w / ts * 0.5f, -h / ts * 0.5f);
+                return bc;
             }
         }
 

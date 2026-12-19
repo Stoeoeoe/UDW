@@ -128,6 +128,10 @@
           "type": "string",
           "description": "The floor this belongs to, from the map's floors. Without it, it belongs to every floor."
         },
+        "floorSurface": {
+          "type": "boolean",
+          "description": "Indoor visual or terrain tile layer: each populated cell supplies a full-cell floor surface on this layer's floor."
+        },
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"

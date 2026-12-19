@@ -71,6 +71,7 @@ namespace Core.Tile.Vulcanus
         [SerializeField] private Tilemap plowedTilemap;
         [SerializeField] private Tilemap irrigatedTilemap;
         [SerializeField] private Tilemap overlayTilemap;
+        [SerializeField] private Tilemap[] floorSurfaces = Array.Empty<Tilemap>();
 
         [Header("Terrain")]
         [SerializeField] private TerrainCell[] terrainCells;
@@ -198,6 +199,12 @@ namespace Core.Tile.Vulcanus
         public Tilemap PlowedTilemap => plowedTilemap;
         public Tilemap IrrigatedTilemap => irrigatedTilemap;
         public Tilemap OverlayTilemap => overlayTilemap;
+        /// <summary>Authored indoor floor coverage; each populated cell is a surface on its tilemap's floor.</summary>
+        public IReadOnlyList<Tilemap> FloorSurfaces => floorSurfaces;
+        public void SetFloorSurfaces(Tilemap[] layers) => floorSurfaces = layers;
+        [SerializeField] private BoxCollider[] floorSupport = Array.Empty<BoxCollider>();
+        public IReadOnlyList<BoxCollider> FloorSupport => floorSupport;
+        public void SetFloorSupport(BoxCollider[] support) => floorSupport = support;
 
         public void Configure(string id, string displayName, int mapWidth, int mapHeight, int mapTileSize)
         {

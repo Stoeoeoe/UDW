@@ -105,24 +105,26 @@ namespace Core.World
             var focus = new Vector2((left + right) * 0.5f, planeY + (bottom + top) * 0.5f);
             LowResCamera.Aim(_camera, focus, width, height, 256);
 
-            _quad.SetPositionAndRotation(new Vector3(focus.x, planeY, -(bottom + top) * 0.5f), Quaternion.Euler(-90, 0, 0));
+            if (GroundSurface.Current != null)
+                _quad.SetPositionAndRotation(new Vector3(focus.x, planeY, -(bottom + top) * 0.5f), Quaternion.Euler(-90, 0, 0));
+            else
+                // Indoor maps use an unsheared XY camera. The captured image already includes the model's height.
+                _quad.SetPositionAndRotation(new Vector3(focus.x, focus.y, pivot.z), Quaternion.identity);
             _quad.localScale = new Vector3(right - left, top - bottom, 1);
             _material.SetVector(SizeId, new Vector4(width, height, supersample, 0));
         }
 
-        // The world draws with one of the project's renderers; the model's shaders belong to it, not to the default one.
-        private void UseWorldRenderer()
+        private void UseModelRenderer()
         {
-            var world = FindAnyObjectByType<LowResCamera>().GetComponent<UnityEngine.Camera>().GetUniversalAdditionalCameraData().scriptableRenderer;
             var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             for (var i = 0; i < pipeline.rendererDataList.Length; i++)
             {
-                if (pipeline.GetRenderer(i) != world) continue;
+                if (!(pipeline.rendererDataList[i] is UniversalRendererData)) continue;
                 _camera.GetUniversalAdditionalCameraData().SetRenderer(i);
                 return;
             }
 
-            throw new InvalidOperationException("The world's renderer is not in the render pipeline asset's list.");
+            throw new InvalidOperationException("Model sprite capture requires the project's 3D renderer.");
         }
 
         private void EnsureCapture(int width, int height)
@@ -138,7 +140,7 @@ namespace Core.World
                 _camera.cullingMask = Mask;
                 _camera.allowMSAA = false;
                 _camera.depth = -100;
-                UseWorldRenderer();
+                UseModelRenderer();
 
                 _mesh = new Mesh { name = "Model sprite quad" };
                 _mesh.SetVertices(new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) });
@@ -151,6 +153,7 @@ namespace Core.World
                 _quad = quad.transform;
                 quad.AddComponent<MeshFilter>().sharedMesh = _mesh;
                 var renderer = quad.AddComponent<MeshRenderer>();
+                if (GroundSurface.Current == null) renderer.sortingLayerName = "Objects";
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
                 _material = new Material(composite);

@@ -14,7 +14,7 @@ namespace Core.Context
 
         private void Update()
         {
-            if (Keyboard.current.backquoteKey.wasPressedThisFrame)
+            if (Keyboard.current?.backquoteKey.wasPressedThisFrame == true)
             {
                 _visible = !_visible;
             }

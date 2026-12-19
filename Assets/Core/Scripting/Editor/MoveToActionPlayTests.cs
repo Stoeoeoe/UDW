@@ -158,8 +158,9 @@ namespace Core.Scripting.Editor
             var target = FindClearTarget(character);
             using (var move = CharacterNavigation.MoveTo(character, target))
             {
-                var frames = 0;
-                while (move.Status == NavigationMoveStatus.Moving && frames++ < 600)
+                // The headless editor can render many frames between fixed physics steps.
+                var deadline = Time.realtimeSinceStartup + 4f;
+                while (move.Status == NavigationMoveStatus.Moving && Time.realtimeSinceStartup < deadline)
                 {
                     yield return null;
                     move.Tick(Time.unscaledDeltaTime);
