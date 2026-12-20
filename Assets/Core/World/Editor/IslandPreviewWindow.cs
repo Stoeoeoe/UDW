@@ -98,7 +98,7 @@ namespace Core.World.Editor
             }
 
             var roots = SceneManager.GetActiveScene().GetRootGameObjects();
-            var location = roots.Select(root => root.GetComponent<TerrainMap>()).FirstOrDefault(terrain => terrain && terrain.Style.isIsland);
+            var location = roots.Select(root => root.GetComponent<TerrainMap>()).FirstOrDefault(terrain => terrain);
             if (!location)
             {
                 _error = "Open a scene with an imported island.";

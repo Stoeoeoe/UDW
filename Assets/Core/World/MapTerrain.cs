@@ -8,20 +8,21 @@ using UnityEngine.Tilemaps;
 
 namespace Core.World
 {
-    /// <summary>The ground material an island's terrain type is drawn with.</summary>
+    /// <summary>The ground material a map's terrain type is drawn with.</summary>
     [Serializable]
     public struct IslandGround
     {
-        [Tooltip("Terrain type ID in the island's terrain layer, such as grass or sand.")]
+        [Tooltip("Terrain type ID in a map's terrain layer, such as grass or sand.")]
         public string terrainId;
         public GroundMaterial material;
     }
 
     /// <summary>
-    /// The world maps of an island baked in Vulcanus. The island stands one level higher than baked, so the seabed, at
-    /// any water depth, lies at level 0, one level below the beach.
+    /// The world maps of a Vulcanus map, generated or authored, read from whatever layers it has: its relief, with sea
+    /// where the relief lies below zero, its drawn ponds, roads, trees and decorations, and the anchor the player starts
+    /// at. The ground stands one level higher than authored, so the seabed, at any water depth, lies at level 0.
     /// </summary>
-    public sealed class BakedIsland
+    public sealed class MapTerrain
     {
         public WorldMaps Maps { get; }
         public GroundMaterialMap Materials { get; }
@@ -29,7 +30,7 @@ namespace Core.World
         /// <summary>The water tiles, sea and ponds, which nothing may enter.</summary>
         public IReadOnlyList<Vector2Int> Water { get; }
 
-        /// <summary>The island's roads, painted over the ground as curves.</summary>
+        /// <summary>The map's roads, painted over the ground as curves.</summary>
         public IReadOnlyList<GroundRoad> Roads { get; }
 
         /// <summary>The tiles the roads mostly cover, with the road's material, which they take for gameplay.</summary>
@@ -47,27 +48,30 @@ namespace Core.World
         /// <summary>The pond tiles of freshwater, which refill a watering can.</summary>
         public IReadOnlyList<Vector2Int> Freshwater { get; }
 
-        /// <summary>The tile the boat lands on.</summary>
-        public Vector2Int Landing { get; }
+        /// <summary>The tile the boat lands on, on a map the player reaches by boat.</summary>
+        public Vector2Int? Landing { get; }
 
-        /// <summary>The tiles the island's trees stand on.</summary>
+        /// <summary>Whether any of the map lies under the sea.</summary>
+        public bool HasSea { get; }
+
+        /// <summary>The tiles the map's trees stand on.</summary>
         public IReadOnlyList<Vector2Int> Trees { get; }
 
-        /// <summary>Collision-free objects drawn at their exact ground points in island coordinates.</summary>
+        /// <summary>Collision-free objects drawn at their exact ground points in map coordinates.</summary>
         public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> Decorations { get; }
 
         /// <summary>Names and ground points of generated features awaiting their final assets.</summary>
         public IReadOnlyList<(string Name, Vector2 GroundPoint)> Placeholders { get; }
 
         /// <param name="treeObjectId">The Vulcanus object that uses the tree renderer and blocks its tile.</param>
-        public BakedIsland(VulcanusImportedMap map, IReadOnlyList<IslandGround> ground, string treeObjectId)
+        public MapTerrain(VulcanusImportedMap map, IReadOnlyList<IslandGround> ground, string treeObjectId)
         {
             if (!map.HasRelief)
-                throw new InvalidOperationException($"Map '{map.MapId}' has no relief; bake it from an island candidate.");
+                throw new InvalidOperationException($"Map '{map.MapId}' has no relief; paint its heights or bake it from an island candidate.");
             var materials = new Dictionary<string, GroundMaterial>(StringComparer.Ordinal);
             foreach (var entry in ground)
                 if (!materials.TryAdd(entry.terrainId, entry.material))
-                    throw new InvalidOperationException($"Island ground lists terrain '{entry.terrainId}' twice.");
+                    throw new InvalidOperationException($"Map ground lists terrain '{entry.terrainId}' twice.");
 
             Maps = new WorldMaps(map.Width, map.Height, map.ReliefMoisture);
             var water = new List<Vector2Int>();
@@ -79,6 +83,7 @@ namespace Core.World
                 Maps.Sea[i] = level < 0;
                 if (level < 0) water.Add(new Vector2Int(i % map.Width, i / map.Width));
             }
+            HasSea = water.Count > 0;
             Maps.Ladders.AddRange(map.Ladders);
 
             // Ponds: the map's drawn water layers, on the land. Each mostly-water tile holds the importer's gameplay tile,
@@ -99,13 +104,13 @@ namespace Core.World
             Freshwater = freshwater;
             (PondWater, PondCount) = ReadPondWater(map, Maps);
 
-            // The seabed takes sand until the island has water drawn over it.
+            // The seabed takes sand until the map has water drawn over it.
             Materials = new GroundMaterialMap(map.Width, map.Height);
             foreach (var cell in map.TerrainCells)
             {
                 if (Maps.LevelAt(cell.x, cell.y) == 0) continue;
                 if (!materials.TryGetValue(cell.terrainId, out var material))
-                    throw new InvalidOperationException($"Island ground has no material for terrain '{cell.terrainId}' of map '{map.MapId}'.");
+                    throw new InvalidOperationException($"Map ground has no material for terrain '{cell.terrainId}' of map '{map.MapId}'.");
                 Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), material);
             }
             RoundSandEdges(Materials, Maps);
@@ -113,19 +118,30 @@ namespace Core.World
             // Roads lie over the ground, as curves and as the tiles they mostly cover.
             GroundMaterial RoadMaterial(string terrainId) => materials.TryGetValue(terrainId, out var material)
                 ? material
-                : throw new InvalidOperationException($"Island ground has no material for road terrain '{terrainId}' of map '{map.MapId}'.");
+                : throw new InvalidOperationException($"Map ground has no material for road terrain '{terrainId}' of map '{map.MapId}'.");
             Roads = map.Roads.Select(road =>
                 new GroundRoad(road.points, road.width, RoadMaterial(road.terrainId), road.fadesIn, road.fadesOut, road.patchy)).ToArray();
             var roadTiles = new Dictionary<Vector2Int, GroundMaterial>();
             foreach (var cell in map.RoadCells) roadTiles[new Vector2Int(cell.x, cell.y)] = RoadMaterial(cell.terrainId);
             RoadTiles = roadTiles;
 
+            // The player starts at the boat's landing, or where the map's debug spawn point stands.
             var anchors = map.GetComponentsInChildren<VulcanusMapAnchor>(true);
             var landings = anchors.Where(anchor => anchor.Tags.Contains("island-landing")).ToArray();
-            if (landings.Length != 1)
-                throw new InvalidOperationException($"Map '{map.MapId}' needs one island landing anchor, not {landings.Length}.");
+            var spawns = anchors.Where(anchor => anchor.Tags.Contains(VulcanusMapAnchor.DebugSpawnPointTag)).ToArray();
+            if (landings.Length + spawns.Length != 1)
+                throw new InvalidOperationException(
+                    $"Map '{map.MapId}' needs one start: an island landing anchor or a debug spawn point, not {landings.Length + spawns.Length}.");
             // Anchors stand at the middle of their tile's drawn sprite, which sits half a tile below the logical cell.
-            Landing = Vector2Int.FloorToInt((Vector2)landings[0].transform.localPosition - MapManager.TileVisualOffset);
+            if (landings.Length == 1)
+                Landing = Vector2Int.FloorToInt((Vector2)landings[0].transform.localPosition - MapManager.TileVisualOffset);
+            else
+            {
+                var start = Vector2Int.FloorToInt((Vector2)spawns[0].transform.localPosition - MapManager.TileVisualOffset);
+                if (start.x < 0 || start.y < 0 || start.x >= Maps.Width || start.y >= Maps.Height
+                    || Maps.Sea[Maps.Index(start.x, start.y)] || Maps.SlopeAt(start.x, start.y) != TileSlope.Flat)
+                    throw new InvalidOperationException($"Map '{map.MapId}' must place its debug spawn point on flat dry ground.");
+            }
             Placeholders = anchors.Where(anchor => anchor.Tags.Contains("island-placeholder"))
                 .Select(anchor => (anchor.AnchorName, (Vector2)anchor.transform.localPosition - MapManager.TileVisualOffset))
                 .ToArray();
@@ -138,7 +154,7 @@ namespace Core.World
                 var groundPoint = placed.position - MapManager.TileVisualOffset + Vector2.up * 0.5f;
                 var tile = Vector2Int.FloorToInt(groundPoint);
                 if (tile.x < 0 || tile.y < 0 || tile.x >= map.Width || tile.y >= map.Height || Maps.LevelAt(tile.x, tile.y) == 0)
-                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' at {tile.x},{tile.y}, off the island.");
+                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' at {tile.x},{tile.y}, in the sea.");
                 if (placed.objectId == treeObjectId)
                 {
                     trees.Add(tile);
@@ -149,7 +165,7 @@ namespace Core.World
                     !placed.asset.Prefab.TryGetComponent<SpriteRenderer>(out var renderer) || !renderer.sprite)
                     throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' without an imported sprite.");
                 if (placed.asset.Prefab.TryGetComponent<Collider2D>(out _))
-                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' with collision. Island decorations must be walkable.");
+                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' with collision. Map decorations must be walkable.");
                 decorations.Add((renderer.sprite, groundPoint, placed.asset.Prefab.GetComponentInChildren<PixelLight>(true)));
             }
             Trees = trees;

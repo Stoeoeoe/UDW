@@ -41,7 +41,7 @@ namespace Core.World
         }
 
         public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
-            BakedIsland island = null, float[] inlandDistances = null)
+            MapTerrain island = null, float[] inlandDistances = null)
             : this(materials, maps, palette,
                 GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
                     island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater, inlandDistances),
@@ -50,13 +50,13 @@ namespace Core.World
         }
 
         internal GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainPalette palette, Texture2D painted,
-            BakedIsland island, bool coastal)
+            MapTerrain island, bool coastal)
             : this(materials, maps, palette, painted.GetPixels32(), island, coastal)
         {
         }
 
         private GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainPalette palette, Color32[] ground,
-            BakedIsland island, bool coastal)
+            MapTerrain island, bool coastal)
         {
             Maps = maps;
             Materials = materials;

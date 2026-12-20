@@ -61,20 +61,20 @@ namespace Core.World.Editor
             capsule.center = new Vector3(0, 0, -capsule.height / 2);
             var body = new TerrainBody3D(actor.transform, capsule, Vector2.zero, 1 << ground.gameObject.layer);
 
-            // Straight south-facing wall away from the ramp and ladder.
+            // Straight south-facing wall away from the ramp and ladder, from the yard at level 1 up to level 2.
             var expectedEdge = (Vector2)ground.transform.position + new Vector2(38.5f, 30);
             Physics.SyncTransforms();
-            Assert.That(ground.Raycast(new Ray(new Vector3(expectedEdge.x, expectedEdge.y - 1, -0.5f),
+            Assert.That(ground.Raycast(new Ray(new Vector3(expectedEdge.x, expectedEdge.y - 1, -1.5f),
                 Vector3.up), out var wall, 2), Is.True);
             Assert.That(wall.point.y, Is.EqualTo(expectedEdge.y).Within(2 * Texel));
             var edge = (Vector2)wall.point;
-            body.PlaceOnGround(edge - Vector2.up * 0.45f, 0);
+            body.PlaceOnGround(edge - Vector2.up * 0.45f, 1);
             const float step = 0.02f;
             var launchStep = new Vector3(0, 9 * step, -0.2f);
             body.Move(launchStep, step, followGround: false, out _);
             body.Move(launchStep, step, followGround: false, out _);
 
-            Assert.That(-body.Position.z, Is.InRange(0.3f, 0.6f));
+            Assert.That(-body.Position.z, Is.InRange(1.3f, 1.6f));
             Assert.That(body.Position.y, Is.LessThanOrEqualTo(edge.y - capsule.radius + 0.02f),
                 "The capsule must stay south of the face while its feet are below the lip.");
 
@@ -83,7 +83,7 @@ namespace Core.World.Editor
             body.Move(Vector3.forward * 0.6f, step, followGround: false, out _);
             Assert.That(body.Position.y, Is.GreaterThan(edge.y));
             Assert.That(body.IsGrounded, Is.True);
-            Assert.That(-body.Position.z, Is.EqualTo(1).Within(0.02f));
+            Assert.That(-body.Position.z, Is.EqualTo(2).Within(0.02f));
         }
 
         [Test]

@@ -53,28 +53,27 @@ namespace Core.World.Editor
         }
 
         [Test]
-        public void ImportedYardReachesTheHouseThroughThePaintedNorthRamp()
+        public void ImportedYardReachesTheUpperTerraceThroughThePaintedNorthRamp()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/Vulcan/0204project/maps/authored-terrace.vmap");
             Assert.That(prefab, Is.Not.Null);
-            var house = new RectInt(45, 50, 6, 5);
-            var terrain = new AuthoredTerrain(prefab.GetComponent<VulcanusImportedMap>(), new IslandGround[]
+            var map = prefab.GetComponent<VulcanusImportedMap>();
+            var terrain = new MapTerrain(map, new IslandGround[]
             {
                 new() { terrainId = "grass", material = GroundMaterial.Grass },
                 new() { terrainId = "dirt", material = GroundMaterial.Dirt },
                 new() { terrainId = "stone_road", material = GroundMaterial.Cobblestone },
-            }, house);
+            }, "test:tree");
             var maps = terrain.Maps;
-            Assert.That(terrain.HouseLevel, Is.EqualTo(1));
+            Assert.That(terrain.HasSea, Is.False);
+            Assert.That(terrain.Landing, Is.Null);
             Assert.That(terrain.Materials.MainAt(53, 40), Is.EqualTo(GroundMaterial.Cobblestone));
+            // The yard stands at level 1, a level above where a seabed would lie, and the ramp climbs to level 2.
             var heights = new TerrainHeightField(maps, 1);
-            Assert.That(heights.GroundHeight(new Vector2(53.5f, 40.5f)), Is.InRange(0.5f, 1f));
+            Assert.That(heights.GroundHeight(new Vector2(53.5f, 40.5f)), Is.InRange(1.5f, 2f));
 
-            var houseTiles = new List<Vector2Int>();
-            foreach (var tile in house.allPositionsWithin) houseTiles.Add(tile);
-            var grid = maps.CreateNavigationGrid(houseTiles);
-            Assert.That(grid.IsBlocked(new Vector2Int(48, 50)), Is.True);
+            var grid = maps.CreateNavigationGrid(new List<Vector2Int>());
             Assert.That(grid.CanStep(new Vector2Int(48, 39), new Vector2Int(48, 40)), Is.False);
             Assert.That(grid.CanStep(new Vector2Int(53, 39), new Vector2Int(53, 40)), Is.True);
 
@@ -84,8 +83,9 @@ namespace Core.World.Editor
                 cost = grid.GetCost(cell);
                 return !grid.IsBlocked(cell);
             }
+            var anchors = map.GetComponentsInChildren<VulcanusMapAnchor>(true);
             Vector2Int CellAt(string id) => NavigationMap.CellAt(
-                terrain.Anchors.Single(anchor => anchor.AnchorId == id).transform.position);
+                anchors.Single(anchor => anchor.AnchorId == id).transform.position);
             var yard = CellAt("yard");
             var door = CellAt("house-door");
             Assert.That(GridPathfinder.TryFindPath(yard, door, bounds, Cost, out _, out _, grid.CanStep), Is.True);
@@ -93,7 +93,7 @@ namespace Core.World.Editor
             {
                 maps.Slopes[maps.Index(x, 39)] = TileSlope.Flat;
                 maps.Slopes[maps.Index(x, 40)] = TileSlope.Flat;
-                maps.Levels[maps.Index(x, 40)] = 1;
+                maps.Levels[maps.Index(x, 40)] = 2;
             }
             Assert.That(GridPathfinder.TryFindPath(yard, door, bounds, Cost, out _, out _, grid.CanStep), Is.False);
         }

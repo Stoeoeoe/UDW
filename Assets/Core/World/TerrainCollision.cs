@@ -5,14 +5,6 @@ namespace Core.World
     /// <summary>Builds physical terrain in map coordinates, with height along negative Z.</summary>
     public static class TerrainCollision
     {
-        /// <summary>Adds the house's authored footprint, extending from its ground level to its eaves.</summary>
-        public static BoxCollider CreateHouse(Transform parent, HouseSpec house, int level)
-        {
-            var footprint = house.Footprint;
-            return Box(parent, "House collision", new Vector3(footprint.center.x, footprint.center.y,
-                -level - house.wallRows * 0.5f), new Vector3(footprint.width, footprint.height, house.wallRows));
-        }
-
         /// <summary>Extrudes the same cells blocked by navigation to their baked exterior heights.</summary>
         internal static void CreateBuilding(Transform parent, TerrainMap.StandingBuilding standing)
         {

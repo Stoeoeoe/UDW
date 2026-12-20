@@ -47,6 +47,8 @@ namespace Core.World.Editor
 
             maps.AddNorthRamp(8, 8);
             maps.Ladders.Add(new Vector2Int(4, 9));
+            // A ladder up the tall cliff too, so its top is walkable ground rather than a pocket walled off from it.
+            maps.Ladders.Add(new Vector2Int(30, 9));
             var materials = new GroundMaterialMap(36, 22);
             materials.FillTiles(new RectInt(0, 0, 36, 22), GroundMaterial.Grass);
             // Characters stand about a tile below their root.
@@ -399,7 +401,7 @@ namespace Core.World.Editor
             Assert.That(capsule, Is.Not.Null, "The terrace player must use the 3D capsule.");
             var ground = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
             var face = (Vector2)ground.transform.position + new Vector2(38.5f, 30);
-            Assert.That(ground.Raycast(new Ray(new Vector3(face.x, face.y - 1, -0.5f), Vector3.up),
+            Assert.That(ground.Raycast(new Ray(new Vector3(face.x, face.y - 1, -1.5f), Vector3.up),
                 out var wall, 2), Is.True);
 
             var rootToFeet = movement.Upright.GroundPoint - (Vector2)player.transform.position;
@@ -425,7 +427,7 @@ namespace Core.World.Editor
                     flight.Add($"{capsule.transform.position:F3} {movement.CurrentAirMove} grounded={movement.OnGround}");
                     nextSample += 0.05f;
                 }
-                if (movement.CurrentAirMove == AirMove.Jump && -capsule.transform.position.z < 0.7f)
+                if (movement.CurrentAirMove == AirMove.Jump && -capsule.transform.position.z < 1.7f)
                 {
                     observedLowAirborneFrame = true;
                     Assert.That(capsule.transform.position.y,
@@ -454,14 +456,14 @@ namespace Core.World.Editor
             Press(Key.W);
 
             float deadline = Time.time + 4;
-            while (!movement.OnGround || -capsule.transform.position.z < 0.9f ||
+            while (!movement.OnGround || -capsule.transform.position.z < 1.9f ||
                    capsule.transform.position.y < origin.y + 31.15f)
             {
                 Assert.That(Time.time, Is.LessThan(deadline), ladder ? "Climbing the ladder." : "Walking up the ramp.");
                 yield return null;
             }
             Press();
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
+            Assert.That(-capsule.transform.position.z, Is.EqualTo(2).Within(0.04f));
         }
 
         [UnityTest]
@@ -475,7 +477,7 @@ namespace Core.World.Editor
             var rootToFeet = movement.Upright.GroundPoint - (Vector2)player.transform.position;
             var start = (Vector2)ground.transform.position + new Vector2(38.5f, 31.25f);
             MapManager.PlaceCharacterAt(player, start - rootToFeet, Vector2.down);
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
+            Assert.That(-capsule.transform.position.z, Is.EqualTo(2).Within(0.04f));
             Press(Key.S);
 
             bool observedDrop = false;
@@ -487,7 +489,7 @@ namespace Core.World.Editor
                 yield return null;
             }
             Press();
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(0).Within(0.04f));
+            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
         }
 
         [UnityTest]
@@ -573,7 +575,7 @@ namespace Core.World.Editor
 
             var feet = player.GetComponentInChildren<CapsuleCollider>().transform.position;
             Assert.That(Vector2.Distance(feet, point), Is.LessThan(0.01f));
-            Assert.That(-feet.z, Is.EqualTo(1).Within(0.04f));
+            Assert.That(-feet.z, Is.EqualTo(2).Within(0.04f));
             Assert.That(player.GetComponent<TerrainMovement>().OnGround, Is.True);
         }
 
@@ -597,7 +599,7 @@ namespace Core.World.Editor
             }
             Assert.That(walk.Status, Is.EqualTo(NavigationMoveStatus.Arrived), walk.Error);
             Assert.That(Vector2.Distance(movement.Upright.GroundPoint, destination), Is.LessThan(0.05f));
-            Assert.That(-player.GetComponentInChildren<CapsuleCollider>().transform.position.z, Is.EqualTo(1).Within(0.04f));
+            Assert.That(-player.GetComponentInChildren<CapsuleCollider>().transform.position.z, Is.EqualTo(2).Within(0.04f));
         }
 
         [UnityTest]
@@ -617,7 +619,7 @@ namespace Core.World.Editor
             yield return new WaitForFixedUpdate();
 
             var capsule = npc.PhysicalTerrain.PhysicalCapsule;
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(0).Within(0.04f));
+            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
             using var route = CharacterNavigation.NavigateTo(npc, destination, maps);
             Assert.That(route.Status, Is.EqualTo(NavigationMoveStatus.Moving), route.Error);
             bool observedRamp = false;
@@ -627,13 +629,13 @@ namespace Core.World.Editor
                 route.Tick(Time.deltaTime);
                 yield return null;
                 float height = -capsule.transform.position.z;
-                observedRamp |= npc.PhysicalTerrain.OnGround && height > 0.15f && height < 0.85f;
+                observedRamp |= npc.PhysicalTerrain.OnGround && height > 1.15f && height < 1.85f;
             }
             Assert.That(route.Status, Is.EqualTo(NavigationMoveStatus.Arrived),
                 $"{route.Error} Planned feet (map-local): {string.Join(", ", route.Waypoints.Select(point => point - origin))}");
             Assert.That(observedRamp, Is.True, "Fabia should walk up a ramp while grounded.");
             Assert.That(Vector2.Distance(npc.PhysicalTerrain.Upright.GroundPoint, destination), Is.LessThan(0.05f));
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
+            Assert.That(-capsule.transform.position.z, Is.EqualTo(2).Within(0.04f));
         }
 
         [UnityTest]
@@ -644,7 +646,7 @@ namespace Core.World.Editor
             var terrain = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
             var origin = (Vector2)terrain.transform.position;
             var face = origin + new Vector2(38.5f, 30);
-            Assert.That(terrain.Raycast(new Ray(new Vector3(face.x, face.y - 1, -0.5f), Vector3.up),
+            Assert.That(terrain.Raycast(new Ray(new Vector3(face.x, face.y - 1, -1.5f), Vector3.up),
                 out var wall, 2), Is.True);
             var start = new Vector2(face.x, wall.point.y - 2);
             var destination = origin + new Vector2(38.5f, 32);
@@ -672,7 +674,7 @@ namespace Core.World.Editor
                 player.Controller.MoveOnTerrain(Vector2.up * player.Attributes.WalkSpeed);
             Assert.That(capsule.transform.position.y, Is.GreaterThan(start.y + 0.5f));
             Assert.That(capsule.transform.position.y, Is.LessThanOrEqualTo(wall.point.y - capsule.radius + 0.035f));
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(0).Within(0.04f));
+            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
         }
     }
 }

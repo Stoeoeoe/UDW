@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
 using UnityEngine;
@@ -30,16 +31,10 @@ namespace Core.World
         public Vector2Int treeGroundPixel;
         public TreeProxy treeProxy;
 
-        [Header("Island")]
-        public bool isIsland;
+        [Header("Water")]
         public WaterProfile seaProfile;
         public Material oceanMaterial;
         public Material pondMaterial;
-
-        [Header("Authored terrace")]
-        public Texture2D houseKit;
-        public Material houseMaterial;
-        public HouseSpec house;
 
         internal void Validate(VulcanusImportedMap map)
         {
@@ -49,13 +44,10 @@ namespace Core.World
                 || !spriteMaterial || airShadows == null || airShadows.Length == 0 || !shadowMaterial || !hybridMaterial || !tree)
                 throw new InvalidOperationException($"Terrain style '{name}' needs its palette, materials, cliffs, ladder, tree and air shadows.");
             effects.Validate();
-            if (isIsland)
-            {
-                if (!seaProfile || !oceanMaterial || (map.DrawnWater.Count > 0 && !pondMaterial))
-                    throw new InvalidOperationException($"Island '{map.MapId}' needs its sea profile, ocean material and a pond material for drawn water.");
-            }
-            else if (!houseKit || !houseMaterial)
-                throw new InvalidOperationException($"Authored terrace '{map.MapId}' needs a house kit and material.");
+            if (map.ReliefLevels.Any(level => level < 0) && (!seaProfile || !oceanMaterial))
+                throw new InvalidOperationException($"Terrain style '{name}' needs a sea profile and ocean material for the sea of map '{map.MapId}'.");
+            if (map.DrawnWater.Count > 0 && (!seaProfile || !pondMaterial))
+                throw new InvalidOperationException($"Terrain style '{name}' needs a sea profile and pond material for the ponds of map '{map.MapId}'.");
         }
     }
 }

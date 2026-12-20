@@ -72,43 +72,45 @@ namespace Core.World
             sceneryRoot = root.transform;
             sceneryRoot.SetParent(transform, false);
             var maps = source.Maps;
-            var island = source.Island;
+            var terrain = source.Terrain;
             var heights = source.Heights;
             var blocked = new List<Vector2Int>(source.Trees);
             using var scenery = new Scenery(maps, Origin, sceneryRoot);
-            inlandDistances = island != null ? ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange) : null;
-            var canvas = new GroundCanvas(source.Materials, maps, heights, style.terrainPalette, TerrainMapStyle.Seed, island,
+            inlandDistances = source.HasSea ? ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange) : null;
+            var canvas = new GroundCanvas(source.Materials, maps, heights, style.terrainPalette, TerrainMapStyle.Seed, terrain,
                 inlandDistances);
             var landObject = scenery.CreateLand(heights, source.Materials, canvas, style.landMaterial,
-                island != null ? Scenery.SeaLevel : null);
+                source.HasSea ? Scenery.SeaLevel : null);
             land = landObject.GetComponent<MeshRenderer>();
+            // Every drop between dry levels is a cliff; the lowest land meets the seabed below it without one.
+            var lowestLand = Enumerable.Range(0, maps.Levels.Length).Where(i => !maps.Sea[i]).Min(i => maps.Levels[i]);
             var curves = scenery.CreateCliffs(landObject, heights, style.cliff, style.cliffMaterial, style.cliffShadowMaterial,
-                island != null ? 2 : 1);
+                lowestLand + 1);
             cliffs = sceneryRoot.Find("Cliffs").GetComponent<MeshRenderer>();
             aprons = CliffMeshBuilder.Aprons(curves, heights, style.cliff);
             footprint = scenery.CreateFootprintSprite();
             scenery.CreateLadders(heights, style.ladderSprite, style.spriteMaterial);
             scenery.CreateTrees(source.Trees, heights, style.tree, style.treeGroundPixel, style.treeProxy, style.hybridMaterial);
-            if (island != null)
+            if (source.HasSea)
             {
-                blocked.AddRange(island.Water);
                 ocean = scenery.CreateSea(heights, style.seaProfile, style.oceanMaterial, map.SwellDirection, out oceanDistances)
                     .GetComponent<MeshRenderer>();
-                ponds = scenery.CreatePonds(map.DrawnWater, island.PondWater, island.PondCount, style.pondMaterial,
-                    style.seaProfile, out pondDistances);
                 scenery.CreateShoreCollision(heights);
-                scenery.CreateDecorations(island.Decorations, heights, style.spriteMaterial);
-                scenery.CreatePlaceholders(island.Placeholders, heights);
+            }
+            if (terrain != null)
+            {
+                blocked.AddRange(terrain.Water);
+                ponds = terrain.PondCount > 0
+                    ? scenery.CreatePonds(map.DrawnWater, terrain.PondWater, terrain.PondCount, style.pondMaterial,
+                        style.seaProfile, out pondDistances)
+                    : Array.Empty<MeshRenderer>();
+                scenery.CreateDecorations(terrain.Decorations, heights, style.spriteMaterial);
+                scenery.CreatePlaceholders(terrain.Placeholders, heights);
             }
             foreach (var standing in source.Buildings)
             {
                 blocked.AddRange(standing.Blocked);
                 scenery.CreateBuilding(standing.Placed, standing.Level, standing.Blocked);
-            }
-            if (source.HouseLevel is { } level)
-            {
-                foreach (var tile in style.house.Footprint.allPositionsWithin) blocked.Add(tile);
-                scenery.CreateHouse(style.house, level, style.houseKit, style.houseMaterial);
             }
             scenery.CreateEnclosure(WalkableArea.Find(maps, blocked), blocked);
             var navigation = maps.CreateNavigationGrid(blocked);
@@ -125,14 +127,9 @@ namespace Core.World
             collision.transform.localPosition = Origin;
             physicalTerrain = collision.GetComponent<MeshCollider>();
             physicalTerrain.sharedMesh = CliffCollision.Build(heights, maps, curves, style.cliff);
-            if (source.HouseLevel is { } houseLevel)
-                TerrainCollision.CreateHouse(collision.transform, style.house, houseLevel);
             foreach (var standing in source.Buildings)
                 TerrainCollision.CreateBuilding(collision.transform, standing);
-            if (island != null)
-                scenery.CreateIslandBlockers(collision.transform, heights, source.Trees, island.Water);
-            else
-                scenery.CreateTreeBlockers(collision.transform, heights, source.Trees);
+            scenery.CreateBlockers(collision.transform, heights, source.Trees, terrain?.Water ?? Array.Empty<Vector2Int>());
             TerrainCollision.CreateBoundary(collision.transform, maps, -1, heights.TopLevel + 2);
             var layer = LayerMask.NameToLayer(CollisionLayer);
             if (layer < 0)
@@ -170,7 +167,7 @@ namespace Core.World
 
             _look = ApplyLook(map, source);
             _canvas = new GroundCanvas(source.Materials, source.Maps, style.terrainPalette,
-                (Texture2D)land.sharedMaterial.GetTexture(PaintedGround), source.Island, source.Island != null);
+                (Texture2D)land.sharedMaterial.GetTexture(PaintedGround), source.Terrain, source.HasSea);
             var properties = new MaterialPropertyBlock();
             properties.SetTexture(PaintedGround, _canvas.Texture);
             land.SetPropertyBlock(properties);
@@ -180,7 +177,7 @@ namespace Core.World
             _surface = new GroundSurface(source.Heights, style.spriteMaterial, Origin, pixelCamera);
             GroundSurface.Current = _surface;
             _terrainDefinitions = style.terrainPalette.ByMaterial();
-            if (ocean && source.Island != null)
+            if (ocean)
                 ocean.gameObject.AddComponent<ShoreSurf>().Configure(_characters, style.oceanMaterial, source.Heights,
                     inlandDistances, style.terrainPalette.surfLoop);
             if (terrainPreview)
@@ -201,14 +198,10 @@ namespace Core.World
 
         private WorldLook ApplyLook(VulcanusImportedMap map, TerrainSource source)
         {
-            if (source.Island != null)
-            {
-                Scenery.ApplyWater(ocean, style.seaProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection);
-                foreach (var pond in ponds) Scenery.ApplyWater(pond, style.seaProfile, pondDistances, Scenery.PondShoreRange);
-            }
+            if (ocean) Scenery.ApplyWater(ocean, style.seaProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection);
+            foreach (var pond in ponds) Scenery.ApplyWater(pond, style.seaProfile, pondDistances, Scenery.PondShoreRange);
             var occluders = new OccluderField(source.Maps);
             foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);
-            if (source.HouseLevel is { } level) occluders.AddHouse(style.house, level);
             foreach (var standing in source.Buildings)
                 occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
             return new WorldLook(source.Maps, occluders, shadowPerLevel, awayTint, shadowTint, Origin);
@@ -304,31 +297,24 @@ namespace Core.World
             public GroundMaterialMap Materials { get; }
             public TerrainHeightField Heights { get; }
             public IReadOnlyList<Vector2Int> Trees { get; } = Array.Empty<Vector2Int>();
-            public BakedIsland Island { get; }
-            public int? HouseLevel { get; }
+
+            /// <summary>The map's terrain; none on a test course built from its maps alone.</summary>
+            public MapTerrain Terrain { get; }
+
+            public bool HasSea => Terrain?.HasSea == true;
             public IReadOnlyList<StandingBuilding> Buildings { get; } = Array.Empty<StandingBuilding>();
             public Vector2? Spawn { get; }
 
             public TerrainSource(VulcanusImportedMap map, TerrainMapStyle style)
             {
-                if (style.isIsland)
-                {
-                    Island = new BakedIsland(map, style.terrainPalette.mapTerrain, style.tree.ObjectId);
-                    Maps = Island.Maps;
-                    Materials = Island.Materials;
-                    Trees = Island.Trees;
-                    Spawn = Island.Landing + new Vector2(0.5f, 1);
-                }
-                else
-                {
-                    var authored = new AuthoredTerrain(map, style.terrainPalette.mapTerrain, style.house.Footprint);
-                    Maps = authored.Maps;
-                    Materials = authored.Materials;
-                    HouseLevel = authored.HouseLevel;
-                }
+                Terrain = new MapTerrain(map, style.terrainPalette.mapTerrain, style.tree.ObjectId);
+                Maps = Terrain.Maps;
+                Materials = Terrain.Materials;
+                Trees = Terrain.Trees;
+                if (Terrain.Landing is { } landing) Spawn = landing + new Vector2(0.5f, 1);
                 Buildings = map.PlacedBuildings.Select(placed => new StandingBuilding(map, Maps, placed)).ToArray();
                 Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed);
-                if (Island != null)
+                if (HasSea)
                     Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), style.seaProfile.oceanBeachSlopePixels, 1);
             }
 

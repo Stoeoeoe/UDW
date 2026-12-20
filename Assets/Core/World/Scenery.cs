@@ -210,18 +210,21 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Adds island blockers in map coordinates under the physical terrain root. Shore and enclosure walls use the
-        /// same paths as their 2D counterparts; ponds and trees use their gameplay tile footprints.
+        /// Adds blockers in map coordinates under the physical terrain root. Shore and enclosure walls use the same paths
+        /// as their 2D counterparts; ponds and trees use their gameplay tile footprints.
         /// </summary>
-        public void CreateIslandBlockers(Transform parent, TerrainHeightField heights,
+        public void CreateBlockers(Transform parent, TerrainHeightField heights,
             IEnumerable<Vector2Int> trees, IEnumerable<Vector2Int> water)
         {
             float bottom = -1, top = heights.TopLevel + 2;
             foreach (var name in new[] { "Shore collision", "Enclosure" })
             {
+                // A map without sea has no shore.
+                var source = _parent.Find(name);
+                if (!source) continue;
                 var vertices = new List<Vector3>();
                 var triangles = new List<int>();
-                foreach (var edge in _parent.Find(name).GetComponentsInChildren<EdgeCollider2D>())
+                foreach (var edge in source.GetComponentsInChildren<EdgeCollider2D>())
                 {
                     var points = edge.points;
                     for (var i = 1; i < points.Length; i++)
@@ -258,7 +261,7 @@ namespace Core.World
                     CreateTileBlocker(parent, tile, "Pond collision", bottom, top);
         }
 
-        internal void CreateTreeBlockers(Transform parent, TerrainHeightField heights, IEnumerable<Vector2Int> trees)
+        private void CreateTreeBlockers(Transform parent, TerrainHeightField heights, IEnumerable<Vector2Int> trees)
         {
             foreach (var tile in trees)
                 CreateTileBlocker(parent, tile, "Tree collision", -1, heights.TopLevel + 2);
@@ -325,10 +328,10 @@ namespace Core.World
         /// surfaces and banks are hidden, as the ground painter paints the banks into the ground. The water itself
         /// is drawn in the sea's look by the pond material (World/Pond, still water without surf), over a muddy bed the ground painter
         /// lays under it (<see cref="GroundPainter"/>): one mesh over each body's pixels
-        /// at its level (<see cref="BakedIsland.PondLevel(IEnumerable{Vector2Int}, WorldMaps, string)"/>), deepening with
+        /// at its level (<see cref="MapTerrain.PondLevel(IEnumerable{Vector2Int}, WorldMaps, string)"/>), deepening with
         /// the distance from its shore, at the sea profile's pixel size and animation rate.
         /// </summary>
-        /// <param name="water">The ponds' water (<see cref="BakedIsland.PondWater"/>).</param>
+        /// <param name="water">The ponds' water (<see cref="MapTerrain.PondWater"/>).</param>
         /// <param name="ponds">How many ponds the water holds.</param>
         public MeshRenderer[] CreatePonds(IReadOnlyList<Tilemap> layers, byte[] water, int ponds, Material pondMaterial,
             WaterProfile seaProfile, out Texture2D distances)
@@ -360,7 +363,7 @@ namespace Core.World
                 for (var x = 0; x < width; x++)
                     if (water[y * width + x] == id) tiles.Add(new Vector2Int(x / pixels, y / pixels));
                 if (tiles.Count == 0) continue;
-                var level = BakedIsland.PondLevel(tiles, _maps, $"pond {pond}");
+                var level = MapTerrain.PondLevel(tiles, _maps, $"pond {pond}");
                 var mesh = PondMesh(water, width, height, id, -level - 0.02f);
                 _owned.Add(mesh);
                 var renderer = Create($"Pond water {pond}", mesh, pondMaterial).GetComponent<MeshRenderer>();
@@ -487,21 +490,6 @@ namespace Core.World
                 text.richText = false;
                 text.text = value;
             }
-        }
-
-        public void CreateHouse(HouseSpec spec, int level, Texture2D kit, Material houseMaterial)
-        {
-            var texture = HouseBuilder.ComposeTexture(kit, spec);
-            var mesh = HouseBuilder.BuildMesh(spec, level, texture);
-            _owned.Add(texture);
-            _owned.Add(mesh);
-            var material = new Material(houseMaterial) { mainTexture = texture };
-            _owned.Add(material);
-            var house = Create("House", mesh, material);
-            var footprint = spec.Footprint;
-            var collider = house.AddComponent<BoxCollider2D>();
-            collider.offset = footprint.center;
-            collider.size = footprint.size;
         }
 
         /// <summary>A baked building on its ground level, with a solid box on each tile it blocks.</summary>
