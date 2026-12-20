@@ -183,7 +183,7 @@ namespace Core.Routines.Editor
             var seat = bench.GetComponent<SeatInteractable>();
             var slot = bench.GetComponentInChildren<InteractionSlot>();
 
-            // Fabia's day is replaced by one goal: the bench, and then back to an anchor an hour later.
+            // Fabia's day is replaced by one goal: the bench, and then off to the farthest anchor an hour later.
             var exit = (Vector2)map.transform.InverseTransformPoint(slot.ExitPoint.position);
             var anchorPositions = anchors.ToDictionary(anchor => anchor.AnchorId, anchor => (Vector2)map.transform.InverseTransformPoint(anchor.transform.position));
             var world = new WorldNavigation(new[]
@@ -192,10 +192,12 @@ namespace Core.Routines.Editor
                     new Dictionary<string, Vector2> { ["test-bench"] = exit })
             }, new MapLinkGraph(System.Array.Empty<MapLink>()));
             var place = $"{{ map: '{map.MapId}', anchor: '{anchors[0].AnchorId}' }}";
+            var away = anchors.OrderByDescending(anchor => Vector2.Distance(anchor.transform.position, bench.transform.position)).First();
+            var leave = $"{{ map: '{map.MapId}', anchor: '{away.AnchorId}' }}";
             var routine = VulcanusJson.Populate(ScriptableObject.CreateInstance<RoutineDefinition>(),
                 $"{{ id: 'test:bench_routine', character: '{Fabia}', home: {place}, variants: [{{ id: 'default', goals: [" +
                 $"{{ id: 'sit', departAt: '08:00', destination: {{ map: '{map.MapId}', entity: 'test-bench' }} }}," +
-                $"{{ id: 'leave', departAt: '12:00', destination: {place} }}] }}] }}");
+                $"{{ id: 'leave', departAt: '12:00', destination: {leave} }}] }}] }}");
             var plan = new DayPlan(routine, "default", routine.Variants[0].Goals.Select(goal => new PlannedGoal(goal, routine.Home)).ToArray());
             var dayType = typeof(RoutineNpcService).GetNestedType("Day", System.Reflection.BindingFlags.NonPublic);
             var day = System.Activator.CreateInstance(dayType);

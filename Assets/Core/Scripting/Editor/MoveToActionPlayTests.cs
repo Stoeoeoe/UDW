@@ -131,7 +131,8 @@ namespace Core.Scripting.Editor
                     run.Tick(Time.unscaledDeltaTime);
                 }
                 Assert.That(run.IsRunning, Is.False);
-                Assert.That(Vector2.Distance(character.GetComponent<Rigidbody2D>().position, target), Is.LessThanOrEqualTo(0.04f));
+                // An anchor marks where the character's feet stand.
+                Assert.That(Vector2.Distance(character.PlacementFeet, target), Is.LessThanOrEqualTo(0.04f));
                 AssertReleased(character);
             }
 
@@ -174,21 +175,22 @@ namespace Core.Scripting.Editor
             var body = character.GetComponent<Rigidbody2D>();
             var start = body.position;
             var direction = (target - start).normalized;
-            var collider = character.GetComponent<Collider2D>();
+            var terrain = character.PhysicalTerrain;
             var wall = new GameObject("Navigation test wall");
             try
             {
-                var mask = Physics2D.GetLayerCollisionMask(collider.gameObject.layer);
-                wall.layer = Enumerable.Range(0, 32).First(layer => (mask & (1 << layer)) != 0);
-                var extent = Vector2.Dot(new Vector2(Mathf.Abs(direction.x), Mathf.Abs(direction.y)), collider.bounds.extents);
-                wall.transform.position = collider.bounds.center + (Vector3)(direction * (extent + 0.1f));
-                wall.AddComponent<BoxCollider2D>().size = direction.x != 0 ? new Vector2(0.05f, 2f) : new Vector2(2f, 0.05f);
-                Physics2D.SyncTransforms();
+                // A thin terrain obstacle just ahead of the character's capsule, across the straight route.
+                var capsule = terrain.PhysicalCapsule;
+                wall.layer = LayerMask.NameToLayer("Obstacles");
+                var feet = terrain.GroundPoint + direction * (capsule.radius + 0.1f);
+                wall.transform.position = new Vector3(feet.x, feet.y, capsule.bounds.center.z);
+                wall.AddComponent<BoxCollider>().size = direction.x != 0 ? new Vector3(0.05f, 2f, 4f) : new Vector3(2f, 0.05f, 4f);
+                Physics.SyncTransforms();
 
                 using var blocked = CharacterNavigation.MoveTo(character, target);
                 Assert.That(blocked.Status, Is.EqualTo(NavigationMoveStatus.Unreachable));
+                // The terrain walk samples the route; at the wall its support ends.
                 Assert.That(blocked.Error, Does.Contain("straight-line route"));
-                Assert.That(blocked.Error, Does.Contain("Navigation test wall"));
                 Assert.That(body.position, Is.EqualTo(start));
                 AssertReleased(character);
 
@@ -196,7 +198,7 @@ namespace Core.Scripting.Editor
                 Assert.That(() => lua.Tick(0), Throws.InvalidOperationException.With.Message.Contains("straight-line route"));
                 using var path = new WalkPathAction(character, new[] { target });
                 Assert.That(() => path.Tick(0), Throws.InvalidOperationException
-                    .With.Message.Contains("waypoint 1/1").And.Message.Contains("Navigation test wall"));
+                    .With.Message.Contains("waypoint 1/1"));
                 AssertReleased(character);
             }
             finally { Object.DestroyImmediate(wall); }
@@ -215,12 +217,11 @@ namespace Core.Scripting.Editor
 
         private static Vector2 FindClearTarget(GameCharacter character)
         {
-            var collider = character.GetComponent<Collider2D>();
-            Assert.That(collider, Is.Not.Null, "The real character requires its physical collider.");
-            var hits = new RaycastHit2D[16];
-            var filter = new ContactFilter2D { useTriggers = false };
+            // map-1 is a terrain map: the player walks on its 3D ground.
+            var terrain = character.PhysicalTerrain;
+            Assert.That(terrain, Is.Not.Null, "The real character requires its terrain body.");
             foreach (var direction in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
-                if (collider.Cast(direction, filter, hits, 0.5f) == 0)
+                if (terrain.HasClearWalk(terrain.GroundPoint + direction * 0.5f, out _))
                     return character.GetComponent<Rigidbody2D>().position + direction * 0.4f;
             Assert.Fail("The playable fixture requires a clear half-unit path beside the player.");
             throw new InvalidOperationException("No clear test path.");
