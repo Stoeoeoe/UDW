@@ -18,6 +18,7 @@ using Core.Tile.Editor.Vulcanus;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
 using Core.World;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -186,21 +187,23 @@ namespace Core.Tile.Editor
             Assert.That(flat.HasRelief, Is.False, "Maps drawn by hand have no relief.");
             Assert.That(flat.SwellDirection, Is.EqualTo(Vector2.zero), "Without a swell direction the profile's applies.");
             _mapJson["metadata"]["swellDirection"] = "northeast";
+            Assert.That(ImportMap().SwellDirection, Is.EqualTo(new Vector2(1, 1).normalized), "The map's sea takes its swell.");
+            // A map with relief bakes as 3D terrain in the game's style, so its relief is read here on its own.
             // A shore row at sea level with water at its west end, a north ramp up to level 1, and a ladder up the
             // cliff east of it.
-            _mapJson["relief"] = JObject.Parse(@"{
+            var map = new GameObject("Relief").AddComponent<VulcanusImportedMap>();
+            _views.Add(map.gameObject);
+            MapImporter.ImportRelief(map, JsonConvert.DeserializeObject<MapReliefDto>(@"{
                 'levels':[-1,0,0,0, 0,0,0,0, 1,0,1,1, 1,1,1,1],
                 'slopes':[0,0,0,0, 0,1,0,0, 0,2,0,0, 0,0,0,0],
                 'ladders':[{'x':3,'y':1}]
-            }");
-            var map = ImportMap();
+            }"), "test:map", 4, 4);
             Assert.That(map.HasRelief, Is.True);
             Assert.That(map.ReliefLevels, Is.EqualTo(new[] { -1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1 }));
             Assert.That(map.ReliefSlopes[1 * 4 + 1], Is.EqualTo(TileSlope.RisesNorthLower));
             Assert.That(map.ReliefSlopes[2 * 4 + 1], Is.EqualTo(TileSlope.RisesNorthUpper));
             Assert.That(map.ReliefSlopes.Count(slope => slope != TileSlope.Flat), Is.EqualTo(2));
             Assert.That(map.Ladders, Is.EqualTo(new[] { new Vector2Int(3, 1) }));
-            Assert.That(map.SwellDirection, Is.EqualTo(new Vector2(1, 1).normalized), "The island's sea takes the map's swell.");
         }
 
         [Test]

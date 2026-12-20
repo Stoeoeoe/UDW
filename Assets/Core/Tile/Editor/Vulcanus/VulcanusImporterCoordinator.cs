@@ -8,12 +8,11 @@ using UnityEngine;
 
 namespace Core.Tile.Editor.Vulcanus
 {
-    [ScriptedImporter(38, new[] { "vproj", "vts", "vmap", "vitm", "entity.json", "object.json", "runtime.dialogue.json", "runtime.cutscene.json", "npc.json", "character.json", "shop.json", "routine.json", "quest.json" }, 6100)]
+    [ScriptedImporter(40, new[] { "vproj", "vts", "vmap", "vitm", "entity.json", "object.json", "runtime.dialogue.json", "runtime.cutscene.json", "npc.json", "character.json", "shop.json", "routine.json", "quest.json" }, 6100)]
     public class VulcanusImporterCoordinator : ScriptedImporter
     {
         [SerializeField, Range(1, 128), Tooltip("Maximum baked shoreline distance in logical pixels. Appearance widths can change within this range without recalculating distances.")]
         private int shorelineDistancePixels = 32;
-        [SerializeField] private TerrainMapStyle terrainStyle;
         // Declare source-derived artifact dependencies before Unity chooses import order.
         // A fresh project must import its project and tileset assets before its objects, and those before its maps.
         internal static string[] GatherDependenciesFromSourceFile(string assetPath)
@@ -139,7 +138,7 @@ namespace Core.Tile.Editor.Vulcanus
 
                 if (ctx.assetPath.EndsWith(".vmap", StringComparison.OrdinalIgnoreCase))
                 {
-                    MapImporter.ImportMap(ctx, shorelineDistancePixels, terrainStyle);
+                    MapImporter.ImportMap(ctx, shorelineDistancePixels);
                     return;
                 }
 

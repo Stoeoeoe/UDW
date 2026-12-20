@@ -42,15 +42,6 @@ EditorBuildSettings:
     path: Assets/Scenes/Maps/indoor.unity
     guid: 3b8592bb27bf8e04ca078c33cba1ab86
   - enabled: 1
-    path: Assets/Scenes/Maps/wilderness-island-hub-seed-42.unity
-    guid: ca7c19132c210464cbf01adb2449baed
-  - enabled: 1
-    path: Assets/Scenes/Maps/wilderness-island-seed-107.unity
-    guid: 9fe384caa6d820943b4046b8497647a9
-  - enabled: 1
-    path: Assets/Scenes/Maps/wilderness-island-seed-44.unity
-    guid: 81aa47d93280cf244b32511a76026136
-  - enabled: 1
     path: Assets/Scenes/Maps/test_island.unity
     guid: f83fff7a5e491fd43ba750b815826965
   - enabled: 1

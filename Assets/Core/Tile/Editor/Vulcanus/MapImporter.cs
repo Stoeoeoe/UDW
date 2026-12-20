@@ -24,9 +24,19 @@ namespace Core.Tile.Editor.Vulcanus
     {
         private const float DefaultOverlayAlpha = 0.5f;
 
-        public static void ImportMap(AssetImportContext ctx, int shorelineDistancePixels = 32, TerrainMapStyle terrainStyle = null)
+        private static TerrainMapStyle FindTerrainStyle()
+        {
+            var guids = AssetDatabase.FindAssets("t:" + nameof(TerrainMapStyle));
+            if (guids.Length != 1)
+                throw new InvalidOperationException($"3D terrain maps need exactly one {nameof(TerrainMapStyle)} asset in the project, found {guids.Length}.");
+            return AssetDatabase.LoadAssetAtPath<TerrainMapStyle>(AssetDatabase.GUIDToAssetPath(guids[0]));
+        }
+
+        public static void ImportMap(AssetImportContext ctx, int shorelineDistancePixels = 32)
         {
             var dto = VulcanusImportHelpers.LoadDto<MapDto>(ctx.assetPath);
+            // A map with heights is a 3D terrain map, drawn in the project's one terrain style.
+            var terrainStyle = dto.Relief != null ? FindTerrainStyle() : null;
             ctx.DependsOnCustomDependency(CatalogDiscovery.DependencyName<SpawnedObject>());
             var spawnCatalog = AssetDatabase.LoadAssetAtPath<DefinitionCatalog>(SpawnableCatalogEditor.CatalogPath);
 
@@ -140,7 +150,7 @@ namespace Core.Tile.Editor.Vulcanus
                     {
                         if (layer.Buildings.Count > 0 && !terrainStyle)
                             throw new InvalidOperationException(
-                                $"Map '{mapId}' places buildings; baked buildings stand only on maps with a terrain style.");
+                                $"Map '{mapId}' places buildings; baked buildings stand only on maps with heights.");
                         placedBuildings.AddRange(PlaceBuildings(ctx, layer, projectAssetPath, height));
                         continue;
                     }
@@ -387,7 +397,7 @@ namespace Core.Tile.Editor.Vulcanus
         // ── Relief ────────────────────────────────────────────────────────────
 
         /// <summary>Stores a baked island's levels, ramps and ladders, already in the 3D world's tile order.</summary>
-        private static void ImportRelief(VulcanusImportedMap map, MapReliefDto relief, string mapId, int width, int height)
+        internal static void ImportRelief(VulcanusImportedMap map, MapReliefDto relief, string mapId, int width, int height)
         {
             var cells = width * height;
             if (relief.Levels == null || relief.Levels.Count != cells || relief.Slopes == null || relief.Slopes.Count != cells)
