@@ -63,6 +63,10 @@ const TOOLS_BY_KIND: Record<LayerKind, ToolItem[]> = {
     { id: 'objectPlace', icon: FiEdit2, label: 'Place Object (N)', group: 'objects' },
     { id: 'objectDelete', icon: FiTrash2, label: 'Delete Object (X)', group: 'objects' },
   ],
+  stamp: [
+    { id: 'stampSelect', icon: FiMousePointer, label: 'Select / Move Stamp (M)', group: 'stamps' },
+    { id: 'stampPlace', icon: FiEdit2, label: 'Place Stamp (N)', group: 'stamps' },
+  ],
   building: [
     {
       id: 'buildingSelect',

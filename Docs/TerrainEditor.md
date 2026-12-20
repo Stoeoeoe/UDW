@@ -84,4 +84,14 @@ today (`interiorBake.ts`). Interiors still need fixing; that is planned separate
 
 ## Steps
 
-To be planned once the open questions are settled.
+One reviewable chunk each, in this order:
+
+1. **Stamps.** Tile art placed on the ground, in its authored colour, following its terrace. Replaces visual tile
+   layers on maps.
+2. **Ground material weights.** Weights per material in the stored format; one material per tile reads as weight 1.
+   The ground blends at most two materials per tile, in Unity and in Vulcanus.
+3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks.
+4. **Vulcanus 3D view.** A simple 3D view beside the 2D paint view: heights, cliffs, flat material colours.
+5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
+
+Interiors and the 2D runtime are planned separately.

@@ -36,6 +36,7 @@ import {
 } from '../../../lib/mapObjects';
 import type { Map as GameMap, Tileset } from '../../../types/schema';
 import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
+import { stampSource, stampTiles, type StampSource } from '../../../lib/mapStamps';
 import {
   footprintCollisionCells,
   placementOrigin,
@@ -808,6 +809,28 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     [projectTileSize],
   );
 
+  /** The stamp's tiles in one container, its north-west tile at the origin; null while its tileset is missing. */
+  const stampView = useCallback(
+    (stamp: StampSource, resolve: (tileset: Tileset, tileIndex: number) => Tileset): Container | null => {
+      const tileset = useEditorStore.getState().tilesets.get(stamp.tilesetId);
+      if (!tileset) return null;
+      const view = new Container();
+      for (const { tileIndex, dx, dy } of stampTiles(stamp, tileset.columns)) {
+        const shown = resolve(tileset, tileIndex);
+        const texture = getTileTexture(shown.spriteSheet, tileIndex, shown.columns);
+        if (!texture) continue;
+        const sprite = new Sprite(texture);
+        sprite.x = dx * projectTileSize;
+        sprite.y = dy * projectTileSize;
+        sprite.width = projectTileSize;
+        sprite.height = projectTileSize;
+        view.addChild(sprite);
+      }
+      return view;
+    },
+    [getTileTexture, projectTileSize],
+  );
+
   // Render tiles
   const renderTiles = useCallback(() => {
     const tileContainer = tileContainerRef.current;
@@ -818,6 +841,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       objects,
       selectedObjectInstanceId,
       selectedBuildingInstanceId,
+      selectedStampInstanceId,
       previewSeason,
       loadedSprites,
     } = useEditorStore.getState();
@@ -836,6 +860,22 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       .forEach((layer) => {
         if (layer.visible && layer.kind === 'building') {
           tileContainer.addChild(buildingLayerView(layer, selectedBuildingInstanceId, tileSize));
+          return;
+        }
+        if (layer.visible && layer.kind === 'stamp') {
+          for (const stamp of layer.stamps ?? []) {
+            const view = stampView(stamp, (tileset, index) => inSeason(tileset, index));
+            if (!view) continue;
+            if (stamp.id === selectedStampInstanceId) {
+              const outline = new Graphics();
+              outline.rect(0, 0, stamp.width * tileSize, stamp.height * tileSize);
+              outline.stroke({ width: 2, color: 0xffffff, alpha: 0.95 });
+              view.addChild(outline);
+            }
+            view.x = stamp.x * tileSize;
+            view.y = stamp.y * tileSize;
+            tileContainer.addChild(view);
+          }
           return;
         }
         if (
@@ -969,7 +1009,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
           }
         }
       });
-  }, [getTileTexture, projectTileSize]);
+  }, [getTileTexture, projectTileSize, stampView]);
 
   // Render entities
   const renderEntities = useCallback(() => {
@@ -1479,6 +1519,18 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
           tileSize,
         ),
       );
+      return;
+    }
+
+    if (selectedLayer?.kind === 'stamp') {
+      const tileset = activeTilesetId ? tilesets.get(activeTilesetId) : undefined;
+      const source = tileset && stampSource(tileset, selectedTileIndices);
+      if (activeTool !== 'stampPlace' || !source || !hoveredTile) return;
+      const ghost = stampView(source, (shown) => shown);
+      if (!ghost) return;
+      ghost.x = hoveredTile.x * tileSize;
+      ghost.y = hoveredTile.y * tileSize;
+      previewContainer.addChild(ghost);
       return;
     }
 
@@ -2117,7 +2169,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       // Single tile preview with brush size
       renderBrushPreview(() => selectedTileIndex);
     }
-  }, [getTileTexture, projectTileSize]);
+  }, [getTileTexture, projectTileSize, stampView]);
 
   // Render collision shape primitives overlay
   const renderCollisionShapes = useCallback(() => {

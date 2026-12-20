@@ -228,6 +228,8 @@ export interface Layer {
   objectInstances?: MapObjectInstance[];
   // For building layers: the placed buildings.
   buildings?: BuildingInstance[];
+  // For stamp layers: tile art placed on the ground.
+  stamps?: StampInstance[];
 
   // For terrain layers: parallel grid storing the terrain ID painted at each cell.
   // Used to re-resolve tile graphics when terrain rules change.
@@ -293,6 +295,20 @@ export interface BuildingInstance {
   y: number;
 }
 
+/** Tile art placed on the ground: a rectangle of tiles from a tileset, its north-west tile on a map tile. */
+export interface StampInstance {
+  id: string;
+  tilesetId: string;
+  /** The rectangle in the tileset, in tiles. */
+  tileX: number;
+  tileY: number;
+  width: number;
+  height: number;
+  /** The map tile under the stamp's north-west tile. */
+  x: number;
+  y: number;
+}
+
 export type LayerKind =
   | 'visual' // Rendered tile layers
   | 'object' // Placed objects
@@ -303,7 +319,8 @@ export type LayerKind =
   | 'terrain' // Terrain-painted layer (autotiled)
   | 'water' // Hand-drawn pixel water mask (no tiles)
   | 'elevation' // Map-wide relief stored on the map
-  | 'building'; // Placed buildings (BuildingInstance[])
+  | 'building' // Placed buildings (BuildingInstance[])
+  | 'stamp'; // Tile art placed on the ground (StampInstance[])
 
 export type PropertyValue =
   | string

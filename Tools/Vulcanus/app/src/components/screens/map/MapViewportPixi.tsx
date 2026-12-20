@@ -725,6 +725,8 @@ export const MapViewportPixi: React.FC = () => {
           useEditorStore.getState().setActiveTool('objectPlace');
         } else if (layer?.kind === 'building') {
           useEditorStore.getState().setActiveTool('buildingPlace');
+        } else if (layer?.kind === 'stamp') {
+          useEditorStore.getState().setActiveTool('stampPlace');
         } else {
           useEditorStore.getState().setActiveTool('entityPlace');
         }
@@ -745,6 +747,8 @@ export const MapViewportPixi: React.FC = () => {
           useEditorStore.getState().setActiveTool('objectSelect');
         } else if (layer?.kind === 'building') {
           useEditorStore.getState().setActiveTool('buildingSelect');
+        } else if (layer?.kind === 'stamp') {
+          useEditorStore.getState().setActiveTool('stampSelect');
         } else {
           useEditorStore.getState().setActiveTool('entitySelect');
         }
@@ -754,7 +758,7 @@ export const MapViewportPixi: React.FC = () => {
         const layer = cm?.layers.find((l) => l.id === selectedLayerId);
         if (layer?.kind === 'object') {
           useEditorStore.getState().setActiveTool('objectDelete');
-        } else if (layer?.kind !== 'navigation' && layer?.kind !== 'building') {
+        } else if (layer?.kind !== 'navigation' && layer?.kind !== 'building' && layer?.kind !== 'stamp') {
           useEditorStore.getState().setActiveTool('entityDelete');
         }
       }
@@ -799,6 +803,7 @@ export const MapViewportPixi: React.FC = () => {
       activeTool === 'fill' ||
       activeTool === 'objectPlace' ||
       activeTool === 'buildingPlace' ||
+      activeTool === 'stampPlace' ||
       activeTool === 'triggerPolygon' ||
       activeTool === 'triggerPlace' ||
       activeTool === 'collisionPolygon' ||

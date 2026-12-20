@@ -218,6 +218,14 @@ export const LayersPanel: React.FC = () => {
               objectInstances: undefined,
               buildings: editingLayer.buildings ?? [],
             }
+          : data.kind === 'stamp'
+          ? {
+              data: undefined,
+              terrainData: undefined,
+              entities: undefined,
+              objectInstances: undefined,
+              stamps: editingLayer.stamps ?? [],
+            }
           : data.kind === 'water'
           ? {
               data: undefined,
@@ -316,6 +324,8 @@ export const LayersPanel: React.FC = () => {
         base.objectInstances = [];
       } else if (data.kind === 'building') {
         base.buildings = [];
+      } else if (data.kind === 'stamp') {
+        base.stamps = [];
       } else if (data.kind !== 'elevation') {
         base.data = Array(currentMap.height)
           .fill(null)

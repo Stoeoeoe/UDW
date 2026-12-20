@@ -165,6 +165,8 @@ export type ToolType =
   | 'objectDelete' // Delete placed map objects
   | 'buildingSelect' // Select & move placed buildings
   | 'buildingPlace' // Place the palette's building
+  | 'stampSelect' // Select & move placed stamps
+  | 'stampPlace' // Place the tiles selected in the palette as a stamp
   | 'entitySelect' // Select & move entities
   | 'entityPlace'
   | 'entityDelete' // Delete entities

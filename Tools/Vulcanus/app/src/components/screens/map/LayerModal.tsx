@@ -55,6 +55,7 @@ const ALL_KIND_OPTIONS: { value: LayerKind; label: string }[] = [
   { value: 'visual', label: 'Tile Layer' },
   { value: 'object', label: 'Object Layer' },
   { value: 'building', label: 'Buildings' },
+  { value: 'stamp', label: 'Stamps' },
   { value: 'entity', label: 'Entity (Objects)' },
   { value: 'collision', label: 'Collision' },
   { value: 'navigation', label: 'Navigation' },

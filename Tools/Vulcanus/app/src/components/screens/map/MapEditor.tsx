@@ -19,6 +19,7 @@ import { EntityBottomPalette } from '../entity/EntityBottomPalette';
 import { NavigationBottomPanel } from './NavigationBottomPanel';
 import { WaterBottomPanel } from './WaterBottomPanel';
 import { BuildingBottomPanel } from './BuildingBottomPanel';
+import { StampBottomPanel } from './StampBottomPanel';
 import { LocationConnectionWizard } from './LocationConnectionWizard';
 import { MapWorldView } from './MapWorldView.tsx';
 import { LayersPanel } from './LayersPanel';
@@ -189,6 +190,8 @@ export const MapEditor: React.FC = () => {
             <WaterBottomPanel />
           ) : selectedLayerKind === 'building' ? (
             <BuildingBottomPanel />
+          ) : selectedLayerKind === 'stamp' ? (
+            <StampBottomPanel />
           ) : isObjectLayer ? (
             <ObjectPalette />
           ) : selectedLayerKind === 'terrain' || selectedLayerKind === 'elevation' ? null : (

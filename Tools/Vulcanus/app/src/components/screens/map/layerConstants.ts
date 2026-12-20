@@ -19,6 +19,7 @@ export function kindToCategory(kind: LayerKind): LayerCategory {
     case 'visual':
     case 'object':
     case 'building':
+    case 'stamp':
       return 'visual';
     case 'collision':
       return 'collision';
@@ -51,7 +52,7 @@ export const LAYER_CATEGORIES: LayerCategoryConfig[] = [
   {
     id: 'visual',
     label: 'Visual',
-    kinds: ['visual', 'terrain', 'object', 'building'],
+    kinds: ['visual', 'terrain', 'object', 'building', 'stamp'],
     color: 'blue.700',
   },
   {

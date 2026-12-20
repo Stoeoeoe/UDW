@@ -151,7 +151,8 @@
             "terrain",
             "water",
             "elevation",
-            "building"
+            "building",
+            "stamp"
           ]
         },
         "visible": {
@@ -223,6 +224,13 @@
             "$ref": "#/$defs/BuildingInstance"
           }
         },
+        "stamps": {
+          "type": "array",
+          "description": "Tile art placed on the ground on a stamp layer.",
+          "items": {
+            "$ref": "#/$defs/StampInstance"
+          }
+        },
         "terrainPalette": {
           "type": "array",
           "description": "Unique terrain IDs used in this layer (sorted). Present only when terrain data uses palette encoding.",
@@ -260,6 +268,28 @@
             "$ref": "#/$defs/EntityInstance"
           }
         }
+      }
+    },
+    "StampInstance": {
+      "type": "object",
+      "description": "A rectangle of tiles from a tileset, drawn on the ground with its north-west tile on a map tile.",
+      "required": ["id", "tilesetId", "tileX", "tileY", "width", "height", "x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
+        },
+        "tilesetId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
+        },
+        "tileX": { "type": "integer", "minimum": 0, "description": "Column of the rectangle's north-west tile in the tileset." },
+        "tileY": { "type": "integer", "minimum": 0, "description": "Row of the rectangle's north-west tile in the tileset." },
+        "width": { "type": "integer", "minimum": 1, "description": "Width of the rectangle, in tiles." },
+        "height": { "type": "integer", "minimum": 1, "description": "Height of the rectangle, in tiles." },
+        "x": { "type": "integer", "description": "Map column under the stamp's north-west tile." },
+        "y": { "type": "integer", "description": "Map row under the stamp's north-west tile." }
       }
     },
     "BuildingInstance": {

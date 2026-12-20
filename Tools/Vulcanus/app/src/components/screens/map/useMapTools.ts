@@ -1,5 +1,6 @@
 import { pointInPolygon, resizeMapRectangle, snapMapPixel } from '../../../lib/mapGeometry';
 import { buildingInstanceAt, placementOrigin } from '../../../lib/buildings/mapPlacement';
+import { stampAt, stampSource } from '../../../lib/mapStamps';
 import { useCallback, useRef, useEffect } from 'react';
 import { Viewport } from 'pixi-viewport';
 import {
@@ -107,6 +108,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   const entitySnapMode = useEditorStore((state) => state.entitySnapMode);
 
   // Building being dragged: its layer and the tile offset from its origin to the grabbed tile.
+  // Stamp being dragged, the same way.
+  const stampDragRef = useRef<{ layerId: string; id: string; dx: number; dy: number } | null>(null);
   const buildingDragRef = useRef<{ layerId: string; id: string; dx: number; dy: number } | null>(
     null,
   );
@@ -563,6 +566,26 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
             dx: tile.x - hit.x,
             dy: tile.y - hit.y,
           };
+        }
+        return;
+      }
+
+      // ── Stamp tools — place the palette's selected tiles, or select and drag a placed stamp ──
+      if ((activeTool === 'stampPlace' || activeTool === 'stampSelect') && e.button === 0) {
+        const layer = currentMap.layers.find((entry) => entry.id === selectedLayerId);
+        if (layer?.kind !== 'stamp' || !tile) return;
+        const state = useEditorStore.getState();
+        if (activeTool === 'stampPlace') {
+          const tileset = state.activeTilesetId ? state.tilesets.get(state.activeTilesetId) : undefined;
+          const source = tileset && stampSource(tileset, state.selectedTileIndices);
+          if (source) state.placeStamp(layer.id, source, tile.x, tile.y);
+          return;
+        }
+        const hit = stampAt(layer, tile);
+        state.selectStampInstance(hit?.id ?? null);
+        if (hit && !layer.locked && !state.activeVariationId) {
+          startHistoryBatch();
+          stampDragRef.current = { layerId: layer.id, id: hit.id, dx: tile.x - hit.x, dy: tile.y - hit.y };
         }
         return;
       }
@@ -1277,6 +1300,13 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           );
       }
 
+      const stampDrag = stampDragRef.current;
+      if (stampDrag && e.buttons === 1 && tile) {
+        useEditorStore
+          .getState()
+          .moveStamp(stampDrag.layerId, stampDrag.id, tile.x - stampDrag.dx, tile.y - stampDrag.dy);
+      }
+
       // Water paint stroke: connect the previous pixel to this one so fast moves leave no gaps.
       const waterStroke = waterStrokeRef.current;
       if (waterStroke && e.buttons === 1 && worldPos) {
@@ -1700,6 +1730,11 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       if (e.button === 0 && endElevation()) return;
       if (buildingDragRef.current) {
         buildingDragRef.current = null;
+        finishHistoryBatch();
+        return;
+      }
+      if (stampDragRef.current) {
+        stampDragRef.current = null;
         finishHistoryBatch();
         return;
       }

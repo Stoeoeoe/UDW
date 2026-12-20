@@ -49,6 +49,7 @@ import { createLayerDefinitionSlice, LayerDefinitionSlice } from './slices/layer
 import { createToolSlice, ToolSlice } from './slices/toolSlice';
 import { createTilePaintSlice, TilePaintSlice } from './slices/tilePaintSlice';
 import { createMapBuildingSlice, MapBuildingSlice } from './slices/mapBuildingSlice';
+import { createMapStampSlice, MapStampSlice } from './slices/mapStampSlice';
 import { createWaterSlice, WaterSlice } from './slices/waterSlice';
 import { createTilesetSlice, TilesetSlice } from './slices/tilesetSlice';
 import { createEntityInstanceSlice, EntityInstanceSlice } from './slices/entityInstanceSlice';
@@ -88,6 +89,7 @@ export interface EditorStore
     ToolSlice,
     TilePaintSlice,
     MapBuildingSlice,
+    MapStampSlice,
     WaterSlice,
     TilesetSlice,
     EntityInstanceSlice,
@@ -392,6 +394,7 @@ export const useEditorStore = create<EditorStore>()(
           ...createToolSlice(set, get, {} as never),
           ...createTilePaintSlice(set, get, {} as never),
           ...createMapBuildingSlice(set, get, {} as never),
+          ...createMapStampSlice(set, get, {} as never),
           ...createWaterSlice(set, get, {} as never),
           ...createTilesetSlice(set, get, {} as never),
           ...createEntityInstanceSlice(set, get, {} as never),
