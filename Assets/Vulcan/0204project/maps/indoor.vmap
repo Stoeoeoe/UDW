@@ -1123,6 +1123,15 @@
       "sortingLayer": "ground",
       "entities": [
         {
+          "id": "home_bed",
+          "typeId": "base:bed",
+          "position": [
+            160,
+            128
+          ],
+          "properties": {}
+        },
+        {
           "id": "ent-1797111722871",
           "typeId": "base:suzanne",
           "position": [

@@ -81,6 +81,8 @@ namespace Core.Tile.Editor
             _mapPath = _root + "/" + Path.GetFileName(_root) + ".vmap";
             _scenePath = VulcanusMapScenePostprocessor.GetScenePath(_mapPath);
             WriteAndImport(_root + "/fixture.vproj", Project("fixture"));
+            // Outdoor maps are terrain maps, drawn in their project's terrain style.
+            Assert.That(AssetDatabase.CopyAsset("Assets/Tests/Vulcanus/TerrainStyle.asset", _root + "/TerrainStyle.asset"), Is.True);
 
             var texture = new Texture2D(16, 16);
             texture.SetPixels(Enumerable.Repeat(Color.green, 256).ToArray());
@@ -260,6 +262,7 @@ namespace Core.Tile.Editor
                 case "slope": relief["slopes"][2] = 5; break;
                 case "ladder": relief["ladders"] = JArray.Parse("[{'x':0,'y':3}]"); break;
             }
+            _mapJson["metadata"]["locationType"] = "Outdoor";
             _mapJson["relief"] = relief;
             var messages = new List<string>();
             Application.LogCallback capture = (message, stack, type) => messages.Add(message);
@@ -927,6 +930,7 @@ namespace Core.Tile.Editor
             _mapJson = new JObject
             {
                 ["id"] = "test:navmap", ["name"] = "Nav", ["width"] = 4, ["height"] = 3,
+                ["metadata"] = new JObject { ["locationType"] = "Indoor" },
                 ["tilesetRefs"] = new JArray("test:nav"),
                 ["layers"] = new JArray(
                     new JObject { ["name"] = "Terrain", ["kind"] = "terrain", ["zOrder"] = 0, ["data"] = Rows((1, 2, 0), (2, 2, 0)) },
@@ -1105,7 +1109,7 @@ namespace Core.Tile.Editor
             _extraScenePaths.Add(VulcanusMapScenePostprocessor.GetScenePath(mapPath));
             File.WriteAllText(Absolute(folder + "/fixture.vproj"), Project("cold"));
             File.WriteAllText(Absolute(folder + "/tiles.vts"), "{\"id\":\"test:cold\",\"spriteSheet\":\"../sheet.png\",\"columns\":1,\"tileCount\":1}");
-            File.WriteAllText(Absolute(mapPath), "{\"id\":\"test:cold-map\",\"width\":1,\"height\":1,\"tilesetRefs\":[\"test:cold\"],\"layers\":[{\"kind\":\"terrain\",\"data\":[[0]]}]}");
+            File.WriteAllText(Absolute(mapPath), "{\"id\":\"test:cold-map\",\"metadata\":{\"locationType\":\"Indoor\"},\"width\":1,\"height\":1,\"tilesetRefs\":[\"test:cold\"],\"layers\":[{\"kind\":\"terrain\",\"data\":[[0]]}]}");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(mapPath);
             Assert.That(prefab, Is.Not.Null);
@@ -1234,7 +1238,7 @@ namespace Core.Tile.Editor
             WriteAndImport(_root + "/nested/nested.vproj", Project("nested"));
             // A source move changes ownership to the nearest project. Keep the destination map
             // valid without relying on the original project's entities or tilesets.
-            _mapJson = JObject.Parse("{\"id\":\"test:map\",\"width\":1,\"height\":1}");
+            _mapJson = JObject.Parse("{\"id\":\"test:map\",\"metadata\":{\"locationType\":\"Indoor\"},\"width\":1,\"height\":1}");
             ImportMap();
             var movedPath = _root + "/nested/" + Path.GetFileName(_mapPath);
             Assert.That(AssetDatabase.MoveAsset(_mapPath, movedPath), Is.Empty);

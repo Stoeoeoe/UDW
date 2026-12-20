@@ -1,0 +1,11 @@
+{
+  "id": "test:grass",
+  "material": "Grass",
+  "mapTerrainIds": [
+    "grass",
+    "dark_grass"
+  ],
+  "edgePriority": 2,
+  "tiles": "assets/terrain/GrassTiles.png",
+  "farmable": true
+}

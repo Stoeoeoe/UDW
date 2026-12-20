@@ -16,12 +16,13 @@ namespace Core.Tile.Editor
     /// </summary>
     public sealed class MapContentAlignmentTests
     {
-        private const string MapId = "test:map-1";
-        private const string MapSource = "Assets/Tests/Vulcanus/maps/map-1.vmap";
+        // Only interiors still draw their map as tiles; terrain maps draw it as 3D scenery.
+        private const string MapId = "test:indoor";
+        private const string MapSource = "Assets/Tests/Vulcanus/maps/indoor.vmap";
         private const int TileSize = 16;
 
         private GameObject _map;
-        private Tilemap _terrain;
+        private Tilemap[] _tilemaps;
         private int _height;
         private JObject _source;
 
@@ -31,7 +32,7 @@ namespace Core.Tile.Editor
             var world = AssetDatabase.LoadAssetAtPath<VulcanusWorldCatalog>("Assets/Tests/Vulcanus/vulcan.project.world.asset");
             _map = Object.Instantiate(world.MapBindings.Single(binding => binding.MapId == MapId).MapPrefab);
             var imported = _map.GetComponentInChildren<VulcanusImportedMap>(true);
-            _terrain = imported.TerrainTilemap;
+            _tilemaps = _map.GetComponentsInChildren<Tilemap>(true);
             _height = imported.NavigationCosts.Height;
             _source = JObject.Parse(File.ReadAllText(MapSource));
         }
@@ -44,10 +45,11 @@ namespace Core.Tile.Editor
         {
             var tile = new Vector2Int(Mathf.FloorToInt(pixelX / TileSize), Mathf.FloorToInt(pixelY / TileSize));
             var cell = new Vector3Int(tile.x, _height - 1 - tile.y, 0);
-            var sprite = _terrain.GetSprite(cell);
-            Assert.That(sprite, Is.Not.Null, $"Map {MapId} draws a terrain tile at Vulcanus tile {tile}.");
+            var drawn = _tilemaps.FirstOrDefault(tilemap => tilemap.GetSprite(cell));
+            Assert.That(drawn, Is.Not.Null, $"Map {MapId} draws a tile at Vulcanus tile {tile}.");
+            var sprite = drawn.GetSprite(cell);
             // The sprite's pivot sits at the cell's tile anchor; its rect then gives the drawn top-left corner.
-            var pivot = (Vector2)_terrain.CellToWorld(cell) + Vector2.Scale(_terrain.tileAnchor, _terrain.layoutGrid.cellSize);
+            var pivot = (Vector2)drawn.CellToWorld(cell) + Vector2.Scale(drawn.tileAnchor, drawn.layoutGrid.cellSize);
             var topLeft = pivot - sprite.pivot / sprite.pixelsPerUnit + new Vector2(0f, sprite.rect.height / sprite.pixelsPerUnit);
             return topLeft + new Vector2(pixelX / TileSize - tile.x, -(pixelY / TileSize - tile.y));
         }
@@ -64,19 +66,6 @@ namespace Core.Tile.Editor
                 var expected = DrawnPixel((float)anchor["position"]![0], (float)anchor["position"]![1]);
                 Assert.That(Vector2.Distance(anchors[id!].transform.position, expected), Is.LessThan(0.001f), $"Anchor '{id}'.");
             }
-        }
-
-        [Test]
-        public void ObjectsStandOnTheDrawnTilesVulcanusShowsThemOn()
-        {
-            var tree = _source["layers"]!.SelectMany(layer => layer["objectInstances"] ?? new JArray())
-                .First(instance => (string)instance["objectId"] == "test:tree");
-            var renderer = _map.GetComponentsInChildren<SpriteRenderer>(true)
-                .Single(each => each.name == $"test:tree_{(string)tree["id"]}");
-            var heightTiles = renderer.bounds.size.y;
-            // Its bottom edge is where Vulcanus draws the bottom of the object's footprint.
-            var bottom = DrawnPixel((float)tree["x"]!, (float)tree["y"]! + heightTiles * TileSize - 0.01f).y;
-            Assert.That(renderer.bounds.min.y, Is.EqualTo(bottom).Within(0.01f));
         }
     }
 }

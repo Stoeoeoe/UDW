@@ -17,11 +17,16 @@ namespace Core.Tile.Editor
         // Far from anything in the open scene, so only this map's colliders answer.
         private static readonly Vector3 Away = new(5000, -5000, 0);
 
-        [TestCase("test:map-1")]
-        public void EveryBakedBlockedCellIsBlockedByPhysicsAndNoOther(string mapId)
+        private static GameObject Instantiate(string mapId)
         {
             var world = AssetDatabase.LoadAssetAtPath<VulcanusWorldCatalog>("Assets/Tests/Vulcanus/vulcan.project.world.asset");
-            var instance = Object.Instantiate(world.MapBindings.Single(binding => binding.MapId == mapId).MapPrefab, Away, Quaternion.identity);
+            return Object.Instantiate(world.MapBindings.Single(binding => binding.MapId == mapId).MapPrefab, Away, Quaternion.identity);
+        }
+
+        [TestCase("test:indoor")]
+        public void EveryBakedBlockedCellIsBlockedByPhysicsAndNoOther(string mapId)
+        {
+            var instance = Instantiate(mapId);
             try
             {
                 Physics2D.SyncTransforms();
@@ -43,6 +48,36 @@ namespace Core.Tile.Editor
                             disagreements.Add($"Vulcanus tile ({x}, {grid.Height - 1 - y}): baked {baked}, physics {physics}");
                     }
                 Assert.That(blockedCount, Is.GreaterThan(0), "The map has static collision to compare.");
+                Assert.That(disagreements, Is.Empty);
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
+
+        [Test]
+        public void EveryBlockedTileOfATerrainMapHasA3DBlockerAndNoOther()
+        {
+            var instance = Instantiate("test:map-1");
+            try
+            {
+                Physics.SyncTransforms();
+                var map = instance.GetComponent<VulcanusImportedMap>();
+                var collision = instance.transform.Find("Terrain scenery/3D terrain collision");
+                var grid = map.NavigationCosts;
+                var mask = LayerMask.GetMask("Obstacles");
+                var disagreements = new List<string>();
+                var blockedCount = 0;
+                for (var y = 0; y < grid.Height; y++)
+                    for (var x = 0; x < grid.Width; x++)
+                    {
+                        // The middle half of the tile, half a level above the flat ground at level 1.
+                        var centre = collision.TransformPoint(new Vector3(x + 0.5f, y + 0.5f, -1.5f));
+                        var physics = Physics.OverlapBox(centre, Vector3.one * 0.25f, Quaternion.identity, mask, QueryTriggerInteraction.Ignore)
+                            .Any(hit => hit.transform.IsChildOf(instance.transform));
+                        var baked = grid.IsBlocked(new Vector2Int(x, y));
+                        if (baked) blockedCount++;
+                        if (baked != physics) disagreements.Add($"Tile ({x}, {y}): baked {baked}, physics {physics}");
+                    }
+                Assert.That(blockedCount, Is.GreaterThan(0), "The map has trees and ponds to compare.");
                 Assert.That(disagreements, Is.Empty);
             }
             finally { Object.DestroyImmediate(instance); }

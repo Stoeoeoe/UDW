@@ -1,0 +1,8 @@
+{
+  "id": "test:gravel",
+  "material": "Gravel",
+  "mapTerrainIds": [],
+  "edgePriority": 4,
+  "tiles": "assets/terrain/GravelTiles.png",
+  "farmable": false
+}

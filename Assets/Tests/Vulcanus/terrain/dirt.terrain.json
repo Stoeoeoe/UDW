@@ -1,0 +1,10 @@
+{
+  "id": "test:dirt",
+  "material": "Dirt",
+  "mapTerrainIds": [
+    "dirt"
+  ],
+  "edgePriority": 1,
+  "tiles": "assets/terrain/DirtTiles.png",
+  "farmable": true
+}

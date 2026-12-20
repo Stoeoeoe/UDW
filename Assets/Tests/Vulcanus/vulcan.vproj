@@ -226,5 +226,13 @@
       "name": "Scared",
       "icon": "GiScreaming"
     }
-  ]
+  ],
+  "gameLight": {
+    "shadowEast": 0.6,
+    "shadowNorth": -0.3,
+    "shadeEast": 0.6,
+    "shadeNorth": 0.3,
+    "awayTint": "#b8b8e6",
+    "shadowTint": "#bac3de"
+  }
 }

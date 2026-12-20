@@ -1,0 +1,8 @@
+{
+  "id": "test:mud",
+  "material": "Mud",
+  "mapTerrainIds": [],
+  "edgePriority": 3,
+  "tiles": "assets/terrain/MudTiles.png",
+  "farmable": true
+}

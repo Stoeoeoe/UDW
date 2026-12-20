@@ -1,0 +1,11 @@
+{
+  "id": "test:sand",
+  "material": "Sand",
+  "mapTerrainIds": [
+    "sand",
+    "lakewater"
+  ],
+  "edgePriority": 0,
+  "tiles": "assets/terrain/SandTiles.png",
+  "farmable": false
+}

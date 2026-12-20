@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Core.Catalogs;
 using Core.Catalogs.Editor;
@@ -24,19 +25,22 @@ namespace Core.Tile.Editor.Vulcanus
     {
         private const float DefaultOverlayAlpha = 0.5f;
 
-        private static TerrainMapStyle FindTerrainStyle()
+        // A Vulcanus project draws its terrain maps in the one terrain style in its folder.
+        private static TerrainMapStyle FindTerrainStyle(string projectAssetPath, string mapPath)
         {
-            var guids = AssetDatabase.FindAssets("t:" + nameof(TerrainMapStyle));
+            if (string.IsNullOrEmpty(projectAssetPath))
+                throw new InvalidOperationException($"Terrain map '{mapPath}' needs its Vulcanus project for the terrain style.");
+            var folder = Path.GetDirectoryName(projectAssetPath).Replace('\\', '/');
+            var guids = AssetDatabase.FindAssets("t:" + nameof(TerrainMapStyle), new[] { folder });
             if (guids.Length != 1)
-                throw new InvalidOperationException($"3D terrain maps need exactly one {nameof(TerrainMapStyle)} asset in the project, found {guids.Length}.");
+                throw new InvalidOperationException(
+                    $"Vulcanus project '{folder}' needs exactly one {nameof(TerrainMapStyle)} asset for its terrain maps, found {guids.Length}.");
             return AssetDatabase.LoadAssetAtPath<TerrainMapStyle>(AssetDatabase.GUIDToAssetPath(guids[0]));
         }
 
         public static void ImportMap(AssetImportContext ctx, int shorelineDistancePixels = 32)
         {
             var dto = VulcanusImportHelpers.LoadDto<MapDto>(ctx.assetPath);
-            // A map with heights is a 3D terrain map, drawn in the project's one terrain style.
-            var terrainStyle = dto.Relief != null ? FindTerrainStyle() : null;
             ctx.DependsOnCustomDependency(CatalogDiscovery.DependencyName<SpawnedObject>());
             var spawnCatalog = AssetDatabase.LoadAssetAtPath<DefinitionCatalog>(SpawnableCatalogEditor.CatalogPath);
 
@@ -54,6 +58,9 @@ namespace Core.Tile.Editor.Vulcanus
                 catalog = VulcanusProjectRegistry.FindWorldCatalogForProject(projectAssetPath);
                 if (catalog) VulcanusImportHelpers.AddDependency(ctx, AssetDatabase.GetAssetPath(catalog));
             }
+            // Every map but an interior is a 3D terrain map.
+            var indoor = dto.Metadata?.Extra.GetValueOrDefault("locationType")?.Value<string>() == "Indoor";
+            var terrainStyle = indoor ? null : FindTerrainStyle(projectAssetPath, ctx.assetPath);
 
             var mapId = !string.IsNullOrEmpty(dto.Id) ? dto.Id : VulcanusImportHelpers.GetBaseName(ctx.assetPath);
             var mapName = !string.IsNullOrEmpty(dto.Name) ? dto.Name : mapId;
@@ -139,7 +146,7 @@ namespace Core.Tile.Editor.Vulcanus
 
                 foreach (var layer in dto.Layers)
                 {
-                    if (layer.FloorSurface && (dto.Metadata?.Extra.GetValueOrDefault("locationType")?.Value<string>() != "Indoor"
+                    if (layer.FloorSurface && (!indoor
                         || !layer.Visible || layer.Data == null ||
                         !(layer.Kind.Equals("visual", StringComparison.OrdinalIgnoreCase) ||
                           layer.Kind.Equals("terrain", StringComparison.OrdinalIgnoreCase))))
@@ -150,7 +157,7 @@ namespace Core.Tile.Editor.Vulcanus
                     {
                         if (layer.Buildings.Count > 0 && !terrainStyle)
                             throw new InvalidOperationException(
-                                $"Map '{mapId}' places buildings; baked buildings stand only on maps with heights.");
+                                $"Map '{mapId}' places buildings; baked buildings stand only on outdoor maps.");
                         placedBuildings.AddRange(PlaceBuildings(ctx, layer, projectAssetPath, height));
                         continue;
                     }
@@ -277,7 +284,12 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetPlacedBuildings(placedBuildings.ToArray());
                 mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
                 mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
+                if (dto.Relief != null && indoor)
+                    throw new InvalidOperationException($"Indoor map '{mapId}' has heights, which only outdoor maps can have.");
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
+                // A terrain map without painted heights is flat ground at level 0.
+                else if (terrainStyle)
+                    mapComponent.SetRelief(new int[width * height], new TileSlope[width * height], Array.Empty<Vector2Int>());
 
                 if (terrainStyle)
                 {

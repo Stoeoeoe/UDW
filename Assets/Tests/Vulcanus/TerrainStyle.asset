@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb2a5cd7270d65441a02ae8428d42502, type: 3}
   m_Name: TerrainStyle
   m_EditorClassIdentifier: Assembly-CSharp::Core.World.TerrainMapStyle
-  terrainPalette: {fileID: -2552068270393505597, guid: 05bb99445552c14449146426064d29f9, type: 3}
+  terrainPalette: {fileID: -2552068270393505597, guid: c650e81403910be4b8b514a6cfe4a82c, type: 3}
   landMaterial: {fileID: 2100000, guid: af54b7026a2568642b4807d663636f30, type: 2}
   cliff: {fileID: 11400000, guid: 7f1f34aeedfaf9e41bc4a3e1d702e70b, type: 2}
   cliffMaterial: {fileID: 2100000, guid: d5fd3ceef3806124ea2d0f45d426c30b, type: 2}
@@ -54,7 +54,7 @@ MonoBehaviour:
     lightLandVolume: 0.25
     landSoundLead: 0.08
   hybridMaterial: {fileID: 2100000, guid: 1773d25738f8b10419e1c0a084aeefd0, type: 2}
-  tree: {fileID: 6972140575580363437, guid: 9c6dd83adfc4bb2499b89533017e6920, type: 3}
+  tree: {fileID: 6972140575580363437, guid: e6ca0b1f1d93d684988ee2de73f99abc, type: 3}
   treeGroundPixel: {x: 16, y: 16}
   treeProxy:
     trunkRadius: 0.15
@@ -62,15 +62,6 @@ MonoBehaviour:
     canopyRadius: 0.75
     canopyCenter: 2.9
     canopyHalfHeight: 2.15
-  seaProfile: {fileID: 11400000, guid: 77659a698a2ff944ea8f74f96496376b, type: 2}
+  seaProfile: {fileID: 11400000, guid: b5fca509c1b85b44d950ae6ce606ec29, type: 2}
   oceanMaterial: {fileID: 2100000, guid: 10af24adce9381e4a8f84c5d9e10b3e7, type: 2}
   pondMaterial: {fileID: 2100000, guid: 1bf3b4767e244ba88084fa4905abb981, type: 2}
-  houseKit: {fileID: 2800000, guid: bf1a4fcd39ccd2a4b92aa2d69f403822, type: 3}
-  houseMaterial: {fileID: 2100000, guid: dade99d1191e46841a81b6ef738a2fc8, type: 2}
-  house:
-    origin: {x: 45, y: 50}
-    width: 6
-    depth: 5
-    wallRows: 3
-    doorColumn: 3
-    windowColumns: 0100000004000000i

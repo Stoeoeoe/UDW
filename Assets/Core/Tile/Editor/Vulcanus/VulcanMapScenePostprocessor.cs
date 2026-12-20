@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Core.Catalogs.Editor;
+using Core.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -10,7 +11,8 @@ namespace Core.Tile.Editor.Vulcanus
 {
     /// <summary>
     /// After a .vmap is imported, ensures a corresponding scene exists containing the map
-    /// prefab and is registered in Build Settings. The scene is created exactly once and never
+    /// prefab, and for a 3D terrain map the low-res camera, and is registered in Build Settings. The scene is created
+    /// exactly once and never
     /// touched again — the map prefab is the authoritative source of content. Test maps get
     /// their scenes in the test folder, for play tests, and stay out of Build Settings.
     /// </summary>
@@ -18,6 +20,7 @@ namespace Core.Tile.Editor.Vulcanus
     {
         private const string SceneOutputFolder = "Assets/Scenes/Maps";
         internal const string TestSceneFolder = CatalogAssetDiscovery.TestFolder + "/Scenes";
+        internal const string LowResCameraPath = "Assets/Core/World/LowResCamera.prefab";
 
         internal static string GetScenePath(string mapAssetPath) =>
             $"{SceneFolder(mapAssetPath)}/{Path.GetFileNameWithoutExtension(mapAssetPath)}.unity";
@@ -68,6 +71,9 @@ namespace Core.Tile.Editor.Vulcanus
                     // Place the imported prefab inside the generated wrapper.
                     var instance = (GameObject)PrefabUtility.InstantiatePrefab(mapPrefab, scene);
                     instance.name = mapPrefab.name;
+                    if (mapPrefab.GetComponent<TerrainMap>())
+                        PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(LowResCameraPath)
+                            ?? throw new InvalidOperationException($"Terrain map scenes need the camera '{LowResCameraPath}'."), scene);
                     if (!EditorSceneManager.SaveScene(scene, scenePath))
                         throw new InvalidOperationException($"Could not save map scene '{scenePath}'.");
                 }

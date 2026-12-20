@@ -1,0 +1,8 @@
+{
+  "id": "test:cobblestone",
+  "material": "Cobblestone",
+  "mapTerrainIds": [],
+  "edgePriority": 7,
+  "tiles": "assets/terrain/CobblestoneTiles.png",
+  "farmable": false
+}

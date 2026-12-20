@@ -1,0 +1,19 @@
+{
+  "id": "test:terrain",
+  "edgeWidth": 2,
+  "edgeRoughness": 0.5,
+  "tilledTiles": "assets/terrain/TilledTiles.png",
+  "wateredTiles": "assets/terrain/WateredTiles.png",
+  "rimTint": "#B8BDDB",
+  "farmlandEdgeTint": "#998C8C",
+  "surfaces": [
+    "terrain/sand.terrain.json",
+    "terrain/dirt.terrain.json",
+    "terrain/grass.terrain.json",
+    "terrain/mud.terrain.json",
+    "terrain/gravel.terrain.json",
+    "terrain/stone.terrain.json",
+    "terrain/forest-floor.terrain.json",
+    "terrain/cobblestone.terrain.json"
+  ]
+}
