@@ -124,8 +124,7 @@ namespace Core.World
             collision.transform.SetParent(sceneryRoot, false);
             collision.transform.localPosition = Origin;
             physicalTerrain = collision.GetComponent<MeshCollider>();
-            physicalTerrain.sharedMesh = island == null ? TerrainCollision.Build(heights, maps)
-                : IslandCliffCollision.Build(map.MapId, heights, maps, curves, style.cliff);
+            physicalTerrain.sharedMesh = CliffCollision.Build(heights, maps, curves, style.cliff);
             if (source.HouseLevel is { } houseLevel)
                 TerrainCollision.CreateHouse(collision.transform, style.house, houseLevel);
             foreach (var standing in source.Buildings)
