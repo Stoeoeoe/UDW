@@ -20,6 +20,7 @@ function wilderness() {
     objectIds: new Set(['base:tree']),
     entityIds: new Set(['base:foraging-spot']),
     buildings: [],
+    buildingExtents: {},
   };
   return { specification, resources };
 }

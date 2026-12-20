@@ -7,6 +7,7 @@ import { buildingColorFilter, inkBuildingSilhouette, inkGeometryEdges, type Geom
 import { blockHeight, exteriorTiles } from '../../../lib/buildings/exterior';
 import {
   exteriorBakeManifest,
+  standingExtent,
   gameLit,
   heightImage,
   normalImage,
@@ -229,7 +230,10 @@ export async function bakeExterior(building: Building, kit: ArchitectureKit) {
     const seasons = await seasonColors(building, kit, color);
     const prefix = useEditorStore.getState().project?.idPrefix;
     const folder = `buildings/baked/${resourceIdToFileStem(building.id, prefix)}`;
-    const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile, heights.corner, seasons.map(({ season }) => season));
+    const north = Math.max(...building.massing!.blocks.map((block) => block.y + block.depth));
+    const extent = standingExtent(heights.image, heights.width, heights.height, kit.pixelsPerTile, heights.corner, north);
+    const manifest = exteriorBakeManifest(building, view, kit.pixelsPerTile, heights.corner, extent,
+      seasons.map(({ season }) => season));
     await fileSystem.saveProjectFile(`${folder}/exterior.png`, await png(color.data, view.width, view.height));
     for (const { season, color: seasonal } of seasons)
       await fileSystem.saveProjectFile(`${folder}/exterior_${season}.png`, await png(seasonal.data, view.width, view.height));

@@ -42,6 +42,18 @@
       "properties": { "x": { "type": "integer" }, "z": { "type": "integer" } },
       "additionalProperties": false
     },
+    "extent": {
+      "type": "object",
+      "description": "The tiles anything of the building stands over, which can reach past its footprint, such as a kit module beside it: x east and y south of the footprint's north-west cell. Island planning keeps this clear.",
+      "required": ["x", "y", "width", "depth"],
+      "properties": {
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "width": { "type": "integer", "minimum": 1 },
+        "depth": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
     "interiorMapId": { "type": "string", "description": "The building's interior map, once baked." }
   },
   "additionalProperties": false,

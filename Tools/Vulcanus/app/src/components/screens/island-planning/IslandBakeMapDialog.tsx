@@ -1,3 +1,4 @@
+import { loadBakedExtents } from '../../../lib/buildings/bakedExtents';
 import { useMemo, useState } from 'react';
 import {
   FormControl,
@@ -78,6 +79,7 @@ export function IslandBakeMapDialog({
         objects: state.objects,
         entityTypes: state.entityTypes,
         buildings: state.buildings,
+        buildingExtents: await loadBakedExtents(state.buildings, state.project.idPrefix),
         terrainDefinition: state.layerDefinitions.find(({ type }) => type === 'terrain'),
       });
       const saved = await state.saveNewMap(map);

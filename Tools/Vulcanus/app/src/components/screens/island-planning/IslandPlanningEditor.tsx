@@ -1,3 +1,4 @@
+import { loadBakedExtents } from '../../../lib/buildings/bakedExtents';
 import { isIslandBuilding } from '../../../lib/islandBuildingFeature';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { prettifyError, ZodError } from 'zod';
@@ -87,12 +88,13 @@ const message = (error: unknown) =>
     : error instanceof Error
       ? error.message
       : String(error);
-const assetCatalogs = () => {
-  const { objects, entityTypes, buildings } = useEditorStore.getState();
+const assetCatalogs = async () => {
+  const { objects, entityTypes, buildings, project } = useEditorStore.getState();
   return {
     objectIds: new Set(objects.map(({ id }) => id)),
     entityIds: new Set(entityTypes.map(({ id }) => id)),
     buildings,
+    buildingExtents: await loadBakedExtents(buildings, project?.idPrefix),
   };
 };
 
@@ -115,7 +117,7 @@ async function generateRuns(
   specification: IslandSpecification,
   seeds: number[],
 ): Promise<IslandCandidate[]> {
-  const resources = { definitions: useEditorStore.getState().islandElements, ...assetCatalogs() };
+  const resources = { definitions: useEditorStore.getState().islandElements, ...(await assetCatalogs()) };
   return fileSystem.isElectron()
     ? window.ipcRenderer.invoke('app:island-planning-generate', { specification, resources, seeds })
     : generateIslandCandidates(specification, resources, seeds);
@@ -977,6 +979,7 @@ function ArchetypeDraftPreview({
         objects: state.objects,
         entityTypes: state.entityTypes,
         buildings: state.buildings,
+        buildingExtents: await loadBakedExtents(state.buildings, state.project.idPrefix),
         terrainDefinition: state.layerDefinitions.find(({ type }) => type === 'terrain'),
       });
       await state.overwriteMap(map);
@@ -1177,7 +1180,7 @@ function CandidateEditor({
         `${namespace}:${specification.id.split(':')[1]}-seed-${seed}-${crypto.randomUUID().slice(0, 8)}`;
       if (saved.some((entry) => entry.id === id && entry !== record))
         throw new Error(`Candidate ${id} already exists.`);
-      const checked = validateIslandCandidate(candidate, assetCatalogs());
+      const checked = validateIslandCandidate(candidate, await assetCatalogs());
       if (curated && checked.status !== 'valid')
         throw new Error('The candidate must pass planner validation before curation.');
       const value = islandCandidateResourceSchema.parse({

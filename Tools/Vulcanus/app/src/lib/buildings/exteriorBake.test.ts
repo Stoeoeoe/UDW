@@ -8,6 +8,7 @@ import {
   outlineFaces,
   pixelDistances,
   screenUv,
+  standingExtent,
   standingHeights,
   type BakeView,
 } from './exteriorBake';
@@ -180,5 +181,18 @@ describe('gameLit', () => {
     expect(red(1, 1)).toBe(100);
     // West of the column the march meets nothing.
     expect(red(0, 1)).toBe(200);
+  });
+});
+
+describe('standingExtent', () => {
+  it('spans every tile something stands over, counted from the footprint, past the footprint where pieces reach', () => {
+    // Two texels per tile, the image's corner a tile west and two tiles north of the scene's origin, whose footprint
+    // edge lies three tiles north of it: texels stand in the image's first column and its last row.
+    const [width, height] = [8, 6];
+    const image = new Uint8ClampedArray(width * height * 4);
+    image[4 * (0 * width + 0) + 3] = 255;
+    image[4 * (5 * width + 7) + 3] = 255;
+    expect(standingExtent(image, width, height, 2, { x: -1, z: -2 }, 3)).toEqual({ x: -1, y: 1, width: 4, depth: 3 });
+    expect(() => standingExtent(new Uint8ClampedArray(16), 2, 2, 2, { x: 0, z: 0 }, 1)).toThrow(/Nothing stands/);
   });
 });

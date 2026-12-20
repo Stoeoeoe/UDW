@@ -1,7 +1,10 @@
 import type { Building } from '../types/building';
+import type { BuildingExtent } from './buildings/exteriorBake';
+import { islandBuildingShape } from './islandBuildingFeature';
 import type { ObjectDefinition } from '../types/object';
 import type {
   Anchor,
+  BuildingInstance,
   EntityInstance,
   EntityType,
   Layer,
@@ -136,6 +139,7 @@ interface BakeOptions {
   objects: ObjectDefinition[];
   entityTypes: EntityType[];
   buildings: Building[];
+  buildingExtents: Readonly<Record<string, BuildingExtent>>;
   terrainDefinition?: LayerDefinition;
 }
 
@@ -150,6 +154,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     objects,
     entityTypes,
     buildings,
+    buildingExtents,
     terrainDefinition,
   } = options;
   if (!record.candidate.curated) throw new Error('Curate the island candidate before baking.');
@@ -162,6 +167,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     objectIds: new Set(objectIndex.keys()),
     entityIds: new Set(entityIndex.keys()),
     buildings,
+    buildingExtents,
   });
   if (candidate.status !== 'valid')
     throw new Error('The curated island must still pass validation before baking.');
@@ -230,6 +236,8 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     zOrder: (terrainDefinition?.zIndex ?? 0) + 1,
   };
   const objectInstances: MapObjectInstance[] = [];
+  const placedBuildings: BuildingInstance[] = [];
+  const buildingIndex = new Map(buildings.map((building) => [building.id, building]));
   const entities: EntityInstance[] = [];
   const anchors: Anchor[] = [];
   const paths: Path[] = [];
@@ -301,6 +309,16 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
           );
         });
       }
+    }
+    if (definition.placement.kind === 'building') {
+      const building = buildingIndex.get(definition.placement.building);
+      if (!building) throw new Error(`${instance.id} places missing building ${definition.placement.building}.`);
+      // The planner keeps the tile before the door; the footprint's north-west cell lies the entrance's offset from the door.
+      const { front } = islandBuildingShape(building, buildingExtents[building.id]);
+      const [doorX, doorY] = mapTile({ x: instance.anchor.x - front.x, y: instance.anchor.y - front.y });
+      const { entrance } = building.massing!;
+      placedBuildings.push({ id: instanceId, buildingId: building.id, x: doorX - entrance.x, y: doorY - entrance.y });
+      continue;
     }
     if (definition.placement.kind !== 'population') continue;
     const { asset } = definition.placement;
@@ -408,6 +426,20 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       : []),
     ...pondLayer(candidate, definitions, terrainDefinition?.zIndex ?? 0),
     ...(objectInstances.length ? [{ ...scenery, objectInstances }] : []),
+    ...(placedBuildings.length
+      ? [
+          {
+            id: 'island-buildings',
+            name: 'Buildings',
+            kind: 'building' as const,
+            visible: true,
+            locked: false,
+            opacity: 1,
+            zOrder: scenery.zOrder,
+            buildings: placedBuildings,
+          },
+        ]
+      : []),
   ];
   if (relief) layers.push(createElevationLayer(layers));
 

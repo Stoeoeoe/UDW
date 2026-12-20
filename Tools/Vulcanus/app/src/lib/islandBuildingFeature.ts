@@ -1,4 +1,5 @@
 import type { Building } from '../types/building';
+import type { BuildingExtent } from './buildings/exteriorBake';
 import { footprintCells } from './buildings/mapPlacement';
 import { condition } from './islandConstraints';
 import { registerIslandFeature } from './islandFeatureModule';
@@ -9,11 +10,13 @@ import type { Tile } from './islandPlanningModel';
 export const BuildingMargin = 1;
 
 /**
- * A building as the planner places it, in island tiles (y runs north) from its door: the tiles its footprint covers
- * and the step from the door to the tile before it.
+ * A building as the planner places it, in island tiles (y runs north) from its door: the tiles its footprint covers,
+ * the tiles anything of its baked exterior stands over, which may reach past the footprint, and the step from the
+ * door to the tile before it.
  */
 export interface IslandBuildingShape {
   cells: Tile[];
+  extent: Tile[];
   front: Tile;
 }
 
@@ -30,14 +33,18 @@ const sideSteps = {
   west: { x: -1, y: 0 },
 };
 
-export function islandBuildingShape(building: Building): IslandBuildingShape {
+/** The building's shape from its massing and the extent its exterior bake recorded. */
+export function islandBuildingShape(building: Building, extent: BuildingExtent | undefined): IslandBuildingShape {
   if (!isIslandBuilding(building))
     throw new Error(`${building.name} needs a massing and no interior map to stand on an island.`);
+  if (!extent)
+    throw new Error(`Bake ${building.name}'s exterior in the building editor before placing it on an island.`);
   const { entrance } = building.massing!;
-  return {
-    cells: footprintCells(building).map(({ x, y }) => ({ x: x - entrance.x, y: entrance.y - y })),
-    front: sideSteps[entrance.side],
-  };
+  const fromDoor = ({ x, y }: Tile) => ({ x: x - entrance.x, y: entrance.y - y });
+  const covered: Tile[] = [];
+  for (let y = extent.y; y < extent.y + extent.depth; y++)
+    for (let x = extent.x; x < extent.x + extent.width; x++) covered.push(fromDoor({ x, y }));
+  return { cells: footprintCells(building).map(fromDoor), extent: covered, front: sideSteps[entrance.side] };
 }
 
 export const buildingFeature = registerIslandFeature({
@@ -45,12 +52,17 @@ export const buildingFeature = registerIslandFeature({
   stage: 'access',
   providesLandAccess: true,
   plan({ id, definition }, { width, height, inside, free, random, buildingShape }) {
-    const { cells, front } = buildingShape(definition);
+    const { cells, extent, front } = buildingShape(definition);
     const sites = random(`building/${id}`);
-    const reach = Math.max(...cells.map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y)))) + BuildingMargin + 1;
+    const reach =
+      Math.max(...[...cells, ...extent].map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y)))) + BuildingMargin + 1;
     for (const door of buildingSites(width, height, reach, sites)) {
-      const footprint = cells.map(({ x, y }) => ({ x: door.x + x, y: door.y + y }));
-      const area = grow(footprint, BuildingMargin);
+      const at = ({ x, y }: Tile) => ({ x: door.x + x, y: door.y + y });
+      const footprint = cells.map(at);
+      const level = grow(footprint, BuildingMargin);
+      const keys = new Set(level.map(key));
+      // What stands past the footprint, such as a kit module beside it, keeps its ground clear too.
+      const area = [...level, ...extent.map(at).filter((tile) => !keys.has(key(tile)))];
       if (!area.every((tile) => inside(tile) && free(tile))) continue;
       const covered = new Set(footprint.map(key));
       const entry = { x: door.x + front.x, y: door.y + front.y };
@@ -58,7 +70,7 @@ export const buildingFeature = registerIslandFeature({
         // The building stands on land the island keeps level for it and its margin; trails end before its door.
         requirements: { land: area, water: [], dirt: [] },
         reserve: area,
-        level: area,
+        level,
         landAccess: entry,
         instance: {
           anchor: entry,
@@ -73,8 +85,9 @@ export const buildingFeature = registerIslandFeature({
     return undefined;
   },
   assess({ id }, { width, elevation, slopes, instancesFor }) {
-    return instancesFor(id).map(({ footprint, clearance }) => {
-      const area = [...footprint, ...clearance];
+    return instancesFor(id).map(({ footprint }) => {
+      // The footprint and its margin; ground under what reaches past them need not be level.
+      const area = grow(footprint, BuildingMargin);
       const levels = area.map((tile) => elevation?.[tileIndex(tile, width)]);
       const level =
         !elevation ||

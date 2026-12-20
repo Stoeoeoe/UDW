@@ -170,12 +170,39 @@ export function heightImage(top: Float32Array, bottom: Float32Array, width: numb
   return data;
 }
 
+/** Tiles from a building's footprint's north-west cell, x east and y south: the area something of it stands over. */
+export interface BuildingExtent {
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+}
+
+/**
+ * The tiles anything in a height image stands over, as `heightImage` writes it with its north-west corner at the scene's
+ * `corner`. The scene's origin is the blocks' south-west corner, `north` tiles south of the footprint's north edge.
+ */
+export function standingExtent(image: Uint8ClampedArray, width: number, height: number, pixelsPerTile: number,
+  corner: { x: number; z: number }, north: number): BuildingExtent {
+  let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (!image[4 * (y * width + x) + 3]) continue;
+      const tileX = Math.floor(corner.x + (x + 0.5) / pixelsPerTile);
+      const tileY = Math.floor(corner.z + north + (y + 0.5) / pixelsPerTile);
+      [minX, maxX, minY, maxY] = [Math.min(minX, tileX), Math.max(maxX, tileX), Math.min(minY, tileY), Math.max(maxY, tileY)];
+    }
+  if (minX > maxX) throw new Error('Nothing stands in the height image.');
+  return { x: minX, y: minY, width: maxX - minX + 1, depth: maxY - minY + 1 };
+}
+
 /**
  * The bake's description for the game: its image on screen, the tiles it stands on, where the mesh's origin is, where
- * the height image's north-west corner lies in the scene and the `seasons` with a colour image of their own.
+ * the height image's north-west corner lies in the scene, the tiles anything of it stands over (`extent`, for planning
+ * where it fits) and the `seasons` with a colour image of their own.
  */
 export function exteriorBakeManifest(building: Building, view: BakeView, pixelsPerTile: number,
-  heights: { x: number; z: number }, seasons: readonly Season[] = []) {
+  heights: { x: number; z: number }, extent: BuildingExtent, seasons: readonly Season[] = []) {
   const massing = building.massing;
   if (!massing) throw new Error(`${building.name} has no massing to bake.`);
   return {
@@ -187,6 +214,7 @@ export function exteriorBakeManifest(building: Building, view: BakeView, pixelsP
     footprint: footprintCells(building),
     entrance: { x: massing.entrance.x, y: massing.entrance.y },
     heights,
+    extent,
     ...(seasons.length > 0 && { seasons: [...seasons] }),
     ...(building.interiorMapId && { interiorMapId: building.interiorMapId }),
   };

@@ -44,6 +44,7 @@ import type { IslandFeaturePlan, PreparedIslandFeature } from './islandFeatureMo
 import { prepareIslandFeatures } from './islandFeatureRegistry';
 import { islandBuildingShape, type IslandBuildingShape } from './islandBuildingFeature';
 import type { Building } from '../types/building';
+import type { BuildingExtent } from './buildings/exteriorBake';
 import {
   boundedWalkNetwork,
   connectWalkingStops,
@@ -64,6 +65,8 @@ export interface IslandPlanningResources {
   objectIds: ReadonlySet<string>;
   entityIds: ReadonlySet<string>;
   buildings: readonly Building[];
+  /** The extents the buildings' exterior bakes recorded, by building ID. */
+  buildingExtents: Readonly<Record<string, BuildingExtent>>;
 }
 
 interface ResolvedRequest {
@@ -145,7 +148,7 @@ function resolve(
         const { building: buildingId } = definition.placement;
         const building = resources.buildings.find(({ id }) => id === buildingId);
         if (!building) throw new Error(`${definition.id} refers to missing building ${buildingId}.`);
-        buildingShapes.set(definition.id, islandBuildingShape(building));
+        buildingShapes.set(definition.id, islandBuildingShape(building, resources.buildingExtents[buildingId]));
       }
       if (request.placement.kind === 'population' && request.placement.distribution.kind === 'site') {
         for (const { object } of request.placement.distribution.scenery ?? []) {

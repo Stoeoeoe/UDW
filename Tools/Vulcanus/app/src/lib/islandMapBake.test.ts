@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { Building } from '../types/building';
 import type { ObjectDefinition } from '../types/object';
 import type { EntityType, Tileset } from '../types/schema';
 import { bakeIslandMap, islandBakeSurfaceOptions, selectQuickTestIslandTileset } from './islandMapBake';
@@ -58,6 +59,7 @@ describe('baking a curated Wilderness Island', () => {
       objectIds: new Set([object, ...decorations].map(({ id }) => id)),
       entityIds: new Set([entity.id, suzanne.id]),
       buildings: [],
+      buildingExtents: {},
     };
     const islands = generateIslandCandidates(specification, resources, [42, 7]);
     const candidate = islands.find(({ provenance }) => provenance.seed === 42)!;
@@ -127,6 +129,7 @@ describe('baking a curated Wilderness Island', () => {
       objects: [object, ...decorations],
       entityTypes: [entity, suzanne],
       buildings: [],
+      buildingExtents: {},
       palette: {
         sea: 'lakewater',
         shallows: 'lakewater',
@@ -245,7 +248,7 @@ describe('baking a curated Wilderness Island', () => {
     const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
     const [candidate] = generateIslandCandidates(
       specification,
-      { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]), buildings: [] },
+      { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]), buildings: [], buildingExtents: {} },
       [42],
     );
     const record = {
@@ -266,6 +269,7 @@ describe('baking a curated Wilderness Island', () => {
       objects: [object],
       entityTypes: [entity],
       buildings: [],
+      buildingExtents: {},
       palette,
     });
     const roundTrip = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map))));
@@ -305,5 +309,66 @@ describe('baking a curated Wilderness Island', () => {
     }));
     expect(legacyBake.layers.find((layer) => layer.kind === 'elevation')).toEqual(elevationLayer);
     expect(legacyBake.relief).toEqual(map.relief);
+  });
+});
+
+describe('baking an island with a building', () => {
+  it('places the building on the buildings layer with its door on the tile before which the trail ends', () => {
+    const cottage = {
+      formatVersion: 1,
+      id: 'test:cottage',
+      name: 'Cottage',
+      kit: 'test:kit',
+      floors: [],
+      roof: {},
+      massing: {
+        blocks: [{ id: 'main', x: 0, y: 0, width: 4, depth: 3, storeys: 1, roof: { kind: 'flat' } }],
+        entrance: { id: 'front', x: 1, y: 2, side: 'south' },
+      },
+    } as Building;
+    const { specification, definitions } = wildernessExample('base');
+    definitions.push({
+      id: 'base:test-cottage',
+      name: 'Cottage',
+      tags: ['building'],
+      placement: { kind: 'building', building: cottage.id },
+    });
+    specification.intent.requests.push({
+      id: 'house',
+      definition: 'base:test-cottage',
+      count: { allowed: { min: 1, max: 1 } },
+      placement: { kind: 'building' },
+    });
+    const object = fixture<ObjectDefinition>('objects/tree.object.json');
+    const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
+    const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
+    const [candidate] = generateIslandCandidates(
+      specification,
+      { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]), buildings: [cottage], buildingExtents: { [cottage.id]: { x: 0, y: 0, width: 4, depth: 3 } } },
+      [7],
+    );
+    const record = { id: 'base:cottage-island', name: 'Cottage Island', candidate: { ...candidate, curated: true } };
+    const { baseTileset, palette } = selectQuickTestIslandTileset(record, [tileset]);
+    const options = {
+      id: 'base:cottage-island',
+      name: 'Cottage Island',
+      tileSize: 16,
+      baseTileset,
+      tilesets: new Map([[tileset.id, tileset]]),
+      objects: [object],
+      entityTypes: [entity],
+      buildings: [cottage],
+      buildingExtents: { [cottage.id]: { x: 0, y: 0, width: 4, depth: 3 } },
+      palette,
+    };
+    const map = bakeIslandMap(record, options);
+
+    const house = candidate.instances.find(({ request }) => request === 'house')!;
+    // The door stands a tile north of the kept tile; in map rows, north is one row up.
+    const door = { x: house.anchor.x, y: candidate.height - 1 - (house.anchor.y + 1) };
+    expect(map.layers.filter(({ kind }) => kind === 'building').map(({ buildings }) => buildings)).toEqual([
+      [{ id: 'house-0', buildingId: cottage.id, x: door.x - 1, y: door.y - 2 }],
+    ]);
+    expect(() => bakeIslandMap(record, { ...options, buildings: [], buildingExtents: {} })).toThrow(/missing building test:cottage/);
   });
 });
