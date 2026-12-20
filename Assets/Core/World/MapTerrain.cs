@@ -60,6 +60,9 @@ namespace Core.World
         /// <summary>Collision-free objects drawn at their exact ground points in map coordinates.</summary>
         public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> Decorations { get; }
 
+        /// <summary>Tile art the ground paints over its materials.</summary>
+        public IReadOnlyList<VulcanusImportedMap.PlacedStamp> Stamps { get; }
+
         /// <summary>Names and ground points of generated features awaiting their final assets.</summary>
         public IReadOnlyList<(string Name, Vector2 GroundPoint)> Placeholders { get; }
 
@@ -170,6 +173,7 @@ namespace Core.World
             }
             Trees = trees;
             Decorations = decorations;
+            Stamps = map.Stamps;
         }
 
         /// <summary>The drawn water layers' masks as one pixel map of numbered ponds (<see cref="PondWater"/>).</summary>

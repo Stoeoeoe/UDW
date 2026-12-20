@@ -73,6 +73,42 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void AStampDrawsItsPixelsOverTheGroundInTheirAuthoredColourAndKeepsItsTransparentOnes()
+        {
+            // A two-tile sheet: a red tile, then a clear tile with one half-transparent blue texel at its bottom left.
+            var red = new Color32(200, 0, 0, 255);
+            var sheet = new Texture2D(32, 16, TextureFormat.RGBA32, false);
+            var art = new Color32[32 * 16];
+            for (var y = 0; y < 16; y++)
+            for (var x = 0; x < 32; x++)
+                art[y * 32 + x] = x < 16 ? red : new Color32(0, 0, 0, 0);
+            art[16] = new Color32(0, 0, 200, 128);
+            sheet.SetPixels32(art);
+            sheet.Apply();
+            _created.Add(sheet);
+
+            // Ground of three by two tiles; the stamp covers the top row's two east tiles.
+            const int width = 48;
+            var grey = new Color32(100, 100, 100, 255);
+            var ground = Enumerable.Repeat(grey, width * 32).ToArray();
+            GroundPainter.PaintStamps(ground, width, new[]
+            {
+                new Core.Tile.Vulcanus.VulcanusImportedMap.PlacedStamp
+                    { instanceId = "flowers", sheet = sheet, pixels = new RectInt(0, 0, 32, 16), tile = new Vector2Int(1, 1) },
+            });
+
+            Assert.That(ground[16 * width + 16], Is.EqualTo(red), "The red tile lies on the stamp's first tile.");
+            Assert.That(ground[31 * width + 31], Is.EqualTo(red));
+            Assert.That(ground[16 * width + 15], Is.EqualTo(grey), "The ground west of the stamp is untouched.");
+            Assert.That(ground[15 * width + 16], Is.EqualTo(grey), "The ground south of the stamp is untouched.");
+            Assert.That(ground[20 * width + 40], Is.EqualTo(grey), "Clear texels keep the ground.");
+            var blended = ground[16 * width + 32];
+            Assert.That(blended.r, Is.InRange(49, 51), "A half-transparent texel blends halfway over the ground.");
+            Assert.That(blended.b, Is.InRange(149, 151));
+            Assert.That(blended.a, Is.EqualTo(255), "The ground stays opaque.");
+        }
+
+        [Test]
         public void GrassVariationFollowsTheBakedMoistureOfEachTile()
         {
             var dryGrass = new Color32(215, 170, 90, 255);

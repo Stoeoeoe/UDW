@@ -125,6 +125,18 @@ namespace Core.Tile.Vulcanus
 
         [SerializeField] private PlacedBuilding[] placedBuildings = Array.Empty<PlacedBuilding>();
 
+        /// <summary>Tile art painted on the ground: a pixel rectangle of a tileset's sheet over the map tiles from <c>tile</c> up and right.</summary>
+        [Serializable]
+        public struct PlacedStamp
+        {
+            public string instanceId;
+            public Texture2D sheet;
+            public RectInt pixels;
+            public Vector2Int tile;
+        }
+
+        [SerializeField] private PlacedStamp[] stamps = Array.Empty<PlacedStamp>();
+
         private Dictionary<Vector2Int, TerrainType> _terrainByCoord;
 
         public string MapId => mapId;
@@ -159,6 +171,8 @@ namespace Core.Tile.Vulcanus
         public void SetPlacedObjects(PlacedObject[] objects) => placedObjects = objects;
         public IReadOnlyList<PlacedBuilding> PlacedBuildings => placedBuildings;
         public void SetPlacedBuildings(PlacedBuilding[] buildings) => placedBuildings = buildings;
+        public IReadOnlyList<PlacedStamp> Stamps => stamps;
+        public void SetStamps(PlacedStamp[] placed) => stamps = placed;
 
         /// <summary>The baked island's roads as curves (<see cref="RoadPath"/>); empty on other maps.</summary>
         public IReadOnlyList<RoadPath> Roads => roads;

@@ -248,6 +248,22 @@ namespace Core.Tile.Editor
             Assert.That(values[1 * 32 + 1], Is.EqualTo(0));
         }
 
+        [Test]
+        public void StampsOnAnIndoorMapFailAtTheImportBoundary()
+        {
+            _mapJson["layers"].Last!.AddAfterSelf(JObject.Parse(
+                "{'name':'Flowers','kind':'stamp','stamps':[{'id':'patch','tilesetId':'test:tiles','tileX':0,'tileY':0,'width':1,'height':1,'x':1,'y':1}]}"));
+            var messages = new List<string>();
+            Application.LogCallback capture = (message, stack, type) => messages.Add(message);
+            var previous = LogAssert.ignoreFailingMessages;
+            LogAssert.ignoreFailingMessages = true;
+            Application.logMessageReceived += capture;
+            try { WriteAndImport(_mapPath, _mapJson.ToString()); }
+            finally { Application.logMessageReceived -= capture; LogAssert.ignoreFailingMessages = previous; }
+            Assert.That(messages.Any(message => message.Contains("places stamps, which lie only on outdoor maps")), Is.True,
+                string.Join("\n", messages));
+        }
+
         [TestCase("levels", "relief levels and slopes for all 16 tiles")]
         [TestCase("slope", "unknown relief slope 5 at tile 2,0")]
         [TestCase("ladder", "ladder at 0,3 with no tile above it")]

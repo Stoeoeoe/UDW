@@ -276,6 +276,25 @@ namespace Core.Tile.Editor.Vulcanus
 
         // Building layers (kind == "building")
         [JsonProperty("buildings")] public List<BuildingInstanceDto> Buildings { get; set; } = new();
+
+        // Stamp layers (kind == "stamp")
+        [JsonProperty("stamps")] public List<StampInstanceDto> Stamps { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Tile art on the ground: the tileset rectangle (tileX, tileY, width, height) in tiles, its north-west tile on the
+    /// map tile (x, y), rows counted down.
+    /// </summary>
+    internal class StampInstanceDto
+    {
+        [JsonProperty("id")] public string Id { get; set; }
+        [JsonProperty("tilesetId")] public string TilesetId { get; set; }
+        [JsonProperty("tileX")] public int TileX { get; set; }
+        [JsonProperty("tileY")] public int TileY { get; set; }
+        [JsonProperty("width")] public int Width { get; set; }
+        [JsonProperty("height")] public int Height { get; set; }
+        [JsonProperty("x")] public int X { get; set; }
+        [JsonProperty("y")] public int Y { get; set; }
     }
 
     /// <summary>A building placed on the map, with its footprint's north-west tile at (x, y), y down.</summary>

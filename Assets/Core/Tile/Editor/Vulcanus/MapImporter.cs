@@ -140,6 +140,7 @@ namespace Core.Tile.Editor.Vulcanus
                 var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
                 var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
                 var placedBuildings = new List<VulcanusImportedMap.PlacedBuilding>();
+                var stamps = new List<VulcanusImportedMap.PlacedStamp>();
                 var floorSurfaces = new List<Tilemap>();
                 var floorSupport = new List<BoxCollider>();
                 var flatWalls = terrainStyle ? null : new List<Collider2D>();
@@ -159,6 +160,14 @@ namespace Core.Tile.Editor.Vulcanus
                             throw new InvalidOperationException(
                                 $"Map '{mapId}' places buildings; baked buildings stand only on outdoor maps.");
                         placedBuildings.AddRange(PlaceBuildings(ctx, layer, projectAssetPath, height));
+                        continue;
+                    }
+
+                    if (string.Equals(layer.Kind, "stamp", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (layer.Stamps.Count > 0 && !terrainStyle)
+                            throw new InvalidOperationException($"Map '{mapId}' places stamps, which lie only on outdoor maps.");
+                        stamps.AddRange(PlaceStamps(ctx, layer, tilesetPaths, mapId, width, height, tileSize));
                         continue;
                     }
 
@@ -282,6 +291,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
                 mapComponent.SetPlacedBuildings(placedBuildings.ToArray());
+                mapComponent.SetStamps(stamps.ToArray());
                 mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
                 mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
                 if (dto.Relief != null && indoor)
@@ -705,6 +715,41 @@ namespace Core.Tile.Editor.Vulcanus
                     // Vulcanus counts rows down from the north; the bake's origin lies its north rows south of the footprint's top.
                     origin = new Vector2Int(placed.X, mapHeight - placed.Y - building.NorthRows),
                     building = building,
+                };
+            }
+        }
+
+        // ── Stamp layer → tileset pixels painted on the ground ───────────────
+
+        /// <summary>The layer's stamps as pixel rectangles of their tilesets' sheets, each from the map tile under its south-west tile.</summary>
+        private static IEnumerable<VulcanusImportedMap.PlacedStamp> PlaceStamps(AssetImportContext ctx, LayerDto layer,
+            IReadOnlyDictionary<string, string> tilesetPaths, string mapId, int mapWidth, int mapHeight, int tileSize)
+        {
+            foreach (var stamp in layer.Stamps)
+            {
+                if (!tilesetPaths.TryGetValue(stamp.TilesetId, out var path))
+                    throw new InvalidOperationException($"Stamp '{stamp.Id}' of map '{mapId}' uses missing tileset '{stamp.TilesetId}'.");
+                VulcanusImportHelpers.AddDependency(ctx, path);
+                var tileset = AssetDatabase.LoadAssetAtPath<VulcanusTilesetAsset>(path);
+                if (!tileset)
+                    throw new InvalidOperationException($"Tileset '{stamp.TilesetId}' at '{path}' has not imported successfully.");
+                if (tileset.TileSize != tileSize)
+                    throw new InvalidOperationException(
+                        $"Stamp '{stamp.Id}' of map '{mapId}' uses tileset '{stamp.TilesetId}' with {tileset.TileSize}-pixel tiles; the map's are {tileSize}.");
+                var sheet = tileset.SpriteSheet;
+                if (stamp.Width < 1 || stamp.Height < 1 || stamp.TileX < 0 || stamp.TileY < 0
+                    || stamp.TileX + stamp.Width > tileset.Columns || (stamp.TileY + stamp.Height) * tileSize > sheet.height)
+                    throw new InvalidOperationException($"Stamp '{stamp.Id}' of map '{mapId}' reaches past tileset '{stamp.TilesetId}'.");
+                if (stamp.X < 0 || stamp.Y < 0 || stamp.X + stamp.Width > mapWidth || stamp.Y + stamp.Height > mapHeight)
+                    throw new InvalidOperationException($"Stamp '{stamp.Id}' of map '{mapId}' lies partly off the map.");
+                // Vulcanus counts rows down from the top; the sheet's pixels and the map's tiles count up.
+                yield return new VulcanusImportedMap.PlacedStamp
+                {
+                    instanceId = stamp.Id,
+                    sheet = sheet,
+                    pixels = new RectInt(stamp.TileX * tileSize, sheet.height - (stamp.TileY + stamp.Height) * tileSize,
+                        stamp.Width * tileSize, stamp.Height * tileSize),
+                    tile = new Vector2Int(stamp.X, mapHeight - stamp.Y - stamp.Height),
                 };
             }
         }

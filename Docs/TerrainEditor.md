@@ -86,8 +86,8 @@ today (`interiorBake.ts`). Interiors still need fixing; that is planned separate
 
 One reviewable chunk each, in this order:
 
-1. **Stamps.** Tile art placed on the ground, in its authored colour, following its terrace. Replaces visual tile
-   layers on maps.
+1. **Stamps.** Built: a stamp layer holds rectangles of tileset tiles, and outdoor maps paint them into the ground
+   texture under farmland. Map-1's Ground tiles are stamps now. Visual tile layers go in the clean-up.
 2. **Ground material weights.** Weights per material in the stored format; one material per tile reads as weight 1.
    The ground blends at most two materials per tile, in Unity and in Vulcanus.
 3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks.

@@ -1,4 +1,5 @@
 using System;
+using Core.Tile.Vulcanus;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -43,8 +44,10 @@ namespace Core.World
         public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
             MapTerrain island = null, float[] inlandDistances = null)
             : this(materials, maps, palette,
-                GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
-                    island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater, inlandDistances),
+                GroundPainter.PaintStamps(
+                    GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
+                        island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater, inlandDistances),
+                    maps.Width * TileSize, island?.Stamps ?? Array.Empty<VulcanusImportedMap.PlacedStamp>()),
                 island, inlandDistances != null)
         {
         }

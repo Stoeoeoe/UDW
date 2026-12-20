@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Core.Tile.Vulcanus;
 using UnityEngine;
 
 namespace Core.World
@@ -39,6 +41,36 @@ namespace Core.World
         /// <param name="pondBeds">
         /// Where ponds lie, one value per texel, 0 where dry; their beds are mud, which shows through the shallows.
         /// </param>
+        /// <summary>
+        /// Draws each stamp's pixels over the painted ground in their authored colour, blended by their alpha, and returns
+        /// the ground.
+        /// </summary>
+        internal static Color32[] PaintStamps(Color32[] ground, int width, IReadOnlyList<VulcanusImportedMap.PlacedStamp> stamps)
+        {
+            var sheets = new Dictionary<Texture2D, Color32[]>();
+            foreach (var stamp in stamps)
+            {
+                if (!sheets.TryGetValue(stamp.sheet, out var art))
+                {
+                    if (!stamp.sheet.isReadable)
+                        throw new InvalidOperationException($"Stamp '{stamp.instanceId}' uses sheet '{stamp.sheet.name}', which is not readable.");
+                    sheets[stamp.sheet] = art = stamp.sheet.GetPixels32();
+                }
+                int left = stamp.tile.x * TileSize, bottom = stamp.tile.y * TileSize;
+                for (var y = 0; y < stamp.pixels.height; y++)
+                for (var x = 0; x < stamp.pixels.width; x++)
+                {
+                    var pixel = art[(stamp.pixels.y + y) * stamp.sheet.width + stamp.pixels.x + x];
+                    if (pixel.a == 0) continue;
+                    var index = (bottom + y) * width + left + x;
+                    var under = ground[index];
+                    ground[index] = Color32.Lerp(under, pixel, pixel.a / 255f);
+                    ground[index].a = under.a;
+                }
+            }
+            return ground;
+        }
+
         public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
             TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null,
             float[] inlandDistances = null)

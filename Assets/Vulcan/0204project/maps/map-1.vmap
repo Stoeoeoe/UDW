@@ -2216,974 +2216,1923 @@
     {
       "id": "layer-1776510714096",
       "name": "Ground",
-      "kind": "visual",
+      "kind": "stamp",
       "visible": true,
       "locked": false,
       "opacity": 1,
       "zOrder": 2,
-      "data": {
-        "sparse": true,
-        "width": 32,
-        "height": 32,
-        "entries": [
-          {
-            "x": 2,
-            "y": 0,
-            "v": 22
-          },
-          {
-            "x": 9,
-            "y": 0,
-            "v": 23
-          },
-          {
-            "x": 12,
-            "y": 0,
-            "v": 23
-          },
-          {
-            "x": 27,
-            "y": 0,
-            "v": 149
-          },
-          {
-            "x": 2,
-            "y": 1,
-            "v": 54
-          },
-          {
-            "x": 5,
-            "y": 1,
-            "v": 55
-          },
-          {
-            "x": 10,
-            "y": 1,
-            "v": 87
-          },
-          {
-            "x": 13,
-            "y": 1,
-            "v": 23
-          },
-          {
-            "x": 2,
-            "y": 2,
-            "v": 86
-          },
-          {
-            "x": 8,
-            "y": 2,
-            "v": 118
-          },
-          {
-            "x": 10,
-            "y": 2,
-            "v": 117
-          },
-          {
-            "x": 16,
-            "y": 2,
-            "v": 86
-          },
-          {
-            "x": 1,
-            "y": 3,
-            "v": 56
-          },
-          {
-            "x": 2,
-            "y": 3,
-            "v": 56
-          },
-          {
-            "x": 3,
-            "y": 3,
-            "v": 56
-          },
-          {
-            "x": 4,
-            "y": 3,
-            "v": 56
-          },
-          {
-            "x": 5,
-            "y": 3,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 3,
-            "v": 122
-          },
-          {
-            "x": 16,
-            "y": 3,
-            "v": 123
-          },
-          {
-            "x": 5,
-            "y": 4,
-            "v": 57
-          },
-          {
-            "x": 6,
-            "y": 4,
-            "v": 57
-          },
-          {
-            "x": 7,
-            "y": 4,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 4,
-            "v": 154
-          },
-          {
-            "x": 16,
-            "y": 4,
-            "v": 155
-          },
-          {
-            "x": 5,
-            "y": 5,
-            "v": 22
-          },
-          {
-            "x": 7,
-            "y": 5,
-            "v": 57
-          },
-          {
-            "x": 8,
-            "y": 5,
-            "v": 57
-          },
-          {
-            "x": 9,
-            "y": 5,
-            "v": 24
-          },
-          {
-            "x": 15,
-            "y": 5,
-            "v": 186
-          },
-          {
-            "x": 16,
-            "y": 5,
-            "v": 187
-          },
-          {
-            "x": 5,
-            "y": 6,
-            "v": 120
-          },
-          {
-            "x": 9,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 10,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 11,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 12,
-            "y": 6,
-            "v": 24
-          },
-          {
-            "x": 13,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 14,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 16,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 17,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 18,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 19,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 20,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 21,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 22,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 23,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 24,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 25,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 26,
-            "y": 6,
-            "v": 56
-          },
-          {
-            "x": 27,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 28,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 29,
-            "y": 6,
-            "v": 57
-          },
-          {
-            "x": 13,
-            "y": 7,
-            "v": 57
-          },
-          {
-            "x": 17,
-            "y": 7,
-            "v": 54
-          },
-          {
-            "x": 18,
-            "y": 7,
-            "v": 54
-          },
-          {
-            "x": 19,
-            "y": 7,
-            "v": 54
-          },
-          {
-            "x": 20,
-            "y": 7,
-            "v": 54
-          },
-          {
-            "x": 26,
-            "y": 7,
-            "v": 56
-          },
-          {
-            "x": 29,
-            "y": 7,
-            "v": 56
-          },
-          {
-            "x": 30,
-            "y": 7,
-            "v": 56
-          },
-          {
-            "x": 31,
-            "y": 7,
-            "v": 56
-          },
-          {
-            "x": 6,
-            "y": 8,
-            "v": 22
-          },
-          {
-            "x": 7,
-            "y": 8,
-            "v": 117
-          },
-          {
-            "x": 9,
-            "y": 8,
-            "v": 22
-          },
-          {
-            "x": 13,
-            "y": 8,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 8,
-            "v": 86
-          },
-          {
-            "x": 26,
-            "y": 8,
-            "v": 56
-          },
-          {
-            "x": 7,
-            "y": 9,
-            "v": 86
-          },
-          {
-            "x": 9,
-            "y": 9,
-            "v": 54
-          },
-          {
-            "x": 11,
-            "y": 9,
-            "v": 23
-          },
-          {
-            "x": 13,
-            "y": 9,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 9,
-            "v": 22
-          },
-          {
-            "x": 26,
-            "y": 9,
-            "v": 57
-          },
-          {
-            "x": 7,
-            "y": 10,
-            "v": 86
-          },
-          {
-            "x": 9,
-            "y": 10,
-            "v": 86
-          },
-          {
-            "x": 12,
-            "y": 10,
-            "v": 86
-          },
-          {
-            "x": 13,
-            "y": 10,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 10,
-            "v": 86
-          },
-          {
-            "x": 26,
-            "y": 10,
-            "v": 56
-          },
-          {
-            "x": 9,
-            "y": 11,
-            "v": 88
-          },
-          {
-            "x": 11,
-            "y": 11,
-            "v": 86
-          },
-          {
-            "x": 13,
-            "y": 11,
-            "v": 56
-          },
-          {
-            "x": 15,
-            "y": 11,
-            "v": 22
-          },
-          {
-            "x": 26,
-            "y": 11,
-            "v": 56
-          },
-          {
-            "x": 11,
-            "y": 12,
-            "v": 54
-          },
-          {
-            "x": 13,
-            "y": 12,
-            "v": 56
-          },
-          {
-            "x": 26,
-            "y": 12,
-            "v": 56
-          },
-          {
-            "x": 9,
-            "y": 13,
-            "v": 22
-          },
-          {
-            "x": 13,
-            "y": 13,
-            "v": 57
-          },
-          {
-            "x": 26,
-            "y": 13,
-            "v": 56
-          },
-          {
-            "x": 13,
-            "y": 14,
-            "v": 57
-          },
-          {
-            "x": 26,
-            "y": 14,
-            "v": 57
-          },
-          {
-            "x": 27,
-            "y": 14,
-            "v": 57
-          },
-          {
-            "x": 28,
-            "y": 14,
-            "v": 56
-          },
-          {
-            "x": 29,
-            "y": 14,
-            "v": 25
-          },
-          {
-            "x": 30,
-            "y": 14,
-            "v": 57
-          },
-          {
-            "x": 31,
-            "y": 14,
-            "v": 24
-          },
-          {
-            "x": 13,
-            "y": 15,
-            "v": 56
-          },
-          {
-            "x": 18,
-            "y": 15,
-            "v": 54
-          },
-          {
-            "x": 19,
-            "y": 15,
-            "v": 55
-          },
-          {
-            "x": 23,
-            "y": 15,
-            "v": 86
-          },
-          {
-            "x": 24,
-            "y": 15,
-            "v": 23
-          },
-          {
-            "x": 25,
-            "y": 15,
-            "v": 55
-          },
-          {
-            "x": 12,
-            "y": 16,
-            "v": 86
-          },
-          {
-            "x": 13,
-            "y": 16,
-            "v": 57
-          },
-          {
-            "x": 20,
-            "y": 16,
-            "v": 23
-          },
-          {
-            "x": 22,
-            "y": 16,
-            "v": 22
-          },
-          {
-            "x": 25,
-            "y": 16,
-            "v": 22
-          },
-          {
-            "x": 26,
-            "y": 16,
-            "v": 54
-          },
-          {
-            "x": 13,
-            "y": 17,
-            "v": 25
-          },
-          {
-            "x": 14,
-            "y": 17,
-            "v": 86
-          },
-          {
-            "x": 21,
-            "y": 17,
-            "v": 55
-          },
-          {
-            "x": 22,
-            "y": 17,
-            "v": 23
-          },
-          {
-            "x": 24,
-            "y": 17,
-            "v": 23
-          },
-          {
-            "x": 26,
-            "y": 17,
-            "v": 22
-          },
-          {
-            "x": 28,
-            "y": 17,
-            "v": 23
-          },
-          {
-            "x": 13,
-            "y": 18,
-            "v": 57
-          },
-          {
-            "x": 21,
-            "y": 18,
-            "v": 54
-          },
-          {
-            "x": 25,
-            "y": 18,
-            "v": 86
-          },
-          {
-            "x": 26,
-            "y": 18,
-            "v": 22
-          },
-          {
-            "x": 27,
-            "y": 18,
-            "v": 149
-          },
-          {
-            "x": 13,
-            "y": 19,
-            "v": 56
-          },
-          {
-            "x": 21,
-            "y": 19,
-            "v": 22
-          },
-          {
-            "x": 25,
-            "y": 19,
-            "v": 86
-          },
-          {
-            "x": 26,
-            "y": 19,
-            "v": 54
-          },
-          {
-            "x": 27,
-            "y": 19,
-            "v": 54
-          },
-          {
-            "x": 3,
-            "y": 20,
-            "v": 149
-          },
-          {
-            "x": 7,
-            "y": 20,
-            "v": 54
-          },
-          {
-            "x": 12,
-            "y": 20,
-            "v": 86
-          },
-          {
-            "x": 13,
-            "y": 20,
-            "v": 56
-          },
-          {
-            "x": 29,
-            "y": 20,
-            "v": 119
-          },
-          {
-            "x": 8,
-            "y": 21,
-            "v": 86
-          },
-          {
-            "x": 13,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 14,
-            "y": 21,
-            "v": 57
-          },
-          {
-            "x": 15,
-            "y": 21,
-            "v": 57
-          },
-          {
-            "x": 16,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 17,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 18,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 19,
-            "y": 21,
-            "v": 57
-          },
-          {
-            "x": 20,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 21,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 22,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 23,
-            "y": 21,
-            "v": 57
-          },
-          {
-            "x": 24,
-            "y": 21,
-            "v": 57
-          },
-          {
-            "x": 25,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 26,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 27,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 28,
-            "y": 21,
-            "v": 57
-          },
-          {
-            "x": 29,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 30,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 31,
-            "y": 21,
-            "v": 56
-          },
-          {
-            "x": 9,
-            "y": 22,
-            "v": 54
-          },
-          {
-            "x": 11,
-            "y": 22,
-            "v": 22
-          },
-          {
-            "x": 30,
-            "y": 22,
-            "v": 149
-          },
-          {
-            "x": 15,
-            "y": 23,
-            "v": 55
-          },
-          {
-            "x": 18,
-            "y": 23,
-            "v": 54
-          },
-          {
-            "x": 6,
-            "y": 24,
-            "v": 86
-          },
-          {
-            "x": 11,
-            "y": 24,
-            "v": 54
-          },
-          {
-            "x": 12,
-            "y": 24,
-            "v": 54
-          },
-          {
-            "x": 22,
-            "y": 24,
-            "v": 54
-          },
-          {
-            "x": 11,
-            "y": 25,
-            "v": 118
-          },
-          {
-            "x": 13,
-            "y": 26,
-            "v": 54
-          },
-          {
-            "x": 15,
-            "y": 26,
-            "v": 150
-          },
-          {
-            "x": 18,
-            "y": 26,
-            "v": 23
-          },
-          {
-            "x": 19,
-            "y": 26,
-            "v": 23
-          },
-          {
-            "x": 20,
-            "y": 26,
-            "v": 120
-          },
-          {
-            "x": 24,
-            "y": 26,
-            "v": 22
-          },
-          {
-            "x": 9,
-            "y": 27,
-            "v": 23
-          },
-          {
-            "x": 12,
-            "y": 27,
-            "v": 55
-          },
-          {
-            "x": 22,
-            "y": 27,
-            "v": 55
-          },
-          {
-            "x": 26,
-            "y": 27,
-            "v": 54
-          },
-          {
-            "x": 28,
-            "y": 27,
-            "v": 54
-          },
-          {
-            "x": 13,
-            "y": 28,
-            "v": 149
-          },
-          {
-            "x": 21,
-            "y": 28,
-            "v": 118
-          },
-          {
-            "x": 14,
-            "y": 29,
-            "v": 54
-          },
-          {
-            "x": 15,
-            "y": 29,
-            "v": 120
-          },
-          {
-            "x": 18,
-            "y": 29,
-            "v": 23
-          },
-          {
-            "x": 22,
-            "y": 29,
-            "v": 22
-          },
-          {
-            "x": 23,
-            "y": 29,
-            "v": 23
-          },
-          {
-            "x": 27,
-            "y": 29,
-            "v": 23
-          },
-          {
-            "x": 28,
-            "y": 29,
-            "v": 118
-          },
-          {
-            "x": 16,
-            "y": 30,
-            "v": 23
-          },
-          {
-            "x": 20,
-            "y": 30,
-            "v": 86
-          },
-          {
-            "x": 21,
-            "y": 30,
-            "v": 23
-          },
-          {
-            "x": 26,
-            "y": 30,
-            "v": 120
-          },
-          {
-            "x": 27,
-            "y": 30,
-            "v": 23
-          },
-          {
-            "x": 15,
-            "y": 31,
-            "v": 117
-          },
-          {
-            "x": 23,
-            "y": 31,
-            "v": 87
-          },
-          {
-            "x": 24,
-            "y": 31,
-            "v": 54
-          },
-          {
-            "x": 25,
-            "y": 31,
-            "v": 23
-          },
-          {
-            "x": 31,
-            "y": 31,
-            "v": 149
-          }
-        ]
-      },
-      "sortingLayer": "ground"
+      "stamps": [
+        {
+          "id": "stamp_ab6be425a814",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 2,
+          "y": 0
+        },
+        {
+          "id": "stamp_2aed80adcc98",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 0
+        },
+        {
+          "id": "stamp_f445c3cf9d4b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 0
+        },
+        {
+          "id": "stamp_a0770ffc1f52",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 0
+        },
+        {
+          "id": "stamp_1762eaea1ded",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 2,
+          "y": 1
+        },
+        {
+          "id": "stamp_6eea2076a5dc",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 5,
+          "y": 1
+        },
+        {
+          "id": "stamp_aaca79776c76",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 10,
+          "y": 1
+        },
+        {
+          "id": "stamp_c3c07aecac17",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 1
+        },
+        {
+          "id": "stamp_7bb3a6c1f959",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 2,
+          "y": 2
+        },
+        {
+          "id": "stamp_004b2bf13360",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 8,
+          "y": 2
+        },
+        {
+          "id": "stamp_7a5df4402b37",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 10,
+          "y": 2
+        },
+        {
+          "id": "stamp_cf3e2d2a2fde",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 2
+        },
+        {
+          "id": "stamp_45a4dedd1899",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 1,
+          "y": 3
+        },
+        {
+          "id": "stamp_7a8a18fac127",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 2,
+          "y": 3
+        },
+        {
+          "id": "stamp_de84310686b2",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 3,
+          "y": 3
+        },
+        {
+          "id": "stamp_530efcbe55f5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 4,
+          "y": 3
+        },
+        {
+          "id": "stamp_bfee15ec2ace",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 5,
+          "y": 3
+        },
+        {
+          "id": "stamp_575bd7462560",
+          "tilesetId": "base:villagetileset",
+          "tileX": 26,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 3
+        },
+        {
+          "id": "stamp_39f1fa5aa9d8",
+          "tilesetId": "base:villagetileset",
+          "tileX": 27,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 3
+        },
+        {
+          "id": "stamp_b46c9917897d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 5,
+          "y": 4
+        },
+        {
+          "id": "stamp_4d00ab44a1fc",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 6,
+          "y": 4
+        },
+        {
+          "id": "stamp_3104583237b9",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 7,
+          "y": 4
+        },
+        {
+          "id": "stamp_0cae58cb4426",
+          "tilesetId": "base:villagetileset",
+          "tileX": 26,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 4
+        },
+        {
+          "id": "stamp_ea1e5bf1cb25",
+          "tilesetId": "base:villagetileset",
+          "tileX": 27,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 4
+        },
+        {
+          "id": "stamp_34fa166e09ee",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 5,
+          "y": 5
+        },
+        {
+          "id": "stamp_31b09270157b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 7,
+          "y": 5
+        },
+        {
+          "id": "stamp_179fae280f2e",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 8,
+          "y": 5
+        },
+        {
+          "id": "stamp_46a4e4aec0ac",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 5
+        },
+        {
+          "id": "stamp_4ed195394578",
+          "tilesetId": "base:villagetileset",
+          "tileX": 26,
+          "tileY": 5,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 5
+        },
+        {
+          "id": "stamp_fa1296851882",
+          "tilesetId": "base:villagetileset",
+          "tileX": 27,
+          "tileY": 5,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 5
+        },
+        {
+          "id": "stamp_0eaeb736a363",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 5,
+          "y": 6
+        },
+        {
+          "id": "stamp_78cec4ce5d35",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 6
+        },
+        {
+          "id": "stamp_7f0e58e9ee27",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 10,
+          "y": 6
+        },
+        {
+          "id": "stamp_6cc24f4cfe4a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 6
+        },
+        {
+          "id": "stamp_108c351460ff",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 6
+        },
+        {
+          "id": "stamp_77208a1636a7",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 6
+        },
+        {
+          "id": "stamp_f11890ab956f",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 14,
+          "y": 6
+        },
+        {
+          "id": "stamp_edd5758ca2e9",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 6
+        },
+        {
+          "id": "stamp_018f74813994",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 6
+        },
+        {
+          "id": "stamp_976e649d7d33",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 17,
+          "y": 6
+        },
+        {
+          "id": "stamp_a1e0749df6e3",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 6
+        },
+        {
+          "id": "stamp_72bfcfa5be81",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 19,
+          "y": 6
+        },
+        {
+          "id": "stamp_c137595b17d2",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 20,
+          "y": 6
+        },
+        {
+          "id": "stamp_5477e623b686",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 6
+        },
+        {
+          "id": "stamp_2102fdc8c729",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 6
+        },
+        {
+          "id": "stamp_1748fba02c5b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 23,
+          "y": 6
+        },
+        {
+          "id": "stamp_a9b6f7b9183a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 24,
+          "y": 6
+        },
+        {
+          "id": "stamp_2629ea9c71c8",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 6
+        },
+        {
+          "id": "stamp_7416460430e5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 6
+        },
+        {
+          "id": "stamp_3547eba31568",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 6
+        },
+        {
+          "id": "stamp_8685a647cce3",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 28,
+          "y": 6
+        },
+        {
+          "id": "stamp_8882d69c4aca",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 29,
+          "y": 6
+        },
+        {
+          "id": "stamp_9388b0923a51",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 7
+        },
+        {
+          "id": "stamp_e774d74e846f",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 17,
+          "y": 7
+        },
+        {
+          "id": "stamp_ab43a5096b88",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 7
+        },
+        {
+          "id": "stamp_45028d9829cc",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 19,
+          "y": 7
+        },
+        {
+          "id": "stamp_cf57b0a3afa3",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 20,
+          "y": 7
+        },
+        {
+          "id": "stamp_ea33b9b5c5cc",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 7
+        },
+        {
+          "id": "stamp_2c18f38abe27",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 29,
+          "y": 7
+        },
+        {
+          "id": "stamp_2fb164109969",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 30,
+          "y": 7
+        },
+        {
+          "id": "stamp_da24773f3220",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 31,
+          "y": 7
+        },
+        {
+          "id": "stamp_1a5eca9c5e61",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 6,
+          "y": 8
+        },
+        {
+          "id": "stamp_4cf2813d8ef1",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 7,
+          "y": 8
+        },
+        {
+          "id": "stamp_6db860d407a4",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 8
+        },
+        {
+          "id": "stamp_8c2d96d6c1bb",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 8
+        },
+        {
+          "id": "stamp_511ff33c0135",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 8
+        },
+        {
+          "id": "stamp_15b73f1043cf",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 8
+        },
+        {
+          "id": "stamp_24712dbdb8de",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 7,
+          "y": 9
+        },
+        {
+          "id": "stamp_f037ab5a6d0a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 9
+        },
+        {
+          "id": "stamp_0458bc14ef38",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 9
+        },
+        {
+          "id": "stamp_102bd189b57d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 9
+        },
+        {
+          "id": "stamp_dbc62034dcd8",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 9
+        },
+        {
+          "id": "stamp_57f5de3d33f5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 9
+        },
+        {
+          "id": "stamp_58372c873d39",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 7,
+          "y": 10
+        },
+        {
+          "id": "stamp_b9db7523a3be",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 10
+        },
+        {
+          "id": "stamp_e367e42a7408",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 10
+        },
+        {
+          "id": "stamp_d33bae8ce7fe",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 10
+        },
+        {
+          "id": "stamp_b7ecf63300ee",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 10
+        },
+        {
+          "id": "stamp_8546e3971f1a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 10
+        },
+        {
+          "id": "stamp_a98832cba8b1",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 11
+        },
+        {
+          "id": "stamp_8f8ec6cf8120",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 11
+        },
+        {
+          "id": "stamp_62d7a59f3650",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 11
+        },
+        {
+          "id": "stamp_828b49235ca4",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 11
+        },
+        {
+          "id": "stamp_a3260713a75e",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 11
+        },
+        {
+          "id": "stamp_70b6b3c389bf",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 12
+        },
+        {
+          "id": "stamp_767503a9286f",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 12
+        },
+        {
+          "id": "stamp_c5853b0c9b18",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 12
+        },
+        {
+          "id": "stamp_c377977419d3",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 13
+        },
+        {
+          "id": "stamp_dc9761a3a639",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 13
+        },
+        {
+          "id": "stamp_ed41500bca58",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 13
+        },
+        {
+          "id": "stamp_5f39dcad50d1",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 14
+        },
+        {
+          "id": "stamp_6be919b0038f",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 14
+        },
+        {
+          "id": "stamp_8a1c2ec5f514",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 14
+        },
+        {
+          "id": "stamp_d1835bf09502",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 28,
+          "y": 14
+        },
+        {
+          "id": "stamp_ab6ea41898d4",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 29,
+          "y": 14
+        },
+        {
+          "id": "stamp_cbcc5352bab1",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 30,
+          "y": 14
+        },
+        {
+          "id": "stamp_4cf1c200fbc1",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 31,
+          "y": 14
+        },
+        {
+          "id": "stamp_79fbb073c754",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 15
+        },
+        {
+          "id": "stamp_e03ebff45e04",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 15
+        },
+        {
+          "id": "stamp_076c8b1e8ed9",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 19,
+          "y": 15
+        },
+        {
+          "id": "stamp_5f176b52da90",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 23,
+          "y": 15
+        },
+        {
+          "id": "stamp_ce5c2e262c1c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 24,
+          "y": 15
+        },
+        {
+          "id": "stamp_ba374f595678",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 15
+        },
+        {
+          "id": "stamp_759045656a76",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 16
+        },
+        {
+          "id": "stamp_e3583d48c39d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 16
+        },
+        {
+          "id": "stamp_59a8976dee0f",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 20,
+          "y": 16
+        },
+        {
+          "id": "stamp_d988800441c1",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 16
+        },
+        {
+          "id": "stamp_a68569506506",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 16
+        },
+        {
+          "id": "stamp_abcfd3cfcbfa",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 16
+        },
+        {
+          "id": "stamp_de1afe2ceaaa",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 17
+        },
+        {
+          "id": "stamp_b4da8fcee93d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 14,
+          "y": 17
+        },
+        {
+          "id": "stamp_71159c70e946",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 17
+        },
+        {
+          "id": "stamp_68904a388e7a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 17
+        },
+        {
+          "id": "stamp_39e143cd0742",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 24,
+          "y": 17
+        },
+        {
+          "id": "stamp_44cd5be4235c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 17
+        },
+        {
+          "id": "stamp_e20a1fcf7595",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 28,
+          "y": 17
+        },
+        {
+          "id": "stamp_57151dd3ea6c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 18
+        },
+        {
+          "id": "stamp_18a0d72a5ace",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 18
+        },
+        {
+          "id": "stamp_1ea6a5c48a4c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 18
+        },
+        {
+          "id": "stamp_06d7f7409774",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 18
+        },
+        {
+          "id": "stamp_dd07c23025fb",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 18
+        },
+        {
+          "id": "stamp_38c24da44540",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 19
+        },
+        {
+          "id": "stamp_c16906d7fb42",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 19
+        },
+        {
+          "id": "stamp_08edc635e271",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 19
+        },
+        {
+          "id": "stamp_e3a8f85c284a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 19
+        },
+        {
+          "id": "stamp_5670e4d04513",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 19
+        },
+        {
+          "id": "stamp_e842467a0da6",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 3,
+          "y": 20
+        },
+        {
+          "id": "stamp_f8cdad0a3980",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 7,
+          "y": 20
+        },
+        {
+          "id": "stamp_5870e8546bb6",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 20
+        },
+        {
+          "id": "stamp_223784bef2bd",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 20
+        },
+        {
+          "id": "stamp_b2f2ad7e2ff6",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 29,
+          "y": 20
+        },
+        {
+          "id": "stamp_8b4133af5e6c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 8,
+          "y": 21
+        },
+        {
+          "id": "stamp_d8741c121265",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 21
+        },
+        {
+          "id": "stamp_838bd641a6c5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 14,
+          "y": 21
+        },
+        {
+          "id": "stamp_ffafc4da4572",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 21
+        },
+        {
+          "id": "stamp_093f5e526e65",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 21
+        },
+        {
+          "id": "stamp_490be8656ec3",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 17,
+          "y": 21
+        },
+        {
+          "id": "stamp_c04b0840f479",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 21
+        },
+        {
+          "id": "stamp_4c4f43201d52",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 19,
+          "y": 21
+        },
+        {
+          "id": "stamp_82b6801d9805",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 20,
+          "y": 21
+        },
+        {
+          "id": "stamp_d630f21ddacb",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 21
+        },
+        {
+          "id": "stamp_9c0954157bff",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 21
+        },
+        {
+          "id": "stamp_7d97d0b74fa6",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 23,
+          "y": 21
+        },
+        {
+          "id": "stamp_8cda512e0ed5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 24,
+          "y": 21
+        },
+        {
+          "id": "stamp_672ac288045d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 21
+        },
+        {
+          "id": "stamp_db1e7489dacc",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 21
+        },
+        {
+          "id": "stamp_fa4782881fb9",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 21
+        },
+        {
+          "id": "stamp_e0cddf14f7e7",
+          "tilesetId": "base:villagetileset",
+          "tileX": 25,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 28,
+          "y": 21
+        },
+        {
+          "id": "stamp_e782698578b4",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 29,
+          "y": 21
+        },
+        {
+          "id": "stamp_830672e64ad7",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 30,
+          "y": 21
+        },
+        {
+          "id": "stamp_18205d972428",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 31,
+          "y": 21
+        },
+        {
+          "id": "stamp_11262f283180",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 22
+        },
+        {
+          "id": "stamp_5f6622c89c63",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 22
+        },
+        {
+          "id": "stamp_fd4ebe2676a0",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 30,
+          "y": 22
+        },
+        {
+          "id": "stamp_2f34315d1212",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 23
+        },
+        {
+          "id": "stamp_2e8d7c341b27",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 23
+        },
+        {
+          "id": "stamp_f204ca44675c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 6,
+          "y": 24
+        },
+        {
+          "id": "stamp_baa63966028b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 24
+        },
+        {
+          "id": "stamp_bf54f9d816cb",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 24
+        },
+        {
+          "id": "stamp_24553321638a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 24
+        },
+        {
+          "id": "stamp_1d72cc3384fe",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 11,
+          "y": 25
+        },
+        {
+          "id": "stamp_e8665c4c69de",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 26
+        },
+        {
+          "id": "stamp_40262b9d201b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 26
+        },
+        {
+          "id": "stamp_759346d2babb",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 26
+        },
+        {
+          "id": "stamp_c95a985fb39c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 19,
+          "y": 26
+        },
+        {
+          "id": "stamp_8a91427eb352",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 20,
+          "y": 26
+        },
+        {
+          "id": "stamp_331550e81406",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 24,
+          "y": 26
+        },
+        {
+          "id": "stamp_7c9265d6843a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 9,
+          "y": 27
+        },
+        {
+          "id": "stamp_c6b0319bbba3",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 12,
+          "y": 27
+        },
+        {
+          "id": "stamp_55c96af389c5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 27
+        },
+        {
+          "id": "stamp_c978cbbad11a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 27
+        },
+        {
+          "id": "stamp_493457c979c0",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 28,
+          "y": 27
+        },
+        {
+          "id": "stamp_8aca7a34af9d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 13,
+          "y": 28
+        },
+        {
+          "id": "stamp_4c9c01636c18",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 28
+        },
+        {
+          "id": "stamp_e4bfa37b391d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 14,
+          "y": 29
+        },
+        {
+          "id": "stamp_497ab45da6bf",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 29
+        },
+        {
+          "id": "stamp_724b14de39db",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 18,
+          "y": 29
+        },
+        {
+          "id": "stamp_ef22798122e5",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 22,
+          "y": 29
+        },
+        {
+          "id": "stamp_842d581e0f66",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 23,
+          "y": 29
+        },
+        {
+          "id": "stamp_019d6d36ac9e",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 29
+        },
+        {
+          "id": "stamp_667e26752376",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 28,
+          "y": 29
+        },
+        {
+          "id": "stamp_12111eae366d",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 16,
+          "y": 30
+        },
+        {
+          "id": "stamp_a02347a530eb",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 20,
+          "y": 30
+        },
+        {
+          "id": "stamp_f60ffa80f915",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 21,
+          "y": 30
+        },
+        {
+          "id": "stamp_75f5b68ae11b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 24,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 26,
+          "y": 30
+        },
+        {
+          "id": "stamp_3ee6b412351c",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 27,
+          "y": 30
+        },
+        {
+          "id": "stamp_74e90301b6c2",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 3,
+          "width": 1,
+          "height": 1,
+          "x": 15,
+          "y": 31
+        },
+        {
+          "id": "stamp_d97789b0ccd8",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 2,
+          "width": 1,
+          "height": 1,
+          "x": 23,
+          "y": 31
+        },
+        {
+          "id": "stamp_ff24f76141a9",
+          "tilesetId": "base:villagetileset",
+          "tileX": 22,
+          "tileY": 1,
+          "width": 1,
+          "height": 1,
+          "x": 24,
+          "y": 31
+        },
+        {
+          "id": "stamp_72f04488a27b",
+          "tilesetId": "base:villagetileset",
+          "tileX": 23,
+          "tileY": 0,
+          "width": 1,
+          "height": 1,
+          "x": 25,
+          "y": 31
+        },
+        {
+          "id": "stamp_96321ae09d7a",
+          "tilesetId": "base:villagetileset",
+          "tileX": 21,
+          "tileY": 4,
+          "width": 1,
+          "height": 1,
+          "x": 31,
+          "y": 31
+        }
+      ]
     },
     {
       "id": "layer-1776961708061",
