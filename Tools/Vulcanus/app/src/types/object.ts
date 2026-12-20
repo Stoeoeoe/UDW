@@ -16,8 +16,26 @@ export interface ObjectDefinition {
   tiles: TilesetObjectTile[];
   /** How an interior bake stands the object in a room. */
   furnishing?: ObjectFurnishing;
+  /** A local light, such as a lantern's flame, that shows as it gets dark. */
+  light?: ObjectLight;
   folderPath?: string;
 }
+
+/**
+ * One light on the object. `x`, `y` is the flame in pixels from the object's top-left; the game stands the object
+ * upright on its bottom edge, so the point's height above that edge is the light's height above the ground.
+ * `color` is #rrggbb; `radius` in tiles reaches the light's outer ring, with full strength within half of it.
+ */
+export interface ObjectLight {
+  x: number;
+  y: number;
+  color: string;
+  radius: number;
+}
+
+/** What a new light starts with: warm, with a radius of 3 tiles. */
+export const DEFAULT_LIGHT_COLOR = '#ffbf73';
+export const DEFAULT_LIGHT_RADIUS = 3;
 
 /**
  * Where the object stands: `back-wall` with its back to the north wall, `back-corner` in a north corner, with its back to the

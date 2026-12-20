@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@chakra-ui/react';
 import { sheetRectangle } from '../../../lib/objects';
 import type { Tileset, TileDefinition, TilesetObjectTile } from '../../../types/schema';
+import type { ObjectLight } from '../../../types/object';
 
 const PREVIEW_SCALE = 3;
 const SHEET_SCALE = 2;
@@ -11,6 +12,7 @@ const SORT_LINE = 'rgba(250, 204, 21, 0.95)';
 const SELECTED_FILL = 'rgba(74, 222, 128, 0.3)';
 const SELECTED_STROKE = 'rgba(134, 239, 172, 1)';
 const GRID = 'rgba(255, 255, 255, 0.08)';
+const LIGHT_RING = 'rgba(255, 255, 255, 0.6)';
 
 /** A tile's collision, drawn over the tile at (x, y), `size` pixels square. */
 function drawCollision(
@@ -48,21 +50,31 @@ const source = (tileset: Tileset, tileIndex: number, tileSize: number) => ({
   sy: Math.floor(tileIndex / tileset.columns) * tileSize,
 });
 
-/** The object as it is placed: its tiles, their collision and the line it sorts by. */
+/**
+ * The object as it is placed: its tiles, their collision and the line it sorts by. With a light, the canvas grows by
+ * the light's radius on every side to show its two rings, and a click places the light's flame.
+ */
 export function ObjectPreview({
   tiles,
   tileset,
   sprite,
   tileSize,
+  light,
+  onPlaceLight,
 }: {
   tiles: TilesetObjectTile[];
   tileset: Tileset;
   sprite: HTMLImageElement;
   tileSize: number;
+  light?: ObjectLight;
+  onPlaceLight?: (x: number, y: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const width = (Math.max(...tiles.map((tile) => tile.x)) + 1) * tileSize * PREVIEW_SCALE;
-  const height = (Math.max(...tiles.map((tile) => tile.y)) + 1) * tileSize * PREVIEW_SCALE;
+  const objectWidth = (Math.max(...tiles.map((tile) => tile.x)) + 1) * tileSize;
+  const objectHeight = (Math.max(...tiles.map((tile) => tile.y)) + 1) * tileSize;
+  const margin = light ? Math.ceil(light.radius) * tileSize * PREVIEW_SCALE : 0;
+  const width = objectWidth * PREVIEW_SCALE + 2 * margin;
+  const height = objectHeight * PREVIEW_SCALE + 2 * margin;
 
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
@@ -70,21 +82,48 @@ export function ObjectPreview({
     const size = tileSize * PREVIEW_SCALE;
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    ctx.translate(margin, margin);
     for (const tile of tiles) {
       const { sx, sy } = source(tileset, tile.tileIndex, tileSize);
       ctx.drawImage(sprite, sx, sy, tileSize, tileSize, tile.x * size, tile.y * size, size, size);
     }
     for (const tile of tiles)
       drawCollision(ctx, tileset.tiles[tile.tileIndex], tile.x * size, tile.y * size, size);
+    const bottom = objectHeight * PREVIEW_SCALE - 1;
     ctx.strokeStyle = SORT_LINE;
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(0, height - 1);
-    ctx.lineTo(width, height - 1);
+    ctx.moveTo(0, bottom);
+    ctx.lineTo(objectWidth * PREVIEW_SCALE, bottom);
     ctx.stroke();
     ctx.setLineDash([]);
-  }, [height, sprite, tileSize, tiles, tileset, width]);
+    if (light) {
+      const x = light.x * PREVIEW_SCALE;
+      const y = light.y * PREVIEW_SCALE;
+      ctx.fillStyle = light.color;
+      ctx.globalAlpha = 0.25;
+      for (const ring of [1, 0.5]) {
+        ctx.beginPath();
+        ctx.arc(x, y, ring * light.radius * size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = LIGHT_RING;
+      ctx.lineWidth = 1;
+      for (const ring of [1, 0.5]) {
+        ctx.beginPath();
+        ctx.arc(x, y, ring * light.radius * size, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }, [height, light, margin, objectHeight, objectWidth, sprite, tileSize, tiles, tileset, width]);
 
   return (
     <Box alignSelf="flex-start" p={3} bg="editorPanelBg" borderRadius="md">
@@ -94,6 +133,17 @@ export function ObjectPreview({
         height={height}
         className="image-pixelated"
         aria-label="Object preview"
+        style={light && onPlaceLight ? { cursor: 'crosshair' } : undefined}
+        onPointerDown={(event) => {
+          if (!light || !onPlaceLight) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const toObject = (offset: number, extent: number, canvasExtent: number, objectExtent: number) =>
+            Math.min(objectExtent, Math.max(0, Math.round(((offset / extent) * canvasExtent - margin) / PREVIEW_SCALE)));
+          onPlaceLight(
+            toObject(event.clientX - rect.left, rect.width, width, objectWidth),
+            toObject(event.clientY - rect.top, rect.height, height, objectHeight),
+          );
+        }}
       />
     </Box>
   );

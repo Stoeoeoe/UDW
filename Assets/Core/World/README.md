@@ -214,10 +214,15 @@ weather's override) daylight gradient over the day, as it does for the old maps'
 `_PixelDaylight`. Every World shader multiplies its final colour by it through `PixelDaylit` in `World.hlsl`. Its alpha
 says whether it applies: outside play it is clear, so the Scene view shows the plain light.
 
-`PixelLight` is a local light such as a torch: two hard rings of its colour, full within half its radius and half out
-to it, measured in 3D from a point `height` tiles above the object. It reaches through walls and cliffs. The 32 lights
+`PixelLight` is a local light such as a torch: four hard bands of its colour, from full at the source down to a quarter
+at its radius, measured in 3D from a point `height` tiles above the object. The band edges fray with a fixed pixel noise,
+and each light flickers in quick steps and slowly breathes its radius, out of step with the others. It reaches through walls and cliffs. The 32 lights
 nearest the drawing camera go to the shaders (`_PixelLightPositions`, `_PixelLightColors`), where `PixelDaylit` adds
 them as far as the daylight is dark: not at noon, fully at night, and not outside play.
+
+A Vulcanus object's `light` (the flame in pixels, a colour and a radius) becomes a `PixelLight` on a child of the
+object's prefab: across from the flame, and as high as the flame is drawn above the object's bottom edge, since the
+object stands upright on it. An island decoration copies its object's light, raised with the ground it stands on.
 
 ## Upright sprites
 

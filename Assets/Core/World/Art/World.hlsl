@@ -20,15 +20,36 @@ float4 _PixelLightPositions[PIXEL_MAX_LIGHTS]; // xyz: where it shines from (hei
 half4 _PixelLightColors[PIXEL_MAX_LIGHTS];
 float _PixelLightCount;
 
-// The local light falling on a point: two hard rings per light, full within half its radius and half out to it.
+#define PIXEL_LIGHT_BANDS 4
+#define PIXEL_LIGHT_NOISE 0.08   // How far band edges fray, as a share of the radius.
+#define PIXEL_LIGHT_FLICKER 0.16 // Deepest dip in strength.
+#define PIXEL_LIGHT_FLICKER_RATE 12
+#define PIXEL_LIGHT_PULSE 0.04   // How far the radius breathes, as a share of it.
+#define PIXEL_LIGHT_PULSE_SPEED 2
+
+float PixelLightHash(float2 p)
+{
+    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// The local light falling on a point: hard bands per light, from full at the source down to a quarter at its radius.
+// The band edges fray with a fixed noise on the world's pixels; each light flickers in quick steps and its radius
+// slowly breathes, out of step with the other lights.
 half3 PixelLocalLight(float3 positionWS)
 {
     half3 light = 0;
+    float fray = (PixelLightHash(floor(positionWS.xy * 16)) - 0.5) * PIXEL_LIGHT_NOISE;
+    float time = _Time.y;
     for (int i = 0; i < (int)_PixelLightCount; i++)
     {
         float4 source = _PixelLightPositions[i];
-        float reach = distance(positionWS, source.xyz) / source.w;
-        light += _PixelLightColors[i].rgb * (reach < 0.5 ? 1.0 : reach < 1 ? 0.5 : 0.0);
+        float seed = PixelLightHash(source.xy) * 100;
+        float pulse = 1 + PIXEL_LIGHT_PULSE * sin(time * PIXEL_LIGHT_PULSE_SPEED + seed);
+        float tick = floor(time * PIXEL_LIGHT_FLICKER_RATE);
+        float flicker = 1 - PIXEL_LIGHT_FLICKER * PixelLightHash(float2(tick, seed)) * PixelLightHash(float2(seed, tick));
+        float reach = distance(positionWS, source.xyz) / (source.w * pulse) + fray;
+        float band = ceil(saturate(1 - reach) * PIXEL_LIGHT_BANDS) / PIXEL_LIGHT_BANDS;
+        light += _PixelLightColors[i].rgb * band * flicker;
     }
     return light;
 }

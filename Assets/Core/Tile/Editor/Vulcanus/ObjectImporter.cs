@@ -5,6 +5,7 @@ using Character;
 using Core.Tile.Vulcanus;
 using Core.Tile.Water;
 using Core.TimeAndWeather;
+using Core.World;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -54,6 +55,8 @@ namespace Core.Tile.Editor.Vulcanus
                             minX, maxY, widthTiles, heightTiles, $"{dto.Name}_{season}");
                 if (seasonSprites.Any(seasonSprite => seasonSprite))
                     prefab.AddComponent<SeasonalSprite>().Configure(prefab.GetComponent<SpriteRenderer>(), seasonSprites);
+                if (dto.Light != null)
+                    AddLight(prefab, dto.Light, minX, maxY, widthTiles, tileset.TileSize);
                 ctx.AddObjectToAsset(prefab.name, prefab);
             }
 
@@ -62,6 +65,18 @@ namespace Core.Tile.Editor.Vulcanus
             asset.Configure(dto.Id, dto.Name, tileset, tiles, widthTiles, heightTiles, prefab);
             ctx.AddObjectToAsset("object", asset);
             ctx.SetMainObject(asset);
+        }
+
+        // The light sits on a child: across from the flame's x, and as high above the ground as the flame is drawn above
+        // the object's bottom edge, since the object stands upright on that edge.
+        private static void AddLight(GameObject prefab, ObjectLightDto light, int minX, int maxY, int widthTiles, int tileSize)
+        {
+            if (!ColorUtility.TryParseHtmlString(light.Color, out var color))
+                throw new InvalidOperationException($"Object '{prefab.name}' has a light with colour '{light.Color}', not #rrggbb.");
+            var child = new GameObject("Light", typeof(PixelLight));
+            child.transform.SetParent(prefab.transform, false);
+            child.transform.localPosition = new Vector3(light.X / tileSize - minX - widthTiles * 0.5f, 0, 0);
+            child.GetComponent<PixelLight>().Configure(color, light.Radius, maxY + 1 - light.Y / tileSize);
         }
 
         // Copies the sprites that pick chooses for the object's tiles into one texture, with the pivot at the

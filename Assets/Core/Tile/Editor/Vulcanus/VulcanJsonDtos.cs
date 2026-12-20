@@ -331,6 +331,16 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("name")] public string Name { get; set; }
         [JsonProperty("tilesetId")] public string TilesetId { get; set; }
         [JsonProperty("tiles")] public List<ObjectTileDto> Tiles { get; set; } = new();
+        [JsonProperty("light")] public ObjectLightDto Light { get; set; }
+    }
+
+    /// <summary>The object's light: the flame in pixels from its top-left, a #rrggbb colour and a radius in tiles.</summary>
+    internal class ObjectLightDto
+    {
+        [JsonProperty("x")] public float X { get; set; }
+        [JsonProperty("y")] public float Y { get; set; }
+        [JsonProperty("color")] public string Color { get; set; }
+        [JsonProperty("radius")] public float Radius { get; set; }
     }
 
     internal class ObjectTileDto

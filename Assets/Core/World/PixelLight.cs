@@ -5,9 +5,9 @@ using UnityEngine.Rendering;
 namespace Core.World
 {
     /// <summary>
-    /// A local light, such as a torch, for the World shaders: two hard rings of <see cref="color"/>, full strength within
-    /// half the <see cref="radius"/> and half strength out to it, measured in 3D from a point <see cref="height"/> tiles
-    /// above the object (height runs along -z). It reaches through walls and cliffs. Its strength follows how dark the
+    /// A local light, such as a torch, for the World shaders: four hard bands of <see cref="color"/>, from full strength at
+    /// the source down to a quarter at the <see cref="radius"/>, measured in 3D from a point <see cref="height"/> tiles
+    /// above the object (height runs along -z). The shaders fray the band edges, flicker it and let its radius breathe. It reaches through walls and cliffs. Its strength follows how dark the
     /// time of day is, so it shows at night and not at noon.
     /// </summary>
     [ExecuteAlways]

@@ -54,7 +54,7 @@ namespace Core.World
         public IReadOnlyList<Vector2Int> Trees { get; }
 
         /// <summary>Collision-free objects drawn at their exact ground points in island coordinates.</summary>
-        public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint)> Decorations { get; }
+        public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> Decorations { get; }
 
         /// <summary>Names and ground points of generated features awaiting their final assets.</summary>
         public IReadOnlyList<(string Name, Vector2 GroundPoint)> Placeholders { get; }
@@ -132,7 +132,7 @@ namespace Core.World
 
             // An object stands on the tile whose drawn bottom edge lies nearest its bottom centre.
             var trees = new List<Vector2Int>();
-            var decorations = new List<(Sprite Sprite, Vector2 GroundPoint)>();
+            var decorations = new List<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)>();
             foreach (var placed in map.PlacedObjects)
             {
                 var groundPoint = placed.position - MapManager.TileVisualOffset + Vector2.up * 0.5f;
@@ -150,7 +150,7 @@ namespace Core.World
                     throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' without an imported sprite.");
                 if (placed.asset.Prefab.TryGetComponent<Collider2D>(out _))
                     throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' with collision. Island decorations must be walkable.");
-                decorations.Add((renderer.sprite, groundPoint));
+                decorations.Add((renderer.sprite, groundPoint, placed.asset.Prefab.GetComponentInChildren<PixelLight>(true)));
             }
             Trees = trees;
             Decorations = decorations;

@@ -184,6 +184,37 @@
         }
       }
     },
+    "light": {
+      "type": "object",
+      "description": "A local light, such as a lantern's flame, that shows as it gets dark.",
+      "required": [
+        "x",
+        "y",
+        "color",
+        "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The flame, in pixels from the object's top-left. The game stands the object upright on its bottom edge, so the point's height above that edge is the light's height above the ground."
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Tiles to the outer ring; full strength within half of it."
+        }
+      }
+    },
     "folderPath": {
       "type": "string"
     }

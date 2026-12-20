@@ -436,10 +436,10 @@ namespace Core.World
             return mesh;
         }
 
-        public void CreateDecorations(IEnumerable<(Sprite Sprite, Vector2 GroundPoint)> decorations, IGroundHeight ground,
-            Material spriteMaterial)
+        public void CreateDecorations(IEnumerable<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> decorations,
+            IGroundHeight ground, Material spriteMaterial)
         {
-            foreach (var (sprite, groundPoint) in decorations)
+            foreach (var (sprite, groundPoint, light) in decorations)
             {
                 var root = new GameObject($"{sprite.name} {_parent.childCount}");
                 root.transform.SetParent(_parent, false);
@@ -448,6 +448,10 @@ namespace Core.World
                 visual.transform.SetParent(root.transform, false);
                 visual.GetComponent<SpriteRenderer>().sprite = sprite;
                 visual.GetComponent<UprightSprite>().Bind(ground, spriteMaterial, Origin);
+                if (!light) continue;
+                // The object's light, raised with the ground it stands on.
+                var copy = UnityEngine.Object.Instantiate(light, root.transform);
+                copy.transform.localPosition = light.transform.localPosition + Vector3.back * ground.GroundHeight(groundPoint);
             }
         }
 

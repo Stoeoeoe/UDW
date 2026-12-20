@@ -820,6 +820,24 @@ namespace Core.Tile.Editor
             Assert.That(map.PlacedObjects.Select(placed => placed.asset), Is.EqualTo(new[] { asset, asset }));
         }
 
+        [Test]
+        public void AnObjectsLightShinesFromItsFlameAsHighAsItIsDrawnAboveTheObjectsBottomEdge()
+        {
+            var lanternPath = _root + "/lantern.object.json";
+            WriteAndImport(lanternPath, "{\"formatVersion\":1,\"id\":\"test:lantern\",\"name\":\"Lantern\",\"tilesetId\":\"test:tiles\"," +
+                "\"tiles\":[{\"x\":0,\"y\":0,\"tileIndex\":0},{\"x\":1,\"y\":0,\"tileIndex\":0},{\"x\":0,\"y\":1,\"tileIndex\":0}," +
+                "{\"x\":1,\"y\":1,\"tileIndex\":0}],\"light\":{\"x\":12,\"y\":4,\"color\":\"#ff8000\",\"radius\":2.5}}");
+            var light = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(lanternPath).Prefab.GetComponentInChildren<PixelLight>();
+
+            // Two tiles wide and high: the flame is a quarter tile left of the middle and 1.75 tiles above the bottom edge.
+            Assert.That(light.Source, Is.EqualTo(new Vector3(-0.25f, 0, -1.75f)));
+            var serialized = new SerializedObject(light);
+            Assert.That(serialized.FindProperty("radius").floatValue, Is.EqualTo(2.5f));
+            Assert.That(serialized.FindProperty("color").colorValue, Is.EqualTo(new Color(1, 128 / 255f, 0)));
+            Assert.That(AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(_objectPath).Prefab.GetComponentInChildren<PixelLight>(),
+                Is.Null, "An object without a light has none.");
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void ASeasonTwinRedrawsTilesAndObjectsInItsSeasonUnlessItsTileIsTransparent(bool drawn)

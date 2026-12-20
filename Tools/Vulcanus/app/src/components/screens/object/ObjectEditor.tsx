@@ -1,15 +1,20 @@
 import { useMemo } from 'react';
-import { HStack, Text, VStack } from '@chakra-ui/react';
+import { Checkbox, HStack, Text, VStack } from '@chakra-ui/react';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { objectSize, objectTilesFromSheet, projectTags } from '../../../lib/objects';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { InspectorShell } from '../../common/InspectorShell';
-import { CompactInput, CompactSelect, CompactTextarea, Field } from '../../common/Fields';
+import { CompactInput, CompactNumberInput, CompactSelect, CompactTextarea, Field } from '../../common/Fields';
 import { CaptionText, SectionLabel } from '../../common/Typography';
 import { TagsField } from '../../common/TagsField';
 import { ObjectPreview, ObjectSheetPicker } from './ObjectCanvases';
 import { isSeasonTwin } from '../../../lib/seasons';
-import type { ObjectDefinition } from '../../../types/object';
+import {
+  DEFAULT_LIGHT_COLOR,
+  DEFAULT_LIGHT_RADIUS,
+  type ObjectDefinition,
+  type ObjectLight,
+} from '../../../types/object';
 
 export function ObjectEditor({ objectId }: { objectId: string }) {
   const object = useEditorStore((state) => state.objects.find((entry) => entry.id === objectId));
@@ -30,6 +35,9 @@ function ObjectWorkspace({ object }: { object: ObjectDefinition }) {
   const sprite = tileset ? sprites.get(tileset.spriteSheet) : undefined;
   const size = objectSize(object.tiles);
   const suggestions = useMemo(() => projectTags(objects, tilesets.values()), [objects, tilesets]);
+  const light = object.light;
+  const setLight = (change: Partial<ObjectLight>) =>
+    light && update(object.id, { light: { ...light, ...change } });
   const selected = useMemo(
     () => new Set(object.tiles.map((tile) => tile.tileIndex)),
     [object.tiles],
@@ -45,6 +53,8 @@ function ObjectWorkspace({ object }: { object: ObjectDefinition }) {
             tileset={tileset}
             sprite={sprite}
             tileSize={tileSize}
+            light={light}
+            onPlaceLight={(x, y) => setLight({ x, y })}
           />
         ) : (
           <CaptionText>Pick the object's tiles on the sheet below.</CaptionText>
@@ -126,6 +136,58 @@ function ObjectWorkspace({ object }: { object: ObjectDefinition }) {
         Collision comes from the tileset's tiles (red) and is edited in the tileset. On a map the
         object sorts by its bottom edge (the dashed line).
       </CaptionText>
+      <Checkbox
+        size="sm"
+        isChecked={!!light}
+        isDisabled={!object.tiles.length}
+        onChange={(e) =>
+          update(object.id, {
+            light: e.target.checked
+              ? {
+                  x: (size.width * tileSize) / 2,
+                  y: (size.height * tileSize) / 2,
+                  color: DEFAULT_LIGHT_COLOR,
+                  radius: DEFAULT_LIGHT_RADIUS,
+                }
+              : undefined,
+          })
+        }
+      >
+        Light
+      </Checkbox>
+      {light && (
+        <>
+          <Field label="Light colour">
+            <HStack spacing={2}>
+              <CompactInput
+                aria-label="Light colour"
+                type="color"
+                value={light.color}
+                w="12"
+                p={0}
+                onChange={(e) => setLight({ color: e.target.value })}
+              />
+              <Text fontSize="xs" fontFamily="mono" color="editorMutedText">
+                {light.color}
+              </Text>
+            </HStack>
+          </Field>
+          <Field label="Light radius (tiles)">
+            <CompactNumberInput
+              aria-label="Light radius"
+              min={0.5}
+              max={16}
+              step={0.5}
+              value={light.radius}
+              onChange={(_, value) => Number.isFinite(value) && value > 0 && setLight({ radius: value })}
+            />
+          </Field>
+          <CaptionText>
+            Click the flame on the preview. In the game the object stands upright, so the higher
+            the point above its bottom edge, the higher the light. It shows as it gets dark.
+          </CaptionText>
+        </>
+      )}
     </InspectorShell>
   );
 
