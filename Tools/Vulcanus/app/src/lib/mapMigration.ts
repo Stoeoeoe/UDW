@@ -14,6 +14,7 @@
 import { Layer, Map as GameMap } from '../types/schema';
 import { createElevationLayer, validateMapRelief } from './mapElevation';
 import { validateMapFloors } from './mapFloors';
+import { decodeGroundWeights, encodeGroundWeights, type WireGroundWeights } from './groundWeights';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
 
@@ -121,10 +122,11 @@ function decodeTerrainData(data: (number | null)[][], palette: string[]): (strin
 
 // ─── Serializable layer type (wire format) ────────────────────────────────────
 
-type WireLayer = Omit<Layer, 'data' | 'terrainData'> & {
+type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
   data?: StoredLayerData;
   terrainPalette?: string[];
   terrainData?: (number | null)[][] | (string | null)[][];
+  groundWeights?: WireGroundWeights;
 };
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -134,7 +136,8 @@ type WireMap = Omit<GameMap, 'layers'> & { layers: WireLayer[] };
 /** Prepare a map for JSON serialization. Applies sparse encoding and terrain palette compression. */
 export function serializeMap(map: GameMap): WireMap {
   const layers: WireLayer[] = map.layers.map((layer) => {
-    const wire: WireLayer = { ...layer } as WireLayer;
+    const wire = { ...layer } as unknown as WireLayer;
+    if (layer.groundWeights) wire.groundWeights = encodeGroundWeights(layer.groundWeights, map.width, map.height);
 
     // Sparse encode tile data
     if (Array.isArray(wire.data)) {
@@ -154,10 +157,13 @@ export function serializeMap(map: GameMap): WireMap {
   return { ...map, layers };
 }
 
-/** Restore a map loaded from JSON. Decodes sparse layers and terrain palettes. */
-export function deserializeMap(raw: WireMap): GameMap {
+/** Restore a map loaded from JSON: decodes sparse layers, terrain palettes and ground weights. */
+export function deserializeMap(loaded: WireMap | GameMap): GameMap {
+  const raw = loaded as WireMap;
   const layers: Layer[] = raw.layers.map((wireLayer) => {
-    const layer = { ...wireLayer } as Layer & { terrainPalette?: string[] };
+    const layer = { ...wireLayer } as unknown as Layer & { terrainPalette?: string[] };
+    if (wireLayer.groundWeights)
+      layer.groundWeights = decodeGroundWeights(wireLayer.groundWeights, raw.width, raw.height, raw.id);
 
     // Decode sparse tile data
     if (wireLayer.data) {

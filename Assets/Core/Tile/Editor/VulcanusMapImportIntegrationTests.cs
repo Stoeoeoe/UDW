@@ -248,6 +248,49 @@ namespace Core.Tile.Editor
             Assert.That(values[1 * 32 + 1], Is.EqualTo(0));
         }
 
+        /// <summary>Makes the fixture an outdoor map whose ground is dirt throughout, stored as weights.</summary>
+        private void UseOutdoorGround()
+        {
+            _mapJson["metadata"]["locationType"] = "Outdoor";
+            _mapJson["layers"][0] = JObject.Parse(
+                "{'id':'terrain','name':'Terrain','kind':'terrain','data':[[0]]," +
+                "'groundWeights':{'width':4,'height':4,'materials':[{'terrainId':'dirt','rle':[255,16]}]}}");
+        }
+
+        [TestCase("terrainData", "still holds terrainData; outdoor ground is stored as weights")]
+        [TestCase("indoor", "which only an outdoor map's main terrain layer has")]
+        [TestCase("sum", "ground weights adding up to 200 at tile 1,0")]
+        [TestCase("three", "blends 3 terrains at tile 0,0; a tile blends at most two")]
+        [TestCase("size", "ground weights for 2x2 tiles, not 4x4")]
+        public void InvalidGroundWeightsFailAtTheImportBoundary(string defect, string expected)
+        {
+            UseOutdoorGround();
+            var ground = (JObject)_mapJson["layers"][0]["groundWeights"];
+            switch (defect)
+            {
+                case "terrainData":
+                    _mapJson["layers"][0] = JObject.Parse("{'id':'terrain','name':'Terrain','kind':'terrain','data':[[0]],'terrainData':[['dirt']]}");
+                    break;
+                case "indoor": _mapJson["metadata"]["locationType"] = "Indoor"; break;
+                case "sum": ground["materials"] = JArray.Parse("[{'terrainId':'dirt','rle':[255,1,200,1,255,14]}]"); break;
+                case "three":
+                    ground["materials"] = JArray.Parse(@"[
+                        {'terrainId':'dirt','rle':[85,1,255,15]},
+                        {'terrainId':'grass','rle':[85,1,0,15]},
+                        {'terrainId':'sand','rle':[85,1,0,15]}]");
+                    break;
+                case "size": ground["width"] = 2; ground["height"] = 2; break;
+            }
+            var messages = new List<string>();
+            Application.LogCallback capture = (message, stack, type) => messages.Add(message);
+            var previous = LogAssert.ignoreFailingMessages;
+            LogAssert.ignoreFailingMessages = true;
+            Application.logMessageReceived += capture;
+            try { WriteAndImport(_mapPath, _mapJson.ToString()); }
+            finally { Application.logMessageReceived -= capture; LogAssert.ignoreFailingMessages = previous; }
+            Assert.That(messages.Any(message => message.Contains(expected)), Is.True, string.Join("\n", messages));
+        }
+
         [Test]
         public void StampsOnAnIndoorMapFailAtTheImportBoundary()
         {
@@ -278,7 +321,7 @@ namespace Core.Tile.Editor
                 case "slope": relief["slopes"][2] = 5; break;
                 case "ladder": relief["ladders"] = JArray.Parse("[{'x':0,'y':3}]"); break;
             }
-            _mapJson["metadata"]["locationType"] = "Outdoor";
+            UseOutdoorGround();
             _mapJson["relief"] = relief;
             var messages = new List<string>();
             Application.LogCallback capture = (message, stack, type) => messages.Add(message);

@@ -11,6 +11,7 @@ import { islandSiteScenery } from './islandSiteScenery';
 import { generateIslandCandidates } from './islandPlanner';
 import { wildernessExample } from './islandPlanningExample';
 import { serializeMap, deserializeMap } from './mapMigration';
+import { mainTerrainGrid } from './groundWeights';
 
 const fixture = <T>(path: string): T =>
   JSON.parse(
@@ -166,7 +167,8 @@ describe('baking a curated Wilderness Island', () => {
     const roadLayer = map.layers.find(({ id }) => id === 'island-roads')!;
     expect(roadLayer.terrainData![row][paved % map.width]).toBe('dark_grass');
     expect(grid[paved]).not.toMatch(/^road:/);
-    expect(map.layers[0].terrainData![row][paved % map.width]).toBe(options.palette[grid[paved] as 'grass']);
+    const ground = mainTerrainGrid(map.layers[0].groundWeights!, map.width, map.height);
+    expect(ground[row][paved % map.width]).toBe(options.palette[grid[paved] as 'grass']);
     expect(roadLayer.terrainData!.flat().filter((cell) => cell === null).length).toBeGreaterThan(0);
     const spatial = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).spatialPrimitives!;
     const placeholders = spatial.anchors!.filter(({ tags }) => tags?.includes('island-placeholder'));
@@ -273,7 +275,7 @@ describe('baking a curated Wilderness Island', () => {
       palette,
     });
     const roundTrip = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map))));
-    expect(roundTrip.layers[0].terrainData).toEqual(map.layers[0].terrainData);
+    expect(roundTrip.layers[0].groundWeights).toEqual(map.layers[0].groundWeights);
     expect(roundTrip.layers[0].data).toEqual(map.layers[0].data);
     expect(roundTrip.layers[1].objectInstances?.map(({ objectId }) => objectId)).toContain(
       object.id,
@@ -284,7 +286,8 @@ describe('baking a curated Wilderness Island', () => {
     expect(roads[0].points.at(-1)).toEqual(roads[1].points[0]);
     expect(roads[1].points[0]).toEqual(roads[2].points[0]);
     for (const { points } of roads)
-      for (const [x, y] of points) expect(roundTrip.layers[0].terrainData![y][x]).toBe('dirt');
+      for (const [x, y] of points)
+        expect(mainTerrainGrid(roundTrip.layers[0].groundWeights!, roundTrip.width, roundTrip.height)[y][x]).toBe('dirt');
     const landing = candidate.instances.find(({ request }) => request === 'landing')!;
     expect(roundTrip.spatialPrimitives!.anchors![0].position).toEqual([
       landing.anchor.x * 16 + 8,

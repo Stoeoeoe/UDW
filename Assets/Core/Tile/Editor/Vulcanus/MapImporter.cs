@@ -219,7 +219,19 @@ namespace Core.Tile.Editor.Vulcanus
                         farmlandTilemap = tilemap;
 
                     // A baked island's roads layer holds the road tiles over the ground, which stays in the terrain cells.
-                    if (isTerrain) ExtractTerrainCells(layer, height, layer.Id == RoadsLayerId ? roadCells : terrainCells, project);
+                    if (isTerrain)
+                    {
+                        // An outdoor map's main terrain layer keeps its ground as weights.
+                        var weighted = terrainStyle && layer.Id != RoadsLayerId;
+                        if (weighted && layer.GroundWeights == null && HasTerrain(layer))
+                            throw new InvalidOperationException(
+                                $"Map '{mapId}' terrain layer '{layer.Name}' still holds terrainData; outdoor ground is stored as weights.");
+                        if (!weighted && layer.GroundWeights != null)
+                            throw new InvalidOperationException(
+                                $"Map '{mapId}' terrain layer '{layer.Name}' has ground weights, which only an outdoor map's main terrain layer has.");
+                        if (weighted) ExtractMainTerrainCells(layer.GroundWeights, mapId, width, height, terrainCells);
+                        else ExtractTerrainCells(layer, height, layer.Id == RoadsLayerId ? roadCells : terrainCells, project);
+                    }
 
                     SpawnFloorEntities(layer.Floor, layer.Entities, $"{layer.Name}_Entities");
                 }
@@ -519,6 +531,78 @@ namespace Core.Tile.Editor.Vulcanus
                     });
                 }
             }
+        }
+
+        private static bool HasTerrain(LayerDto layer) =>
+            layer.TerrainData?.Children<JArray>().Any(row => row.Any(cell => cell.Type != JTokenType.Null)) == true;
+
+        /// <summary>Each tile's main terrain, the heaviest of its ground weights; tiles no terrain covers are left out.</summary>
+        private static void ExtractMainTerrainCells(GroundWeightsDto ground, string mapId, int width, int height,
+            List<VulcanusImportedMap.TerrainCell> terrainCells)
+        {
+            var weights = ReadGroundWeights(ground, mapId, width, height);
+            for (var index = 0; index < width * height; index++)
+            {
+                var main = -1;
+                for (var material = 0; material < weights.Length; material++)
+                    if (weights[material][index] > (main < 0 ? 0 : weights[main][index]))
+                        main = material;
+                if (main < 0) continue;
+                var terrainId = ground.Materials[main].TerrainId;
+                terrainCells.Add(new VulcanusImportedMap.TerrainCell
+                {
+                    x = index % width,
+                    y = height - 1 - index / width,
+                    terrainId = terrainId,
+                    terrainType = VulcanusImportHelpers.MapTerrainIdToTerrainType(terrainId),
+                });
+            }
+        }
+
+        /// <summary>
+        /// Decodes each terrain's weights, row-major from the top-left, refusing weights that do not cover the map, do not
+        /// add up to 255 or 0 per tile, or blend more than two terrains on a tile.
+        /// </summary>
+        internal static byte[][] ReadGroundWeights(GroundWeightsDto ground, string mapId, int width, int height)
+        {
+            if (ground.Width != width || ground.Height != height)
+                throw new InvalidOperationException(
+                    $"Map '{mapId}' has ground weights for {ground.Width}x{ground.Height} tiles, not {width}x{height}.");
+            var weights = new byte[ground.Materials.Count][];
+            for (var material = 0; material < weights.Length; material++)
+            {
+                var entry = ground.Materials[material];
+                if (string.IsNullOrEmpty(entry.TerrainId) || ground.Materials.Take(material).Any(other => other.TerrainId == entry.TerrainId))
+                    throw new InvalidOperationException($"Map '{mapId}' lists ground weights for terrain '{entry.TerrainId}' more than once or unnamed.");
+                var decoded = weights[material] = new byte[width * height];
+                var filled = 0;
+                for (var i = 0; i + 1 < entry.Rle.Count; i += 2)
+                {
+                    int value = entry.Rle[i], run = entry.Rle[i + 1];
+                    if (value is < 0 or > 255 || run < 1 || filled + run > decoded.Length)
+                        throw new InvalidOperationException($"Map '{mapId}' has malformed ground weights for terrain '{entry.TerrainId}'.");
+                    for (var j = 0; j < run; j++) decoded[filled++] = (byte)value;
+                }
+                if (entry.Rle.Count % 2 != 0 || filled != decoded.Length)
+                    throw new InvalidOperationException(
+                        $"Map '{mapId}' has {filled} ground weights for terrain '{entry.TerrainId}', not {decoded.Length}.");
+            }
+            for (var index = 0; index < width * height; index++)
+            {
+                int sum = 0, blended = 0;
+                foreach (var decoded in weights)
+                {
+                    sum += decoded[index];
+                    if (decoded[index] > 0) blended++;
+                }
+                if (sum != 0 && sum != 255)
+                    throw new InvalidOperationException(
+                        $"Map '{mapId}' has ground weights adding up to {sum} at tile {index % width},{index / width}.");
+                if (blended > 2)
+                    throw new InvalidOperationException(
+                        $"Map '{mapId}' blends {blended} terrains at tile {index % width},{index / width}; a tile blends at most two.");
+            }
+            return weights;
         }
 
         private static string ResolveTerrainId(JToken token, string[] palette)

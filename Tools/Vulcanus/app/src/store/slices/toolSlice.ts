@@ -201,7 +201,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
       const tilesetBase = tilesetIndex << 16;
 
       for (const layer of currentMap.layers) {
-        if (layer.kind !== 'terrain' || !layer.terrainData || !layer.data) continue;
+        if (layer.kind !== 'terrain' || !(layer.terrainData || layer.groundWeights) || !layer.data) continue;
         const terrainGrid = buildTerrainGridFromLayer(layer.data, tilesets, currentMap.tilesetRefs);
         for (let y = 0; y < currentMap.height; y++) {
           for (let x = 0; x < currentMap.width; x++) {

@@ -88,8 +88,9 @@ One reviewable chunk each, in this order:
 
 1. **Stamps.** Built: a stamp layer holds rectangles of tileset tiles, and outdoor maps paint them into the ground
    texture under farmland. Map-1's Ground tiles are stamps now. Visual tile layers go in the clean-up.
-2. **Ground material weights.** Weights per material in the stored format; one material per tile reads as weight 1.
-   The ground blends at most two materials per tile, in Unity and in Vulcanus.
+2. **Ground material weights.** An outdoor map's main terrain layer stores `groundWeights` in place of `terrainData`:
+   each terrain's weight per tile, 0 to 255, adding up to 255 (format built; maps converted). Still to come: a soft
+   brush that adds weight, and Unity drawing a blend as a ragged per-texel mix, at most two materials per tile.
 3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks.
 4. **Vulcanus 3D view.** A simple 3D view beside the 2D paint view: heights, cliffs, flat material colours.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.

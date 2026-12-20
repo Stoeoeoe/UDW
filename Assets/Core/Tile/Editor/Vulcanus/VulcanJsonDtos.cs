@@ -269,6 +269,9 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("terrainData")] public JArray TerrainData { get; set; }
         [JsonProperty("terrainPalette")] public List<string> TerrainPalette { get; set; }
 
+        // The main terrain layer of an outdoor map, in place of terrainData.
+        [JsonProperty("groundWeights")] public GroundWeightsDto GroundWeights { get; set; }
+
         [JsonProperty("entities")] public List<EntityInstanceDto> Entities { get; set; } = new();
 
         // Object layers (kind == "object")
@@ -279,6 +282,23 @@ namespace Core.Tile.Editor.Vulcanus
 
         // Stamp layers (kind == "stamp")
         [JsonProperty("stamps")] public List<StampInstanceDto> Stamps { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Each terrain's weight per tile, 0 to 255, as [weight, run, ...] runs row-major from the top-left. A tile's
+    /// weights add up to 255, or to 0 where no terrain covers it.
+    /// </summary>
+    internal class GroundWeightsDto
+    {
+        [JsonProperty("width")] public int Width { get; set; }
+        [JsonProperty("height")] public int Height { get; set; }
+        [JsonProperty("materials")] public List<GroundWeightMaterialDto> Materials { get; set; } = new();
+    }
+
+    internal class GroundWeightMaterialDto
+    {
+        [JsonProperty("terrainId")] public string TerrainId { get; set; }
+        [JsonProperty("rle")] public List<int> Rle { get; set; } = new();
     }
 
     /// <summary>

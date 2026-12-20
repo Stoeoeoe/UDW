@@ -141,6 +141,17 @@ function normalizeLayer(layer: Layer, prefix: string): Layer {
     terrainData: layer.terrainData?.map((row) =>
       row.map((id) => (typeof id === 'string' ? localReference(id) : id)),
     ),
+    ...(wire.groundWeights
+      ? {
+          groundWeights: {
+            ...wire.groundWeights,
+            materials: wire.groundWeights.materials.map((material) => ({
+              ...material,
+              terrainId: localReference(material.terrainId),
+            })),
+          },
+        }
+      : {}),
     ...(wire.terrainPalette ? { terrainPalette: wire.terrainPalette.map(normalizeLocalId) } : {}),
   };
 }

@@ -224,6 +224,9 @@
             "$ref": "#/$defs/BuildingInstance"
           }
         },
+        "groundWeights": {
+          "$ref": "#/$defs/GroundWeights"
+        },
         "stamps": {
           "type": "array",
           "description": "Tile art placed on the ground on a stamp layer.",
@@ -266,6 +269,32 @@
           "description": "Entity instances on this layer (entity layers only).",
           "items": {
             "$ref": "#/$defs/EntityInstance"
+          }
+        }
+      }
+    },
+    "GroundWeights": {
+      "type": "object",
+      "description": "The main terrain layer of an outdoor map, in place of terrainData: each terrain's weight per tile, 0 to 255. A tile's weights add up to 255, or to 0 where no terrain covers it; the heaviest is its main terrain.",
+      "required": ["width", "height", "materials"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["terrainId", "rle"],
+            "additionalProperties": false,
+            "properties": {
+              "terrainId": { "type": "string" },
+              "rle": {
+                "type": "array",
+                "description": "The terrain's weights as [weight, run, weight, run, ...], row-major from the top-left.",
+                "items": { "type": "integer", "minimum": 0 }
+              }
+            }
           }
         }
       }

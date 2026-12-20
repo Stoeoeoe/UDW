@@ -214,6 +214,7 @@ export const LayersPanel: React.FC = () => {
           ? {
               data: undefined,
               terrainData: undefined,
+              groundWeights: undefined,
               entities: undefined,
               objectInstances: undefined,
               buildings: editingLayer.buildings ?? [],
@@ -222,6 +223,7 @@ export const LayersPanel: React.FC = () => {
           ? {
               data: undefined,
               terrainData: undefined,
+              groundWeights: undefined,
               entities: undefined,
               objectInstances: undefined,
               stamps: editingLayer.stamps ?? [],
@@ -230,6 +232,7 @@ export const LayersPanel: React.FC = () => {
           ? {
               data: undefined,
               terrainData: undefined,
+              groundWeights: undefined,
               entities: undefined,
               objectInstances: undefined,
               waterBodies: editingLayer.waterBodies ?? [],
@@ -246,6 +249,7 @@ export const LayersPanel: React.FC = () => {
               entities: editingLayer.entities ?? [],
               data: undefined,
               terrainData: undefined,
+              groundWeights: undefined,
               objectInstances: undefined,
             }
           : data.kind === 'terrain'
@@ -256,8 +260,12 @@ export const LayersPanel: React.FC = () => {
                     : Array(currentMap.height)
                         .fill(null)
                         .map(() => Array(currentMap.width).fill(null)),
+                // A terrain layer whose ground is stored as weights keeps them.
+                groundWeights: editingLayer.kind === 'terrain' ? editingLayer.groundWeights : undefined,
                 terrainData:
-                  editingLayer.kind === 'terrain' && editingLayer.terrainData
+                  editingLayer.kind === 'terrain' && editingLayer.groundWeights
+                    ? undefined
+                    : editingLayer.kind === 'terrain' && editingLayer.terrainData
                     ? editingLayer.terrainData
                     : Array(currentMap.height)
                         .fill(null)
@@ -269,6 +277,7 @@ export const LayersPanel: React.FC = () => {
               ? {
                   data: undefined,
                   terrainData: undefined,
+                  groundWeights: undefined,
                   entities: undefined,
                   objectInstances: editingLayer.objectInstances ?? [],
                 }
@@ -280,6 +289,7 @@ export const LayersPanel: React.FC = () => {
                           .fill(null)
                           .map(() => Array(currentMap.width).fill(null)),
                   terrainData: undefined,
+                  groundWeights: undefined,
                   entities: undefined,
                   objectInstances: undefined,
                 };

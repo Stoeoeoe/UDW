@@ -234,6 +234,8 @@ export interface Layer {
   // For terrain layers: parallel grid storing the terrain ID painted at each cell.
   // Used to re-resolve tile graphics when terrain rules change.
   terrainData?: (string | null)[][];
+  // For the main terrain layer of an outdoor map, in place of terrainData: each terrain's weight per tile.
+  groundWeights?: GroundWeights;
 
   // For water layers: the named bodies of water and the pixel mask saying which body each pixel is.
   waterBodies?: WaterBodyDef[];
@@ -293,6 +295,14 @@ export interface BuildingInstance {
   buildingId: string;
   x: number;
   y: number;
+}
+
+/**
+ * How much of each terrain covers each tile, from 0 to 255, row-major from the top-left. A tile's weights add up to
+ * 255, or to 0 where no terrain covers it. The heaviest is the tile's main terrain.
+ */
+export interface GroundWeights {
+  materials: { terrainId: string; weights: number[] }[];
 }
 
 /** Tile art placed on the ground: a rectangle of tiles from a tileset, its north-west tile on a map tile. */

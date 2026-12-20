@@ -27,6 +27,7 @@ import { createTileRef } from './tileUtils';
 import { islandRoadSurface } from './islandRoadSurface';
 import { roadConnectionKey } from './islandTrailEndpoints';
 import { islandSiteScenery, isIslandSceneryObject } from './islandSiteScenery';
+import { groundWeightsFromTerrain } from './groundWeights';
 
 const islandBakeSurfaces = {
   sea: { label: 'Open water', suggested: ['sea', 'water', 'lakewater'] },
@@ -404,7 +405,8 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       opacity: 1,
       zOrder: terrainDefinition?.zIndex ?? 0,
       definitionId: terrainDefinition?.id,
-      terrainData,
+      // The island's ground, one terrain per tile until brushes blend them.
+      groundWeights: groundWeightsFromTerrain(terrainData, width, height),
       data: convertLayerDataToEncoded(terrainTiles, tilesetRefs),
     },
     ...(roadGrid.some(Boolean)

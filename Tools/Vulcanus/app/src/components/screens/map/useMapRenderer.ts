@@ -37,6 +37,7 @@ import {
 import type { Map as GameMap, Tileset } from '../../../types/schema';
 import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
 import { stampSource, stampTiles, type StampSource } from '../../../lib/mapStamps';
+import { FULL_WEIGHT } from '../../../lib/groundWeights';
 import {
   footprintCollisionCells,
   placementOrigin,
@@ -680,7 +681,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     }
   }, [viewport]);
 
-  // Render terrain overlay — colored fill per cell based on terrainData + terrainTypes
+  // Render terrain overlay — colored fill per cell based on terrainData or ground weights + terrainTypes
   const renderTerrainOverlay = useCallback(() => {
     const g = terrainOverlayGraphicsRef.current;
     const { shownMap: currentMap, terrainTypes, showTerrainOverlay } = useEditorStore.getState();
@@ -700,7 +701,17 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     };
 
     for (const layer of currentMap.layers) {
-      if (!layer.visible || layer.kind !== 'terrain' || !layer.terrainData) continue;
+      if (!layer.visible || layer.kind !== 'terrain') continue;
+      // Ground weights tint each tile with every terrain on it, as strongly as it covers the tile.
+      for (const { terrainId, weights } of layer.groundWeights?.materials ?? []) {
+        const color = getColor(terrainId);
+        weights.forEach((weight, index) => {
+          if (weight === 0) return;
+          g.rect((index % currentMap.width) * tileSize, Math.floor(index / currentMap.width) * tileSize, tileSize, tileSize);
+          g.fill({ color, alpha: (0.45 * weight) / FULL_WEIGHT });
+        });
+      }
+      if (!layer.terrainData) continue;
       for (let y = 0; y < currentMap.height; y++) {
         for (let x = 0; x < currentMap.width; x++) {
           const terrainId = layer.terrainData[y]?.[x];

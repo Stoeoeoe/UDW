@@ -10,6 +10,7 @@ import {
 } from '../../lib/mapObjects';
 import { createTileReader } from '../../lib/mapUtils';
 import { createEmptyStringGrid, isMapCell, prepareTileWrite } from '../storeHelpers';
+import { groundWeightsFromTerrain, setTileTerrain, usesGroundWeights } from '../../lib/groundWeights';
 
 export interface TilePaintSlice {
   selectedObjectInstanceId: string | null;
@@ -149,6 +150,16 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
       if (!map) return;
       const layer = map.layers.find((l) => l.id === layerId);
       if (!layer || layer.locked) return;
+      if (usesGroundWeights(map, layer)) {
+        // The layer keeps its ground as weights from its first stroke on.
+        if (!layer.groundWeights) {
+          layer.groundWeights = groundWeightsFromTerrain(layer.terrainData ?? [], map.width, map.height);
+          delete layer.terrainData;
+        }
+        for (const { x, y, terrainId } of cells)
+          if (isMapCell(map, x, y)) setTileTerrain(layer.groundWeights, map.width * map.height, y * map.width + x, terrainId);
+        return;
+      }
       for (const { x, y, terrainId } of cells) {
         if (!isMapCell(map, x, y)) continue;
         const data = layer.terrainData ??= createEmptyStringGrid(map.width, map.height);

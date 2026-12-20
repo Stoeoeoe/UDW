@@ -76,16 +76,18 @@ export const createLayerDefinitionSlice: EditorSliceCreator<LayerDefinitionSlice
               if (!layer.entities) {
                 delete layer.data;
                 delete layer.terrainData;
+                delete layer.groundWeights;
                 layer.entities = [] as EntityInstance[];
               }
             } else if (updatedDef.type === 'terrain') {
               if (!layer.data) layer.data = createEmptyGrid(mapWidth, mapHeight);
-              if (!layer.terrainData)
+              if (!layer.terrainData && !layer.groundWeights)
                 layer.terrainData = createEmptyStringGrid(mapWidth, mapHeight);
               if (layer.entities) delete layer.entities;
             } else {
               if (!layer.data) layer.data = createEmptyGrid(mapWidth, mapHeight);
               if (layer.terrainData) delete layer.terrainData;
+              delete layer.groundWeights;
               if (layer.entities) delete layer.entities;
             }
           };
