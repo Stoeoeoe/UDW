@@ -77,6 +77,7 @@ export function IslandBakeMapDialog({
         tilesets: state.tilesets,
         objects: state.objects,
         entityTypes: state.entityTypes,
+        buildings: state.buildings,
         terrainDefinition: state.layerDefinitions.find(({ type }) => type === 'terrain'),
       });
       const saved = await state.saveNewMap(map);

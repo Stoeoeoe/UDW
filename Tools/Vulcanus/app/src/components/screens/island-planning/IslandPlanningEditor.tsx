@@ -1,3 +1,4 @@
+import { isIslandBuilding } from '../../../lib/islandBuildingFeature';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { prettifyError, ZodError } from 'zod';
 import { FiHexagon, FiSun } from 'react-icons/fi';
@@ -87,10 +88,11 @@ const message = (error: unknown) =>
       ? error.message
       : String(error);
 const assetCatalogs = () => {
-  const { objects, entityTypes } = useEditorStore.getState();
+  const { objects, entityTypes, buildings } = useEditorStore.getState();
   return {
     objectIds: new Set(objects.map(({ id }) => id)),
     entityIds: new Set(entityTypes.map(({ id }) => id)),
+    buildings,
   };
 };
 
@@ -139,6 +141,7 @@ function useIslandFormContext(
   const objects = useEditorStore((state) => state.objects);
   const tilesets = useEditorStore((state) => state.tilesets);
   const entities = useEditorStore((state) => state.entityTypes);
+  const buildings = useEditorStore((state) => state.buildings);
   const definitions = useEditorStore((state) => state.islandElements);
   const specifications = useEditorStore((state) => state.islandSpecifications);
   const requests =
@@ -156,6 +159,10 @@ function useIslandFormContext(
         return owner.kind === 'object'
           ? objects.map(({ id, name }) => ({ value: id, label: name }))
           : entities.map(({ id, displayName }) => ({ value: id, label: displayName }));
+      if (source === 'building')
+        return buildings
+          .filter(isIslandBuilding)
+          .map(({ id, name }) => ({ value: id, label: name }));
       if (source === 'scenery-object')
         return objects
           .filter((object) => isIslandSceneryObject(object, tilesets.get(object.tilesetId)))
@@ -969,6 +976,7 @@ function ArchetypeDraftPreview({
         tilesets: state.tilesets,
         objects: state.objects,
         entityTypes: state.entityTypes,
+        buildings: state.buildings,
         terrainDefinition: state.layerDefinitions.find(({ type }) => type === 'terrain'),
       });
       await state.overwriteMap(map);

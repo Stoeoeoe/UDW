@@ -303,6 +303,19 @@ export const islandElementSchema = z.strictObject({
           }),
         })
         .meta({ title: 'Pond' }),
+      z
+        .strictObject({
+          kind: z
+            .literal('building')
+            .describe('Places a building on level ground, with a trail endpoint before its door.'),
+          building: resourceId.meta({
+            title: 'Building',
+            description:
+              'Namespaced ID of a building with a massing and no interior map, such as base:fishers-cottage.',
+            'x-options': 'building',
+          }),
+        })
+        .meta({ title: 'Building' }),
     ])
     .meta({
       title: 'Placement',
@@ -522,6 +535,15 @@ export const islandRequestSchema = z.strictObject({
             }),
         })
         .meta({ title: 'Pond' }),
+      z
+        .strictObject({
+          kind: z
+            .literal('building')
+            .describe(
+              'Plan one building from the element definition on ground the island levels for it, keeping the tile before its door clear as a trail endpoint.',
+            ),
+        })
+        .meta({ title: 'Building' }),
       z
         .strictObject({
           kind: z
@@ -823,6 +845,7 @@ export const islandPlacementGeometry = {
   beach: 'area',
   trail: 'line',
   pond: 'area',
+  building: 'area',
 } as const;
 
 const instance = z.strictObject({

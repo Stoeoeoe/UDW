@@ -21,7 +21,7 @@ import {
 
 type Draft = Record<string, unknown>;
 type Option = { value: string; label: string };
-type OptionSource = 'definition' | 'request' | 'endpoint' | 'asset' | 'scenery-object';
+type OptionSource = 'definition' | 'request' | 'endpoint' | 'asset' | 'scenery-object' | 'building';
 
 interface FormSchema {
   title?: string;

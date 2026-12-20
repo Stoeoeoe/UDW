@@ -413,6 +413,18 @@
             },
             {
               "type": "object",
+              "description": "One building from the element definition on ground the island levels for it, keeping the tile before its door clear as a trail endpoint.",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "building"
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
               "description": "One freshwater pond on ground the island levels for it, clear of sites and paths.",
               "properties": {
                 "kind": {

@@ -42,6 +42,8 @@ import {
 } from './islandConstraints';
 import type { IslandFeaturePlan, PreparedIslandFeature } from './islandFeatureModule';
 import { prepareIslandFeatures } from './islandFeatureRegistry';
+import { islandBuildingShape, type IslandBuildingShape } from './islandBuildingFeature';
+import type { Building } from '../types/building';
 import {
   boundedWalkNetwork,
   connectWalkingStops,
@@ -61,6 +63,7 @@ export interface IslandPlanningResources {
   definitions: IslandElementDefinition[];
   objectIds: ReadonlySet<string>;
   entityIds: ReadonlySet<string>;
+  buildings: readonly Building[];
 }
 
 interface ResolvedRequest {
@@ -75,6 +78,8 @@ interface ResolvedIsland {
   features: PreparedIslandFeature[];
   roadStyles: ReturnType<typeof roadStyles>;
   definitions: IslandElementDefinition[];
+  /** The shapes of the buildings that building elements place, by element definition. */
+  buildingShapes: ReadonlyMap<string, IslandBuildingShape>;
 }
 
 function validateBounds(bounds: Preference, label: string, integer = false) {
@@ -103,6 +108,7 @@ function resolve(
       throw new Error(`Duplicate element definition ${definition.id}.`);
     definitions.set(definition.id, definition);
   }
+  const buildingShapes = new Map<string, IslandBuildingShape>();
   const ids = new Set(specification.intent.requests.map(({ id }) => id));
   if (ids.size !== specification.intent.requests.length)
     throw new Error('Request IDs must be unique.');
@@ -134,6 +140,12 @@ function resolve(
         const { kind, id } = definition.placement.asset;
         const catalog = kind === 'object' ? resources.objectIds : resources.entityIds;
         if (!catalog.has(id)) throw new Error(`${definition.id} refers to missing ${kind} ${id}.`);
+      }
+      if (definition.placement.kind === 'building') {
+        const { building: buildingId } = definition.placement;
+        const building = resources.buildings.find(({ id }) => id === buildingId);
+        if (!building) throw new Error(`${definition.id} refers to missing building ${buildingId}.`);
+        buildingShapes.set(definition.id, islandBuildingShape(building));
       }
       if (request.placement.kind === 'population' && request.placement.distribution.kind === 'site') {
         for (const { object } of request.placement.distribution.scenery ?? []) {
@@ -188,6 +200,7 @@ function resolve(
     features: prepareIslandFeatures(resolved.map(({ request }) => request)),
     roadStyles: styles,
     definitions: [...used.values()],
+    buildingShapes,
   };
 }
 
@@ -388,6 +401,7 @@ function layoutAttempt(
           inside,
           free: (point) => !reserved.has(index(point)) && !footprints.has(index(point)),
           roadStyles: island.roadStyles,
+          buildingShape: (definition) => island.buildingShapes.get(definition)!,
           landAccessFor: (id, site = 0) => {
             const anchor = endpoints.get(id)?.[site];
             if (!anchor) return;

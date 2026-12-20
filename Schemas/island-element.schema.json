@@ -120,6 +120,25 @@
             "waterType"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A building on level ground, with a trail endpoint before its door.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "building"
+            },
+            "building": {
+              "$ref": "island-planning-common.schema.json#/definitions/resourceId",
+              "description": "Namespaced ID of a building with a massing and no interior map, such as base:fishers-cottage."
+            }
+          },
+          "required": [
+            "kind",
+            "building"
+          ],
+          "additionalProperties": false
         }
       ]
     },

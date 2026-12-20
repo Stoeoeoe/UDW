@@ -57,6 +57,7 @@ describe('baking a curated Wilderness Island', () => {
       definitions,
       objectIds: new Set([object, ...decorations].map(({ id }) => id)),
       entityIds: new Set([entity.id, suzanne.id]),
+      buildings: [],
     };
     const islands = generateIslandCandidates(specification, resources, [42, 7]);
     const candidate = islands.find(({ provenance }) => provenance.seed === 42)!;
@@ -125,6 +126,7 @@ describe('baking a curated Wilderness Island', () => {
       tilesets: new Map([[tileset.id, tileset]]),
       objects: [object, ...decorations],
       entityTypes: [entity, suzanne],
+      buildings: [],
       palette: {
         sea: 'lakewater',
         shallows: 'lakewater',
@@ -243,7 +245,7 @@ describe('baking a curated Wilderness Island', () => {
     const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
     const [candidate] = generateIslandCandidates(
       specification,
-      { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]) },
+      { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]), buildings: [] },
       [42],
     );
     const record = {
@@ -263,6 +265,7 @@ describe('baking a curated Wilderness Island', () => {
       tilesets: new Map([[tileset.id, tileset]]),
       objects: [object],
       entityTypes: [entity],
+      buildings: [],
       palette,
     });
     const roundTrip = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map))));

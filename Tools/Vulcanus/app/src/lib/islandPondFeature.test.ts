@@ -33,6 +33,7 @@ function withPond(min: number, max: number) {
       definitions,
       objectIds: new Set(['base:tree']),
       entityIds: new Set(['base:foraging-spot']),
+      buildings: [],
     },
   };
 }

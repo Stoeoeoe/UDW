@@ -1,3 +1,4 @@
+import type { Building } from '../types/building';
 import type { ObjectDefinition } from '../types/object';
 import type {
   Anchor,
@@ -134,6 +135,7 @@ interface BakeOptions {
   tilesets: Map<string, Tileset>;
   objects: ObjectDefinition[];
   entityTypes: EntityType[];
+  buildings: Building[];
   terrainDefinition?: LayerDefinition;
 }
 
@@ -147,6 +149,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     tilesets,
     objects,
     entityTypes,
+    buildings,
     terrainDefinition,
   } = options;
   if (!record.candidate.curated) throw new Error('Curate the island candidate before baking.');
@@ -158,6 +161,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
   const candidate = validateIslandCandidate(record.candidate, {
     objectIds: new Set(objectIndex.keys()),
     entityIds: new Set(entityIndex.keys()),
+    buildings,
   });
   if (candidate.status !== 'valid')
     throw new Error('The curated island must still pass validation before baking.');

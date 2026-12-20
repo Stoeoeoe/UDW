@@ -6,6 +6,7 @@ import type {
 } from './islandGeography';
 import type { ElementRequest, IslandDiagnostic, IslandInstance, Tile } from './islandPlanningModel';
 import type { roadStyles } from './islandTrailEndpoints';
+import type { IslandBuildingShape } from './islandBuildingFeature';
 
 export type IslandFeatureKind = Exclude<ElementRequest['placement']['kind'], 'population'>;
 type FeatureRequest<K extends IslandFeatureKind> = Omit<ElementRequest, 'placement'> & {
@@ -37,6 +38,8 @@ interface FeaturePlanningContext {
   free: (tile: Tile) => boolean;
   landAccessFor: (request: string, site?: number) => Tile | undefined;
   roadStyles: ReturnType<typeof roadStyles>;
+  /** The footprint and door of the building a building element places, by element definition. */
+  buildingShape: (definition: string) => IslandBuildingShape;
   random: (key: string) => () => number;
 }
 
