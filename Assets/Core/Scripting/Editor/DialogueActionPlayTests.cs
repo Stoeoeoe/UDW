@@ -44,7 +44,9 @@ namespace Core.Scripting.Editor
         private Object[] _authoredDialogues;
         private VulcanusDialogueAsset _talk, _end, _error;
         private CutsceneDefinition _npcMovement;
-        private CutsceneDefinition NpcMovement => _npcMovement ??= CreateNpcMovementDefinition();
+        private CutsceneDefinition NpcMovement => _npcMovement ??= CreateNpcMovementDefinition(_fabia.PersistentId);
+        /// <summary>A saved Fabia the test places itself, so the cutscene moves a character whose position the save keeps.</summary>
+        private SpawnedObject _fabia;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -738,7 +740,8 @@ namespace Core.Scripting.Editor
         {
             var service = LiveGame.Get<CutsceneRunner>();
             var map = LiveGame.Get<MapManager>().CurrentMap;
-            var spawn = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == "cutscene-prototype-host-01");
+            yield return SpawnFabia();
+            var spawn = _fabia;
             var character = spawn.GetComponentInChildren<GameCharacter>();
             character.Orientation.ForceDirection(Vector2.right);
             foreach (var terminal in new[] { "cancel", "skip", "complete" })
@@ -765,7 +768,7 @@ namespace Core.Scripting.Editor
                 {
                     var before = spawn.transform.position;
                     Assert.That(service.TryStart(definition, out var run), Is.True);
-                    Assert.That(Vector3.Distance(character.Graphics.position, new MapPosition(168, 104).ToWorld(map)), Is.LessThan(0.0001f));
+                    Assert.That(Vector2.Distance(character.PlacementFeet, new MapPosition(168, 104).ToWorld(map)), Is.LessThan(0.0001f));
                     Assert.That(Vector3.Distance(spawn.State.position, spawn.transform.position), Is.LessThan(0.0001f));
                     if (terminal == "cancel") run.Cancel();
                     else if (terminal == "skip") Assert.That(run.Skip(), Is.True);
@@ -775,8 +778,8 @@ namespace Core.Scripting.Editor
                         Assert.That(run.IsRunning, Is.False);
                     }
                     if (terminal == "cancel") Assert.That(Vector3.Distance(spawn.transform.position, before), Is.LessThan(0.0001f));
-                    else Assert.That(Vector3.Distance(character.Graphics.position, new MapPosition(171, 104).ToWorld(map)), Is.LessThan(0.0001f));
-                    Assert.That(Vector2.Distance(character.GetComponent<Rigidbody2D>().position, character.transform.position), Is.LessThan(0.0001f));
+                    else Assert.That(Vector2.Distance(character.PlacementFeet, new MapPosition(171, 104).ToWorld(map)), Is.LessThan(0.0001f));
+                    Assert.That(Vector2.Distance(character.PhysicalTerrain.PhysicalCapsule.transform.position, character.PlacementFeet), Is.LessThan(0.0001f));
                     Assert.That(Vector3.Distance(spawn.State.position, spawn.transform.position), Is.LessThan(0.0001f));
                     Assert.That(character.Orientation.FacingDirection, Is.EqualTo(Vector2.right));
                 }
@@ -824,26 +827,27 @@ namespace Core.Scripting.Editor
         public IEnumerator NpcMovesFacesPlayerAndCommitsOnlyAfterGoodbye()
         {
             var service = LiveGame.Get<CutsceneRunner>();
-            var spawn = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == "cutscene-prototype-host-01");
+            yield return SpawnFabia();
+            var spawn = _fabia;
             var character = spawn.GetComponent<GameCharacter>();
             var anchor = LiveGame.Get<MapManager>().CurrentMap.GetComponentsInChildren<VulcanusMapAnchor>(true)
                 .Single(value => value.AnchorId == "prototype-meeting");
             Assert.That(service.TryStart(NpcMovement, out var run), Is.True);
             Vector3? committedPosition = null;
             Vector3? committedSavedPosition = null;
-            Vector3? committedFeet = null;
+            Vector2? committedFeet = null;
             service.Finished += finished =>
             {
                 if (finished != run) return;
                 committedPosition = spawn.transform.position;
                 committedSavedPosition = spawn.State.position;
-                committedFeet = character.Graphics.position;
+                committedFeet = character.PlacementFeet;
             };
             var deadline = Time.realtimeSinceStartup + 15;
             while (run.IsRunning && !_runner.IsDialogueActive && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.That(_runner.CurrentDialogueId, Is.EqualTo("fixture:talk"));
-            Assert.That(Vector2.Distance(character.GetComponent<Rigidbody2D>().position, anchor.transform.position), Is.LessThanOrEqualTo(0.04f));
+            Assert.That(Vector2.Distance(character.PlacementFeet, anchor.transform.position), Is.LessThanOrEqualTo(0.04f));
             Assert.That(character.Orientation.FacingDirection.x, Is.GreaterThan(0));
             Assert.That(LiveGame.Get<GameState>().Story.CompletedCutscenes.Contains(NpcMovement.Id), Is.False);
             Assert.That(_runner.TryAdvanceActiveDialogue(), Is.True);
@@ -855,7 +859,7 @@ namespace Core.Scripting.Editor
             }
             for (var frame = 0; frame < 20 && service.IsRunning; frame++) yield return null;
             Assert.That(run.IsRunning, Is.False);
-            Assert.That(Vector3.Distance(committedFeet.Value, anchor.transform.position), Is.LessThan(0.001f));
+            Assert.That(Vector2.Distance(committedFeet.Value, anchor.transform.position), Is.LessThan(0.001f));
             Assert.That(committedSavedPosition, Is.EqualTo(committedPosition));
             Assert.That(LiveGame.Get<GameState>().Story.CompletedCutscenes.Contains(NpcMovement.Id), Is.True);
             Assert.That(character.Controller.IsMovementOwned, Is.False);
@@ -877,7 +881,8 @@ namespace Core.Scripting.Editor
         public IEnumerator CancellingNpcMovementRestoresPlacementWhileSkippingCommitsThePreparedEndpoint()
         {
             var service = LiveGame.Get<CutsceneRunner>();
-            var spawn = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == "cutscene-prototype-host-01");
+            yield return SpawnFabia();
+            var spawn = _fabia;
             var character = spawn.GetComponent<GameCharacter>();
             var original = spawn.transform.position;
             Assert.That(service.TryStart(NpcMovement, out var cancelled), Is.True);
@@ -1030,16 +1035,20 @@ namespace Core.Scripting.Editor
         public IEnumerator ObstructedMovementReportsTheAuthoredStepAndReleasesAllClaims()
         {
             var service = LiveGame.Get<CutsceneRunner>();
-            var character = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == "cutscene-prototype-host-01");
+            yield return SpawnFabia();
+            var character = _fabia;
             var anchor = LiveGame.Get<MapManager>().CurrentMap.GetComponentsInChildren<VulcanusMapAnchor>(true)
                 .Single(value => value.AnchorId == "prototype-meeting");
             var obstacle = new GameObject("Cutscene obstruction fixture");
-            var footprint = character.GetComponentsInChildren<Collider2D>().Single(value => !value.isTrigger);
-            var mask = Physics2D.GetLayerCollisionMask(footprint.gameObject.layer);
-            obstacle.layer = Enumerable.Range(0, 32).First(layer => (mask & (1 << layer)) != 0);
-            obstacle.transform.position = footprint.bounds.center + (anchor.transform.position - character.transform.position) * 0.5f;
-            obstacle.AddComponent<BoxCollider2D>().size = new Vector2(0.05f, 4f);
-            Physics2D.SyncTransforms();
+            // A thin terrain obstacle just ahead of the character's capsule, across the route to the anchor.
+            var terrain = character.GetComponent<GameCharacter>().PhysicalTerrain;
+            var capsule = terrain.PhysicalCapsule;
+            var direction = ((Vector2)anchor.transform.position - terrain.GroundPoint).normalized;
+            var feet = terrain.GroundPoint + direction * (capsule.radius + 0.1f);
+            obstacle.layer = LayerMask.NameToLayer("Obstacles");
+            obstacle.transform.SetPositionAndRotation(new Vector3(feet.x, feet.y, capsule.bounds.center.z), Quaternion.FromToRotation(Vector3.right, direction));
+            obstacle.AddComponent<BoxCollider>().size = new Vector3(0.05f, 4f, 4f);
+            Physics.SyncTransforms();
             try
             {
                 Assert.That(service.TryStart(NpcMovement, out var run), Is.True);
@@ -1064,9 +1073,10 @@ namespace Core.Scripting.Editor
             var service = LiveGame.Get<CutsceneRunner>();
             var level = LiveGame.Get<LevelManager>();
             var originalMap = level.CurrentLocationData;
-            var spawn = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == "cutscene-prototype-host-01");
+            yield return SpawnFabia();
+            var spawn = _fabia;
             var original = spawn.transform.position;
-            Assert.That(service.TryStart("base:cutscene-prototype", out var run), Is.True);
+            Assert.That(service.TryStart(NpcMovement, out var run), Is.True);
             yield return null;
             // Reload the registered location through the normal leave/load/ready boundary.
             level.LoadLocation(originalMap, "", Vector2.down);
@@ -1074,10 +1084,10 @@ namespace Core.Scripting.Editor
             var deadline = Time.realtimeSinceStartup + 15;
             while (!level.SceneReady && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(level.SceneReady, Is.True);
-            Assert.That(LiveGame.Get<GameState>().Story.CompletedCutscenes.Contains("base:cutscene-prototype"), Is.False);
+            Assert.That(LiveGame.Get<GameState>().Story.CompletedCutscenes.Contains(NpcMovement.Id), Is.False);
             Assert.That(LiveGame.Player.IsControlBlocked, Is.False);
             AssertClosed();
-            var restored = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == "cutscene-prototype-host-01");
+            var restored = LiveGame.Get<WorldObjectSpawner>().SpawnedObjects.Single(value => value.PersistentId == spawn.PersistentId);
             Assert.That(Vector3.Distance(restored.transform.position, original), Is.LessThan(0.001f));
             Assert.That(Vector3.Distance(restored.State.position, original), Is.LessThan(0.001f));
         }
@@ -1187,15 +1197,25 @@ namespace Core.Scripting.Editor
             yield return null;
             foreach (var asset in new Object[] { _talk, _end, _error, _npcMovement }) Object.Destroy(asset);
             _npcMovement = null;
+            _fabia = null;
             yield return new ExitPlayMode();
         }
 
         private static LuaExecutionSession Start(DialogueLuaApi api, string lua) =>
             VulcanusLuaEngine.StartSession(new LuaBindingRegistry(api) { Runtime = LiveGame.Get<LuaRuntime>() }, lua, "fixture:dialogue");
 
-        private static CutsceneDefinition CreateNpcMovementDefinition()
+        private IEnumerator SpawnFabia()
         {
-            const string actor = "cutscene-prototype-host-01";
+            var spawner = LiveGame.Get<WorldObjectSpawner>();
+            var prefab = spawner.RegisteredPrefabs.Single(value => value.Id == "base:fabia");
+            _fabia = spawner.Spawn(prefab, new MapPosition(192, 176).ToWorld(LiveGame.Get<MapManager>().CurrentMap));
+            var character = _fabia.GetComponentInChildren<GameCharacter>(true);
+            for (var frame = 0; frame < 10 && !character.IsRuntimeInitialized; frame++) yield return null;
+            Assert.That(character.IsRuntimeInitialized, Is.True, "Fabia must initialize after spawning.");
+        }
+
+        private static CutsceneDefinition CreateNpcMovementDefinition(string actor)
+        {
             const string anchor = "prototype-meeting";
             var sequence = new JArray(
                 new JObject { ["id"] = "approach", ["action"] = "characters.moveTo", ["arguments"] = new JObject { ["character"] = actor, ["destination"] = anchor } },
