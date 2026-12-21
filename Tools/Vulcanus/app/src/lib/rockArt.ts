@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import type { Map as GameMap } from '../types/schema';
 import type { GameLight } from './gameLight';
-import { CELLS_PER_TILE } from './groundWeights';
 import { LEDGE, ROCK_GRID, STRATUM, type RockSurface } from './rockMesh';
 import detailUrl from '../assets/rock/limestone_detail.png';
 
@@ -17,15 +15,12 @@ export const ROCK_TEXELS = 16;
 /**
  * The rock as triangles (x east, y up, z south), two per grid square wherever a corner is rock. Each vertex carries
  * what the art needs: `wander`, how far its layers are shifted; `layered`, how fully it breaks into layers; `top`, 1 on
- * a broad gentle top over land, which shows `ground`, the colour of the ground under it, instead of rock.
+ * a broad gentle top over land, which shows the ground painted under it instead of rock.
  */
-export function buildRockGeometry(map: GameMap, rock: RockSurface, groundColors: Float32Array) {
+export function buildRockGeometry(rock: RockSurface) {
   const { columns, rows, heights, broadTop, wander, layered } = rock;
   const step = 1 / ROCK_GRID;
-  const cellsWide = map.width * CELLS_PER_TILE;
-  const cellsPerPoint = CELLS_PER_TILE / ROCK_GRID;
   const positions: number[] = [];
-  const grounds: number[] = [];
   const tops: number[] = [];
   const wanders: number[] = [];
   const layers: number[] = [];
@@ -34,13 +29,10 @@ export function buildRockGeometry(map: GameMap, rock: RockSurface, groundColors:
       const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => [column + dx, row + dy, (row + dy) * columns + column + dx]);
       if (!corners.some(([, , index]) => rock.rock[index])) continue;
       const top = Number(corners.filter(([, , index]) => broadTop[index]).length >= 3);
-      const cell = Math.floor(row * cellsPerPoint) * cellsWide + Math.floor(column * cellsPerPoint);
-      const ground = groundColors.subarray(cell * 3, cell * 3 + 3);
       // South-west, south-east, north-east, then south-west, north-east, north-west: wound to face up.
       for (const corner of [0, 1, 2, 0, 2, 3]) {
         const [x, north, index] = corners[corner];
         positions.push(x * step, heights[index] + LIFT, -north * step);
-        grounds.push(ground[0], ground[1], ground[2]);
         tops.push(top);
         wanders.push(wander[index]);
         layers.push(layered[index]);
@@ -48,7 +40,6 @@ export function buildRockGeometry(map: GameMap, rock: RockSurface, groundColors:
     }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('ground', new THREE.Float32BufferAttribute(grounds, 3));
   geometry.setAttribute('top', new THREE.Float32BufferAttribute(tops, 1));
   geometry.setAttribute('wander', new THREE.Float32BufferAttribute(wanders, 1));
   geometry.setAttribute('layered', new THREE.Float32BufferAttribute(layers, 1));
@@ -81,15 +72,21 @@ export function loadLimestoneDetail() {
   return detailLoaded!;
 }
 
+/** The map's painted ground (`MapGroundTexture`) and the map's size in tiles, for the rock's broad tops. */
+export interface RockGround {
+  texture: THREE.Texture;
+  width: number;
+  height: number;
+}
+
 /**
- * The limestone art as a material. Colours are worked in linear light, as three.js keeps them, and the ground's as the
- * terrain mesh shows its vertex colours, so both come out as painted.: each texel's shade from its place in the rock's layers (ledge tops light with a
- * lit lip, risers darker toward their foot), nudged by the detail tile, which lies on the screen as the game camera
- * sees it. With `light`, faces turned away from the game's shading light take its away tint; without, the colours are
- * the art at full sun, as the bake draws them. With `groundTops` off, broad tops are limestone too: the game's bake
- * shows them so until Vulcanus draws the ground's art.
+ * The limestone art as a material, its colours worked in linear light as three.js keeps them: each texel's shade from
+ * its place in the rock's layers (ledge tops light with a lit lip, risers darker toward their foot), nudged by the
+ * detail tile, which lies on the screen as the game camera sees it. Broad tops show `ground`, the ground painted under
+ * them; without it, until the ground is painted, they are limestone too. With `light`, faces turned away from the
+ * game's shading light take its away tint; without, the colours are the art at full sun, as the bake draws them.
  */
-export function limestoneMaterial(light: GameLight | null, groundTops = true) {
+export function limestoneMaterial(light: GameLight | null, ground: RockGround | null) {
   const ramp = LIMESTONE.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
   return new THREE.ShaderMaterial({
@@ -99,22 +96,21 @@ export function limestoneMaterial(light: GameLight | null, groundTops = true) {
       away: { value: away },
       shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
       lit: { value: light ? 1 : 0 },
-      groundTops: { value: groundTops ? 1 : 0 },
+      groundTops: { value: ground ? 1 : 0 },
+      groundMap: { value: ground?.texture ?? null },
+      mapSize: { value: new THREE.Vector2(ground?.width ?? 1, ground?.height ?? 1) },
     },
     side: THREE.DoubleSide,
     vertexShader: `
-      attribute vec3 ground;
       attribute float top;
       attribute float wander;
       attribute float layered;
       varying vec3 vPosition;
-      varying vec3 vGround;
       varying float vTop;
       varying float vWander;
       varying float vLayered;
       void main() {
         vPosition = position;
-        vGround = ground;
         vTop = top;
         vWander = wander;
         vLayered = layered;
@@ -127,8 +123,9 @@ export function limestoneMaterial(light: GameLight | null, groundTops = true) {
       uniform vec3 shadeLight;
       uniform float lit;
       uniform float groundTops;
+      uniform sampler2D groundMap;
+      uniform vec2 mapSize;
       varying vec3 vPosition;
-      varying vec3 vGround;
       varying float vTop;
       varying float vWander;
       varying float vLayered;
@@ -137,7 +134,8 @@ export function limestoneMaterial(light: GameLight | null, groundTops = true) {
         vec3 normal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
         if (normal.y + normal.z < 0.0) normal = -normal;
         vec3 color;
-        if (vTop > 0.5 && groundTops > 0.5) color = vGround;
+        // The ground's image runs across and north from the map's south-west corner.
+        if (vTop > 0.5 && groundTops > 0.5) color = texture2D(groundMap, vec2(vPosition.x, -vPosition.z) / mapSize).rgb;
         else {
           float within = fract((vPosition.y + vWander) / ${STRATUM.toFixed(3)});
           float shade;

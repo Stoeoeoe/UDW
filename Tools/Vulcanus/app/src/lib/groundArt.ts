@@ -6,7 +6,16 @@ import type { Palette } from './terrainPalette';
  * The terrain palette with its tile art decoded as Unity reads it: the PNG's own bytes, with no colour profile applied,
  * rows from the south.
  */
-export async function loadGroundPalette(palette: Palette): Promise<GroundPalette> {
+export function loadGroundPalette(palette: Palette): Promise<GroundPalette> {
+  let loaded = palettes.get(palette);
+  if (!loaded) palettes.set(palette, loaded = decodePalette(palette));
+  return loaded;
+}
+
+/** Each palette's decoded art, so the game view and the rock's export decode it once. */
+const palettes = new WeakMap<Palette, Promise<GroundPalette>>();
+
+async function decodePalette(palette: Palette): Promise<GroundPalette> {
   const { rimTint } = palette as Palette & { rimTint?: string };
   if (!rimTint || !/^#[0-9a-fA-F]{6}$/.test(rimTint)) throw new Error('The terrain palette needs a rim tint as #rrggbb.');
   const images = new Map<string, Promise<GroundArt>>();

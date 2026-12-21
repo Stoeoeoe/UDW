@@ -38,8 +38,8 @@ export class MapGroundTexture {
     this.texture.colorSpace = THREE.SRGBColorSpace;
   }
 
-  /** Paints what changed since the last update. Throws where the palette cannot paint the map. */
-  update(map: GameMap, palette: GroundPalette, tileSize: number) {
+  /** Paints what changed since the last update, and says whether anything did. Throws where the palette cannot paint the map. */
+  update(map: GameMap, palette: GroundPalette, tileSize: number): boolean {
     if (map.width !== this.width || map.height !== this.height) throw new Error('The ground texture is for another map size.');
     // A map without painted heights is flat ground at level 0.
     const flat = new Array<number>(map.width * map.height).fill(0);
@@ -57,7 +57,7 @@ export class MapGroundTexture {
     };
     const block = this.changedBlock(this.painted, next);
     this.painted = next;
-    if (!block) return;
+    if (!block) return false;
 
     const source: GroundSource = {
       width: map.width,
@@ -72,6 +72,7 @@ export class MapGroundTexture {
     groundPainter(source, palette).paint(this.pixels, x, y, wide, high);
     this.paintWater(next.water, block);
     this.texture.needsUpdate = true;
+    return true;
   }
 
   /** The tiles to paint again, as [x, y, width, height], or null when nothing changed. */

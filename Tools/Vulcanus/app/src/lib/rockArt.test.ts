@@ -17,10 +17,7 @@ function plateau(): GameMap {
 describe('the rock geometry', () => {
   it('shows the ground on its broad flat top and rock on its steep sides', () => {
     const map = plateau();
-    // Every cell's ground is the same red.
-    const ground = new Float32Array(24 * 24 * 3).fill(0);
-    for (let cell = 0; cell < 24 * 24; cell++) ground[cell * 3] = 1;
-    const geometry = buildRockGeometry(map, rockSurface(map)!, ground);
+    const geometry = buildRockGeometry(rockSurface(map)!);
     const position = geometry.getAttribute('position');
     const top = geometry.getAttribute('top');
     const vertices = Array.from({ length: position.count }, (_, i) =>
@@ -31,6 +28,5 @@ describe('the rock geometry', () => {
     expect(middle.every((vertex) => vertex.top === 1 && Math.abs(vertex.height - 4) < 0.3)).toBe(true);
     // Halfway down a side, it is rock.
     expect(vertices.some(({ height, top: flag }) => height > 1 && height < 3 && flag === 0)).toBe(true);
-    expect(Array.from(geometry.getAttribute('ground').array.slice(0, 3))).toEqual([1, 0, 0]);
   });
 });

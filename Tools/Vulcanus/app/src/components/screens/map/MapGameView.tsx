@@ -21,7 +21,7 @@ import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { projectGameLight, type GameLight } from '../../../lib/gameLight';
-import { buildRockGeometry, limestoneMaterial } from '../../../lib/rockArt';
+import { buildRockGeometry, limestoneMaterial, type RockGround } from '../../../lib/rockArt';
 import { rockSurface } from '../../../lib/rockMesh';
 import { bakeRock, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
@@ -223,6 +223,8 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     };
   }, [terrainPalette]);
   const ground = useRef<MapGroundTexture | null>(null);
+  // The painted ground as the rock's broad tops show it: a new value whenever it was painted again.
+  const [rockGround, setRockGround] = useState<RockGround | null>(null);
   useEffect(() => {
     if (!map || !groundPalette) return;
     if (ground.current?.width !== map.width || ground.current.height !== map.height) {
@@ -230,11 +232,13 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       ground.current = new MapGroundTexture(map.width, map.height);
     }
     try {
-      ground.current.update(map, groundPalette, tileSize);
-      view.current?.showGround(ground.current.texture);
+      const { texture } = ground.current;
+      if (ground.current.update(map, groundPalette, tileSize)) setRockGround({ texture, width: map.width, height: map.height });
+      view.current?.showGround(texture);
     } catch (error) {
       console.error('The game view cannot paint the ground:', error);
       view.current?.showGround(null);
+      setRockGround(null);
     }
     // The revision is read through the water bitmaps the ground's water comes from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,15 +250,15 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const light = useMemo(() => projectGameLight(project), [project]);
   const rock = useMemo(() => {
     const surface = map && rockSurface(map);
-    return surface && mesh ? { surface, geometry: buildRockGeometry(map!, surface, mesh.groundColors) } : null;
-  }, [map, mesh]);
+    return surface ? { surface, geometry: buildRockGeometry(surface) } : null;
+  }, [map]);
   useEffect(() => () => rock?.geometry.dispose(), [rock]);
   const [baked, setBaked] = useState<{ from: THREE.BufferGeometry; rock: BakedRock } | null>(null);
   useEffect(() => {
     if (!rock || elevationDraft) return;
     let current = true;
     const timer = setTimeout(() => {
-      void bakeRock(rock.geometry, rock.surface, light).then((result) => {
+      void bakeRock(rock.geometry, rock.surface, light, rockGround).then((result) => {
         if (current) setBaked({ from: rock.geometry, rock: result });
         else disposeBakedRock(result);
       });
@@ -263,13 +267,14 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       current = false;
       clearTimeout(timer);
     };
-  }, [rock, elevationDraft, light]);
+  }, [rock, elevationDraft, light, rockGround]);
   useEffect(() => () => {
     if (baked) disposeBakedRock(baked.rock);
   }, [baked]);
   useEffect(() => {
-    view.current?.showRock(rock?.geometry ?? null, baked && baked.from === rock?.geometry ? baked.rock : null, light);
-  }, [rock, baked, light]);
+    view.current?.showRock(rock?.geometry ?? null, baked && baked.from === rock?.geometry ? baked.rock : null, light,
+      rockGround);
+  }, [rock, baked, light, rockGround]);
 
   // The bakes go with the view.
   const shownBakes = useRef(bakes);
@@ -553,9 +558,10 @@ class GameViewRenderer {
 
   /**
    * Shows the rock, a child of the terrain so it picks as ground: baked when its bake is ready, else drawn live with
-   * the limestone art and the game's face light. The geometries and the bake's texture stay the caller's.
+   * the limestone art, its broad tops on `ground`, and the game's face light. The geometries and textures stay the
+   * caller's.
    */
-  showRock(geometry: THREE.BufferGeometry | null, baked: BakedRock | null, light: GameLight) {
+  showRock(geometry: THREE.BufferGeometry | null, baked: BakedRock | null, light: GameLight, ground: RockGround | null) {
     if (this.rock) {
       this.terrain.remove(this.rock);
       (this.rock.material as THREE.Material).dispose();
@@ -567,7 +573,7 @@ class GameViewRenderer {
           side: THREE.DoubleSide,
           // Drawn a little towards the camera, so the silhouette's faces at the rock's foot are not lost in the ground.
           polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }))
-        : new THREE.Mesh(geometry, limestoneMaterial(light));
+        : new THREE.Mesh(geometry, limestoneMaterial(light, ground));
       this.terrain.add(this.rock);
     }
     this.render();

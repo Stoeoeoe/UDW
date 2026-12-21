@@ -12,7 +12,19 @@ import {
 } from '../../../lib/buildings/exteriorBake';
 import type { GameLight } from '../../../lib/gameLight';
 import { fileSystem } from '../../../lib/fileSystem';
-import { buildRockGeometry, LIMESTONE_OUTLINE, limestoneMaterial, loadLimestoneDetail, ROCK_TEXELS } from '../../../lib/rockArt';
+import { loadGroundPalette } from '../../../lib/groundArt';
+import { MapGroundTexture } from '../../../lib/mapGroundTexture';
+import {
+  buildRockGeometry,
+  LIMESTONE_OUTLINE,
+  limestoneMaterial,
+  loadLimestoneDetail,
+  ROCK_TEXELS,
+  type RockGround,
+} from '../../../lib/rockArt';
+import { useTerrainStore } from '../../../store/useTerrainStore';
+import { useEditorStore } from '../../../store/useEditorStore';
+import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
 import type { Map as GameMap } from '../../../types/schema';
 import { drawGeometry } from '../building/ArchitecturePreview';
@@ -26,9 +38,9 @@ export interface BakedRock {
 /**
  * The rock through the game camera at `ROCK_TEXELS` per tile, as the building bake draws a building: the limestone
  * art at full sun with a silhouette in the rock's outline colour, each pixel's normal and distance from the camera,
- * and the height image of what the rock stands over. `groundTops` as for `limestoneMaterial`.
+ * and the height image of what the rock stands over. `ground` as for `limestoneMaterial`.
  */
-async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, groundTops: boolean) {
+async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, ground: RockGround | null) {
   await loadLimestoneDetail();
   const positions = rockGeometry.getAttribute('position') as THREE.BufferAttribute;
   // The view: across, and up the screen as height less southing, with a tile round the rock.
@@ -51,7 +63,7 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
 
-  const material = limestoneMaterial(null, groundTops);
+  const material = limestoneMaterial(null, ground);
   const scene = new THREE.Scene();
   scene.add(new THREE.Mesh(rockGeometry, material));
   const renderer = new THREE.WebGLRenderer({ alpha: true });
@@ -96,8 +108,9 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
  * The rock for the game view: drawn as `drawRock` draws it, then lit as the game lights it (see `gameLit`), its own
  * shadows included. The shadow it casts on the ground is left out: the lighting knows only flat ground at level 0.
  */
-export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, light: GameLight): Promise<BakedRock> {
-  const { view, color, surface, inked, depth, normal, distances, heights } = await drawRock(rockGeometry, rock, true);
+export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, light: GameLight,
+  ground: RockGround | null): Promise<BakedRock> {
+  const { view, color, surface, inked, depth, normal, distances, heights } = await drawRock(rockGeometry, rock, ground);
   const lit = gameLit(color, normal, distances, view, heights, light);
   for (let index = 0; index < surface.length; index++) if (!inked[index]) lit[4 * index + 3] = 0;
   const texture = new THREE.DataTexture(lit, view.width, view.height, THREE.RGBAFormat);
@@ -111,7 +124,8 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
 
 /**
  * Writes the map's rock for the game into `<folder>/`, as the building bake writes a building: `rock.png`, the
- * limestone art through the game camera without light, its broad tops limestone too; `rock_normal.png`, each pixel's
+ * limestone art through the game camera without light, its broad tops showing the ground painted under them as the
+ * game paints it; `rock_normal.png`, each pixel's
  * normal; `rock_height.png`, the rock's top over each texel in levels from level 0; `rock.glb`, the shown surfaces in
  * the map's space from its south-west corner, mapped onto those images; and `rock.vrock`, the bake's description.
  * Does nothing for a map without rock.
@@ -119,9 +133,11 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
 export async function exportRock(map: GameMap, folder: string) {
   const rock = rockSurface(map);
   if (!rock) return;
-  const geometry = buildRockGeometry(map, rock, new Float32Array(map.width * map.height * 16 * 3));
+  const geometry = buildRockGeometry(rock);
+  const ground = await paintGround(map);
   try {
-    const { view, color, surface, inked, depth, normal, heights } = await drawRock(geometry, rock, false);
+    const { view, color, surface, inked, depth, normal, heights } = await drawRock(geometry, rock,
+      { texture: ground.texture, width: map.width, height: map.height });
     const shown = shownGeometry(geometry, view, outlineFaces(view, surface, inked, depth));
     const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(shown), { binary: true }) as ArrayBuffer;
     shown.dispose();
@@ -134,7 +150,19 @@ export async function exportRock(map: GameMap, folder: string) {
       new Blob([`${JSON.stringify(manifest, null, 2)}\n`], { type: 'application/json' }));
   } finally {
     geometry.dispose();
+    ground.dispose();
   }
+}
+
+/** The map's whole ground painted with the project's terrain palette, as the game view paints it. */
+async function paintGround(map: GameMap) {
+  const terrain = useTerrainStore.getState();
+  await terrain.load();
+  const palette = useTerrainStore.getState().palette;
+  if (!palette) throw new Error(`The project's terrain palette could not be loaded: ${useTerrainStore.getState().loadError}`);
+  const ground = new MapGroundTexture(map.width, map.height);
+  ground.update(map, await loadGroundPalette(palette), useEditorStore.getState().project?.tileSize ?? DEFAULT_TILE_SIZE);
+  return ground;
 }
 
 async function png(data: Uint8ClampedArray, width: number, height: number) {
