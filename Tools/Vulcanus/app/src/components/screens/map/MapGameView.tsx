@@ -9,16 +9,39 @@ import { pickGameView } from '../../../lib/mapGamePick';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { CaptionText } from '../../common/Typography';
 import type { Map as GameMap } from '../../../types/schema';
+import type { MapToolInput } from './useMapTools';
+import type { EditorState } from '../../../types/editor';
 
 type WorldPoint = { x: number; y: number };
+
+// Tools that work in the game view; choosing any other switches to the flat view.
+const GAME_VIEW_TOOLS = new Set([
+  'elevationBrush',
+  'elevationRamp',
+  'elevationLadder',
+  'elevationErase',
+  'waterBrush',
+  'waterErase',
+  'waterFlow',
+  'waterFlowErase',
+]);
+
+function worksInGameView(state: Pick<EditorState, 'activeTool' | 'selectedLayerId'> & { currentMap: GameMap | null }) {
+  if (state.activeTool !== 'terrain') return GAME_VIEW_TOOLS.has(state.activeTool);
+  // The terrain tool paints ground weights here; on a tile layer it autotiles, which is flat-view work.
+  const layer = state.currentMap?.layers.find(({ id }) => id === state.selectedLayerId);
+  return !!state.currentMap && !!layer && usesGroundWeights(state.currentMap, layer);
+}
 
 /**
  * An outdoor map through the game's camera: top-down with its shear, so a point at height h shows h tiles further up
  * the screen and south faces show as walls. The surface under the cursor is picked by a ray: its tile is outlined and
- * read out, and the soft ground brush shows its reach on the ground. Middle drag or Space + drag pans, the wheel
- * zooms about the cursor and F fits the map.
+ * read out, and the soft ground brush shows its reach on the ground. The left and right buttons drive the map tools
+ * through `input`: they get the map position under the cursor, and a stroke stays on the height it started at so it
+ * doesn't climb onto a terrace in front of it. Middle drag or Space + drag pans, the wheel zooms about the cursor and
+ * F fits the map.
  */
-export const MapGameView: React.FC = () => {
+export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const map = useEditorStore((state) => state.shownMap);
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
   const tileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
@@ -35,6 +58,10 @@ export const MapGameView: React.FC = () => {
     return groundBrush ? (state.brushSize + 1) / 2 : 0;
   });
   const setHoveredTile = useEditorStore((state) => state.setHoveredTile);
+  const setShowGameView = useEditorStore((state) => state.setShowGameView);
+  const activeTool = useEditorStore((state) => state.activeTool);
+  const selectedLayerId = useEditorStore((state) => state.selectedLayerId);
+  const opened = useRef(false);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<GameViewRenderer | null>(null);
   const [hover, setHover] = useState<WorldPoint | null>(null);
@@ -46,14 +73,22 @@ export const MapGameView: React.FC = () => {
 
   useEffect(() => {
     if (!host.current) return;
-    const renderer = new GameViewRenderer(host.current, setHover);
+    const renderer = new GameViewRenderer(host.current, setHover, input);
     view.current = renderer;
+    input.pointerToWorld.current = renderer.worldAt;
     return () => {
+      input.pointerToWorld.current = null;
       view.current = null;
       renderer.dispose();
       setHoveredTile(null);
     };
-  }, [setHoveredTile]);
+  }, [setHoveredTile, input]);
+
+  // Choosing a tool that only works in the flat view switches to it; the tool shown when the view opens stays.
+  useEffect(() => {
+    if (opened.current && !worksInGameView(useEditorStore.getState())) setShowGameView(false);
+    opened.current = true;
+  }, [activeTool, selectedLayerId, setShowGameView]);
 
   useEffect(() => {
     if (map && mesh) view.current?.show(mesh, map, tileSize);
@@ -72,7 +107,18 @@ export const MapGameView: React.FC = () => {
     <Box position="absolute" inset={0}>
       <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />
       {readout && (
-        <CaptionText position="absolute" left={2} bottom={2} fontSize="xs" color="gray.300" pointerEvents="none">
+        <CaptionText
+          position="absolute"
+          left={2}
+          bottom={2}
+          px={2}
+          py={1}
+          borderRadius="md"
+          bg="blackAlpha.700"
+          fontSize="xs"
+          color="gray.100"
+          pointerEvents="none"
+        >
           {readout}
         </CaptionText>
       )}
@@ -159,15 +205,19 @@ class GameViewRenderer {
   private pixelsPerTile = DEFAULT_TILE_SIZE;
   private map: GameMap | null = null;
   private tileSize = DEFAULT_TILE_SIZE;
-  private fitted = false;
+  /** Whether the view still shows the map fitted: until a pan or zoom, resizing fits it again. */
+  private fitted = true;
   private depthOffset = 100;
   private drag: { x: number; y: number } | null = null;
+  /** The height a tool stroke started at, in tiles; the stroke stays on it. */
+  private strokeHeight: number | null = null;
   private spaceHeld = false;
   private lastPointer: { x: number; y: number } | null = null;
 
   constructor(
     private readonly host: HTMLDivElement,
     private readonly onHover: (point: WorldPoint | null) => void,
+    private readonly input: MapToolInput,
   ) {
     const canvas = this.renderer.domElement;
     canvas.style.cssText = 'display:block;width:100%;height:100%';
@@ -178,7 +228,7 @@ class GameViewRenderer {
     this.scene.add(this.terrain, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
-      if (!this.fitted) this.fit();
+      if (this.fitted) this.fit();
       this.render();
     });
     this.resize.observe(host);
@@ -205,7 +255,7 @@ class GameViewRenderer {
     this.map = map;
     this.tileSize = tileSize;
     if (opened) {
-      this.fitted = false;
+      this.fitted = true;
       this.fit();
     }
     this.render();
@@ -249,7 +299,6 @@ class GameViewRenderer {
     const fits = Math.min(width / this.map.width, height / screenHeight);
     this.pixelsPerTile = Math.max(step, Math.floor(fits / step) * step);
     this.focus.set(this.map.width / 2, screenHeight / 2);
-    this.fitted = true;
   }
 
   private render() {
@@ -278,9 +327,22 @@ class GameViewRenderer {
     };
   }
 
+  /**
+   * The map position under a pointer as the flat view's world position: the surface the cursor shows, or during a
+   * stroke the point at the stroke's height.
+   */
+  worldAt = (clientX: number, clientY: number): WorldPoint | null => {
+    const map = this.map;
+    if (!map) return null;
+    const screen = this.screenPoint(clientX, clientY);
+    if (this.strokeHeight === null) return pickGameView(this.terrain, screen, map, this.tileSize);
+    const north = screen.y - this.strokeHeight;
+    if (screen.x < 0 || screen.x >= map.width || north < 0 || north >= map.height) return null;
+    return { x: screen.x * this.tileSize, y: (map.height - north) * this.tileSize };
+  };
+
   private pick(clientX: number, clientY: number) {
-    if (!this.map) return null;
-    return pickGameView(this.terrain, this.screenPoint(clientX, clientY), this.map, this.tileSize);
+    return this.worldAt(clientX, clientY);
   }
 
   private setCursor() {
@@ -288,30 +350,43 @@ class GameViewRenderer {
   }
 
   private onPointerDown = (event: PointerEvent) => {
-    // The middle button pans, and so does the left with Space held; the left button alone is the tools'.
-    if (event.button !== 1 && !(event.button === 0 && this.spaceHeld)) return;
-    event.preventDefault();
-    this.drag = { x: event.clientX, y: event.clientY };
     this.renderer.domElement.setPointerCapture(event.pointerId);
-    this.setCursor();
+    // The middle button pans, and so does the left with Space held; the left and right buttons are the tools'.
+    if (event.button === 1 || (event.button === 0 && this.spaceHeld)) {
+      event.preventDefault();
+      this.drag = { x: event.clientX, y: event.clientY };
+      this.setCursor();
+      return;
+    }
+    const start = this.map && this.worldAt(event.clientX, event.clientY);
+    if (!start || !this.map) return;
+    this.strokeHeight = surfaceHeight(this.map, start.x / this.tileSize, this.map.height - start.y / this.tileSize);
+    this.input.down(event);
   };
 
   private onPointerMove = (event: PointerEvent) => {
     this.lastPointer = { x: event.clientX, y: event.clientY };
     if (this.drag) {
+      this.fitted = false;
       this.focus.x -= (event.clientX - this.drag.x) / this.pixelsPerTile;
       this.focus.y += (event.clientY - this.drag.y) / this.pixelsPerTile;
       this.drag = { x: event.clientX, y: event.clientY };
       this.render();
-    }
+    } else this.input.move(event);
     this.onHover(this.pick(event.clientX, event.clientY));
   };
 
   private onPointerUp = (event: PointerEvent) => {
-    if (!this.drag) return;
-    this.drag = null;
     this.renderer.domElement.releasePointerCapture(event.pointerId);
-    this.setCursor();
+    if (this.drag) {
+      this.drag = null;
+      this.setCursor();
+      return;
+    }
+    if (this.strokeHeight === null) return;
+    this.input.up(event);
+    this.strokeHeight = null;
+    this.onHover(this.pick(event.clientX, event.clientY));
   };
 
   private onPointerLeave = () => {
@@ -329,6 +404,7 @@ class GameViewRenderer {
     );
     const before = this.pixelsPerTile;
     const step = this.tileSize / 4;
+    this.fitted = false;
     this.pixelsPerTile = THREE.MathUtils.clamp(before + (event.deltaY < 0 ? step : -step), step, this.tileSize * 8);
     this.focus.addScaledVector(offset, 1 / before - 1 / this.pixelsPerTile);
     this.render();
@@ -344,6 +420,7 @@ class GameViewRenderer {
       this.spaceHeld = true;
       this.setCursor();
     } else if (event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      this.fitted = true;
       this.fit();
       this.render();
       if (this.lastPointer) this.onHover(this.pick(this.lastPointer.x, this.lastPointer.y));

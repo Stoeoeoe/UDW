@@ -2,7 +2,7 @@ import type { Map as GameMap } from '../types/schema';
 import type { TerrainType } from '../types/editor';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
-import { decodeWaterMask } from './waterMask';
+import { getWaterBitmap } from './waterMaskCache';
 
 /**
  * An outdoor map's terrain as one coloured mesh for the game view, in tiles: x east, y up (height, one level per tile),
@@ -25,49 +25,28 @@ const UNPAINTED = [0.5, 0.5, 0.5];
 
 export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): MapGameMesh {
   const { width, height } = map;
-  const relief = map.relief ?? {
-    levels: Array<number>(width * height).fill(0),
-    slopes: Array<number>(width * height).fill(0),
-    ladders: [],
-  };
-  const sea = (tile: number) => relief.levels[tile] < 0;
+  const levels = map.relief?.levels;
+  const slopes = map.relief?.slopes;
   // The height of a tile's top at a point in it, from its south-west corner, in tiles; water at its surface.
-  const top = (tile: number, x: number, y: number) =>
-    sea(tile) ? SEA_SURFACE : heightAt(relief.levels, relief.slopes, tile, x, y);
+  const top = (tile: number, x: number, y: number) => {
+    if (!levels || !slopes) return 0;
+    if (levels[tile] < 0) return SEA_SURFACE;
+    return slopes[tile] ? heightAt(levels, slopes, tile, x, y) : levels[tile];
+  };
 
   const colors = cellColors(map, terrainTypes, tileSize);
-  const positions: number[] = [];
-  const colorValues: number[] = [];
-  const indices: number[] = [];
-  // A quad from four corners (x east, y north, h up), wound to face up or out.
-  const quad = (corners: [number, number, number][], color: number[]) => {
-    const first = positions.length / 3;
+  const cellsWide = width * CELLS_PER_TILE;
+  const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
+  const topQuads = width * height * quadsPerTile;
+  // Walls go to growable arrays (there are few); tops straight into typed arrays.
+  const wallPositions: number[] = [];
+  const wallColors: number[] = [];
+  const wall = (corners: number[][], color: number[]) => {
     for (const [x, y, h] of corners) {
-      positions.push(x, h, -y);
-      colorValues.push(...color);
+      wallPositions.push(x, h, -y);
+      wallColors.push(color[0], color[1], color[2]);
     }
-    indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
   };
-
-  const step = 1 / CELLS_PER_TILE;
-  for (let tile = 0; tile < width * height; tile++) {
-    const tx = tile % width;
-    const ty = Math.floor(tile / width);
-    for (let cy = 0; cy < CELLS_PER_TILE; cy++)
-      for (let cx = 0; cx < CELLS_PER_TILE; cx++) {
-        const [x0, y0] = [cx * step, cy * step];
-        const [x1, y1] = [x0 + step, y0 + step];
-        quad(
-          [
-            [tx + x0, ty + y0, top(tile, x0, y0)],
-            [tx + x1, ty + y0, top(tile, x1, y0)],
-            [tx + x1, ty + y1, top(tile, x1, y1)],
-            [tx + x0, ty + y1, top(tile, x0, y1)],
-          ],
-          colors[(ty * CELLS_PER_TILE + cy) * width * CELLS_PER_TILE + tx * CELLS_PER_TILE + cx],
-        );
-      }
-  }
   for (let tile = 0; tile < width * height; tile++) {
     const tx = tile % width;
     const ty = Math.floor(tile / width);
@@ -76,28 +55,72 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
       const east = tile + 1;
       const [a0, a1, b0, b1] = [top(tile, 1, 0), top(tile, 1, 1), top(east, 0, 0), top(east, 0, 1)];
       if (a0 !== b0 || a1 !== b1)
-        quad([[tx + 1, ty, a0], [tx + 1, ty + 1, a1], [tx + 1, ty + 1, b1], [tx + 1, ty, b0]], shade(CLIFF, 0.7));
+        wall([[tx + 1, ty, a0], [tx + 1, ty + 1, a1], [tx + 1, ty + 1, b1], [tx + 1, ty, b0]], shade(CLIFF, 0.7));
     }
     if (ty + 1 < height) {
       const north = tile + width;
       const [a0, a1, b0, b1] = [top(tile, 0, 1), top(tile, 1, 1), top(north, 0, 0), top(north, 1, 0)];
       // A wall facing south, towards the camera, when the higher ground lies north.
       if (a0 !== b0 || a1 !== b1)
-        quad([[tx, ty + 1, a0], [tx + 1, ty + 1, a1], [tx + 1, ty + 1, b1], [tx, ty + 1, b0]],
+        wall([[tx, ty + 1, a0], [tx + 1, ty + 1, a1], [tx + 1, ty + 1, b1], [tx, ty + 1, b0]],
           shade(CLIFF, b0 + b1 > a0 + a1 ? 0.9 : 0.6));
     }
   }
-  return { positions: new Float32Array(positions), colors: new Float32Array(colorValues), indices: new Uint32Array(indices) };
+
+  const quads = topQuads + wallPositions.length / 12;
+  const positions = new Float32Array(quads * 12);
+  const colorValues = new Float32Array(quads * 12);
+  const indices = new Uint32Array(quads * 6);
+  const step = 1 / CELLS_PER_TILE;
+  const corner = new Float32Array((CELLS_PER_TILE + 1) * (CELLS_PER_TILE + 1));
+  let vertex = 0;
+  for (let tile = 0; tile < width * height; tile++) {
+    const tx = tile % width;
+    const ty = Math.floor(tile / width);
+    for (let cy = 0; cy <= CELLS_PER_TILE; cy++)
+      for (let cx = 0; cx <= CELLS_PER_TILE; cx++) corner[cy * (CELLS_PER_TILE + 1) + cx] = top(tile, cx * step, cy * step);
+    for (let cy = 0; cy < CELLS_PER_TILE; cy++)
+      for (let cx = 0; cx < CELLS_PER_TILE; cx++) {
+        const cell = (ty * CELLS_PER_TILE + cy) * cellsWide + tx * CELLS_PER_TILE + cx;
+        // Corners south-west, south-east, north-east, north-west, wound to face up.
+        for (const [dx, dy] of QUAD_CORNERS) {
+          const at = vertex * 3;
+          positions[at] = tx + (cx + dx) * step;
+          positions[at + 1] = corner[(cy + dy) * (CELLS_PER_TILE + 1) + cx + dx];
+          positions[at + 2] = -(ty + (cy + dy) * step);
+          colorValues[at] = colors[cell * 3];
+          colorValues[at + 1] = colors[cell * 3 + 1];
+          colorValues[at + 2] = colors[cell * 3 + 2];
+          vertex++;
+        }
+      }
+  }
+  positions.set(wallPositions, vertex * 3);
+  colorValues.set(wallColors, vertex * 3);
+  for (let quad = 0; quad < quads; quad++) {
+    const [first, at] = [quad * 4, quad * 6];
+    indices[at] = first;
+    indices[at + 1] = first + 1;
+    indices[at + 2] = first + 2;
+    indices[at + 3] = first;
+    indices[at + 4] = first + 2;
+    indices[at + 5] = first + 3;
+  }
+  return { positions, colors: colorValues, indices };
 }
 
-/** Each cell's colour, row-major from the south-west: its terrains blended by weight, or water. */
-function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): number[][] {
+const QUAD_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+
+/** Each cell's colour as three channels, row-major from the south-west: its terrains blended by weight, or water. */
+function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): Float32Array {
   const { width, height } = map;
   const cellsWide = width * CELLS_PER_TILE;
   const cellsHigh = height * CELLS_PER_TILE;
-  const colors: number[][] = Array.from({ length: cellsWide * cellsHigh }, () => [0, 0, 0]);
-  const painted = new Uint8Array(colors.length);
+  const cells = cellsWide * cellsHigh;
+  const colors = new Float32Array(cells * 3);
+  const painted = new Uint8Array(cells);
   const rgb = new Map(terrainTypes.map(({ id, color }) => [id, hexColor(color)]));
+  const paint = (cell: number, color: readonly number[]) => colors.set(color, cell * 3);
   // Cells are stored from the north-west; the mesh counts rows from the south.
   const fromSouth = (index: number) =>
     (cellsHigh - 1 - Math.floor(index / cellsWide)) * cellsWide + (index % cellsWide);
@@ -105,36 +128,35 @@ function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize
   const ground = map.layers.find((layer) => usesGroundWeights(map, layer));
   for (const { terrainId, weights } of ground?.groundWeights?.materials ?? []) {
     const color = rgb.get(terrainId) ?? UNPAINTED;
-    weights.forEach((weight, index) => {
-      if (weight === 0) return;
-      const cell = colors[fromSouth(index)];
-      for (let channel = 0; channel < 3; channel++) cell[channel] += (color[channel] * weight) / FULL_WEIGHT;
-      painted[fromSouth(index)] = 1;
-    });
+    for (let index = 0; index < weights.length; index++) {
+      const weight = weights[index];
+      if (weight === 0) continue;
+      const cell = fromSouth(index);
+      for (let channel = 0; channel < 3; channel++) colors[cell * 3 + channel] += (color[channel] * weight) / FULL_WEIGHT;
+      painted[cell] = 1;
+    }
   }
-  colors.forEach((cell, index) => {
-    if (!painted[index]) cell.splice(0, 3, ...UNPAINTED);
-  });
+  for (let cell = 0; cell < cells; cell++) if (!painted[cell]) paint(cell, UNPAINTED);
 
   // Sea tiles, then each cell mostly under drawn water.
   const levels = map.relief?.levels;
   if (levels)
-    colors.forEach((cell, index) => {
-      const tile = Math.floor(Math.floor(index / cellsWide) / CELLS_PER_TILE) * width
-        + Math.floor((index % cellsWide) / CELLS_PER_TILE);
-      if (levels[tile] < 0) cell.splice(0, 3, ...SEA);
-    });
+    for (let cell = 0; cell < cells; cell++) {
+      const tile = Math.floor(Math.floor(cell / cellsWide) / CELLS_PER_TILE) * width
+        + Math.floor((cell % cellsWide) / CELLS_PER_TILE);
+      if (levels[tile] < 0) paint(cell, SEA);
+    }
   const cellPixels = tileSize / CELLS_PER_TILE;
   for (const layer of map.layers) {
     if (layer.kind !== 'water' || !layer.waterMask) continue;
-    const mask = decodeWaterMask(layer.waterMask);
-    for (let index = 0; index < colors.length; index++) {
+    const mask = getWaterBitmap(layer.id, layer.waterMask);
+    for (let index = 0; index < cells; index++) {
       const left = (index % cellsWide) * cellPixels;
       const topRow = Math.floor(index / cellsWide) * cellPixels;
       let wet = 0;
       for (let py = 0; py < cellPixels; py++)
         for (let px = 0; px < cellPixels; px++) if (mask[(topRow + py) * layer.waterMask.width + left + px]) wet++;
-      if (wet * 2 > cellPixels * cellPixels) colors[fromSouth(index)].splice(0, 3, ...POND);
+      if (wet * 2 > cellPixels * cellPixels) paint(fromSouth(index), POND);
     }
   }
   return colors;

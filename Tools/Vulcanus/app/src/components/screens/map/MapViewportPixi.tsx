@@ -303,7 +303,7 @@ export const MapViewportPixi: React.FC = () => {
     renderHover,
     renderPreview,
   } = useMapRenderer({ viewport, onSceneChange: requestRender });
-  useMapTools({ viewport, onSceneChange: requestRender });
+  const { input: toolInput } = useMapTools({ viewport, onSceneChange: requestRender });
 
   // Whatever changes the scene goes through the store, input on the canvas or a React update of this view.
   useEffect(() => useEditorStore.subscribe(requestRender), [requestRender]);
@@ -880,7 +880,7 @@ export const MapViewportPixi: React.FC = () => {
 
       {showGameView && !show3DLayerView && (
         <Box position="absolute" inset={0} zIndex={10}>
-          <MapGameView />
+          <MapGameView input={toolInput} />
         </Box>
       )}
 

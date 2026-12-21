@@ -1,7 +1,7 @@
 import { pointInPolygon, resizeMapRectangle, snapMapPixel } from '../../../lib/mapGeometry';
 import { buildingInstanceAt, placementOrigin } from '../../../lib/buildings/mapPlacement';
 import { stampAt, stampSource } from '../../../lib/mapStamps';
-import { useCallback, useRef, useEffect } from 'react';
+import { useCallback, useRef, useEffect, useMemo, type MutableRefObject } from 'react';
 import { Viewport } from 'pixi-viewport';
 import {
   beginEditorHistoryBatch,
@@ -11,7 +11,6 @@ import {
 import { resolveEntities, resolveTileAt } from '../../../lib/mapUtils';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import {
-  screenToTile as screenToTileUtil,
   screenToWorld as screenToWorldUtil,
   worldToMapCell,
 } from '../../../lib/viewportUtils';
@@ -51,6 +50,27 @@ interface UseMapToolsProps {
   onSceneChange: () => void;
 }
 
+/** Maps a pointer's client position to the map's world position in pixels, or null off the map. */
+export type PointerToWorld = (clientX: number, clientY: number) => { x: number; y: number } | null;
+
+/** How another view (the game view) drives the tools: its pointer events and where they land on the map. */
+export interface MapToolInput {
+  pointerToWorld: MutableRefObject<PointerToWorld | null>;
+  down: (event: PointerEvent) => void;
+  move: (event: PointerEvent) => void;
+  up: (event: PointerEvent) => void;
+}
+
+// The world position under a pointer: the game view's when it drives the tools, else the flat view's.
+function pointerWorld(
+  override: MutableRefObject<PointerToWorld | null>,
+  viewport: Viewport | null,
+  clientX: number,
+  clientY: number,
+) {
+  return override.current ? override.current(clientX, clientY) : screenToWorldUtil(viewport, clientX, clientY);
+}
+
 /**
  * Hook that handles all tool interactions (paint, erase, fill, entity placement, selection).
  */
@@ -59,6 +79,7 @@ const roundTenth = (value: number): number => Math.round(value * 10) / 10;
 export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   const { begin: beginElevation, move: moveElevation, end: endElevation } =
     useElevationEditor(viewport, onSceneChange);
+  const pointerToWorldRef = useRef<PointerToWorld | null>(null);
   const currentMap = useEditorStore((state) => state.shownMap);
   const activeVariationId = useEditorStore((state) => state.activeVariationId);
   const activeTilesetId = useEditorStore((state) => state.activeTilesetId);
@@ -181,8 +202,10 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
 
   // Convert screen coordinates to tile coordinates (delegates to shared util)
   const screenToTile = useCallback(
-    (clientX: number, clientY: number): { x: number; y: number } | null =>
-      screenToTileUtil(viewport, clientX, clientY, projectTileSize),
+    (clientX: number, clientY: number): { x: number; y: number } | null => {
+      const world = pointerWorld(pointerToWorldRef, viewport, clientX, clientY);
+      return world && worldToMapCell(world, projectTileSize);
+    },
     [viewport, projectTileSize],
   );
 
@@ -584,7 +607,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       if (!viewport || !currentMap) return;
       if (e.button === 1) return; // middle mouse → viewport pan
 
-      const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+      const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
       if (!worldPos) return;
       const tile = worldToMapCell(worldPos, projectTileSize);
       if ((e.button === 0 || e.button === 2) && worldPos && beginElevation(worldPos, e.button === 2)) return;
@@ -998,7 +1021,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       const isBaseObjectLayer = selectedLayer?.kind === 'object' && activeVariationId === null;
 
       if (isBaseObjectLayer && (activeTool === 'objectSelect' || activeTool === 'objectDelete')) {
-        const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         if (!worldPos || !selectedLayerId || !selectedLayer) return;
         const hit = getObjectInstanceAtWorldPosition(
           selectedLayer,
@@ -1027,7 +1050,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           }
         }
       } else if (activeTool === 'entitySelect' || activeTool === 'entityDelete') {
-        const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         if (!worldPos) return;
         const resolvedEntities = resolveEntities(currentMap, activeVariationId);
         const { entityTypes: allEntityTypes } = useEditorStore.getState();
@@ -1239,7 +1262,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
           if (selLayer && selLayer.kind === 'entity') {
             // Always store absolute pixel position (rounded to integer)
             // Grid mode snaps to tile grid; pixel mode places freely
-            const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+            const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
             let position: [number, number];
             if (worldPos) {
               if (entitySnapMode === 'grid') {
@@ -1318,7 +1341,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   const handlePointerMove = useCallback(
     (e: PointerEvent) => {
       if (!viewport || !currentMap) return;
-      const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+      const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
       // Water cursor: the exact pixel the next dab (or the stroke's centre) would land on.
       if (isWaterTool(activeTool)) {
         const insideMap =
@@ -1449,7 +1472,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
 
       // Move entity while dragging with entitySelect or global select
       if (e.buttons === 1 && activeTool === 'objectSelect' && draggingObjectInstanceRef.current) {
-        const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         if (worldPos && selectedLayerId) {
           const offset = dragObjectOffsetRef.current ?? { x: 0, y: 0 };
           const [x, y] = snapWorldPosition(worldPos.x - offset.x, worldPos.y - offset.y);
@@ -1463,7 +1486,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         (activeTool === 'entitySelect' || activeTool === 'select') &&
         draggingEntityRef.current
       ) {
-        const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         if (worldPos) {
           const { entitySnapMode: snapMode } = useEditorStore.getState();
           const offset = dragOffsetRef.current ?? { x: 0, y: 0 };
@@ -1849,7 +1872,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
             const selectedLayer = currentMap.layers.find((layer) => layer.id === selectedLayerId);
             if (selectedLayer?.kind === 'object') {
               // On an object layer, sampling picks the placed object to place more of it.
-              const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+              const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
               const objectInstance = worldPos
                 ? getObjectInstanceAtWorldPosition(
                     selectedLayer,
@@ -2153,7 +2176,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
 
       // Finalize collisionRect drag → create the rectangle collision
       if (activeTool === 'collisionRect' && collisionPlaceStartRef.current) {
-        const wPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const wPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         const start = collisionPlaceStartRef.current;
         const [ex, ey] = wPos ? snapWorldPosition(wPos.x, wPos.y) : [start.x, start.y];
         const x = Math.min(start.x, ex);
@@ -2177,7 +2200,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
 
       // Finalize collisionCircle drag → create the circle collision
       if (activeTool === 'collisionCircle' && collisionCircleStartRef.current) {
-        const wPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const wPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         const center = collisionCircleStartRef.current;
         const radius = wPos
           ? Math.max(1, Math.round(Math.hypot(wPos.x - center.x, wPos.y - center.y)))
@@ -2210,7 +2233,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
 
       // Finalize triggerPlace drag → create the trigger
       if (activeTool === 'triggerPlace' && triggerPlaceStartRef.current) {
-        const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+        const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
         const start = triggerPlaceStartRef.current;
         const { entitySnapMode: snapMode } = useEditorStore.getState();
         const snapFn = (v: number) =>
@@ -2292,7 +2315,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   const handleDoubleClick = useCallback(
     (e: MouseEvent) => {
       if (!viewport) return;
-      const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
+      const worldPos = pointerWorld(pointerToWorldRef, viewport, e.clientX, e.clientY);
       if (!worldPos) return;
       const hit = hitTestTrigger(worldPos.x, worldPos.y);
       if (!hit) return;
@@ -2411,8 +2434,19 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
     };
   }, [drawMode, setDrawPreview]);
 
+  const input = useMemo<MapToolInput>(
+    () => ({
+      pointerToWorld: pointerToWorldRef,
+      down: (event) => handlePointerDownRef.current(event),
+      move: (event) => handlePointerMoveRef.current(event),
+      up: (event) => handlePointerUpRef.current(event),
+    }),
+    [],
+  );
+
   return {
     screenToTile,
     applyShape,
+    input,
   };
 }

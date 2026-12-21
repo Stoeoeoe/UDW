@@ -116,7 +116,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   showNavigationCostOverlay: false,
   showTerrainOverlay: false,
   show3DLayerView: false,
-  showGameView: false,
+  showGameView: true,
   showMapTestMode: false,
   mapFullscreen: false,
   timePreviewEnabled: false,

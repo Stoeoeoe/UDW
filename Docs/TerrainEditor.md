@@ -75,7 +75,7 @@ today's tools. Everything below that changes the map screen (the game view, the 
 tile layers) is for outdoor maps only.
 
 A throwaway prototype shows the outdoor editor's intended end state: https://claude.ai/artifact/WUTNNxNRB3HhBaSBjmjDAE.
-Beyond the steps below it adds two outdoor-only changes to the map screen, not yet scheduled:
+Beyond the steps below it adds two outdoor-only changes to the map screen, built with the clean-up (step 5):
 
 - a **map outline** (terrain, water, roads, stamps, buildings, objects, anchors and triggers) in place of the layer
   panel;
@@ -114,6 +114,6 @@ One reviewable chunk each, in this order:
    - Then rock: 3c `rockHeights` and the Mountain brush; 3d the ragged limestone rock mesh in Vulcanus; 3e bake and
      export to Unity, with blocking, collision and shadows.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
-   Indoor maps keep theirs.
+   Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 
 Interiors and the 2D runtime are planned separately.
