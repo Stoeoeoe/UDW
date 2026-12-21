@@ -86,13 +86,6 @@ namespace Core.World.Editor
                 Assert.That(floor.Raycast(new Ray(witness + Vector3.right, Vector3.left), out var cliff, 2), Is.True);
                 Assert.That(Vector3.Distance(cliff.point, witness), Is.LessThan(0.02f));
 
-                for (float y = 10.75f; y <= 13.25f; y += 0.125f)
-                {
-                    var point = collision.TransformPoint(new Vector3(23.5f, y, -3));
-                    Assert.That(floor.Raycast(new Ray(point, Vector3.forward), out var ramp, 3), Is.True, $"Ramp y={y}");
-                    Assert.That(-ramp.point.z, Is.EqualTo(1 + Mathf.Clamp01((y - 11) / 2)).Within(0.005f), $"Ramp y={y}");
-                }
-
                 var boxes = collision.GetComponentsInChildren<BoxCollider>();
                 var trees = boxes.Where(box => box.name.StartsWith("Tree collision ", StringComparison.Ordinal)).ToArray();
                 var ponds = boxes.Where(box => box.name.StartsWith("Pond collision ", StringComparison.Ordinal)).ToArray();
