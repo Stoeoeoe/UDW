@@ -16,6 +16,10 @@ export interface MapGameMesh {
   positions: Float32Array;
   colors: Float32Array;
   indices: Uint32Array;
+  /** Where each top vertex lies on the ground image (`mapGroundTexture`), across and north from the south-west; walls 0. */
+  uvs: Float32Array;
+  /** How many indices the tops take, from the start; the walls follow. */
+  topIndices: number;
   /** Each cell's ground colour (see `cellColors`), for rock tops that show the ground. */
   groundColors: Float32Array;
 }
@@ -73,6 +77,7 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
   const quads = topQuads + wallPositions.length / 12;
   const positions = new Float32Array(quads * 12);
   const colorValues = new Float32Array(quads * 12);
+  const uvs = new Float32Array(quads * 8);
   const indices = new Uint32Array(quads * 6);
   const step = 1 / CELLS_PER_TILE;
   const side = CELLS_PER_TILE + 1;
@@ -92,6 +97,8 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
           positions[at] = tx + (cx + dx) * step;
           positions[at + 1] = corner[(cy + dy) * side + cx + dx];
           positions[at + 2] = -(ty + (cy + dy) * step);
+          uvs[vertex * 2] = (tx + (cx + dx) * step) / width;
+          uvs[vertex * 2 + 1] = (ty + (cy + dy) * step) / height;
           colorValues[at] = colors[cell * 3];
           colorValues[at + 1] = colors[cell * 3 + 1];
           colorValues[at + 2] = colors[cell * 3 + 2];
@@ -110,7 +117,7 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
     indices[at + 4] = first + 2;
     indices[at + 5] = first + 3;
   }
-  return { positions, colors: colorValues, indices, groundColors: colors };
+  return { positions, colors: colorValues, indices, uvs, topIndices: topQuads * 6, groundColors: colors };
 }
 
 const QUAD_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
@@ -142,27 +149,8 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
   }
   for (let cell = 0; cell < cells; cell++) if (!painted[cell]) paint(cell, UNPAINTED);
 
-  // Sea tiles, then each cell mostly under drawn water.
-  const levels = map.relief?.levels;
-  if (levels)
-    for (let cell = 0; cell < cells; cell++) {
-      const tile = Math.floor(Math.floor(cell / cellsWide) / CELLS_PER_TILE) * width
-        + Math.floor((cell % cellsWide) / CELLS_PER_TILE);
-      if (levels[tile] < 0) paint(cell, SEA);
-    }
-  const cellPixels = tileSize / CELLS_PER_TILE;
-  for (const layer of map.layers) {
-    if (layer.kind !== 'water' || !layer.waterMask) continue;
-    const mask = getWaterBitmap(layer.id, layer.waterMask);
-    for (let index = 0; index < cells; index++) {
-      const left = (index % cellsWide) * cellPixels;
-      const topRow = Math.floor(index / cellsWide) * cellPixels;
-      let wet = 0;
-      for (let py = 0; py < cellPixels; py++)
-        for (let px = 0; px < cellPixels; px++) if (mask[(topRow + py) * layer.waterMask.width + left + px]) wet++;
-      if (wet * 2 > cellPixels * cellPixels) paint(fromSouth(index), POND);
-    }
-  }
+  const water = waterCells(map, tileSize);
+  for (let cell = 0; cell < cells; cell++) if (water[cell]) paint(cell, water[cell] === WATER_SEA ? SEA : POND);
   return colors;
 }
 
@@ -178,6 +166,43 @@ export function surfaceHeight(map: GameMap, x: number, north: number): number {
   const rock = rockSurface(map);
   const rockTop = rock ? rockHeightAt(rock, x, north) : NaN;
   return rockTop > ground ? rockTop : ground;
+}
+
+export const WATER_SEA = 1;
+export const WATER_POND = 2;
+export const SEA_COLOR: readonly number[] = SEA;
+export const POND_COLOR: readonly number[] = POND;
+
+/** Each cell's water, row-major from the south-west: sea tiles, then each cell mostly under drawn water; 0 is dry. */
+export function waterCells(map: GameMap, tileSize: number): Uint8Array {
+  const { width, height } = map;
+  const cellsWide = width * CELLS_PER_TILE;
+  const cellsHigh = height * CELLS_PER_TILE;
+  const cells = cellsWide * cellsHigh;
+  const water = new Uint8Array(cells);
+  const levels = map.relief?.levels;
+  if (levels)
+    for (let cell = 0; cell < cells; cell++) {
+      const tile = Math.floor(Math.floor(cell / cellsWide) / CELLS_PER_TILE) * width
+        + Math.floor((cell % cellsWide) / CELLS_PER_TILE);
+      if (levels[tile] < 0) water[cell] = WATER_SEA;
+    }
+  const cellPixels = tileSize / CELLS_PER_TILE;
+  for (const layer of map.layers) {
+    if (layer.kind !== 'water' || !layer.waterMask) continue;
+    const mask = getWaterBitmap(layer.id, layer.waterMask);
+    for (let index = 0; index < cells; index++) {
+      const left = (index % cellsWide) * cellPixels;
+      const topRow = Math.floor(index / cellsWide) * cellPixels;
+      let wet = 0;
+      for (let py = 0; py < cellPixels; py++)
+        for (let px = 0; px < cellPixels; px++) if (mask[(topRow + py) * layer.waterMask.width + left + px]) wet++;
+      // The mask's rows run from the north.
+      if (wet * 2 > cellPixels * cellPixels)
+        water[(cellsHigh - 1 - Math.floor(index / cellsWide)) * cellsWide + (index % cellsWide)] = WATER_POND;
+    }
+  }
+  return water;
 }
 
 const shade = (color: number[], amount: number) => color.map((channel) => channel * amount);

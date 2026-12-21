@@ -1,0 +1,47 @@
+import { fileSystem } from './fileSystem';
+import type { GroundArt, GroundPalette } from './groundPaint';
+import type { Palette } from './terrainPalette';
+
+/**
+ * The terrain palette with its tile art decoded as Unity reads it: the PNG's own bytes, with no colour profile applied,
+ * rows from the south.
+ */
+export async function loadGroundPalette(palette: Palette): Promise<GroundPalette> {
+  const { rimTint } = palette as Palette & { rimTint?: string };
+  if (!rimTint || !/^#[0-9a-fA-F]{6}$/.test(rimTint)) throw new Error('The terrain palette needs a rim tint as #rrggbb.');
+  const images = new Map<string, Promise<GroundArt>>();
+  const art = (path: string) => {
+    if (!images.has(path)) images.set(path, decode(path));
+    return images.get(path)!;
+  };
+  const surfaces = await Promise.all(palette.surfaces.map(async (surface) => ({
+    material: surface.material,
+    mapTerrainIds: surface.mapTerrainIds,
+    edgePriority: surface.edgePriority,
+    tileWeights: surface.tileWeights,
+    art: await art(surface.tiles),
+    variations: await Promise.all((surface.variations ?? []).map(async (variation) => ({
+      tileWeights: variation.tileWeights,
+      patchSize: variation.patchSize,
+      coverage: variation.coverage,
+      rule: variation.rule,
+      art: await art(variation.tiles),
+    }))),
+  })));
+  return { rimTint, surfaces };
+}
+
+async function decode(path: string): Promise<GroundArt> {
+  const bitmap = await createImageBitmap(await fileSystem.loadAsset(path),
+    { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const { width, height } = bitmap;
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const data = context.getImageData(0, 0, width, height).data;
+  const rgba = new Uint8Array(data.length);
+  const row = width * 4;
+  for (let y = 0; y < height; y++) rgba.set(data.subarray(y * row, (y + 1) * row), (height - 1 - y) * row);
+  return { width, height, rgba };
+}

@@ -24,6 +24,10 @@ import { projectGameLight, type GameLight } from '../../../lib/gameLight';
 import { buildRockGeometry, limestoneMaterial } from '../../../lib/rockArt';
 import { rockSurface } from '../../../lib/rockMesh';
 import { bakeRock, type BakedRock } from './bakeRock';
+import { useTerrainStore } from '../../../store/useTerrainStore';
+import { loadGroundPalette } from '../../../lib/groundArt';
+import type { GroundPalette } from '../../../lib/groundPaint';
+import { MapGroundTexture } from '../../../lib/mapGroundTexture';
 import { CaptionText } from '../../common/Typography';
 import type { Map as GameMap } from '../../../types/schema';
 import type { MapToolInput } from './useMapTools';
@@ -199,6 +203,43 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   useEffect(() => {
     if (map && mesh) view.current?.show(mesh, map, tileSize);
   }, [map, mesh, tileSize]);
+
+  // The ground's art, painted as the game paints it, once the terrain palette and its art have loaded. Until then, or
+  // where the palette cannot paint the map, the tops show flat colours.
+  const terrainPalette = useTerrainStore((state) => state.palette);
+  useEffect(() => {
+    if (!terrainPalette) void useTerrainStore.getState().load();
+  }, [terrainPalette]);
+  const [groundPalette, setGroundPalette] = useState<GroundPalette | null>(null);
+  useEffect(() => {
+    if (!terrainPalette) return;
+    let current = true;
+    loadGroundPalette(terrainPalette).then(
+      (loaded) => current && setGroundPalette(loaded),
+      (error: unknown) => console.error('The game view cannot load the terrain art:', error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [terrainPalette]);
+  const ground = useRef<MapGroundTexture | null>(null);
+  useEffect(() => {
+    if (!map || !groundPalette) return;
+    if (ground.current?.width !== map.width || ground.current.height !== map.height) {
+      ground.current?.dispose();
+      ground.current = new MapGroundTexture(map.width, map.height);
+    }
+    try {
+      ground.current.update(map, groundPalette, tileSize);
+      view.current?.showGround(ground.current.texture);
+    } catch (error) {
+      console.error('The game view cannot paint the ground:', error);
+      view.current?.showGround(null);
+    }
+    // The revision is read through the water bitmaps the ground's water comes from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, groundPalette, tileSize, waterPaintRevision]);
+  useEffect(() => () => ground.current?.dispose(), []);
 
   // The rock: drawn live while it changes, then baked once nothing has changed it for a moment and no stroke is held.
   const project = useEditorStore((state) => state.project);
@@ -416,10 +457,10 @@ class GameViewRenderer {
   private readonly renderer = new THREE.WebGLRenderer({ antialias: false });
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera();
-  private readonly terrain = new THREE.Mesh(
-    new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-  );
+  /** Tops and walls in flat colours; the tops show the painted ground once it is given (`showGround`). */
+  private readonly flatMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  private groundMaterial: THREE.MeshBasicMaterial | null = null;
+  private readonly terrain = new THREE.Mesh(new THREE.BufferGeometry(), [this.flatMaterial, this.flatMaterial]);
   private readonly overlay = new THREE.Group();
   private rock: THREE.Mesh | null = null;
   private placed = new THREE.Group();
@@ -482,7 +523,10 @@ class GameViewRenderer {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(mesh.colors, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(mesh.uvs, 2));
     geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
+    geometry.addGroup(0, mesh.topIndices, 0);
+    geometry.addGroup(mesh.topIndices, mesh.indices.length - mesh.topIndices, 1);
     this.terrain.geometry.dispose();
     this.terrain.geometry = geometry;
     // Depth runs along north and down; keep the whole map between the camera's near and far planes.
@@ -494,6 +538,16 @@ class GameViewRenderer {
       this.fitted = true;
       this.fit();
     }
+    this.render();
+  }
+
+  /** Shows the painted ground on the tops, or flat colours without it. The texture stays the caller's. */
+  showGround(texture: THREE.Texture | null) {
+    if (this.groundMaterial?.map !== texture) {
+      this.groundMaterial?.dispose();
+      this.groundMaterial = texture ? new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }) : null;
+    }
+    this.terrain.material = [this.groundMaterial ?? this.flatMaterial, this.flatMaterial];
     this.render();
   }
 
@@ -575,7 +629,8 @@ class GameViewRenderer {
     this.overlayMaterial.dispose();
     if (this.rock) (this.rock.material as THREE.Material).dispose();
     this.terrain.geometry.dispose();
-    (this.terrain.material as THREE.Material).dispose();
+    this.flatMaterial.dispose();
+    this.groundMaterial?.dispose();
     this.renderer.dispose();
     canvas.remove();
   }

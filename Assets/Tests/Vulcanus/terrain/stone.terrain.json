@@ -1,8 +1,19 @@
 {
   "id": "test:stone",
   "material": "Stone",
-  "mapTerrainIds": [],
+  "mapTerrainIds": [
+    "stone"
+  ],
   "edgePriority": 5,
   "tiles": "assets/terrain/StoneTiles.png",
-  "farmable": false
+  "farmable": false,
+  "variations": [
+    {
+      "id": "test:high-stone",
+      "tiles": "assets/terrain/RockTiles.png",
+      "rule": "height > 2.5",
+      "patchSize": 2,
+      "coverage": 1
+    }
+  ]
 }

@@ -7,5 +7,20 @@
   ],
   "edgePriority": 2,
   "tiles": "assets/terrain/GrassTiles.png",
-  "farmable": true
+  "farmable": true,
+  "tileWeights": [
+    4,
+    2,
+    1,
+    1
+  ],
+  "variations": [
+    {
+      "id": "test:dry-grass",
+      "tiles": "assets/terrain/ForestFloorTiles.png",
+      "rule": "moisture < 0.5",
+      "patchSize": 3,
+      "coverage": 0.6
+    }
+  ]
 }

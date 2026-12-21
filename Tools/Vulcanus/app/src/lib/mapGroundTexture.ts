@@ -1,0 +1,141 @@
+import * as THREE from 'three';
+import type { Map as GameMap } from '../types/schema';
+import { CELLS_PER_TILE, usesGroundWeights } from './groundWeights';
+import { groundPainter, TEXELS_PER_TILE, type GroundPalette, type GroundSource } from './groundPaint';
+import { POND_COLOR, SEA_COLOR, WATER_SEA, waterCells } from './mapGameMesh';
+
+/** Tiles repainted around a changed tile: sand rounding, outline smoothing and blends reach this far. */
+const REPAINT_MARGIN = 2;
+const TEXELS_PER_CELL = TEXELS_PER_TILE / CELLS_PER_TILE;
+
+/** What the ground was last painted from, to find the tiles a change touched. */
+interface Painted {
+  map: GameMap;
+  palette: GroundPalette;
+  levels: number[];
+  slopes: number[];
+  moisture: number[];
+  ladders: string;
+  weights: Map<string, Uint8Array>;
+  water: Uint8Array;
+}
+
+/**
+ * An outdoor map's ground as the game paints it (`groundPaint`), one texel per world texel, rows from the south, with
+ * sea and ponds in their game-view colours over it. After a change only the tiles around the changed ones are
+ * painted again, so painting with a brush stays quick.
+ */
+export class MapGroundTexture {
+  readonly texture: THREE.DataTexture;
+  private readonly pixels: Uint8Array;
+  private painted: Painted | null = null;
+
+  constructor(readonly width: number, readonly height: number) {
+    this.pixels = new Uint8Array(width * TEXELS_PER_TILE * height * TEXELS_PER_TILE * 4);
+    this.texture = new THREE.DataTexture(this.pixels, width * TEXELS_PER_TILE, height * TEXELS_PER_TILE, THREE.RGBAFormat);
+    this.texture.magFilter = THREE.NearestFilter;
+    this.texture.minFilter = THREE.NearestFilter;
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+  }
+
+  /** Paints what changed since the last update. Throws where the palette cannot paint the map. */
+  update(map: GameMap, palette: GroundPalette, tileSize: number) {
+    if (map.width !== this.width || map.height !== this.height) throw new Error('The ground texture is for another map size.');
+    // A map without painted heights is flat ground at level 0.
+    const flat = new Array<number>(map.width * map.height).fill(0);
+    const relief = map.relief ?? { levels: flat, slopes: flat, ladders: [] };
+    const ground = map.layers.find((layer) => usesGroundWeights(map, layer))?.groundWeights?.materials ?? [];
+    const next: Painted = {
+      map,
+      palette,
+      levels: [...relief.levels],
+      slopes: [...relief.slopes],
+      moisture: [...(relief.moisture ?? [])],
+      ladders: JSON.stringify(relief.ladders),
+      weights: new Map(ground.map(({ terrainId, weights }) => [terrainId, Uint8Array.from(weights)])),
+      water: waterCells(map, tileSize),
+    };
+    const block = this.changedBlock(this.painted, next);
+    this.painted = next;
+    if (!block) return;
+
+    const source: GroundSource = {
+      width: map.width,
+      height: map.height,
+      levels: next.levels,
+      slopes: next.slopes,
+      ladders: relief.ladders,
+      moisture: relief.moisture,
+      weights: ground,
+    };
+    const [x, y, wide, high] = block;
+    groundPainter(source, palette).paint(this.pixels, x, y, wide, high);
+    this.paintWater(next.water, block);
+    this.texture.needsUpdate = true;
+  }
+
+  /** The tiles to paint again, as [x, y, width, height], or null when nothing changed. */
+  private changedBlock(before: Painted | null, after: Painted): [number, number, number, number] | null {
+    const whole: [number, number, number, number] = [0, 0, this.width, this.height];
+    if (!before || before.palette !== after.palette || before.ladders !== after.ladders
+      || before.moisture.length !== after.moisture.length
+      || before.weights.size !== after.weights.size || [...after.weights.keys()].some((id) => !before.weights.has(id)))
+      return whole;
+    let [left, bottom, right, top] = [Infinity, Infinity, -Infinity, -Infinity];
+    const mark = (tileX: number, tileY: number) => {
+      left = Math.min(left, tileX);
+      bottom = Math.min(bottom, tileY);
+      right = Math.max(right, tileX);
+      top = Math.max(top, tileY);
+    };
+    for (let tile = 0; tile < this.width * this.height; tile++)
+      if (before.levels[tile] !== after.levels[tile] || before.slopes[tile] !== after.slopes[tile]
+        || before.moisture[tile] !== after.moisture[tile])
+        mark(tile % this.width, Math.floor(tile / this.width));
+    const cellsWide = this.width * CELLS_PER_TILE;
+    const cellsHigh = this.height * CELLS_PER_TILE;
+    for (let cell = 0; cell < cellsWide * cellsHigh; cell++) {
+      const cx = cell % cellsWide;
+      const cy = Math.floor(cell / cellsWide);
+      // Weights run from the north, water from the south.
+      const stored = (cellsHigh - 1 - cy) * cellsWide + cx;
+      let changed = before.water[cell] !== after.water[cell];
+      for (const [id, weights] of after.weights) changed ||= before.weights.get(id)![stored] !== weights[stored];
+      if (changed) mark(Math.floor(cx / CELLS_PER_TILE), Math.floor(cy / CELLS_PER_TILE));
+    }
+    if (right < left) return null;
+    left = Math.max(left - REPAINT_MARGIN, 0);
+    bottom = Math.max(bottom - REPAINT_MARGIN, 0);
+    right = Math.min(right + REPAINT_MARGIN, this.width - 1);
+    top = Math.min(top + REPAINT_MARGIN, this.height - 1);
+    return [left, bottom, right - left + 1, top - bottom + 1];
+  }
+
+  private paintWater(water: Uint8Array, [x, y, wide, high]: [number, number, number, number]) {
+    const sea = srgbBytes(SEA_COLOR);
+    const pond = srgbBytes(POND_COLOR);
+    const cellsWide = this.width * CELLS_PER_TILE;
+    const texelsWide = this.width * TEXELS_PER_TILE;
+    for (let cy = y * CELLS_PER_TILE; cy < (y + high) * CELLS_PER_TILE; cy++)
+      for (let cx = x * CELLS_PER_TILE; cx < (x + wide) * CELLS_PER_TILE; cx++) {
+        const kind = water[cy * cellsWide + cx];
+        if (!kind) continue;
+        const color = kind === WATER_SEA ? sea : pond;
+        for (let ty = cy * TEXELS_PER_CELL; ty < (cy + 1) * TEXELS_PER_CELL; ty++)
+          for (let tx = cx * TEXELS_PER_CELL; tx < (cx + 1) * TEXELS_PER_CELL; tx++)
+            this.pixels.set(color, (ty * texelsWide + tx) * 4);
+      }
+  }
+
+  dispose() {
+    this.texture.dispose();
+  }
+}
+
+/** A game-view colour (linear, as the mesh's vertex colours are) as sRGB bytes for the texture. */
+function srgbBytes(linear: readonly number[]): Uint8Array {
+  const color = new THREE.Color().setRGB(linear[0], linear[1], linear[2], THREE.LinearSRGBColorSpace);
+  const srgb = { r: 0, g: 0, b: 0 };
+  color.getRGB(srgb, THREE.SRGBColorSpace);
+  return Uint8Array.from([srgb.r, srgb.g, srgb.b, 1].map((channel) => Math.round(channel * 255)));
+}

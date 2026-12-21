@@ -151,7 +151,13 @@ Each step is one reviewable chunk:
    stroke keeps its starting surface. The mesh updates during strokes. The game view becomes the default for outdoor
    maps.
 3. **Placed things.** Drawing stage 3, and the stamp, object, building, entity, anchor and trigger tools.
-4. **Ground art.** Drawing stage 2.
+4. **Ground art.** Drawing stage 2, in three chunks (decided 2026-12-21): 4-1 materials, 4-2 details and pond
+   beds and banks, 4-3 roads. It is an exact port of Unity's painter (`groundPaint.ts`), checked by a parity test: Unity
+   (`GroundPaintParityTests`) and Vulcanus paint the same fixture (`Assets/Tests/GroundPaint`) and must match its image
+   texel for texel. Built in 4-1: each cell's materials, rounded sand edges, blends mixed per texel, ground keeping to
+   its level, tile art with weighted variants and variations, and the rim tint; the game view paints the whole ground
+   when it opens and, after a change, only the tiles around it. Not yet: shore variations and the seabed's shelf
+   (sea maps' shore texels can differ slightly until then), patches (no terrain file sets them).
 
 Then 3c (the Mountain brush) builds on step 2.
 
