@@ -188,7 +188,11 @@ export interface MapRelief {
   levels: number[]; // Ground level; negative is water depth
   slopes: number[]; // 0 flat, 1/2 lower/upper half of a ramp rising north, 3 rises east, 4 rises west
   ladders: { x: number; y: number }[]; // Foot tiles, south of a cliff one level high
-  rock?: number[]; // 1 where the tile is exposed rock, which cannot be walked on; same tile order as levels
+  /**
+   * Rock height per cell in texels from level 0 (16 per level), at 4×4 cells per tile, row-major from the north-west
+   * like the ground weights. A cell is rock where its rock stands above the ground; 0 is no rock. Absent: no rock.
+   */
+  rockHeights?: number[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -6,11 +6,9 @@ import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { islandSlope } from '../../../lib/islandRelief';
 import {
   eraseElevationAccess,
-  isRock,
   ladderFits,
   mapCliffEdges,
   paintElevation,
-  paintRock,
   placeElevationRamp,
 } from '../../../lib/mapElevation';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -107,14 +105,14 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
     requestRender();
   }, [viewport, map, layer, selectedLayerId, preview, tileSize, requestRender]);
 
-  /** Starts a stroke or places a ramp or ladder; `secondary` is a right-click, which only the rock brush takes. */
+  /** Starts a stroke or places a ramp or ladder; `secondary` is a right-click, which no elevation tool takes yet. */
   const begin = useCallback(
     (world: Point, secondary = false) => {
       const state = useEditorStore.getState();
       const current = state.currentMap;
       const selected = current?.layers.find((item) => item.id === state.selectedLayerId);
       if (!current || selected?.kind !== 'elevation') return false;
-      if (secondary && state.activeTool !== 'elevationRock') return false;
+      if (secondary) return false;
       const { width, height, relief } = current;
       const cell = toCell(world, width, height);
       if (!cell || !relief || !selected.visible || selected.locked) return true;
@@ -132,9 +130,6 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           startStroke((target, from, to) => paintElevation(target, width, height, from, to, radius, level));
           break;
         }
-        case 'elevationRock':
-          startStroke((target, from, to) => paintRock(target, width, height, from, to, radius, !secondary));
-          break;
         case 'elevationRamp':
           if (placeElevationRamp(next, width, cell, state.elevationRampDirection)) {
             state.commitElevation(current.id, selected.id, relief, next);
@@ -218,14 +213,6 @@ function drawElevation(
     graphics.rect(faceX, faceY, east ? span : size, east ? size : span);
   }
   graphics.fill({ color: 0x30231c, alpha: 0.82 });
-  // Rock: grey, crossed by a diagonal so it reads as stone over any level colour.
-  relief.levels.forEach((_, index) => {
-    if (!isRock(relief, index)) return;
-    const x = (index % width) * size;
-    const y = (height - 1 - Math.floor(index / width)) * size;
-    graphics.rect(x, y, size, size).fill({ color: 0x8c8a86, alpha: 0.75 });
-    graphics.moveTo(x, y + size).lineTo(x + size, y).stroke({ color: 0x4d4a46, width: 1 });
-  });
   for (const { x, y, east } of cliffs) {
     graphics
       .moveTo(x * size, y * size)

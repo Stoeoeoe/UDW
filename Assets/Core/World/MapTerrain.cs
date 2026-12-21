@@ -84,7 +84,6 @@ namespace Core.World
                 Maps.Levels[i] = Math.Max(0, level + 1);
                 Maps.Slopes[i] = map.ReliefSlopes[i];
                 Maps.Sea[i] = level < 0;
-                Maps.Rock[i] = map.ReliefRock.Count > 0 && map.ReliefRock[i];
                 if (level < 0) water.Add(new Vector2Int(i % map.Width, i / map.Width));
             }
             HasSea = water.Count > 0;
@@ -121,9 +120,6 @@ namespace Core.World
                     if (Maps.LevelAt(cell.x, cell.y) != 0)
                         Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), MaterialOf(cell.terrainId));
             RoundSandEdges(Materials, Maps);
-            for (var i = 0; i < Maps.Rock.Length; i++)
-                if (Maps.Rock[i])
-                    Materials.FillTiles(new RectInt(i % map.Width, i / map.Width, 1, 1), GroundMaterial.Rock);
 
             // Roads lie over the ground, as curves and as the tiles they mostly cover.
             GroundMaterial RoadMaterial(string terrainId) => materials.TryGetValue(terrainId, out var material)

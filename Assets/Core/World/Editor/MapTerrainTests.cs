@@ -149,30 +149,6 @@ namespace Core.World.Editor
         }
 
         [Test]
-        public void RockIsDrawnAsRockAndNothingStepsOnOrOffIt()
-        {
-            // Rock on the beach east of the landing: the two east tiles of the south row and the tile north of them.
-            var rock = new bool[16];
-            rock[2] = rock[3] = rock[1 * 4 + 2] = true;
-            var slopes = new TileSlope[16];
-            slopes[1 * 4 + 1] = TileSlope.RisesNorthLower;
-            slopes[2 * 4 + 1] = TileSlope.RisesNorthUpper;
-            _map.SetRelief(Levels, slopes, new[] { new Vector2Int(3, 1) }, rock: rock);
-
-            var island = new MapTerrain(_map, Ground, Tree);
-
-            Assert.That(island.Maps.Levels[2], Is.EqualTo(1), "Rock keeps its level.");
-            Assert.That(island.Materials.MainAt(2, 0), Is.EqualTo(GroundMaterial.Rock));
-            Assert.That(island.Materials.MainAt(1, 0), Is.EqualTo(GroundMaterial.Sand));
-            Assert.That(island.Maps.CanStep(new Vector2Int(1, 0), new Vector2Int(2, 0)), Is.False, "Onto rock.");
-            Assert.That(island.Maps.CanStep(new Vector2Int(2, 1), new Vector2Int(3, 1)), Is.False, "Off rock.");
-            Assert.That(island.Maps.CanStep(new Vector2Int(3, 1), new Vector2Int(3, 2)), Is.True, "The ladder beside it still works.");
-            var walkable = WalkableArea.Find(island.Maps, island.Water.ToArray());
-            Assert.That(walkable, Does.Contain(new Vector2Int(1, 0)));
-            Assert.That(walkable, Has.None.Matches<Vector2Int>(tile => rock[tile.y * 4 + tile.x]));
-        }
-
-        [Test]
         public void RoadsLieOverTheGroundAndTheirTilesTakeTheRoadsMaterial()
         {
             _map.SetRoads(

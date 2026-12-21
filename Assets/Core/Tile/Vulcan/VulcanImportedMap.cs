@@ -99,8 +99,6 @@ namespace Core.Tile.Vulcanus
         [SerializeField] private int[] reliefLevels = Array.Empty<int>();
         [SerializeField] private float[] reliefMoisture = Array.Empty<float>();
         [SerializeField] private TileSlope[] reliefSlopes = Array.Empty<TileSlope>();
-        [Tooltip("Whether each tile is exposed rock, which keeps its level but cannot be walked on; empty for maps without rock.")]
-        [SerializeField] private bool[] reliefRock = Array.Empty<bool>();
         [Tooltip("Ladders, each given by the tile at its foot, south of a straight cliff one level high.")]
         [SerializeField] private Vector2Int[] ladders = Array.Empty<Vector2Int>();
 
@@ -172,14 +170,12 @@ namespace Core.Tile.Vulcanus
         public IReadOnlyList<int> ReliefLevels => reliefLevels;
         public IReadOnlyList<float> ReliefMoisture => reliefMoisture;
         public IReadOnlyList<TileSlope> ReliefSlopes => reliefSlopes;
-        public IReadOnlyList<bool> ReliefRock => reliefRock;
         public IReadOnlyList<Vector2Int> Ladders => ladders;
 
-        public void SetRelief(int[] levels, TileSlope[] slopes, Vector2Int[] ladderFeet, float[] moisture = null, bool[] rock = null)
+        public void SetRelief(int[] levels, TileSlope[] slopes, Vector2Int[] ladderFeet, float[] moisture = null)
         {
             reliefLevels = levels;
             reliefMoisture = moisture ?? Array.Empty<float>();
-            reliefRock = rock ?? Array.Empty<bool>();
             reliefSlopes = slopes;
             ladders = ladderFeet;
         }

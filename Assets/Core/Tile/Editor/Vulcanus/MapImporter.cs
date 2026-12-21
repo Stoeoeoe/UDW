@@ -455,20 +455,7 @@ namespace Core.Tile.Editor.Vulcanus
                     throw new InvalidOperationException($"Map '{mapId}' has a ladder at {foot.x},{foot.y} with no tile above it.");
             if (relief.Moisture != null && (relief.Moisture.Count != cells || relief.Moisture.Exists(value => !(value >= 0 && value <= 1))))
                 throw new InvalidOperationException($"Map '{mapId}' needs one moisture value from 0 to 1 per tile.");
-            bool[] rock = null;
-            if (relief.Rock != null)
-            {
-                if (relief.Rock.Count != cells || relief.Rock.Exists(flag => flag is not (0 or 1)))
-                    throw new InvalidOperationException($"Map '{mapId}' needs a rock flag of 0 or 1 for all {cells} tiles.");
-                rock = relief.Rock.Select(flag => flag == 1).ToArray();
-                for (var i = 0; i < cells; i++)
-                    if (rock[i] && (relief.Levels[i] < 0 || slopes[i] != TileSlope.Flat))
-                        throw new InvalidOperationException($"Map '{mapId}' has rock on water or a ramp at tile {i % width},{i / width}.");
-                foreach (var foot in ladders)
-                    if (rock[foot.y * width + foot.x] || rock[(foot.y + 1) * width + foot.x])
-                        throw new InvalidOperationException($"Map '{mapId}' has a ladder at {foot.x},{foot.y} on rock.");
-            }
-            map.SetRelief(relief.Levels.ToArray(), slopes, ladders, relief.Moisture?.ToArray(), rock);
+            map.SetRelief(relief.Levels.ToArray(), slopes, ladders, relief.Moisture?.ToArray());
         }
 
         // ── Location data ─────────────────────────────────────────────────────

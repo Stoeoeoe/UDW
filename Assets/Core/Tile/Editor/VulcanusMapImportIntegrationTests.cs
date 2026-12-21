@@ -192,14 +192,13 @@ namespace Core.Tile.Editor
             Assert.That(ImportMap().SwellDirection, Is.EqualTo(new Vector2(1, 1).normalized), "The map's sea takes its swell.");
             // A map with relief bakes as 3D terrain in the game's style, so its relief is read here on its own.
             // A shore row at sea level with water at its west end, a north ramp up to level 1, a ladder up the
-            // cliff east of it, and rock in the north-east corner.
+            // cliff east of it.
             var map = new GameObject("Relief").AddComponent<VulcanusImportedMap>();
             _views.Add(map.gameObject);
             MapImporter.ImportRelief(map, JsonConvert.DeserializeObject<MapReliefDto>(@"{
                 'levels':[-1,0,0,0, 0,0,0,0, 1,0,1,1, 1,1,1,1],
                 'slopes':[0,0,0,0, 0,1,0,0, 0,2,0,0, 0,0,0,0],
-                'ladders':[{'x':3,'y':1}],
-                'rock':[0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1]
+                'ladders':[{'x':3,'y':1}]
             }"), "test:map", 4, 4);
             Assert.That(map.HasRelief, Is.True);
             Assert.That(map.ReliefLevels, Is.EqualTo(new[] { -1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1 }));
@@ -207,7 +206,6 @@ namespace Core.Tile.Editor
             Assert.That(map.ReliefSlopes[2 * 4 + 1], Is.EqualTo(TileSlope.RisesNorthUpper));
             Assert.That(map.ReliefSlopes.Count(slope => slope != TileSlope.Flat), Is.EqualTo(2));
             Assert.That(map.Ladders, Is.EqualTo(new[] { new Vector2Int(3, 1) }));
-            Assert.That(Enumerable.Range(0, 16).Where(i => map.ReliefRock[i]), Is.EqualTo(new[] { 15 }));
         }
 
         [Test]
@@ -333,9 +331,6 @@ namespace Core.Tile.Editor
         [TestCase("levels", "relief levels and slopes for all 16 tiles")]
         [TestCase("slope", "unknown relief slope 5 at tile 2,0")]
         [TestCase("ladder", "ladder at 0,3 with no tile above it")]
-        [TestCase("rock", "a rock flag of 0 or 1 for all 16 tiles")]
-        [TestCase("rockOnWater", "rock on water or a ramp at tile 0,0")]
-        [TestCase("ladderOnRock", "ladder at 1,0 on rock")]
         public void InvalidReliefFailsAtTheImportBoundary(string defect, string expected)
         {
             var relief = JObject.Parse("{'levels':[],'slopes':[],'ladders':[]}");
@@ -346,17 +341,6 @@ namespace Core.Tile.Editor
                 case "levels": relief["levels"] = new JArray(Enumerable.Repeat(0, 15)); break;
                 case "slope": relief["slopes"][2] = 5; break;
                 case "ladder": relief["ladders"] = JArray.Parse("[{'x':0,'y':3}]"); break;
-                case "rock": relief["rock"] = new JArray(Enumerable.Repeat(0, 15)); break;
-                case "rockOnWater":
-                    relief["levels"][0] = -1;
-                    relief["rock"] = new JArray(Enumerable.Repeat(0, 16));
-                    relief["rock"][0] = 1;
-                    break;
-                case "ladderOnRock":
-                    relief["ladders"] = JArray.Parse("[{'x':1,'y':0}]");
-                    relief["rock"] = new JArray(Enumerable.Repeat(0, 16));
-                    relief["rock"][5] = 1;
-                    break;
             }
             UseOutdoorGround();
             _mapJson["relief"] = relief;

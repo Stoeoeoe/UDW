@@ -11,10 +11,11 @@
  *   Old string-array format is migrated on load.
  */
 
-import { Layer, Map as GameMap } from '../types/schema';
+import { Layer, Map as GameMap, MapRelief } from '../types/schema';
 import { createElevationLayer, validateMapRelief } from './mapElevation';
 import { validateMapFloors } from './mapFloors';
 import { decodeGroundWeights, encodeGroundWeights, type WireGroundWeights } from './groundWeights';
+import { decodeRockHeights, encodeRockHeights, type WireRockHeights } from './rockHeights';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
 
@@ -131,7 +132,8 @@ type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-type WireMap = Omit<GameMap, 'layers'> & { layers: WireLayer[] };
+type WireRelief = Omit<MapRelief, 'rockHeights'> & { rockHeights?: WireRockHeights };
+type WireMap = Omit<GameMap, 'layers' | 'relief'> & { layers: WireLayer[]; relief?: WireRelief };
 
 /** Prepare a map for JSON serialization. Applies sparse encoding and terrain palette compression. */
 export function serializeMap(map: GameMap): WireMap {
@@ -154,7 +156,14 @@ export function serializeMap(map: GameMap): WireMap {
     return wire;
   });
 
-  return { ...map, layers };
+  const { relief, ...rest } = map;
+  if (!relief) return { ...rest, layers };
+  // No rock leaves the field out.
+  const { rockHeights, ...ground } = relief;
+  const wireRelief: WireRelief = rockHeights?.some((height) => height > 0)
+    ? { ...ground, rockHeights: encodeRockHeights(rockHeights) }
+    : ground;
+  return { ...rest, layers, relief: wireRelief };
 }
 
 /** Restore a map loaded from JSON: decodes sparse layers, terrain palettes and ground weights. */
@@ -194,11 +203,14 @@ export function deserializeMap(loaded: WireMap | GameMap): GameMap {
   if (elevationCount > 1 || (elevationCount === 1 && !raw.relief)) {
     throw new Error(`Map '${raw.id}' needs one relief block for its Elevation layer.`);
   }
+  let relief: MapRelief | undefined;
   if (raw.relief) {
-    validateMapRelief(raw.relief, raw.width, raw.height, raw.id);
+    const { rockHeights, ...rest } = raw.relief;
+    relief = rockHeights ? { ...rest, rockHeights: decodeRockHeights(rockHeights, raw.width, raw.height, raw.id) } : rest;
+    validateMapRelief(relief, raw.width, raw.height, raw.id);
     if (elevationCount === 0) layers.push(createElevationLayer(layers));
   }
-  const map = { ...(raw as unknown as GameMap), layers };
+  const map = { ...(raw as unknown as GameMap), layers, ...(relief && { relief }) };
   validateMapFloors(map);
   return map;
 }

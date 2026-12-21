@@ -105,14 +105,15 @@ One reviewable chunk each, in this order:
    each terrain's weight per cell at 4×4 cells per tile, 0 to 255, adding up to 255 (format built; maps converted). A
    tile's main terrain covers most of its cells. Built: a soft brush in Vulcanus (size, strength, fading edge) that adds
    weight, and Unity drawing a blend as a ragged per-texel mix, at most two materials per cell.
-3. **Rock, first take.** Built and to be replaced: a per-tile rock flag (`relief.rock`) with a Paint Rock brush,
-   and in Unity a Rock surface on rock tops (draft art) and blocking. The free-height rock below supersedes it.
+3. **Rock, first take.** Built, then removed in 3c: a per-tile rock flag (`relief.rock`) with a Paint Rock brush, and
+   in Unity a Rock surface on rock tops and blocking. The free-height rock below replaces it.
 4. **Vulcanus 3D view** (before the rest of rock).
    - 4a: a three.js view of outdoor maps through the game's camera: heights, ramps, cliffs, flat material colours and
      water, with a switch to the flat top view.
    - 4b: the existing tools and brushes work in it through the ray adapter.
    - Then rock: 3c `rockHeights` and the Mountain brush; 3d the ragged limestone rock mesh in Vulcanus; 3e bake and
-     export to Unity, with blocking, collision and shadows.
+     export to Unity, with blocking, collision and shadows. Built in 3c-1: `relief.rockHeights` (texels from level 0
+     per cell, stored as runs); the rock flag is gone from Vulcanus and Unity, so Unity has no rock blocking until 3e.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
    Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 
