@@ -18,7 +18,7 @@ namespace Core.World.Editor
             [JsonRequired] public string id;
             [JsonRequired] public string[] surfaces;
             [JsonRequired] public string tilledTiles, wateredTiles, rimTint, farmlandEdgeTint;
-            [JsonRequired] public float edgeWidth, edgeRoughness;
+            [JsonRequired] public float edgeWidth, edgeRoughness, beachSlope;
             public string surfLoop;
         }
 
@@ -93,6 +93,9 @@ namespace Core.World.Editor
             palette.farmlandEdgeTint = Tint(source.farmlandEdgeTint);
             if (!(source.edgeWidth >= 0 && source.edgeWidth <= 4 && source.edgeRoughness >= 0 && source.edgeRoughness <= 1))
                 throw new InvalidOperationException("Terrain edges need a width from 0 to 4 and roughness from 0 to 1.");
+            if (!(source.beachSlope >= 0 && source.beachSlope <= Scenery.SeaShoreRange))
+                throw new InvalidOperationException($"The beach slope needs to be from 0 to {Scenery.SeaShoreRange} texels.");
+            palette.beachSlope = source.beachSlope;
             palette.edgeWidth = source.edgeWidth;
             palette.edgeRoughness = source.edgeRoughness;
             if (!string.IsNullOrWhiteSpace(source.surfLoop))

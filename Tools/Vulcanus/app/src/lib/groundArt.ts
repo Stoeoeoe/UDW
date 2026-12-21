@@ -16,8 +16,9 @@ export function loadGroundPalette(palette: Palette): Promise<GroundPalette> {
 const palettes = new WeakMap<Palette, Promise<GroundPalette>>();
 
 async function decodePalette(palette: Palette): Promise<GroundPalette> {
-  const { rimTint } = palette as Palette & { rimTint?: string };
+  const { rimTint, beachSlope } = palette as Palette & { rimTint?: string; beachSlope?: number };
   if (!rimTint || !/^#[0-9a-fA-F]{6}$/.test(rimTint)) throw new Error('The terrain palette needs a rim tint as #rrggbb.');
+  if (typeof beachSlope !== 'number' || !(beachSlope >= 0)) throw new Error('The terrain palette needs a beach slope in texels.');
   const images = new Map<string, Promise<GroundArt>>();
   const art = (path: string) => {
     if (!images.has(path)) images.set(path, decode(path));
@@ -38,7 +39,7 @@ async function decodePalette(palette: Palette): Promise<GroundPalette> {
     }))),
     scatter: await Promise.all(surface.scatter.map(async (scatter) => ({ ...scatter, art: await art(scatter.stamps) }))),
   })));
-  return { rimTint, surfaces };
+  return { rimTint, beachSlope, surfaces };
 }
 
 async function decode(path: string): Promise<GroundArt> {

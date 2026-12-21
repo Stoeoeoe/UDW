@@ -87,9 +87,13 @@ namespace Core.World.Editor
                         new VulcanusImportedMap.DrawnWaterMask { width = mask.width, height = mask.height, runs = mask.rle }).ToArray());
 
                 var terrain = new MapTerrain(map, palette.mapTerrain, "test:tree");
+                // As TerrainMap prepares the ground: the seabed's shelf raised and each texel's distance inland measured.
                 var heights = new TerrainHeightField(terrain.Maps, TerrainMapStyle.Seed);
+                Assert.That(terrain.HasSea, Is.True);
+                heights.RaiseShelf(ShoreDistances.Measure(heights, Scenery.SeaShoreRange), palette.beachSlope, 1);
+                var inland = ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange);
                 var pixels = GroundPainter.PaintPixels(terrain.Materials, terrain.Maps, heights, palette, TerrainMapStyle.Seed,
-                    Array.Empty<GroundRoad>(), terrain.PondWater);
+                    Array.Empty<GroundRoad>(), terrain.PondWater, inland);
                 painted = new Texture2D(heights.Width, heights.Height, TextureFormat.RGBA32, false);
                 painted.SetPixels32(pixels);
                 painted.Apply();

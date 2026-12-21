@@ -5,6 +5,7 @@
   "tilledTiles": "assets/terrain/TilledTiles.png",
   "wateredTiles": "assets/terrain/WateredTiles.png",
   "rimTint": "#B8BDDB",
+  "beachSlope": 22,
   "farmlandEdgeTint": "#998C8C",
   "surfaces": [
     "terrain/sand.terrain.json",

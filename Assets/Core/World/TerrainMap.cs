@@ -93,7 +93,8 @@ namespace Core.World
             scenery.CreateTrees(source.Trees, heights, style.tree, style.treeGroundPixel, style.treeProxy, style.hybridMaterial);
             if (source.HasSea)
             {
-                ocean = scenery.CreateSea(heights, style.seaProfile, style.oceanMaterial, map.SwellDirection, out oceanDistances)
+                ocean = scenery.CreateSea(heights, style.seaProfile, style.oceanMaterial, map.SwellDirection,
+                        style.terrainPalette.beachSlope, out oceanDistances)
                     .GetComponent<MeshRenderer>();
                 scenery.CreateShoreCollision(heights);
             }
@@ -204,7 +205,9 @@ namespace Core.World
 
         private WorldLook ApplyLook(VulcanusImportedMap map, TerrainSource source)
         {
-            if (ocean) Scenery.ApplyWater(ocean, style.seaProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection);
+            if (ocean)
+                Scenery.ApplyWater(ocean, style.seaProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection,
+                    style.terrainPalette.beachSlope);
             foreach (var pond in ponds) Scenery.ApplyWater(pond, style.seaProfile, pondDistances, Scenery.PondShoreRange);
             var occluders = new OccluderField(source.Maps);
             foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);
@@ -322,7 +325,7 @@ namespace Core.World
                 Buildings = map.PlacedBuildings.Select(placed => new StandingBuilding(map, Maps, placed)).ToArray();
                 Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed);
                 if (HasSea)
-                    Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), style.seaProfile.oceanBeachSlopePixels, 1);
+                    Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), style.terrainPalette.beachSlope, 1);
             }
 
 #if UNITY_EDITOR

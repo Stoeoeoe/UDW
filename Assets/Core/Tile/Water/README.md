@@ -66,6 +66,7 @@ swells without moving the coastline or gameplay contacts; zero amplitude disable
 over that many logical pixels. Zero restores the hard edge. Author ground beneath
 the water (as on the shipped beach); the slope reveals that art rather than inventing
 a sand colour. Breaking foam retains its own coverage over these transparent shallows.
+An island's sea takes its terrain palette's beach slope instead (`TerrainPalette.beachSlope`), as its seabed's shelf does.
 The slope must fit within the baked shoreline distance range.
 
 Coastal wash needs shoreline and foam enabled. `foamSpeed` is washes per second;

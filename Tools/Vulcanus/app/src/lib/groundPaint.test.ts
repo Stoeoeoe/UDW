@@ -22,6 +22,7 @@ function testPalette(): GroundPalette {
   const manifest = JSON.parse(readFileSync(path.join(project, 'terrain.terrainpalette'), 'utf8'));
   return {
     rimTint: manifest.rimTint,
+    beachSlope: manifest.beachSlope,
     surfaces: manifest.surfaces.map((file: string) => {
       const surface = JSON.parse(readFileSync(path.join(project, file), 'utf8'));
       return {

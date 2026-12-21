@@ -6,8 +6,9 @@ import { CELLS_PER_TILE } from './groundWeights';
  * One texel per world texel (16 per tile), rows from the south. Built: materials (each cell's one or two materials,
  * rounded sand edges, the per-texel mix of a blend, ground keeping to its level), each material's tile art with its
  * weighted variants and variations, the rim tint where a material borders one stacked lower, pond beds and their
- * banks, and details scattered over each material. Not yet: roads (a later chunk), patches, which no terrain file can
- * set, and on maps with sea the seabed's shelf, shore variations and beach details.
+ * banks, and details scattered over each material; on maps with sea the seabed's shelf, each texel's distance inland,
+ * shore variations, beach details and the exposed grass in the alpha. Not yet: roads (a later chunk), and patches,
+ * which no terrain file can set.
  */
 
 export const TEXELS_PER_TILE = 16;
@@ -19,6 +20,12 @@ export const GROUND_SEED = 1;
 export const GROUND_MATERIALS = ['Sand', 'Dirt', 'Mud', 'Gravel', 'Stone', 'ForestFloor', 'Grass', 'Cobblestone', 'Rock'] as const;
 const SAND = 0;
 const MUD = 2;
+const GRASS = 6;
+/** `Scenery.SeaLevel`: texels below it are sea. */
+const SEA_LEVEL = 1 - 1 / 16;
+/** `Scenery.SeaShoreRange` and `ShoreSurf.AudibleRange`, in texels. */
+const SEA_SHORE_RANGE = 96;
+const INLAND_RANGE = 16 * 16;
 
 /** A strip of tile art, one tile per 16 texels across, rows from the south as Unity reads a texture. */
 export interface GroundArt {
@@ -59,6 +66,8 @@ export interface GroundSurface {
 
 export interface GroundPalette {
   surfaces: GroundSurface[];
+  /** Texels from the coast over which the seabed rises to the beach. */
+  beachSlope: number;
   /** `#rrggbb`. */
   rimTint: string;
 }
@@ -134,8 +143,7 @@ function parseRule(rule: string) {
   if (rule === 'random') return null;
   const match = /^(height|shore|moisture)\s*([<>])\s*(\d+(?:\.\d+)?)$/.exec(rule);
   if (!match) throw new Error(`Invalid terrain variation rule '${rule}'.`);
-  if (match[1] === 'shore') throw new Error('The game view does not draw shore variations yet.');
-  return { input: match[1] as 'height' | 'moisture', lessThan: match[2] === '<', threshold: f(Number(match[3])) };
+  return { input: match[1] as 'height' | 'shore' | 'moisture', lessThan: match[2] === '<', threshold: f(Number(match[3])) };
 }
 
 /** `Mathf.RoundToInt`: halves round to even. */
@@ -189,6 +197,61 @@ class SeededRandom {
     this.inext = a;
     this.inextp = b;
     return Math.trunc(value * (1 / MBIG) * max);
+  }
+}
+
+/**
+ * `ShoreDistances.Measure`: each texel's exact distance to the nearest texel on the other side of the sea level (to
+ * land from the sea, or with `toOcean` to the sea from land), capped at the range.
+ */
+function shoreDistances(heights: Float32Array, width: number, height: number, range: number, toOcean: boolean): Float32Array {
+  const squared = new Float32Array(width * height);
+  for (let i = 0; i < squared.length; i++) squared[i] = (heights[i] < SEA_LEVEL) === toOcean ? 0 : Infinity;
+  const length = Math.max(width, height);
+  const line = new Float32Array(length);
+  const result = new Float32Array(length);
+  const sites = new Int32Array(length);
+  const bounds = new Float32Array(length + 1);
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) line[y] = squared[y * width + x];
+    distanceTransform(line, height, result, sites, bounds);
+    for (let y = 0; y < height; y++) squared[y * width + x] = result[y];
+  }
+  for (let y = 0; y < height; y++) {
+    line.set(squared.subarray(y * width, (y + 1) * width));
+    distanceTransform(line, width, result, sites, bounds);
+    squared.set(result.subarray(0, width), y * width);
+  }
+  for (let i = 0; i < squared.length; i++) squared[i] = Math.min(range, f(Math.sqrt(squared[i])));
+  return squared;
+}
+
+/** The lower envelope of parabolas rooted at the finite samples (Felzenszwalb and Huttenlocher), as Unity works it. */
+function distanceTransform(input: Float32Array, count: number, output: Float32Array, sites: Int32Array, bounds: Float32Array) {
+  let k = -1;
+  for (let q = 0; q < count; q++) {
+    if (input[q] === Infinity) continue;
+    let start = -Infinity;
+    while (k >= 0) {
+      const p = sites[k];
+      start = f(f(f(input[q] + q * q) - f(input[p] + p * p)) / (2 * (q - p)));
+      if (start > bounds[k]) break;
+      k--;
+    }
+    k++;
+    sites[k] = q;
+    bounds[k] = k === 0 ? -Infinity : start;
+    bounds[k + 1] = Infinity;
+  }
+  if (k < 0) {
+    output.fill(Infinity, 0, count);
+    return;
+  }
+  let j = 0;
+  for (let q = 0; q < count; q++) {
+    while (bounds[j + 1] < q) j++;
+    const site = sites[j];
+    output[q] = f((q - site) * (q - site) + input[site]);
   }
 }
 
@@ -542,6 +605,33 @@ function paintBanks(beds: Uint8Array, left: number, bottom: number, width: numbe
   return { mud, damp };
 }
 
+/** A map's coast: the whole ground's heights with the seabed's shelf raised, and each texel's distance inland. */
+export interface GroundShore {
+  heights: Float32Array;
+  inland: Float32Array;
+}
+
+/**
+ * The map's coast as Unity measures it (`TerrainMap`), or null without sea. It follows only the relief and the beach
+ * slope, so a painter for the same relief can take it again.
+ */
+export function groundShore(source: GroundSource, palette: GroundPalette): GroundShore | null {
+  const maps = liftMaps(source);
+  if (!maps.sea.some((sea) => sea)) return null;
+  const texelsWide = maps.width * TEXELS_PER_TILE;
+  const texelsHigh = maps.height * TEXELS_PER_TILE;
+  const heights = new Float32Array(texelsWide * texelsHigh);
+  for (let y = 0; y < texelsHigh; y++)
+    for (let x = 0; x < texelsWide; x++) heights[y * texelsWide + x] = texelHeight(maps, x, y);
+  const reach = f(palette.beachSlope);
+  if (reach > 0) {
+    const offshore = shoreDistances(heights, texelsWide, texelsHigh, SEA_SHORE_RANGE, false);
+    for (let i = 0; i < heights.length; i++)
+      if (heights[i] < 1 && offshore[i] < reach) heights[i] = Math.max(heights[i], f(1 - f(offshore[i] / reach)));
+  }
+  return { heights, inland: shoreDistances(heights, texelsWide, texelsHigh, INLAND_RANGE, true) };
+}
+
 /** A painter for one map and palette, painting the whole ground or a block of tiles of it. */
 export interface GroundPainter {
   /** Paints the tiles from (x, y) up and right, `width` by `height` tiles, into `pixels` (RGBA, rows from the south). */
@@ -552,7 +642,8 @@ export interface GroundPainter {
  * Prepares the map's ground for painting: its levels as Unity lifts them, each cell's materials and the palette by
  * material. Throws where the palette misses a material or the map uses a terrain no surface lists.
  */
-export function groundPainter(source: GroundSource, palette: GroundPalette): GroundPainter {
+export function groundPainter(source: GroundSource, palette: GroundPalette,
+  shore: GroundShore | null = groundShore(source, palette)): GroundPainter {
   const maps = liftMaps(source);
   const byMaterial = GROUND_MATERIALS.map((name) => {
     const matching = palette.surfaces.filter((surface) => surface.material === name);
@@ -569,17 +660,18 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
     return material;
   });
   const priority = byMaterial.map((surface) => surface.edgePriority);
+  const texelsWide = maps.width * TEXELS_PER_TILE;
+  const texelsHigh = maps.height * TEXELS_PER_TILE;
+  const { heights: worldHeights, inland } = shore ?? { heights: null, inland: null };
   const scatters = byMaterial.flatMap((surface, material) => surface.scatter.map((scatter, i) => {
     const size = scatter.art.height;
     const totalWeight = (scatter.rarity ?? []).reduce((sum, entry) => sum + entry.weight, 0);
     return { ...scatter, material, size, count: Math.trunc(scatter.art.width / size), totalWeight,
       salt: (GROUND_SEED + material * 211 + i * 31) | 0, clumpSize: f(scatter.clumpSize), clumpAmount: f(scatter.clumpAmount) };
   }))
-    // Beach details need each texel's distance inland, which needs the sea's shelf; Unity skips them without sea.
-    .filter((scatter) => !scatter.beachOnly);
+    // Beach details need each texel's distance inland; without sea Unity skips them.
+    .filter((scatter) => !scatter.beachOnly || inland);
   const rim = [1, 3, 5].map((at) => parseInt(palette.rimTint.slice(at, at + 2), 16));
-  const texelsWide = maps.width * TEXELS_PER_TILE;
-  const texelsHigh = maps.height * TEXELS_PER_TILE;
   const weights = new Float32Array(GROUND_MATERIALS.length);
   const tries = scatters.map((scatter) => roundToInt(f(f(f(f(scatter.perTile) * texelsWide) * texelsHigh) / 256)));
 
@@ -617,7 +709,7 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
       for (let y = bottom; y < top; y++)
         for (let x = left; x < right; x++) {
           const at = (y - bottom) * spanX + x - left;
-          heights[at] = texelHeight(maps, x, y);
+          heights[at] = worldHeights ? worldHeights[y * texelsWide + x] : texelHeight(maps, x, y);
           materials[at] = materialAt(cells, maps, x, y, heights[at], weights);
           if (spanBeds && beds![y * texelsWide + x]) {
             spanBeds[at] = 1;
@@ -639,9 +731,11 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
             if (variation.rule) {
               const value = variation.rule.input === 'height'
                 ? heights[(y - bottom) * spanX + x - left]
-                : source.moisture?.length
-                  ? f(source.moisture[Math.trunc(y / TEXELS_PER_TILE) * maps.width + Math.trunc(x / TEXELS_PER_TILE)])
-                  : NaN;
+                : variation.rule.input === 'shore'
+                  ? inland ? f(inland[y * texelsWide + x] / TEXELS_PER_TILE) : NaN
+                  : source.moisture?.length
+                    ? f(source.moisture[Math.trunc(y / TEXELS_PER_TILE) * maps.width + Math.trunc(x / TEXELS_PER_TILE)])
+                    : NaN;
               if (!(variation.rule.lessThan ? value < variation.rule.threshold : value > variation.rule.threshold)) continue;
             }
             if (variation.coverage < 1 && noise(x >> 1, y >> 1, f(f(variation.patchSize * TEXELS_PER_TILE) / 2),
@@ -683,13 +777,19 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
         }
 
       // Details, drawn in the order Unity draws them from one random sequence; only those over the block are stamped.
-      const random = new SeededRandom(GROUND_SEED);
+      const shared = new SeededRandom(GROUND_SEED);
       scatters.forEach((scatter, s) => {
         const { size, edgeClearance: clearance, art } = scatter;
+        const random = scatter.beachOnly ? new SeededRandom(scatter.salt) : shared;
         for (let t = 0; t < tries[s]; t++) {
           const x = random.next(texelsWide);
           const y = random.next(texelsHigh);
           let roll = random.next(scatter.totalWeight > 0 ? scatter.totalWeight : scatter.count);
+          if (scatter.beachOnly) {
+            const centre = Math.min(y + Math.trunc(size / 2), texelsHigh - 1) * texelsWide + x;
+            const level = worldHeights![centre];
+            if (inland![centre] > 2 * TEXELS_PER_TILE || level > 1 || level < f(SEA_LEVEL - 0.5)) continue;
+          }
           const stampLeft = x - Math.trunc(size / 2);
           if (stampLeft >= x1 || stampLeft + size <= x0 || y >= y1 || y + size <= y0) continue;
           if (scatter.clumpSize > 0
@@ -709,6 +809,18 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
             }
         }
       });
+
+      // Exposed grass in the alpha, fading out inland; mud banks are not grass.
+      if (inland)
+        for (let y = y0; y < y1; y++)
+          for (let x = x0; x < x1; x++) {
+            const at = (y - bottom) * spanX + x - left;
+            const grass = materials[at] === GRASS && heights[at] >= SEA_LEVEL && !banks?.mud[at];
+            const exposure = grass
+              ? f(1 - clamp(f(f(inland[y * texelsWide + x] - 2 * TEXELS_PER_TILE) / (4 * TEXELS_PER_TILE)), 0, 1))
+              : 0;
+            pixels[(y * texelsWide + x) * 4 + 3] = roundToInt(f(exposure * 255));
+          }
 
       function covered(material: number, fromX: number, fromY: number, toX: number, toY: number) {
         if (fromX < 0 || fromY < 0 || toX > texelsWide || toY > texelsHigh) return false;

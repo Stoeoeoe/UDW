@@ -24,7 +24,8 @@ namespace Core.Tile.Water
         public Vector2 flowDirection = new(1, 0.25f);
 
         [Header("Ocean surface")]
-        [Min(0), Tooltip("Logical pixels from the coast to opaque ocean water. Zero disables the slope. Requires ground art beneath the water.")]
+        [Min(0), Tooltip("Logical pixels from the coast to opaque ocean water. Zero disables the slope. Requires ground art beneath the water. " +
+            "Drawn ocean water only: an island's sea takes its terrain palette's beach slope.")]
         public float oceanBeachSlopePixels;
         [Min(0), Tooltip("Gentle displacement of ocean surface patterns in logical pixels; does not move the coastline.")]
         public float oceanWobblePixels;

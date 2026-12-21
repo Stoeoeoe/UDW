@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE, usesGroundWeights } from './groundWeights';
-import { groundPainter, TEXELS_PER_TILE, type GroundPalette, type GroundSource } from './groundPaint';
+import { groundPainter, groundShore, TEXELS_PER_TILE, type GroundPalette, type GroundShore, type GroundSource } from './groundPaint';
 import { POND_COLOR, SEA_COLOR, WATER_SEA, waterCells } from './mapGameMesh';
 import { getWaterBitmap } from './waterMaskCache';
 
@@ -36,6 +36,8 @@ export class MapGroundTexture {
   readonly texture: THREE.DataTexture;
   private readonly pixels: Uint8Array;
   private painted: Painted | null = null;
+  /** The coast last measured, kept while the relief and the palette stay the same. */
+  private shore: GroundShore | null = null;
 
   constructor(readonly width: number, readonly height: number) {
     this.pixels = new Uint8Array(width * TEXELS_PER_TILE * height * TEXELS_PER_TILE * 4);
@@ -64,6 +66,7 @@ export class MapGroundTexture {
       ponds: this.ponds(map),
     };
     const block = this.changedBlock(this.painted, next);
+    const before = this.painted;
     this.painted = next;
     if (!block) return false;
 
@@ -78,7 +81,10 @@ export class MapGroundTexture {
       ponds: [next.ponds],
     };
     const [x, y, wide, high] = block;
-    groundPainter(source, palette).paint(this.pixels, x, y, wide, high);
+    const sameRelief = before && before.palette === palette && before.ladders === next.ladders
+      && before.levels.every((level, tile) => level === next.levels[tile] && before.slopes[tile] === next.slopes[tile]);
+    if (!sameRelief) this.shore = groundShore(source, palette);
+    groundPainter(source, palette, this.shore).paint(this.pixels, x, y, wide, high);
     this.paintWater(next, block);
     this.texture.needsUpdate = true;
     return true;
@@ -98,10 +104,20 @@ export class MapGroundTexture {
       right = Math.max(right, tileX);
       top = Math.max(top, tileY);
     };
+    // A changed coastline moves every texel's distance inland, which shore variations and beach details follow: a tile
+    // changed by the sea, whose outline the sea's edge follows, repaints the whole ground.
+    const bySea = (tile: number) => {
+      const [x, y] = [tile % this.width, Math.floor(tile / this.width)];
+      for (let ny = Math.max(y - 1, 0); ny <= Math.min(y + 1, this.height - 1); ny++)
+        for (let nx = Math.max(x - 1, 0); nx <= Math.min(x + 1, this.width - 1); nx++)
+          if (before.levels[ny * this.width + nx] < 0 || after.levels[ny * this.width + nx] < 0) return true;
+      return false;
+    };
     for (let tile = 0; tile < this.width * this.height; tile++)
-      if (before.levels[tile] !== after.levels[tile] || before.slopes[tile] !== after.slopes[tile]
-        || before.moisture[tile] !== after.moisture[tile])
+      if (before.levels[tile] !== after.levels[tile] || before.slopes[tile] !== after.slopes[tile]) {
+        if (bySea(tile)) return whole;
         mark(tile % this.width, Math.floor(tile / this.width));
+      } else if (before.moisture[tile] !== after.moisture[tile]) mark(tile % this.width, Math.floor(tile / this.width));
     const cellsWide = this.width * CELLS_PER_TILE;
     const cellsHigh = this.height * CELLS_PER_TILE;
     for (let cell = 0; cell < cellsWide * cellsHigh; cell++) {

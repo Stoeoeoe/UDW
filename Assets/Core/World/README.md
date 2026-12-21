@@ -393,7 +393,7 @@ terrain layer, and a terrain type missing from it fails the location. The seabed
 rounded below tile size (`MapTerrain`): each unblended material cell near it takes sand where the sand of the four tiles around
 it, blended by distance plus a little noise, outweighs the rest, so beaches curve and wander instead of following tile
 edges. Near the shore the seabed rises into a shelf (`TerrainHeightField.RaiseShelf`) that slopes up to one texel under
-the water surface over the sea profile's beach slope, so sand runs on under the shallows as the water fades in over it. Collision runs along the
+the water surface over the terrain palette's beach slope (`TerrainPalette.beachSlope`, authored in Vulcanus), so sand runs on under the shallows as the water fades in over it. Collision runs along the
 drawn shore, where the height field drops below the sea level, like the cliffs' collision, and the navigation
 grid blocks the water tiles, so nothing walks or drops into the sea. The player
 starts at the anchor tagged `island-landing`. The map importer lists every placed Vulcanus object on the map
@@ -430,14 +430,14 @@ At zero, breakers follow the shore wash period. At one, they arrive half as ofte
 `_TideOffset` shifts the visual waterline in logical pixels across the shelf (positive inland). The sea mesh height and
 collision boundary still use `Scenery.SeaLevel`. The ocean
 `WaterProfile` (**Sea profile**, `Content/Water/IslandSea`) gives only the animation rate, swell direction, which
-interactions show and the beach slope of the sand shelf. Its distance to land comes from `ShoreDistances`, an exact distance
-transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (96); a beach slope reaching
-further fails the location. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
+interactions show; the beach slope comes from the terrain palette. Its distance to land comes from `ShoreDistances`, an exact distance
+transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (96); the palette's import
+refuses a beach slope reaching further. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
 weather's sea state roughens the swell and surf, and `WaterInteraction`'s ripples, rain splashes and water contact foam
 draw on it when the profile enables them. `WaterContact` still finds water through 2D water bodies only, so contacts
 standing in the island's sea raise no foam, splash or wake yet. The map's `swellDirection` (imported onto
 `VulcanusImportedMap.SwellDirection`) replaces the profile's. Object reflections are not ported. The surface fades over
-the profile's beach slope near the shore, which shows the sand shelf beneath it.
+the palette's beach slope near the shore, which shows the sand shelf beneath it.
 
 Coastal gusts travel across the shallows and bend grass tufts inland from the beach. Both surfaces read the same front.
 **Shallows Width Variation** on the ocean material makes the tinted water extend farther offshore along some stretches

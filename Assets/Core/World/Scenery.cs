@@ -130,17 +130,14 @@ namespace Core.World
         /// The sea: a flat surface at <see cref="SeaLevel"/> over the whole map, drawn with the World/Ocean shader, whose
         /// material holds its look. The ocean water profile gives the animation rate, swell direction and interactions.
         /// Land, all at level 1 or above, hides it through the depth test. A non-zero swell direction (the map's) replaces
-        /// the profile's.
+        /// the profile's. The sea fades in over the beach slope (<see cref="TerrainPalette.beachSlope"/>), not the profile's.
         /// </summary>
         public GameObject CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial, Vector2 swellDirection,
-            out Texture2D distances)
+            float beachSlope, out Texture2D distances)
         {
             profile.Validate();
             if (profile.material.shader.name != WaterProfile.OceanShaderName)
                 throw new ArgumentException($"The sea needs an ocean water profile, not '{profile.name}'.", nameof(profile));
-            if (profile.oceanBeachSlopePixels > SeaShoreRange)
-                throw new ArgumentException(
-                    $"Water profile '{profile.name}' reaches further from the shore than the sea's {SeaShoreRange} pixels.", nameof(profile));
 
             distances = ShoreDistances.CreateTexture(heights, SeaShoreRange);
             var mesh = new Mesh { name = "Sea" };
@@ -152,15 +149,18 @@ namespace Core.World
             _owned.Add(mesh);
 
             var sea = Create("Sea", mesh, oceanMaterial);
-            ApplyWater(sea.GetComponent<MeshRenderer>(), profile, distances, SeaShoreRange, swellDirection);
+            ApplyWater(sea.GetComponent<MeshRenderer>(), profile, distances, SeaShoreRange, swellDirection, beachSlope);
             return sea;
         }
 
+        /// <param name="beachSlope">The sea's beach slope, in place of the profile's.</param>
         internal static void ApplyWater(MeshRenderer renderer, WaterProfile profile, Texture2D distances, float range,
-            Vector2 swellDirection = default)
+            Vector2 swellDirection = default, float? beachSlope = null)
         {
             var properties = new MaterialPropertyBlock();
             profile.Apply(properties, LowResCamera.PixelsPerUnit);
+            if (beachSlope is { } slope)
+                properties.SetVector("_OceanSurface", new Vector4(slope, profile.oceanWobblePixels, profile.oceanWobblePeriod, 0));
             if (swellDirection != Vector2.zero) profile.ApplySwellDirection(properties, swellDirection);
             properties.SetTexture("_ShoreDistances", distances);
             properties.SetFloat("_ShoreRange", range);

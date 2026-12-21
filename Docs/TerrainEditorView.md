@@ -159,9 +159,10 @@ Each step is one reviewable chunk:
    when it opens and, after a change, only the tiles around it. Built in 4-2: pond beds as mud with their banks (wet
    mud at the waterline, damp ground beyond), ponds drawn per texel over them, and each material's details, drawn from
    .NET's seeded random sequence as Unity draws them; a repainted block replays the whole sequence and keeps the
-   stamps over it. Not yet: shore variations, beach details and the seabed's shelf, which all need each texel's
-   distance to the sea (sea maps' shore texels can differ slightly until then), and patches (no terrain file sets
-   them).
+   stamps over it. With sea: the seabed's shelf over the terrain palette's beach slope (moved there from Unity's sea
+   profile, decided 2026-12-21), each texel's distance inland, shore variations, beach details and the exposed grass
+   in the alpha; the game view keeps the measured coast while the relief stays the same, and repaints the whole
+   ground when a tile by the sea changes. Not yet: patches (no terrain file sets them).
 
 Then 3c (the Mountain brush) builds on step 2.
 

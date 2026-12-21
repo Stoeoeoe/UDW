@@ -17,5 +17,14 @@
       "clumpSize": 0,
       "clumpAmount": 0
     }
+  ],
+  "variations": [
+    {
+      "id": "test:wet-sand",
+      "tiles": "assets/terrain/DirtTiles.png",
+      "rule": "shore < 1",
+      "patchSize": 1,
+      "coverage": 0.8
+    }
   ]
 }

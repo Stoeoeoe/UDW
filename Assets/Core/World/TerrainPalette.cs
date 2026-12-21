@@ -14,6 +14,9 @@ namespace Core.World
         [Tooltip("Tint of a material's outermost texel where it lies over a material stacked lower.")]
         public Color rimTint = new(0.72f, 0.74f, 0.86f, 1);
 
+        [Min(0), Tooltip("Texels from the coast over which the seabed rises to the beach and the sea fades in over it.")]
+        public float beachSlope;
+
         [Range(0, 4)] public float edgeWidth = 2.5f;
         [Range(0, 1)] public float edgeRoughness = 1;
         public TerrainTransition[] transitions = Array.Empty<TerrainTransition>();
