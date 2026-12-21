@@ -1,12 +1,8 @@
 import * as THREE from 'three';
 import type { GameLight } from './gameLight';
-import { LEDGE, ROCK_GRID, STRATUM, type RockSurface } from './rockMesh';
-import detailUrl from '../assets/rock/limestone_detail.png';
-
-/** Pale limestone, darkest first: the sprite palette's `stone` ramp. */
-export const LIMESTONE = ['#46484c', '#70726c', '#9c9a8a', '#c4bea6', '#e6dec4'];
-/** The limestone's outline, from the same ramp. */
-export const LIMESTONE_OUTLINE = '#28282c';
+import { fileSystem } from './fileSystem';
+import { ROCK_GRID, type RockSurface } from './rockMesh';
+import type { RockType } from './rockTypes';
 /** How far the rock is lifted over the ground it meets, in tiles, so the two do not flicker against each other. */
 const LIFT = 2e-3;
 /** Texels per tile, in the art and in the bake. */
@@ -46,30 +42,31 @@ export function buildRockGeometry(rock: RockSurface) {
   return geometry;
 }
 
-let detail: THREE.Texture | null = null;
-let detailLoaded: Promise<THREE.Texture> | null = null;
+/** Each detail sprite, loaded once, as a repeating texture whose rows count up from its bottom. */
+const details = new Map<string, Promise<THREE.Texture>>();
 
-/** The hand-drawn detail over the limestone, loaded once: clear keeps the layer's shade, dark and light nudge it. */
-export function limestoneDetail() {
-  if (!detail) {
-    let texture!: THREE.Texture;
-    detailLoaded = new Promise((resolve, reject) => {
-      texture = new THREE.TextureLoader().load(detailUrl, resolve, undefined, reject);
-    });
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.generateMipmaps = false;
-    detail = texture;
+/** The rock type's detail sprite (see `RockType.detail`). */
+export function loadRockDetail(type: RockType): Promise<THREE.Texture> {
+  let loaded = details.get(type.detail);
+  if (!loaded) {
+    loaded = fileSystem.loadAsset(type.detail)
+      .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
+      .then((bitmap) => {
+        if (bitmap.width !== bitmap.height) throw new Error(`Rock detail '${type.detail}' needs to be square.`);
+        const texture = new THREE.Texture(bitmap);
+        texture.flipY = false;
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.generateMipmaps = false;
+        texture.needsUpdate = true;
+        return texture;
+      });
+    details.set(type.detail, loaded);
+    loaded.catch(() => details.delete(type.detail));
   }
-  return detail;
-}
-
-/** The detail, once its image has loaded. */
-export function loadLimestoneDetail() {
-  limestoneDetail();
-  return detailLoaded!;
+  return loaded;
 }
 
 /** The map's painted ground (`MapGroundTexture`) and the map's size in tiles, for the rock's broad tops. */
@@ -80,19 +77,22 @@ export interface RockGround {
 }
 
 /**
- * The limestone art as a material, its colours worked in linear light as three.js keeps them: each texel's shade from
+ * The rock type's art as a material, its colours worked in linear light as three.js keeps them: each texel's shade from
  * its place in the rock's layers (ledge tops light with a lit lip, risers darker toward their foot), nudged by the
  * detail tile, which lies on the screen as the game camera sees it. Broad tops show `ground`, the ground painted under
- * them; without it, until the ground is painted, they are limestone too. With `light`, faces turned away from the
+ * them; without it, until the ground is painted, they are rock too. With `light`, faces turned away from the
  * game's shading light take its away tint; without, the colours are the art at full sun, as the bake draws them.
  */
-export function limestoneMaterial(light: GameLight | null, ground: RockGround | null) {
-  const ramp = LIMESTONE.map((hex) => new THREE.Color(hex));
+export function rockMaterial(type: RockType, detail: THREE.Texture, light: GameLight | null, ground: RockGround | null) {
+  const ramp = type.ramp.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
   return new THREE.ShaderMaterial({
     uniforms: {
       ramp: { value: ramp },
-      detail: { value: limestoneDetail() },
+      detail: { value: detail },
+      detailSize: { value: (detail.image as ImageBitmap).width },
+      layerHeight: { value: type.layerHeight },
+      riser: { value: (1 + type.ledge) / 2 },
       away: { value: away },
       shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
       lit: { value: light ? 1 : 0 },
@@ -119,6 +119,9 @@ export function limestoneMaterial(light: GameLight | null, ground: RockGround | 
     fragmentShader: `
       uniform vec3 ramp[5];
       uniform sampler2D detail;
+      uniform float detailSize;
+      uniform float layerHeight;
+      uniform float riser;
       uniform vec3 away;
       uniform vec3 shadeLight;
       uniform float lit;
@@ -137,17 +140,17 @@ export function limestoneMaterial(light: GameLight | null, ground: RockGround | 
         // The ground's image runs across and north from the map's south-west corner.
         if (vTop > 0.5 && groundTops > 0.5) color = texture2D(groundMap, vec2(vPosition.x, -vPosition.z) / mapSize).rgb;
         else {
-          float within = fract((vPosition.y + vWander) / ${STRATUM.toFixed(3)});
+          float within = fract((vPosition.y + vWander) / layerHeight);
           float shade;
           if (vLayered < 0.5) shade = normal.y > 0.7 ? 3.0 : 2.0;
           else if (normal.y > 0.75) shade = within > 0.9 || within < 0.08 ? 4.0 : 3.0;
-          else shade = within > 0.85 ? 3.0 : within > ${((1 + LEDGE) / 2).toFixed(3)} ? 2.0 : 1.0;
+          else shade = within > 0.85 ? 3.0 : within > riser ? 2.0 : 1.0;
           // The detail tile lies on the screen: across, and up as north plus height, in texels; the texture's rows count
           // up from its bottom.
           // Each layer takes the tile at its own offset, so the detail does not repeat in a grid.
-          float layer = floor((vPosition.y + vWander) / ${STRATUM.toFixed(3)});
+          float layer = floor((vPosition.y + vWander) / layerHeight);
           vec2 texel = floor(vec2(vPosition.x, vPosition.y - vPosition.z) * ${ROCK_TEXELS.toFixed(1)}) + layer * vec2(13.0, 7.0);
-          vec4 nudge = texture2D(detail, (texel + 0.5) / 32.0);
+          vec4 nudge = texture2D(detail, (texel + 0.5) / detailSize);
           if (nudge.a > 0.5) shade += nudge.r < 0.2 ? -2.0 : nudge.r < 0.5 ? -1.0 : 1.0;
           int index = int(clamp(shade, 0.0, 4.0));
           color = index == 0 ? ramp[0] : index == 1 ? ramp[1] : index == 2 ? ramp[2] : index == 3 ? ramp[3] : ramp[4];

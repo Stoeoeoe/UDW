@@ -3,8 +3,9 @@ import { fileSystem } from '../lib/fileSystem';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../lib/saveManager';
 import { prepareTerrainPalette, terrainPaletteFilename, type Palette, type Surface, type Transition } from '../lib/terrainPalette';
 import { registerWorkspaceTabSaveOverride } from '../lib/workspaceSaveOverrides';
+import { checkRockType, ROCK_TYPE_REFERENCE } from '../lib/rockTypes';
 
-type Manifest = Omit<Palette, 'surfaces' | 'transitions'> & { surfaces: string[] };
+type Manifest = Omit<Palette, 'surfaces' | 'transitions' | 'rockTypes'> & { surfaces: string[]; rockTypes?: string[] };
 type SurfaceFile = Surface & { transitions: Omit<Transition, 'from'>[] };
 type History = { past: Palette[]; future: Palette[] };
 export const terrainSaveUnit = (surfaceId?: string) => surfaceId ? `terrain:${surfaceId}` : 'terrain';
@@ -12,8 +13,8 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 
 function replaceResource(current: Palette, next: Palette, surfaceId?: string): Palette {
   if (!surfaceId) {
-    const { surfaces, transitions } = current;
-    return { ...next, surfaces, transitions };
+    const { surfaces, transitions, rockTypes } = current;
+    return { ...next, surfaces, transitions, rockTypes };
   }
   return {
     ...current,
@@ -26,7 +27,7 @@ function replaceResource(current: Palette, next: Palette, surfaceId?: string): P
 
 function resourceData(palette: Palette, surfaceId?: string) {
   if (!surfaceId) {
-    const { surfaces: _surfaces, transitions: _transitions, ...settings } = palette;
+    const { surfaces: _surfaces, transitions: _transitions, rockTypes: _rockTypes, ...settings } = palette;
     return settings;
   }
   const surface = palette.surfaces.find((entry) => entry.id === surfaceId);
@@ -56,6 +57,8 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
   let writing: Promise<void> | undefined;
   let saved: Palette | null = null;
   let references = new Map<string, string>();
+  // The palette's rock type files, written back as it lists them.
+  let rockTypeReferences: string[] | undefined;
   const groups = new Map<string, symbol | undefined>();
   const changed = (surfaceId?: string) => {
     const current = get().palette;
@@ -92,7 +95,8 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
           if (opened !== session) return;
           const data = resourceData(source, id);
           if (id) await fileSystem.saveJson('terrain', references.get(id)!.slice('terrain/'.length), data);
-          else await fileSystem.saveJson('', terrainPaletteFilename, { ...data, surfaces: [...references.values()] });
+          else await fileSystem.saveJson('', terrainPaletteFilename,
+            { ...data, surfaces: [...references.values()], ...(rockTypeReferences && { rockTypes: rockTypeReferences }) });
           if (opened !== session) return;
           const current = get().palette!;
           saved = replaceResource(saved!, source, id);
@@ -143,7 +147,13 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
         if (references.size !== entries.length) throw new Error('Terrain resource IDs must be unique.');
         const surfaces = entries.map(({ surface: { transitions: _transitions, ...surface } }) => surface);
         const transitions = entries.flatMap(({ surface }) => surface.transitions.map((edge) => ({ ...edge, from: surface.id })));
-        const palette = { ...manifest, surfaces, transitions };
+        const rockTypes = await Promise.all((manifest.rockTypes ?? []).map(async (reference) => {
+          if (!ROCK_TYPE_REFERENCE.test(reference)) throw new Error(`Invalid rock type reference '${reference}'.`);
+          return checkRockType(await fileSystem.readJson('terrain', reference.slice('terrain/'.length)), reference);
+        }));
+        if (opened !== session) return;
+        rockTypeReferences = manifest.rockTypes;
+        const palette = { ...manifest, surfaces, transitions, rockTypes };
         saved = palette;
         set({ palette, surfaces });
       })().catch((error: unknown) => {
@@ -202,6 +212,7 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
         useSaveStore.getState().clearUnit(unit);
       }
       references = new Map();
+      rockTypeReferences = undefined;
       set({ palette: null, surfaces: [], loadError: null, histories: {} });
     },
   };

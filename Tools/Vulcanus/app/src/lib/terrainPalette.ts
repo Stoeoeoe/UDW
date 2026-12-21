@@ -1,3 +1,4 @@
+import type { RockType } from './rockTypes';
 export const terrainPaletteFilename = 'terrain.terrainpalette';
 export type Variation = { id: string; tiles: string; tileWeights?: number[]; rule: string; patchSize: number; coverage: number };
 export type Footsteps = { walk: string; run: string; minPitch: number; maxPitch: number; volume: number };
@@ -23,7 +24,16 @@ export type Surface = {
   scatter: Scatter[];
 };
 export type Transition = { from: string; into: string; width: number; roughness: number };
-export type Palette = { id: string; surfaces: Surface[]; edgeWidth: number; edgeRoughness: number; surfLoop?: string; transitions: Transition[] };
+export type Palette = {
+  id: string;
+  surfaces: Surface[];
+  edgeWidth: number;
+  edgeRoughness: number;
+  surfLoop?: string;
+  transitions: Transition[];
+  /** The kinds of rock, from the files the palette lists; the first is the map's rock until rock can be painted by kind. */
+  rockTypes?: RockType[];
+};
 const validWeights = (weights?: number[]) => !weights?.length
   || (weights.every((weight) => Number.isInteger(weight) && weight >= 0 && weight <= 100) && weights.some((weight) => weight > 0));
 

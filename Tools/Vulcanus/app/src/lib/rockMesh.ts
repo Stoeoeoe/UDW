@@ -2,30 +2,25 @@ import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
+import type { RockType } from './rockTypes';
+import { useTerrainStore } from '../store/useTerrainStore';
 
 /** Rock surface points per tile each way. */
 export const ROCK_GRID = 8;
-/** The rock's layers: each this many tiles (levels) high. */
-export const STRATUM = 0.75;
-/** The share of a layer that is ledge; the rest is the riser up to the next. */
-export const LEDGE = 0.45;
 /** The painted shape's slope (rise per tile across) where layers start to show, and where they show fully. */
 const LAYERS_FROM = 0.6;
 const LAYERS_FULL = 1.4;
-/** How far the layers' edges wander, as a share of a layer, and how deep crags cut, in tiles. */
-const LAYER_WANDER = 0.5;
-const CRAGS = 0.15;
 /** Rock whose painted shape rises more than this per tile across shows as rock, not as the ground painted on it. */
 const STEEP = 1;
-/** How far the painted shape is pushed about sideways, in tiles, so outlines and layers wander. */
-const WARP = 0.4;
 
 /**
  * A map's rock as a ragged surface on a grid of `ROCK_GRID` points per tile, from the south-west. The painted rock
  * heights, smoothed between cells, make the shape; where it is steep it breaks into horizontal layers with wandering
- * edges and small crags. Every map builds the same rock each time: the noise is seeded by the map's id.
+ * edges and small crags, as its rock type shapes them. Every map builds the same rock each time: the noise is seeded by
+ * the map's id.
  */
 export interface RockSurface {
+  type: RockType;
   /** Points across and north: `ROCK_GRID` per tile, plus one. */
   columns: number;
   rows: number;
@@ -44,14 +39,20 @@ export interface RockSurface {
   layered: Float32Array;
 }
 
-const surfaces = new WeakMap<object, RockSurface | null>();
+const surfaces = new WeakMap<object, { type: RockType; surface: RockSurface | null }>();
 
-/** The map's rock surface, or null when it has none; built once per relief. */
+/**
+ * The map's rock surface, or null when it has none; built once per relief and rock type. The rock is the terrain
+ * palette's first rock type, so a map with rock needs the palette loaded.
+ */
 export function rockSurface(map: GameMap): RockSurface | null {
   const relief = map.relief;
   if (!relief?.rockHeights) return null;
-  if (!surfaces.has(relief)) surfaces.set(relief, buildRockSurface(map));
-  return surfaces.get(relief)!;
+  const type = useTerrainStore.getState().palette?.rockTypes?.[0];
+  if (!type) throw new Error(`Map '${map.id}' has rock, but the terrain palette is not loaded or lists no rock type.`);
+  let built = surfaces.get(relief);
+  if (built?.type !== type) surfaces.set(relief, built = { type, surface: buildRockSurface(map, type) });
+  return built.surface;
 }
 
 /** The rock's height at a map point in tiles from the south-west, between the grid's points; NaN where no rock is. */
@@ -67,7 +68,8 @@ export function rockHeightAt(surface: RockSurface, x: number, north: number): nu
   return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
 }
 
-function buildRockSurface(map: GameMap): RockSurface | null {
+function buildRockSurface(map: GameMap, type: RockType): RockSurface | null {
+  const { layerHeight, ledge, layerWander, warp, crags } = type;
   const { width, height } = map;
   const relief = map.relief!;
   const rockHeights = relief.rockHeights!;
@@ -114,8 +116,8 @@ function buildRockSurface(map: GameMap): RockSurface | null {
   for (let row = 0; row < rows; row++)
     for (let column = 0; column < columns; column++) {
       const [x, y] = [column / ROCK_GRID, row / ROCK_GRID];
-      const across = column + WARP * ROCK_GRID * fractalNoise(x * 0.9, y * 0.9, seed + 2);
-      const along = row + WARP * ROCK_GRID * fractalNoise(x * 0.9, y * 0.9, seed + 3);
+      const across = column + warp * ROCK_GRID * fractalNoise(x * 0.9, y * 0.9, seed + 2);
+      const along = row + warp * ROCK_GRID * fractalNoise(x * 0.9, y * 0.9, seed + 3);
       shape[row * columns + column] = between(tops, across, along);
       painted[row * columns + column] = between(tops, column, row);
       reach[row * columns + column] = between(excess, across, along);
@@ -140,13 +142,13 @@ function buildRockSurface(map: GameMap): RockSurface | null {
       const slope = Math.hypot(east, north);
       const tile = Math.min(Math.floor(row / ROCK_GRID), height - 1) * width + Math.min(Math.floor(column / ROCK_GRID), width - 1);
       // Over the sea there is no ground to show.
-      broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= STRATUM && relief.levels[tile] >= 0);
+      broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= layerHeight && relief.levels[tile] >= 0);
       const [x, y] = [column * step, row * step];
       const layered = smoothstep(LAYERS_FROM, LAYERS_FULL, slope);
-      const wander = fractalNoise(x * 1.2, y * 1.2, seed) * LAYER_WANDER * STRATUM;
+      const wander = fractalNoise(x * 1.2, y * 1.2, seed) * layerWander * layerHeight;
       // Crags everywhere, shallower where the rock is thin, so its rim breaks up too.
-      const ragged = layered * (layers(shape[index] + wander) - wander - shape[index])
-        + Math.min(1, reach[index] * 2) * CRAGS * fractalNoise(x * 2, y * 2, seed + 1)
+      const ragged = layered * (layers(shape[index] + wander, layerHeight, ledge) - wander - shape[index])
+        + Math.min(1, reach[index] * 2) * crags * fractalNoise(x * 2, y * 2, seed + 1)
       const top = shape[index] + ragged;
       wanders[index] = wander;
       layering[index] = layered;
@@ -154,17 +156,17 @@ function buildRockSurface(map: GameMap): RockSurface | null {
       heights[index] = top;
       rock[index] = 1;
     }
-  return { columns, rows, heights, rock, broadTop, wander: wanders, layered: layering };
+  return { type, columns, rows, heights, rock, broadTop, wander: wanders, layered: layering };
 }
 
 /** The sea's surface, as the game view's terrain draws it. */
 const SEA_TOP = -1 / 16;
 
 /** A height broken into layers: a ledge, then a riser up to the next layer. */
-function layers(height: number) {
-  const layer = Math.floor(height / STRATUM);
-  const within = height / STRATUM - layer;
-  return (layer + (within < LEDGE ? 0 : (within - LEDGE) / (1 - LEDGE))) * STRATUM;
+function layers(height: number, layerHeight: number, ledge: number) {
+  const layer = Math.floor(height / layerHeight);
+  const within = height / layerHeight - layer;
+  return (layer + (within < ledge ? 0 : (within - ledge) / (1 - ledge))) * layerHeight;
 }
 
 /** The ground's top at a map point in tiles; on an edge between tiles, the higher one's, so rock never dips under a wall. */

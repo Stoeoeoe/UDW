@@ -14,14 +14,7 @@ import type { GameLight } from '../../../lib/gameLight';
 import { fileSystem } from '../../../lib/fileSystem';
 import { loadGroundPalette } from '../../../lib/groundArt';
 import { MapGroundTexture } from '../../../lib/mapGroundTexture';
-import {
-  buildRockGeometry,
-  LIMESTONE_OUTLINE,
-  limestoneMaterial,
-  loadLimestoneDetail,
-  ROCK_TEXELS,
-  type RockGround,
-} from '../../../lib/rockArt';
+import { buildRockGeometry, loadRockDetail, ROCK_TEXELS, rockMaterial, type RockGround } from '../../../lib/rockArt';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
@@ -36,12 +29,12 @@ export interface BakedRock {
 }
 
 /**
- * The rock through the game camera at `ROCK_TEXELS` per tile, as the building bake draws a building: the limestone
- * art at full sun with a silhouette in the rock's outline colour, each pixel's normal and distance from the camera,
- * and the height image of what the rock stands over. `ground` as for `limestoneMaterial`.
+ * The rock through the game camera at `ROCK_TEXELS` per tile, as the building bake draws a building: its rock type's
+ * art at full sun with a silhouette in the type's outline colour, each pixel's normal and distance from the camera,
+ * and the height image of what the rock stands over. `ground` as for `rockMaterial`.
  */
 async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, ground: RockGround | null) {
-  await loadLimestoneDetail();
+  const detail = await loadRockDetail(rock.type);
   const positions = rockGeometry.getAttribute('position') as THREE.BufferAttribute;
   // The view: across, and up the screen as height less southing, with a tile round the rock.
   const bounds = { minX: Infinity, maxX: -Infinity, minUp: Infinity, maxUp: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -63,7 +56,7 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
 
-  const material = limestoneMaterial(null, ground);
+  const material = rockMaterial(rock.type, detail, null, ground);
   const scene = new THREE.Scene();
   scene.add(new THREE.Mesh(rockGeometry, material));
   const renderer = new THREE.WebGLRenderer({ alpha: true });
@@ -79,7 +72,7 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
     for (let index = 0; index < surface.length; index++) surface[index] = color[4 * index + 3] === 255 ? 1 : 0;
     // The silhouette: every empty pixel beside the rock takes the outline colour.
     const inked = surface.slice();
-    const outline = new THREE.Color(LIMESTONE_OUTLINE);
+    const outline = new THREE.Color(rock.type.outline);
     const ink = [outline.r, outline.g, outline.b].map((channel) => Math.round(channel * 255));
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
@@ -124,17 +117,18 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
 
 /**
  * Writes the map's rock for the game into `<folder>/`, as the building bake writes a building: `rock.png`, the
- * limestone art through the game camera without light, its broad tops showing the ground painted under them as the
+ * rock type's art through the game camera without light, its broad tops showing the ground painted under them as the
  * game paints it; `rock_normal.png`, each pixel's
  * normal; `rock_height.png`, the rock's top over each texel in levels from level 0; `rock.glb`, the shown surfaces in
  * the map's space from its south-west corner, mapped onto those images; and `rock.vrock`, the bake's description.
  * Does nothing for a map without rock.
  */
 export async function exportRock(map: GameMap, folder: string) {
-  const rock = rockSurface(map);
-  if (!rock) return;
-  const geometry = buildRockGeometry(rock);
+  if (!map.relief?.rockHeights) return;
+  // Painting the ground loads the terrain palette, which holds the rock types.
   const ground = await paintGround(map);
+  const rock = rockSurface(map)!;
+  const geometry = buildRockGeometry(rock);
   try {
     const { view, color, surface, inked, depth, normal, heights } = await drawRock(geometry, rock,
       { texture: ground.texture, width: map.width, height: map.height });

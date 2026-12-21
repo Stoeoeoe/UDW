@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import { ROCK_GRID, rockHeightAt, rockSurface } from './rockMesh';
+import { loadTestRockType } from './rockType.fixture';
 import type { Map as GameMap } from '../types/schema';
 
 // Eight by four tiles of flat ground at level 1, with a ridge rising steeply from the west to eight levels at the east.
@@ -14,6 +15,8 @@ function ridge(id = 'test:ridge'): GameMap {
     for (let column = 0; column < 32; column++) map.relief.rockHeights![row * 32 + column] = Math.round(column * 4 * 1.2);
   return map;
 }
+
+beforeEach(loadTestRockType);
 
 describe('the ragged rock surface', () => {
   it('builds the same rock for the same map, and other rock for another', () => {

@@ -67,6 +67,13 @@ first, red volcanic rock later. Terraces alone give only stepped cliffs.
   (ramp and detail sprite), such as limestone and red volcanic; and rock pieces (boulders, overhangs, ledge pieces,
   plant tufts) placed by hand or scattered along ledges and feet, baked into the rock's images with the same light,
   outline and export. The rock surface is a height field, so overhangs and arches come only from pieces.
+  Decided 2026-12-21: types first, then pieces. A rock type is a terrain palette file
+  `terrain/<name>.rocktype.json` (`base:` id; layer height, ledge, layer wander, warp, crags; a five-shade ramp, an
+  outline and a tiling detail sprite), edited in the Terrain editor. The Mountain brush picks a type and stores it per
+  cell; types blend where they meet. Red volcanic is the second type. Chunks: types-1 the format, limestone moved into
+  `terrain/limestone.rocktype.json` and `assets/terrain/LimestoneDetail.png` (its `.sprite` source beside it), the
+  map's rock using the palette's first type; types-2 the type per cell, the brush's picker and blending; types-3 the
+  Terrain editor UI; types-4 red volcanic art. Built: types-1.
 
 ## Vulcanus editor
 
@@ -125,7 +132,7 @@ One reviewable chunk each, in this order:
      shape warped sideways so outlines wander, broken into layers of ledges and risers where steep, with crags; only
      broad gentle tops of the unwarped shape show the ground. 3d-2 (look): limestone art in the sprite palette's `stone`
      ramp, each texel shaded by its place in the layers and nudged by a hand-drawn tiling detail sprite
-     (`src/assets/rock/limestone_detail.sprite`); while the rock changes the game view draws it live with the away tint,
+     (now `assets/terrain/LimestoneDetail.sprite`, see rock types); while the rock changes the game view draws it live with the away tint,
      and after each change it bakes it like a building (game camera, 16 texels per tile, silhouette outline, `gameLit`
      with the rock's own shadows; its ground shadow is left out). The bake stays in memory: files and export are 3e.
      3e-1 (export): saving a map with rock writes `maps/baked/<map file>/rock.*` (unlit art, normals, heights, mesh,

@@ -7,6 +7,9 @@
   "rimTint": "#B8BDDB",
   "beachSlope": 22,
   "farmlandEdgeTint": "#998C8C",
+  "rockTypes": [
+    "terrain/limestone.rocktype.json"
+  ],
   "surfaces": [
     "terrain/sand.terrain.json",
     "terrain/dirt.terrain.json",
