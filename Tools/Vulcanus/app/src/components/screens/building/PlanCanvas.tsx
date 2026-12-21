@@ -33,7 +33,7 @@ export type PlanTool = 'select' | 'wall' | 'erase' | 'door' | 'window' | 'stairs
 
 /** A room, opening or tagged area of the plan, or an item of the massing. */
 export type PlanSelection =
-  | { kind: 'room' | 'opening' | 'area' | 'block' | 'hole' | 'window' | 'door' | 'wall' | 'feature'; id: string }
+  | { kind: 'room' | 'opening' | 'area' | 'block' | 'hole' | 'window' | 'door' | 'wall' | 'feature' | 'facade-window-rule'; id: string }
   | { kind: 'entrance' }
   | { kind: 'stairs' }
   | null;

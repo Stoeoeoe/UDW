@@ -28,7 +28,7 @@ import {
   gameCameraUvs,
   loadArchitectureScene,
   showBuilding,
-  type ExteriorFeaturePixels,
+  type ExteriorPickPixels,
   type PreviewScene,
 } from './ArchitecturePreview';
 
@@ -123,7 +123,7 @@ function heightsOver(model: THREE.Group, massing: ExteriorVolume, kit: Architect
  * The exterior through the game camera without light: its colour and normal images, each pixel's distance from the
  * camera (see `pixelDistances`) and the height image. With `sun`, the view leaves room for the shadow cast away from it.
  */
-function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit, sun?: THREE.Vector3, pickFeatures = false) {
+function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit, sun?: THREE.Vector3, pickExterior = false) {
   const { pixelsPerTile } = kit;
   const { scene, model, appearance } = preview;
   showBuilding(preview);
@@ -133,14 +133,14 @@ function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: Architec
   const renderer = new THREE.WebGLRenderer({ alpha: true });
   try {
     const restoreUvs = gameCameraUvs(model);
-    let geometry: GeometryPasses & { normal: Float32Array; features?: ExteriorFeaturePixels };
+    let geometry: GeometryPasses & { normal: Float32Array; picking?: ExteriorPickPixels };
     const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
     try {
       renderer.setSize(width, height);
       renderer.render(scene, camera);
       context.filter = buildingColorFilter(appearance.grade);
       context.drawImage(renderer.domElement, 0, 0);
-      geometry = drawGeometry(renderer, scene, camera, width, height, true, pickFeatures);
+      geometry = drawGeometry(renderer, scene, camera, width, height, true, pickExterior);
     } finally {
       // Release the uploaded projected UV buffers before restoring the orbit coordinates.
       for (const part of model.children) (part as THREE.Mesh).geometry.dispose();
@@ -155,7 +155,7 @@ function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: Architec
     const inked = opaque(color);
     return {
       view, color, surface, inked, depth: geometry.depth,
-      features: geometry.features,
+      picking: geometry.picking,
       distances: pixelDistances(width, height, surface, inked, geometry.depth),
       normal: normalImage(geometry.normal, inked, width, height),
       heights: heightsOver(model, massing, kit),
@@ -184,10 +184,10 @@ async function drawExterior(preview: PreviewScene, building: Building, kit: Arch
  * the shadow it casts on the ground.
  */
 export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit,
-  light: GameLight, pickFeatures = false) {
+  light: GameLight, pickExterior = false) {
   // Towards the sun in the scene (x east, y up, z south): opposite the shadows, which reach east and north.
   const sun = new THREE.Vector3(-light.shadowEast, 1, light.shadowNorth);
-  const { view, color, normal, distances, heights, features } = drawUnlit(preview, massing, kit, sun, pickFeatures);
+  const { view, color, normal, distances, heights, picking } = drawUnlit(preview, massing, kit, sun, pickExterior);
   const lit = gameLit(color.data, normal, distances, view,
     { data: heights.image, width: heights.width, height: heights.height, pixelsPerTile: kit.pixelsPerTile, corner: heights.corner },
     light);
@@ -196,7 +196,7 @@ export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene
   canvas.style.width = `${view.width * 2}px`;
   canvas.style.height = `${view.height * 2}px`;
   canvas.getContext('2d')!.putImageData(new ImageData(lit, view.width, view.height), 0, 0);
-  return { view, features };
+  return { view, picking };
 }
 
 /**

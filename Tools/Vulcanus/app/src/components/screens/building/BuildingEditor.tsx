@@ -26,9 +26,10 @@ import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, planSize, withFloor } from '../../../lib/buildings/plan';
-import { appearanceSchema, standsOnTiles } from '../../../lib/buildings/kitAppearance';
-import { massingAtOrigin, withArea, withoutMassingItem } from '../../../lib/buildings/massingEdit';
+import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
+import { massingAtOrigin, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import { planAtOrigin } from '../../../lib/buildings/edit';
+import { exteriorSelection } from './exteriorPreviewEditing';
 
 const TOOLS: { tool: PlanTool; label: string; key: string; icon: React.ReactElement }[] = [
   { tool: 'select', label: 'Select (V)', key: 'v', icon: <FiMousePointer /> },
@@ -88,13 +89,6 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const stopFitting = useRef(() => {});
   const [selection, setSelection] = useState<PlanSelection>(null);
   const massing = building.massing;
-  const editableFeatures = (massing?.features ?? []).flatMap((feature) => {
-    const module = kit?.appearance.modules.find(({ id }) => id === feature.module);
-    if (!module) return [];
-    const bounds = massing?.blocks.find((block) => block.feature === feature.id) ?? module;
-    return [{ ...feature, name: module.name, width: bounds.width, depth: bounds.depth,
-      step: standsOnTiles(module) ? 1 : 0.25 }];
-  });
   const [shownFloor, setFloor] = useState(0);
   const [view, setView] = useState<'plan' | 'massing'>('plan');
   const [massingIn3D, setMassingIn3D] = useState(false);
@@ -102,7 +96,8 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const showView = (next: typeof view, in3D = massingIn3D) => {
     setView(next);
     setMassingIn3D(in3D);
-    setSelection((current) => next === 'massing' && current?.kind === 'feature' ? current : null);
+    setSelection((current) => next === 'massing' && current &&
+      current.kind !== 'room' && current.kind !== 'opening' && current.kind !== 'area' && current.kind !== 'stairs' ? current : null);
   };
   // Opening a building or switching views zooms to fit it all in the pane, up to the default zoom. It fits again as the pane settles into its size, until the user zooms.
   const shownScale = useRef(scale);
@@ -443,19 +438,9 @@ function BuildingWorkspace({ building }: { building: Building }) {
             preview={
               kit ? (
                 <ArchitecturePreview building={building} kit={kit} floor={floor} placed={furnished.placed}
-                  furnishing={catalog.objects} featureEditing={massing && {
-                    features: editableFeatures,
-                    selectedId: selection?.kind === 'feature' ? selection.id : selection?.kind === 'block'
-                      ? massing.blocks.find(({ id }) => id === selection.id)?.feature : undefined,
-                    onSelect: (id) => setSelection(id ? { kind: 'feature', id } : null),
-                    onMove: (id, to) => {
-                      const block = massing.blocks.find((entry) => entry.feature === id);
-                      const moved = block ? withArea(massing, 'block', { ...block, ...to }) : {
-                        ...massing, features: massing.features!.map((entry) => entry.id === id ? { ...entry, ...to } : entry),
-                      };
-                      change({ ...building, massing: moved }, true);
-                    },
-                  }} />
+                  furnishing={catalog.objects} exteriorEditing={massing && exteriorSelection(building, kit, selection, setSelection,
+                    (massing) => change({ ...building, massing }, true),
+                    (description) => toast({ title: 'Cannot change the exterior', description, status: 'warning' }))} />
               ) : (
                 <Text p={4} color="editorMutedText">
                   {resolved?.status === 'loading'

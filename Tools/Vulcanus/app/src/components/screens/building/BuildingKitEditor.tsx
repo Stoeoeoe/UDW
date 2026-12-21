@@ -137,7 +137,7 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
       </HStack>
       {errors.length > 0 && <Text role="alert" color="editorDangerText">{errors.join(' ')}</Text>}
       {assets && appearance ? (
-        <KitTabs kit={assets} appearance={appearance} onChange={(next) => update(kit.id, { appearance: next })}
+        <KitTabs kitId={kit.id} kit={assets} appearance={appearance} onChange={(next) => update(kit.id, { appearance: next })}
           pieces={piecesTab} />
       ) : piecesTab}
     </VStack>

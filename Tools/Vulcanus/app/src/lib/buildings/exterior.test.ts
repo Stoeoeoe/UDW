@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+import atlanteanManifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/atlantean/manifest.json';
+import atlantean from '../../../../../../Assets/Vulcan/0204project/kits/atlantean.kit.json';
+import hall from '../../../../../../Assets/Vulcan/0204project/buildings/atlantean_hall.building.json';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
 import document from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
 import desertHouse from '../../../../../../Assets/Vulcan/0204project/buildings/middle_eastern.building.json';
@@ -53,6 +56,19 @@ const frontGable = (tags?: string[]): Building => {
   return { ...house, tags, massing: { ...house.massing!,
     blocks: house.massing!.blocks.map((block) => ({ ...block, roof: { kind: 'gable', ridge: 'y', rise: 1.25 } })) } };
 };
+
+it('keeps the hall’s joined roof, authored openings, and placed features identifiable in the preview', () => {
+  const assets = parseArchitectureKit(atlantean.source, atlanteanManifest, libraryMaterials);
+  const pieces = assembleExterior(hall as Building, { ...assets, appearance: appearanceSchema.parse(atlantean.appearance) });
+  const roof = pieces.find(({ id }) => id === 'exterior-roof')!.surface!;
+  expect(new Set(roof.pickRanges!.map(({ id }) => id))).toEqual(new Set(['block:main', 'block:block-2']));
+  expect(roof.pickRanges!.every(({ from, to }) => from % 3 === 0 && to % 3 === 0)).toBe(true);
+  expect(pieces).toEqual(expect.arrayContaining([
+    expect.objectContaining({ pickId: 'window:ground-middle' }),
+    expect.objectContaining({ pickId: `entrance:${hall.massing.entrance.id}` }),
+    expect.objectContaining({ id: 'crystal_spires', pickId: 'feature:grove' }),
+  ]));
+});
 
 it('stands the apex ornament only on buildings with the tag the kit asks for', () => {
   const ornaments = (building: Building) => assembleExterior(building, kit).filter(({ id }) => id === 'acroterion');

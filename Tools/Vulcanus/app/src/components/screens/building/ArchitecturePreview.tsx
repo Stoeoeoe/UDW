@@ -26,7 +26,7 @@ import type { FurnishingObject, PlacedObject } from '../../../lib/buildings/furn
 import { useEditorStore } from '../../../store/useEditorStore';
 import { drawInteriorPreview } from './interiorPreview';
 import { drawLitExterior } from './bakeExterior';
-import { ExteriorFeatureOverlay, type ExteriorFeatureEditing } from './ExteriorFeatureOverlay';
+import { ExteriorSelectionOverlay, type ExteriorEditing } from './ExteriorSelectionOverlay';
 import { projectGameLight } from '../../../lib/gameLight';
 import { SEASON_NAMES, type Season } from '../../../lib/seasons';
 import { CompactSelect } from '../../common/Fields';
@@ -171,8 +171,8 @@ export async function loadArchitectureScene(
   scene.add(model);
   const addPiece = (mesh: THREE.Mesh, piece: ShellPiece) => {
     mesh.userData.pieceId = piece.id;
-    mesh.userData.feature = piece.feature;
-    mesh.userData.featureRanges = piece.surface?.featureRanges;
+    mesh.userData.pickId = piece.pickId;
+    mesh.userData.pickRanges = piece.surface?.pickRanges;
     if (piece.interiorOnly) mesh.userData.interiorOnly = true;
     if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
     model.add(mesh);
@@ -489,18 +489,18 @@ export function gameCameraUvs(model: THREE.Group) {
  * camera in tiles, the way its surface faces in view space, and which mesh it shows, counted from one. Cut-out sprites
  * keep their shapes.
  */
-export type ExteriorFeaturePixels = { ids: string[]; pixels: Uint32Array };
+export type ExteriorPickPixels = { ids: string[]; pixels: Uint32Array };
 
 export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
   width: number, height: number): GeometryPasses;
 export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
-  width: number, height: number, worldNormals: true, pickFeatures?: boolean): GeometryPasses & {
-    normal: Float32Array; features?: ExteriorFeaturePixels;
+  width: number, height: number, worldNormals: true, pickExterior?: boolean): GeometryPasses & {
+    normal: Float32Array; picking?: ExteriorPickPixels;
   };
 /** With `worldNormals`, also each pixel's surface normal in world space, turned toward the camera. */
 export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
-  width: number, height: number, worldNormals = false, pickFeatures = false): GeometryPasses & {
-    normal?: Float32Array; features?: ExteriorFeaturePixels;
+  width: number, height: number, worldNormals = false, pickExterior = false): GeometryPasses & {
+    normal?: Float32Array; picking?: ExteriorPickPixels;
   } {
   const target = new THREE.WebGLRenderTarget(width, height);
   const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
@@ -517,8 +517,8 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     const { map, alphaMap, alphaTest } = part.material as THREE.MeshLambertMaterial;
     map?.updateMatrix();
     const index = part.userData.drawnArt ? DRAWN_ART : passMaterials.length + 1;
-    const feature = pickFeatures && part.userData.feature ? featureNumber(part.userData.feature) : 0;
-    const ranges = pickFeatures ? part.userData.featureRanges as NonNullable<ShellPiece['surface']>['featureRanges'] : undefined;
+    const feature = pickExterior && part.userData.pickId ? featureNumber(part.userData.pickId) : 0;
+    const ranges = pickExterior ? part.userData.pickRanges as NonNullable<ShellPiece['surface']>['pickRanges'] : undefined;
     if (ranges) {
       const numbers = new Float32Array(part.geometry.getAttribute('position').count);
       for (const { from, to, id } of ranges) numbers.fill(featureNumber(id), from, to);
@@ -628,7 +628,7 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
           featurePixels[pixel] = (featureBytes[offset] << 16) | (featureBytes[offset + 1] << 8) | featureBytes[offset + 2];
       }
     return { depth, facing, piece, pixel: (camera.right - camera.left) / camera.zoom / width, normal,
-      features: featurePixels && { ids: [...featureIds.keys()], pixels: featurePixels } };
+      picking: featurePixels && { ids: [...featureIds.keys()], pixels: featurePixels } };
   } finally {
     for (const [part, material] of swapped) part.material = material;
     for (const material of passMaterials) material.dispose();
@@ -785,7 +785,7 @@ export function ArchitecturePreview({
   floor = 0,
   pieceId,
   fitGameCamera = false,
-  featureEditing,
+  exteriorEditing,
   placed,
   furnishing,
 }: {
@@ -795,7 +795,7 @@ export function ArchitecturePreview({
   floor?: number;
   pieceId?: string;
   fitGameCamera?: boolean;
-  featureEditing?: ExteriorFeatureEditing;
+  exteriorEditing?: ExteriorEditing;
   /** The shown floor's furniture as a bake would place it, and the objects it was chosen from, for the Furnished view. */
   placed?: PlacedObject[];
   furnishing?: FurnishingObject[];
@@ -806,9 +806,11 @@ export function ArchitecturePreview({
   const orbit = useRef<ReturnType<typeof mountOrbitView>>();
   const [mode, setMode] = useState<'game' | 'orbit' | 'interior'>('game');
   const [selectEnabled, setSelectEnabled] = useState(true);
-  const [featureFrame, setFeatureFrame] = useState<ReturnType<typeof drawLitExterior> & { modelDepth: number }>();
-  const canSelectFeatures = Boolean(featureEditing?.features.length);
-  const pickFeatures = canSelectFeatures && selectEnabled;
+  const [selectionFrame, setSelectionFrame] = useState<ReturnType<typeof drawLitExterior> & {
+    modelDepth: number; source: ShellPiece[];
+  }>();
+  const canSelect = Boolean(exteriorEditing);
+  const pickExterior = canSelect && selectEnabled;
   // The season the kit's materials are shown in; none shows their own textures.
   const [season, setSeason] = useState<Season>();
   const seasons = useMemo(() => kitSeasons(baseKit), [baseKit]);
@@ -879,8 +881,8 @@ export function ArchitecturePreview({
       if (mode === 'game' && canvas.current) {
         if (building || module) {
           const massing = module ? moduleExteriorShape(module) : building!.massing!;
-          const frame = drawLitExterior(canvas.current, preview, massing, kit, projectGameLight(project), pickFeatures);
-          if (pickFeatures) setFeatureFrame({ ...frame,
+          const frame = drawLitExterior(canvas.current, preview, massing, kit, projectGameLight(project), pickExterior);
+          if (pickExterior) setSelectionFrame({ ...frame, source: pieces,
             modelDepth: Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) });
         }
         else {
@@ -891,7 +893,7 @@ export function ArchitecturePreview({
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
-  }, [mode, preview, pieces, building, module, kit, project, pickFeatures]);
+  }, [mode, preview, pieces, building, module, kit, project, pickExterior]);
   useEffect(() => {
     if (!preview || mode !== 'orbit') return;
     showBuilding(preview, showRoof ? undefined : floor);
@@ -949,7 +951,7 @@ export function ArchitecturePreview({
             </Button>
           )}
         </ButtonGroup>
-        {mode === 'game' && canSelectFeatures && (
+        {mode === 'game' && canSelect && (
           <Button size="xs" variant="outline" aria-pressed={selectEnabled} isActive={selectEnabled}
             onClick={() => setSelectEnabled(!selectEnabled)}>Select</Button>
         )}
@@ -1020,20 +1022,20 @@ export function ArchitecturePreview({
       ) : (
         <Box flex={1} minH={0} overflow={fitGameCamera ? 'hidden' : 'auto'}
           display={fitGameCamera ? 'grid' : undefined} placeItems={fitGameCamera ? 'center' : undefined}>
-          <Box display={canSelectFeatures ? 'inline-block' : 'contents'} position="relative">
+          <Box display={canSelect ? 'inline-block' : 'contents'} position="relative">
             <Box
               as="canvas"
               ref={canvas}
               aria-label="Game camera preview"
-              display={canSelectFeatures ? 'block' : undefined}
+              display={canSelect ? 'block' : undefined}
               maxW={fitGameCamera ? 'full' : undefined}
               maxH={fitGameCamera ? 'full' : undefined}
               objectFit={fitGameCamera ? 'contain' : undefined}
               style={{ imageRendering: 'pixelated' }}
             />
-            {pickFeatures && featureEditing && featureFrame && (
-              <ExteriorFeatureOverlay editing={featureEditing} view={featureFrame.view} pixels={featureFrame.features}
-                modelDepth={featureFrame.modelDepth} />
+            {pickExterior && exteriorEditing && selectionFrame && (
+              <ExteriorSelectionOverlay editing={exteriorEditing} view={selectionFrame.view} pixels={selectionFrame.picking}
+                modelDepth={selectionFrame.modelDepth} ready={selectionFrame.source === pieces} />
             )}
           </Box>
         </Box>

@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { Box, Button, Checkbox, HStack, VStack } from '@chakra-ui/react';
+import { create } from 'zustand';
 import { FACADE_BAYS, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { NumberField } from './NumberField';
@@ -10,9 +12,20 @@ const wallNames = { front: 'Front (entrance wall)', side: 'Sides', back: 'Back',
 const bayNames = { edge: 'End bays', middle: 'Middle bays', entrance: 'Entrance bay' };
 const sizeNames = { small: 'Small', medium: 'Medium', large: 'Large' };
 
+export const useWindowRuleFocus = create<{ target?: { kitId: string; ruleId: string } }>(() => ({}));
+
 /** Splits walls into bays and places windows in them by wall role, storey and bay kind; the last matching rule wins. */
-export function KitBayControls({ settings, onChange }: { settings: Settings; onChange: (settings: Settings) => boolean }) {
+export function KitBayControls({ kitId, settings, onChange }: {
+  kitId: string; settings: Settings; onChange: (settings: Settings) => boolean;
+}) {
   const { windows } = settings;
+  const target = useWindowRuleFocus((state) => state.target);
+  const focused = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (target?.kitId !== kitId) return;
+    focused.current?.focus();
+    useWindowRuleFocus.setState({ target: undefined });
+  }, [kitId, target]);
   const change = (id: string, updates: Partial<WindowRule>) =>
     onChange({ ...settings, windows: windows.map((rule) => rule.id === id ? { ...rule, ...updates } : rule) });
   const toggle = <Key extends 'walls' | 'bays'>(rule: WindowRule, key: Key, item: WindowRule[Key][number], checked: boolean) => {
@@ -27,7 +40,9 @@ export function KitBayControls({ settings, onChange }: { settings: Settings; onC
         onChange={(width) => onChange({ ...settings, width })} />
       <Button size="xs" alignSelf="start" onClick={add}>Add window rule</Button>
       {windows.map((rule, index) => (
-        <Box as="fieldset" aria-label={`Window rule ${index + 1}`} minW={0} key={rule.id} borderTopWidth="1px" pt={2}>
+        <Box as="fieldset" aria-label={`Window rule ${index + 1}`} minW={0} key={rule.id} borderTopWidth="1px" pt={2}
+          tabIndex={-1} ref={target?.kitId === kitId && target.ruleId === rule.id ? focused : undefined}
+          _focus={{ outline: '1px solid', outlineColor: 'teal.300', outlineOffset: '2px' }}>
           <VStack align="stretch" spacing={2}>
             <Field label="Walls">
               <HStack wrap="wrap">

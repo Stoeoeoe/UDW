@@ -190,13 +190,14 @@ export function massingAtOrigin(massing: BuildingMassing): BuildingMassing {
  * The outside wall face of the shell nearest a point, within half a tile of it. With `halfSteps`, as for windows, the
  * line between two tiles of the same wall is a spot too, each spot reaching a quarter tile either way along the wall.
  */
-export function wallEdgeAt(massing: BuildingMassing, point: Point, halfSteps = false): Marker | null {
+export function wallEdgeAt(massing: BuildingMassing, point: Point, halfSteps = false, side?: CompassSide): Marker | null {
   const faces = exteriorWallFaces(massing);
   const has = new Set(faces.map(({ x, y, side }) => `${x},${y},${side}`));
   const reach = halfSteps ? 0.25 : 0.5;
   let best: Marker | null = null;
   let distance = 0.5;
   for (const face of faces) {
+    if (side && side !== face.side) continue;
     const { dx, dy } = direction(face.side);
     const next = dx ? `${face.x},${face.y + 1},${face.side}` : `${face.x + 1},${face.y},${face.side}`;
     const spots: Marker[] = halfSteps && has.has(next) ? [face, { ...face, halfStep: true }] : [face];

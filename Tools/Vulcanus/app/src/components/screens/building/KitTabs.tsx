@@ -19,7 +19,8 @@ const roofKeys = new Set(['roofMaterial', 'ridgeMaterial', 'rake', 'eave', 'ridg
  * The kit's settings, a tab to each thing you look at; `pieces` is the tab for the manifest. The interior has its own
  * parts in the Explorer.
  */
-export function KitTabs({ kit, appearance, onChange, pieces }: {
+export function KitTabs({ kitId, kit, appearance, onChange, pieces }: {
+  kitId: string;
   kit: ArchitectureKit;
   appearance: KitAppearance;
   onChange: (appearance: KitAppearance) => void;
@@ -48,7 +49,7 @@ export function KitTabs({ kit, appearance, onChange, pieces }: {
                   onChange={(compoundWall, label) => apply({ ...appearance, compoundWall }, label)} />
               </KitSection>
               <KitSection title="Bays and windows">
-                <KitBayControls settings={appearance.bays}
+                <KitBayControls kitId={kitId} settings={appearance.bays}
                   onChange={(bays) => apply({ ...appearance, bays }, 'Bays and windows')} />
               </KitSection>
             </VStack>

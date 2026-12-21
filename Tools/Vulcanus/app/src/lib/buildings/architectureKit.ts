@@ -147,9 +147,9 @@ export interface ShellPiece {
    * repeat, or with `texels` pixels of its whole image, border included.
    */
   surface?: { vertices: number[]; tiles: number[]; texels?: true;
-    featureRanges?: { from: number; to: number; id: string }[] };
-  /** The placed feature this mesh belongs to in the building editor. */
-  feature?: string;
+    pickRanges?: { from: number; to: number; id: string }[] };
+  /** The authored element that owns this mesh in the building editor. */
+  pickId?: string;
   material?: string;
   /** Material for the vertical side faces, such as the outside edge of a floor slab. */
   edgeMaterial?: string;

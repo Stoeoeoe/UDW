@@ -27,9 +27,12 @@ import type { PlanSelection } from './PlanCanvas';
 import { TagsField } from '../../common/TagsField';
 import { projectTags } from '../../../lib/objects';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
+import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
 import { standsOnTiles } from '../../../lib/buildings/kitAppearance';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { useModuleLibrary } from './useModuleLibrary';
+import { useWindowRuleFocus } from './KitBayControls';
 
 function AddFeatureButton({ kit, massing, onAdd }: {
   kit: ArchitectureKit;
@@ -439,6 +442,21 @@ export function BuildingInspector({
         {problems}
       </InspectorShell>
     );
+  }
+
+  if (selection?.kind === 'facade-window-rule' && kit) {
+    const index = kit.appearance.bays.windows.findIndex(({ id }) => id === selection.id);
+    const document = kits.find(({ id }) => id === building.kit)!;
+    if (index >= 0) return <InspectorShell title="Generated windows" subtitle={`Window rule ${index + 1}`}>
+      <CaptionText>These windows come from the kit’s Bays and windows settings.</CaptionText>
+      <Button size="xs" variant="outline" alignSelf="start" onClick={() => {
+        useWindowRuleFocus.setState({ target: { kitId: document.id, ruleId: selection.id } });
+        useWorkspaceStore.getState().openDocument(
+          createEditorResourceDocument({ type: 'building-kit', id: document.id, name: document.name }), { pin: true });
+      }}>
+        Open window rule
+      </Button>
+    </InspectorShell>;
   }
 
   const exteriorWindow = selection?.kind === 'window' ? massing?.windows?.find(({ id }) => id === selectedId) : undefined;

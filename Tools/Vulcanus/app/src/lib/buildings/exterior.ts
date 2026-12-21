@@ -11,7 +11,7 @@ import { standsOnTiles, type KitAppearance } from './kitAppearance';
 
 type Cell = { x: number; y: number };
 /** A roof plane over a tile, with its block's wall head and the heights where its upper storeys' floors start. */
-type Plane = { x: number; y: number; offset: number; eave: number; girts: number[]; hipRunPerRise?: number; feature?: string;
+type Plane = { x: number; y: number; offset: number; eave: number; girts: number[]; hipRunPerRise?: number; pickId?: string;
   eastWestGable?: boolean; shed?: boolean };
 type Tile = Cell & { planes: Plane[][] };
 
@@ -37,7 +37,8 @@ function slopes(block: BuildingBlock, kit: ArchitectureKit): Plane[] {
   const [wall, slab] = storeyHeights(kit);
   // Each upper storey's floor slab starts at the head of the storey below.
   const girts = Array.from({ length: block.storeys - 1 }, (_, i) => (i + 1) * wall + i * slab).filter((top) => top < height);
-  return roofPlanes(block, height).map((plane) => ({ ...plane, eave: height, girts, feature: block.feature }));
+  const pickId = block.feature ? `feature:${block.feature}` : `block:${block.id}`;
+  return roofPlanes(block, height).map((plane) => ({ ...plane, eave: height, girts, pickId }));
 }
 
 function roofPlanes({ x, y, width, depth, roof }: BuildingBlock, height: number): Omit<Plane, 'eave' | 'girts'>[] {
@@ -192,12 +193,16 @@ function surroundAround(kit: ArchitectureKit, door: boolean, width: number, foot
 }
 
 /** Every exterior opening. Doors stand on the step; only the entrance carries the entrance adornments. */
-type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number; feature?: string } &
+type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number; pickId?: string } &
   ({ size: WindowSize } | { entrance?: true });
 const openingsOf = (massing: BuildingMassing, kit?: ArchitectureKit): ExteriorOpening[] => {
   const { entrance, doors = [], windows = [] } = massing;
   const bottom = kit ? stepRiser(kit) : 0;
-  const pinned: ExteriorOpening[] = [{ ...entrance, bottom, entrance: true }, ...doors.map((door) => ({ ...door, bottom })), ...windows];
+  const pinned: ExteriorOpening[] = [
+    { ...entrance, bottom, entrance: true, pickId: `entrance:${entrance.id}` },
+    ...doors.map((door) => ({ ...door, bottom, pickId: `door:${door.id}` })),
+    ...windows.map((window) => ({ ...window, pickId: window.feature ? `feature:${window.feature}` : `window:${window.id}` })),
+  ];
   return kit ? [...pinned, ...facadeWindows(massing, kit, pinned)] : pinned;
 };
 
@@ -209,7 +214,7 @@ const openingsOf = (massing: BuildingMassing, kit?: ArchitectureKit): ExteriorOp
  */
 function facadeWindows(massing: BuildingMassing, kit: ArchitectureKit, pinned: ExteriorOpening[]) {
   const { width: bayWidth, windows: rules } = kit.appearance.bays;
-  const result: { id: string; x: number; y: number; side: CompassSide; size: WindowSize; bottom: number; halfStep?: boolean }[] = [];
+  const result: ExteriorOpening[] = [];
   if (!rules.length) return result;
   const [wall, slab] = storeyHeights(kit);
   const storeysAt = (x: number, y: number) => inHole(massing, x, y) ? 0 : Math.max(0, ...massing.blocks
@@ -258,7 +263,7 @@ function facadeWindows(massing: BuildingMassing, kit: ArchitectureKit, pinned: E
         const floor = storey * (wall + slab);
         const bottom = Math.max(floor + 1, lowest);
         if (!art || bottom + art.pixels[1] / kit.pixelsPerTile > floor + wall - epsilon) continue;
-        result.push({ id: `facade-${result.length + 1}`, ...spot, size: rule.size, bottom });
+        result.push({ id: `facade-${result.length + 1}`, ...spot, size: rule.size, bottom, pickId: `facade-window-rule:${rule.id}` });
       }
     }
   }
@@ -441,10 +446,10 @@ function planeCrossings(planes: Plane[]) {
 type Surface = NonNullable<ShellPiece['surface']>;
 
 // Keep joined surfaces in the same mesh for inking, but record which triangles came from a feature.
-function markFeature(surface: Surface, start: number, id: string | undefined) {
+function markPickRange(surface: Surface, start: number, id: string | undefined) {
   const end = surface.vertices.length / 3;
   if (!id || start === end) return;
-  const ranges = surface.featureRanges ??= [];
+  const ranges = surface.pickRanges ??= [];
   const previous = ranges.at(-1);
   if (previous?.id === id && previous.to === start) previous.to = end;
   else ranges.push({ from: start, to: end, id });
@@ -658,7 +663,7 @@ type Module = KitAppearance['modules'][number];
 function placedModulePieces(module: Module, origin: Cell, depth: number, feature?: string): ShellPiece[] {
   return module.pieces.map(({ piece, x, y, up = 0, turn = 0 }): ShellPiece => ({
     id: piece, position: [origin.x + x, up, origin.y + y - depth], turn, exteriorOnly: true,
-    ...(feature && { feature }),
+    ...(feature && { pickId: `feature:${feature}` }),
   }));
 }
 
@@ -753,7 +758,7 @@ function assembleExteriorShape(massing: ExteriorShape, kit: ArchitectureKit, aut
       if (!plane.x && !plane.y) {
         const start = deck.vertices.length / 3;
         append(deck, patch.map((p) => [p.x, plane.offset, p.y - depth]), ([x, , z]) => [x, -z]);
-        markFeature(deck, start, plane.feature);
+        markPickRange(deck, start, plane.pickId);
         continue;
       }
       // Courses run up the slope as the game camera sees it. Every hip slope uses that rule, so the courses on both
@@ -776,7 +781,7 @@ function assembleExteriorShape(massing: ExteriorShape, kit: ArchitectureKit, aut
       const cover = (surface: Surface, points: Cell[]) => {
         const start = surface.vertices.length / 3;
         append(surface, points.map((p) => [p.x, value(plane, p), p.y - depth]), uv);
-        markFeature(surface, start, plane.feature);
+        markPickRange(surface, start, plane.pickId);
       };
       let field = patch;
       // Within each clipped patch the active face of every block is constant. Shade only the
@@ -948,7 +953,7 @@ function assembleExteriorShape(massing: ExteriorShape, kit: ArchitectureKit, aut
             if (edges.left) face([polygon[0], front[0], front[3], polygon[3]], true);
             if (edges.right) face([front[1], polygon[1], polygon[2], front[2]], true);
           }
-          markFeature(surface, start, upper.feature);
+          markPickRange(surface, start, upper.pickId);
         };
         const plinth = pieces.foundation ? members.plinth.thickness * pixel : 0;
         const plinthFront = plinthProjection(kit, dy);
@@ -1016,9 +1021,9 @@ function assembleExteriorShape(massing: ExteriorShape, kit: ArchitectureKit, aut
   for (const opening of openings) {
     const tile = tiles.get(key(opening.x, opening.y));
     const frame = faceFrame(opening, depth);
-    const feature = opening.feature ?? (tile && exposed(tile.planes, frame.center).feature);
+    const pickId = opening.pickId ?? (tile && exposed(tile.planes, frame.center).pickId);
     const dressed = dressOpening(kit, frame, opening);
-    details.push(...(feature ? dressed.map((piece) => ({ ...piece, feature })) : dressed));
+    details.push(...(pickId ? dressed.map((piece) => ({ ...piece, pickId })) : dressed));
   }
   if (building) details.push(...adornWalls(building, kit, tiles, openings, depth));
   details.push(...eaveTrim(kit, tiles, depth, roll), ...eaveFrieze(massing, kit, tiles, depth),
