@@ -566,6 +566,11 @@
               "y": { "type": "integer", "minimum": 0 }
             }
           }
+        },
+        "rock": {
+          "type": "array",
+          "description": "1 where the tile is exposed rock, which keeps its level but cannot be walked on; in the same order as levels. Rock lies on flat ground at level 0 or above, never on a ramp or a ladder.",
+          "items": { "type": "integer", "minimum": 0, "maximum": 1 }
         }
       }
     },

@@ -34,6 +34,7 @@ import {
   FiHome,
 } from 'react-icons/fi';
 import { FaMountain } from 'react-icons/fa';
+import { GiStoneBlock } from 'react-icons/gi';
 import { useEditorStore } from '../../store/useEditorStore';
 import { getEffectiveToolLayerKind } from '../../store/storeHelpers';
 import { ToolType } from '../../types/editor';
@@ -101,6 +102,7 @@ const TOOLS_BY_KIND: Record<LayerKind, ToolItem[]> = {
   ],
   elevation: [
     { id: 'elevationBrush', icon: FaMountain, label: 'Paint Elevation (B)', group: 'elevation' },
+    { id: 'elevationRock', icon: GiStoneBlock, label: 'Paint Rock (right-click removes)', group: 'elevation' },
     { id: 'elevationRamp', icon: FiNavigation, label: 'Place Ramp', group: 'elevation' },
     { id: 'elevationLadder', icon: FiGrid, label: 'Place Ladder', group: 'elevation' },
     { id: 'elevationErase', icon: FiTrash2, label: 'Remove Ramp or Ladder (E)', group: 'elevation' },
@@ -266,13 +268,17 @@ function ElevationControls() {
       </Select>
     );
   }
-  if (tool !== 'elevationBrush') return null;
+  if (tool !== 'elevationBrush' && tool !== 'elevationRock') return null;
   return (
     <HStack spacing={2}>
-      <Text fontSize="xs" color="gray.400">Level</Text>
-      <NumberInput w="16" size="xs" min={0} max={MAX_ELEVATION_LEVEL} value={level} onChange={(_, value) => setLevel(value)}>
-        <NumberInputField aria-label="Elevation level" />
-      </NumberInput>
+      {tool === 'elevationBrush' && (
+        <>
+          <Text fontSize="xs" color="gray.400">Level</Text>
+          <NumberInput w="16" size="xs" min={0} max={MAX_ELEVATION_LEVEL} value={level} onChange={(_, value) => setLevel(value)}>
+            <NumberInputField aria-label="Elevation level" />
+          </NumberInput>
+        </>
+      )}
       <Text fontSize="xs" color="gray.400">Radius (tiles)</Text>
       <NumberInput w="16" size="xs" min={0} max={16} value={radius}
         onChange={(_, value) => setRadius(Number.isNaN(value) ? 0 : value)}>

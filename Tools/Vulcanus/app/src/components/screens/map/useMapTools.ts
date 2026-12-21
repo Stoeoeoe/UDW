@@ -587,7 +587,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       const worldPos = screenToWorldUtil(viewport, e.clientX, e.clientY);
       if (!worldPos) return;
       const tile = worldToMapCell(worldPos, projectTileSize);
-      if (e.button === 0 && worldPos && beginElevation(worldPos)) return;
+      if ((e.button === 0 || e.button === 2) && worldPos && beginElevation(worldPos, e.button === 2)) return;
       const { x: tx, y: ty } = tile ?? { x: 0, y: 0 };
       const inBounds =
         !!worldPos &&
@@ -1345,7 +1345,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       } else {
         setHoveredTile(null);
       }
-      if (e.buttons === 1 && worldPos && moveElevation(worldPos)) return;
+      if ((e.buttons === 1 || e.buttons === 2) && worldPos && moveElevation(worldPos)) return;
 
       const buildingDrag = buildingDragRef.current;
       if (buildingDrag && e.buttons === 1 && tile) {
@@ -1789,7 +1789,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   // Handle pointer up
   const handlePointerUp = useCallback(
     (e: PointerEvent) => {
-      if (e.button === 0 && endElevation()) return;
+      if ((e.button === 0 || e.button === 2) && endElevation()) return;
       if (buildingDragRef.current) {
         buildingDragRef.current = null;
         finishHistoryBatch();

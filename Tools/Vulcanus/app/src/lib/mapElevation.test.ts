@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { islandSlope } from './islandRelief';
+import type { MapRelief } from '../types/schema';
 import { redoEditorChange, undoEditorChange, useEditorStore } from '../store/useEditorStore';
 import {
   createElevationLayer,
@@ -9,7 +10,9 @@ import {
   mapCliffCollisions,
   mapCliffEdges,
   paintElevation,
+  paintRock,
   placeElevationRamp,
+  validateMapRelief,
 } from './mapElevation';
 
 describe('map elevation', () => {
@@ -107,6 +110,43 @@ describe('map elevation', () => {
     });
     paintElevation(relief, width, height, { x: 2, y: 3 }, { x: 2, y: 3 }, 0, 2);
     expect(relief.ladders).toEqual([]);
+  });
+
+  it('paints rock on land only, clearing the ramps and ladders it covers, and keeps rock off new ramps and ladders', () => {
+    const width = 7;
+    const height = 5;
+    const relief = createFlatRelief(width, height);
+    relief.levels.fill(1, width * 2);
+    relief.levels[0] = -1;
+    const foot = { x: 4, y: 1 };
+    relief.ladders.push(foot);
+    expect(placeElevationRamp(relief, width, { x: 1, y: 1 }, 'north')).toBe(true);
+    expect(relief.ladders).toEqual([foot]);
+
+    // Rock on the water in the corner, and along the top of the ramp and the ladder.
+    expect(paintRock(relief, width, height, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, true)).toBe(false);
+    expect(paintRock(relief, width, height, { x: 1, y: 2 }, { x: 4, y: 2 }, 0, true)).toBe(true);
+    expect(relief.rock?.slice(14, 21)).toEqual([0, 1, 1, 1, 1, 0, 0]);
+    expect(relief.slopes.every((slope) => slope === islandSlope.flat)).toBe(true);
+    expect(relief.ladders).toEqual([]);
+    expect(ladderFits(relief, width, foot)).toBe(false);
+    expect(placeElevationRamp(relief, width, { x: 1, y: 1 }, 'north')).toBe(false);
+
+    expect(paintRock(relief, width, height, { x: 1, y: 2 }, { x: 4, y: 2 }, 0, false)).toBe(true);
+    expect(relief.rock?.every((rock) => rock === 0)).toBe(true);
+    expect(ladderFits(relief, width, foot)).toBe(true);
+  });
+
+  it.each([
+    ['a missing flag', (relief: MapRelief) => relief.rock!.pop(), 'a rock flag of 0 or 1 per tile'],
+    ['rock on water', (relief: MapRelief) => { relief.levels[1] = -1; }, 'rock on water or a ramp at tile 1,0'],
+    ['a ladder on rock', (relief: MapRelief) => relief.ladders.push({ x: 1, y: 0 }), 'a ladder at 1,0 on rock'],
+  ])('refuses %s', (_, defect, message) => {
+    const relief = createFlatRelief(3, 3);
+    relief.rock = [0, 1, 0, 0, 0, 0, 0, 0, 0];
+    validateMapRelief(relief, 3, 3, 'test:rock');
+    defect(relief);
+    expect(() => validateMapRelief(relief, 3, 3, 'test:rock')).toThrow(message);
   });
 
   it('shades a shore cliff from the sea surface and takes its direction from the high side', () => {

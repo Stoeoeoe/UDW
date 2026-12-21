@@ -30,6 +30,16 @@ export function createFlatRelief(width: number, height: number): MapRelief {
   };
 }
 
+/** Whether the tile is exposed rock. */
+export function isRock(relief: MapRelief, cell: number) {
+  return relief.rock?.[cell] === 1;
+}
+
+/** The tiles a ladder stands on: its foot and the tile it climbs onto. */
+function ladderTiles(width: number, { x, y }: Cell) {
+  return [y * width + x, (y + 1) * width + x];
+}
+
 export function validateMapRelief(relief: MapRelief, width: number, height: number, mapId: string) {
   const count = width * height;
   if (
@@ -63,6 +73,21 @@ export function validateMapRelief(relief: MapRelief, width: number, height: numb
   ) {
     throw new Error(`Map '${mapId}' has an invalid relief level, slope or ladder position.`);
   }
+  if (relief.rock !== undefined) {
+    if (!Array.isArray(relief.rock) || relief.rock.length !== count || relief.rock.some((rock) => rock !== 0 && rock !== 1)) {
+      throw new Error(`Map '${mapId}' needs a rock flag of 0 or 1 per tile.`);
+    }
+    const misplaced = relief.rock.findIndex(
+      (rock, cell) => rock === 1 && (relief.levels[cell] < 0 || relief.slopes[cell] !== islandSlope.flat),
+    );
+    if (misplaced >= 0) {
+      throw new Error(
+        `Map '${mapId}' has rock on water or a ramp at tile ${misplaced % width},${Math.floor(misplaced / width)}.`,
+      );
+    }
+    const ladder = relief.ladders.find((foot) => ladderTiles(width, foot).some((cell) => isRock(relief, cell)));
+    if (ladder) throw new Error(`Map '${mapId}' has a ladder at ${ladder.x},${ladder.y} on rock.`);
+  }
 }
 
 function clearRamp(relief: MapRelief, width: number, cell: number) {
@@ -87,7 +112,7 @@ export function ladderFits(relief: MapRelief, width: number, { x, y }: Cell) {
   const foot = y * width + x;
   const level = relief.levels[foot];
   const flatAt = (cell: number, at: number) =>
-    relief.levels[cell] === at && relief.slopes[cell] === islandSlope.flat;
+    relief.levels[cell] === at && relief.slopes[cell] === islandSlope.flat && !isRock(relief, cell);
   return (
     level >= 0 &&
     [foot - 1, foot, foot + 1].every((cell) => flatAt(cell, level)) &&
@@ -121,6 +146,35 @@ export function paintElevation(
   return changed;
 }
 
+/**
+ * Adds rock to, or with `rock` false removes it from, the tiles under a brush stroke. Water stays free of rock, and rock
+ * clears the ramps and ladders it covers.
+ */
+export function paintRock(
+  relief: MapRelief,
+  width: number,
+  height: number,
+  from: Cell,
+  to: Cell,
+  radius: number,
+  rock: boolean,
+) {
+  let changed = false;
+  for (const point of bresenhamLine(from.x, from.y, to.x, to.y)) {
+    for (const { x, y } of circularBrush(point.x, point.y, radius + 1)) {
+      if (x < 0 || x >= width || y < 0 || y >= height) continue;
+      const cell = y * width + x;
+      if (relief.levels[cell] < 0 || isRock(relief, cell) === rock) continue;
+      relief.rock ??= Array(width * height).fill(0);
+      if (rock) clearRamp(relief, width, cell);
+      relief.rock[cell] = rock ? 1 : 0;
+      changed = true;
+    }
+  }
+  if (changed) relief.ladders = relief.ladders.filter((foot) => ladderFits(relief, width, foot));
+  return changed;
+}
+
 export function placeElevationRamp(
   relief: MapRelief,
   width: number,
@@ -138,6 +192,7 @@ export function placeElevationRamp(
   const upper = cell + width;
   if (
     level < 0 ||
+    [cell, low, high, ...(north ? [upper] : [])].some((tile) => isRock(relief, tile)) ||
     relief.slopes[cell] !== islandSlope.flat ||
     relief.levels[low] !== level ||
     relief.slopes[low] !== islandSlope.flat ||

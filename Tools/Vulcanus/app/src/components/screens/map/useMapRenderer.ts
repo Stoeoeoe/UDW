@@ -1436,7 +1436,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
 
     const selectedLayer = currentMap?.layers.find((layer) => layer.id === selectedLayerId);
     if (
-      activeTool === 'elevationBrush' &&
+      (activeTool === 'elevationBrush' || activeTool === 'elevationRock') &&
       currentMap?.relief &&
       selectedLayer?.kind === 'elevation'
     ) {

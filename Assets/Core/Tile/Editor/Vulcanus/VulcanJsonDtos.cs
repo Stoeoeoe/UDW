@@ -171,6 +171,7 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("levels")] public List<int> Levels { get; set; }
         [JsonProperty("slopes")] public List<int> Slopes { get; set; }
         [JsonProperty("ladders")] public List<ReliefTileDto> Ladders { get; set; }
+        [JsonProperty("rock")] public List<int> Rock { get; set; }
     }
 
     internal class ReliefTileDto

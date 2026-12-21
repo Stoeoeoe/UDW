@@ -183,6 +183,7 @@ export type ToolType =
   | 'waterFlow' // Drag along the selected body to draw a current
   | 'waterFlowErase' // Click a current to remove it
   | 'elevationBrush'
+  | 'elevationRock' // Brush that adds rock; a right-click removes it
   | 'elevationRamp'
   | 'elevationLadder'
   | 'elevationErase';

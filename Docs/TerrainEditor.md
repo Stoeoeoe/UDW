@@ -92,7 +92,10 @@ One reviewable chunk each, in this order:
    each terrain's weight per cell at 4×4 cells per tile, 0 to 255, adding up to 255 (format built; maps converted). A
    tile's main terrain covers most of its cells. Built: a soft brush in Vulcanus (size, strength, fading edge) that adds
    weight, and Unity drawing a blend as a ragged per-texel mix, at most two materials per cell.
-3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks.
+3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks. Built: `relief.rock`,
+   one flag per tile in the order of `levels`, painted with the Elevation layer's **Paint Rock** brush (a right-click
+   removes it). Rock lies on land only, never on a ramp or a ladder; Unity checks this on import. Still to come: Unity
+   blocking rock and drawing it with a **Rock** surface of the terrain palette.
 4. **Vulcanus 3D view.** A simple 3D view beside the 2D paint view: heights, cliffs, flat material colours.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
 
