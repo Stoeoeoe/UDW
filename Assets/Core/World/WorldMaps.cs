@@ -50,6 +50,9 @@ namespace Core.World
         /// </summary>
         public bool[] Sea { get; }
 
+        /// <summary>Tiles of exposed rock, which keep their level but cannot be walked on or stepped onto.</summary>
+        public bool[] Rock { get; }
+
         public IReadOnlyList<float> Moisture { get; }
 
         /// <summary>Routes use the terrain's step rules and avoid occupied tiles such as trees, houses and water.</summary>
@@ -72,6 +75,7 @@ namespace Core.World
             Ground = new WorldGround[width * height];
             Slopes = new TileSlope[width * height];
             Sea = new bool[width * height];
+            Rock = new bool[width * height];
         }
 
         public int Index(int x, int y) => y * Width + x;
@@ -90,16 +94,19 @@ namespace Core.World
         /// <summary>
         /// Whether a character may walk from a tile to a neighbouring one without jumping or dropping: straight up or
         /// down a ladder, or onto a tile whose top meets its own at the same height all along their shared edge. A
-        /// diagonal step needs that between all four tiles around the corner, so it never takes a ladder.
+        /// diagonal step needs that between all four tiles around the corner, so it never takes a ladder. Rock is never
+        /// stepped on or off.
         /// </summary>
         public bool CanStep(Vector2Int from, Vector2Int to)
         {
+            if (Rock[Index(from.x, from.y)] || Rock[Index(to.x, to.y)]) return false;
             var step = to - from;
             if (step.x != 0 && step.y != 0)
             {
                 var east = new Vector2Int(to.x, from.y);
                 var north = new Vector2Int(from.x, to.y);
-                return TopsMeet(from, east) && TopsMeet(east, to) && TopsMeet(from, north) && TopsMeet(north, to);
+                return !Rock[Index(east.x, east.y)] && !Rock[Index(north.x, north.y)]
+                    && TopsMeet(from, east) && TopsMeet(east, to) && TopsMeet(from, north) && TopsMeet(north, to);
             }
             if (step.x == 0 && Ladders.Contains(step.y > 0 ? from : to)) return true;
             return TopsMeet(from, to);

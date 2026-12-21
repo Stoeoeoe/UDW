@@ -1,0 +1,11 @@
+{
+  "id": "base:rock",
+  "material": "Rock",
+  "mapTerrainIds": [],
+  "edgePriority": 8,
+  "tiles": "assets/terrain/RockTiles.png",
+  "farmable": false,
+  "variations": [],
+  "scatter": [],
+  "transitions": []
+}

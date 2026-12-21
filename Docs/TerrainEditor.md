@@ -94,8 +94,9 @@ One reviewable chunk each, in this order:
    weight, and Unity drawing a blend as a ragged per-texel mix, at most two materials per cell.
 3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks. Built: `relief.rock`,
    one flag per tile in the order of `levels`, painted with the Elevation layer's **Paint Rock** brush (a right-click
-   removes it). Rock lies on land only, never on a ramp or a ladder; Unity checks this on import. Still to come: Unity
-   blocking rock and drawing it with a **Rock** surface of the terrain palette.
+   removes it). Rock lies on land only, never on a ramp or a ladder; Unity checks this on import. Unity draws rock tops
+   with the terrain palette's **Rock** surface, and nothing walks, routes or steps onto rock: the walkable area leaves it
+   out, so the enclosure walls it off. Still to come: rock raised above its level by noise, with rock faces.
 4. **Vulcanus 3D view.** A simple 3D view beside the 2D paint view: heights, cliffs, flat material colours.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
 

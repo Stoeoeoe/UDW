@@ -14,6 +14,7 @@
     "terrain/stone.terrain.json",
     "terrain/forest-floor.terrain.json",
     "terrain/grass.terrain.json",
-    "terrain/cobblestone.terrain.json"
+    "terrain/cobblestone.terrain.json",
+    "terrain/rock.terrain.json"
   ]
 }

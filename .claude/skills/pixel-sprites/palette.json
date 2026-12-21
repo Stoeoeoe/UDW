@@ -140,6 +140,25 @@
         "#c2e3fa"
       ],
       "outline": "#2a2919"
+    },
+    "rock": {
+      "shades": [
+        "#3d3733",
+        "#57504a",
+        "#726a61",
+        "#8e857a",
+        "#ada392"
+      ],
+      "outline": "#26211e",
+      "use": "Exposed grey-brown rock: outcrop tops and faces (draft)"
+    },
+    "lichen": {
+      "shades": [
+        "#7d8440",
+        "#a5a85a"
+      ],
+      "outline": "#3e4220",
+      "use": "Lichen spots on rock (draft)"
     }
   }
 }

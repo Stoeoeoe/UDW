@@ -141,8 +141,10 @@ channel.
 The generated location draws its ground from a `GroundMaterialMap` at 4×4 cells per tile. A cell holds one
 `GroundMaterial` or blends two, the lighter with its weight out of 255. Outdoor maps fill it from the Vulcanus map's
 ground weights (`VulcanusImportedMap.GroundWeights`), indoor maps from their terrain cells. Gameplay reads one material
-per tile (`MainAt`, the one with the most weight) as its `TerrainType`: stone,
-gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
+per tile (`MainAt`, the one with the most weight) as its `TerrainType`. Rock tiles of the relief (`WorldMaps.Rock`) take
+the palette's Rock surface whatever their weights; nothing steps onto or off them (`WorldMaps.CanStep`), so the walkable
+area leaves them out and the enclosure walls them off. Stone,
+gravel and cobblestone have their own types, mud counts as dirt, forest floor as grass and rock as stone.
 
 The ground is painted once when the location loads (`GroundPainter`, proof of concept) into a texture with one texel
 per world texel, which the land shader and the cliff lips show. The location's **Terrain Palette** holds one

@@ -638,7 +638,7 @@ namespace Core.Tile
                     GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
                     GroundMaterial.Sand => TerrainType.Sand,
                     GroundMaterial.Dirt or GroundMaterial.Mud => TerrainType.Dirt,
-                    GroundMaterial.Stone => TerrainType.Stone,
+                    GroundMaterial.Stone or GroundMaterial.Rock => TerrainType.Stone,
                     GroundMaterial.Gravel => TerrainType.Gravel,
                     GroundMaterial.Cobblestone => TerrainType.Cobblestone,
                     var ground => throw new InvalidOperationException($"Ground material {ground} has no terrain type."),

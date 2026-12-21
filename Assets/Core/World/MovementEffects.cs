@@ -25,6 +25,7 @@ namespace Core.World
             new() { material = GroundMaterial.ForestFloor, strength = 0.6f },
             new() { material = GroundMaterial.Grass, strength = 0.35f },
             new() { material = GroundMaterial.Cobblestone, strength = 0.6f },
+            new() { material = GroundMaterial.Rock, strength = 0 },
         };
 
         [Tooltip("Opacity of the small puffs under footsteps while running, before the ground's strength.")]

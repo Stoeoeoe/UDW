@@ -14,6 +14,8 @@ namespace Core.World
         ForestFloor,
         Grass,
         Cobblestone,
+        /// <summary>Exposed rock, which nothing walks on (<see cref="WorldMaps.Rock"/>).</summary>
+        Rock,
     }
 
     /// <summary>
