@@ -82,7 +82,7 @@ namespace Core.World.Editor
                 Assert.That(-support.point.z, Is.GreaterThanOrEqualTo(Scenery.SeaLevel));
 
                 // This east face was more than a quarter tile in front of the old texel wall.
-                var witness = collision.TransformPoint(new Vector3(38.218f, 30.505f, -1.333f));
+                var witness = collision.TransformPoint(new Vector3(44.381f, 20.505f, -1.333f));
                 Assert.That(floor.Raycast(new Ray(witness + Vector3.right, Vector3.left), out var cliff, 2), Is.True);
                 Assert.That(Vector3.Distance(cliff.point, witness), Is.LessThan(0.02f));
 
