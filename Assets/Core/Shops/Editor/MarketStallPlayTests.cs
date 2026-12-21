@@ -17,6 +17,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using SessionState = UnityEditor.SessionState;
 
 namespace Core.Shops.Editor
@@ -128,17 +129,25 @@ namespace Core.Shops.Editor
 
         private static readonly BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        private static void AdvanceDialogue()
+        {
+            var presenter = Object.FindFirstObjectByType<VulcanusDialogueUIDocumentPresenter>();
+            var overlay = presenter.GetComponent<UIDocument>().rootVisualElement.Q("dialogue-overlay");
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = overlay;
+            overlay.SendEvent(submit);
+        }
+
         // Advances lines until the dialogue asks for a choice, then takes the option with this text.
         private static IEnumerator ChooseOption(string text)
         {
-            var runner = LiveGame.Get<VulcanusDialogueRunner>();
             var presenter = Object.FindFirstObjectByType<VulcanusDialogueUIDocumentPresenter>();
             var type = typeof(VulcanusDialogueUIDocumentPresenter);
             var deadline = Time.realtimeSinceStartup + 20f;
             while (!(bool)type.GetField("_waitingForChoice", Private).GetValue(presenter))
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), $"The dialogue offers the choice '{text}'.");
-                runner.TryAdvanceActiveDialogue();
+                AdvanceDialogue();
                 yield return null;
             }
             var options = (List<VulcanusDialogueChoiceOption>)type.GetField("_visibleOptions", Private).GetValue(presenter);
@@ -155,7 +164,7 @@ namespace Core.Shops.Editor
             while (!condition())
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), expectation);
-                LiveGame.Get<VulcanusDialogueRunner>().TryAdvanceActiveDialogue();
+                AdvanceDialogue();
                 yield return null;
             }
         }

@@ -16,7 +16,7 @@ namespace Core.Tile.Editor.Vulcanus
 {
     public sealed class DialogueImporterTests
     {
-        private const string FabiaSource = "Assets/Tests/Vulcanus/dialogues/fabia_greeting.runtime.dialogue.json";
+        private const string FabiaSource = "Assets/Tests/Vulcanus/dialogues/fabia_greeting.dialogue.json";
         private string _folder;
 
         [TearDown]
@@ -34,14 +34,33 @@ namespace Core.Tile.Editor.Vulcanus
             var dialogue = AssetDatabase.LoadAssetAtPath<VulcanusDialogueAsset>(FabiaSource);
             Assert.That(dialogue.Nodes.OfType<VulcanusDialogueChoiceNode>().Single().Options.Count, Is.EqualTo(6));
             Assert.That(dialogue.Nodes.OfType<VulcanusDialogueActionNode>().Single().Lua, Is.EqualTo("Shop.Open('test:market_seeds')"));
-            Assert.That(dialogue.ResolveLocalizedText("dlg.test:fabia_greeting.01", "fallback"),
+            Assert.That(dialogue.Nodes.OfType<VulcanusDialogueLineNode>().First().Text,
                 Is.EqualTo("Salve! Fresh seeds and fair prices. What can I do for you?"));
+        }
+
+        [Test]
+        public void ImportSkipsCommentNodes()
+        {
+            var path = CreateFolder() + "/with_comment.dialogue.json";
+            var source = JObject.Parse(File.ReadAllText(FabiaSource));
+            source["id"] = "test:fabia-comment";
+            ((JArray)source["nodes"]).Insert(0, new JObject
+            {
+                ["id"] = "note-1", ["type"] = "comment", ["text"] = "Author note only."
+            });
+            File.WriteAllText(path, source.ToString());
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+
+            var dialogue = AssetDatabase.LoadAssetAtPath<VulcanusDialogueAsset>(path);
+            Assert.That(dialogue, Is.Not.Null);
+            Assert.That(dialogue.TryGetNode("note-1", out _), Is.False);
+            Assert.That(dialogue.TryGetNode(dialogue.StartNodeId, out _), Is.True);
         }
 
         [Test]
         public void AFailedImportBlocksPlay()
         {
-            var path = CreateFolder() + "/fabia.runtime.dialogue.json";
+            var path = CreateFolder() + "/fabia.dialogue.json";
             var source = JObject.Parse(File.ReadAllText(FabiaSource));
             source["id"] = "test:fabia-import";
             source["nodes"][0]["next"] = "missing";
@@ -59,15 +78,15 @@ namespace Core.Tile.Editor.Vulcanus
             var folder = CreateFolder();
             var source = JObject.Parse(File.ReadAllText(FabiaSource));
             source["id"] = "test:jump-target";
-            File.WriteAllText(folder + "/target.runtime.dialogue.json", source.ToString());
+            File.WriteAllText(folder + "/target.dialogue.json", source.ToString());
             source["id"] = "test:jump-source";
             source["nodes"][0] = new JObject
             {
                 ["id"] = "line-1", ["type"] = "jump", ["targetDialogueId"] = "test:jump-target", ["targetNodeId"] = "line-1"
             };
-            var path = folder + "/source.runtime.dialogue.json";
+            var path = folder + "/source.dialogue.json";
             File.WriteAllText(path, source.ToString());
-            AssetDatabase.ImportAsset(folder + "/target.runtime.dialogue.json", ImportAssetOptions.ForceSynchronousImport);
+            AssetDatabase.ImportAsset(folder + "/target.dialogue.json", ImportAssetOptions.ForceSynchronousImport);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             var catalog = Resources.Load<DefinitionCatalog>(DefinitionCatalog.ResourceName);
             CatalogDiscovery.Refresh(catalog);

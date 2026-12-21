@@ -1,7 +1,7 @@
 import { PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { validateLuaChunk } from '../../../lib/luaRunner';
-import { useSaveStore } from '../../../lib/saveManager';
+import { cancelPendingSaveUnit, useSaveStore } from '../../../lib/saveManager';
 import { registerWorkspaceTabSaveOverride } from '../../../lib/workspaceSaveActions';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
@@ -12,12 +12,12 @@ import {
   DialogueNode,
   DialogueNodeType,
 } from '../../../types/schema';
-import { loadSortedDialogues, saveDialogueArtifacts } from './dialoguePersistence';
+import { saveDialogue } from './dialoguePersistence';
 import {
   ActionLuaValidation,
+  ensureValidStartNodeId,
   getBrokenReferenceNodeIds,
   getDuplicateMsgKeys,
-  nowIso,
 } from './dialogueUtils';
 import {
   addChoiceOptionToDialogue,
@@ -34,6 +34,8 @@ import {
   updateNodeById,
 } from './dialogueMutations';
 
+export type DialogueViewMode = 'node' | 'timeline';
+
 export interface DialogueEditorController {
   characters: ReturnType<typeof useEditorStore.getState>['characters'];
   dialogues: Map<string, DialogueDocument>;
@@ -42,9 +44,10 @@ export interface DialogueEditorController {
   setSelectedNodeId: React.Dispatch<React.SetStateAction<string | null>>;
   selectedDialogue: DialogueDocument | null;
   selectedNode: DialogueNode | null;
+  viewMode: DialogueViewMode;
+  setViewMode: React.Dispatch<React.SetStateAction<DialogueViewMode>>;
   expandedActionNodeIds: Set<string>;
   setExpandedActionNodeIds: React.Dispatch<React.SetStateAction<Set<string>>>;
-  isDirty: boolean;
   isTimelineHeaderCollapsed: boolean;
   setIsTimelineHeaderCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   actionLuaValidation: ActionLuaValidation | null;
@@ -52,6 +55,11 @@ export interface DialogueEditorController {
   brokenReferenceNodeIds: Set<string>;
   dialogueNodeTargets: string[];
   sensors: ReturnType<typeof useSensors>;
+  applyDialogueMutation: (
+    updater: (dialogue: DialogueDocument) => DialogueDocument,
+    options?: { selectNodeId?: string | null; coalesce?: boolean },
+  ) => void;
+  setStartNode: (nodeId: string) => void;
   renameNode: (oldId: string, newId: string) => void;
   insertNode: (nodeType: DialogueNodeType, index: number) => void;
   appendTopLevelNode: (nodeType: DialogueNodeType) => void;
@@ -84,56 +92,41 @@ export interface DialogueEditorController {
 export function useDialogueEditorController(): DialogueEditorController {
   const project = useEditorStore((state) => state.project);
   const characters = useEditorStore((state) => state.characters);
+  const dialogues = useEditorStore((state) => state.dialogues);
   const storedSelectedDialogueId = useEditorStore((state) => state.selectedDialogueId);
-  const storeDialogues = useEditorStore((state) => state.dialogues);
+  const editDialogue = useEditorStore((state) => state.editDialogue);
   const workspaceTabs = useWorkspaceStore((state) => state.tabs);
   const activeTabId = useWorkspaceStore((state) => state.activeTabId);
 
-  const [dialogues, setDialogues] = useState<Map<string, DialogueDocument>>(new Map());
-  const [selectedDialogueId, setSelectedDialogueId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<DialogueViewMode>('node');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [expandedActionNodeIds, setExpandedActionNodeIds] = useState<Set<string>>(new Set());
-  const [isDirty, setIsDirty] = useState(false);
   const [isTimelineHeaderCollapsed, setIsTimelineHeaderCollapsed] = useState(false);
   const [actionLuaValidation, setActionLuaValidation] = useState<ActionLuaValidation | null>(null);
-
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dirtyDialogueIdsRef = useRef<Set<string>>(new Set());
-  const dialoguesRef = useRef(dialogues);
-
-  useEffect(() => {
-    dialoguesRef.current = dialogues;
-  }, [dialogues]);
-
-  useEffect(() => {
-    if (storeDialogues.size === 0) return;
-    setDialogues(new Map(storeDialogues));
-  }, [storeDialogues]);
 
   const activeDocument = useMemo(
     () => workspaceTabs.find((tab) => tab.id === activeTabId)?.document ?? null,
     [activeTabId, workspaceTabs],
   );
 
-  useEffect(() => {
-    if (activeDocument?.kind !== 'dialogue') return;
-    if (activeDocument.dialogueId === selectedDialogueId) return;
-    if (!dialogues.has(activeDocument.dialogueId)) return;
-    setSelectedDialogueId(activeDocument.dialogueId);
-    setSelectedNodeId(null);
-  }, [activeDocument, dialogues, selectedDialogueId]);
-
-  useEffect(() => {
-    if (!storedSelectedDialogueId || storedSelectedDialogueId === selectedDialogueId) return;
-    if (!dialogues.has(storedSelectedDialogueId)) return;
-    setSelectedDialogueId(storedSelectedDialogueId);
-    setSelectedNodeId(null);
-  }, [dialogues, selectedDialogueId, storedSelectedDialogueId]);
+  const selectedDialogueId = useMemo(() => {
+    if (activeDocument?.kind === 'dialogue' && dialogues.has(activeDocument.dialogueId)) {
+      return activeDocument.dialogueId;
+    }
+    if (storedSelectedDialogueId && dialogues.has(storedSelectedDialogueId)) {
+      return storedSelectedDialogueId;
+    }
+    return dialogues.keys().next().value ?? null;
+  }, [activeDocument, dialogues, storedSelectedDialogueId]);
 
   useEffect(() => {
     useEditorStore.setState((state) => {
-      state.selectedDialogueId = selectedDialogueId;
-      state.selectedDialogueNodeId = selectedNodeId;
+      if (state.selectedDialogueId !== selectedDialogueId) {
+        state.selectedDialogueId = selectedDialogueId;
+      }
+      if (state.selectedDialogueNodeId !== selectedNodeId) {
+        state.selectedDialogueNodeId = selectedNodeId;
+      }
     });
   }, [selectedDialogueId, selectedNodeId]);
 
@@ -151,59 +144,24 @@ export function useDialogueEditorController(): DialogueEditorController {
     [dialogues, selectedDialogue],
   );
 
-  const flushSavesNow = useCallback(async () => {
+  const flushDirtyDialogues = useCallback(async () => {
     if (!project) return;
+    const { saveUnits } = useSaveStore.getState();
+    const currentDialogues = useEditorStore.getState().dialogues;
 
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-
-    const dirtyIds = Array.from(dirtyDialogueIdsRef.current);
-    for (const dialogueId of dirtyIds) {
-      const dialogue = dialoguesRef.current.get(dialogueId);
+    for (const [unitId, unit] of Object.entries(saveUnits)) {
+      if (!unitId.startsWith('dialogue:') || !unit.dirty) continue;
+      const dialogueId = unitId.slice('dialogue:'.length);
+      const dialogue = currentDialogues.get(dialogueId);
       if (!dialogue) continue;
-      const unit = `dialogue:${dialogueId}`;
-      const saves = useSaveStore.getState();
-      saves.markSaving(unit);
-      try {
-        await saveDialogueArtifacts(dialogue);
-        saves.markSaved(unit);
-      } catch (error) {
-        saves.markError(unit, error instanceof Error ? error.message : String(error));
-        throw error;
-      }
+      cancelPendingSaveUnit(unitId);
+      await saveDialogue(dialogue);
     }
-
-    dirtyDialogueIdsRef.current.clear();
-    setIsDirty(false);
   }, [project]);
-
-  const queueSave = useCallback(
-    (dialogueId?: string) => {
-      if (!project) return;
-      if (dialogueId) {
-        dirtyDialogueIdsRef.current.add(dialogueId);
-        useSaveStore.getState().markDirty(`dialogue:${dialogueId}`);
-      }
-      setIsDirty(true);
-
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
-
-      saveTimerRef.current = setTimeout(() => {
-        flushSavesNow().catch((error) => {
-          console.error('Failed to save dialogue changes:', error);
-        });
-      }, 700);
-    },
-    [flushSavesNow, project],
-  );
 
   useEffect(() => {
     const onWindowBlur = () => {
-      flushSavesNow().catch((error) => {
+      flushDirtyDialogues().catch((error) => {
         console.error('Failed to flush dialogue saves on blur:', error);
       });
     };
@@ -212,17 +170,21 @@ export function useDialogueEditorController(): DialogueEditorController {
     return () => {
       window.removeEventListener('blur', onWindowBlur);
     };
-  }, [flushSavesNow]);
+  }, [flushDirtyDialogues]);
 
   useEffect(() => {
     const overrides = {
       saveTab: async () => {
-        if (!isDirty) return;
-        await flushSavesNow();
+        if (!selectedDialogueId) return;
+        const unit = `dialogue:${selectedDialogueId}`;
+        if (!useSaveStore.getState().saveUnits[unit]?.dirty) return;
+        const latest = useEditorStore.getState().dialogues.get(selectedDialogueId);
+        if (!latest) return;
+        cancelPendingSaveUnit(unit);
+        await saveDialogue(latest);
       },
       saveAll: async () => {
-        if (!isDirty) return;
-        await flushSavesNow();
+        await flushDirtyDialogues();
       },
     };
     const unregisterCollection = registerWorkspaceTabSaveOverride('dialogues', overrides);
@@ -231,46 +193,7 @@ export function useDialogueEditorController(): DialogueEditorController {
       unregisterCollection();
       unregisterDocument();
     };
-  }, [flushSavesNow, isDirty]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      if (!project) {
-        if (!cancelled) {
-          setDialogues(new Map());
-          setSelectedDialogueId(null);
-          setSelectedNodeId(null);
-          setIsDirty(false);
-          dirtyDialogueIdsRef.current.clear();
-        }
-        return;
-      }
-
-      const sortedDialogues = await loadSortedDialogues();
-      const map = new Map(sortedDialogues.map((dialogue) => [dialogue.id, dialogue]));
-
-      if (cancelled) return;
-      setDialogues(map);
-      const preferredDialogueId =
-        storedSelectedDialogueId && map.has(storedSelectedDialogueId)
-          ? storedSelectedDialogueId
-          : (sortedDialogues[0]?.id ?? null);
-      setSelectedDialogueId(preferredDialogueId);
-      setSelectedNodeId(null);
-      setIsDirty(false);
-      dirtyDialogueIdsRef.current.clear();
-    };
-
-    load().catch((error) => {
-      console.error('Failed to load dialogues:', error);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [project, storedSelectedDialogueId]);
+  }, [flushDirtyDialogues, selectedDialogueId]);
 
   useEffect(() => {
     if (!selectedDialogue || !selectedNode || selectedNode.type !== 'action') {
@@ -298,109 +221,105 @@ export function useDialogueEditorController(): DialogueEditorController {
     }
   }, [selectedDialogue, selectedNodeId]);
 
-  const updateDialogue = useCallback(
+  const applyDialogueMutation = useCallback(
     (
-      dialogueId: string,
       updater: (dialogue: DialogueDocument) => DialogueDocument,
-      options?: { selectNodeId?: string | null },
+      options?: { selectNodeId?: string | null; coalesce?: boolean },
     ) => {
-      setDialogues((previous) => {
-        const current = previous.get(dialogueId);
-        if (!current) return previous;
-
-        const updated = {
-          ...updater(current),
-          updatedAt: nowIso(),
-        };
-
-        const next = new Map(previous);
-        next.set(dialogueId, updated);
-        dialoguesRef.current = next;
-        return next;
-      });
-
+      if (!selectedDialogueId) return;
+      editDialogue(selectedDialogueId, updater, { coalesce: options?.coalesce });
       if (options && 'selectNodeId' in options) {
         setSelectedNodeId(options.selectNodeId ?? null);
       }
-
-      queueSave(dialogueId);
     },
-    [queueSave],
+    [editDialogue, selectedDialogueId],
+  );
+
+  const setStartNode = useCallback(
+    (nodeId: string) => {
+      applyDialogueMutation((current) => ({
+        ...current,
+        startNodeId: ensureValidStartNodeId(current.nodes, nodeId),
+      }));
+    },
+    [applyDialogueMutation],
   );
 
   const renameNode = useCallback(
     (oldId: string, newId: string) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-
-      const nextDialogue = renameNodeInDialogue(selectedDialogue, oldId, newId);
-      if (nextDialogue === selectedDialogue) return;
-
-      updateDialogue(selectedDialogueId, () => nextDialogue);
+      if (!selectedDialogue) return;
+      const trimmed = newId.trim();
+      if (!trimmed || trimmed === oldId) return;
+      applyDialogueMutation((current) => renameNodeInDialogue(current, oldId, trimmed));
       if (selectedNodeId === oldId) {
-        setSelectedNodeId(newId.trim());
+        setSelectedNodeId(trimmed);
       }
     },
-    [selectedDialogue, selectedDialogueId, selectedNodeId, updateDialogue],
+    [applyDialogueMutation, selectedDialogue, selectedNodeId],
   );
 
   const insertNode = useCallback(
     (nodeType: DialogueNodeType, index: number) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      const result = insertNodeAtIndex(selectedDialogue, nodeType, index);
-      updateDialogue(selectedDialogueId, () => result.dialogue, {
-        selectNodeId: result.insertedNodeId,
+      let insertedId: string | null = null;
+      applyDialogueMutation((current) => {
+        const result = insertNodeAtIndex(current, nodeType, index);
+        insertedId = result.insertedNodeId;
+        return result.dialogue;
       });
+      if (insertedId) setSelectedNodeId(insertedId);
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const appendTopLevelNodeToDialogue = useCallback(
     (nodeType: DialogueNodeType) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      const result = appendTopLevelNode(selectedDialogue, nodeType);
-      updateDialogue(selectedDialogueId, () => result.dialogue, {
-        selectNodeId: result.insertedNodeId,
+      let insertedId: string | null = null;
+      applyDialogueMutation((current) => {
+        const result = appendTopLevelNode(current, nodeType);
+        insertedId = result.insertedNodeId;
+        return result.dialogue;
       });
+      if (insertedId) setSelectedNodeId(insertedId);
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const appendNodeToBranch = useCallback(
     (nodeType: DialogueNodeType, choiceNodeId: string, optionId: string, branchOrder: number) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      const result = appendNodeToChoiceBranch(
-        selectedDialogue,
-        nodeType,
-        choiceNodeId,
-        optionId,
-        branchOrder,
-      );
-      updateDialogue(selectedDialogueId, () => result.dialogue, {
-        selectNodeId: result.insertedNodeId,
+      let insertedId: string | null = null;
+      applyDialogueMutation((current) => {
+        const result = appendNodeToChoiceBranch(
+          current,
+          nodeType,
+          choiceNodeId,
+          optionId,
+          branchOrder,
+        );
+        insertedId = result.insertedNodeId;
+        return result.dialogue;
       });
+      if (insertedId) setSelectedNodeId(insertedId);
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const updateSelectedNode = useCallback(
     (updater: (node: DialogueNode) => DialogueNode) => {
-      if (!selectedDialogueId || !selectedNodeId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        updateNodeById(selectedDialogue, selectedNodeId, updater),
-      );
+      if (!selectedNodeId) return;
+      applyDialogueMutation((current) => updateNodeById(current, selectedNodeId, updater), {
+        coalesce: true,
+      });
     },
-    [selectedDialogue, selectedDialogueId, selectedNodeId, updateDialogue],
+    [applyDialogueMutation, selectedNodeId],
   );
 
   const removeNode = useCallback(
     (nodeId: string) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () => removeNodeFromDialogue(selectedDialogue, nodeId));
-      if (selectedNodeId === nodeId) {
-        setSelectedNodeId(null);
-      }
+      applyDialogueMutation((current) => removeNodeFromDialogue(current, nodeId), {
+        ...(selectedNodeId === nodeId ? { selectNodeId: null } : {}),
+      });
     },
-    [selectedDialogue, selectedDialogueId, selectedNodeId, updateDialogue],
+    [applyDialogueMutation, selectedNodeId],
   );
 
   const removeSelectedNode = useCallback(() => {
@@ -414,61 +333,51 @@ export function useDialogueEditorController(): DialogueEditorController {
       optionId: string,
       updater: (option: DialogueChoiceOption) => DialogueChoiceOption,
     ) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        updateChoiceOptionInDialogue(selectedDialogue, choiceNodeId, optionId, updater),
+      applyDialogueMutation(
+        (current) => updateChoiceOptionInDialogue(current, choiceNodeId, optionId, updater),
+        { coalesce: true },
       );
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const moveChoiceOption = useCallback(
     (choiceNode: DialogueChoiceNode, from: number, direction: -1 | 1) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        moveChoiceOptionInDialogue(selectedDialogue, choiceNode.id, from, direction),
+      applyDialogueMutation((current) =>
+        moveChoiceOptionInDialogue(current, choiceNode.id, from, direction),
       );
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const removeChoiceOption = useCallback(
     (choiceNodeId: string, optionId: string) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        removeChoiceOptionFromDialogue(selectedDialogue, choiceNodeId, optionId),
+      applyDialogueMutation((current) =>
+        removeChoiceOptionFromDialogue(current, choiceNodeId, optionId),
       );
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const addChoiceOption = useCallback(
     (choiceNodeId: string) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        addChoiceOptionToDialogue(selectedDialogue, choiceNodeId),
-      );
+      applyDialogueMutation((current) => addChoiceOptionToDialogue(current, choiceNodeId));
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   const setChoiceOptionTarget = useCallback(
     (choiceNodeId: string, optionId: string, targetNodeId: string, branchOrder: number) => {
-      if (!selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        assignChoiceOptionTarget(
-          selectedDialogue,
-          choiceNodeId,
-          optionId,
-          targetNodeId,
-          branchOrder,
-        ),
+      applyDialogueMutation((current) =>
+        assignChoiceOptionTarget(current, choiceNodeId, optionId, targetNodeId, branchOrder),
       );
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
+  // Timeline view owns Delete/Backspace on window; Node view handles node & wire deletion via useGraphEditor.
   useEffect(() => {
+    if (viewMode !== 'timeline') return;
     const handler = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
       const target = event.target as HTMLElement;
@@ -480,7 +389,7 @@ export function useDialogueEditorController(): DialogueEditorController {
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [removeNode, selectedNodeId]);
+  }, [removeNode, selectedNodeId, viewMode]);
 
   const dialogueNodeTargets = useMemo(
     () =>
@@ -495,12 +404,12 @@ export function useDialogueEditorController(): DialogueEditorController {
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!over || active.id === over.id || !selectedDialogueId || !selectedDialogue) return;
-      updateDialogue(selectedDialogueId, () =>
-        reorderDialogueNodes(selectedDialogue, String(active.id), String(over.id)),
+      if (!over || active.id === over.id) return;
+      applyDialogueMutation((current) =>
+        reorderDialogueNodes(current, String(active.id), String(over.id)),
       );
     },
-    [selectedDialogue, selectedDialogueId, updateDialogue],
+    [applyDialogueMutation],
   );
 
   return {
@@ -511,9 +420,10 @@ export function useDialogueEditorController(): DialogueEditorController {
     setSelectedNodeId,
     selectedDialogue,
     selectedNode,
+    viewMode,
+    setViewMode,
     expandedActionNodeIds,
     setExpandedActionNodeIds,
-    isDirty,
     isTimelineHeaderCollapsed,
     setIsTimelineHeaderCollapsed,
     actionLuaValidation,
@@ -521,6 +431,8 @@ export function useDialogueEditorController(): DialogueEditorController {
     brokenReferenceNodeIds,
     dialogueNodeTargets,
     sensors,
+    applyDialogueMutation,
+    setStartNode,
     renameNode,
     insertNode,
     appendTopLevelNode: appendTopLevelNodeToDialogue,

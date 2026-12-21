@@ -38,7 +38,7 @@ namespace Core.Dialogue.Vulcanus.Editor
         }
 
         private const string Hello = "{ id: 'entry', type: 'line', text: 'Hello' }";
-        private const string VillagerHello = "{ id: 'entry', type: 'line', speaker: 'base:villager', text: 'Hello', next: 'end' }, { id: 'end', type: 'end' }";
+        private const string VillagerHello = "{ id: 'entry', type: 'line', speaker: 'base:villager', text: 'Hello' }";
 
         /// <summary>A dialogue that starts at its node with the ID "entry".</summary>
         private VulcanusDialogueAsset Dialogue(string id, string nodes)
@@ -88,12 +88,12 @@ namespace Core.Dialogue.Vulcanus.Editor
         }
 
         [Test]
-        public void ADialogueWithOnlyAnEndNodeFinishesBeforeStartReturns()
+        public void ADialogueWithOnlyAnActionNodeFinishesBeforeStartReturns()
         {
-            Dialogue("test:end", "{ id: 'entry', type: 'end' }");
+            Dialogue("test:instant", "{ id: 'entry', type: 'action', lua: '' }");
             var completed = false;
 
-            Runner().StartDialogue("test:end", onCompleted: () => completed = true);
+            Runner().StartDialogue("test:instant", onCompleted: () => completed = true);
 
             Assert.That(completed, Is.True);
             Assert.That(_runner.IsDialogueActive, Is.False);
@@ -106,9 +106,8 @@ namespace Core.Dialogue.Vulcanus.Editor
                 { id: 'entry', type: 'choice', options: [
                     { id: 'shown', text: 'Shown', condition: '1 == 1', targetNodeId: 'yes' },
                     { id: 'hidden', text: 'Hidden', condition: '1 == 2', targetNodeId: 'no' }] },
-                { id: 'yes', type: 'action', lua: ""GameState.Story.Set('test:answer', 'yes')"", next: 'end' },
-                { id: 'no', type: 'action', lua: ""GameState.Story.Set('test:answer', 'no')"", next: 'end' },
-                { id: 'end', type: 'end' }");
+                { id: 'yes', type: 'action', lua: ""GameState.Story.Set('test:answer', 'yes')"" },
+                { id: 'no', type: 'action', lua: ""GameState.Story.Set('test:answer', 'no')"" }");
 
             Runner().StartDialogue("test:choice");
 
@@ -133,10 +132,9 @@ namespace Core.Dialogue.Vulcanus.Editor
         [Test]
         public void ABrokenActionStopsTheFlowWithoutCompleting()
         {
-            Dialogue("test:broken", @"{ id: 'entry', type: 'action', lua: ""error('Broken fixture script')"", next: 'end' }, { id: 'end', type: 'end' }");
+            Dialogue("test:broken", @"{ id: 'entry', type: 'action', lua: ""error('Broken fixture script')"" }");
             var completed = false;
-            LogAssert.Expect(LogType.Error, new Regex("Action failed in 'test:broken'"));
-            LogAssert.Expect(LogType.Error, new Regex("Action node 'entry' failed"));
+            LogAssert.Expect(LogType.Error, new Regex("Action node 'entry' failed in 'test:broken'"));
 
             Runner().StartDialogue("test:broken", onCompleted: () => completed = true);
 
@@ -241,7 +239,7 @@ namespace Core.Dialogue.Vulcanus.Editor
         {
             // Use an authored conversation, including its line-to-choice loops, rather than a synthetic cycle.
             _dialogues.Add(UnityEditor.AssetDatabase.LoadAssetAtPath<VulcanusDialogueAsset>(
-                "Assets/Tests/Vulcanus/dialogues/fabia_greeting.runtime.dialogue.json"));
+                "Assets/Tests/Vulcanus/dialogues/fabia_greeting.dialogue.json"));
             Runner().StartDialogue("test:fabia_greeting");
             _presenter.FinishLine();
             for (var visit = 0; visit < 50; visit++)

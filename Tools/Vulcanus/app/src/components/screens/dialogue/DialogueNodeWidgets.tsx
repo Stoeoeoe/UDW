@@ -11,7 +11,6 @@ const NODE_TYPES_MENU: Array<[DialogueNodeType, string]> = [
   ['action', 'Action'],
   ['jump', 'Jump'],
   ['comment', 'Comment'],
-  ['end', 'End'],
 ];
 
 export const NodeTypeMenu: React.FC<{

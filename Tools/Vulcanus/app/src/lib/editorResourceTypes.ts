@@ -672,20 +672,10 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
         }
       });
 
-      await Promise.allSettled([
-        fileSystem.deleteJson(
-          resourceRegistry.dialogue.folder,
-          resourceFileKey('dialogue', resourceId),
-        ),
-        fileSystem.deleteJson(
-          resourceRegistry.dialogue.folder,
-          resourceFileKey('dialogue-runtime', resourceId),
-        ),
-        fileSystem.deleteJson(
-          resourceRegistry.dialogue.folder,
-          resourceFileKey('dialogue-i18n', resourceId),
-        ),
-      ]);
+      await fileSystem.deleteJson(
+        resourceRegistry.dialogue.folder,
+        resourceFileKey('dialogue', resourceId),
+      );
     },
     getFolderPath: (resourceId) =>
       useEditorStore.getState().dialogues.get(resourceId)?.folderPath ?? '',

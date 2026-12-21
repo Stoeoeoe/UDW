@@ -397,8 +397,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Interaction.ActionRegistry
   actionPrefabs:
   - {fileID: 8632338286670929269, guid: 6fbc18818583456448ab7fe9ef2ccc32, type: 3}
-  - {fileID: 1242704703492368493, guid: c6d643aa40511444ca3f571de64b8084, type: 3}
-  - {fileID: 8366967099804501340, guid: cbf78c4f37068ed48bc3b784719dea75, type: 3}
   - {fileID: 3128213862891680475, guid: 3747a002ab11b604db7b47d13876247c, type: 3}
   - {fileID: 8552039935380434340, guid: 4116490e4f0a7a049922fac4209e3b15, type: 3}
   registryActionType: 0

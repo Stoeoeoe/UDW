@@ -1745,12 +1745,7 @@ MonoBehaviour:
   ExitFeedback: {fileID: 0}
   DestroyWhenUsedUp: 0
   dialogueId: dlg_test_dialogue
-  options:
-    CanMoveWhileTalking: 0
-    RotateDialogueStarterTowardsTarget: 1
-    RotateTargetTowardsDialogueStarter: 1
-    ReturnDialogueStarterRotationAfterDialogue: 0
-    ReturnDialogueTargetRotationAfterDialogue: 1
+  canMoveWhileTalking: 0
 --- !u!1 &1256537582
 GameObject:
   m_ObjectHideFlags: 0

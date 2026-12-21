@@ -54,6 +54,11 @@ function documentHistoryDepth(
         (direction === 'past' ? state.cutscenePast : state.cutsceneFuture)[document.cutsceneId]
           ?.length ?? 0
       );
+    case 'dialogue':
+      return (
+        (direction === 'past' ? state.dialoguePast : state.dialogueFuture)[document.dialogueId]
+          ?.length ?? 0
+      );
     case 'island-specification':
     case 'island-element': {
       const id =

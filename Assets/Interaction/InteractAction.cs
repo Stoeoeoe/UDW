@@ -7,8 +7,7 @@ namespace Interaction
 {
     /// <summary>
     /// Generic action for InteractionMode.Interact.
-    /// Calls TriggerInteraction on the nearest valid interactable.
-    /// Pointer takes precedence over proximity (consistent with StartDialogueAction).
+    /// Calls TriggerInteraction on the nearest valid interactable (pointer takes precedence over proximity).
     /// </summary>
     public class InteractAction : PrimaryAction
     {

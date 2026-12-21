@@ -1,20 +1,16 @@
 import { qualifyResourceId } from '../../../lib/resourceIds';
-import { resourceFileKey, resourceRegistry } from '../../../lib/resourceRegistry';
-import { fileSystem } from '../../../lib/fileSystem';
-import { saveDialogueImmediate } from '../../../lib/saveManager';
 import { useEditorStore } from '../../../store/useEditorStore';
 import type { DialogueDocument } from '../../../types/schema';
+import { saveDialogue } from './dialoguePersistence';
 import {
-  buildI18nExport,
   createEmptyDialogue,
   nextDialogueId,
   slugify,
-  toRuntimeDialogue,
   type MetadataDraft,
 } from './dialogueUtils';
 
 /**
- * Creates an empty dialogue with its source, runtime and translation files, as the explorer does. Opening it is
+ * Creates an empty canonical dialogue (*.dialogue.json), as the explorer does. Opening it is
  * up to the caller.
  */
 export async function createDialogue(
@@ -30,28 +26,13 @@ export async function createDialogue(
   const dialogueId = state.dialogues.has(candidateId)
     ? qualifyResourceId(nextDialogueId(state.dialogues.values()), state.project?.idPrefix)
     : candidateId;
-  const dialogue = createEmptyDialogue(
-    dialogueId,
-    values.name.trim(),
-    values.oneShot,
-    values.dialogueTypeId,
-  );
+  const dialogue = createEmptyDialogue(dialogueId, values.name.trim());
   dialogue.folderPath = folderPath || undefined;
 
   useEditorStore.setState((draft) => {
     draft.dialogues.set(dialogue.id, dialogue);
   });
 
-  await saveDialogueImmediate(dialogue);
-  await fileSystem.saveJson(
-    resourceRegistry.dialogue.folder,
-    resourceFileKey('dialogue-runtime', dialogue.id),
-    toRuntimeDialogue(dialogue),
-  );
-  await fileSystem.saveJson(
-    resourceRegistry.dialogue.folder,
-    resourceFileKey('dialogue-i18n', dialogue.id),
-    buildI18nExport(dialogue),
-  );
+  await saveDialogue(dialogue);
   return dialogue;
 }

@@ -16,7 +16,7 @@ using Core.Routines;
 using Core.Spawning;
 using Core.Tile.Vulcanus;
 using Core.TimeAndWeather;
-using Interaction.Dialog;
+using Interaction.Dialogue;
 using Plants;
 using UnityEngine;
 using VContainer;

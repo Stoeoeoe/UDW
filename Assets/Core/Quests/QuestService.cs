@@ -71,6 +71,9 @@ namespace Core.Quests
         private bool _checkPending;
         private readonly List<Moment> _moments = new();
 
+        /// <summary>Raised whenever active quest or objective state changes (including save restore).</summary>
+        public event Action StateChanged;
+
         public QuestService(DefinitionCatalog catalog, GameState gameState, LuaRuntime lua, CharacterManager characters)
         {
             _catalog = catalog;
@@ -78,6 +81,7 @@ namespace Core.Quests
             _lua = lua;
             _characters = characters;
             _lua.StateWritten += RequestCheck;
+            _gameState.Restored += NotifyStateChanged;
             EventBus<InventoryChangedEvent>.Subscribe(this);
             EventBus<GameTimeChangedEvent>.Subscribe(this);
             EventBus<MapTriggerEnteredEvent>.Subscribe(this);
@@ -90,6 +94,7 @@ namespace Core.Quests
         public void Dispose()
         {
             _lua.StateWritten -= RequestCheck;
+            _gameState.Restored -= NotifyStateChanged;
             EventBus<InventoryChangedEvent>.Unsubscribe(this);
             EventBus<GameTimeChangedEvent>.Unsubscribe(this);
             EventBus<MapTriggerEnteredEvent>.Unsubscribe(this);
@@ -126,6 +131,7 @@ namespace Core.Quests
                 Status = QuestStatus.Active, StepId = quest.Steps[0].Id, StartedAtMinute = _gameState.Time.TotalMinutes
             });
             RequestCheck();
+            NotifyStateChanged();
             QuestChangedEvent.Trigger(quest, QuestChange.Started);
             Run(quest.OnStart);
         }
@@ -143,6 +149,8 @@ namespace Core.Quests
             if (objective.Branches) Finish(quest, progress, step, objective.Next);
             else if (step.Objectives.Where(candidate => !candidate.Branches).All(candidate => progress.CompletedObjectives.Contains(candidate.Id)))
                 Finish(quest, progress, step, quest.NextStepId(step, Conditions.EvaluateCondition));
+            else
+                NotifyStateChanged();
         }
 
         /// <summary>Completes the current step, whatever its objectives, and continues to the step's next.</summary>
@@ -286,6 +294,7 @@ namespace Core.Quests
         {
             progress.Status = QuestStatus.Failed;
             progress.CompletedObjectives.Clear();
+            NotifyStateChanged();
             QuestChangedEvent.Trigger(quest, QuestChange.Failed);
             Run(quest.OnFail);
         }
@@ -336,10 +345,13 @@ namespace Core.Quests
             progress.StepId = completed ? null : nextStepId;
             if (completed) progress.Status = QuestStatus.Completed;
             else RequestCheck(); // The new step's objectives may already be met.
+            NotifyStateChanged();
             QuestChangedEvent.Trigger(quest, completed ? QuestChange.Completed : QuestChange.StepFinished);
             Run(step.OnComplete);
             if (completed) Run(quest.OnComplete);
         }
+
+        private void NotifyStateChanged() => StateChanged?.Invoke();
 
         private void Run(string lua)
         {

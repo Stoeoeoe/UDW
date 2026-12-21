@@ -1,5 +1,4 @@
 using System;
-using Core.Dialogue.Vulcanus;
 using Core.Events;
 using Core.Location;
 using Core.Tile;
@@ -20,19 +19,17 @@ namespace Core.Context
         private readonly LocationContext _location;
         private readonly CharacterManager _characters;
         private readonly GameClock _clock;
-        private readonly VulcanusDialogueRunner _dialogue;
         private readonly InputManager _input;
         private AbstractInteractable _hoveredInteractable;
         private TileData _hoveredTile;
 
         public PlayerInteractionContext(UrGUIManager gui, LocationContext location, CharacterManager characters, GameClock clock,
-            VulcanusDialogueRunner dialogue, InputManager input)
+            InputManager input)
         {
             _gui = gui;
             _location = location;
             _characters = characters;
             _clock = clock;
-            _dialogue = dialogue;
             _input = input;
             this.Subscribe<PointerInteractableChangedEvent>();
             this.Subscribe<TileDataUnderPointerChangedEvent>();
@@ -76,7 +73,6 @@ namespace Core.Context
                     character.CurrentlyHeldItem,
                     character.ConditionState,
                     character.MovementState,
-                    _dialogue.CurrentDialogueId,
                     _clock.CurrentTime,
                     _gui.IsWorldInteractionBlocked,
                     _input.UsesPointer

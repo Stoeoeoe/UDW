@@ -3,7 +3,6 @@
   "version": 1,
   "id": "base:fabia_wary",
   "name": "Fabia — Wary",
-  "oneShot": false,
   "startNodeId": "line-1",
   "tags": [
     "fabia"

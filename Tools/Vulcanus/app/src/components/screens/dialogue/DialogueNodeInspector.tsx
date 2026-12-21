@@ -5,7 +5,6 @@ import {
   DialogueActionInspectorSection,
   DialogueChoiceInspectorSection,
   DialogueCommentInspectorSection,
-  DialogueEndInspectorSection,
   DialogueJumpInspectorSection,
   DialogueLineInspectorSection,
 } from './DialogueNodeInspectorSections';
@@ -42,6 +41,7 @@ interface DialogueNodeInspectorProps {
     branchOrder: number,
   ) => void;
   renameNode: (oldId: string, newId: string) => void;
+  setStartNode: (nodeId: string) => void;
   removeSelectedNode: () => void;
 }
 
@@ -60,6 +60,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
   addChoiceOption,
   setChoiceOptionTarget,
   renameNode,
+  setStartNode,
   removeSelectedNode,
 }) => {
   return (
@@ -75,7 +76,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           message="No node selected"
           hint={
             selectedDialogue
-              ? 'Select a node from the timeline'
+              ? 'Select a node to edit its properties'
               : 'Open a dialogue from the explorer'
           }
         />
@@ -89,6 +90,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           duplicateMsgKeys={duplicateMsgKeys}
           updateSelectedNode={updateSelectedNode}
           renameNode={renameNode}
+          setStartNode={setStartNode}
           removeSelectedNode={removeSelectedNode}
         />
       )}
@@ -105,6 +107,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           addChoiceOption={addChoiceOption}
           setChoiceOptionTarget={setChoiceOptionTarget}
           renameNode={renameNode}
+          setStartNode={setStartNode}
           removeSelectedNode={removeSelectedNode}
         />
       )}
@@ -116,6 +119,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           actionLuaValidation={actionLuaValidation}
           updateSelectedNode={updateSelectedNode}
           renameNode={renameNode}
+          setStartNode={setStartNode}
           removeSelectedNode={removeSelectedNode}
         />
       )}
@@ -127,6 +131,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           dialogues={dialogues}
           updateSelectedNode={updateSelectedNode}
           renameNode={renameNode}
+          setStartNode={setStartNode}
           removeSelectedNode={removeSelectedNode}
         />
       )}
@@ -136,15 +141,6 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           selectedDialogue={selectedDialogue}
           node={selectedNode}
           updateSelectedNode={updateSelectedNode}
-          renameNode={renameNode}
-          removeSelectedNode={removeSelectedNode}
-        />
-      )}
-
-      {selectedDialogue && selectedNode?.type === 'end' && (
-        <DialogueEndInspectorSection
-          selectedDialogue={selectedDialogue}
-          node={selectedNode}
           renameNode={renameNode}
           removeSelectedNode={removeSelectedNode}
         />

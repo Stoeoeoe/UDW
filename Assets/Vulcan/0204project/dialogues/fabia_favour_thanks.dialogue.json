@@ -3,7 +3,6 @@
   "version": 1,
   "id": "base:fabia_favour_thanks",
   "name": "Fabia — Favour thanks",
-  "oneShot": false,
   "startNodeId": "line-1",
   "tags": [
     "fabia",

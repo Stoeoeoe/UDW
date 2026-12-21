@@ -2,7 +2,6 @@ import { validateStoryValueDeclarations } from './storyValues';
 import type {
   Character,
   DialogueDocument,
-  DialogueI18nExport,
   DialogueNode,
   EntityInstance,
   EntityType,
@@ -48,8 +47,6 @@ export interface ResourceDocuments {
   routine: Routine;
   entity: EntityType;
   dialogue: DialogueDocument;
-  'dialogue-runtime': DialogueDocument;
-  'dialogue-i18n': DialogueI18nExport;
   object: import('../types/object').ObjectDefinition;
   'building-kit': import('../types/building').BuildingKit;
   material: import('./buildings/buildingMaterial').BuildingMaterial;
@@ -286,7 +283,6 @@ function normalizeDialogueNode(node: DialogueNode, prefix: string): DialogueNode
         targetNodeId: localReference(result.targetNodeId),
       };
     case 'comment':
-    case 'end':
       return result;
     default: {
       const unknownNode: never = result;
@@ -298,7 +294,6 @@ function normalizeDialogue(dialogue: DialogueDocument, prefix: string): Dialogue
   return {
     ...dialogue,
     id: qualifyResourceId(dialogue.id, prefix),
-    dialogueTypeId: localReference(dialogue.dialogueTypeId),
     startNodeId: localReference(dialogue.startNodeId),
     nodes: collection(dialogue.nodes, (node) => normalizeDialogueNode(node, prefix)),
   };
@@ -320,9 +315,6 @@ export function normalizeProject(project: Project): Project {
     entityTypes: collection(project.entityTypes, (entity) => ({
       ...entity,
       id: qualifyResourceId(entity.id, idPrefix),
-    })),
-    dialogueTypes: collection(project.dialogueTypes, (type) => ({
-      ...localDefinition(type),
     })),
   };
 }
@@ -557,32 +549,6 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     schemaFile: 'dialogue.schema.json',
     idScope: 'resource',
     normalize: normalizeDialogue,
-  },
-  'dialogue-runtime': {
-    kind: 'dialogue-runtime',
-    folder: 'dialogues',
-    extension: '.runtime.dialogue.json',
-    schemaFile: 'dialogue.schema.json',
-    idScope: 'resource',
-    sourceKind: 'dialogue',
-    normalize: normalizeDialogue,
-  },
-  'dialogue-i18n': {
-    kind: 'dialogue-i18n',
-    folder: 'dialogues',
-    extension: '.i18n.json',
-    schemaFile: 'dialogue-i18n.schema.json',
-    idScope: 'resource',
-    sourceKind: 'dialogue',
-    normalize: (exported, prefix) => ({
-      ...exported,
-      dialogueId: resourceReference(exported.dialogueId, prefix),
-      messages: exported.messages?.map((message) => ({
-        ...message,
-        nodeId: localReference(message.nodeId),
-        optionId: localReference(message.optionId),
-      })),
-    }),
   },
 };
 

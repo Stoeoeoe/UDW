@@ -31,7 +31,71 @@ interface BaseSectionProps {
   selectedDialogue: DialogueDocument;
   removeSelectedNode: () => void;
   renameNode: (oldId: string, newId: string) => void;
+  setStartNode?: (nodeId: string) => void;
 }
+
+const DialogueNodeInspectorSectionShell: React.FC<{
+  badgeLabel: string;
+  badgeColorScheme: string;
+  node: DialogueNode;
+  selectedDialogue: DialogueDocument;
+  renameNode: (oldId: string, newId: string) => void;
+  removeSelectedNode: () => void;
+  setStartNode?: (nodeId: string) => void;
+  children: React.ReactNode;
+}> = ({
+  badgeLabel,
+  badgeColorScheme,
+  node,
+  selectedDialogue,
+  renameNode,
+  removeSelectedNode,
+  setStartNode,
+  children,
+}) => {
+  const isStartNode = selectedDialogue.startNodeId === node.id;
+  const canBeStart = node.type !== 'comment';
+
+  return (
+    <VStack align="stretch" spacing={3}>
+      <HStack justify="space-between" align="center">
+        <Badge colorScheme={badgeColorScheme} w="fit-content">
+          {badgeLabel}
+        </Badge>
+        {canBeStart &&
+          (isStartNode ? (
+            <Badge colorScheme="teal" variant="subtle" fontSize="9px">
+              start node
+            </Badge>
+          ) : (
+            setStartNode && (
+              <Button
+                size="xs"
+                variant="ghost"
+                color="gray.400"
+                onClick={() => setStartNode(node.id)}
+              >
+                Set as start
+              </Button>
+            )
+          ))}
+      </HStack>
+
+      <NodeIdField
+        key={node.id}
+        id={node.id}
+        nodes={selectedDialogue.nodes}
+        onRename={(newId) => renameNode(node.id, newId)}
+      />
+
+      {children}
+
+      <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
+        Delete Node
+      </Button>
+    </VStack>
+  );
+};
 
 interface LineSectionProps extends BaseSectionProps {
   node: Extract<DialogueNode, { type: 'line' }>;
@@ -48,19 +112,17 @@ export const DialogueLineInspectorSection: React.FC<LineSectionProps> = ({
   updateSelectedNode,
   renameNode,
   removeSelectedNode,
+  setStartNode,
 }) => (
-  <VStack align="stretch" spacing={3}>
-    <Badge colorScheme="blue" w="fit-content">
-      line
-    </Badge>
-
-    <NodeIdField
-      key={node.id}
-      id={node.id}
-      nodes={selectedDialogue.nodes}
-      onRename={(newId) => renameNode(node.id, newId)}
-    />
-
+  <DialogueNodeInspectorSectionShell
+    badgeLabel="line"
+    badgeColorScheme="blue"
+    node={node}
+    selectedDialogue={selectedDialogue}
+    renameNode={renameNode}
+    removeSelectedNode={removeSelectedNode}
+    setStartNode={setStartNode}
+  >
     <FormControl>
       <FieldLabel>Speaker</FieldLabel>
       <HStack spacing={1}>
@@ -71,10 +133,7 @@ export const DialogueLineInspectorSection: React.FC<LineSectionProps> = ({
             const characterId = event.target.value || undefined;
             updateSelectedNode((current) => {
               if (current.type !== 'line') return current;
-              return {
-                ...current,
-                speaker: characterId,
-              };
+              return { ...current, speaker: characterId };
             });
           }}
         >
@@ -136,15 +195,8 @@ export const DialogueLineInspectorSection: React.FC<LineSectionProps> = ({
           })
         }
       />
-      <Text fontSize="10px" color="gray.500" mt={1}>
-        Interpolation tokens: [variable_path]
-      </Text>
     </FormControl>
-
-    <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
-      Delete Node
-    </Button>
-  </VStack>
+  </DialogueNodeInspectorSectionShell>
 );
 
 interface ChoiceSectionProps extends BaseSectionProps {
@@ -181,19 +233,17 @@ export const DialogueChoiceInspectorSection: React.FC<ChoiceSectionProps> = ({
   setChoiceOptionTarget,
   renameNode,
   removeSelectedNode,
+  setStartNode,
 }) => (
-  <VStack align="stretch" spacing={3}>
-    <Badge colorScheme="purple" w="fit-content">
-      choice
-    </Badge>
-
-    <NodeIdField
-      key={node.id}
-      id={node.id}
-      nodes={selectedDialogue.nodes}
-      onRename={(newId) => renameNode(node.id, newId)}
-    />
-
+  <DialogueNodeInspectorSectionShell
+    badgeLabel="choice"
+    badgeColorScheme="purple"
+    node={node}
+    selectedDialogue={selectedDialogue}
+    renameNode={renameNode}
+    removeSelectedNode={removeSelectedNode}
+    setStartNode={setStartNode}
+  >
     {node.options.map((option, index) => (
       <Box key={option.id} p={2} border="1px" borderColor="whiteAlpha.200" borderRadius="md">
         <HStack justify="space-between" mb={2}>
@@ -286,11 +336,7 @@ export const DialogueChoiceInspectorSection: React.FC<ChoiceSectionProps> = ({
     <Button size="xs" leftIcon={<AddIcon />} onClick={() => addChoiceOption(node.id)}>
       Add option
     </Button>
-
-    <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
-      Delete Node
-    </Button>
-  </VStack>
+  </DialogueNodeInspectorSectionShell>
 );
 
 interface ActionSectionProps extends BaseSectionProps {
@@ -306,19 +352,17 @@ export const DialogueActionInspectorSection: React.FC<ActionSectionProps> = ({
   updateSelectedNode,
   renameNode,
   removeSelectedNode,
+  setStartNode,
 }) => (
-  <VStack align="stretch" spacing={3}>
-    <Badge colorScheme="green" w="fit-content">
-      action
-    </Badge>
-
-    <NodeIdField
-      key={node.id}
-      id={node.id}
-      nodes={selectedDialogue.nodes}
-      onRename={(newId) => renameNode(node.id, newId)}
-    />
-
+  <DialogueNodeInspectorSectionShell
+    badgeLabel="action"
+    badgeColorScheme="green"
+    node={node}
+    selectedDialogue={selectedDialogue}
+    renameNode={renameNode}
+    removeSelectedNode={removeSelectedNode}
+    setStartNode={setStartNode}
+  >
     <FormControl>
       <FieldLabel>Lua Script</FieldLabel>
       <Box border="1px" borderColor="editorInlineBorder" borderRadius="md" overflow="hidden">
@@ -349,11 +393,7 @@ export const DialogueActionInspectorSection: React.FC<ActionSectionProps> = ({
     </FormControl>
 
     <StartsQuestBadges lua={node.lua} />
-
-    <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
-      Delete Node
-    </Button>
-  </VStack>
+  </DialogueNodeInspectorSectionShell>
 );
 
 interface JumpSectionProps extends BaseSectionProps {
@@ -369,19 +409,17 @@ export const DialogueJumpInspectorSection: React.FC<JumpSectionProps> = ({
   updateSelectedNode,
   renameNode,
   removeSelectedNode,
+  setStartNode,
 }) => (
-  <VStack align="stretch" spacing={3}>
-    <Badge colorScheme="yellow" w="fit-content">
-      jump
-    </Badge>
-
-    <NodeIdField
-      key={node.id}
-      id={node.id}
-      nodes={selectedDialogue.nodes}
-      onRename={(newId) => renameNode(node.id, newId)}
-    />
-
+  <DialogueNodeInspectorSectionShell
+    badgeLabel="jump"
+    badgeColorScheme="yellow"
+    node={node}
+    selectedDialogue={selectedDialogue}
+    renameNode={renameNode}
+    removeSelectedNode={removeSelectedNode}
+    setStartNode={setStartNode}
+  >
     <FormControl>
       <FieldLabel>Target Dialogue</FieldLabel>
       <Select
@@ -434,11 +472,7 @@ export const DialogueJumpInspectorSection: React.FC<JumpSectionProps> = ({
           ))}
       </Select>
     </FormControl>
-
-    <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
-      Delete Node
-    </Button>
-  </VStack>
+  </DialogueNodeInspectorSectionShell>
 );
 
 interface CommentSectionProps extends BaseSectionProps {
@@ -453,18 +487,14 @@ export const DialogueCommentInspectorSection: React.FC<CommentSectionProps> = ({
   renameNode,
   removeSelectedNode,
 }) => (
-  <VStack align="stretch" spacing={3}>
-    <Badge colorScheme="gray" w="fit-content">
-      comment (editor-only)
-    </Badge>
-
-    <NodeIdField
-      key={node.id}
-      id={node.id}
-      nodes={selectedDialogue.nodes}
-      onRename={(newId) => renameNode(node.id, newId)}
-    />
-
+  <DialogueNodeInspectorSectionShell
+    badgeLabel="comment (editor-only)"
+    badgeColorScheme="gray"
+    node={node}
+    selectedDialogue={selectedDialogue}
+    renameNode={renameNode}
+    removeSelectedNode={removeSelectedNode}
+  >
     <Textarea
       minH="120px"
       value={node.text}
@@ -475,41 +505,5 @@ export const DialogueCommentInspectorSection: React.FC<CommentSectionProps> = ({
         })
       }
     />
-
-    <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
-      Delete Node
-    </Button>
-  </VStack>
-);
-
-interface EndSectionProps extends BaseSectionProps {
-  node: Extract<DialogueNode, { type: 'end' }>;
-}
-
-export const DialogueEndInspectorSection: React.FC<EndSectionProps> = ({
-  selectedDialogue,
-  node,
-  renameNode,
-  removeSelectedNode,
-}) => (
-  <VStack align="stretch" spacing={3}>
-    <Badge colorScheme="red" w="fit-content">
-      end
-    </Badge>
-
-    <NodeIdField
-      key={node.id}
-      id={node.id}
-      nodes={selectedDialogue.nodes}
-      onRename={(newId) => renameNode(node.id, newId)}
-    />
-
-    <Text fontSize="11px" color="gray.500">
-      Ends the dialogue immediately. Useful for terminating a choice branch early.
-    </Text>
-
-    <Button size="xs" colorScheme="red" variant="outline" onClick={removeSelectedNode}>
-      Delete Node
-    </Button>
-  </VStack>
+  </DialogueNodeInspectorSectionShell>
 );

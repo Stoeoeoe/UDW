@@ -3,7 +3,6 @@
   "version": 1,
   "id": "base:fabia_friendly",
   "name": "Fabia — Friendly",
-  "oneShot": false,
   "startNodeId": "line-1",
   "tags": [
     "fabia"

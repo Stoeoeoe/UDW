@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Core.Tile.Editor.Vulcanus
 {
-    [ScriptedImporter(41, new[] { "vproj", "vts", "vmap", "vitm", "entity.json", "object.json", "runtime.dialogue.json", "runtime.cutscene.json", "npc.json", "character.json", "shop.json", "routine.json", "quest.json" }, 6100)]
+    [ScriptedImporter(42, new[] { "vproj", "vts", "vmap", "vitm", "entity.json", "object.json", "dialogue.json", "runtime.cutscene.json", "npc.json", "character.json", "shop.json", "routine.json", "quest.json" }, 6100)]
     public class VulcanusImporterCoordinator : ScriptedImporter
     {
         [SerializeField, Range(1, 128), Tooltip("Maximum baked shoreline distance in logical pixels. Appearance widths can change within this range without recalculating distances.")]
@@ -106,7 +106,7 @@ namespace Core.Tile.Editor.Vulcanus
                     return;
                 }
 
-                if (ctx.assetPath.EndsWith(".runtime.dialogue.json", StringComparison.OrdinalIgnoreCase))
+                if (ctx.assetPath.EndsWith(".dialogue.json", StringComparison.OrdinalIgnoreCase))
                 {
                     DialogueImporter.ImportDialogue(ctx);
                     return;

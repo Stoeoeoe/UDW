@@ -2,7 +2,7 @@ using Core.Common;
 using Sirenix.OdinInspector;
 using UnityEngine;
 
-namespace Interaction.Dialog
+namespace Interaction.Dialogue
 {
     [CreateAssetMenu(fileName = "TypewriterSound", menuName = "Game/Typewriter Sound", order = 6)]
     [Core.Catalogs.DefinitionResource]

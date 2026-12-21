@@ -15,23 +15,19 @@ namespace Core.Dialogue.Vulcanus.Editor
         public void StoryBooleansAreSharedBetweenActionsAndConditions()
         {
             var story = Game.State.Story;
-            var engine = new VulcanusLuaDialogueScriptEngine(Game.Lua.CreateEngine());
+            var lua = Game.Lua.CreateEngine();
 
             const string condition = "GameState.Story.Has('met_blacksmith') and GameState.Story.Get('met_blacksmith')";
-            Assert.That(engine.EvaluateCondition(condition, null, out var initiallyVisible), Is.True);
-            Assert.That(initiallyVisible, Is.False);
-            Assert.That(engine.ExecuteAction("GameState.Story.Set('met_blacksmith', true)", null), Is.True);
+            Assert.That(lua.EvaluateCondition(condition), Is.False);
+            lua.Execute("GameState.Story.Set('met_blacksmith', true)");
             Assert.That(story.Has("met_blacksmith"), Is.True);
-            Assert.That(engine.EvaluateCondition(condition, null, out var visible), Is.True);
-            Assert.That(visible, Is.True);
-            Assert.That(engine.ExecuteAction("GameState.Story.Set('met_blacksmith', false)", null), Is.True);
+            Assert.That(lua.EvaluateCondition(condition), Is.True);
+            lua.Execute("GameState.Story.Set('met_blacksmith', false)");
             Assert.That(story.Has("met_blacksmith"), Is.True);
-            Assert.That(engine.EvaluateCondition(condition, null, out var visibleWhenFalse), Is.True);
-            Assert.That(visibleWhenFalse, Is.False);
-            Assert.That(engine.ExecuteAction("GameState.Story.Remove('met_blacksmith')", null), Is.True);
+            Assert.That(lua.EvaluateCondition(condition), Is.False);
+            lua.Execute("GameState.Story.Remove('met_blacksmith')");
             Assert.That(story.Has("met_blacksmith"), Is.False);
-            Assert.That(engine.EvaluateCondition(condition, null, out var visibleAfterClear), Is.True);
-            Assert.That(visibleAfterClear, Is.False);
+            Assert.That(lua.EvaluateCondition(condition), Is.False);
         }
 
         [Test]
@@ -126,32 +122,27 @@ namespace Core.Dialogue.Vulcanus.Editor
         {
             var player = Game.State.Player;
             var world = Game.State.World;
-            var engine = new VulcanusLuaDialogueScriptEngine(Game.Lua.CreateEngine());
+            var lua = Game.Lua.CreateEngine();
 
-            Assert.That(engine.EvaluateCondition("GameState.Player.Skills.GetLevel('base:hammer_mastery') == 0", null, out var levelMatches), Is.True);
-            Assert.That(levelMatches, Is.True);
-            Assert.That(engine.ExecuteAction("GameState.Player.Skills.TryLevelUp('base:hammer_mastery')", null), Is.True);
+            Assert.That(lua.EvaluateCondition("GameState.Player.Skills.GetLevel('base:hammer_mastery') == 0"), Is.True);
+            lua.Execute("GameState.Player.Skills.TryLevelUp('base:hammer_mastery')");
             Assert.That(player.Skills.GetLevel("base:hammer_mastery"), Is.EqualTo(1));
-            Assert.That(engine.ExecuteAction("GameState.World.SetFarmland('farm', 'farmland:1,2', true, false)", null), Is.True);
+            lua.Execute("GameState.World.SetFarmland('farm', 'farmland:1,2', true, false)");
             Assert.That(world.TryGet("farm", "farmland:1,2", out FarmlandState farmland), Is.True);
             Assert.That(farmland.plowed, Is.True);
-            Assert.That(engine.EvaluateCondition("GameState.World.GetFarmland('farm', 'farmland:1,2').plowed", null, out var plowed), Is.True);
-            Assert.That(plowed, Is.True);
-            Assert.That(engine.EvaluateCondition("GameState.World.GetFarmland('farm', 'missing') == nil", null, out var missing), Is.True);
-            Assert.That(missing, Is.True);
-            Assert.That(engine.ExecuteAction("GameState.World.GetFarmland('farm', 'farmland:1,2').plowed = false", null), Is.True);
+            Assert.That(lua.EvaluateCondition("GameState.World.GetFarmland('farm', 'farmland:1,2').plowed"), Is.True);
+            Assert.That(lua.EvaluateCondition("GameState.World.GetFarmland('farm', 'missing') == nil"), Is.True);
+            lua.Execute("GameState.World.GetFarmland('farm', 'farmland:1,2').plowed = false");
             Assert.That(farmland.plowed, Is.True, "Lua receives a snapshot, not the persisted state object.");
         }
 
         [Test]
         public void HostFileAndOsLibrariesAreNotExposed()
         {
-            var engine = new VulcanusLuaDialogueScriptEngine(Game.Lua.CreateEngine());
+            var lua = Game.Lua.CreateEngine();
 
-            Assert.That(engine.EvaluateCondition("os == nil and io == nil and dofile == nil", null, out var isolated), Is.True);
-            Assert.That(isolated, Is.True);
-            Assert.That(engine.EvaluateCondition("GameState.Story.Set == nil and GameState.Player.Skills.TryLevelUp == nil", null, out var readOnly), Is.True);
-            Assert.That(readOnly, Is.True);
+            Assert.That(lua.EvaluateCondition("os == nil and io == nil and dofile == nil"), Is.True);
+            Assert.That(lua.EvaluateCondition("GameState.Story.Set == nil and GameState.Player.Skills.TryLevelUp == nil"), Is.True);
         }
 
         [LuaModule("Unsupported")]

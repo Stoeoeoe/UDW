@@ -15,13 +15,10 @@ import { decodeTileRef, encodeTileRef } from './tileRef';
 import type { Project } from '../types/schema';
 
 describe('resource namespaces', () => {
-  it('uses document metadata for resource file types and dialogue exports', () => {
+  it('uses document metadata for resource file types', () => {
     expect(getResourceDefinition('items', 'food.vitm')?.kind).toBe('item');
     expect(getResourceDefinition('characters', 'villager.character.json')?.kind).toBe('character');
-    expect(getResourceDefinition('dialogues', 'intro.runtime.dialogue.json')?.kind).toBe(
-      'dialogue-runtime',
-    );
-    expect(getResourceDefinition('dialogues', 'intro.i18n.json')?.kind).toBe('dialogue-i18n');
+    expect(getResourceDefinition('dialogues', 'intro.dialogue.json')?.kind).toBe('dialogue');
     expect(getResourceDefinition('characters', 'notes.json')).toBeUndefined();
   });
 

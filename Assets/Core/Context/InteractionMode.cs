@@ -2,12 +2,10 @@ namespace Core.Context
 {
     public enum InteractionMode
     {
-        None,
-        Tool,
-        Gift,
-        DialogueReady,
-        DialogueInProgress,
-        PlantSeed,
-        Interact
+        None = 0,
+        Tool = 1,
+        Gift = 2,
+        PlantSeed = 5,
+        Interact = 6
     }
 }

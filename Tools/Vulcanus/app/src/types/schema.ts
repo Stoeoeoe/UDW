@@ -62,8 +62,6 @@ export interface Project {
   locationMetadataDefinitions?: PropertyDefinition[];
   // Optional authoring declarations for persisted GameState.Story values.
   storyValues?: StoryValueDefinition[];
-  // Dialogue content categories.
-  dialogueTypes?: DialogueType[];
   /** The game's light, shared by every map. */
   gameLight?: import('../lib/gameLight').GameLight;
 }
@@ -193,6 +191,8 @@ export interface MapRelief {
    * like the ground weights. A cell is rock where its rock stands above the ground; 0 is no rock. Absent: no rock.
    */
   rockHeights?: number[];
+  /** Each cell's rock type id, in the same order; '' where the rock height is 0. With `rockHeights`, always. */
+  rockTypes?: string[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -583,20 +583,15 @@ export interface ProjectTag {
   description?: string;
 }
 
-export interface DialogueType {
-  id: string;
-  name: string;
-  description?: string;
-}
-
 export interface DialogueNodeEditorMeta {
   branchId?: string;
   parentChoiceNodeId?: string;
   parentOptionId?: string;
   branchOrder?: number;
+  position?: { x: number; y: number };
 }
 
-export type DialogueNodeType = 'line' | 'choice' | 'action' | 'jump' | 'comment' | 'end';
+export type DialogueNodeType = 'line' | 'choice' | 'action' | 'jump' | 'comment';
 
 export interface DialogueNodeBase {
   id: string;
@@ -643,37 +638,15 @@ export interface DialogueCommentNode extends DialogueNodeBase {
   text: string;
 }
 
-export interface DialogueEndNode extends DialogueNodeBase {
-  type: 'end';
-}
-
 export type DialogueNode =
   | DialogueLineNode
   | DialogueChoiceNode
   | DialogueActionNode
   | DialogueJumpNode
-  | DialogueCommentNode
-  | DialogueEndNode;
-
-export interface DialogueI18nMessage {
-  msgKey: string;
-  text: string;
-  nodeId: string;
-  sourceType: 'line' | 'choiceOption';
-  optionId?: string;
-}
-
-export interface DialogueI18nExport {
-  dialogueId: string;
-  dialogueName: string;
-  generatedAt: string;
-  messages: DialogueI18nMessage[];
-}
+  | DialogueCommentNode;
 
 export interface DialogueDocument extends NamedEditorResource {
   version: number;
-  oneShot: boolean;
-  dialogueTypeId?: string;
   startNodeId: string;
   tags: string[];
   createdAt: string;

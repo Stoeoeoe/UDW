@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Core.Common;
 
-namespace Interaction.Dialog
+namespace Interaction.Dialogue
 {
     public sealed class TypewriterSoundValidator : ScriptableObjectValidator<TypewriterSound>
     {

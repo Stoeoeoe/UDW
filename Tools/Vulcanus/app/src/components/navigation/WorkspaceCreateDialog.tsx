@@ -27,8 +27,6 @@ export const WorkspaceCreateDialog: React.FC<{
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
 }> = ({ state, onClose, onOpenDocument }) => {
   const toast = useToast();
-  const projectDialogueTypes = useEditorStore((s) => s.project?.dialogueTypes);
-  const dialogueTypes = projectDialogueTypes ?? [];
 
   const handleCreateDialogue = React.useCallback(
     async (values: MetadataDraft, folderPath: string) => {
@@ -130,7 +128,7 @@ export const WorkspaceCreateDialog: React.FC<{
         isOpen
         onClose={onClose}
         mode="create"
-        initialValues={{ name: '', oneShot: false, dialogueTypeId: '' }}
+        initialValues={{ name: '' }}
         onApply={(values) => {
           void handleCreateDialogue(values, state.folderPath).catch((error) => {
             toast({
@@ -140,7 +138,6 @@ export const WorkspaceCreateDialog: React.FC<{
             });
           });
         }}
-        dialogueTypes={dialogueTypes}
       />
     );
   }

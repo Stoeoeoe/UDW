@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { validateCutsceneTriggers } from './cutscenes';
 import type { Cutscene } from '../types/cutscene';
 import { fileSystem } from './fileSystem';
-import { DialogueDocument, Map as GameMap, Project, Tileset } from '../types/schema';
+import { Map as GameMap, Project, Tileset } from '../types/schema';
 import { serializeMap } from './mapMigration';
 import { serializeTileset } from './tilesetMigration';
 import { useAppSettingsStore } from '../store/useAppSettingsStore';
@@ -176,7 +176,6 @@ export const useSaveStore = create<SaveStore>((set) => ({
 
 const mapSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let projectSaveTimer: ReturnType<typeof setTimeout> | null = null;
-const dialogueDocSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const tilesetSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const resourceSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -406,33 +405,6 @@ export async function saveTilesetImmediate(tileset: Tileset): Promise<void> {
   }
 }
 
-export function saveDialogueDebounced(dialogue: DialogueDocument): void {
-  const existing = dialogueDocSaveTimers.get(dialogue.id);
-  if (existing) clearTimeout(existing);
-
-  const timeoutId = setTimeout(async () => {
-    await saveDialogueImmediate(dialogue);
-    dialogueDocSaveTimers.delete(dialogue.id);
-  }, DEBOUNCE_DELAY);
-
-  dialogueDocSaveTimers.set(dialogue.id, timeoutId);
-}
-
-export async function saveDialogueImmediate(dialogue: DialogueDocument): Promise<void> {
-  try {
-    await fileSystem.saveJson(
-      resourceRegistry.dialogue.folder,
-      resourceFileKey('dialogue', dialogue.id),
-      {
-        $schema: resourceSchemaPath('dialogue'),
-        ...dialogue,
-      },
-    );
-  } catch (error) {
-    console.error('Failed to save dialogue document:', error);
-  }
-}
-
 export async function flushPendingSaves(): Promise<void> {
   for (const timer of resourceSaveTimers.values()) clearTimeout(timer);
   resourceSaveTimers.clear();
@@ -444,11 +416,6 @@ export async function flushPendingSaves(): Promise<void> {
     clearTimeout(projectSaveTimer);
     projectSaveTimer = null;
   }
-
-  for (const timer of dialogueDocSaveTimers.values()) {
-    clearTimeout(timer);
-  }
-  dialogueDocSaveTimers.clear();
 
   for (const timer of tilesetSaveTimers.values()) {
     clearTimeout(timer);

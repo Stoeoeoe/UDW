@@ -3,7 +3,6 @@
   "version": 1,
   "id": "test:fabia_greeting",
   "name": "Fabia — Greeting",
-  "oneShot": false,
   "startNodeId": "line-1",
   "tags": [
     "fabia",

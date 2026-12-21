@@ -8,7 +8,7 @@ using Core.Equipment;
 using Core.Inventory;
 using Core.Items;
 using Core.Shops;
-using Interaction.Dialog;
+using Interaction.Dialogue;
 using Interaction.Tools;
 using NUnit.Framework;
 using Plants;

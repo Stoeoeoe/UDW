@@ -106,12 +106,7 @@ MonoBehaviour:
   ExitFeedback: {fileID: 0}
   DestroyWhenUsedUp: 0
   dialogueId: 
-  options:
-    CanMoveWhileTalking: 0
-    RotateDialogueStarterTowardsTarget: 1
-    RotateTargetTowardsDialogueStarter: 1
-    ReturnDialogueStarterRotationAfterDialogue: 0
-    ReturnDialogueTargetRotationAfterDialogue: 1
+  canMoveWhileTalking: 0
 --- !u!1001 &9123319117234000259
 PrefabInstance:
   m_ObjectHideFlags: 0

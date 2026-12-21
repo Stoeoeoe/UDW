@@ -3,7 +3,6 @@ using Core.Dialogue.Vulcanus;
 using Core.Quests;
 using Core.Routines;
 using Core.Scripting;
-using Interaction.Dialog;
 using UI.Shared;
 using UnityEngine;
 using VContainer;
@@ -15,18 +14,18 @@ namespace Interaction.Dialogue
         public override InteractionVerb Verb => InteractionVerb.Talk;
 
         [SerializeField] private string dialogueId;
-        [SerializeField] private DialogueOptions options = new();
+        [SerializeField, Tooltip("When set, the character can keep moving while this dialogue is open.")]
+        private bool canMoveWhileTalking;
         [Inject] private VulcanusDialogueRunner _dialogue;
         [Inject] private QuestService _quests;
         [Inject] private LuaRuntime _lua;
         [Inject] private QuestSettings _questSettings;
-        private SpriteRenderer _questMark;
+        private NpcQuestMark _questMark;
         private VulcanusDialogueExecutionContext _conversation;
         private GameCharacter _character;
         private GameCharacter Character => _character ??= GetComponentInParent<GameCharacter>();
 
         public string DialogueId => dialogueId;
-        public DialogueOptions Options => options;
 
         /// <summary>Set while the character has no time to talk, such as a routine character running too late.</summary>
         public bool Busy { get; set; }
@@ -41,6 +40,32 @@ namespace Interaction.Dialogue
         /// never overwritten, so the character returns to it afterwards.
         /// </summary>
         private bool _silent;
+
+        private void Start() => EnsureQuestMark();
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            EnsureQuestMark();
+        }
+
+        protected override void OnDisable()
+        {
+            DisposeQuestMark();
+            base.OnDisable();
+        }
+
+        private void EnsureQuestMark()
+        {
+            if (_questMark != null || _quests == null || !Character) return;
+            _questMark = new NpcQuestMark(Character, _quests, _questSettings);
+        }
+
+        private void DisposeQuestMark()
+        {
+            _questMark?.Dispose();
+            _questMark = null;
+        }
 
         private string DialogueToPlay(out QuestConversation quest, out string source)
         {
@@ -76,27 +101,6 @@ namespace Interaction.Dialogue
         /// <summary>Whether a conversation started by talking to this character is still running.</summary>
         public bool IsTalking => _conversation != null && _dialogue.ActiveContext == _conversation;
 
-        /// <summary>A character with something for an active quest shows the quest mark above their head.</summary>
-        private void LateUpdate()
-        {
-            var marked = Character && _quests.HasObjectiveFor(Character.CharacterId);
-            if (marked && !_questMark) _questMark = CreateQuestMark();
-            if (_questMark) _questMark.enabled = marked;
-        }
-
-        private SpriteRenderer CreateQuestMark()
-        {
-            var mark = new GameObject("Quest mark");
-            mark.transform.SetParent(Character.Graphics, false);
-            mark.transform.localPosition = _questSettings.markOffset;
-            var renderer = mark.AddComponent<SpriteRenderer>();
-            renderer.sprite = _questSettings.markIcon;
-            var body = Character.Graphics.GetComponentInChildren<SpriteRenderer>();
-            renderer.sortingLayerID = body.sortingLayerID;
-            renderer.sortingOrder = body.sortingOrder + 100;
-            return renderer;
-        }
-
         protected override bool Interact(GameCharacter instigator)
         {
             var runner = _dialogue;
@@ -104,7 +108,7 @@ namespace Interaction.Dialogue
                 return false;
 
             // The runner stops game time for every dialogue.
-            var pause = options.CanMoveWhileTalking ? ScreenPauseMode.None : ScreenPauseMode.Character;
+            var pause = canMoveWhileTalking ? ScreenPauseMode.None : ScreenPauseMode.Character;
             var id = DialogueToPlay(out var quest, out var source);
             // A quest objective is met only by a conversation that reaches its end.
             if (!runner.StartDialogue(id, instigator, pause, quest == null ? null : () => _quests.CompleteConversation(quest), source))

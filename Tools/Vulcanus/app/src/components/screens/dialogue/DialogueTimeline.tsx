@@ -55,8 +55,6 @@ const DIALOGUE_SURFACES = {
   jumpBg: '#2a2618',
   jumpLine: '#5c5431',
   jumpChipBg: '#171406',
-  endBg: '#2d1b20',
-  endLine: '#6b2734',
   choiceBg: '#252c37',
   appendBg: '#202631',
 };
@@ -153,7 +151,6 @@ export const DialogueTimeline: React.FC<DialogueTimelineProps> = ({
     const isComment = node.type === 'comment';
     const isJump = node.type === 'jump';
     const isAction = node.type === 'action';
-    const isEnd = node.type === 'end';
 
     const typeColor =
       node.type === 'line'
@@ -164,9 +161,7 @@ export const DialogueTimeline: React.FC<DialogueTimelineProps> = ({
             ? 'green.300'
             : node.type === 'jump'
               ? 'yellow.300'
-              : node.type === 'comment'
-                ? 'gray.400'
-                : 'red.300';
+              : 'gray.400';
 
     return (
       <SequenceCard
@@ -339,16 +334,6 @@ export const DialogueTimeline: React.FC<DialogueTimelineProps> = ({
             {node.text || '(empty comment)'}
           </Text>
         )}
-
-        {isEnd && (
-          <Flex align="center" gap={2}>
-            <Box w="full" h="1px" bg={DIALOGUE_SURFACES.endLine} />
-            <Text fontSize="10px" color="red.300" flexShrink={0} fontFamily="mono">
-              END
-            </Text>
-            <Box w="full" h="1px" bg={DIALOGUE_SURFACES.endLine} />
-          </Flex>
-        )}
       </SequenceCard>
     );
   };
@@ -379,14 +364,6 @@ export const DialogueTimeline: React.FC<DialogueTimelineProps> = ({
   return (
     <VStack align="stretch" spacing={0} h="full" overflow="hidden" bg="editorWorkspaceBg">
       <SequenceToolbar>
-        <Badge colorScheme={selectedDialogue.oneShot ? 'purple' : 'green'} flexShrink={0}>
-          {selectedDialogue.oneShot ? 'one-shot' : 'repeatable'}
-        </Badge>
-        {!isTimelineHeaderCollapsed && selectedDialogue.dialogueTypeId?.trim() && (
-          <Badge colorScheme="cyan" variant="subtle" fontFamily="mono" maxW="160px" isTruncated>
-            {selectedDialogue.dialogueTypeId}
-          </Badge>
-        )}
         {!isTimelineHeaderCollapsed && !!selectedDialogue.tags.length && (
           <Text fontSize="11px" color="gray.500" noOfLines={1} flexShrink={1} minW={0}>
             {selectedDialogue.tags.join(', ')}

@@ -50,14 +50,10 @@ export const DialogueSelect: React.FC<{
   newFolder,
   emptyLabel,
 }) => {
-  const dialogues = useEditorStore((state) => state.dialogues);
-  const dialogueTypes = useEditorStore((state) => state.project?.dialogueTypes) ?? [];
+  const dialogues = useEditorStore((s) => s.dialogues);
   const toast = useToast();
   const [creating, setCreating] = useState(false);
-  const initialValues = useMemo<MetadataDraft>(
-    () => ({ name: newName, oneShot: false, dialogueTypeId: '' }),
-    [newName],
-  );
+  const initialValues = useMemo<MetadataDraft>(() => ({ name: newName }), [newName]);
   const name = (id: string) => dialogues.get(id)?.name ?? id;
   const known = !value || dialogues.has(value);
 
@@ -122,7 +118,6 @@ export const DialogueSelect: React.FC<{
         initialValues={initialValues}
         onApply={(values) => void create(values, false)}
         onApplyAndOpen={(values) => void create(values, true)}
-        dialogueTypes={dialogueTypes}
       />
     </HStack>
   );

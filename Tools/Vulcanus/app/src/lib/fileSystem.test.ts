@@ -59,7 +59,7 @@ describe('namespaced file persistence', () => {
     expect(fs.resolveFilename('', 'game.vproj')).toBe('game.vproj');
   });
 
-  it('filters companion exports and preserves their original filename casing', async () => {
+  it('loads canonical dialogue files and preserves original filename casing on save', async () => {
     const { fs, invoke } = setup([
       {
         filename: 'Intro.dialogue.json',
@@ -70,20 +70,14 @@ describe('namespaced file persistence', () => {
           nodes: [],
         },
       },
-      {
-        filename: 'Intro.runtime.dialogue.json',
-        data: { id: 'base:intro', name: 'Intro', nodes: [] },
-      },
-      { filename: 'Intro.i18n.json', data: { dialogueId: 'base:intro', messages: [] } },
     ]);
     await fs.openProject();
     expect(await fs.loadAllDialogues()).toHaveLength(1);
-    await fs.saveJson('dialogues', 'base:intro.runtime.dialogue.json', { id: 'base:intro' });
+    await fs.saveJson('dialogues', 'base:intro.dialogue.json', { id: 'base:intro' });
     expect(invoke).toHaveBeenLastCalledWith(
       'app:fs-write-json',
-      expect.objectContaining({ filename: 'Intro.runtime.dialogue.json' }),
+      expect.objectContaining({ filename: 'Intro.dialogue.json' }),
     );
-    expect(fs.resolveFilename('dialogues', 'base:intro.i18n.json')).toBe('Intro.i18n.json');
   });
 
   it('rejects resource collisions rather than silently overwriting an entry', async () => {

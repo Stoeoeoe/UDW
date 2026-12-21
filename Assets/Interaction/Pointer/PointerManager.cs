@@ -3,7 +3,6 @@ using Core.Context;
 using Core.Location;
 using Core.World;
 using Core.Tile;
-using Interaction.Dialogue;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using PixelPerfectCamera = UnityEngine.Rendering.Universal.PixelPerfectCamera;
@@ -101,13 +100,6 @@ namespace Interaction.Pointer
                 case InteractionMode.Tool:
                     SetCursorMode(PointerMode.UseTool);
                     break;
-                case InteractionMode.DialogueReady:
-                    if (snapshot.ActionableInteractable is ShowVulcanusDialogueInteractable)
-                    {
-                        SetCursorMode(PointerMode.Dialogue);
-                        break;
-                    }
-                    goto default;
                 default:
                     SetCursorMode(PointerMode.Default);
                     break;

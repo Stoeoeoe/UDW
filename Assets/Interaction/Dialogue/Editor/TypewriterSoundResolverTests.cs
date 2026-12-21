@@ -1,4 +1,4 @@
-using Interaction.Dialog;
+using Interaction.Dialogue;
 using Core.Catalogs;
 using System;
 using Character;
@@ -8,7 +8,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 using TestConfiguration = Core.Common.Editor.ConfigurationTestData;
 
-namespace Interaction.Dialog.Editor
+namespace Interaction.Dialogue.Editor
 {
     public sealed class TypewriterSoundResolverTests
     {

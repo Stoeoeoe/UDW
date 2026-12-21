@@ -8,7 +8,6 @@
     "version",
     "id",
     "name",
-    "oneShot",
     "startNodeId",
     "tags",
     "createdAt",
@@ -33,13 +32,6 @@
     },
     "folderPath": {
       "type": "string"
-    },
-    "oneShot": {
-      "type": "boolean"
-    },
-    "dialogueTypeId": {
-      "type": "string",
-      "pattern": "^(?:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"
     },
     "startNodeId": {
       "type": "string",
@@ -73,7 +65,7 @@
       "properties": {
         "branchId": {
           "type": "string",
-          "pattern": "^(?:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?)?$"
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9_.:-]*[a-z0-9_-])?)?$"
         },
         "parentChoiceNodeId": {
           "type": "string",
@@ -86,6 +78,15 @@
         "branchOrder": {
           "type": "integer",
           "minimum": 0
+        },
+        "position": {
+          "type": "object",
+          "required": ["x", "y"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" }
+          }
         }
       }
     },
@@ -240,24 +241,6 @@
             },
             "text": {
               "type": "string"
-            },
-            "editor": {
-              "$ref": "#/$defs/DialogueNodeEditorMeta"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "required": ["id", "type"],
-          "additionalProperties": false,
-          "properties": {
-            "id": {
-              "type": "string",
-              "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
-            },
-            "type": {
-              "type": "string",
-              "enum": ["end"]
             },
             "editor": {
               "$ref": "#/$defs/DialogueNodeEditorMeta"

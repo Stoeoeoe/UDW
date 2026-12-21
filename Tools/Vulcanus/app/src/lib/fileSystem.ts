@@ -359,7 +359,6 @@ export class FileSystemManager {
       resourceRegistry.dialogue.folder,
       resourceRegistry.dialogue.extension,
       true,
-      resourceRegistry['dialogue-runtime'].extension,
     );
     return entries.filter(isDialogueSourceDocument);
   }

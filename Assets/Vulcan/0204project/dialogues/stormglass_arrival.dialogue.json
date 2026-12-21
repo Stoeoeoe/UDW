@@ -3,7 +3,6 @@
   "version": 1,
   "id": "base:stormglass_arrival",
   "name": "Stormglass — Keep to the Path",
-  "oneShot": false,
   "startNodeId": "line-1",
   "tags": [
     "stormglass",

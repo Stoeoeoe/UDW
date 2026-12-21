@@ -24,11 +24,6 @@ namespace Core.Dialogue.Vulcanus
         void OnDialogueFinished(VulcanusDialogueExecutionContext context);
     }
 
-    public interface IDialogueAdvanceHandler
-    {
-        bool TryAdvanceDialogue();
-    }
-
     public class VulcanusDialogueExecutionContext
     {
         public VulcanusDialogueAsset CurrentDialogue { get; internal set; }

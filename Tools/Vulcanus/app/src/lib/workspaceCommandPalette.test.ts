@@ -61,7 +61,6 @@ describe('workspaceCommandPalette', () => {
         version: 1,
         id: 'intro',
         name: 'Intro Conversation',
-        oneShot: false,
         startNodeId: 'step_1',
         tags: [],
         createdAt: '2026-04-23T00:00:00.000Z',

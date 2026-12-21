@@ -90,11 +90,11 @@ namespace Core.Dialogue.Vulcanus.Editor
 
         private void Start(bool choice = false, string speaker = "")
         {
-            var entry = choice
-                ? "{ id: 'entry', type: 'choice', options: [{ id: 'yes', text: 'Yes', targetNodeId: 'end' }] }"
-                : $"{{ id: 'entry', type: 'line', speaker: '{speaker}', text: 'A line of dialogue.', next: 'end' }}";
+            var nodes = choice
+                ? "{ id: 'entry', type: 'choice', options: [{ id: 'yes', text: 'Yes', targetNodeId: 'done' }] }, { id: 'done', type: 'action', lua: '' }"
+                : $"{{ id: 'entry', type: 'line', speaker: '{speaker}', text: 'A line of dialogue.' }}";
             var dialogue = VulcanusJson.Populate(Game.Asset<VulcanusDialogueAsset>(),
-                $"{{ id: 'test:dialogue', startNodeId: 'entry', nodes: [{entry}, {{ id: 'end', type: 'end' }}] }}");
+                $"{{ id: 'test:dialogue', startNodeId: 'entry', nodes: [{nodes}] }}");
             _catalog.Synchronize(_catalog.Entries.Where(entry => entry.Definition is not VulcanusDialogueAsset)
                 .Select(entry => entry.Definition).Append(dialogue));
             Assert.That(_runner.StartDialogue(dialogue.Id, _character), Is.True);

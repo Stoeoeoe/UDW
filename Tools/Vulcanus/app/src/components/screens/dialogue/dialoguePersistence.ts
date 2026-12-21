@@ -4,35 +4,26 @@ import {
   resourceSchemaPath,
 } from '../../../lib/resourceRegistry';
 import { fileSystem } from '../../../lib/fileSystem';
-import { DialogueDocument } from '../../../types/schema';
-import { buildI18nExport, toRuntimeDialogue } from './dialogueUtils';
+import { useSaveStore } from '../../../lib/saveManager';
+import type { DialogueDocument } from '../../../types/schema';
 
-export async function loadSortedDialogues(): Promise<DialogueDocument[]> {
-  const loadedDialogues = await fileSystem.loadAllDialogues();
-  return [...loadedDialogues].sort((left, right) => left.name.localeCompare(right.name));
-}
-
-export async function saveDialogueArtifacts(dialogue: DialogueDocument): Promise<void> {
-  await fileSystem.saveJson(
-    resourceRegistry.dialogue.folder,
-    resourceFileKey('dialogue', dialogue.id),
-    {
-      $schema: resourceSchemaPath('dialogue'),
-      ...dialogue,
-    },
-  );
-
-  await fileSystem.saveJson(
-    resourceRegistry.dialogue.folder,
-    resourceFileKey('dialogue-runtime', dialogue.id),
-    {
-      ...toRuntimeDialogue(dialogue),
-    },
-  );
-
-  await fileSystem.saveJson(
-    resourceRegistry.dialogue.folder,
-    resourceFileKey('dialogue-i18n', dialogue.id),
-    buildI18nExport(dialogue),
-  );
+/** Canonical single-file persistence for a dialogue document (*.dialogue.json). */
+export async function saveDialogue(dialogue: DialogueDocument): Promise<void> {
+  const unit = `dialogue:${dialogue.id}`;
+  const saves = useSaveStore.getState();
+  saves.markSaving(unit);
+  try {
+    await fileSystem.saveJson(
+      resourceRegistry.dialogue.folder,
+      resourceFileKey('dialogue', dialogue.id),
+      {
+        $schema: resourceSchemaPath('dialogue'),
+        ...dialogue,
+      },
+    );
+    saves.markSaved(unit);
+  } catch (error) {
+    saves.markError(unit, error instanceof Error ? error.message : String(error));
+    throw error;
+  }
 }

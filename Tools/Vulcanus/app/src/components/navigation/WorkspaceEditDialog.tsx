@@ -1,4 +1,3 @@
-import { resourceFileKey, resourceRegistry } from '../../lib/resourceRegistry';
 import React from 'react';
 import { useToast } from '@chakra-ui/react';
 import { WorkspaceDocument } from '../../types/workspace';
@@ -11,12 +10,10 @@ import {
   submitEditorResourceMetadata,
   createEditorResourceDocument,
 } from '../../lib/editorResourceTypes';
-import { saveDialogueImmediate } from '../../lib/saveManager';
-import { buildI18nExport, toRuntimeDialogue } from '../screens/dialogue/dialogueUtils';
+import { saveDialogue } from '../screens/dialogue/dialoguePersistence';
 import { CreateDialogueDialog } from '../screens/dialogue/CreateDialogueDialog';
 import { ResourceMetadataFormDialog } from '../common/ResourceMetadataFormDialog';
 import { TilesetMetadataDialog } from '../tileset/TilesetMetadataDialog';
-import { fileSystem } from '../../lib/fileSystem';
 
 export type EditDialogState = { document: WorkspaceDocument } | null;
 
@@ -123,8 +120,6 @@ const DialogueMetadataDialog: React.FC<{
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
 }> = ({ document, onClose, onOpenDocument }) => {
   const dialogue = useEditorStore((s) => s.dialogues.get(document.dialogueId));
-  const projectDialogueTypes = useEditorStore((s) => s.project?.dialogueTypes);
-  const dialogueTypes = projectDialogueTypes ?? [];
   const toast = useToast();
 
   if (!dialogue) return null;
@@ -134,36 +129,17 @@ const DialogueMetadataDialog: React.FC<{
       isOpen
       onClose={onClose}
       mode="edit"
-      initialValues={{
-        name: dialogue.name,
-        oneShot: dialogue.oneShot,
-        dialogueTypeId: dialogue.dialogueTypeId ?? '',
-      }}
+      initialValues={{ name: dialogue.name }}
       onApply={(values) => {
         const updated = {
           ...dialogue,
           name: values.name.trim(),
-          oneShot: values.oneShot,
-          dialogueTypeId: values.dialogueTypeId.trim() || undefined,
           updatedAt: new Date().toISOString(),
         };
         useEditorStore.setState((draft) => {
           draft.dialogues.set(updated.id, updated);
         });
-        void saveDialogueImmediate(updated);
-        void fileSystem
-          .saveJson(
-            'dialogues',
-            resourceFileKey('dialogue-runtime', updated.id),
-            toRuntimeDialogue(updated),
-          )
-          .then(() =>
-            fileSystem.saveJson(
-              resourceRegistry.dialogue.folder,
-              resourceFileKey('dialogue-i18n', updated.id),
-              buildI18nExport(updated),
-            ),
-          )
+        void saveDialogue(updated)
           .then(() => {
             onOpenDocument(
               createEditorResourceDocument({
@@ -183,7 +159,6 @@ const DialogueMetadataDialog: React.FC<{
             });
           });
       }}
-      dialogueTypes={dialogueTypes}
     />
   );
 };

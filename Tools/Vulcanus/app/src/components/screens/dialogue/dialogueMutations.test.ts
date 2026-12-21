@@ -12,7 +12,6 @@ function createDialogue(overrides: Partial<DialogueDocument> = {}): DialogueDocu
     version: 1,
     id: 'intro',
     name: 'Intro',
-    oneShot: false,
     startNodeId: 'line_1',
     tags: [],
     createdAt: '2026-04-23T00:00:00.000Z',
@@ -82,14 +81,14 @@ describe('dialogueMutations', () => {
           msgKey: 'dlg.intro.02',
           editor: { parentChoiceNodeId: 'choice_1', parentOptionId: 'b', branchOrder: 1 },
         },
-        { id: 'end_1', type: 'end' },
+        { id: 'after_1', type: 'action', lua: '' },
       ],
     });
 
     const updated = removeNodeFromDialogue(dialogue, 'choice_1');
 
-    expect(updated.nodes.map((node) => node.id)).toEqual(['end_1']);
-    expect(updated.startNodeId).toBe('end_1');
+    expect(updated.nodes.map((node) => node.id)).toEqual(['after_1']);
+    expect(updated.startNodeId).toBe('after_1');
   });
 
   it('adds a choice option and can assign its target branch metadata', () => {

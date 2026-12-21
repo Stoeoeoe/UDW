@@ -1,20 +1,13 @@
 import {
   DialogueChoiceOption,
   DialogueDocument,
-  DialogueI18nExport,
-  DialogueType,
   DialogueNode,
   DialogueNodeEditorMeta,
   DialogueNodeType,
-  Project,
 } from '../../../types/schema';
-
-export type DialogueTab = 'timeline' | 'settings';
 
 export type MetadataDraft = {
   name: string;
-  oneShot: boolean;
-  dialogueTypeId: string;
 };
 
 export type ActionLuaValidation = {
@@ -86,13 +79,6 @@ export function suggestMsgKey(dialogueId: string, nodes: DialogueNode[], suffix 
   return `dlg.${dialogueId}.${seq}${suffix}`;
 }
 
-export function parseTags(tagsText: string): string[] {
-  return tagsText
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-}
-
 export function branchColor(branchOrder?: number): string {
   if (branchOrder === undefined || branchOrder < 0) return '#7c5cff';
   return BRANCH_COLORS[branchOrder % BRANCH_COLORS.length];
@@ -125,19 +111,12 @@ export function ensureValidStartNodeId(
   return getFirstNavigableNodeId(nodes) ?? candidateStartNodeId ?? 'step_1';
 }
 
-export function createEmptyDialogue(
-  id: string,
-  name: string,
-  oneShot: boolean,
-  dialogueTypeId: string,
-): DialogueDocument {
+export function createEmptyDialogue(id: string, name: string): DialogueDocument {
   const firstNodeId = 'step_1';
   return {
     version: 1,
     id,
     name,
-    oneShot,
-    dialogueTypeId: dialogueTypeId.trim() || undefined,
     startNodeId: firstNodeId,
     tags: [],
     createdAt: nowIso(),
@@ -151,100 +130,6 @@ export function createEmptyDialogue(
         next: null,
       },
     ],
-  };
-}
-
-export function buildI18nExport(dialogue: DialogueDocument): DialogueI18nExport {
-  const messages: DialogueI18nExport['messages'] = [];
-
-  for (const node of dialogue.nodes) {
-    if (node.type === 'line' && node.msgKey.trim()) {
-      messages.push({
-        msgKey: node.msgKey.trim(),
-        text: node.text,
-        nodeId: node.id,
-        sourceType: 'line',
-      });
-    }
-
-    if (node.type === 'choice') {
-      for (const option of node.options) {
-        if (!option.msgKey.trim()) continue;
-        messages.push({
-          msgKey: option.msgKey.trim(),
-          text: option.text,
-          nodeId: node.id,
-          optionId: option.id,
-          sourceType: 'choiceOption',
-        });
-      }
-    }
-  }
-
-  return {
-    dialogueId: dialogue.id,
-    dialogueName: dialogue.name,
-    generatedAt: nowIso(),
-    messages,
-  };
-}
-
-export function toRuntimeDialogue(dialogue: DialogueDocument): DialogueDocument {
-  const nodes = dialogue.nodes;
-  const nodeIdSet = new Set(nodes.map((node) => node.id));
-
-  const sanitizedNodes = nodes.map((node) => {
-    if (node.type === 'line') {
-      return {
-        ...node,
-        editor: undefined,
-        next: node.next && nodeIdSet.has(node.next) ? node.next : null,
-      };
-    }
-
-    if (node.type === 'action') {
-      return {
-        ...node,
-        editor: undefined,
-        next: node.next && nodeIdSet.has(node.next) ? node.next : null,
-      };
-    }
-
-    if (node.type === 'choice') {
-      return {
-        ...node,
-        editor: undefined,
-        options: node.options.map((option) => ({
-          ...option,
-          condition: option.condition?.trim() ? option.condition : null,
-          targetNodeId: nodeIdSet.has(option.targetNodeId) ? option.targetNodeId : '',
-        })),
-      };
-    }
-
-    if (node.type === 'jump') {
-      const targetDialogueId = node.targetDialogueId?.trim() ? node.targetDialogueId : null;
-      return {
-        ...node,
-        editor: undefined,
-        targetDialogueId,
-        targetNodeId:
-          !targetDialogueId && !nodeIdSet.has(node.targetNodeId) ? '' : node.targetNodeId,
-      };
-    }
-
-    return {
-      ...node,
-      editor: undefined,
-    };
-  });
-
-  const startNodeId = ensureValidStartNodeId(sanitizedNodes, dialogue.startNodeId);
-
-  return {
-    ...dialogue,
-    startNodeId,
-    nodes: sanitizedNodes,
   };
 }
 
@@ -454,18 +339,10 @@ export function createNodeByType(
     };
   }
 
-  if (type === 'comment') {
-    return {
-      id,
-      type,
-      text: '',
-      editor: branchMeta,
-    };
-  }
-
   return {
     id,
-    type: 'end',
+    type: 'comment',
+    text: '',
     editor: branchMeta,
   };
 }
@@ -582,12 +459,4 @@ export function reorderNodeBlocks(
     }
   }
   return flattened;
-}
-
-export function getDialogueTypeById(
-  project: Project | null | undefined,
-  dialogueTypeId: string | null | undefined,
-): DialogueType | undefined {
-  if (!project || !dialogueTypeId) return undefined;
-  return project.dialogueTypes?.find((dialogueType) => dialogueType.id === dialogueTypeId);
 }

@@ -19,7 +19,6 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("layerDefinitions")] public List<LayerDefinitionDto> LayerDefinitions { get; set; } = new();
         [JsonProperty("entityTypes")] public List<EntityTypeDto> EntityTypes { get; set; } = new();
         [JsonProperty("tileMetadataDefinitions")] public List<PropertyDefinitionDto> TileMetadataDefinitions { get; set; } = new();
-        [JsonProperty("dialogueTypes")] public List<DialogueTypeDto> DialogueTypes { get; set; } = new();
     }
 
     internal class ItemDto

@@ -1,4 +1,3 @@
-using Interaction.Dialogue;
 using Plants;
 
 namespace Core.Context
@@ -14,16 +13,8 @@ namespace Core.Context
             if (context.Character.Occupation.IsOccupied) return InteractionMode.None;
 
             // The same target is used by the action: ready pointer target, then ready proximity target.
-            var interactable = context.ActionableInteractable;
-            if (interactable)
-            {
-                return interactable switch
-                {
-                    ShowVulcanusDialogueInteractable when string.IsNullOrEmpty(context.CurrentConversation) => InteractionMode.DialogueReady,
-                    ShowVulcanusDialogueInteractable when !string.IsNullOrEmpty(context.CurrentConversation) => InteractionMode.DialogueInProgress,
-                    _ => InteractionMode.Interact
-                };
-            }
+            if (context.ActionableInteractable)
+                return InteractionMode.Interact;
 
             // Next priority: tool in hand
             if (context.CurrentTool != null)

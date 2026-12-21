@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Core.Context;
+using Core.Dialogue.Vulcanus;
 using Core.Location;
 using Core.Scripting;
 using Core.Spawning;
@@ -21,6 +22,7 @@ namespace Core.Game
         private readonly GameClock _clock;
         private readonly CharacterManager _characters;
         private readonly PlayerInteractionContext _interaction;
+        private readonly VulcanusDialogueRunner _dialogue;
         private readonly LevelManager _level;
         private readonly PlayerSettings _player;
         // Reserved for the development quick save; it never becomes the session's current slot.
@@ -28,10 +30,11 @@ namespace Core.Game
 
         public GameStateManager(GameState state, GameSaveService saves, CutsceneRunner cutsceneRunner,
             WorldObjectSpawner worldObjectSpawner, LocationContext location, GameClock clock, CharacterManager characters,
-            PlayerInteractionContext interaction, LevelManager level, PlayerSettings player)
+            PlayerInteractionContext interaction, VulcanusDialogueRunner dialogue, LevelManager level, PlayerSettings player)
         {
             _player = player;
             _interaction = interaction;
+            _dialogue = dialogue;
             _level = level;
             _level.LocationReady += OnLocationReady;
             _characters = characters;
@@ -114,7 +117,7 @@ namespace Core.Game
         /// <summary>Whether the player is free to quick save or quick load: no cutscene, overnight sequence, dialogue, open screen or transition.</summary>
         public bool CanSaveOrLoadNow =>
             _location.SceneReady && !_cutsceneRunner.IsRunning && !_clock.IsOvernight &&
-            _interaction.CurrentSnapshot.CanInteractWithWorld && string.IsNullOrEmpty(_interaction.CurrentSnapshot.CurrentConversation);
+            _interaction.CurrentSnapshot.CanInteractWithWorld && !_dialogue.IsDialogueActive;
 
         /// <summary>Saves to the reserved quick-save slot, leaving <see cref="CurrentSlot"/> alone; false when not allowed right now.</summary>
         public bool QuickSave()

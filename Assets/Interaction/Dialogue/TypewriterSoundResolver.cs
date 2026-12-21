@@ -2,7 +2,7 @@ using Core.Catalogs;
 using System;
 using Character;
 
-namespace Interaction.Dialog
+namespace Interaction.Dialogue
 {
     public sealed class TypewriterSoundResolver
     {

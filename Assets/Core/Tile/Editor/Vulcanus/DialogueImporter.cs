@@ -1,6 +1,5 @@
 using Core.Catalogs;
 using System;
-using System.IO;
 using System.Linq;
 using Core.Dialogue.Vulcanus;
 using UnityEditor;
@@ -9,19 +8,13 @@ using UnityEngine;
 
 namespace Core.Tile.Editor.Vulcanus
 {
-    /// <summary>Imports *.runtime.dialogue.json, with the texts of its sibling .i18n.json, into a <see cref="VulcanusDialogueAsset"/>.</summary>
+    /// <summary>Imports *.dialogue.json into a <see cref="VulcanusDialogueAsset"/>.</summary>
     internal static class DialogueImporter
     {
-        private const string Extension = ".runtime.dialogue.json";
+        private const string Extension = ".dialogue.json";
 
-        public static void ImportDialogue(AssetImportContext ctx)
-        {
-            var dialogue = VulcanusJson.Import<VulcanusDialogueAsset>(ctx, "dialogue", definition => definition.Id);
-            var i18nPath = ctx.assetPath[..^Extension.Length] + ".i18n.json";
-            if (!File.Exists(i18nPath)) return;
-            VulcanusImportHelpers.AddDependency(ctx, i18nPath);
-            VulcanusJson.Fill(dialogue, VulcanusSchema.ReadChecked(i18nPath, "dialogue-i18n"));
-        }
+        public static void ImportDialogue(AssetImportContext ctx) =>
+            VulcanusJson.Import<VulcanusDialogueAsset>(ctx, "dialogue", definition => definition.Id);
 
         /// <summary>Before play/build: every dialogue imported, and jumps into other dialogues reach enabled ones.</summary>
         internal static void ValidateSources()

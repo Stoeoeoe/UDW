@@ -21,7 +21,7 @@ namespace Core.Dialogue.Vulcanus
 
         private readonly DefinitionCatalog _catalog;
         private readonly IDialoguePresenter _presenter;
-        private readonly VulcanusLuaDialogueScriptEngine _scriptEngine;
+        private readonly VulcanusLuaEngine _lua;
         private readonly GameClock _clock;
         private CancellationTokenSource _cancellation;
         private VulcanusDialogueExecutionContext _activeContext;
@@ -32,7 +32,7 @@ namespace Core.Dialogue.Vulcanus
             _catalog = catalog;
             _clock = clock;
             _presenter = presenter;
-            _scriptEngine = new VulcanusLuaDialogueScriptEngine(lua.CreateEngine());
+            _lua = lua.CreateEngine();
             _presenter.Dismissed += StopDialogue;
         }
 
@@ -85,9 +85,6 @@ namespace Core.Dialogue.Vulcanus
             CloseDialogue(context);
         }
 
-        public bool TryAdvanceActiveDialogue() =>
-            IsDialogueActive && _presenter is IDialogueAdvanceHandler handler && handler.TryAdvanceDialogue();
-
         // Entry point of the flow: presenters and Lua failures are logged, and cancellation is an expected way to end.
         private async void Run(VulcanusDialogueAsset dialogue, VulcanusDialogueNode startNode, GameCharacter instigator,
             ScreenPauseMode? pauseWhileOpen, string debugSource)
@@ -128,17 +125,10 @@ namespace Core.Dialogue.Vulcanus
                         return;
                     }
 
-                    if (!currentNode.IsExecutable)
-                    {
-                        context.CurrentDialogue.TryGetExecutableNodeAfter(currentNode.Id, out currentNode);
-                        continue;
-                    }
-
                     switch (currentNode)
                     {
                         case VulcanusDialogueLineNode line:
-                            var text = context.CurrentDialogue.ResolveLocalizedText(line.MsgKey, line.Text);
-                            await _presenter.PresentLine(line, text, context, token);
+                            await _presenter.PresentLine(line, line.Text ?? string.Empty, context, token);
                             stepsWithoutInput = 0;
                             currentNode = ResolveLocalNode(context.CurrentDialogue, line.Next);
                             break;
@@ -169,10 +159,6 @@ namespace Core.Dialogue.Vulcanus
                             currentNode = RunJump(jump, context);
                             break;
 
-                        case VulcanusDialogueEndNode:
-                            currentNode = null;
-                            break;
-
                         default:
                             Debug.LogError($"Unsupported dialogue node type '{currentNode.GetType().Name}'.");
                             return;
@@ -194,11 +180,31 @@ namespace Core.Dialogue.Vulcanus
             if (string.IsNullOrWhiteSpace(actionNode.Lua))
                 return true;
 
-            if (_scriptEngine.ExecuteAction(actionNode.Lua, context))
+            try
+            {
+                _lua.Execute(actionNode.Lua);
                 return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"[VulcanusDialogueRunner] Action node '{actionNode.Id}' failed in '{context?.CurrentDialogue?.Id}': {exception}");
+                return false;
+            }
+        }
 
-            Debug.LogError($"[VulcanusDialogueRunner] Action node '{actionNode.Id}' failed.");
-            return false;
+        private bool EvaluateCondition(string conditionExpression, VulcanusDialogueExecutionContext context, out bool isVisible)
+        {
+            isVisible = false;
+            try
+            {
+                isVisible = _lua.EvaluateCondition(conditionExpression);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"[VulcanusDialogueRunner] Condition failed in '{context?.CurrentDialogue?.Id}': {exception}");
+                return false;
+            }
         }
 
         private VulcanusDialogueNode RunJump(VulcanusDialogueJumpNode jump, VulcanusDialogueExecutionContext context)
@@ -223,7 +229,7 @@ namespace Core.Dialogue.Vulcanus
                     visibleOptions.Add(option);
                     continue;
                 }
-                if (!_scriptEngine.EvaluateCondition(option.Condition, context, out var isVisible)) return false;
+                if (!EvaluateCondition(option.Condition, context, out var isVisible)) return false;
                 if (isVisible) visibleOptions.Add(option);
             }
             return true;

@@ -18,7 +18,6 @@ namespace Core.Context
         EquippableItem CurrentlyHeldItem,
         ConditionState? CharacterCondition,
         MovementState?  MovementState,
-        string CurrentConversation,
         UrTime CurrentTime,
         InteractionMode Mode
     )
@@ -51,7 +50,7 @@ namespace Core.Context
         {
             return new PlayerInteractionContextSnapshot(
                 false, null, null, null, null, null, null, null,
-                null, null, null, null, default
+                null, null, null, default
             );
         }
 
@@ -65,7 +64,6 @@ namespace Core.Context
             EquippableItem item,
             ConditionState? condition,
             MovementState? movement,
-            string conversation, 
             UrTime currentTime,
             bool worldInteractionBlocked = false,
             bool usesPointer = false)
@@ -81,7 +79,6 @@ namespace Core.Context
                 item,
                 condition,
                 movement,
-                conversation,
                 currentTime,
                 default
             ) { WorldInteractionBlocked = worldInteractionBlocked, UsesPointer = usesPointer };

@@ -69,9 +69,8 @@ namespace Core.Scripting.Editor
             _talk = CreateDialogue("fixture:talk", @"
                 { id: 'entry', type: 'line', text: 'Hello', next: 'choice' },
                 { id: 'choice', type: 'choice', options: [{ id: 'bye', text: 'Goodbye', targetNodeId: 'answer' }] },
-                { id: 'answer', type: 'action', lua: ""GameState.Story.Set('fixture:dialogue-choice', true)"", next: 'end' },
-                { id: 'end', type: 'end' }");
-            _end = CreateDialogue("fixture:end", "{ id: 'entry', type: 'end' }");
+                { id: 'answer', type: 'action', lua: ""GameState.Story.Set('fixture:dialogue-choice', true)"" }");
+            _end = CreateDialogue("fixture:end", "{ id: 'entry', type: 'action', lua: '' }");
             _error = CreateDialogue("fixture:error", @"{ id: 'entry', type: 'action', lua: ""error('Broken fixture script')"" }");
             // The fixture dialogues join the live catalog for this run and are removed again in TearDown.
             _catalog = LiveGame.Get<DefinitionCatalog>();
@@ -95,7 +94,7 @@ namespace Core.Scripting.Editor
             for (var frame = 0; frame < 3; frame++) { yield return null; run.Tick(Time.unscaledDeltaTime); }
             Assert.That(run.IsRunning, Is.True);
             Assert.That(_runner.ActiveContext.CurrentNode, Is.TypeOf<VulcanusDialogueLineNode>());
-            Assert.That(_runner.TryAdvanceActiveDialogue(), Is.True);
+            AdvanceDialogue();
             for (var frame = 0; frame < 10 && _runner.ActiveContext.CurrentNode is not VulcanusDialogueChoiceNode; frame++)
                 yield return null;
             Assert.That(_runner.ActiveContext.CurrentNode, Is.TypeOf<VulcanusDialogueChoiceNode>());
@@ -344,6 +343,14 @@ namespace Core.Scripting.Editor
         }
 
         private static bool RequestSkip(CutsceneRunner service) => (bool)Call(service, "RequestSkip");
+
+        private void AdvanceDialogue()
+        {
+            var overlay = _document.rootVisualElement.Q("dialogue-overlay");
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = overlay;
+            overlay.SendEvent(submit);
+        }
 
         private static void Submit(Button button)
         {
@@ -795,15 +802,14 @@ namespace Core.Scripting.Editor
                 { id: 'entry', type: 'line', text: 'May I enter?', next: 'choice' },
                 { id: 'choice', type: 'choice', options: [{ id: 'yes', text: 'Show invitation', targetNodeId: 'answer' }] },
                 { id: 'answer', type: 'action', lua: ""GameState.Story.Set('fixture:dialogue-choice', true)"", next: 'response' },
-                { id: 'response', type: 'line', text: 'You may enter.', next: 'end' },
-                { id: 'end', type: 'end' }");
+                { id: 'response', type: 'line', text: 'You may enter.' }");
             _catalog.Synchronize(_catalog.Entries.Select(entry => entry.Definition).Append(dialogue));
             var definition = CreateCutscene("fixture:decision", false, "fixture:completion", dialogue.Id);
             try
             {
                 Assert.That(service.TryStart(definition, out var run), Is.True);
                 yield return null;
-                Assert.That(_runner.TryAdvanceActiveDialogue(), Is.True);
+                AdvanceDialogue();
                 for (var frame = 0; frame < 20 && _runner.ActiveContext.CurrentNode is not VulcanusDialogueChoiceNode; frame++)
                     yield return null;
                 using (var key = KeyDownEvent.GetPooled('\0', KeyCode.Alpha1, EventModifiers.None))
@@ -850,7 +856,7 @@ namespace Core.Scripting.Editor
             Assert.That(Vector2.Distance(character.PlacementFeet, anchor.transform.position), Is.LessThanOrEqualTo(0.04f));
             Assert.That(character.Orientation.FacingDirection.x, Is.GreaterThan(0));
             Assert.That(LiveGame.Get<GameState>().Story.CompletedCutscenes.Contains(NpcMovement.Id), Is.False);
-            Assert.That(_runner.TryAdvanceActiveDialogue(), Is.True);
+            AdvanceDialogue();
             for (var frame = 0; frame < 20 && _runner.ActiveContext.CurrentNode is not VulcanusDialogueChoiceNode; frame++) yield return null;
             using (var key = KeyDownEvent.GetPooled('\0', KeyCode.Alpha1, EventModifiers.None))
             {

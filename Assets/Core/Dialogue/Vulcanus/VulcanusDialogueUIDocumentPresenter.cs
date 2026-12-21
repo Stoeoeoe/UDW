@@ -3,7 +3,7 @@ using Core.Catalogs;
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Interaction.Dialog;
+using Interaction.Dialogue;
 using MoreMountains.Tools;
 using UI.Shared;
 using UnityEngine;
@@ -15,7 +15,7 @@ namespace Core.Dialogue.Vulcanus
 {
     /// <summary>Presents dialogue lines, typewriter text and choices as a managed UI Toolkit screen.</summary>
     [RequireComponent(typeof(UIDocument))]
-    public class VulcanusDialogueUIDocumentPresenter : ManagedUIScreen, IDialoguePresenter, IDialogueAdvanceHandler
+    public class VulcanusDialogueUIDocumentPresenter : ManagedUIScreen, IDialoguePresenter
     {
         [Inject] private TypewriterSoundResolver _typewriterSoundResolver;
 
@@ -89,7 +89,7 @@ namespace Core.Dialogue.Vulcanus
             _lineText = localizedText;
             _isTyping = true;
             await Type(node.Speaker, node.Emotion, cancellation);
-            await DialogueWait.For(advance, cancellation);
+            await WaitFor(advance, cancellation);
         }
 
         // The first continue press reveals the rest of the line at once by ending the typing state.
@@ -136,7 +136,7 @@ namespace Core.Dialogue.Vulcanus
             _waitingForChoice = true;
             RebuildChoices(options, context);
             _choiceContainer[0].Focus();
-            return await DialogueWait.For(choice, cancellation);
+            return await WaitFor(choice, cancellation);
         }
 
         public void OnDialogueFinished(VulcanusDialogueExecutionContext context)
@@ -154,19 +154,16 @@ namespace Core.Dialogue.Vulcanus
             CloseScreen();
         }
 
-        public bool TryAdvanceDialogue()
+        private static async Awaitable WaitFor(AwaitableCompletionSource input, CancellationToken cancellation)
         {
-            if (!ReceivesInput) return false;
-            if (!_isBuilt)
-                EnsureBuilt();
+            using (cancellation.Register(() => input.TrySetCanceled()))
+                await input.Awaitable;
+        }
 
-            if (_waitingForAdvance)
-            {
-                ContinueRequested();
-                return true;
-            }
-
-            return false;
+        private static async Awaitable<T> WaitFor<T>(AwaitableCompletionSource<T> input, CancellationToken cancellation)
+        {
+            using (cancellation.Register(() => input.TrySetCanceled()))
+                return await input.Awaitable;
         }
 
         private void Reset()
@@ -308,7 +305,7 @@ namespace Core.Dialogue.Vulcanus
                 _visibleOptions.Add(option);
 
                 var index = i + 1;
-                var text = context.CurrentDialogue.ResolveLocalizedText(option.MsgKey, option.Text);
+                var text = option.Text ?? string.Empty;
                 var button = new Button(() => SelectOption(option))
                 {
                     text = $"{index}. {text}"

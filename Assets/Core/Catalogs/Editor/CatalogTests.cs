@@ -7,7 +7,7 @@ using Core.Inventory;
 using Core.Inventory.Editor;
 using Core.Spawning;
 using Core.Location;
-using Interaction.Dialog;
+using Interaction.Dialogue;
 using NUnit.Framework;
 using Plants;
 using UnityEditor;

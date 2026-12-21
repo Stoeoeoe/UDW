@@ -133,13 +133,6 @@
         }
       }
     },
-    "dialogueTypes": {
-      "type": "array",
-      "description": "Named dialogue modes that can override the default dialogue script context.",
-      "items": {
-        "$ref": "#/definitions/DialogueType"
-      }
-    },
     "emotions": {
       "type": "array",
       "description": "Project-level emotions, picked from dropdowns such as character portraits and dialogue lines.",
@@ -456,26 +449,6 @@
           }
         }
       ]
-    },
-    "DialogueType": {
-      "type": "object",
-      "required": [
-        "id",
-        "name"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"
-        },
-        "name": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        }
-      }
     },
     "Emotion": {
       "type": "object",

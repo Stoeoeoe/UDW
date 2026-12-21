@@ -20,7 +20,7 @@ namespace Core.Tile.Editor.Vulcanus
         // No suffix ends with another, so the first match is the only one.
         private static readonly Dictionary<string, string> SchemaBySuffix = new()
         {
-            [".runtime.dialogue.json"] = "dialogue",
+            [".dialogue.json"] = "dialogue",
             [".runtime.cutscene.json"] = "cutscene",
             [".character.json"] = "character",
             [".routine.json"] = "routine",

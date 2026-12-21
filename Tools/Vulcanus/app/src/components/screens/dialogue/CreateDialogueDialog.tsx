@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { FormControl, Input, Select, Switch } from '@chakra-ui/react';
+import { FormControl, Input } from '@chakra-ui/react';
 import { EntityFormDialog } from '../common';
 import { EditorModal } from '../../common/EditorModal';
 import { FormLabel } from '../../common/FormLabel';
-import { DialogueType } from '../../../types/schema';
 import { MetadataDraft } from './dialogueUtils';
 
 interface CreateDialogueDialogProps {
@@ -14,7 +13,6 @@ interface CreateDialogueDialogProps {
   onApply: (values: MetadataDraft) => void;
   /** When set, offers "Create and open" next to "Create". */
   onApplyAndOpen?: (values: MetadataDraft) => void;
-  dialogueTypes: DialogueType[];
 }
 
 export const CreateDialogueDialog: React.FC<CreateDialogueDialogProps> = ({
@@ -24,7 +22,6 @@ export const CreateDialogueDialog: React.FC<CreateDialogueDialogProps> = ({
   initialValues,
   onApply,
   onApplyAndOpen,
-  dialogueTypes,
 }) => {
   const [draft, setDraft] = useState<MetadataDraft>(initialValues);
 
@@ -63,33 +60,6 @@ export const CreateDialogueDialog: React.FC<CreateDialogueDialogProps> = ({
             onChange={(e) => setDraft((cur) => ({ ...cur, name: e.target.value }))}
             autoFocus
           />
-        </FormControl>
-
-        <FormControl display="flex" alignItems="center" justifyContent="space-between">
-          <FormLabel mb={0}>One-shot dialogue</FormLabel>
-          <Switch
-            size="sm"
-            isChecked={draft.oneShot}
-            onChange={(e) => setDraft((cur) => ({ ...cur, oneShot: e.target.checked }))}
-          />
-        </FormControl>
-
-        <FormControl>
-          <FormLabel>Dialogue Type</FormLabel>
-          <Select
-            size="sm"
-            bg="gray.800"
-            color="white"
-            value={draft.dialogueTypeId}
-            onChange={(e) => setDraft((cur) => ({ ...cur, dialogueTypeId: e.target.value }))}
-          >
-            <option value="">Project default</option>
-            {dialogueTypes.map((dialogueType) => (
-              <option key={dialogueType.id} value={dialogueType.id}>
-                {dialogueType.name}
-              </option>
-            ))}
-          </Select>
         </FormControl>
       </EntityFormDialog>
     </EditorModal>

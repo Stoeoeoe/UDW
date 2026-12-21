@@ -3,7 +3,6 @@
   "version": 1,
   "id": "test:stormglass_afterglow",
   "name": "Stormglass — A Bargain with Thunder",
-  "oneShot": false,
   "startNodeId": "line-1",
   "tags": [
     "stormglass",

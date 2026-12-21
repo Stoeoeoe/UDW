@@ -51,7 +51,7 @@ namespace Interaction.Editor
                 var chest = Chest();
                 var context = Game.Get<PlayerInteractionContext>();
                 var targeted = PlayerInteractionContextSnapshot.Create(true, player, chest, null, null, null, null, null,
-                    null, null, null, default);
+                    null, null, default);
                 Assume.That(targeted.ActionableInteractable, Is.SameAs(chest));
                 Set(context, "<CurrentSnapshot>k__BackingField", targeted);
 

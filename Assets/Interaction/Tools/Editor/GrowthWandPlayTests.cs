@@ -46,7 +46,7 @@ namespace Interaction.Tools.Editor
 
             var use = player.GetComponentInChildren<UseToolAction>(true);
             PlayerInteractionContextSnapshot Aim(TileData target) => PlayerInteractionContextSnapshot.Create(true, player, null,
-                target, null, characterTile, player.CurrentTool, player.CurrentlyHeldItem, null, null, null, default);
+                target, null, characterTile, player.CurrentTool, player.CurrentlyHeldItem, null, null, default);
 
             Assert.That(use.CanExecute(Aim(farTile)), Is.False, "Only crops can be targeted.");
             Assert.That(use.CanExecute(Aim(characterTile)), Is.False, "Only crops can be targeted.");

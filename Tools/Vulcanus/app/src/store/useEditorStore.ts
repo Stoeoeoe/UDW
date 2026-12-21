@@ -18,7 +18,9 @@ import { Project, Map as GameMap, Tileset } from '../types/schema';
 import { recentProjects } from '../lib/recentProjects';
 import { resolveEntities } from '../lib/mapUtils';
 import { fileSystem } from '../lib/fileSystem';
-import { registerSaveAccessors, saveMapDebounced, saveDialogueImmediate } from '../lib/saveManager';
+import { registerSaveAccessors, saveMapDebounced, scheduleSaveUnit } from '../lib/saveManager';
+import { saveDialogue } from '../components/screens/dialogue/dialoguePersistence';
+import { recordResourceEdit } from './recordResourceEdit';
 import { useTerrainStore } from './useTerrainStore';
 import { migrateTilesetOnLoad } from '../lib/tilesetMigration';
 import {
@@ -110,6 +112,8 @@ export interface EditorStore
   panels: EditorState['panels'];
   validationErrors: ValidationError[];
   dialogues: globalThis.Map<string, import('../types/schema').DialogueDocument>;
+  dialoguePast: Record<string, import('../types/schema').DialogueDocument[]>;
+  dialogueFuture: Record<string, import('../types/schema').DialogueDocument[]>;
   selectedDialogueId: string | null;
   selectedDialogueNodeId: string | null;
 
@@ -121,6 +125,13 @@ export interface EditorStore
   updateProject: (project: Project) => Promise<void>;
 
   // Dialogue actions
+  editDialogue: (
+    dialogueId: string,
+    updater: (dialogue: import('../types/schema').DialogueDocument) => import('../types/schema').DialogueDocument,
+    options?: { coalesce?: boolean },
+  ) => import('../types/schema').DialogueDocument | null;
+  undoDialogue: (dialogueId: string) => void;
+  redoDialogue: (dialogueId: string) => void;
   updateDialogueFolderPath: (dialogueId: string, folderPath: string) => Promise<void>;
 
   // Misc
@@ -134,6 +145,7 @@ export interface EditorStore
 type EditorHistorySnapshot = { currentMap: GameMap | null; maps: GameMap[] };
 
 const UNDO_HISTORY_LIMIT = 50;
+const dialogueLastEditAt = new Map<string, number>();
 let historyBatchDepth = 0;
 
 function finalizeHistoryBatchSave(): void {
@@ -334,6 +346,11 @@ export function runEditorHistoryCommand(
     else state.redoRoutine(activeDocument.routineId);
     return true;
   }
+  if (activeDocument?.kind === 'dialogue') {
+    if (command === 'undo') state.undoDialogue(activeDocument.dialogueId);
+    else state.redoDialogue(activeDocument.dialogueId);
+    return true;
+  }
   if (activeDocument?.kind === 'island-specification' || activeDocument?.kind === 'island-element') {
     const id =
       activeDocument.kind === 'island-specification'
@@ -421,6 +438,8 @@ export const useEditorStore = create<EditorStore>()(
             variationsOpen: true,
           },
           dialogues: new globalThis.Map(),
+          dialoguePast: {},
+          dialogueFuture: {},
           selectedDialogueId: null,
           selectedDialogueNodeId: null,
           validationErrors: [],
@@ -462,9 +481,12 @@ export const useEditorStore = create<EditorStore>()(
                   state.entityTypes = [];
                   state.tileMetadataDefinitions = [];
                   state.locationMetadataDefinitions = [];
+                  state.dialoguePast = {};
+                  state.dialogueFuture = {};
                 }),
               { clearHistory: true },
             );
+            dialogueLastEditAt.clear();
             recentProjects.add(project.name, path);
           },
 
@@ -481,6 +503,7 @@ export const useEditorStore = create<EditorStore>()(
             get().resetBuildings();
             for (const timeoutId of pendingTilesetSaves.values()) clearTimeout(timeoutId);
             pendingTilesetSaves.clear();
+            dialogueLastEditAt.clear();
 
             const currentProjectPath = useEditorStore.getState().projectPath;
             if ('ipcRenderer' in window && currentProjectPath) {
@@ -512,6 +535,8 @@ export const useEditorStore = create<EditorStore>()(
                   state.characters = [];
                   state.selectedCharacterId = null;
                   state.dialogues = new globalThis.Map();
+                  state.dialoguePast = {};
+                  state.dialogueFuture = {};
                   state.selectedDialogueId = null;
                   state.selectedDialogueNodeId = null;
                   state.mapFullscreen = false;
@@ -544,6 +569,71 @@ export const useEditorStore = create<EditorStore>()(
 
           validate: () => [],
 
+          editDialogue: (dialogueId, updater, options) => {
+            const current = get().dialogues.get(dialogueId);
+            if (!current) return null;
+            const next = updater(current);
+            if (next === current) return current;
+            const updated = { ...next, updatedAt: new Date().toISOString() };
+            set((state) => {
+              const past = (state.dialoguePast[dialogueId] ??= []);
+              if (options?.coalesce) {
+                recordResourceEdit(dialogueLastEditAt, past, castDraft(current));
+              } else {
+                dialogueLastEditAt.delete(dialogueId);
+                past.push(castDraft(current));
+                if (past.length > UNDO_HISTORY_LIMIT) past.shift();
+              }
+              state.dialogueFuture[dialogueId] = [];
+              state.dialogues.set(dialogueId, castDraft(updated));
+            });
+            const projectPath = get().projectPath;
+            scheduleSaveUnit(`dialogue:${dialogueId}`, async () => {
+              if (get().projectPath !== projectPath) return;
+              const latest = get().dialogues.get(dialogueId);
+              if (latest) await saveDialogue(latest);
+            });
+            return updated;
+          },
+
+          undoDialogue: (dialogueId) => {
+            const stack = get().dialoguePast[dialogueId];
+            const previous = stack?.[stack.length - 1];
+            const current = get().dialogues.get(dialogueId);
+            if (!previous || !current) return;
+            dialogueLastEditAt.delete(dialogueId);
+            set((state) => {
+              state.dialoguePast[dialogueId].pop();
+              (state.dialogueFuture[dialogueId] ??= []).push(castDraft(current));
+              state.dialogues.set(dialogueId, castDraft(previous));
+            });
+            const projectPath = get().projectPath;
+            scheduleSaveUnit(`dialogue:${dialogueId}`, async () => {
+              if (get().projectPath !== projectPath) return;
+              const latest = get().dialogues.get(dialogueId);
+              if (latest) await saveDialogue(latest);
+            });
+          },
+
+          redoDialogue: (dialogueId) => {
+            const stack = get().dialogueFuture[dialogueId];
+            const next = stack?.[stack.length - 1];
+            const current = get().dialogues.get(dialogueId);
+            if (!next || !current) return;
+            dialogueLastEditAt.delete(dialogueId);
+            set((state) => {
+              state.dialogueFuture[dialogueId].pop();
+              (state.dialoguePast[dialogueId] ??= []).push(castDraft(current));
+              state.dialogues.set(dialogueId, castDraft(next));
+            });
+            const projectPath = get().projectPath;
+            scheduleSaveUnit(`dialogue:${dialogueId}`, async () => {
+              if (get().projectPath !== projectPath) return;
+              const latest = get().dialogues.get(dialogueId);
+              if (latest) await saveDialogue(latest);
+            });
+          },
+
           updateDialogueFolderPath: async (dialogueId, folderPath) => {
             let nextDialogue: import('../types/schema').DialogueDocument | null = null;
             set((state) => {
@@ -553,7 +643,7 @@ export const useEditorStore = create<EditorStore>()(
               dialogue.updatedAt = new Date().toISOString();
               nextDialogue = castDraft(dialogue);
             });
-            if (nextDialogue) await saveDialogueImmediate(nextDialogue);
+            if (nextDialogue) await saveDialogue(nextDialogue);
           },
         })),
       ),

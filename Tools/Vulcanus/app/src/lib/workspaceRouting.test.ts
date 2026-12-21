@@ -108,7 +108,6 @@ describe('workspaceRouting', () => {
           id: 'intro',
           name: 'Intro Conversation',
           startNodeId: 'step_1',
-          oneShot: false,
           tags: [],
           createdAt: '2026-04-23T00:00:00.000Z',
           updatedAt: '2026-04-23T00:00:00.000Z',

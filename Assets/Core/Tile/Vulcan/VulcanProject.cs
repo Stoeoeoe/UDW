@@ -76,14 +76,6 @@ namespace Core.Tile.Vulcanus
             public bool Authored => awayTint.a > 0 && shadowTint.a > 0;
         }
 
-        [Serializable]
-        public struct DialogueTypeDefinition
-        {
-            public string id;
-            public string name;
-            public string description;
-        }
-
         [field: SerializeField] public string Version { get; private set; }
         [field: SerializeField] public string Name { get; private set; }
         [field: SerializeField] public int TileSize { get; private set; }
@@ -92,7 +84,6 @@ namespace Core.Tile.Vulcanus
         [field: SerializeField] public TerrainDefinition[] TerrainTypes { get; private set; } = Array.Empty<TerrainDefinition>();
         [field: SerializeField] public LayerDefinition[] LayerDefinitions { get; private set; } = Array.Empty<LayerDefinition>();
         [field: SerializeField] public PropertyDefinition[] TileMetadataDefinitions { get; private set; } = Array.Empty<PropertyDefinition>();
-        [field: SerializeField] public DialogueTypeDefinition[] DialogueTypes { get; private set; } = Array.Empty<DialogueTypeDefinition>();
         [field: SerializeField] public GameLightDefinition GameLight { get; private set; }
 
         [field: Header("Mappings")]
