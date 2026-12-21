@@ -23,7 +23,6 @@ import {
   FiNavigation,
   FiLayers,
   FiRefreshCw,
-  FiBox,
   FiPenTool,
   FiCircle,
   FiMaximize2,
@@ -310,8 +309,6 @@ export const MapToolbarActions: React.FC = () => {
   );
   const showTerrainOverlay = useEditorStore((state) => state.showTerrainOverlay);
   const setShowTerrainOverlay = useEditorStore((state) => state.setShowTerrainOverlay);
-  const show3DLayerView = useEditorStore((state) => state.show3DLayerView);
-  const setShow3DLayerView = useEditorStore((state) => state.setShow3DLayerView);
   const showGameView = useEditorStore((state) => state.showGameView);
   const setShowGameView = useEditorStore((state) => state.setShowGameView);
   const outdoor = useEditorStore((state) => state.shownMap?.metadata?.locationType !== 'Indoor');
@@ -375,10 +372,7 @@ export const MapToolbarActions: React.FC = () => {
           size="xs"
           variant={showTerrainOverlay ? 'solid' : 'outline'}
           colorScheme="green"
-          onClick={() => {
-            setShowTerrainOverlay(!showTerrainOverlay);
-            if (!showTerrainOverlay) setShow3DLayerView(false);
-          }}
+          onClick={() => setShowTerrainOverlay(!showTerrainOverlay)}
           aria-label="Toggle terrain overlay"
         >
           <FiLayers />
@@ -391,35 +385,13 @@ export const MapToolbarActions: React.FC = () => {
             size="xs"
             variant={showGameView ? 'solid' : 'outline'}
             colorScheme="teal"
-            onClick={() => {
-              setShowGameView(!showGameView);
-              setShow3DLayerView(false);
-            }}
+            onClick={() => setShowGameView(!showGameView)}
             aria-label="Toggle game view"
           >
             <FaMountain />
           </Button>
         </Tooltip>
       )}
-
-      <Tooltip label={show3DLayerView ? 'Exit 3D layer view' : 'Show 3D layer view'} fontSize="xs">
-        <Button
-          size="xs"
-          variant={show3DLayerView ? 'solid' : 'outline'}
-          colorScheme="purple"
-          onClick={() => {
-            const next = !show3DLayerView;
-            setShow3DLayerView(next);
-            if (next) {
-              setShowCollisionOverlay(false);
-              setShowTerrainOverlay(false);
-            }
-          }}
-          aria-label="Toggle 3D layer view"
-        >
-          <FiBox />
-        </Button>
-      </Tooltip>
 
       <Tooltip
         label={mapFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen map (Ctrl+Shift+F)'}
