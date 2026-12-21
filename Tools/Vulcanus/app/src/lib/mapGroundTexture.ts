@@ -3,8 +3,12 @@ import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE, usesGroundWeights } from './groundWeights';
 import { groundPainter, TEXELS_PER_TILE, type GroundPalette, type GroundSource } from './groundPaint';
 import { POND_COLOR, SEA_COLOR, WATER_SEA, waterCells } from './mapGameMesh';
+import { getWaterBitmap } from './waterMaskCache';
 
-/** Tiles repainted around a changed tile: sand rounding, outline smoothing and blends reach this far. */
+/**
+ * Tiles repainted around a changed tile: sand rounding, outline smoothing and blends reach this far, and so do a pond's
+ * bank and the details whose stamp or clearance covers the tile.
+ */
 const REPAINT_MARGIN = 2;
 const TEXELS_PER_CELL = TEXELS_PER_TILE / CELLS_PER_TILE;
 
@@ -18,11 +22,14 @@ interface Painted {
   ladders: string;
   weights: Map<string, Uint8Array>;
   water: Uint8Array;
+  /** Every pond's water, a byte per texel, rows from the north. */
+  ponds: Uint8Array;
 }
 
 /**
  * An outdoor map's ground as the game paints it (`groundPaint`), one texel per world texel, rows from the south, with
- * sea and ponds in their game-view colours over it. After a change only the tiles around the changed ones are
+ * sea and ponds in their game-view colours over it: the sea by cell, as the mesh draws it, and ponds by texel, so
+ * their banks meet the water. After a change only the tiles around the changed ones are
  * painted again, so painting with a brush stays quick.
  */
 export class MapGroundTexture {
@@ -54,6 +61,7 @@ export class MapGroundTexture {
       ladders: JSON.stringify(relief.ladders),
       weights: new Map(ground.map(({ terrainId, weights }) => [terrainId, Uint8Array.from(weights)])),
       water: waterCells(map, tileSize),
+      ponds: this.ponds(map),
     };
     const block = this.changedBlock(this.painted, next);
     this.painted = next;
@@ -67,10 +75,11 @@ export class MapGroundTexture {
       ladders: relief.ladders,
       moisture: relief.moisture,
       weights: ground,
+      ponds: [next.ponds],
     };
     const [x, y, wide, high] = block;
     groundPainter(source, palette).paint(this.pixels, x, y, wide, high);
-    this.paintWater(next.water, block);
+    this.paintWater(next, block);
     this.texture.needsUpdate = true;
     return true;
   }
@@ -104,6 +113,11 @@ export class MapGroundTexture {
       for (const [id, weights] of after.weights) changed ||= before.weights.get(id)![stored] !== weights[stored];
       if (changed) mark(Math.floor(cx / CELLS_PER_TILE), Math.floor(cy / CELLS_PER_TILE));
     }
+    const texelsWide = this.width * TEXELS_PER_TILE;
+    const texelsHigh = this.height * TEXELS_PER_TILE;
+    for (let texel = 0; texel < after.ponds.length; texel++)
+      if (before.ponds[texel] !== after.ponds[texel])
+        mark(Math.floor((texel % texelsWide) / TEXELS_PER_TILE), Math.floor((texelsHigh - 1 - Math.floor(texel / texelsWide)) / TEXELS_PER_TILE));
     if (right < left) return null;
     left = Math.max(left - REPAINT_MARGIN, 0);
     bottom = Math.max(bottom - REPAINT_MARGIN, 0);
@@ -112,20 +126,34 @@ export class MapGroundTexture {
     return [left, bottom, right - left + 1, top - bottom + 1];
   }
 
-  private paintWater(water: Uint8Array, [x, y, wide, high]: [number, number, number, number]) {
+  /** Every water layer's mask in one, copied: a brush stroke edits the layer's bitmap in place. */
+  private ponds(map: GameMap): Uint8Array {
+    const ponds = new Uint8Array(this.width * TEXELS_PER_TILE * this.height * TEXELS_PER_TILE);
+    for (const layer of map.layers) {
+      if (layer.kind !== 'water' || !layer.waterMask) continue;
+      const mask = getWaterBitmap(layer.id, layer.waterMask);
+      if (mask.length !== ponds.length) throw new Error(`Water layer '${layer.name}' is not one pixel per texel of the map.`);
+      for (let i = 0; i < mask.length; i++) if (mask[i]) ponds[i] = 1;
+    }
+    return ponds;
+  }
+
+  private paintWater({ water, ponds }: Painted, [x, y, wide, high]: [number, number, number, number]) {
     const sea = srgbBytes(SEA_COLOR);
     const pond = srgbBytes(POND_COLOR);
     const cellsWide = this.width * CELLS_PER_TILE;
     const texelsWide = this.width * TEXELS_PER_TILE;
+    const texelsHigh = this.height * TEXELS_PER_TILE;
     for (let cy = y * CELLS_PER_TILE; cy < (y + high) * CELLS_PER_TILE; cy++)
       for (let cx = x * CELLS_PER_TILE; cx < (x + wide) * CELLS_PER_TILE; cx++) {
-        const kind = water[cy * cellsWide + cx];
-        if (!kind) continue;
-        const color = kind === WATER_SEA ? sea : pond;
+        if (water[cy * cellsWide + cx] !== WATER_SEA) continue;
         for (let ty = cy * TEXELS_PER_CELL; ty < (cy + 1) * TEXELS_PER_CELL; ty++)
           for (let tx = cx * TEXELS_PER_CELL; tx < (cx + 1) * TEXELS_PER_CELL; tx++)
-            this.pixels.set(color, (ty * texelsWide + tx) * 4);
+            this.pixels.set(sea, (ty * texelsWide + tx) * 4);
       }
+    for (let ty = y * TEXELS_PER_TILE; ty < (y + high) * TEXELS_PER_TILE; ty++)
+      for (let tx = x * TEXELS_PER_TILE; tx < (x + wide) * TEXELS_PER_TILE; tx++)
+        if (ponds[(texelsHigh - 1 - ty) * texelsWide + tx]) this.pixels.set(pond, (ty * texelsWide + tx) * 4);
   }
 
   dispose() {

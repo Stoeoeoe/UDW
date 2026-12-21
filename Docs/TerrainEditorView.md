@@ -156,8 +156,12 @@ Each step is one reviewable chunk:
    (`GroundPaintParityTests`) and Vulcanus paint the same fixture (`Assets/Tests/GroundPaint`) and must match its image
    texel for texel. Built in 4-1: each cell's materials, rounded sand edges, blends mixed per texel, ground keeping to
    its level, tile art with weighted variants and variations, and the rim tint; the game view paints the whole ground
-   when it opens and, after a change, only the tiles around it. Not yet: shore variations and the seabed's shelf
-   (sea maps' shore texels can differ slightly until then), patches (no terrain file sets them).
+   when it opens and, after a change, only the tiles around it. Built in 4-2: pond beds as mud with their banks (wet
+   mud at the waterline, damp ground beyond), ponds drawn per texel over them, and each material's details, drawn from
+   .NET's seeded random sequence as Unity draws them; a repainted block replays the whole sequence and keeps the
+   stamps over it. Not yet: shore variations, beach details and the seabed's shelf, which all need each texel's
+   distance to the sea (sea maps' shore texels can differ slightly until then), and patches (no terrain file sets
+   them).
 
 Then 3c (the Mountain brush) builds on step 2.
 

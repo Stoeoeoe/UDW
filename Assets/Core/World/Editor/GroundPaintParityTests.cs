@@ -29,6 +29,13 @@ namespace Core.World.Editor
             public Vector2IntDto[] ladders;
             public Vector2IntDto spawn;
             public WeightsDto[] weights;
+            public MaskDto[] ponds;
+        }
+
+        private sealed class MaskDto
+        {
+            public int width, height;
+            public int[] rle;
         }
 
         private sealed class Vector2IntDto
@@ -69,11 +76,20 @@ namespace Core.World.Editor
                 spawn.transform.SetParent(root.transform, false);
                 spawn.transform.localPosition = new Vector2(fixture.spawn.x + 0.5f, fixture.spawn.y + 0.5f) + MapManager.TileVisualOffset;
                 spawn.Configure("spawn", "spawn", Vector2.up, new[] { VulcanusMapAnchor.DebugSpawnPointTag });
+                // The pond masks as the importer keeps them, each with an empty layer: the painter reads only the masks.
+                map.SetDrawnWater(fixture.ponds.Select(_ =>
+                    {
+                        var layer = new GameObject("pond").AddComponent<UnityEngine.Tilemaps.Tilemap>();
+                        layer.transform.SetParent(root.transform, false);
+                        return layer;
+                    }).ToArray(),
+                    fixture.ponds.Select(mask =>
+                        new VulcanusImportedMap.DrawnWaterMask { width = mask.width, height = mask.height, runs = mask.rle }).ToArray());
 
                 var terrain = new MapTerrain(map, palette.mapTerrain, "test:tree");
                 var heights = new TerrainHeightField(terrain.Maps, TerrainMapStyle.Seed);
                 var pixels = GroundPainter.PaintPixels(terrain.Materials, terrain.Maps, heights, palette, TerrainMapStyle.Seed,
-                    Array.Empty<GroundRoad>());
+                    Array.Empty<GroundRoad>(), terrain.PondWater);
                 painted = new Texture2D(heights.Width, heights.Height, TextureFormat.RGBA32, false);
                 painted.SetPixels32(pixels);
                 painted.Apply();

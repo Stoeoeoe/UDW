@@ -36,6 +36,7 @@ async function decodePalette(palette: Palette): Promise<GroundPalette> {
       rule: variation.rule,
       art: await art(variation.tiles),
     }))),
+    scatter: await Promise.all(surface.scatter.map(async (scatter) => ({ ...scatter, art: await art(scatter.stamps) }))),
   })));
   return { rimTint, surfaces };
 }

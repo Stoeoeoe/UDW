@@ -7,5 +7,15 @@
   ],
   "edgePriority": 0,
   "tiles": "assets/terrain/SandTiles.png",
-  "farmable": false
+  "farmable": false,
+  "scatter": [
+    {
+      "stamps": "assets/terrain/TestDetails.png",
+      "perTile": 1,
+      "beachOnly": true,
+      "edgeClearance": 0,
+      "clumpSize": 0,
+      "clumpAmount": 0
+    }
+  ]
 }

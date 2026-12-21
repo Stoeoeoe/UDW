@@ -5,8 +5,9 @@ import { CELLS_PER_TILE } from './groundWeights';
  * view shows the same texels: every value is worked in 32-bit floats as Unity works it, and the hashes are the same.
  * One texel per world texel (16 per tile), rows from the south. Built: materials (each cell's one or two materials,
  * rounded sand edges, the per-texel mix of a blend, ground keeping to its level), each material's tile art with its
- * weighted variants and variations, and the rim tint where a material borders one stacked lower. Not yet: details,
- * pond beds and banks, roads (later chunks), and patches, which no terrain file can set.
+ * weighted variants and variations, the rim tint where a material borders one stacked lower, pond beds and their
+ * banks, and details scattered over each material. Not yet: roads (a later chunk), patches, which no terrain file can
+ * set, and on maps with sea the seabed's shelf, shore variations and beach details.
  */
 
 export const TEXELS_PER_TILE = 16;
@@ -17,6 +18,7 @@ export const GROUND_SEED = 1;
 /** Unity's `GroundMaterial`, in its order. */
 export const GROUND_MATERIALS = ['Sand', 'Dirt', 'Mud', 'Gravel', 'Stone', 'ForestFloor', 'Grass', 'Cobblestone', 'Rock'] as const;
 const SAND = 0;
+const MUD = 2;
 
 /** A strip of tile art, one tile per 16 texels across, rows from the south as Unity reads a texture. */
 export interface GroundArt {
@@ -33,6 +35,17 @@ export interface GroundVariation {
   rule: string;
 }
 
+/** Details stamped over a material: a sheet of square stamps side by side. */
+export interface GroundScatter {
+  art: GroundArt;
+  perTile: number;
+  beachOnly?: boolean;
+  edgeClearance: number;
+  clumpSize: number;
+  clumpAmount: number;
+  rarity?: { weight: number }[];
+}
+
 /** A terrain surface as the painter needs it. */
 export interface GroundSurface {
   material: string;
@@ -41,6 +54,7 @@ export interface GroundSurface {
   art: GroundArt;
   tileWeights?: number[];
   variations: GroundVariation[];
+  scatter: GroundScatter[];
 }
 
 export interface GroundPalette {
@@ -59,6 +73,8 @@ export interface GroundSource {
   moisture?: readonly number[];
   /** Each terrain's weight per cell, rows from the north. */
   weights: readonly { terrainId: string; weights: ArrayLike<number> }[];
+  /** Each water layer's mask, a byte per texel (0 dry, else the pond), rows from the north. */
+  ponds?: readonly ArrayLike<number>[];
 }
 
 const f = Math.fround;
@@ -120,6 +136,60 @@ function parseRule(rule: string) {
   if (!match) throw new Error(`Invalid terrain variation rule '${rule}'.`);
   if (match[1] === 'shore') throw new Error('The game view does not draw shore variations yet.');
   return { input: match[1] as 'height' | 'moisture', lessThan: match[2] === '<', threshold: f(Number(match[3])) };
+}
+
+/** `Mathf.RoundToInt`: halves round to even. */
+function roundToInt(value: number): number {
+  const floor = Math.floor(value);
+  const rest = value - floor;
+  return rest > 0.5 || (rest === 0.5 && floor % 2 !== 0) ? floor + 1 : floor;
+}
+
+const MBIG = 2147483647;
+const MSEED = 161803398;
+
+/** .NET's `System.Random` with a seed (Knuth's subtractive generator), which Unity's scatter draws from. */
+class SeededRandom {
+  private readonly seeds = new Int32Array(56);
+  private inext = 0;
+  private inextp = 21;
+
+  constructor(seed: number) {
+    let mj = MSEED - (seed === -2147483648 ? MBIG : Math.abs(seed));
+    this.seeds[55] = mj;
+    let mk = 1;
+    let ii = 0;
+    for (let i = 1; i < 55; i++) {
+      if ((ii += 21) >= 55) ii -= 55;
+      this.seeds[ii] = mk;
+      mk = mj - mk;
+      if (mk < 0) mk += MBIG;
+      mj = this.seeds[ii];
+    }
+    for (let k = 1; k < 5; k++)
+      for (let i = 1; i < 56; i++) {
+        let n = i + 30;
+        if (n >= 55) n -= 55;
+        let value = this.seeds[i] - this.seeds[1 + n];
+        if (value < 0) value += MBIG;
+        this.seeds[i] = value;
+      }
+  }
+
+  /** `Next(max)`: an integer from 0 up to `max`. */
+  next(max: number): number {
+    let a = this.inext + 1;
+    if (a >= 56) a = 1;
+    let b = this.inextp + 1;
+    if (b >= 56) b = 1;
+    let value = this.seeds[a] - this.seeds[b];
+    if (value === MBIG) value--;
+    if (value < 0) value += MBIG;
+    this.seeds[a] = value;
+    this.inext = a;
+    this.inextp = b;
+    return Math.trunc(value * (1 / MBIG) * max);
+  }
 }
 
 /** The map's levels as Unity lifts them: the seabed at 0, land from 1. */
@@ -416,6 +486,62 @@ function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: numb
   return f(weights[next] / f(weights[heaviest] + weights[next])) > mix ? next : heaviest;
 }
 
+/** Texels of wet mud along a pond's waterline, at its narrowest and as much again where it widens. */
+const WATERLINE_WIDTH = f(1.5);
+const WATERLINE_SWELL = 2;
+/** Texels of damp grass beyond the mud, at its narrowest and as much again where it widens. */
+const DAMP_WIDTH = 5;
+const DAMP_SWELL = 4;
+/** Texels along the shore between the bank's turns in width. */
+const BANK_WIDTH_SPACING = 20;
+const BANK_REACH = f(1.5 + 2 + 5 + 4 + 1);
+const FAR = f(3.4028234663852886e38);
+const DAMP = f(0.38);
+const DAMP_LIGHT = f(0.2);
+
+/**
+ * `GroundPainter.PaintBanks` over a span of the world (`width` by `height` texels): a thin ring of wet mud at the
+ * waterline, then damp ground in two steps. Returns which texels are mud and how damp each is.
+ */
+function paintBanks(beds: Uint8Array, left: number, bottom: number, width: number, height: number) {
+  const distance = new Float32Array(width * height);
+  for (let i = 0; i < distance.length; i++) distance[i] = beds[i] ? 0 : FAR;
+  const relax = (x: number, y: number, dx: number, dy: number, cost: number) => {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= width || ny >= height) return;
+    const index = y * width + x;
+    distance[index] = Math.min(distance[index], f(distance[ny * width + nx] + cost));
+  };
+  const diagonal = f(1.4);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      relax(x, y, -1, 0, 1); relax(x, y, 0, -1, 1); relax(x, y, -1, -1, diagonal); relax(x, y, 1, -1, diagonal);
+    }
+  for (let y = height - 1; y >= 0; y--)
+    for (let x = width - 1; x >= 0; x--) {
+      relax(x, y, 1, 0, 1); relax(x, y, 0, 1, 1); relax(x, y, 1, 1, diagonal); relax(x, y, -1, 1, diagonal);
+    }
+
+  const mud = new Uint8Array(width * height);
+  const damp = new Float32Array(width * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      const d = distance[index];
+      if (d === 0 || d > BANK_REACH) continue;
+      const worldX = left + x;
+      const worldY = bottom + y;
+      const mudWidth = f(WATERLINE_WIDTH + f(WATERLINE_SWELL * noise(worldX, worldY, BANK_WIDTH_SPACING, 4021)));
+      const dampWidth = f(f(mudWidth + DAMP_WIDTH) + f(DAMP_SWELL * noise(worldX, worldY, f(BANK_WIDTH_SPACING * 1.5), 977)));
+      const grain = f(f(hash(worldX >> 1, worldY >> 1) - 0.5) * 1.5);
+      if (d <= f(mudWidth + f(grain * 0.5))) mud[index] = 1;
+      else if (d <= f(dampWidth + grain))
+        damp[index] = f(d - mudWidth) < f(f(f(dampWidth - mudWidth) * f(0.45)) + grain) ? DAMP : DAMP_LIGHT;
+    }
+  return { mud, damp };
+}
+
 /** A painter for one map and palette, painting the whole ground or a block of tiles of it. */
 export interface GroundPainter {
   /** Paints the tiles from (x, y) up and right, `width` by `height` tiles, into `pixels` (RGBA, rows from the south). */
@@ -443,32 +569,67 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
     return material;
   });
   const priority = byMaterial.map((surface) => surface.edgePriority);
+  const scatters = byMaterial.flatMap((surface, material) => surface.scatter.map((scatter, i) => {
+    const size = scatter.art.height;
+    const totalWeight = (scatter.rarity ?? []).reduce((sum, entry) => sum + entry.weight, 0);
+    return { ...scatter, material, size, count: Math.trunc(scatter.art.width / size), totalWeight,
+      salt: (GROUND_SEED + material * 211 + i * 31) | 0, clumpSize: f(scatter.clumpSize), clumpAmount: f(scatter.clumpAmount) };
+  }))
+    // Beach details need each texel's distance inland, which needs the sea's shelf; Unity skips them without sea.
+    .filter((scatter) => !scatter.beachOnly);
   const rim = [1, 3, 5].map((at) => parseInt(palette.rimTint.slice(at, at + 2), 16));
   const texelsWide = maps.width * TEXELS_PER_TILE;
   const texelsHigh = maps.height * TEXELS_PER_TILE;
   const weights = new Float32Array(GROUND_MATERIALS.length);
+  const tries = scatters.map((scatter) => roundToInt(f(f(f(f(scatter.perTile) * texelsWide) * texelsHigh) / 256)));
+
+  // Pond beds, per texel from the south.
+  let beds: Uint8Array | null = null;
+  for (const mask of source.ponds ?? []) {
+    if (mask.length !== texelsWide * texelsHigh)
+      throw new Error(`A water mask has ${mask.length} pixels, not the map's ${texelsWide}x${texelsHigh}.`);
+    beds ??= new Uint8Array(texelsWide * texelsHigh);
+    for (let row = 0; row < texelsHigh; row++)
+      for (let x = 0; x < texelsWide; x++) if (mask[row * texelsWide + x]) beds[(texelsHigh - 1 - row) * texelsWide + x] = 1;
+  }
+  // Texels around a block whose materials it needs: the rim's neighbour, a bank's reach to its water and a stamp's
+  // area with its clearance.
+  const margin = Math.max(1, beds ? Math.ceil(BANK_REACH) : 0,
+    ...scatters.map((scatter) => scatter.size + scatter.edgeClearance));
+  const mud = byMaterial[MUD];
 
   return {
     paint(pixels, tileX = 0, tileY = 0, tilesWide = maps.width, tilesHigh = maps.height) {
-      // Materials over the block and a texel around it, for the rim.
-      const left = Math.max(tileX * TEXELS_PER_TILE - 1, 0);
-      const bottom = Math.max(tileY * TEXELS_PER_TILE - 1, 0);
-      const right = Math.min((tileX + tilesWide) * TEXELS_PER_TILE + 1, texelsWide);
-      const top = Math.min((tileY + tilesHigh) * TEXELS_PER_TILE + 1, texelsHigh);
+      const x0 = tileX * TEXELS_PER_TILE;
+      const y0 = tileY * TEXELS_PER_TILE;
+      const x1 = (tileX + tilesWide) * TEXELS_PER_TILE;
+      const y1 = (tileY + tilesHigh) * TEXELS_PER_TILE;
+      // Materials over the block and the margin around it, pond beds turned to mud.
+      const left = Math.max(x0 - margin, 0);
+      const bottom = Math.max(y0 - margin, 0);
+      const right = Math.min(x1 + margin, texelsWide);
+      const top = Math.min(y1 + margin, texelsHigh);
       const spanX = right - left;
-      const heights = new Float32Array(spanX * (top - bottom));
-      const materials = new Uint8Array(spanX * (top - bottom));
+      const spanY = top - bottom;
+      const heights = new Float32Array(spanX * spanY);
+      const materials = new Uint8Array(spanX * spanY);
+      const spanBeds = beds ? new Uint8Array(spanX * spanY) : null;
       for (let y = bottom; y < top; y++)
         for (let x = left; x < right; x++) {
           const at = (y - bottom) * spanX + x - left;
           heights[at] = texelHeight(maps, x, y);
           materials[at] = materialAt(cells, maps, x, y, heights[at], weights);
+          if (spanBeds && beds![y * texelsWide + x]) {
+            spanBeds[at] = 1;
+            materials[at] = MUD;
+          }
         }
       const materialOf = (x: number, y: number) =>
         materials[(clamp(y, 0, texelsHigh - 1) - bottom) * spanX + clamp(x, 0, texelsWide - 1) - left];
+      const banks = spanBeds ? paintBanks(spanBeds, left, bottom, spanX, spanY) : null;
 
-      for (let y = tileY * TEXELS_PER_TILE; y < (tileY + tilesHigh) * TEXELS_PER_TILE; y++)
-        for (let x = tileX * TEXELS_PER_TILE; x < (tileX + tilesWide) * TEXELS_PER_TILE; x++) {
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
           const own = materialOf(x, y);
           const surface = byMaterial[own];
           let art = surface.art;
@@ -500,7 +661,61 @@ export function groundPainter(source: GroundSource, palette: GroundPalette): Gro
           for (let channel = 0; channel < 3; channel++)
             pixels[to + channel] = rimmed ? Math.trunc((art.rgba[from + channel] * rim[channel]) / 255) : art.rgba[from + channel];
           pixels[to + 3] = rimmed ? 255 : art.rgba[from + 3];
+          if (!banks) continue;
+          const at = (y - bottom) * spanX + x - left;
+          if (banks.mud[at]) {
+            // Wet mud: the mud's own art, darker.
+            const mudTile = weightedVariant(Math.trunc(x / TEXELS_PER_TILE), Math.trunc(y / TEXELS_PER_TILE), MUD,
+              Math.trunc(mud.art.width / TEXELS_PER_TILE), mud.tileWeights);
+            const mudFrom = ((y % TEXELS_PER_TILE) * mud.art.width + mudTile * TEXELS_PER_TILE + (x % TEXELS_PER_TILE)) * 4;
+            for (let channel = 0; channel < 3; channel++)
+              pixels[to + channel] = Math.trunc(Math.min(255, f(mud.art.rgba[mudFrom + channel] * f(0.82))));
+            pixels[to + 3] = mud.art.rgba[mudFrom + 3];
+          }
+          if (banks.damp[at] > 0) {
+            // Damp ground: darker and a little greener (`Color32.Lerp`). Unity casts these sums to bytes unrounded.
+            const t = clamp(f(banks.damp[at] / DAMP), 0, 1);
+            [f(0.68), f(0.8), f(0.74)].forEach((darken, channel) => {
+              const colour = pixels[to + channel];
+              pixels[to + channel] = Math.trunc(colour + (Math.trunc(colour * darken) - colour) * t);
+            });
+          }
         }
+
+      // Details, drawn in the order Unity draws them from one random sequence; only those over the block are stamped.
+      const random = new SeededRandom(GROUND_SEED);
+      scatters.forEach((scatter, s) => {
+        const { size, edgeClearance: clearance, art } = scatter;
+        for (let t = 0; t < tries[s]; t++) {
+          const x = random.next(texelsWide);
+          const y = random.next(texelsHigh);
+          let roll = random.next(scatter.totalWeight > 0 ? scatter.totalWeight : scatter.count);
+          const stampLeft = x - Math.trunc(size / 2);
+          if (stampLeft >= x1 || stampLeft + size <= x0 || y >= y1 || y + size <= y0) continue;
+          if (scatter.clumpSize > 0
+            && noise(x, y, f(scatter.clumpSize * TEXELS_PER_TILE), scatter.salt) <= threshold(scatter.clumpAmount)) continue;
+          if (!covered(scatter.material, stampLeft - clearance, y - clearance, stampLeft + size + clearance, y + size + clearance))
+            continue;
+          let stamp = roll;
+          if (scatter.totalWeight > 0) {
+            stamp = 0;
+            while (roll >= scatter.rarity![stamp].weight) roll -= scatter.rarity![stamp++].weight;
+          }
+          for (let sy = Math.max(0, y0 - y); sy < Math.min(size, y1 - y); sy++)
+            for (let sx = Math.max(0, x0 - stampLeft); sx < Math.min(size, x1 - stampLeft); sx++) {
+              const from = (sy * art.width + stamp * size + sx) * 4;
+              if (art.rgba[from + 3] < 128) continue;
+              pixels.set(art.rgba.subarray(from, from + 4), ((y + sy) * texelsWide + stampLeft + sx) * 4);
+            }
+        }
+      });
+
+      function covered(material: number, fromX: number, fromY: number, toX: number, toY: number) {
+        if (fromX < 0 || fromY < 0 || toX > texelsWide || toY > texelsHigh) return false;
+        for (let y = fromY; y < toY; y++)
+          for (let x = fromX; x < toX; x++) if (materials[(y - bottom) * spanX + x - left] !== material) return false;
+        return true;
+      }
     },
   };
 }

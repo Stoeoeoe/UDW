@@ -3,6 +3,7 @@ import path from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { groundPainter, TEXELS_PER_TILE, type GroundArt, type GroundPalette, type GroundSource } from './groundPaint';
+import { decodeWaterMask } from './waterMask';
 
 // The fixture Unity's GroundPaintParityTests paints too, with the Vulcanus test project's palette.
 const assets = path.resolve(__dirname, '../../../../../Assets');
@@ -28,13 +29,16 @@ function testPalette(): GroundPalette {
         art: art(path.join(project, surface.tiles)),
         variations: (surface.variations ?? []).map((variation: { tiles: string }) =>
           ({ ...variation, art: art(path.join(project, variation.tiles)) })),
+        scatter: (surface.scatter ?? []).map((scatter: { stamps: string }) =>
+          ({ ...scatter, art: art(path.join(project, scatter.stamps)) })),
       };
     }),
   };
 }
 
 describe('groundPaint', () => {
-  const fixture: GroundSource = JSON.parse(readFileSync(path.join(assets, 'Tests/GroundPaint/ground-paint.json'), 'utf8'));
+  const stored = JSON.parse(readFileSync(path.join(assets, 'Tests/GroundPaint/ground-paint.json'), 'utf8'));
+  const fixture: GroundSource = { ...stored, ponds: stored.ponds.map(decodeWaterMask) };
   const expected = art(path.join(assets, 'Tests/GroundPaint/ground-paint.png'));
   const texels = fixture.width * TEXELS_PER_TILE * fixture.height * TEXELS_PER_TILE;
 
@@ -47,19 +51,26 @@ describe('groundPaint', () => {
     expect(differing.length, `first at texel ${differing[0] % expected.width},${Math.floor(differing[0] / expected.width)}`).toBe(0);
   });
 
-  it('paints a block of tiles as the whole ground has them', () => {
-    const painter = groundPainter(fixture, testPalette());
-    const whole = new Uint8Array(texels * 4);
-    painter.paint(whole);
-    const block = new Uint8Array(texels * 4);
-    painter.paint(block, 2, 3, 3, 2);
-    const width = fixture.width * TEXELS_PER_TILE;
-    for (let y = 3 * TEXELS_PER_TILE; y < 5 * TEXELS_PER_TILE; y++)
-      for (let x = 2 * TEXELS_PER_TILE; x < 5 * TEXELS_PER_TILE; x++)
-        expect(block.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)).toEqual(whole.subarray((y * width + x) * 4, (y * width + x) * 4 + 4));
-    // Outside the block nothing is painted.
-    expect(block[0]).toBe(0);
-  });
+  // Blocks across the cliffs, across the pond's bank and across details.
+  it.each([[2, 3, 3, 2], [3, 1, 2, 1], [6, 4, 3, 3]])('paints the block at %i,%i (%i by %i tiles) as the whole ground has it',
+    (left, bottom, wide, high) => {
+      const painter = groundPainter(fixture, testPalette());
+      const whole = new Uint8Array(texels * 4);
+      painter.paint(whole);
+      const block = new Uint8Array(texels * 4);
+      painter.paint(block, left, bottom, wide, high);
+      const width = fixture.width * TEXELS_PER_TILE;
+      const inside = (x: number, y: number) => x >= left * TEXELS_PER_TILE && x < (left + wide) * TEXELS_PER_TILE
+        && y >= bottom * TEXELS_PER_TILE && y < (bottom + high) * TEXELS_PER_TILE;
+      const differing = [];
+      for (let i = 0; i < texels; i++) {
+        const painted = block.subarray(i * 4, i * 4 + 4);
+        // Inside the block the texels are the whole ground's; outside nothing is painted.
+        const want = inside(i % width, Math.floor(i / width)) ? whole.subarray(i * 4, i * 4 + 4) : [0, 0, 0, 0];
+        if ([0, 1, 2, 3].some((channel) => painted[channel] !== want[channel])) differing.push(i);
+      }
+      expect(differing.length, `first at texel ${differing[0] % width},${Math.floor(differing[0] / width)}`).toBe(0);
+    });
 
   it('refuses a palette without a surface for every material', () => {
     const palette = testPalette();

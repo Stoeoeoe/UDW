@@ -22,5 +22,35 @@
       "patchSize": 3,
       "coverage": 0.6
     }
+  ],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/TestDetails.png",
+      "perTile": 0.6,
+      "edgeClearance": 1,
+      "clumpSize": 2,
+      "clumpAmount": 0.5,
+      "rarity": [
+        {
+          "decoration": "flower",
+          "weight": 3
+        },
+        {
+          "decoration": "pebbles",
+          "weight": 1
+        },
+        {
+          "decoration": "tuft",
+          "weight": 0
+        }
+      ]
+    },
+    {
+      "stamps": "assets/terrain/TestDetails.png",
+      "perTile": 0.4,
+      "edgeClearance": 0,
+      "clumpSize": 0,
+      "clumpAmount": 0
+    }
   ]
 }
