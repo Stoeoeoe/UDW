@@ -112,7 +112,12 @@ namespace Core.World
                 blocked.AddRange(standing.Blocked);
                 scenery.CreateBuilding(standing.Placed, standing.Level, standing.Blocked);
             }
-            if (map.Rock) scenery.CreateRock(map.Rock);
+            if (map.Rock)
+            {
+                scenery.CreateRock(map.Rock);
+                scenery.CreateRockCollision(map.Rock);
+                blocked.AddRange(map.Rock.BlockedTiles());
+            }
             scenery.CreateEnclosure(WalkableArea.Find(maps, blocked), blocked);
             var navigation = maps.CreateNavigationGrid(blocked);
             navigation.BakeTerrainSteps();

@@ -131,7 +131,8 @@ One reviewable chunk each, in this order:
      3e-1 (export): saving a map with rock writes `maps/baked/<map file>/rock.*` (unlit art with broad tops as
      limestone until ground art comes, normals, heights, mesh, `rock.vrock`); Unity imports it as a prefab with
      `BakedRock`, the map importer requires it when the map has rock, and the terrain map draws it and adds its heights
-     to the shadow field. 3e-2: blocking, collision and navigation along the rock outline in 4-texel cells.
+     to the shadow field. 3e-2 (blocking): rock collision along its outline in 4-texel cells, like the shore, in 2D
+     and as a 3D wall; navigation blocks the tiles whose centre is rock.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
    Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 

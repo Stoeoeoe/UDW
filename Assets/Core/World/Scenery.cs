@@ -210,16 +210,16 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Adds blockers in map coordinates under the physical terrain root. Shore and enclosure walls use the same paths
+        /// Adds blockers in map coordinates under the physical terrain root. Shore, rock and enclosure walls use the same paths
         /// as their 2D counterparts; ponds and trees use their gameplay tile footprints.
         /// </summary>
         public void CreateBlockers(Transform parent, TerrainHeightField heights,
             IEnumerable<Vector2Int> trees, IEnumerable<Vector2Int> water)
         {
             float bottom = -1, top = heights.TopLevel + 2;
-            foreach (var name in new[] { "Shore collision", "Enclosure" })
+            foreach (var name in new[] { "Shore collision", "Rock collision", "Enclosure" })
             {
-                // A map without sea has no shore.
+                // A map without sea has no shore, one without rock no rock outline.
                 var source = _parent.Find(name);
                 if (!source) continue;
                 var vertices = new List<Vector3>();
@@ -512,6 +512,28 @@ namespace Core.World
             var shown = UnityEngine.Object.Instantiate(rock.gameObject, _parent, false);
             shown.name = "Rock";
             shown.transform.position = Origin;
+        }
+
+        /// <summary>
+        /// Collision along the rock's outline, between collision cells whose centre is rock and those whose centre is
+        /// not, so nothing walks onto the rock.
+        /// </summary>
+        public void CreateRockCollision(BakedRock rock)
+        {
+            const int scale = TerrainHeightField.TexelsPerTile / CollisionCell;
+            bool Rock(int x, int y) => rock.Covers(new Vector2Int(x, y) * CollisionCell + Vector2Int.one * (CollisionCell / 2));
+            var segments = new List<(Vector2Int a, Vector2Int b)>();
+            for (var y = 0; y <= _maps.Height * scale; y++)
+            for (var x = 0; x <= _maps.Width * scale; x++)
+            {
+                if (Rock(x - 1, y) != Rock(x, y)) segments.Add((new Vector2Int(x, y), new Vector2Int(x, y + 1)));
+                if (Rock(x, y - 1) != Rock(x, y)) segments.Add((new Vector2Int(x, y), new Vector2Int(x + 1, y)));
+            }
+
+            var collision = new GameObject("Rock collision");
+            collision.transform.SetParent(_parent, false);
+            collision.transform.position = Origin;
+            AddPolylines(collision, segments);
         }
 
         /// <summary>Texels per side of the cells collision is traced on.</summary>

@@ -319,6 +319,37 @@ namespace Core.World.Editor
             Assert.That(_root.GetComponentsInChildren<Collider2D>(), Is.Empty);
         }
 
+        [Test]
+        public void RockBlocksTheTilesWhoseCentreItCoversAndIsWalledAlongItsOutline()
+        {
+            // Rock two levels tall over texels 36–55 east and 16–31 north: from a quarter into tile 2 to half into tile 3.
+            var rock = new GameObject("Baked rock").AddComponent<BakedRock>();
+            rock.transform.SetParent(_root.transform, false);
+            var tops = new float[24 * 16];
+            for (var i = 0; i < tops.Length; i++)
+                if (i % 24 >= 4) tops[i] = 2;
+            rock.Configure("test:island", new Vector2Int(32, 16), 24, tops);
+            Assert.That(rock.BlockedTiles(), Is.EqualTo(new[] { new Vector2Int(2, 1) }));
+
+            var island = new MapTerrain(_map, Ground, Tree);
+            var scenery = new Scenery(island.Maps, Vector2.zero, _root.transform);
+            scenery.CreateRockCollision(rock);
+            var outline = _root.transform.Find("Rock collision").GetComponentsInChildren<EdgeCollider2D>().Single().points;
+            Assert.That(outline.Min(point => point.x), Is.EqualTo(2.25f));
+            Assert.That(outline.Max(point => point.x), Is.EqualTo(3.5f));
+            Assert.That(outline.Min(point => point.y), Is.EqualTo(1f));
+            Assert.That(outline.Max(point => point.y), Is.EqualTo(2f));
+
+            var physical = new GameObject("Physical").transform;
+            physical.SetParent(_root.transform, false);
+            scenery.CreateBlockers(physical, new TerrainHeightField(island.Maps, 1), Array.Empty<Vector2Int>(),
+                Array.Empty<Vector2Int>());
+            Physics.SyncTransforms();
+            var wall = physical.Find("3D Rock collision").GetComponent<MeshCollider>();
+            Assert.That(wall.Raycast(new Ray(new Vector3(2, 1.5f, -1.25f), Vector3.right), out var hit, 1), Is.True);
+            Assert.That(hit.point.x, Is.EqualTo(2.25f).Within(0.001f));
+        }
+
         [TestCase("wildflower")]
         [TestCase("loose-rock")]
         public void ForageSceneryStandsBetweenTilesWithoutBlockingTheIsland(string name)
