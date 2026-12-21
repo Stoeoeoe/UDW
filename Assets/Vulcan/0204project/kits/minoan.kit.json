@@ -145,6 +145,7 @@
       "windowSurround": "window_surround_minoan",
       "ridgeProfile": "ridge_cap",
       "saddleProfile": "saddle",
+      "rollProfile": "",
       "railing": "railing_minoan",
       "merlon": "merlon_horns",
       "roofMaterial": "minoan:earth_roof",

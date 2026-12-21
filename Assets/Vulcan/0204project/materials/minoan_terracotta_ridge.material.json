@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "minoan:terracotta_ridge",
   "name": "Terracotta ridge cap",
-  "category": "ornament",
+  "category": "roof",
   "texture": "materials/minoan_terracotta_ridge.png",
   "tilePixels": [
     32,
