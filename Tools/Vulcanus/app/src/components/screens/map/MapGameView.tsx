@@ -1,21 +1,43 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@chakra-ui/react';
 import * as THREE from 'three';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { EDITOR_CANVAS_HEX } from '../../../lib/editorColors';
-import { buildMapGameMesh } from '../../../lib/mapGameMesh';
+import { buildMapGameMesh, surfaceHeight } from '../../../lib/mapGameMesh';
+import { pickGameView } from '../../../lib/mapGamePick';
+import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
+import { CaptionText } from '../../common/Typography';
+import type { Map as GameMap } from '../../../types/schema';
+
+type WorldPoint = { x: number; y: number };
 
 /**
  * An outdoor map through the game's camera: top-down with its shear, so a point at height h shows h tiles further up
- * the screen and south faces show as walls. Dragging pans and the wheel zooms about the pointer.
+ * the screen and south faces show as walls. The surface under the cursor is picked by a ray: its tile is outlined and
+ * read out, and the soft ground brush shows its reach on the ground. Middle drag or Space + drag pans, the wheel
+ * zooms about the cursor and F fits the map.
  */
 export const MapGameView: React.FC = () => {
   const map = useEditorStore((state) => state.shownMap);
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
   const tileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
+  const brushRadius = useEditorStore((state) => {
+    const layer = state.currentMap?.layers.find(({ id }) => id === state.selectedLayerId);
+    const groundBrush =
+      state.activeTool === 'terrain' &&
+      state.drawMode === 'point' &&
+      !!state.selectedTerrainId &&
+      !!layer &&
+      !!state.currentMap &&
+      usesGroundWeights(state.currentMap, layer);
+    // The ground brush reaches (size + 1) / 2 tiles, as useMapTools' dabs do.
+    return groundBrush ? (state.brushSize + 1) / 2 : 0;
+  });
+  const setHoveredTile = useEditorStore((state) => state.setHoveredTile);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<GameViewRenderer | null>(null);
+  const [hover, setHover] = useState<WorldPoint | null>(null);
 
   const mesh = useMemo(
     () => (map ? buildMapGameMesh(map, terrainTypes, tileSize) : null),
@@ -24,22 +46,103 @@ export const MapGameView: React.FC = () => {
 
   useEffect(() => {
     if (!host.current) return;
-    const renderer = new GameViewRenderer(host.current);
+    const renderer = new GameViewRenderer(host.current, setHover);
     view.current = renderer;
     return () => {
       view.current = null;
       renderer.dispose();
+      setHoveredTile(null);
     };
-  }, []);
+  }, [setHoveredTile]);
 
   useEffect(() => {
-    if (map && mesh) view.current?.show(mesh, map.id, map.width, map.height, tileSize);
+    if (map && mesh) view.current?.show(mesh, map, tileSize);
   }, [map, mesh, tileSize]);
 
-  return <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />;
+  useEffect(() => {
+    setHoveredTile(hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null);
+    if (!map) return;
+    const lines = hover ? [tileOutline(map, hover, tileSize)] : [];
+    if (hover && brushRadius > 0) lines.push(brushRing(map, hover, tileSize, brushRadius));
+    view.current?.setOverlay(lines);
+  }, [map, hover, tileSize, brushRadius, setHoveredTile]);
+
+  const readout = map && hover ? describePoint(map, hover, tileSize, terrainTypes) : '';
+  return (
+    <Box position="absolute" inset={0}>
+      <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />
+      {readout && (
+        <CaptionText position="absolute" left={2} bottom={2} fontSize="xs" color="gray.300" pointerEvents="none">
+          {readout}
+        </CaptionText>
+      )}
+    </Box>
+  );
 };
 
-/** The three.js side of the game view: one terrain mesh, the game camera, panning and zooming. */
+const OVERLAY_LIFT = 0.02;
+
+/** A point of the overlay on the drawn surface, from a map point in tiles from the south-west. */
+function onSurface(map: GameMap, x: number, north: number) {
+  return new THREE.Vector3(x, surfaceHeight(map, x, north) + OVERLAY_LIFT, -north);
+}
+
+/** The hovered tile's edges on its top, a cell at a time so ramps bend them. */
+function tileOutline(map: GameMap, hover: WorldPoint, tileSize: number) {
+  const x = Math.floor(hover.x / tileSize);
+  const north = map.height - 1 - Math.floor(hover.y / tileSize);
+  // Just inside the tile, so an edge on a wall stays on this tile's top.
+  const inset = 1e-3;
+  const corners: [number, number][] = [[inset, inset], [1 - inset, inset], [1 - inset, 1 - inset], [inset, 1 - inset]];
+  const points: THREE.Vector3[] = [];
+  corners.forEach(([x0, y0], index) => {
+    const [x1, y1] = corners[(index + 1) % 4];
+    for (let step = 0; step < CELLS_PER_TILE; step++) {
+      const t = step / CELLS_PER_TILE;
+      points.push(onSurface(map, x + x0 + (x1 - x0) * t, north + y0 + (y1 - y0) * t));
+    }
+  });
+  return points;
+}
+
+/** The ground brush's reach as a ring lying on the ground, climbing walls where it crosses them. */
+function brushRing(map: GameMap, hover: WorldPoint, tileSize: number, radius: number) {
+  const centreX = hover.x / tileSize;
+  const centreNorth = map.height - hover.y / tileSize;
+  const steps = Math.max(32, Math.ceil(radius * 2 * Math.PI * CELLS_PER_TILE));
+  return Array.from({ length: steps }, (_, step) => {
+    const angle = (step / steps) * 2 * Math.PI;
+    return onSurface(map, centreX + Math.cos(angle) * radius, centreNorth + Math.sin(angle) * radius);
+  });
+}
+
+/** Tile, height and ground under the cursor for the readout. */
+function describePoint(
+  map: GameMap,
+  hover: WorldPoint,
+  tileSize: number,
+  terrainTypes: readonly { id: string; displayName: string }[],
+) {
+  const x = Math.floor(hover.x / tileSize);
+  const y = Math.floor(hover.y / tileSize);
+  const level = map.relief?.levels[(map.height - 1 - y) * map.width + x] ?? 0;
+  const parts = [`Tile ${x}, ${y}`, level < 0 ? `Depth ${-level}` : `Level ${level}`];
+  const ground = map.layers.find((layer) => usesGroundWeights(map, layer));
+  if (ground?.groundWeights && level >= 0) {
+    const cellSize = tileSize / CELLS_PER_TILE;
+    const cell = Math.floor(hover.y / cellSize) * map.width * CELLS_PER_TILE + Math.floor(hover.x / cellSize);
+    let heaviest: { terrainId: string; weight: number } | null = null;
+    for (const { terrainId, weights } of ground.groundWeights.materials)
+      if (weights[cell] > (heaviest?.weight ?? 0)) heaviest = { terrainId, weight: weights[cell] };
+    if (heaviest) {
+      const { terrainId } = heaviest;
+      parts.push(terrainTypes.find(({ id }) => id === terrainId)?.displayName ?? terrainId);
+    }
+  }
+  return parts.join(' · ');
+}
+
+/** The three.js side of the game view: one terrain mesh, the overlay lines, the game camera, panning and zooming. */
 class GameViewRenderer {
   private readonly renderer = new THREE.WebGLRenderer({ antialias: false });
   private readonly scene = new THREE.Scene();
@@ -48,32 +151,48 @@ class GameViewRenderer {
     new THREE.BufferGeometry(),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
   );
+  private readonly overlay = new THREE.Group();
+  private readonly overlayMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
   private readonly resize: ResizeObserver;
   /** The screen point at the view's centre, in tiles: across, and up the screen (north plus height). */
   private focus = new THREE.Vector2();
   private pixelsPerTile = DEFAULT_TILE_SIZE;
-  private mapId: string | null = null;
+  private map: GameMap | null = null;
+  private tileSize = DEFAULT_TILE_SIZE;
+  private fitted = false;
   private depthOffset = 100;
   private drag: { x: number; y: number } | null = null;
+  private spaceHeld = false;
+  private lastPointer: { x: number; y: number } | null = null;
 
-  constructor(private readonly host: HTMLDivElement) {
+  constructor(
+    private readonly host: HTMLDivElement,
+    private readonly onHover: (point: WorldPoint | null) => void,
+  ) {
     const canvas = this.renderer.domElement;
-    canvas.style.cssText = 'display:block;width:100%;height:100%;cursor:grab';
+    canvas.style.cssText = 'display:block;width:100%;height:100%';
     this.renderer.setPixelRatio(window.devicePixelRatio);
     this.renderer.setClearColor(EDITOR_CANVAS_HEX);
     host.appendChild(canvas);
-    this.scene.add(this.terrain);
+    this.setCursor();
+    this.scene.add(this.terrain, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
-    this.resize = new ResizeObserver(() => this.render());
+    this.resize = new ResizeObserver(() => {
+      if (!this.fitted) this.fit();
+      this.render();
+    });
     this.resize.observe(host);
     canvas.addEventListener('pointerdown', this.onPointerDown);
     canvas.addEventListener('pointermove', this.onPointerMove);
     canvas.addEventListener('pointerup', this.onPointerUp);
+    canvas.addEventListener('pointerleave', this.onPointerLeave);
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     canvas.addEventListener('contextmenu', this.preventMenu);
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
   }
 
-  show(mesh: ReturnType<typeof buildMapGameMesh>, mapId: string, width: number, height: number, tileSize: number) {
+  show(mesh: ReturnType<typeof buildMapGameMesh>, map: GameMap, tileSize: number) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(mesh.colors, 3));
@@ -81,12 +200,23 @@ class GameViewRenderer {
     this.terrain.geometry.dispose();
     this.terrain.geometry = geometry;
     // Depth runs along north and down; keep the whole map between the camera's near and far planes.
-    this.depthOffset = height + 40;
-    if (this.mapId !== mapId) {
-      this.mapId = mapId;
-      this.pixelsPerTile = tileSize;
-      this.focus.set(width / 2, height / 2);
+    this.depthOffset = map.height + 40;
+    const opened = this.map?.id !== map.id;
+    this.map = map;
+    this.tileSize = tileSize;
+    if (opened) {
+      this.fitted = false;
+      this.fit();
     }
+    this.render();
+  }
+
+  /** Replaces the overlay lines, each a closed loop of points in the mesh's space. */
+  setOverlay(loops: THREE.Vector3[][]) {
+    for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
+    this.overlay.clear();
+    for (const points of loops)
+      this.overlay.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), this.overlayMaterial));
     this.render();
   }
 
@@ -96,12 +226,30 @@ class GameViewRenderer {
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointermove', this.onPointerMove);
     canvas.removeEventListener('pointerup', this.onPointerUp);
+    canvas.removeEventListener('pointerleave', this.onPointerLeave);
     canvas.removeEventListener('wheel', this.onWheel);
     canvas.removeEventListener('contextmenu', this.preventMenu);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
+    this.overlayMaterial.dispose();
     this.terrain.geometry.dispose();
     (this.terrain.material as THREE.Material).dispose();
     this.renderer.dispose();
     canvas.remove();
+  }
+
+  /** Shows the whole map, from the sea's edge to its highest top, at the largest whole zoom step that fits. */
+  private fit() {
+    const { clientWidth: width, clientHeight: height } = this.host;
+    if (!this.map || width === 0 || height === 0) return;
+    const top = Math.max(0, ...(this.map.relief?.levels ?? [0]));
+    const screenHeight = this.map.height + top;
+    const step = this.tileSize / 4;
+    const fits = Math.min(width / this.map.width, height / screenHeight);
+    this.pixelsPerTile = Math.max(step, Math.floor(fits / step) * step);
+    this.focus.set(this.map.width / 2, screenHeight / 2);
+    this.fitted = true;
   }
 
   private render() {
@@ -121,27 +269,57 @@ class GameViewRenderer {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** The screen point under a pointer, in tiles: across, and up the screen. */
+  private screenPoint(clientX: number, clientY: number) {
+    const bounds = this.renderer.domElement.getBoundingClientRect();
+    return {
+      x: this.focus.x + (clientX - bounds.left - bounds.width / 2) / this.pixelsPerTile,
+      y: this.focus.y + (bounds.height / 2 - (clientY - bounds.top)) / this.pixelsPerTile,
+    };
+  }
+
+  private pick(clientX: number, clientY: number) {
+    if (!this.map) return null;
+    return pickGameView(this.terrain, this.screenPoint(clientX, clientY), this.map, this.tileSize);
+  }
+
+  private setCursor() {
+    this.renderer.domElement.style.cursor = this.drag ? 'grabbing' : this.spaceHeld ? 'grab' : 'crosshair';
+  }
+
   private onPointerDown = (event: PointerEvent) => {
+    // The middle button pans, and so does the left with Space held; the left button alone is the tools'.
+    if (event.button !== 1 && !(event.button === 0 && this.spaceHeld)) return;
+    event.preventDefault();
     this.drag = { x: event.clientX, y: event.clientY };
     this.renderer.domElement.setPointerCapture(event.pointerId);
-    this.renderer.domElement.style.cursor = 'grabbing';
+    this.setCursor();
   };
 
   private onPointerMove = (event: PointerEvent) => {
-    if (!this.drag) return;
-    this.focus.x -= (event.clientX - this.drag.x) / this.pixelsPerTile;
-    this.focus.y += (event.clientY - this.drag.y) / this.pixelsPerTile;
-    this.drag = { x: event.clientX, y: event.clientY };
-    this.render();
+    this.lastPointer = { x: event.clientX, y: event.clientY };
+    if (this.drag) {
+      this.focus.x -= (event.clientX - this.drag.x) / this.pixelsPerTile;
+      this.focus.y += (event.clientY - this.drag.y) / this.pixelsPerTile;
+      this.drag = { x: event.clientX, y: event.clientY };
+      this.render();
+    }
+    this.onHover(this.pick(event.clientX, event.clientY));
   };
 
   private onPointerUp = (event: PointerEvent) => {
+    if (!this.drag) return;
     this.drag = null;
     this.renderer.domElement.releasePointerCapture(event.pointerId);
-    this.renderer.domElement.style.cursor = 'grab';
+    this.setCursor();
   };
 
-  /** Zooms in whole steps of the tile size about the point under the pointer. */
+  private onPointerLeave = () => {
+    this.lastPointer = null;
+    if (!this.drag) this.onHover(null);
+  };
+
+  /** Zooms in whole steps of a quarter tile about the point under the pointer. */
   private onWheel = (event: WheelEvent) => {
     event.preventDefault();
     const bounds = this.renderer.domElement.getBoundingClientRect();
@@ -150,10 +328,32 @@ class GameViewRenderer {
       bounds.height / 2 - (event.clientY - bounds.top),
     );
     const before = this.pixelsPerTile;
-    const step = DEFAULT_TILE_SIZE / 4;
-    this.pixelsPerTile = THREE.MathUtils.clamp(before + (event.deltaY < 0 ? step : -step), step, DEFAULT_TILE_SIZE * 8);
+    const step = this.tileSize / 4;
+    this.pixelsPerTile = THREE.MathUtils.clamp(before + (event.deltaY < 0 ? step : -step), step, this.tileSize * 8);
     this.focus.addScaledVector(offset, 1 / before - 1 / this.pixelsPerTile);
     this.render();
+    this.onHover(this.pick(event.clientX, event.clientY));
+  };
+
+  private onKeyDown = (event: KeyboardEvent) => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+    if (event.code === 'Space') {
+      // Keep Space from scrolling or pressing a focused button while it pans.
+      event.preventDefault();
+      this.spaceHeld = true;
+      this.setCursor();
+    } else if (event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      this.fit();
+      this.render();
+      if (this.lastPointer) this.onHover(this.pick(this.lastPointer.x, this.lastPointer.y));
+    }
+  };
+
+  private onKeyUp = (event: KeyboardEvent) => {
+    if (event.code !== 'Space') return;
+    this.spaceHeld = false;
+    this.setCursor();
   };
 
   private preventMenu = (event: Event) => event.preventDefault();

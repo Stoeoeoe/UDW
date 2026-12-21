@@ -140,6 +140,16 @@ function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize
   return colors;
 }
 
+/** The height of the surface the game view draws at a map point given in tiles from the south-west, in tiles. */
+export function surfaceHeight(map: GameMap, x: number, north: number): number {
+  const { relief, width, height } = map;
+  if (!relief) return 0;
+  const column = Math.min(Math.max(Math.floor(x), 0), width - 1);
+  const row = Math.min(Math.max(Math.floor(north), 0), height - 1);
+  const tile = row * width + column;
+  return relief.levels[tile] < 0 ? SEA_SURFACE : heightAt(relief.levels, relief.slopes, tile, x - column, north - row);
+}
+
 const shade = (color: number[], amount: number) => color.map((channel) => channel * amount);
 
 function hexColor(hex: string): number[] {
