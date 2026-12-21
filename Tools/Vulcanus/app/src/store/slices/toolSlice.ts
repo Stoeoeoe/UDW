@@ -1,6 +1,7 @@
 import type { EditorSliceCreator } from '../editorSliceCreator';
 import { ToolType, EditorMode, EditorState } from '../../types/editor';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
+import type { MapRelief } from '../../types/schema';
 import {
   buildTerrainGridFromLayer,
   findBestMatchingTileWithFallback,
@@ -23,6 +24,8 @@ export interface ToolSlice {
   elevationLevel: number;
   elevationRadius: number;
   elevationRampDirection: RampDirection;
+  /** The current map's relief as the level brush stroke being drawn leaves it; null outside a stroke. */
+  elevationDraft: MapRelief | null;
   hoveredTile: { x: number; y: number } | null;
   hoveredWorldPosition: { x: number; y: number } | null;
   drawPreview: {
@@ -73,6 +76,7 @@ export interface ToolSlice {
   setElevationLevel: (level: number) => void;
   setElevationRadius: (radius: number) => void;
   setElevationRampDirection: (direction: ToolSlice['elevationRampDirection']) => void;
+  setElevationDraft: (relief: MapRelief | null) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
   setHoveredWorldPosition: (pos: { x: number; y: number } | null) => void;
@@ -103,6 +107,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   elevationLevel: 1,
   elevationRadius: 0,
   elevationRampDirection: 'north',
+  elevationDraft: null,
   hoveredTile: null,
   hoveredWorldPosition: null,
   drawPreview: { isDrawing: false, start: null, end: null },
@@ -246,6 +251,11 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setWaterBrushRadius: (radius) =>
     set((state) => {
       state.waterBrushRadius = Math.max(0, Math.min(64, Math.round(radius)));
+    }),
+  setElevationDraft: (relief) =>
+    set((state) => {
+      // A copy: the stroke keeps changing its own relief, which the store would freeze.
+      state.elevationDraft = relief && structuredClone(relief);
     }),
   bumpWaterPaintRevision: () =>
     set((state) => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from '@chakra-ui/react';
 import { Graphics } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
@@ -36,7 +36,8 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
   const layer = map?.layers.find((item) => item.kind === 'elevation');
   const toast = useToast();
   const stroke = useRef<Stroke | null>(null);
-  const [preview, setPreview] = useState<MapRelief | null>(null);
+  const preview = useEditorStore((state) => state.elevationDraft);
+  const setPreview = useEditorStore((state) => state.setElevationDraft);
   const graphics = useRef<Graphics | null>(null);
 
   const toCell = useCallback(
@@ -51,7 +52,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
   const cancel = useCallback(() => {
     stroke.current = null;
     setPreview(null);
-  }, []);
+  }, [setPreview]);
 
   const end = useCallback(() => {
     const draft = stroke.current;
@@ -169,7 +170,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       }
       return true;
     },
-    [toCell, toast],
+    [toCell, toast, setPreview],
   );
 
   const move = useCallback(
@@ -186,7 +187,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       draft.last = cell;
       return true;
     },
-    [toCell],
+    [toCell, setPreview],
   );
 
   return { begin, move, end };

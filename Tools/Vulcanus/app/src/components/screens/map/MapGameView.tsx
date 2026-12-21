@@ -16,6 +16,8 @@ import {
   type BakedExterior,
 } from '../../../lib/mapGamePlaced';
 import { buildToolPreview } from '../../../lib/mapGamePreview';
+import { buildTerrainMarks, buildTerrainToolPreview } from '../../../lib/mapGameMarks';
+import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { CaptionText } from '../../common/Typography';
@@ -82,7 +84,15 @@ function worksInGameView(state: Pick<EditorState, 'activeTool' | 'selectedLayerI
  * drag or Space + drag pans, the wheel zooms about the cursor and F fits the map.
  */
 export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
-  const map = useEditorStore((state) => state.shownMap);
+  const savedMap = useEditorStore((state) => state.shownMap);
+  // While a level brush stroke is held, the terrain shows the relief it leaves.
+  const elevationDraft = useEditorStore((state) => state.elevationDraft);
+  const map = useMemo(
+    () => (savedMap && elevationDraft ? { ...savedMap, relief: elevationDraft } : savedMap),
+    [savedMap, elevationDraft],
+  );
+  // Bumped while water is painted: the painted pixels are in the water layer's bitmap, not yet in the map.
+  const waterPaintRevision = useEditorStore((state) => state.waterPaintRevision);
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
   const tileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
   const brushRadius = useEditorStore((state) => {
@@ -157,7 +167,9 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
 
   const mesh = useMemo(
     () => (map ? buildMapGameMesh(map, terrainTypes, tileSize) : null),
-    [map, terrainTypes, tileSize],
+    // The revision is read through the water bitmaps the mesh colours its water from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [map, terrainTypes, tileSize, waterPaintRevision],
   );
 
   useEffect(() => {
@@ -214,12 +226,13 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     // A building whose bake is still loading shows once it has loaded.
     const unbaked = placed.filter(({ building }) => bakes.get(building.id) === null).map(({ building }) => building);
     const group = buildPlacedThings(map, sources, unbaked);
+    group.add(buildTerrainMarks(map, tileSize));
     for (const { instance, building } of placed) {
       const baked = bakes.get(building.id);
       if (baked) group.add(placeBakedExterior(map, baked, building, instance));
     }
     view.current?.setPlaced(group, keptGeometries);
-  }, [map, sources, buildings, bakes, keptGeometries, requestBakes]);
+  }, [map, sources, buildings, bakes, keptGeometries, requestBakes, tileSize]);
 
   const hoveredTile = hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null;
   const hoveredX = hoveredTile?.x;
@@ -234,6 +247,29 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     const preview = buildToolPreview(map, sources, buildings, bakes, { ...tools, hoveredTile: tile, buildingRefused });
     view.current?.setPreview(preview, keptGeometries);
   }, [map, sources, buildings, bakes, keptGeometries, tools, hoveredX, hoveredY, maps, currentMap, variationId, requestBakes]);
+
+  const terrainTools = useEditorStore(
+    useShallow((state) => {
+      const layer = state.currentMap?.layers.find(({ id }) => id === state.selectedLayerId);
+      const bodyValue = waterBodyValue(layer?.waterBodies, state.selectedWaterBodyId);
+      return {
+        activeTool: state.activeTool,
+        editingElevation: layer?.kind === 'elevation' && layer.visible !== false && !layer.locked,
+        elevationRadius: state.elevationRadius,
+        elevationRampDirection: state.elevationRampDirection,
+        waterCursor: state.waterCursor,
+        waterBrushRadius: state.waterBrushRadius,
+        waterFlowStrokeWidth: state.waterFlowStrokeWidth,
+        waterBrushColor: bodyValue > 0 ? waterBodyColor(bodyValue - 1) : 0xffffff,
+        waterStrokePreview: state.waterStrokePreview,
+      };
+    }),
+  );
+  useEffect(() => {
+    if (!map) return;
+    const tile = hoveredX === undefined || hoveredY === undefined ? null : { x: hoveredX, y: hoveredY };
+    view.current?.setTerrainPreview(buildTerrainToolPreview(map, { ...terrainTools, hoveredTile: tile }, tileSize));
+  }, [map, terrainTools, hoveredX, hoveredY, tileSize]);
 
   useEffect(() => {
     setHoveredTile(hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null);
@@ -341,6 +377,7 @@ class GameViewRenderer {
   private readonly overlay = new THREE.Group();
   private placed = new THREE.Group();
   private preview = new THREE.Group();
+  private terrainPreview = new THREE.Group();
   private keptGeometries: ReadonlySet<THREE.BufferGeometry> = new Set();
   private previewKept: ReadonlySet<THREE.BufferGeometry> = new Set();
   /** Whether a tool's press is held. */
@@ -377,7 +414,7 @@ class GameViewRenderer {
     this.renderer.setClearColor(EDITOR_CANVAS_HEX);
     host.appendChild(canvas);
     this.setCursor();
-    this.scene.add(this.terrain, this.placed, this.preview, this.overlay);
+    this.scene.add(this.terrain, this.placed, this.preview, this.terrainPreview, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
       if (this.fitted) this.fit();
@@ -442,8 +479,18 @@ class GameViewRenderer {
     this.render();
   }
 
+  /** Replaces the elevation and water tools' previews. */
+  setTerrainPreview(group: THREE.Group) {
+    this.scene.remove(this.terrainPreview);
+    disposePlaced(this.terrainPreview, new Set());
+    this.terrainPreview = group;
+    this.scene.add(group);
+    this.render();
+  }
+
   dispose() {
     this.resize.disconnect();
+    disposePlaced(this.terrainPreview, new Set());
     disposePlaced(this.placed, this.keptGeometries);
     disposePlaced(this.preview, this.previewKept);
     const canvas = this.renderer.domElement;
