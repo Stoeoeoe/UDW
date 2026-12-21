@@ -20,6 +20,10 @@ import { buildTerrainMarks, buildTerrainToolPreview } from '../../../lib/mapGame
 import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
+import { projectGameLight, type GameLight } from '../../../lib/gameLight';
+import { buildRockGeometry, limestoneMaterial } from '../../../lib/rockArt';
+import { rockSurface } from '../../../lib/rockMesh';
+import { bakeRock, type BakedRock } from './bakeRock';
 import { CaptionText } from '../../common/Typography';
 import type { Map as GameMap } from '../../../types/schema';
 import type { MapToolInput } from './useMapTools';
@@ -196,6 +200,36 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     if (map && mesh) view.current?.show(mesh, map, tileSize);
   }, [map, mesh, tileSize]);
 
+  // The rock: drawn live while it changes, then baked once nothing has changed it for a moment and no stroke is held.
+  const project = useEditorStore((state) => state.project);
+  const light = useMemo(() => projectGameLight(project), [project]);
+  const rock = useMemo(() => {
+    const surface = map && rockSurface(map);
+    return surface && mesh ? { surface, geometry: buildRockGeometry(map!, surface, mesh.groundColors) } : null;
+  }, [map, mesh]);
+  useEffect(() => () => rock?.geometry.dispose(), [rock]);
+  const [baked, setBaked] = useState<{ from: THREE.BufferGeometry; rock: BakedRock } | null>(null);
+  useEffect(() => {
+    if (!rock || elevationDraft) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      void bakeRock(rock.geometry, rock.surface, light).then((result) => {
+        if (current) setBaked({ from: rock.geometry, rock: result });
+        else disposeBakedRock(result);
+      });
+    }, ROCK_BAKE_DELAY);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [rock, elevationDraft, light]);
+  useEffect(() => () => {
+    if (baked) disposeBakedRock(baked.rock);
+  }, [baked]);
+  useEffect(() => {
+    view.current?.showRock(rock?.geometry ?? null, baked && baked.from === rock?.geometry ? baked.rock : null, light);
+  }, [rock, baked, light]);
+
   // The bakes go with the view.
   const shownBakes = useRef(bakes);
   shownBakes.current = bakes;
@@ -369,7 +403,15 @@ function describePoint(
   return parts.join(' · ');
 }
 
-/** The three.js side of the game view: one terrain mesh, the overlay lines, the game camera, panning and zooming. */
+/** How long the rock waits after its last change before it bakes, in milliseconds. */
+const ROCK_BAKE_DELAY = 300;
+
+function disposeBakedRock({ geometry, texture }: BakedRock) {
+  geometry.dispose();
+  texture.dispose();
+}
+
+/** The three.js side of the game view: one terrain mesh, its rock, the overlay lines, the game camera, panning and zooming. */
 class GameViewRenderer {
   private readonly renderer = new THREE.WebGLRenderer({ antialias: false });
   private readonly scene = new THREE.Scene();
@@ -379,6 +421,7 @@ class GameViewRenderer {
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
   );
   private readonly overlay = new THREE.Group();
+  private rock: THREE.Mesh | null = null;
   private placed = new THREE.Group();
   private preview = new THREE.Group();
   private terrainPreview = new THREE.Group();
@@ -454,6 +497,28 @@ class GameViewRenderer {
     this.render();
   }
 
+  /**
+   * Shows the rock, a child of the terrain so it picks as ground: baked when its bake is ready, else drawn live with
+   * the limestone art and the game's face light. The geometries and the bake's texture stay the caller's.
+   */
+  showRock(geometry: THREE.BufferGeometry | null, baked: BakedRock | null, light: GameLight) {
+    if (this.rock) {
+      this.terrain.remove(this.rock);
+      (this.rock.material as THREE.Material).dispose();
+      this.rock = null;
+    }
+    if (geometry) {
+      this.rock = baked
+        ? new THREE.Mesh(baked.geometry, new THREE.MeshBasicMaterial({ map: baked.texture, alphaTest: 0.5,
+          side: THREE.DoubleSide,
+          // Drawn a little towards the camera, so the silhouette's faces at the rock's foot are not lost in the ground.
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }))
+        : new THREE.Mesh(geometry, limestoneMaterial(light));
+      this.terrain.add(this.rock);
+    }
+    this.render();
+  }
+
   /** Replaces the overlay lines, each a closed loop of points in the mesh's space. */
   setOverlay(loops: THREE.Vector3[][]) {
     for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
@@ -508,6 +573,7 @@ class GameViewRenderer {
     window.removeEventListener('keyup', this.onKeyUp);
     for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
     this.overlayMaterial.dispose();
+    if (this.rock) (this.rock.material as THREE.Material).dispose();
     this.terrain.geometry.dispose();
     (this.terrain.material as THREE.Material).dispose();
     this.renderer.dispose();

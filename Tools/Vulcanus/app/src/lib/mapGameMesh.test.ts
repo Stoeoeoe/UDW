@@ -57,26 +57,4 @@ describe('the game view mesh', () => {
     const walls = Array.from({ length: vertices - tops }, (_, i) => vertex(tops + i));
     expect(walls.filter(([x]) => x === 2).map(([, h]) => h).sort()).toEqual([0, 0, 1, 1]);
   });
-
-  it('draws rock over the ground, grey where steep and the ground colour on its broad flat top', () => {
-    const map = threeTiles();
-    // Rock four levels high over the whole sand tile.
-    map.relief!.rockHeights = new Array(3 * 16).fill(0);
-    for (let row = 0; row < 4; row++) for (let column = 4; column < 8; column++) map.relief!.rockHeights[row * 12 + column] = 64;
-    const mesh = buildMapGameMesh(map, terrainTypes, 16);
-    const vertices = mesh.positions.length / 3;
-    const vertex = (index: number) => Array.from(mesh.positions.slice(index * 3, index * 3 + 3));
-    const color = (index: number) => Array.from(mesh.colors.slice(index * 3, index * 3 + 3));
-    // The tiles' own tops stay on the ground; the rock comes after them.
-    const tops = 3 * 16 * 4;
-    expect(vertex(16 * 4 + 5 * 4)[1]).toBe(0);
-    const rock = Array.from({ length: vertices - tops }, (_, i) => tops + i).filter((i) => vertex(i)[1] > 1.5);
-    // Four levels high, give or take its crags.
-    expect(Math.abs(Math.max(...rock.map((i) => vertex(i)[1])) - 4)).toBeLessThan(0.2);
-    // Its flat middle keeps the sand's red, lit by its crags' facing; its steep sides are grey.
-    const middle = rock.find((i) => Math.abs(vertex(i)[0] - 1.5) < 0.07 && Math.abs(vertex(i)[2] + 0.5) < 0.07)!;
-    expect(color(middle)[0]).toBeGreaterThan(0.6);
-    expect(color(middle).slice(1)).toEqual([0, 0]);
-    expect(rock.some((i) => color(i)[1] > 0.3 && Math.abs(color(i)[0] / color(i)[1] - 0.8 / 0.78) < 0.01)).toBe(true);
-  });
 });

@@ -3,20 +3,21 @@ import type { TerrainType } from '../types/editor';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
-import { ROCK_GRID, rockHeightAt, rockSurface, type RockSurface } from './rockMesh';
+import { rockHeightAt, rockSurface } from './rockMesh';
 
 /**
  * An outdoor map's terrain as one coloured mesh for the game view, in tiles: x east, y up (height, one level per tile),
  * z south, so the game camera's shear shows a point at height h, h tiles further up the screen. Each cell (4×4 per
  * tile) is a top at its tile's height, ramps included, in its terrains' colours blended by weight; sea and drawn
  * water are flat water; where neighbouring tiles' tops do not meet, a wall in the cliff colour joins them. Rock is
- * its ragged surface (`rockSurface`) over the ground: rock grey lit from the upper left, except its broad gentle tops,
- * which show the ground's colour lit the same way.
+ * drawn on its own (`rockArt`).
  */
 export interface MapGameMesh {
   positions: Float32Array;
   colors: Float32Array;
   indices: Uint32Array;
+  /** Each cell's ground colour (see `cellColors`), for rock tops that show the ground. */
+  groundColors: Float32Array;
 }
 
 /** The sea's surface, a texel under level 0 as in the game. */
@@ -25,15 +26,6 @@ const SEA = [0.18, 0.43, 0.6];
 const POND = [0.29, 0.56, 0.72];
 const CLIFF = [0.54, 0.46, 0.38];
 const UNPAINTED = [0.5, 0.5, 0.5];
-const ROCK = [0.8, 0.78, 0.72];
-/** Rock whose painted shape rises more than this per tile across shows as rock, not as the ground painted on it. */
-const STEEP = 1;
-/** Towards the light: from the west, above, and a little from the south, so faces towards the camera are mid-lit. */
-const LIGHT = (() => {
-  const length = Math.hypot(-0.6, 1, 0.2);
-  return [-0.6 / length, 1 / length, 0.2 / length];
-})();
-
 export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): MapGameMesh {
   const { width, height } = map;
   const levels = map.relief?.levels;
@@ -49,7 +41,7 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
   const cellsWide = width * CELLS_PER_TILE;
   const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
   const topQuads = width * height * quadsPerTile;
-  // Walls and rock go to growable arrays (there are few); tops straight into typed arrays.
+  // Walls go to growable arrays (there are few); tops straight into typed arrays.
   const wallPositions: number[] = [];
   const wallColors: number[] = [];
   const wall = (corners: number[][], color: number[]) => {
@@ -77,9 +69,6 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
           shade(CLIFF, b0 + b1 > a0 + a1 ? 0.9 : 0.6));
     }
   }
-
-  const rock = rockSurface(map);
-  if (rock) rockQuads(map, rock, colors, wall);
 
   const quads = topQuads + wallPositions.length / 12;
   const positions = new Float32Array(quads * 12);
@@ -121,13 +110,13 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
     indices[at + 4] = first + 2;
     indices[at + 5] = first + 3;
   }
-  return { positions, colors: colorValues, indices };
+  return { positions, colors: colorValues, indices, groundColors: colors };
 }
 
 const QUAD_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 
 /** Each cell's colour as three channels, row-major from the south-west: its terrains blended by weight, or water. */
-function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): Float32Array {
+export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): Float32Array {
   const { width, height } = map;
   const cellsWide = width * CELLS_PER_TILE;
   const cellsHigh = height * CELLS_PER_TILE;
@@ -176,43 +165,6 @@ function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize
   }
   return colors;
 }
-
-/**
- * The rock's quads, on its grid wherever a corner is rock, through `quad` (corners as [x, north, height], and a
- * colour): rock grey lit by the quad's facing, or on a broad gentle top over land the colour of the ground under it
- * lit the same way. Lifted a hair, so rock meeting the ground does not flicker against it.
- */
-function rockQuads(map: GameMap, rock: RockSurface, colors: Float32Array,
-  quad: (corners: number[][], color: number[]) => void) {
-  const { columns, rows, heights, slopes } = rock;
-  const step = 1 / ROCK_GRID;
-  const cellsWide = map.width * CELLS_PER_TILE;
-  const cellsPerPoint = CELLS_PER_TILE / ROCK_GRID;
-  for (let row = 0; row + 1 < rows; row++)
-    for (let column = 0; column + 1 < columns; column++) {
-      const corners = QUAD_CORNERS.map(([dx, dy]) => (row + dy) * columns + column + dx);
-      if (!corners.some((corner) => rock.rock[corner])) continue;
-      const [sw, se, ne, nw] = corners.map((corner) => heights[corner]);
-      const east = (se + ne - sw - nw) / (2 * step);
-      const north = (nw + ne - sw - se) / (2 * step);
-      const lit = Math.max(0, (-east * LIGHT[0] + LIGHT[1] + north * LIGHT[2]) / Math.hypot(east, 1, north));
-      const painted = corners.reduce((sum, corner) => sum + slopes[corner], 0) / 4;
-      const tile = Math.floor(row / ROCK_GRID) * map.width + Math.floor(column / ROCK_GRID);
-      let color: number[];
-      if (painted > STEEP || map.relief!.levels[tile] < 0) color = ROCK.map((channel) => channel * (0.35 + 0.65 * lit));
-      else {
-        // The ground's colour as it would look flat, lighter or darker as the slope turns to or from the light.
-        const cell = Math.floor(row * cellsPerPoint) * cellsWide + Math.floor(column * cellsPerPoint);
-        const shading = Math.min(1.15, 0.35 + (0.65 * lit) / LIGHT[1]);
-        color = Array.from(colors.subarray(cell * 3, cell * 3 + 3), (channel) => channel * shading);
-      }
-      quad(QUAD_CORNERS.map(([dx, dy], index) =>
-        [(column + dx) * step, (row + dy) * step, [sw, se, ne, nw][index] + ROCK_LIFT]), color);
-    }
-}
-
-/** How far the rock is lifted over the ground it meets, in tiles. */
-const ROCK_LIFT = 2e-3;
 
 /** The height of the surface the game view draws at a map point given in tiles from the south-west, in tiles. */
 export function surfaceHeight(map: GameMap, x: number, north: number): number {

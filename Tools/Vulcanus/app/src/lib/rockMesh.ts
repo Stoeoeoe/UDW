@@ -6,15 +6,17 @@ import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
 /** Rock surface points per tile each way. */
 export const ROCK_GRID = 8;
 /** The rock's layers: each this many tiles (levels) high. */
-const STRATUM = 0.75;
+export const STRATUM = 0.75;
 /** The share of a layer that is ledge; the rest is the riser up to the next. */
-const LEDGE = 0.45;
+export const LEDGE = 0.45;
 /** The painted shape's slope (rise per tile across) where layers start to show, and where they show fully. */
 const LAYERS_FROM = 0.6;
 const LAYERS_FULL = 1.4;
 /** How far the layers' edges wander, as a share of a layer, and how deep crags cut, in tiles. */
 const LAYER_WANDER = 0.5;
 const CRAGS = 0.15;
+/** Rock whose painted shape rises more than this per tile across shows as rock, not as the ground painted on it. */
+const STEEP = 1;
 /** How far the painted shape is pushed about sideways, in tiles, so outlines and layers wander. */
 const WARP = 0.4;
 
@@ -31,8 +33,15 @@ export interface RockSurface {
   heights: Float32Array;
   /** 1 where the point is rock. */
   rock: Uint8Array;
-  /** The painted shape's slope at each point, before the ragged detail: broad gentle tops show the ground on them. */
-  slopes: Float32Array;
+  /**
+   * 1 where the point lies on a broad gentle top, which shows the ground painted there: judged on the shape as painted,
+   * before the ragged detail, gentle and standing at least a layer above land.
+   */
+  broadTop: Uint8Array;
+  /** How far each point's layers are shifted up, in tiles: a point's place in its layer is its height plus this. */
+  wander: Float32Array;
+  /** How fully each point is broken into layers, from 0 to 1. */
+  layered: Float32Array;
 }
 
 const surfaces = new WeakMap<object, RockSurface | null>();
@@ -114,7 +123,9 @@ function buildRockSurface(map: GameMap): RockSurface | null {
 
   const heights = new Float32Array(columns * rows);
   const rock = new Uint8Array(columns * rows);
-  const slopes = new Float32Array(columns * rows);
+  const broadTop = new Uint8Array(columns * rows);
+  const wanders = new Float32Array(columns * rows);
+  const layering = new Float32Array(columns * rows);
   const step = 1 / ROCK_GRID;
   for (let row = 0; row < rows; row++)
     for (let column = 0; column < columns; column++) {
@@ -127,7 +138,9 @@ function buildRockSurface(map: GameMap): RockSurface | null {
       const north = (painted[Math.min(row + 1, rows - 1) * columns + column]
         - painted[Math.max(row - 1, 0) * columns + column]) / (2 * step);
       const slope = Math.hypot(east, north);
-      slopes[index] = slope;
+      const tile = Math.min(Math.floor(row / ROCK_GRID), height - 1) * width + Math.min(Math.floor(column / ROCK_GRID), width - 1);
+      // Over the sea there is no ground to show.
+      broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= STRATUM && relief.levels[tile] >= 0);
       const [x, y] = [column * step, row * step];
       const layered = smoothstep(LAYERS_FROM, LAYERS_FULL, slope);
       const wander = fractalNoise(x * 1.2, y * 1.2, seed) * LAYER_WANDER * STRATUM;
@@ -135,11 +148,13 @@ function buildRockSurface(map: GameMap): RockSurface | null {
       const ragged = layered * (layers(shape[index] + wander) - wander - shape[index])
         + Math.min(1, reach[index] * 2) * CRAGS * fractalNoise(x * 2, y * 2, seed + 1)
       const top = shape[index] + ragged;
+      wanders[index] = wander;
+      layering[index] = layered;
       if (top <= floor + 1e-3) continue;
       heights[index] = top;
       rock[index] = 1;
     }
-  return { columns, rows, heights, rock, slopes };
+  return { columns, rows, heights, rock, broadTop, wander: wanders, layered: layering };
 }
 
 /** The sea's surface, as the game view's terrain draws it. */

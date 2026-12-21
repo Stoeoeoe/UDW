@@ -119,8 +119,11 @@ One reviewable chunk each, in this order:
      lit rock grey and gentle tops in the ground's colour, lit the same way; the flat view shades rock grey by height.
      3d-1 (shape): the ragged rock surface (`rockMesh.ts`, 8 points per tile, seeded by the map's id): the painted
      shape warped sideways so outlines wander, broken into layers of ledges and risers where steep, with crags; only
-     broad gentle tops of the unwarped shape show the ground. The game view draws it in plain lit grey. 3d-2: limestone
-     face art and the bake.
+     broad gentle tops of the unwarped shape show the ground. 3d-2 (look): limestone art in the sprite palette's `stone`
+     ramp, each texel shaded by its place in the layers and nudged by a hand-drawn tiling detail sprite
+     (`src/assets/rock/limestone_detail.sprite`); while the rock changes the game view draws it live with the away tint,
+     and after each change it bakes it like a building (game camera, 16 texels per tile, silhouette outline, `gameLit`
+     with the rock's own shadows; its ground shadow is left out). The bake stays in memory: files and export are 3e.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
    Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 
