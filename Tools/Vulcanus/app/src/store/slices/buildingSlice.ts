@@ -23,7 +23,7 @@ export interface BuildingSlice {
   buildingFuture: Record<string, Building[]>;
 
   addBuilding: (building: Building) => Promise<void>;
-  updateBuilding: (id: string, updates: Partial<Building>) => void;
+  updateBuilding: (id: string, updates: Partial<Building>, options?: { separateUndoStep: boolean }) => void;
   deleteBuilding: (id: string) => Promise<void>;
   saveBuilding: (id: string) => Promise<void>;
   discardBuilding: (id: string) => void;
@@ -139,15 +139,17 @@ export const createBuildingSlice: EditorSliceCreator<BuildingSlice> = (set, get)
       });
     },
 
-    updateBuilding: (id, updates) => {
+    updateBuilding: (id, updates, options) => {
       const before = find(id);
       if (!before) throw new Error(`Unknown building ${id}.`);
       const merged = { ...before, ...updates, id: before.id };
       if (same(before, merged)) return;
+      if (options?.separateUndoStep) lastEditAt.delete(id);
       set((state) => {
         recordResourceEdit(lastEditAt, state.buildingPast[id] ??= [], castDraft(before));
         state.buildingFuture[id] = [];
       });
+      if (options?.separateUndoStep) lastEditAt.delete(id);
       replace(id, merged);
       syncDirty(id);
     },

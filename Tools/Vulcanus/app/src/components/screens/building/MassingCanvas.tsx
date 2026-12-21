@@ -281,7 +281,11 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     }
     context.setLineDash([]);
 
-    const selected = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to) : selectedArea(selection, massing);
+    const selectedFeature = selection?.kind === 'feature' && (massing.blocks.find(({ feature }) => feature === selection.id) ??
+      openFeatures.map(({ feature, module }) => ({ ...feature, width: module.width, depth: module.depth }))
+        .find(({ id }) => id === selection.id));
+    const selected = drag?.kind === 'draw' ? draggedRectangle(drag.from, drag.to) :
+      selectedFeature || selectedArea(selection, massing);
     if (selected) {
       context.strokeStyle = BUILDING_PLAN_SELECTION_HEX;
       context.lineWidth = 3;
@@ -320,7 +324,10 @@ export function MassingCanvas({ building, kit, tool, scale, selection, onSelect,
     }
     const hit = massingAt(saved, point);
     const feature = !isOpening(hit) && !shift ? openFeatureAt(point) : undefined;
-    if (feature) return setFeatureDrag({ id: feature.feature.id, from: point, to: point });
+    if (feature) {
+      onSelect({ kind: 'feature', id: feature.feature.id });
+      return setFeatureDrag({ id: feature.feature.id, from: point, to: point });
+    }
     // The selected wall's points move on their own, its neighbours following so its runs stay straight.
     const selectedWall = selection?.kind === 'wall' ? saved.walls?.find(({ id }) => id === selection.id) : undefined;
     // Its sides push out and in; Shift and drag moves the whole wall.

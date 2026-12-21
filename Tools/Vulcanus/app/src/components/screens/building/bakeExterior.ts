@@ -28,6 +28,7 @@ import {
   gameCameraUvs,
   loadArchitectureScene,
   showBuilding,
+  type ExteriorFeaturePixels,
   type PreviewScene,
 } from './ArchitecturePreview';
 
@@ -94,9 +95,10 @@ function shownTriangles(model: THREE.Group) {
  * The height image over the whole building, features beside the footprint included (see `standingHeights`), from the
  * shown parts' triangles, and its north-west corner in the scene, on whole tiles.
  */
-function heightsOver(model: THREE.Group, building: Building, kit: ArchitectureKit) {
+type ExteriorVolume = Pick<NonNullable<Building['massing']>, 'blocks' | 'holes'>;
+
+function heightsOver(model: THREE.Group, massing: ExteriorVolume, kit: ArchitectureKit) {
   const { pixelsPerTile } = kit;
-  const massing = building.massing!;
   const surfaces = shownTriangles(model).map(({ part, positions }) =>
     ({ positions: positions.array as Float32Array, roof: !!part.userData.roof }));
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -121,7 +123,7 @@ function heightsOver(model: THREE.Group, building: Building, kit: ArchitectureKi
  * The exterior through the game camera without light: its colour and normal images, each pixel's distance from the
  * camera (see `pixelDistances`) and the height image. With `sun`, the view leaves room for the shadow cast away from it.
  */
-function drawUnlit(preview: PreviewScene, building: Building, kit: ArchitectureKit, sun?: THREE.Vector3) {
+function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit, sun?: THREE.Vector3, pickFeatures = false) {
   const { pixelsPerTile } = kit;
   const { scene, model, appearance } = preview;
   showBuilding(preview);
@@ -131,14 +133,14 @@ function drawUnlit(preview: PreviewScene, building: Building, kit: ArchitectureK
   const renderer = new THREE.WebGLRenderer({ alpha: true });
   try {
     const restoreUvs = gameCameraUvs(model);
-    let geometry: GeometryPasses & { normal: Float32Array };
+    let geometry: GeometryPasses & { normal: Float32Array; features?: ExteriorFeaturePixels };
     const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
     try {
       renderer.setSize(width, height);
       renderer.render(scene, camera);
       context.filter = buildingColorFilter(appearance.grade);
       context.drawImage(renderer.domElement, 0, 0);
-      geometry = drawGeometry(renderer, scene, camera, width, height, true);
+      geometry = drawGeometry(renderer, scene, camera, width, height, true, pickFeatures);
     } finally {
       // Release the uploaded projected UV buffers before restoring the orbit coordinates.
       for (const part of model.children) (part as THREE.Mesh).geometry.dispose();
@@ -153,9 +155,10 @@ function drawUnlit(preview: PreviewScene, building: Building, kit: ArchitectureK
     const inked = opaque(color);
     return {
       view, color, surface, inked, depth: geometry.depth,
+      features: geometry.features,
       distances: pixelDistances(width, height, surface, inked, geometry.depth),
       normal: normalImage(geometry.normal, inked, width, height),
-      heights: heightsOver(model, building, kit),
+      heights: heightsOver(model, massing, kit),
     };
   } finally {
     restoreMaterials();
@@ -166,7 +169,7 @@ function drawUnlit(preview: PreviewScene, building: Building, kit: ArchitectureK
 
 /** The exterior through the game camera without light, as `drawUnlit` draws it, and its mesh as glb. */
 async function drawExterior(preview: PreviewScene, building: Building, kit: ArchitectureKit) {
-  const { view, color, surface, inked, depth, normal, heights } = drawUnlit(preview, building, kit);
+  const { view, color, surface, inked, depth, normal, heights } = drawUnlit(preview, building.massing!, kit);
   const mesh = screenMesh(preview.model, view, outlineFaces(view, surface, inked, depth));
   try {
     const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(mesh), { binary: true }) as ArrayBuffer;
@@ -180,11 +183,11 @@ async function drawExterior(preview: PreviewScene, building: Building, kit: Arch
  * Draws the exterior on `canvas`, shown at twice its size, as the game lights it under `light` (see `gameLit`), with
  * the shadow it casts on the ground.
  */
-export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene, building: Building, kit: ArchitectureKit,
-  light: GameLight) {
+export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit,
+  light: GameLight, pickFeatures = false) {
   // Towards the sun in the scene (x east, y up, z south): opposite the shadows, which reach east and north.
   const sun = new THREE.Vector3(-light.shadowEast, 1, light.shadowNorth);
-  const { view, color, normal, distances, heights } = drawUnlit(preview, building, kit, sun);
+  const { view, color, normal, distances, heights, features } = drawUnlit(preview, massing, kit, sun, pickFeatures);
   const lit = gameLit(color.data, normal, distances, view,
     { data: heights.image, width: heights.width, height: heights.height, pixelsPerTile: kit.pixelsPerTile, corner: heights.corner },
     light);
@@ -193,6 +196,7 @@ export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene
   canvas.style.width = `${view.width * 2}px`;
   canvas.style.height = `${view.height * 2}px`;
   canvas.getContext('2d')!.putImageData(new ImageData(lit, view.width, view.height), 0, 0);
+  return { view, features };
 }
 
 /**
@@ -206,7 +210,7 @@ async function seasonColors(building: Building, kit: ArchitectureKit, own: Image
     const preview = await loadArchitectureScene(seasonal, assembleArchitectureShell(building, seasonal), building, () => true);
     if (!preview) throw new Error(`${building.name} could not be drawn in ${season}.`);
     try {
-      const { color } = drawUnlit(preview, building, seasonal);
+      const { color } = drawUnlit(preview, building.massing!, seasonal);
       if (color.data.some((value, index) => value !== own.data[index])) colors.push({ season, color });
     } finally {
       preview.dispose();

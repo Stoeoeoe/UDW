@@ -146,7 +146,10 @@ export interface ShellPiece {
    * Custom exterior surface triangles, in building coordinates. Texture coordinates count tiles of the material's
    * repeat, or with `texels` pixels of its whole image, border included.
    */
-  surface?: { vertices: number[]; tiles: number[]; texels?: true };
+  surface?: { vertices: number[]; tiles: number[]; texels?: true;
+    featureRanges?: { from: number; to: number; id: string }[] };
+  /** The placed feature this mesh belongs to in the building editor. */
+  feature?: string;
   material?: string;
   /** Material for the vertical side faces, such as the outside edge of a floor slab. */
   edgeMaterial?: string;

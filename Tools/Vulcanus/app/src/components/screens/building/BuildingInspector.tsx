@@ -20,6 +20,7 @@ import type { PlanIssue } from '../../../lib/buildings/validate';
 import { openingRefusal, resize, turnBuilding, turnRefusal } from '../../../lib/buildings/edit';
 import { LOCAL_ID_PATTERN } from '../../../lib/resourceIds';
 import { InspectorShell } from '../../common/InspectorShell';
+import { AssetLibraryPicker } from '../../common/AssetLibraryPicker';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { CaptionText, SectionLabel } from '../../common/Typography';
 import type { PlanSelection } from './PlanCanvas';
@@ -27,6 +28,26 @@ import { TagsField } from '../../common/TagsField';
 import { projectTags } from '../../../lib/objects';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { standsOnTiles } from '../../../lib/buildings/kitAppearance';
+import { ArchitecturePreview } from './ArchitecturePreview';
+import { useModuleLibrary } from './useModuleLibrary';
+
+function AddFeatureButton({ kit, massing, onAdd }: {
+  kit: ArchitectureKit;
+  massing: BuildingMassing;
+  onAdd: (placement: ReturnType<typeof withFeature>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { cards, loadThumbnail } = useModuleLibrary(kit);
+  return <>
+    <Button size="xs" variant="outline" alignSelf="start" onClick={() => setOpen(true)}>Add feature</Button>
+    {open && <AssetLibraryPicker title="Building feature library" chooseLabel="Add feature" assets={cards}
+      loadThumbnail={loadThumbnail} renderPreview={({ module }) => <ArchitecturePreview kit={kit} module={module} fitGameCamera />}
+      onClose={() => setOpen(false)} onChoose={({ module }) => {
+        onAdd(withFeature(massing, module));
+        setOpen(false);
+      }} />}
+  </>;
+}
 
 /** A text field that commits on blur, and only a valid value; an invalid one goes back to the current value. */
 function CommitField({
@@ -568,7 +589,12 @@ export function BuildingInspector({
             const module = kit.appearance.modules.find(({ id }) => id === feature.module);
             return (
               <HStack key={feature.id} align="flex-end" aria-label={`Feature ${feature.id}`}>
-                <Text fontSize="xs" flex={1}>{module?.name ?? `${feature.module} (not in the kit)`}</Text>
+                <Button size="xs" variant="ghost" flex={1} justifyContent="flex-start"
+                  isActive={selection?.kind === 'feature' && selection.id === feature.id}
+                  aria-pressed={selection?.kind === 'feature' && selection.id === feature.id}
+                  onClick={() => onSelect({ kind: 'feature', id: feature.id })}>
+                  {module?.name ?? `${feature.module} (not in the kit)`}
+                </Button>
                 {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`${feature.id} ${axis.toUpperCase()}`}
                   type="number" value={String(feature[axis])}
                   isValid={module && !standsOnTiles(module) ? (draft) => draft.trim() !== '' && Number(draft) >= 0 : size(0)}
@@ -579,13 +605,10 @@ export function BuildingInspector({
             );
           })}
           {kit.appearance.modules.length > 0 && (
-            <CompactSelect aria-label="Add feature" value="" onChange={({ target }) => {
-              const module = kit.appearance.modules.find(({ id }) => id === target.value);
-              if (module) changeMassing(withFeature(massing, module).massing);
-            }}>
-              <option value="" disabled>Add a feature…</option>
-              {kit.appearance.modules.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </CompactSelect>
+            <AddFeatureButton kit={kit} massing={massing} onAdd={({ id, massing: placed }) => {
+              changeMassing(placed);
+              onSelect({ kind: 'feature', id });
+            }} />
           )}
         </>}
         {/* A floor made of one area has nothing to set apart from the walls above. */}

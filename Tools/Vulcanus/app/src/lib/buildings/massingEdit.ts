@@ -110,6 +110,8 @@ export function withoutFeature(massing: BuildingMassing, id: string): BuildingMa
 /** The building without the selected block, hole or window. The entrance and a last block cannot go. */
 export function withoutMassingItem(building: Building, kind: string, item: string): Building | undefined {
   const massing = building.massing!;
+  if (kind === 'feature' && (massing.blocks.length > 1 || !massing.blocks.some(({ feature }) => feature === item)))
+    return { ...building, massing: withoutFeature(massing, item) };
   const feature = kind === 'block' ? massing.blocks.find(({ id }) => id === item)?.feature : undefined;
   if (feature && massing.blocks.length > 1) return { ...building, massing: withoutFeature(massing, feature) };
   if (kind === 'block' && massing.blocks.length > 1)

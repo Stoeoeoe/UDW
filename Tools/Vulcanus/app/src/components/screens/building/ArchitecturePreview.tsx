@@ -17,14 +17,16 @@ import {
 import { configurePixelArtTexture } from '../map/mapThreeUtils';
 import { stairPlanIssues } from '../../../lib/buildings/stairs';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
+import { assembleModuleExterior, moduleExteriorShape } from '../../../lib/buildings/exterior';
 import { planSize } from '../../../lib/buildings/plan';
-import { buildingColorFilter, DRAWN_ART, inkBuildingSilhouette, inkGeometryEdges, type GeometryPasses } from '../../../lib/buildings/buildingArt';
+import { DRAWN_ART, type GeometryPasses } from '../../../lib/buildings/buildingArt';
 import { weatherRoof } from '../../../lib/buildings/roofWear';
 import { appearanceProblems, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import type { FurnishingObject, PlacedObject } from '../../../lib/buildings/furnish';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { drawInteriorPreview } from './interiorPreview';
 import { drawLitExterior } from './bakeExterior';
+import { ExteriorFeatureOverlay, type ExteriorFeatureEditing } from './ExteriorFeatureOverlay';
 import { projectGameLight } from '../../../lib/gameLight';
 import { SEASON_NAMES, type Season } from '../../../lib/seasons';
 import { CompactSelect } from '../../common/Fields';
@@ -169,6 +171,8 @@ export async function loadArchitectureScene(
   scene.add(model);
   const addPiece = (mesh: THREE.Mesh, piece: ShellPiece) => {
     mesh.userData.pieceId = piece.id;
+    mesh.userData.feature = piece.feature;
+    mesh.userData.featureRanges = piece.surface?.featureRanges;
     if (piece.interiorOnly) mesh.userData.interiorOnly = true;
     if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
     model.add(mesh);
@@ -376,7 +380,8 @@ export async function loadArchitectureScene(
         });
         if (!meshes.has(piece.id)) throw new Error(`Piece ${piece.id} has no mesh.`);
       };
-      if (piece.painted) {
+      // Features and individual kit previews reference the mesh directly.
+      if (piece.painted || entry.texture) {
         if (!entry.texture) throw new Error(`Piece ${piece.id} is not painted.`);
         const key = `painted:${entry.texture}`;
         // glTF texture coordinates start at the image's top left, so the image is not flipped.
@@ -484,33 +489,65 @@ export function gameCameraUvs(model: THREE.Group) {
  * camera in tiles, the way its surface faces in view space, and which mesh it shows, counted from one. Cut-out sprites
  * keep their shapes.
  */
+export type ExteriorFeaturePixels = { ids: string[]; pixels: Uint32Array };
+
 export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
   width: number, height: number): GeometryPasses;
 export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
-  width: number, height: number, worldNormals: true): GeometryPasses & { normal: Float32Array };
+  width: number, height: number, worldNormals: true, pickFeatures?: boolean): GeometryPasses & {
+    normal: Float32Array; features?: ExteriorFeaturePixels;
+  };
 /** With `worldNormals`, also each pixel's surface normal in world space, turned toward the camera. */
 export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera,
-  width: number, height: number, worldNormals = false): GeometryPasses & { normal?: Float32Array } {
+  width: number, height: number, worldNormals = false, pickFeatures = false): GeometryPasses & {
+    normal?: Float32Array; features?: ExteriorFeaturePixels;
+  } {
   const target = new THREE.WebGLRenderTarget(width, height);
   const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
   const passMaterials: THREE.ShaderMaterial[] = [];
+  const featureIds = new Map<string, number>();
+  const featureGeometries: THREE.BufferGeometry[] = [];
+  const featureNumber = (id: string) => {
+    const index = featureIds.get(id) ?? featureIds.size + 1;
+    featureIds.set(id, index);
+    return index;
+  };
   scene.traverseVisible((part) => {
     if (!(part instanceof THREE.Mesh)) return;
     const { map, alphaMap, alphaTest } = part.material as THREE.MeshLambertMaterial;
     map?.updateMatrix();
     const index = part.userData.drawnArt ? DRAWN_ART : passMaterials.length + 1;
+    const feature = pickFeatures && part.userData.feature ? featureNumber(part.userData.feature) : 0;
+    const ranges = pickFeatures ? part.userData.featureRanges as NonNullable<ShellPiece['surface']>['featureRanges'] : undefined;
+    if (ranges) {
+      const numbers = new Float32Array(part.geometry.getAttribute('position').count);
+      for (const { from, to, id } of ranges) numbers.fill(featureNumber(id), from, to);
+      part.geometry.setAttribute('featureNumber', new THREE.BufferAttribute(numbers, 1));
+      featureGeometries.push(part.geometry);
+    }
     const material = new THREE.ShaderMaterial({
       uniforms: { map: { value: map }, alphaMap: { value: alphaMap }, uvTransform: { value: map?.matrix ?? new THREE.Matrix3() },
-        alphaTest: { value: map ? alphaTest : 0 }, pass: { value: 0 },
+        alphaTest: { value: map ? alphaTest : 0 }, pass: { value: 0 }, feature: { value: feature },
         piece: { value: new THREE.Vector3(index >> 16, (index >> 8) & 255, index & 255).divideScalar(255) } },
-      defines: { ...(map && { USE_CUTOUT: '' }), ...(alphaMap && { USE_ALPHA_MASK: '' }) },
+      defines: { ...(map && { USE_CUTOUT: '' }), ...(alphaMap && { USE_ALPHA_MASK: '' }),
+        ...(ranges && { USE_FEATURE_RANGES: '' }) },
       side: (part.material as THREE.Material).side,
       // Each pixel's facing comes from its surface as drawn, so models without stored normals crease too.
       vertexShader: `uniform mat3 uvTransform;
+        uniform float feature;
+        varying float pickedFeature;
+        #ifdef USE_FEATURE_RANGES
+          attribute float featureNumber;
+        #endif
         varying vec2 cutoutUv;
         varying vec3 viewPosition;
         varying vec3 worldPosition;
         void main() {
+          #ifdef USE_FEATURE_RANGES
+            pickedFeature = featureNumber;
+          #else
+            pickedFeature = feature;
+          #endif
           cutoutUv = (uvTransform * vec3(uv, 1.0)).xy;
           worldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
           vec4 view = modelViewMatrix * vec4(position, 1.0);
@@ -522,6 +559,7 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         uniform float alphaTest;
         uniform int pass;
         uniform vec3 piece;
+        varying float pickedFeature;
         varying vec2 cutoutUv;
         varying vec3 viewPosition;
         varying vec3 worldPosition;
@@ -541,11 +579,14 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
             gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
           } else if (pass == 2) {
             gl_FragColor = vec4(piece, 1.0);
-          } else {
+          } else if (pass == 3) {
             // The game camera looks along -(0, 1, 1): up and south face it.
             vec3 normal = normalize(cross(dFdx(worldPosition), dFdy(worldPosition)));
             if (dot(normal, vec3(0.0, 1.0, 1.0)) < 0.0) normal = -normal;
             gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
+          } else {
+            float id = floor(pickedFeature + 0.5);
+            gl_FragColor = vec4(vec3(floor(id / 65536.0), mod(floor(id / 256.0), 256.0), mod(id, 256.0)) / 255.0, 1.0);
           }
         }`,
     });
@@ -566,11 +607,13 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   try {
     const [depthBytes, facingBytes, pieceBytes] = [draw(0), draw(1), draw(2)];
     const normalBytes = worldNormals ? draw(3) : undefined;
+    const featureBytes = featureIds.size ? draw(4) : undefined;
     const range = camera.far - camera.near;
     const depth = new Float32Array(width * height);
     const facing = new Float32Array(width * height * 3);
     const piece = new Uint32Array(width * height);
     const normal = normalBytes && new Float32Array(width * height * 3);
+    const featurePixels = featureBytes && new Uint32Array(width * height);
     // The render target's rows run from the bottom.
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
@@ -581,11 +624,18 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
         if (normal && normalBytes[offset + 3])
           for (let axis = 0; axis < 3; axis++) normal[3 * pixel + axis] = normalBytes[offset + axis] / 127.5 - 1;
         piece[pixel] = (pieceBytes[offset] << 16) | (pieceBytes[offset + 1] << 8) | pieceBytes[offset + 2];
+        if (featurePixels && featureBytes)
+          featurePixels[pixel] = (featureBytes[offset] << 16) | (featureBytes[offset + 1] << 8) | featureBytes[offset + 2];
       }
-    return { depth, facing, piece, pixel: (camera.right - camera.left) / camera.zoom / width, normal };
+    return { depth, facing, piece, pixel: (camera.right - camera.left) / camera.zoom / width, normal,
+      features: featurePixels && { ids: [...featureIds.keys()], pixels: featurePixels } };
   } finally {
     for (const [part, material] of swapped) part.material = material;
     for (const material of passMaterials) material.dispose();
+    for (const geometry of featureGeometries) {
+      geometry.dispose();
+      geometry.deleteAttribute('featureNumber');
+    }
     renderer.setRenderTarget(null);
     target.dispose();
   }
@@ -731,15 +781,21 @@ export function showBuilding({ model }: PreviewScene, floor?: number) {
 export function ArchitecturePreview({
   kit: baseKit,
   building,
+  module,
   floor = 0,
   pieceId,
+  fitGameCamera = false,
+  featureEditing,
   placed,
   furnishing,
 }: {
   kit: ArchitectureKit;
   building?: Building;
+  module?: KitAppearance['modules'][number];
   floor?: number;
   pieceId?: string;
+  fitGameCamera?: boolean;
+  featureEditing?: ExteriorFeatureEditing;
   /** The shown floor's furniture as a bake would place it, and the objects it was chosen from, for the Furnished view. */
   placed?: PlacedObject[];
   furnishing?: FurnishingObject[];
@@ -749,6 +805,10 @@ export function ArchitecturePreview({
   const orbitHost = useRef<HTMLDivElement>(null);
   const orbit = useRef<ReturnType<typeof mountOrbitView>>();
   const [mode, setMode] = useState<'game' | 'orbit' | 'interior'>('game');
+  const [selectEnabled, setSelectEnabled] = useState(true);
+  const [featureFrame, setFeatureFrame] = useState<ReturnType<typeof drawLitExterior> & { modelDepth: number }>();
+  const canSelectFeatures = Boolean(featureEditing?.features.length);
+  const pickFeatures = canSelectFeatures && selectEnabled;
   // The season the kit's materials are shown in; none shows their own textures.
   const [season, setSeason] = useState<Season>();
   const seasons = useMemo(() => kitSeasons(baseKit), [baseKit]);
@@ -762,25 +822,23 @@ export function ArchitecturePreview({
   const sprites = useEditorStore((state) => state.loadedSprites);
   const [showRoof, setShowRoof] = useState(true);
   const [preview, setPreview] = useState<PreviewScene>();
-  // What the shown preview was loaded from. A kit or building change disposes it before its replacement loads.
-  const loadedFor = useRef<{ kit: ArchitectureKit; building?: Building }>();
+  // A change to the source pieces disposes the current scene before its replacement loads.
+  const loadedPieces = useRef<ShellPiece[]>();
   const [error, setError] = useState('');
-  const problems = useMemo(
-    () =>
-      building
-        ? [
-            ...appearanceProblems(kit.appearance, kit),
-            ...architecturePlanProblems(building, kit),
-            ...stairPlanIssues(building, false).map(({ message }) => message),
-          ]
-        : [],
-    [building, kit],
-  );
-  const pieces = useMemo(() => {
-    if (problems.length) return [];
-    if (building) return assembleArchitectureShell(building, kit);
-    return pieceId ? [unitPiece(pieceId)] : [];
-  }, [building, kit, pieceId, problems]);
+  const { pieces, problems } = useMemo((): { pieces: ShellPiece[]; problems: string[] } => {
+    const problems = building || module ? appearanceProblems(kit.appearance, kit) : [];
+    if (building) {
+      problems.push(...architecturePlanProblems(building, kit), ...stairPlanIssues(building, false).map(({ message }) => message));
+    }
+    if (problems.length) return { pieces: [], problems };
+    try {
+      const pieces = building ? assembleArchitectureShell(building, kit) :
+        module ? assembleModuleExterior(module, kit) : pieceId ? [unitPiece(pieceId)] : [];
+      return { pieces, problems };
+    } catch (failure) {
+      return { pieces: [], problems: [failure instanceof Error ? failure.message : String(failure)] };
+    }
+  }, [building, kit, module, pieceId]);
   useEffect(() => {
     setPreview(undefined);
     setError('');
@@ -795,7 +853,7 @@ export function ArchitecturePreview({
           return;
         }
         dispose = result.dispose;
-        loadedFor.current = { kit, building };
+        loadedPieces.current = pieces;
         setPreview(result);
       })
       .catch((failure: unknown) => {
@@ -807,7 +865,7 @@ export function ArchitecturePreview({
     };
   }, [kit, pieces, building]);
   useEffect(() => {
-    if (!preview || loadedFor.current?.kit !== kit || loadedFor.current.building !== building) return;
+    if (!preview || loadedPieces.current !== pieces) return;
     setError('');
     try {
       if (mode === 'orbit' && orbitHost.current) {
@@ -819,7 +877,12 @@ export function ArchitecturePreview({
         };
       }
       if (mode === 'game' && canvas.current) {
-        if (building) drawLitExterior(canvas.current, preview, building, kit, projectGameLight(project));
+        if (building || module) {
+          const massing = module ? moduleExteriorShape(module) : building!.massing!;
+          const frame = drawLitExterior(canvas.current, preview, massing, kit, projectGameLight(project), pickFeatures);
+          if (pickFeatures) setFeatureFrame({ ...frame,
+            modelDepth: Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) });
+        }
         else {
           showBuilding(preview);
           drawGameCamera(canvas.current, preview, kit.pixelsPerTile);
@@ -828,7 +891,7 @@ export function ArchitecturePreview({
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
-  }, [mode, preview, building, kit, project]);
+  }, [mode, preview, pieces, building, module, kit, project, pickFeatures]);
   useEffect(() => {
     if (!preview || mode !== 'orbit') return;
     showBuilding(preview, showRoof ? undefined : floor);
@@ -886,6 +949,10 @@ export function ArchitecturePreview({
             </Button>
           )}
         </ButtonGroup>
+        {mode === 'game' && canSelectFeatures && (
+          <Button size="xs" variant="outline" aria-pressed={selectEnabled} isActive={selectEnabled}
+            onClick={() => setSelectEnabled(!selectEnabled)}>Select</Button>
+        )}
         {building && mode === 'orbit' && (
           <Button size="xs" variant="outline" onClick={() => setShowRoof(!showRoof)}>
             {building.floors.length > 1
@@ -951,13 +1018,24 @@ export function ArchitecturePreview({
           />
         </Box>
       ) : (
-        <Box flex={1} minH={0} overflow="auto">
-          <Box
-            as="canvas"
-            ref={canvas}
-            aria-label="Game camera preview"
-            style={{ imageRendering: 'pixelated' }}
-          />
+        <Box flex={1} minH={0} overflow={fitGameCamera ? 'hidden' : 'auto'}
+          display={fitGameCamera ? 'grid' : undefined} placeItems={fitGameCamera ? 'center' : undefined}>
+          <Box display={canSelectFeatures ? 'inline-block' : 'contents'} position="relative">
+            <Box
+              as="canvas"
+              ref={canvas}
+              aria-label="Game camera preview"
+              display={canSelectFeatures ? 'block' : undefined}
+              maxW={fitGameCamera ? 'full' : undefined}
+              maxH={fitGameCamera ? 'full' : undefined}
+              objectFit={fitGameCamera ? 'contain' : undefined}
+              style={{ imageRendering: 'pixelated' }}
+            />
+            {pickFeatures && featureEditing && featureFrame && (
+              <ExteriorFeatureOverlay editing={featureEditing} view={featureFrame.view} pixels={featureFrame.features}
+                modelDepth={featureFrame.modelDepth} />
+            )}
+          </Box>
         </Box>
       )}
       {error && (

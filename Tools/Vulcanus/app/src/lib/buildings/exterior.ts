@@ -7,11 +7,11 @@ import { layoutWallAdornments } from './wallAdornments';
 import { randomStream } from '../islandGeography';
 import { stretchBoxes } from './stretch';
 import { compoundWallProblems, compoundWallSegments, segmentCells } from './compoundWalls';
-import { standsOnTiles } from './kitAppearance';
+import { standsOnTiles, type KitAppearance } from './kitAppearance';
 
 type Cell = { x: number; y: number };
 /** A roof plane over a tile, with its block's wall head and the heights where its upper storeys' floors start. */
-type Plane = { x: number; y: number; offset: number; eave: number; girts: number[]; hipRunPerRise?: number;
+type Plane = { x: number; y: number; offset: number; eave: number; girts: number[]; hipRunPerRise?: number; feature?: string;
   eastWestGable?: boolean; shed?: boolean };
 type Tile = Cell & { planes: Plane[][] };
 
@@ -37,7 +37,7 @@ function slopes(block: BuildingBlock, kit: ArchitectureKit): Plane[] {
   const [wall, slab] = storeyHeights(kit);
   // Each upper storey's floor slab starts at the head of the storey below.
   const girts = Array.from({ length: block.storeys - 1 }, (_, i) => (i + 1) * wall + i * slab).filter((top) => top < height);
-  return roofPlanes(block, height).map((plane) => ({ ...plane, eave: height, girts }));
+  return roofPlanes(block, height).map((plane) => ({ ...plane, eave: height, girts, feature: block.feature }));
 }
 
 function roofPlanes({ x, y, width, depth, roof }: BuildingBlock, height: number): Omit<Plane, 'eave' | 'girts'>[] {
@@ -76,9 +76,11 @@ export function roofHeightAt(block: BuildingBlock, head: number, point: Cell) {
   return Math.min(...roofPlanes(block, head).map((plane) => value({ ...plane, eave: 0, girts: [] }, point)));
 }
 
-const inHole = ({ holes = [] }: BuildingMassing, x: number, y: number) => holes.some((hole) => insideArea(hole, x, y));
+type ExteriorShape = Omit<BuildingMassing, 'entrance'>;
 
-function cells(massing: BuildingMassing) {
+const inHole = ({ holes = [] }: ExteriorShape, x: number, y: number) => holes.some((hole) => insideArea(hole, x, y));
+
+function cells(massing: ExteriorShape) {
   const tiles = new Map<string, Cell>();
   for (const { x: left, y: top, width, depth } of massing.blocks)
     for (let y = top; y < top + depth; y++)
@@ -87,7 +89,7 @@ function cells(massing: BuildingMassing) {
   return tiles;
 }
 
-function columns(massing: BuildingMassing, kit: ArchitectureKit) {
+function columns(massing: ExteriorShape, kit: ArchitectureKit) {
   const tiles = new Map<string, Tile>();
   for (const block of massing.blocks) {
     const planes = slopes(block, kit);
@@ -104,7 +106,7 @@ function columns(massing: BuildingMassing, kit: ArchitectureKit) {
   return tiles;
 }
 
-export const exteriorTiles = (massing: BuildingMassing): Cell[] => [...cells(massing).values()];
+export const exteriorTiles = (massing: ExteriorShape): Cell[] => [...cells(massing).values()];
 
 /**
  * Every outside wall face of the shell: edges onto open ground, and edges where a taller block's wall rises above the
@@ -190,7 +192,7 @@ function surroundAround(kit: ArchitectureKit, door: boolean, width: number, foot
 }
 
 /** Every exterior opening. Doors stand on the step; only the entrance carries the entrance adornments. */
-type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number } &
+type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number; feature?: string } &
   ({ size: WindowSize } | { entrance?: true });
 const openingsOf = (massing: BuildingMassing, kit?: ArchitectureKit): ExteriorOpening[] => {
   const { entrance, doors = [], windows = [] } = massing;
@@ -437,6 +439,16 @@ function planeCrossings(planes: Plane[]) {
 }
 
 type Surface = NonNullable<ShellPiece['surface']>;
+
+// Keep joined surfaces in the same mesh for inking, but record which triangles came from a feature.
+function markFeature(surface: Surface, start: number, id: string | undefined) {
+  const end = surface.vertices.length / 3;
+  if (!id || start === end) return;
+  const ranges = surface.featureRanges ??= [];
+  const previous = ranges.at(-1);
+  if (previous?.id === id && previous.to === start) previous.to = end;
+  else ranges.push({ from: start, to: end, id });
+}
 type Vertex = [x: number, height: number, z: number];
 
 function append(surface: Surface, polygon: Vertex[], uv: (v: Vertex) => [number, number]) {
@@ -641,17 +653,50 @@ function appendRidgeProfile(surface: Surface, ring: Ring, pixelsPerTile: number,
 }
 
 /** The pieces the modules of the massing's features stand, such as columns or a balcony. */
-function featurePieces(massing: BuildingMassing, kit: ArchitectureKit, depth: number): ShellPiece[] {
+type Module = KitAppearance['modules'][number];
+
+function placedModulePieces(module: Module, origin: Cell, depth: number, feature?: string): ShellPiece[] {
+  return module.pieces.map(({ piece, x, y, up = 0, turn = 0 }): ShellPiece => ({
+    id: piece, position: [origin.x + x, up, origin.y + y - depth], turn, exteriorOnly: true,
+    ...(feature && { feature }),
+  }));
+}
+
+function featurePieces(massing: ExteriorShape, kit: ArchitectureKit, depth: number): ShellPiece[] {
   return (massing.features ?? []).flatMap((feature) => {
     const module = kit.appearance.modules.find(({ id }) => id === feature.module)!;
-    return module.pieces.map(({ piece, x, y, up = 0, turn = 0 }): ShellPiece => ({
-      id: piece, position: [feature.x + x, up, feature.y + y - depth], turn, exteriorOnly: true }));
+    return placedModulePieces(module, feature, depth, feature.id);
   });
 }
 
 export function assembleExterior(building: Building, sourceKit: ArchitectureKit): ShellPiece[] {
   const kit = kitForBuilding(building, sourceKit);
   const massing = building.massing!;
+  return assembleExteriorShape(massing, kit, openingsOf(massing, kit), building.id,
+    building.roof.material || kit.appearance.pieces.roofMaterial, building);
+}
+
+export function moduleExteriorShape(module: Module): ExteriorShape {
+  const { id, width, depth, storeys, height, roof } = module;
+  return module.open ? { blocks: [] } : {
+    blocks: [{ id, x: 0, y: 0, width, depth, storeys, height, roof }],
+    windows: module.windows,
+  };
+}
+
+/** A module has its authored openings and pieces. Building-wide façade rules depend on where it is placed. */
+export function assembleModuleExterior(module: Module, kit: ArchitectureKit): ShellPiece[] {
+  const shape = moduleExteriorShape(module);
+  const pieces = placedModulePieces(module, { x: 0, y: 0 }, module.depth);
+  if (module.open) return pieces;
+  return [
+    ...assembleExteriorShape(shape, kit, module.windows, module.id, kit.appearance.pieces.roofMaterial),
+    ...pieces,
+  ];
+}
+
+function assembleExteriorShape(massing: ExteriorShape, kit: ArchitectureKit, authoredOpenings: ExteriorOpening[],
+  id: string, roofMaterial: string, building?: Building): ShellPiece[] {
   const tiles = columns(massing, kit);
   const depth = Math.max(...massing.blocks.map((area) => area.y + area.depth));
   const roof: Surface = { vertices: [], tiles: [] };
@@ -660,14 +705,13 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   const wall: Surface = { vertices: [], tiles: [] };
   const gable: Surface = { vertices: [], tiles: [] };
   const { pieces, members, shadows, roof: look } = kit.appearance;
-  const roofMaterial = building.roof.material || pieces.roofMaterial;
   const roofAsset = kit.materials.find(({ id }) => id === roofMaterial);
   const verticalCourses = roofAsset?.verticalCourses;
   const fallLine = roofAsset?.fallLine;
   // Thatch rolls over its edges in the kit's roll profile.
   const roll = roofAsset?.edges === 'rolled' ? profileOf(kit, pieces.rollProfile) : undefined;
   const hipEdges = new Map<Plane, Map<Plane, [Cell, Cell][]>>();
-  const shade = randomStream(0, `${building.id}/roof-shade`)() * look.shadeVariation / 100;
+  const shade = randomStream(0, `${id}/roof-shade`)() * look.shadeVariation / 100;
   const roofTint = (light: number) => {
     const channel = Math.round(255 * (1 - shade) * light).toString(16).padStart(2, '0');
     return `#${channel.repeat(3)}`;
@@ -687,8 +731,9 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
   const pixel = 1 / kit.pixelsPerTile;
   const postWidth = postMaterial ? Math.min(0.5, members.cornerPost.thickness * pixel) : 0;
   const [, slab] = storeyHeights(kit);
-  const openings = openingsOf(massing, kit).map((opening) => {
-    const art = openingArt(kit, opening)!;
+  const openings = authoredOpenings.map((opening) => {
+    const art = openingArt(kit, opening);
+    if (!art) throw new Error(`Exterior opening ${opening.id} needs a matching wall sprite in the kit.`);
     return { ...opening, art, door: !('size' in opening), width: Math.min(1 - 2 * pixel, (art.pixels[0] - 2) * pixel),
       head: opening.bottom + (art.pixels[1] - 1) * pixel };
   });
@@ -706,7 +751,9 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
       const outside = center.x < x || center.x > x + 1 || center.y < y || center.y > y + 1;
       if (outside && !plane.x && !plane.y) continue;
       if (!plane.x && !plane.y) {
+        const start = deck.vertices.length / 3;
         append(deck, patch.map((p) => [p.x, plane.offset, p.y - depth]), ([x, , z]) => [x, -z]);
+        markFeature(deck, start, plane.feature);
         continue;
       }
       // Courses run up the slope as the game camera sees it. Every hip slope uses that rule, so the courses on both
@@ -726,8 +773,11 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
         }
         return sideSlope && (!plane.hipRunPerRise || fallLine) ? [z, h / Math.abs(plane.x)] : [x, h - z];
       };
-      const cover = (surface: Surface, points: Cell[]) =>
+      const cover = (surface: Surface, points: Cell[]) => {
+        const start = surface.vertices.length / 3;
         append(surface, points.map((p) => [p.x, value(plane, p), p.y - depth]), uv);
+        markFeature(surface, start, plane.feature);
+      };
       let field = patch;
       // Within each clipped patch the active face of every block is constant. Shade only the
       // narrow strip where another pitched block meets this one, using the same roof texels.
@@ -889,6 +939,7 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
             if (ring) appendSliced(surface, vertices, place, extent, edges, ring);
             else append(surface, flip ? vertices.reverse() : vertices, ([x, h, z]) => [Boolean(dx) !== endCap ? z : x, h]);
           };
+          const start = surface.vertices.length / 3;
           face(front.slice());
           if (projection) {
             face([polygon[0], polygon[1], front[1], front[0]]);
@@ -897,6 +948,7 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
             if (edges.left) face([polygon[0], front[0], front[3], polygon[3]], true);
             if (edges.right) face([front[1], polygon[1], polygon[2], front[2]], true);
           }
+          markFeature(surface, start, upper.feature);
         };
         const plinth = pieces.foundation ? members.plinth.thickness * pixel : 0;
         const plinthFront = plinthProjection(kit, dy);
@@ -961,12 +1013,19 @@ export function assembleExterior(building: Building, sourceKit: ArchitectureKit)
       }
     }
   }
-  for (const opening of openings) details.push(...dressOpening(kit, faceFrame(opening, depth), opening));
-  details.push(...adornWalls(building, kit, tiles, openings, depth));
+  for (const opening of openings) {
+    const tile = tiles.get(key(opening.x, opening.y));
+    const frame = faceFrame(opening, depth);
+    const feature = opening.feature ?? (tile && exposed(tile.planes, frame.center).feature);
+    const dressed = dressOpening(kit, frame, opening);
+    details.push(...(feature ? dressed.map((piece) => ({ ...piece, feature })) : dressed));
+  }
+  if (building) details.push(...adornWalls(building, kit, tiles, openings, depth));
   details.push(...eaveTrim(kit, tiles, depth, roll), ...eaveFrieze(massing, kit, tiles, depth),
     ...sideEaveBoards(kit, tiles, depth, roll),
-    ...flatRoofEdges(massing, kit, tiles, depth), ...roofProps(building, kit, depth), ...compoundWallPieces(massing, kit, depth),
-    ...pitchedRoofDetails(building, kit, tiles, depth, hipEdges), ...featurePieces(massing, kit, depth));
+    ...flatRoofEdges(massing, kit, tiles, depth), ...(building ? roofProps(building, kit, depth) : []),
+    ...compoundWallPieces(massing, kit, depth),
+    ...pitchedRoofDetails(massing.blocks, roofMaterial, kit, tiles, depth, hipEdges), ...featurePieces(massing, kit, depth));
   const wallMaterial = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
   const surface = (id: string, geometry: Surface, material?: string, extra?: Partial<ShellPiece>): ShellPiece[] =>
     geometry.vertices.length ? [{ id, material, position: [0, 0, 0], surface: geometry, exteriorOnly: true, ...extra }] : [];
@@ -1265,7 +1324,7 @@ function box(kit: ArchitectureKit, material: string, [x0, x1]: [number, number],
  * The massing's free-standing walls: a run of wall between gates and corners, with pillars at the ends, corners, beside
  * the gates and every few tiles, all capped with the kit's coping.
  */
-function compoundWallPieces(massing: BuildingMassing, kit: ArchitectureKit, depth: number): ShellPiece[] {
+function compoundWallPieces(massing: ExteriorShape, kit: ArchitectureKit, depth: number): ShellPiece[] {
   const look = kit.appearance.compoundWall;
   const pixel = 1 / kit.pixelsPerTile;
   const material = look.material || kit.appearance.pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
@@ -1330,7 +1389,7 @@ function spanExtent(piece: PieceOfKit, pixel: number): SpanExtent {
  * Parapets along every edge of a flat roof that drops away, with a coping, merlons and a frieze on the front.
  * Runs gather edges on one line at one height. At an inside corner a run reaches across the rim of the run it meets.
  */
-function flatRoofEdges(massing: BuildingMassing, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
+function flatRoofEdges(massing: ExteriorShape, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
   const { roof: look, pieces, members, shadows } = kit.appearance;
   if (!look.parapetHeight) return [];
   const pixel = 1 / kit.pixelsPerTile;
@@ -1524,7 +1583,7 @@ function collectHipEdges(edges: Map<Plane, Map<Plane, [Cell, Cell][]>>, plane: P
   }
 }
 
-function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number,
+function pitchedRoofDetails(blocks: BuildingBlock[], roofMaterial: string, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number,
   hipEdges: Map<Plane, Map<Plane, [Cell, Cell][]>>): ShellPiece[] {
   const { roof: look, pieces, facade, members } = kit.appearance;
   const { rake: verge } = members;
@@ -1536,7 +1595,6 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
   const rake = kit.geometry.find(({ id }) => id === pieces.rake);
   const vent = kit.sprites.find(({ id, placement }) => id === pieces.vent && placement === 'wall');
   const acroterion = kit.sprites.find(({ id, placement }) => id === pieces.acroterion && placement === 'wall');
-  const roofMaterial = building.roof.material || pieces.roofMaterial;
   const rakeRing = rake && ringOf(kit, rake.material!);
   const boards: Surface = { vertices: [], tiles: [], texels: true };
   // The kit's ridge material wins; otherwise the roof material names its own cap, or the cap is the roof itself.
@@ -1583,7 +1641,7 @@ function pitchedRoofDetails(building: Building, kit: ArchitectureKit, tiles: Map
         [-dz / run, 0, dx / run], length, sweptProfile(ridgeCap, 2 * radius / widthOf(ridgeCap)), true);
     }
   }
-  for (const block of building.massing!.blocks) {
+  for (const block of blocks) {
     const { roof } = block;
     if (roof.kind !== 'gable') continue;
     const eave = blockHeight(block, kit);
@@ -1809,7 +1867,7 @@ function sideEaveBoards(kit: ArchitectureKit, tiles: Map<string, Tile>, depth: n
  * standing a pixel proud of the wall where the building has one, and a contact shadow on the wall below the band or the
  * wall head. Flat roofs carry their frieze on the parapet instead.
  */
-function eaveFrieze(massing: BuildingMassing, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
+function eaveFrieze(massing: ExteriorShape, kit: ArchitectureKit, tiles: Map<string, Tile>, depth: number): ShellPiece[] {
   const { pieces, members, shadows } = kit.appearance;
   const pixel = 1 / kit.pixelsPerTile;
   const material = members.frieze.thickness ? kit.materials.find(({ id }) => id === pieces.frieze) : undefined;
