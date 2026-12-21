@@ -63,6 +63,10 @@ first, red volcanic rock later. Terraces alone give only stepped cliffs.
   with the rock's face art and lit like buildings, and bakes them like buildings: a mesh with colour, normal and
   height images that Unity imports. One generator serves the editor and the game.
 - Island generation prefers terraces and adds rock where the shape calls for it (coastal cliffs, a peak).
+- Later (after 3e): rock types, each a set of shape values (layer height, ledge width, warp, crags) and its own art
+  (ramp and detail sprite), such as limestone and red volcanic; and rock pieces (boulders, overhangs, ledge pieces,
+  plant tufts) placed by hand or scattered along ledges and feet, baked into the rock's images with the same light,
+  outline and export. The rock surface is a height field, so overhangs and arches come only from pieces.
 
 ## Vulcanus editor
 
