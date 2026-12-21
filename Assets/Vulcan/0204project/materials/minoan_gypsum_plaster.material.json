@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:gypsum_plaster",
+  "name": "Gypsum plaster",
+  "category": "wall",
+  "texture": "materials/minoan_gypsum_plaster.png",
+  "tilePixels": [
+    64,
+    64
+  ]
+}

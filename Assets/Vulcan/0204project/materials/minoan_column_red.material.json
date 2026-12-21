@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:column_red",
+  "name": "Minoan red column",
+  "category": "structure",
+  "texture": "materials/minoan_column_red.png",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

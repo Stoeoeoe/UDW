@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:stone_trim",
+  "name": "Dressed limestone trim",
+  "category": "structure",
+  "texture": "materials/minoan_stone_trim.png",
+  "tilePixels": [
+    32,
+    32
+  ]
+}
