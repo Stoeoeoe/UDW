@@ -79,7 +79,12 @@ first, red volcanic rock later. Terraces alone give only stepped cliffs.
   where a cell had none, so a soft rim does not repaint a neighbour; each type's cells are spread by two box blurs so
   shapes blend over about a tile, each grid point taking its types where its warped shape is read; the art draws one
   material per type, each texel showing one type by a clumped dither, and the bake outlines each edge in the colour of
-  the type beside it. Unity is unchanged: it reads only the bake.
+  the type beside it. Unity is unchanged: it reads only the bake. Built types-3 (user 2026-12-21: listed in the Terrain group, a
+  sample preview, create but no delete): rock types are terrain resources beside the surfaces, each its own tab, undo
+  and save unit (`terrain:<id>`); the Terrain editor edits name, shape values, ramp, outline and detail sprite, beside
+  a fixed sample cliff baked as the game view bakes rock under the project's game light; out-of-range values are
+  shown and refused on save; "New rock type from this" writes a copy (`<namespace>:new-rock`, then `-2`, ...) and
+  lists it in the palette.
 
 ## Vulcanus editor
 

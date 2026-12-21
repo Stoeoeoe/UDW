@@ -13,6 +13,7 @@ import { createLocationDocument } from './workspaceRouting';
 import { routineLabel } from './routines';
 import { listTerrainDescriptors } from './resourceAdapters';
 import type { Surface } from './terrainPalette';
+import type { RockType } from './rockTypes';
 
 export type CommandPaletteFilter =
   | 'all'
@@ -69,6 +70,7 @@ export interface BuildCommandPaletteResourcesOptions {
   maps: GameMap[];
   tilesets: Map<string, Tileset>;
   terrainSurfaces?: Surface[];
+  terrainRockTypes?: RockType[];
   entityTypes: EntityType[];
   characters: Character[];
   items: Item[];
@@ -91,7 +93,7 @@ export function buildCommandPaletteResources(
 ): CommandPaletteResource[] {
   const resources: CommandPaletteResource[] = [];
 
-  for (const surface of listTerrainDescriptors(options.terrainSurfaces ?? [])) {
+  for (const surface of listTerrainDescriptors(options.terrainSurfaces ?? [], options.terrainRockTypes)) {
     resources.push({
       key: surface.saveUnitId, type: 'terrain', typeLabel: 'Terrain', label: surface.name,
       resourceId: surface.id, document: surface.document,

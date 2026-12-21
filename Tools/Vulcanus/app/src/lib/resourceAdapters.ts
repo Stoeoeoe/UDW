@@ -2,6 +2,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import { ResourceKind, WorkspaceDocument } from '../types/workspace';
 import type { MusicCueSummary } from './musicApi';
 import { useTerrainStore } from '../store/useTerrainStore';
+import type { RockType } from './rockTypes';
 import type { Surface } from './terrainPalette';
 import { EditorResourceDescriptor } from '../types/editorResource';
 import { createEditorResourceDocument, getEditorResourceSaveUnitId } from './editorResourceTypes';
@@ -219,16 +220,19 @@ export function listMusicDescriptors(cues: MusicCueSummary[]): ResourceDescripto
   }));
 }
 
-export function listTerrainDescriptors(surfaces: readonly Pick<Surface, 'id' | 'material' | 'tiles'>[]): ResourceDescriptor[] {
-  return surfaces.map(({ id, material, tiles }) => {
-    const name = material === 'ForestFloor' ? 'Forest Floor' : material;
-    return {
-      type: 'terrain', kind: 'terrain', id, name, folderPath: '',
-      resourceIcon: { type: 'asset', value: tiles },
-      document: createEditorResourceDocument({ type: 'terrain', id, name }),
-      saveUnitId: getEditorResourceSaveUnitId('terrain', id),
-    };
+/** The terrain surfaces, then the rock types, each opening in the Terrain editor. */
+export function listTerrainDescriptors(surfaces: readonly Pick<Surface, 'id' | 'material' | 'tiles'>[],
+  rockTypes: readonly Pick<RockType, 'id' | 'name'>[] = []): ResourceDescriptor[] {
+  const entry = (id: string, name: string, resourceIcon: ResourceDescriptor['resourceIcon']): ResourceDescriptor => ({
+    type: 'terrain', kind: 'terrain', id, name, folderPath: '', resourceIcon,
+    document: createEditorResourceDocument({ type: 'terrain', id, name }),
+    saveUnitId: getEditorResourceSaveUnitId('terrain', id),
   });
+  return [
+    ...surfaces.map(({ id, material, tiles }) =>
+      entry(id, material === 'ForestFloor' ? 'Forest Floor' : material, { type: 'asset', value: tiles })),
+    ...rockTypes.map(({ id, name }) => entry(id, name, { type: 'game-icon', value: 'GiMountains' })),
+  ];
 }
 
 export function listQuestDescriptors(
@@ -565,6 +569,6 @@ function listDescriptorsForKind(
     case 'music':
       return [];
     case 'terrain':
-      return listTerrainDescriptors(useTerrainStore.getState().surfaces);
+      return listTerrainDescriptors(useTerrainStore.getState().surfaces, useTerrainStore.getState().rockTypes);
   }
 }

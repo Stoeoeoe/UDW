@@ -3,19 +3,25 @@ import { fileSystem } from '../lib/fileSystem';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../lib/saveManager';
 import { prepareTerrainPalette, terrainPaletteFilename, type Palette, type Surface, type Transition } from '../lib/terrainPalette';
 import { registerWorkspaceTabSaveOverride } from '../lib/workspaceSaveOverrides';
-import { checkRockType, ROCK_TYPE_REFERENCE } from '../lib/rockTypes';
+import { checkRockType, ROCK_TYPE_REFERENCE, type RockType } from '../lib/rockTypes';
 
 type Manifest = Omit<Palette, 'surfaces' | 'transitions' | 'rockTypes'> & { surfaces: string[]; rockTypes?: string[] };
 type SurfaceFile = Surface & { transitions: Omit<Transition, 'from'>[] };
 type History = { past: Palette[]; future: Palette[] };
+/** A terrain resource's save unit: the palette's settings without an id, else a surface's or rock type's. */
 export const terrainSaveUnit = (surfaceId?: string) => surfaceId ? `terrain:${surfaceId}` : 'terrain';
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const isRockType = (palette: Palette, id?: string) => !!id && !!palette.rockTypes?.some((type) => type.id === id);
 
+/** `current` with one resource taken from `next`: the settings without an id, else the surface or rock type `id`. */
 function replaceResource(current: Palette, next: Palette, surfaceId?: string): Palette {
   if (!surfaceId) {
     const { surfaces, transitions, rockTypes } = current;
     return { ...next, surfaces, transitions, rockTypes };
   }
+  if (isRockType(current, surfaceId))
+    return { ...current, rockTypes: current.rockTypes!.map((type) =>
+      type.id === surfaceId ? next.rockTypes!.find((entry) => entry.id === surfaceId)! : type) };
   return {
     ...current,
     surfaces: current.surfaces.map((surface) =>
@@ -30,6 +36,8 @@ function resourceData(palette: Palette, surfaceId?: string) {
     const { surfaces: _surfaces, transitions: _transitions, rockTypes: _rockTypes, ...settings } = palette;
     return settings;
   }
+  const rockType = palette.rockTypes?.find((type) => type.id === surfaceId);
+  if (rockType) return rockType;
   const surface = palette.surfaces.find((entry) => entry.id === surfaceId);
   if (!surface) throw new Error(`Unknown terrain resource '${surfaceId}'.`);
   return { ...surface, transitions: palette.transitions.filter((edge) => edge.from === surfaceId)
@@ -39,6 +47,8 @@ function resourceData(palette: Palette, surfaceId?: string) {
 interface TerrainState {
   palette: Palette | null;
   surfaces: Surface[];
+  /** The rock types as last saved, for the explorer. */
+  rockTypes: RockType[];
   loadError: string | null;
   histories: Record<string, History>;
   load: () => Promise<void>;
@@ -47,6 +57,8 @@ interface TerrainState {
   history: (direction: 'undo' | 'redo', surfaceId?: string) => void;
   save: (surfaceId?: string) => Promise<void>;
   saveAll: () => Promise<void>;
+  /** Writes a copy of rock type `fromId` as a new rock type file, lists it in the palette and returns its id. */
+  createRockType: (fromId: string) => Promise<string>;
   discard: (surfaceId?: string) => Promise<void>;
   reset: () => void;
 }
@@ -57,8 +69,8 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
   let writing: Promise<void> | undefined;
   let saved: Palette | null = null;
   let references = new Map<string, string>();
-  // The palette's rock type files, written back as it lists them.
-  let rockTypeReferences: string[] | undefined;
+  // The palette's rock type files by id, in the palette's order.
+  let rockReferences = new Map<string, string>();
   const groups = new Map<string, symbol | undefined>();
   const changed = (surfaceId?: string) => {
     const current = get().palette;
@@ -94,15 +106,18 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
         for (const id of ids) {
           if (opened !== session) return;
           const data = resourceData(source, id);
-          if (id) await fileSystem.saveJson('terrain', references.get(id)!.slice('terrain/'.length), data);
-          else await fileSystem.saveJson('', terrainPaletteFilename,
-            { ...data, surfaces: [...references.values()], ...(rockTypeReferences && { rockTypes: rockTypeReferences }) });
+          const rockReference = id && rockReferences.get(id);
+          if (rockReference) {
+            checkRockType(data, rockReference);
+            await fileSystem.saveJson('terrain', rockReference.slice('terrain/'.length), data);
+          } else if (id) await fileSystem.saveJson('terrain', references.get(id)!.slice('terrain/'.length), data);
+          else await writeManifest(data);
           if (opened !== session) return;
           const current = get().palette!;
           saved = replaceResource(saved!, source, id);
           if (same(resourceData(current, id), resourceData(palette, id)))
-            set({ palette: replaceResource(current, source, id), surfaces: saved.surfaces });
-          else if (id) set({ surfaces: saved.surfaces });
+            set({ palette: replaceResource(current, source, id), surfaces: saved.surfaces, rockTypes: saved.rockTypes ?? [] });
+          else if (id) set({ surfaces: saved.surfaces, rockTypes: saved.rockTypes ?? [] });
           if (changed(id)) sync(id);
           else saves.markSaved(terrainSaveUnit(id));
         }
@@ -117,10 +132,16 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
     return writing;
   }
 
+  /** Writes the palette file: `settings`, then the surface and rock type files it lists. */
+  async function writeManifest(settings: object) {
+    await fileSystem.saveJson('', terrainPaletteFilename, { ...settings, surfaces: [...references.values()],
+      ...(rockReferences.size && { rockTypes: [...rockReferences.values()] }) });
+  }
+
   return {
-    palette: null, surfaces: [], loadError: null, histories: {},
+    palette: null, surfaces: [], rockTypes: [], loadError: null, histories: {},
     sourcePath: (surfaceId) => {
-      const source = references.get(surfaceId);
+      const source = references.get(surfaceId) ?? rockReferences.get(surfaceId);
       if (!source) throw new Error(`Unknown terrain resource '${surfaceId}'.`);
       return source;
     },
@@ -152,10 +173,12 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
           return checkRockType(await fileSystem.readJson('terrain', reference.slice('terrain/'.length)), reference);
         }));
         if (opened !== session) return;
-        rockTypeReferences = manifest.rockTypes;
+        rockReferences = new Map(rockTypes.map((type, i) => [type.id, manifest.rockTypes![i]]));
+        if ([...rockReferences.keys()].some((id) => references.has(id)) || rockReferences.size !== rockTypes.length)
+          throw new Error('Terrain resource and rock type IDs must be unique.');
         const palette = { ...manifest, surfaces, transitions, rockTypes };
         saved = palette;
-        set({ palette, surfaces });
+        set({ palette, surfaces, rockTypes });
       })().catch((error: unknown) => {
         if (opened === session) set({ loadError: String(error) });
       }).finally(() => {
@@ -190,7 +213,40 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
       sync(id);
     },
     save: (id) => write([id]),
-    saveAll: () => write([undefined, ...references.keys()]),
+    saveAll: () => write([undefined, ...references.keys(), ...rockReferences.keys()]),
+    createRockType: async (fromId) => {
+      const opened = session;
+      while (writing && opened === session) await writing.catch(() => undefined);
+      const { palette } = get();
+      if (opened !== session || !palette || !saved) throw new Error('The terrain palette is not loaded.');
+      const from = palette.rockTypes?.find((type) => type.id === fromId);
+      if (!from) throw new Error(`Unknown rock type '${fromId}'.`);
+      const namespace = from.id.slice(0, from.id.indexOf(':'));
+      const taken = (name: string) => rockReferences.has(`${namespace}:${name}`) || references.has(`${namespace}:${name}`)
+        || [...rockReferences.values()].includes(`terrain/${name}.rocktype.json`);
+      let name = 'new-rock';
+      for (let n = 2; taken(name); n++) name = `new-rock-${n}`;
+      const type: RockType = { ...from, id: `${namespace}:${name}`, name: 'New rock type' };
+      const reference = `terrain/${name}.rocktype.json`;
+      writing = (async () => {
+        await fileSystem.saveJson('terrain', reference.slice('terrain/'.length), type);
+        rockReferences.set(type.id, reference);
+        try {
+          await writeManifest(resourceData(saved!));
+        } catch (error) {
+          rockReferences.delete(type.id);
+          throw error;
+        }
+        if (opened !== session) return;
+        saved = { ...saved!, rockTypes: [...(saved!.rockTypes ?? []), type] };
+        const current = get().palette!;
+        set({ palette: { ...current, rockTypes: [...(current.rockTypes ?? []), type] }, rockTypes: saved.rockTypes });
+      })().finally(() => {
+        if (opened === session) writing = undefined;
+      });
+      await writing;
+      return type.id;
+    },
     discard: async (id) => {
       const opened = session;
       if (writing) await writing.catch(() => undefined);
@@ -206,14 +262,14 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
       writing = loading = undefined;
       saved = null;
       groups.clear();
-      for (const id of [undefined, ...references.keys()]) {
+      for (const id of [undefined, ...references.keys(), ...rockReferences.keys()]) {
         const unit = terrainSaveUnit(id);
         cancelPendingSaveUnit(unit);
         useSaveStore.getState().clearUnit(unit);
       }
       references = new Map();
-      rockTypeReferences = undefined;
-      set({ palette: null, surfaces: [], loadError: null, histories: {} });
+      rockReferences = new Map();
+      set({ palette: null, surfaces: [], rockTypes: [], loadError: null, histories: {} });
     },
   };
 });

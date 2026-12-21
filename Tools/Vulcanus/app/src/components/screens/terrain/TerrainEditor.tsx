@@ -3,6 +3,7 @@ import { Box, Button, Checkbox, Flex, Input, Select, SimpleGrid, Stack, Tab, Tab
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import type { Footsteps, Palette, Scatter, Surface, Transition, Variation } from '../../../lib/terrainPalette';
 import { TerrainAudio, TerrainStrip } from './TerrainAssets';
+import { RockTypeEditor } from './RockTypeEditor';
 
 export function TerrainEditor({ surfaceId }: { surfaceId?: string }) {
   const palette = useTerrainStore((state) => state.palette);
@@ -13,6 +14,7 @@ export function TerrainEditor({ surfaceId }: { surfaceId?: string }) {
   useEffect(() => { void load(); }, [load]);
 
   if (!palette) return <Text p={5}>{loadError ?? 'Loading terrain palette…'}</Text>;
+  if (surfaceId && palette.rockTypes?.some((type) => type.id === surfaceId)) return <RockTypeEditor typeId={surfaceId} />;
   const surface = palette.surfaces.find((entry) => entry.id === surfaceId);
   const edit = (update: Partial<Surface>) =>
     updatePalette(surfaceId, (current) => ({

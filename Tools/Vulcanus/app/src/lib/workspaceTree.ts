@@ -56,6 +56,7 @@ export interface WorkspaceTreeInput {
   cutsceneFolders?: Record<string, string>;
   musicCues?: MusicCueSummary[];
   terrainSurfaces?: { id: string; material: string; tiles: string }[];
+  terrainRockTypes?: { id: string; name: string }[];
 }
 
 // ─── Tree builder ─────────────────────────────────────────────────────────────
@@ -127,7 +128,7 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
 
   return [
     locationNodes,
-    ...(input.terrainSurfaces?.length ? [buildTerrainSection(input.terrainSurfaces)] : []),
+    ...(input.terrainSurfaces?.length ? [buildTerrainSection(input.terrainSurfaces, input.terrainRockTypes ?? [])] : []),
     buildResourceSection(
       'island-specification',
       'Island Archetypes',
@@ -238,8 +239,9 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
 
 // ─── Section builder ──────────────────────────────────────────────────────────
 
-function buildTerrainSection(surfaces: NonNullable<WorkspaceTreeInput['terrainSurfaces']>): WorkspaceTreeNode {
-  const group = buildResourceSection('terrain', 'Terrain', 'terrain', listTerrainDescriptors(surfaces), 'terrain');
+function buildTerrainSection(surfaces: NonNullable<WorkspaceTreeInput['terrainSurfaces']>,
+  rockTypes: NonNullable<WorkspaceTreeInput['terrainRockTypes']>): WorkspaceTreeNode {
+  const group = buildResourceSection('terrain', 'Terrain', 'terrain', listTerrainDescriptors(surfaces, rockTypes), 'terrain');
   return { ...group, children: [
     { id: 'terrain:palette', kind: 'leaf', label: 'Terrain Palette', icon: 'terrain', document: createWorkspaceScreenDocument('terrain') },
     ...(group.children ?? []),

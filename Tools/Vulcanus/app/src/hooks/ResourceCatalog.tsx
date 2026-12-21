@@ -7,6 +7,7 @@ function useProjectCatalog() {
   const maps = useEditorStore((state) => state.maps);
   const tilesets = useEditorStore((state) => state.tilesets);
   const terrainSurfaces = useTerrainStore((state) => state.surfaces);
+  const terrainRockTypes = useTerrainStore((state) => state.rockTypes);
   const entityTypes = useEditorStore((state) => state.entityTypes);
   const characters = useEditorStore((state) => state.characters);
   const items = useEditorStore((state) => state.items);
@@ -27,6 +28,7 @@ function useProjectCatalog() {
         maps,
         tilesets,
         terrainSurfaces,
+        terrainRockTypes,
         entityTypes,
         characters,
         items,
@@ -58,6 +60,7 @@ function useProjectCatalog() {
       routines,
       tilesets,
       terrainSurfaces,
+      terrainRockTypes,
     ],
   );
 

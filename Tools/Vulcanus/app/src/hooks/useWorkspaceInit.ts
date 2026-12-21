@@ -56,6 +56,7 @@ export function useWorkspaceInit() {
   const cutsceneFolders = useEditorStore((s) => s.cutsceneFolders);
   const musicCues = useMusicStore((s) => s.cues);
   const terrainSurfaces = useTerrainStore((s) => s.surfaces);
+  const terrainRockTypes = useTerrainStore((s) => s.rockTypes);
 
   const tabs = useWorkspaceStore((state) => state.tabs);
   const activeTabId = useWorkspaceStore((state) => state.activeTabId);
@@ -92,6 +93,7 @@ export function useWorkspaceInit() {
         cutsceneFolders,
         musicCues,
         terrainSurfaces,
+        terrainRockTypes,
       }),
     [
       maps,
@@ -114,6 +116,7 @@ export function useWorkspaceInit() {
       cutsceneFolders,
       musicCues,
       terrainSurfaces,
+      terrainRockTypes,
     ],
   );
 
