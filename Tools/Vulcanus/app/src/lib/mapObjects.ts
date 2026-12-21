@@ -7,7 +7,7 @@ import { bresenhamLine, circularBrush } from './algorithms';
 export type ObjectIndex = ReadonlyMap<string, ObjectDefinition>;
 
 /** A placed object: which object, and its top-left corner in map pixels. */
-interface PlacedObject {
+export interface PlacedObject {
   objectId: string;
   x: number;
   y: number;

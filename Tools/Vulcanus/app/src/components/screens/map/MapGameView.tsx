@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Box } from '@chakra-ui/react';
 import * as THREE from 'three';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -14,6 +15,8 @@ import {
   placeBakedExterior,
   type BakedExterior,
 } from '../../../lib/mapGamePlaced';
+import { buildToolPreview } from '../../../lib/mapGamePreview';
+import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { CaptionText } from '../../common/Typography';
 import type { Map as GameMap } from '../../../types/schema';
@@ -23,8 +26,9 @@ import type { Building } from '../../../types/building';
 
 type WorldPoint = { x: number; y: number };
 
-// Tools that work in the game view; choosing any other switches to the flat view.
-const GAME_VIEW_TOOLS = new Set([
+// Tools that paint the ground: a stroke stays on the height it started at.
+const BRUSH_TOOLS = new Set([
+  'terrain',
   'elevationBrush',
   'elevationRamp',
   'elevationLadder',
@@ -33,6 +37,31 @@ const GAME_VIEW_TOOLS = new Set([
   'waterErase',
   'waterFlow',
   'waterFlowErase',
+]);
+
+// Tools that pick placed things: a click on a standing sprite or a building picks it, not the ground behind.
+const PICKING_TOOLS = new Set([
+  'select',
+  'objectSelect',
+  'objectDelete',
+  'buildingSelect',
+  'stampSelect',
+  'entitySelect',
+  'entityDelete',
+  'linkPlace',
+]);
+
+// Tools that work in the game view; choosing any other switches to the flat view.
+const GAME_VIEW_TOOLS = new Set([
+  ...BRUSH_TOOLS,
+  ...PICKING_TOOLS,
+  'objectPlace',
+  'buildingPlace',
+  'stampPlace',
+  'entityPlace',
+  'anchorPlace',
+  'triggerPlace',
+  'triggerPolygon',
 ]);
 
 function worksInGameView(state: Pick<EditorState, 'activeTool' | 'selectedLayerId'> & { currentMap: GameMap | null }) {
@@ -48,8 +77,9 @@ function worksInGameView(state: Pick<EditorState, 'activeTool' | 'selectedLayerI
  * read out, and the soft ground brush shows its reach on the ground. The left and right buttons drive the map tools
  * through `input`: they get the map position under the cursor, and a stroke stays on the height it started at so it
  * doesn't climb onto a terrace in front of it. Placed things are drawn on the ground: stamps lie on it, objects and
- * entities stand up from it, anchors and triggers are outlines on it and buildings show their baked exterior. Middle drag or Space + drag pans, the wheel zooms about the cursor and
- * F fits the map.
+ * entities stand up from it, anchors and triggers are outlines on it and buildings show their baked exterior. The
+ * place tools show their ghost on the hovered tile, and the select tools pick a placed thing where it is drawn. Middle
+ * drag or Space + drag pans, the wheel zooms about the cursor and F fits the map.
  */
 export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const map = useEditorStore((state) => state.shownMap);
@@ -84,7 +114,46 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const buildings = useEditorStore((state) => state.buildings);
   const idPrefix = useEditorStore((state) => state.project?.idPrefix);
   // Each building's bake, loaded once while the view is open: null when it has none.
-  const bakes = useRef(new Map<string, Promise<BakedExterior | null>>());
+  const requestedBakes = useRef(new Set<string>());
+  const [bakes, setBakes] = useState<ReadonlyMap<string, BakedExterior | null>>(new Map());
+  const tools = useEditorStore(
+    useShallow((state) => ({
+      activeTool: state.activeTool,
+      selectedLayerId: state.selectedLayerId,
+      selectedObjectId: state.selectedObjectId,
+      paletteBuildingId: state.paletteBuildingId,
+      activeTilesetId: state.activeTilesetId,
+      selectedTileIndices: state.selectedTileIndices,
+      selectedObjectInstanceId: state.selectedObjectInstanceId,
+      selectedBuildingInstanceId: state.selectedBuildingInstanceId,
+      selectedStampInstanceId: state.selectedStampInstanceId,
+      selectedEntityId: state.selectedEntityId,
+      selectedAnchorId: state.selectedAnchorId,
+      selectedTriggerId: state.selectedTriggerId,
+      drawPreview: state.drawPreview,
+      polygonPreviewPoints: state.polygonPreviewPoints,
+    })),
+  );
+  const maps = useEditorStore((state) => state.maps);
+  const currentMap = useEditorStore((state) => state.currentMap);
+
+  // Starts loading the buildings' bakes that are not loaded yet.
+  const requestBakes = useCallback(
+    (wanted: readonly Building[]) => {
+      for (const building of wanted) {
+        if (requestedBakes.current.has(building.id)) continue;
+        requestedBakes.current.add(building.id);
+        void loadBakedExterior(building, idPrefix).then((baked) =>
+          setBakes((loaded) => new Map(loaded).set(building.id, baked)),
+        );
+      }
+    },
+    [idPrefix],
+  );
+  const sources = useMemo(
+    () => ({ tileSize, tilesets, objects, entityTypes, sprites, season, variationId }),
+    [tileSize, tilesets, objects, entityTypes, sprites, season, variationId],
+  );
 
   const mesh = useMemo(
     () => (map ? buildMapGameMesh(map, terrainTypes, tileSize) : null),
@@ -96,14 +165,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     const renderer = new GameViewRenderer(host.current, setHover, input);
     view.current = renderer;
     input.pointerToWorld.current = renderer.worldAt;
-    const loadedBakes = bakes.current;
     return () => {
-      for (const bake of loadedBakes.values())
-        void bake.then((baked) => {
-          baked?.geometry.dispose();
-          baked?.texture.dispose();
-        });
-      loadedBakes.clear();
       input.pointerToWorld.current = null;
       view.current = null;
       renderer.dispose();
@@ -121,6 +183,24 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     if (map && mesh) view.current?.show(mesh, map, tileSize);
   }, [map, mesh, tileSize]);
 
+  // The bakes go with the view.
+  const shownBakes = useRef(bakes);
+  shownBakes.current = bakes;
+  useEffect(
+    () => () => {
+      for (const baked of shownBakes.current.values()) {
+        baked?.geometry.dispose();
+        baked?.texture.dispose();
+      }
+    },
+    [],
+  );
+
+  const keptGeometries = useMemo(
+    () => new Set([...bakes.values()].flatMap((baked) => (baked ? [baked.geometry] : []))),
+    [bakes],
+  );
+
   useEffect(() => {
     if (!map) return;
     const placed = map.layers
@@ -130,33 +210,30 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         const building = buildings.find(({ id }) => id === instance.buildingId);
         return building ? [{ instance, building }] : [];
       });
-    let current = true;
-    void Promise.all(
-      placed.map(async ({ instance, building }) => {
-        let bake = bakes.current.get(building.id);
-        if (!bake) bakes.current.set(building.id, (bake = loadBakedExterior(building, idPrefix)));
-        return { instance, building, baked: await bake };
-      }),
-    ).then((loaded) => {
-      if (!current) return;
-      const unbaked: Building[] = loaded.filter(({ baked }) => !baked).map(({ building }) => building);
-      const group = buildPlacedThings(
-        map,
-        { tileSize, tilesets, objects, entityTypes, sprites, season, variationId },
-        unbaked,
-      );
-      const kept = new Set<THREE.BufferGeometry>();
-      for (const { instance, building, baked } of loaded) {
-        if (!baked) continue;
-        kept.add(baked.geometry);
-        group.add(placeBakedExterior(map, baked, building, instance));
-      }
-      view.current?.setPlaced(group, kept);
-    });
-    return () => {
-      current = false;
-    };
-  }, [map, tileSize, tilesets, objects, entityTypes, sprites, season, variationId, buildings, idPrefix]);
+    requestBakes(placed.map(({ building }) => building));
+    // A building whose bake is still loading shows once it has loaded.
+    const unbaked = placed.filter(({ building }) => bakes.get(building.id) === null).map(({ building }) => building);
+    const group = buildPlacedThings(map, sources, unbaked);
+    for (const { instance, building } of placed) {
+      const baked = bakes.get(building.id);
+      if (baked) group.add(placeBakedExterior(map, baked, building, instance));
+    }
+    view.current?.setPlaced(group, keptGeometries);
+  }, [map, sources, buildings, bakes, keptGeometries, requestBakes]);
+
+  const hoveredTile = hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null;
+  const hoveredX = hoveredTile?.x;
+  const hoveredY = hoveredTile?.y;
+  useEffect(() => {
+    if (!map) return;
+    const tile = hoveredX === undefined || hoveredY === undefined ? null : { x: hoveredX, y: hoveredY };
+    const building = buildings.find(({ id }) => id === tools.paletteBuildingId);
+    if (tools.activeTool === 'buildingPlace' && building) requestBakes([building]);
+    const buildingRefused =
+      !!building && !!currentMap && (!!variationId || !!placementRefusal(maps, currentMap, building));
+    const preview = buildToolPreview(map, sources, buildings, bakes, { ...tools, hoveredTile: tile, buildingRefused });
+    view.current?.setPreview(preview, keptGeometries);
+  }, [map, sources, buildings, bakes, keptGeometries, tools, hoveredX, hoveredY, maps, currentMap, variationId, requestBakes]);
 
   useEffect(() => {
     setHoveredTile(hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null);
@@ -263,7 +340,16 @@ class GameViewRenderer {
   );
   private readonly overlay = new THREE.Group();
   private placed = new THREE.Group();
+  private preview = new THREE.Group();
   private keptGeometries: ReadonlySet<THREE.BufferGeometry> = new Set();
+  private previewKept: ReadonlySet<THREE.BufferGeometry> = new Set();
+  /** Whether a tool's press is held. */
+  private toolHeld = false;
+  /**
+   * Whether a press is being handed to the tool: only then do the select tools pick placed things. Hover and drags pick
+   * the ground, so a dragged thing follows the ground under the cursor.
+   */
+  private pressing = false;
   private readonly overlayMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
   private readonly resize: ResizeObserver;
   /** The screen point at the view's centre, in tiles: across, and up the screen (north plus height). */
@@ -291,7 +377,7 @@ class GameViewRenderer {
     this.renderer.setClearColor(EDITOR_CANVAS_HEX);
     host.appendChild(canvas);
     this.setCursor();
-    this.scene.add(this.terrain, this.placed, this.overlay);
+    this.scene.add(this.terrain, this.placed, this.preview, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
       if (this.fitted) this.fit();
@@ -346,9 +432,20 @@ class GameViewRenderer {
     this.render();
   }
 
+  /** Replaces the tools' ghosts, selection outlines and drafts; `kept` as for `setPlaced`. */
+  setPreview(group: THREE.Group, kept: ReadonlySet<THREE.BufferGeometry>) {
+    this.scene.remove(this.preview);
+    disposePlaced(this.preview, this.previewKept);
+    this.preview = group;
+    this.previewKept = kept;
+    this.scene.add(group);
+    this.render();
+  }
+
   dispose() {
     this.resize.disconnect();
     disposePlaced(this.placed, this.keptGeometries);
+    disposePlaced(this.preview, this.previewKept);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointermove', this.onPointerMove);
@@ -412,7 +509,10 @@ class GameViewRenderer {
     const map = this.map;
     if (!map) return null;
     const screen = this.screenPoint(clientX, clientY);
-    if (this.strokeHeight === null) return pickGameView(this.terrain, screen, map, this.tileSize);
+    if (this.strokeHeight === null) {
+      const picksPlaced = this.pressing && PICKING_TOOLS.has(useEditorStore.getState().activeTool);
+      return pickGameView(this.terrain, screen, map, this.tileSize, picksPlaced ? this.placed : undefined);
+    }
     const north = screen.y - this.strokeHeight;
     if (screen.x < 0 || screen.x >= map.width || north < 0 || north >= map.height) return null;
     return { x: screen.x * this.tileSize, y: (map.height - north) * this.tileSize };
@@ -435,10 +535,17 @@ class GameViewRenderer {
       this.setCursor();
       return;
     }
-    const start = this.map && this.worldAt(event.clientX, event.clientY);
-    if (!start || !this.map) return;
-    this.strokeHeight = surfaceHeight(this.map, start.x / this.tileSize, this.map.height - start.y / this.tileSize);
-    this.input.down(event);
+    this.pressing = true;
+    try {
+      const start = this.map && this.worldAt(event.clientX, event.clientY);
+      if (!start || !this.map) return;
+      if (BRUSH_TOOLS.has(useEditorStore.getState().activeTool))
+        this.strokeHeight = surfaceHeight(this.map, start.x / this.tileSize, this.map.height - start.y / this.tileSize);
+      this.input.down(event);
+      this.toolHeld = true;
+    } finally {
+      this.pressing = false;
+    }
   };
 
   private onPointerMove = (event: PointerEvent) => {
@@ -460,8 +567,9 @@ class GameViewRenderer {
       this.setCursor();
       return;
     }
-    if (this.strokeHeight === null) return;
+    if (!this.toolHeld) return;
     this.input.up(event);
+    this.toolHeld = false;
     this.strokeHeight = null;
     this.onHover(this.pick(event.clientX, event.clientY));
   };

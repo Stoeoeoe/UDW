@@ -55,4 +55,26 @@ describe('picking in the game view', () => {
     expect(surfaceHeight(map, 0.5, 2.5)).toBe(2);
     expect(surfaceHeight(map, 0.5, 0.5)).toBeLessThan(0);
   });
+
+  it('picks a standing sprite where the flat view shows the same spot of it', () => {
+    // Three tiles tall, standing on the level-0 tile's south edge (north 1): it shows at screen y 1 to 4, in front of
+    // the wall.
+    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1, 3));
+    sprite.position.set(0.5, 1.5, -1);
+    sprite.userData.base = 0;
+    const placed = new THREE.Group().add(sprite);
+    placed.updateMatrixWorld();
+    // Two and a half tiles up the sprite is 3.5 tiles north in the flat view: row 0.
+    expect(pickGameView(mesh, { x: 0.5, y: 3.5 }, map, 16, placed)!.y).toBeCloseTo(0.5 * 16);
+  });
+
+  it('picks a building as its entrance tile', () => {
+    // A block over the level-0 tile, three tiles tall: its front shows at screen y 1 to 4.
+    const block = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1));
+    block.position.set(0.5, 1.5, -1.5);
+    block.userData.pickAt = { x: 0.5, north: 1.5 };
+    const placed = new THREE.Group().add(block);
+    placed.updateMatrixWorld();
+    expect(pickGameView(mesh, { x: 0.5, y: 3.5 }, map, 16, placed)).toEqual({ x: 8, y: 2.5 * 16 });
+  });
 });
