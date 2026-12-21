@@ -117,6 +117,10 @@ One reviewable chunk each, in this order:
      Built in 3c-2: the Mountain brush with the elevation tools (grows while held, from the ground's top; a right-click
      lowers; size, strength, hardness). Until 3d the game view draws rock as a smooth height field, steep parts in
      lit rock grey and gentle tops in the ground's colour, lit the same way; the flat view shades rock grey by height.
+     3d-1 (shape): the ragged rock surface (`rockMesh.ts`, 8 points per tile, seeded by the map's id): the painted
+     shape warped sideways so outlines wander, broken into layers of ledges and risers where steep, with crags; only
+     broad gentle tops of the unwarped shape show the ground. The game view draws it in plain lit grey. 3d-2: limestone
+     face art and the bake.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
    Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 
