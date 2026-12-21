@@ -46,7 +46,6 @@ export interface ToolSlice {
   show3DLayerView: boolean;
   /** Whether an outdoor map shows through the game's camera instead of the flat top view. */
   showGameView: boolean;
-  showMapTestMode: boolean;
   mapFullscreen: boolean;
   timePreviewEnabled: boolean;
   timeOfDay: number;
@@ -64,7 +63,6 @@ export interface ToolSlice {
   setShowTerrainOverlay: (enabled: boolean) => void;
   setShow3DLayerView: (enabled: boolean) => void;
   setShowGameView: (enabled: boolean) => void;
-  setShowMapTestMode: (enabled: boolean) => void;
   setMapFullscreen: (enabled: boolean) => void;
   reloadTerrainLayers: () => void;
   setDrawMode: (mode: 'point' | 'rect' | 'circle' | 'line' | 'flood') => void;
@@ -122,7 +120,6 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   showTerrainOverlay: false,
   show3DLayerView: false,
   showGameView: true,
-  showMapTestMode: false,
   mapFullscreen: false,
   timePreviewEnabled: false,
   timeOfDay: 0.5,
@@ -196,10 +193,6 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setShowGameView: (enabled) =>
     set((state) => {
       state.showGameView = enabled;
-    }),
-  setShowMapTestMode: (enabled) =>
-    set((state) => {
-      state.showMapTestMode = enabled;
     }),
   setMapFullscreen: (enabled) =>
     set((state) => {

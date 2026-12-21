@@ -11,7 +11,6 @@ import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { EDITOR_CANVAS_HEX } from '../../../lib/editorColors';
 import { Map3DLayerView } from './Map3DLayerView';
 import { MapGameView } from './MapGameView';
-import { MapTestModeView } from './MapTestModeView';
 
 export const MapViewportPixi: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,7 +37,6 @@ export const MapViewportPixi: React.FC = () => {
   const showGameView = useEditorStore(
     (state) => state.showGameView && state.shownMap?.metadata?.locationType !== 'Indoor',
   );
-  const showMapTestMode = useEditorStore((state) => state.showMapTestMode);
   const initialCameraRef = useRef(camera);
 
   // The map is drawn on demand, at most once per frame, instead of by Pixi's ticker every frame.
@@ -596,10 +594,6 @@ export const MapViewportPixi: React.FC = () => {
       )
         return;
 
-      if (useEditorStore.getState().showMapTestMode) {
-        return;
-      }
-
       // Delete selected anchor, entity, link, or trigger with Backspace or Delete
       if (e.key === 'Backspace' || e.key === 'Delete') {
         const {
@@ -797,9 +791,6 @@ export const MapViewportPixi: React.FC = () => {
 
   // Cursor based on tool
   const getCursor = () => {
-    if (showMapTestMode) {
-      return 'default';
-    }
     if (
       activeTool === 'stamp' ||
       activeTool === 'random' ||
@@ -884,20 +875,12 @@ export const MapViewportPixi: React.FC = () => {
         </Box>
       )}
 
-      {showMapTestMode && (
-        <Box position="absolute" inset={0} zIndex={10}>
-          <MapTestModeView />
-        </Box>
-      )}
-
-      {!showMapTestMode && (
-        <ZoomControls
-          zoomPercent={zoomLevel * 100}
-          onZoomIn={handleZoomIn}
-          onZoomOut={handleZoomOut}
-          onReset={handleZoomReset}
-        />
-      )}
+      <ZoomControls
+        zoomPercent={zoomLevel * 100}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+        onReset={handleZoomReset}
+      />
 
       <Box
         position="absolute"

@@ -25,7 +25,6 @@ import {
   FiRefreshCw,
   FiBox,
   FiPenTool,
-  FiPlay,
   FiCircle,
   FiMaximize2,
   FiMinimize2,
@@ -316,8 +315,6 @@ export const MapToolbarActions: React.FC = () => {
   const showGameView = useEditorStore((state) => state.showGameView);
   const setShowGameView = useEditorStore((state) => state.setShowGameView);
   const outdoor = useEditorStore((state) => state.shownMap?.metadata?.locationType !== 'Indoor');
-  const showMapTestMode = useEditorStore((state) => state.showMapTestMode);
-  const setShowMapTestMode = useEditorStore((state) => state.setShowMapTestMode);
   const mapFullscreen = useEditorStore((state) => state.mapFullscreen);
   const setMapFullscreen = useEditorStore((state) => state.setMapFullscreen);
   const reloadTerrainLayers = useEditorStore((state) => state.reloadTerrainLayers);
@@ -381,7 +378,6 @@ export const MapToolbarActions: React.FC = () => {
           onClick={() => {
             setShowTerrainOverlay(!showTerrainOverlay);
             if (!showTerrainOverlay) setShow3DLayerView(false);
-            if (!showTerrainOverlay) setShowMapTestMode(false);
           }}
           aria-label="Toggle terrain overlay"
         >
@@ -415,7 +411,6 @@ export const MapToolbarActions: React.FC = () => {
             const next = !show3DLayerView;
             setShow3DLayerView(next);
             if (next) {
-              setShowMapTestMode(false);
               setShowCollisionOverlay(false);
               setShowTerrainOverlay(false);
             }
@@ -423,26 +418,6 @@ export const MapToolbarActions: React.FC = () => {
           aria-label="Toggle 3D layer view"
         >
           <FiBox />
-        </Button>
-      </Tooltip>
-
-      <Tooltip label={showMapTestMode ? 'Exit map test mode' : 'Enter map test mode'} fontSize="xs">
-        <Button
-          size="xs"
-          variant={showMapTestMode ? 'solid' : 'outline'}
-          colorScheme="teal"
-          onClick={() => {
-            const next = !showMapTestMode;
-            setShowMapTestMode(next);
-            if (next) {
-              setShow3DLayerView(false);
-              setShowCollisionOverlay(false);
-              setShowTerrainOverlay(false);
-            }
-          }}
-          aria-label="Toggle map test mode"
-        >
-          <FiPlay />
         </Button>
       </Tooltip>
 
