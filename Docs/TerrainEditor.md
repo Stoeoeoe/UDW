@@ -71,7 +71,7 @@ in the game. A switch shows the flat top view for precise layout. Brushes and to
 pointer is cast as a ray onto the terrain and hands the tools the map position under it. Indoor maps keep the 2D view.
 
 The 3D view starts simple: heights, cliffs and flat material colours, then the baked rock. Unity stays the judge of the
-final look.
+final look. How the view feels, looks and behaves: [TerrainEditorView.md](TerrainEditorView.md).
 
 ## What goes away
 
