@@ -7,6 +7,10 @@ import {
   NumberInput,
   NumberInputField,
   Select,
+  Slider,
+  SliderFilledTrack,
+  SliderThumb,
+  SliderTrack,
   Text,
 } from '@chakra-ui/react';
 import {
@@ -32,6 +36,7 @@ import {
   FiHome,
 } from 'react-icons/fi';
 import { FaMountain } from 'react-icons/fa';
+import { GiMountains } from 'react-icons/gi';
 import { useEditorStore } from '../../store/useEditorStore';
 import { getEffectiveToolLayerKind } from '../../store/storeHelpers';
 import { ToolType } from '../../types/editor';
@@ -99,6 +104,7 @@ const TOOLS_BY_KIND: Record<LayerKind, ToolItem[]> = {
   ],
   elevation: [
     { id: 'elevationBrush', icon: FaMountain, label: 'Paint Elevation (B)', group: 'elevation' },
+    { id: 'elevationMountain', icon: GiMountains, label: 'Mountain: raise rock, right-click lowers', group: 'elevation' },
     { id: 'elevationRamp', icon: FiNavigation, label: 'Place Ramp', group: 'elevation' },
     { id: 'elevationLadder', icon: FiGrid, label: 'Place Ladder', group: 'elevation' },
     { id: 'elevationErase', icon: FiTrash2, label: 'Remove Ramp or Ladder (E)', group: 'elevation' },
@@ -264,6 +270,7 @@ function ElevationControls() {
       </Select>
     );
   }
+  if (tool === 'elevationMountain') return <MountainControls />;
   if (tool !== 'elevationBrush') return null;
   return (
     <HStack spacing={2}>
@@ -276,6 +283,32 @@ function ElevationControls() {
         onChange={(_, value) => setRadius(Number.isNaN(value) ? 0 : value)}>
         <NumberInputField aria-label="Elevation brush radius" />
       </NumberInput>
+    </HStack>
+  );
+}
+
+function MountainControls() {
+  const radius = useEditorStore((state) => state.mountainRadius);
+  const strength = useEditorStore((state) => state.mountainStrength);
+  const hardness = useEditorStore((state) => state.mountainHardness);
+  const setRadius = useEditorStore((state) => state.setMountainRadius);
+  const setStrength = useEditorStore((state) => state.setMountainStrength);
+  const setHardness = useEditorStore((state) => state.setMountainHardness);
+  const slider = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, shown: string) => (
+    <>
+      <Text fontSize="xs" color="gray.400">{label}</Text>
+      <Slider w="20" size="sm" aria-label={`Mountain ${label.toLowerCase()}`} min={min} max={max} step={step} value={value} onChange={onChange}>
+        <SliderTrack><SliderFilledTrack /></SliderTrack>
+        <SliderThumb />
+      </Slider>
+      <Text fontSize="xs" color="gray.400" minW="8">{shown}</Text>
+    </>
+  );
+  return (
+    <HStack spacing={2}>
+      {slider('Size', radius, 0.5, 16, 0.5, setRadius, `${radius}`)}
+      {slider('Strength', strength, 0.05, 1, 0.05, setStrength, `${Math.round(strength * 100)}%`)}
+      {slider('Hardness', hardness, 0, 0.9, 0.05, setHardness, `${Math.round(hardness * 100)}%`)}
     </HStack>
   );
 }

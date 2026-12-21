@@ -32,6 +32,7 @@ type WorldPoint = { x: number; y: number };
 const BRUSH_TOOLS = new Set([
   'terrain',
   'elevationBrush',
+  'elevationMountain',
   'elevationRamp',
   'elevationLadder',
   'elevationErase',
@@ -257,6 +258,9 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         editingElevation: layer?.kind === 'elevation' && layer.visible !== false && !layer.locked,
         elevationRadius: state.elevationRadius,
         elevationRampDirection: state.elevationRampDirection,
+        hoveredPoint: state.activeTool === 'elevationMountain' ? state.hoveredWorldPosition : null,
+        mountainRadius: state.mountainRadius,
+        mountainHardness: state.mountainHardness,
         waterCursor: state.waterCursor,
         waterBrushRadius: state.waterBrushRadius,
         waterFlowStrokeWidth: state.waterFlowStrokeWidth,

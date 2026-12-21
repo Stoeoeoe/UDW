@@ -24,6 +24,10 @@ export interface ToolSlice {
   elevationLevel: number;
   elevationRadius: number;
   elevationRampDirection: RampDirection;
+  /** The Mountain brush: radius in tiles; strength from 0.05 to 1, where 1 grows four levels a second; hardness, the share of the radius at full strength. */
+  mountainRadius: number;
+  mountainStrength: number;
+  mountainHardness: number;
   /** The current map's relief as the level brush stroke being drawn leaves it; null outside a stroke. */
   elevationDraft: MapRelief | null;
   hoveredTile: { x: number; y: number } | null;
@@ -72,6 +76,9 @@ export interface ToolSlice {
   setElevationLevel: (level: number) => void;
   setElevationRadius: (radius: number) => void;
   setElevationRampDirection: (direction: ToolSlice['elevationRampDirection']) => void;
+  setMountainRadius: (radius: number) => void;
+  setMountainStrength: (strength: number) => void;
+  setMountainHardness: (hardness: number) => void;
   setElevationDraft: (relief: MapRelief | null) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
@@ -103,6 +110,9 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   elevationLevel: 1,
   elevationRadius: 0,
   elevationRampDirection: 'north',
+  mountainRadius: 3,
+  mountainStrength: 0.25,
+  mountainHardness: 0.3,
   elevationDraft: null,
   hoveredTile: null,
   hoveredWorldPosition: null,
@@ -153,6 +163,18 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setElevationRampDirection: (direction) =>
     set((state) => {
       state.elevationRampDirection = direction;
+    }),
+  setMountainRadius: (radius) =>
+    set((state) => {
+      state.mountainRadius = Math.min(16, Math.max(0.5, radius));
+    }),
+  setMountainStrength: (strength) =>
+    set((state) => {
+      state.mountainStrength = Math.min(1, Math.max(0.05, strength));
+    }),
+  setMountainHardness: (hardness) =>
+    set((state) => {
+      state.mountainHardness = Math.min(0.9, Math.max(0, hardness));
     }),
 
   setEntitySnapMode: (mode) =>

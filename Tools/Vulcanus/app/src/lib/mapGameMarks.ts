@@ -195,6 +195,10 @@ export interface TerrainToolState {
   hoveredTile: { x: number; y: number } | null;
   elevationRadius: number;
   elevationRampDirection: RampDirection;
+  /** The map pixel under the cursor, for the Mountain brush. */
+  hoveredPoint: { x: number; y: number } | null;
+  mountainRadius: number;
+  mountainHardness: number;
   /** The map pixel under the cursor while a water tool is active. */
   waterCursor: { x: number; y: number } | null;
   waterBrushRadius: number;
@@ -207,8 +211,8 @@ export interface TerrainToolState {
 const WATER_ERASE_COLOR = 0xff6b6b;
 
 /**
- * The elevation and water tools' previews, as the flat view shows them: the level brush's reach, the ramp or ladder
- * the next click would place, the water brush's reach and the current being drawn.
+ * The elevation and water tools' previews, as the flat view shows them: the level brush's reach, the Mountain
+ * brush's reach and hard core, the ramp or ladder the next click would place, the water brush's reach and the current being drawn.
  */
 export function buildTerrainToolPreview(map: GameMap, state: TerrainToolState, tileSize: number) {
   const group = new THREE.Group();
@@ -217,6 +221,12 @@ export function buildTerrainToolPreview(map: GameMap, state: TerrainToolState, t
     if (state.activeTool === 'elevationBrush') group.add(levelBrushReach(map, tile, state.elevationRadius));
     if (state.activeTool === 'elevationRamp') group.add(rampPreview(map, tile, state.elevationRampDirection));
     if (state.activeTool === 'elevationLadder') group.add(ladderPreview(map, tile));
+  }
+  const point = state.hoveredPoint;
+  if (state.editingElevation && point && state.activeTool === 'elevationMountain') {
+    group.add(surfaceCircle(map, point, state.mountainRadius * tileSize, tileSize, FITS_COLOR));
+    if (state.mountainHardness > 0)
+      group.add(surfaceCircle(map, point, state.mountainRadius * state.mountainHardness * tileSize, tileSize, FITS_COLOR));
   }
   const cursor = state.waterCursor;
   if (cursor && (state.activeTool === 'waterBrush' || state.activeTool === 'waterErase')) {

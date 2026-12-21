@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deserializeMap, serializeMap } from './mapMigration';
+import { brushRockHeights, groundTexels, storeRockHeights } from './rockHeights';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import type { Map as GameMap } from '../types/schema';
@@ -36,5 +37,37 @@ describe('rock heights', () => {
     const saved = JSON.parse(JSON.stringify(serializeMap(rocky())));
     defect(saved.relief.rockHeights.rle);
     expect(() => deserializeMap(saved)).toThrow(message);
+  });
+
+  it('grows from the ground, full across the hard core and fading to none at the edge', () => {
+    // Two tiles, the west at level 0 and the east at level 1: 8 by 4 cells.
+    const relief = { ...createFlatRelief(2, 1), rockHeights: new Array(32).fill(0) };
+    relief.levels[1] = 1;
+    const ground = groundTexels(relief, 2, 1);
+    expect([ground[0], ground[4]]).toEqual([0, 16]);
+    const exact = Float32Array.from(relief.rockHeights);
+    // A brush four cells across, half of it hard, centred on the corner between the two tiles' middle rows.
+    brushRockHeights(exact, ground, 8, { x: 4, y: 2 }, 2, 0.5, 8);
+    expect(storeRockHeights(exact, relief.rockHeights)).toBe(true);
+    const row = (y: number) => relief.rockHeights.slice(y * 8, y * 8 + 8);
+    // The cells next to the centre get the whole step, from their ground (16 on the east tile); the next ring out only
+    // part, from its ground too; beyond, none.
+    expect(row(1)).toEqual([0, 0, 3, 8, 24, 19, 0, 0]);
+    expect(row(0)).toEqual([0, 0, 0, 3, 19, 0, 0, 0]);
+  });
+
+  it('lowers rock and takes it away once it reaches the ground', () => {
+    const relief = { ...createFlatRelief(1, 1), rockHeights: new Array(16).fill(0) };
+    relief.levels[0] = 1;
+    relief.rockHeights[5] = 20;
+    const ground = groundTexels(relief, 1, 1);
+    const exact = Float32Array.from(relief.rockHeights);
+    brushRockHeights(exact, ground, 4, { x: 1.5, y: 1.5 }, 1, 0.9, -3);
+    storeRockHeights(exact, relief.rockHeights);
+    expect(relief.rockHeights[5]).toBe(17);
+    brushRockHeights(exact, ground, 4, { x: 1.5, y: 1.5 }, 1, 0.9, -3);
+    storeRockHeights(exact, relief.rockHeights);
+    expect(relief.rockHeights[5]).toBe(0);
+    expect(storeRockHeights(exact, relief.rockHeights)).toBe(false);
   });
 });

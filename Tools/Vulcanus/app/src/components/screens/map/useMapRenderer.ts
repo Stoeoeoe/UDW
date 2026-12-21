@@ -1402,6 +1402,9 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       waterBrushRadius,
       waterFlowStrokeWidth,
       elevationRadius,
+      hoveredWorldPosition,
+      mountainRadius,
+      mountainHardness,
     } = useEditorStore.getState();
     const tileSize = projectTileSize;
     if (!hoverGraphics) return;
@@ -1435,6 +1438,15 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     }
 
     const selectedLayer = currentMap?.layers.find((layer) => layer.id === selectedLayerId);
+    // The Mountain brush: its reach, and within it the hard core at full strength.
+    if (activeTool === 'elevationMountain' && selectedLayer?.kind === 'elevation') {
+      if (!hoveredWorldPosition || !selectedLayer.visible || selectedLayer.locked) return;
+      const { x, y } = hoveredWorldPosition;
+      hoverGraphics.circle(x, y, mountainRadius * tileSize);
+      if (mountainHardness > 0) hoverGraphics.circle(x, y, mountainRadius * mountainHardness * tileSize);
+      hoverGraphics.stroke({ width: 1, color: 0xffffff, alpha: 0.7 });
+      return;
+    }
     if (
       activeTool === 'elevationBrush' &&
       currentMap?.relief &&

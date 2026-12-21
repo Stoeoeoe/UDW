@@ -360,6 +360,9 @@ export const MapViewportPixi: React.FC = () => {
         state.waterBrushRadius !== prevState.waterBrushRadius ||
         state.waterFlowStrokeWidth !== prevState.waterFlowStrokeWidth ||
         state.elevationRadius !== prevState.elevationRadius ||
+        state.mountainRadius !== prevState.mountainRadius ||
+        state.mountainHardness !== prevState.mountainHardness ||
+        (state.activeTool === 'elevationMountain' && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
         state.selectedWaterBodyId !== prevState.selectedWaterBodyId
       ) {
         renderHover();

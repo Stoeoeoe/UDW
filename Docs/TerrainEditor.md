@@ -114,6 +114,9 @@ One reviewable chunk each, in this order:
    - Then rock: 3c `rockHeights` and the Mountain brush; 3d the ragged limestone rock mesh in Vulcanus; 3e bake and
      export to Unity, with blocking, collision and shadows. Built in 3c-1: `relief.rockHeights` (texels from level 0
      per cell, stored as runs); the rock flag is gone from Vulcanus and Unity, so Unity has no rock blocking until 3e.
+     Built in 3c-2: the Mountain brush with the elevation tools (grows while held, from the ground's top; a right-click
+     lowers; size, strength, hardness). Until 3d the game view draws rock as a smooth height field, steep parts in
+     lit rock grey and gentle tops in the ground's colour, lit the same way; the flat view shades rock grey by height.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
    Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 

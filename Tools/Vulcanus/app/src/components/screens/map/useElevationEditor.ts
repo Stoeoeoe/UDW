@@ -11,6 +11,8 @@ import {
   paintElevation,
   placeElevationRamp,
 } from '../../../lib/mapElevation';
+import { CELLS_PER_TILE } from '../../../lib/groundWeights';
+import { brushRockHeights, groundTexels, storeRockHeights, TEXELS_PER_TILE } from '../../../lib/rockHeights';
 import { useEditorStore } from '../../../store/useEditorStore';
 import type { MapRelief } from '../../../types/schema';
 
@@ -24,7 +26,22 @@ type Stroke = {
   /** Paints the stroke from one tile to the next, returning whether anything changed. */
   paint: (relief: MapRelief, from: Point, to: Point) => boolean;
   changed: boolean;
+  /** The Mountain brush's growth while it is held: it acts on its own each frame, not as the pointer moves. */
+  growth?: Growth;
 };
+type Growth = {
+  /** The pointer, in the flat view's world pixels. */
+  world: Point;
+  /** Rock heights as grown so far, unrounded, so slow growth at the brush's edge adds up. */
+  exact: Float32Array;
+  ground: Float32Array;
+  lower: boolean;
+  time: number;
+  frame: number;
+};
+
+/** Rock the Mountain brush grows per second at full strength, in texels: four levels. */
+const MOUNTAIN_RATE = 4 * TEXELS_PER_TILE;
 
 export function useElevationEditor(viewport: Viewport | null, requestRender: () => void) {
   const map = useEditorStore((state) => state.currentMap);
@@ -48,6 +65,8 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
   );
 
   const cancel = useCallback(() => {
+    const growth = stroke.current?.growth;
+    if (growth) cancelAnimationFrame(growth.frame);
     stroke.current = null;
     setPreview(null);
   }, [setPreview]);
@@ -112,7 +131,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       const current = state.currentMap;
       const selected = current?.layers.find((item) => item.id === state.selectedLayerId);
       if (!current || selected?.kind !== 'elevation') return false;
-      if (secondary) return false;
+      if (secondary && state.activeTool !== 'elevationMountain') return false;
       const { width, height, relief } = current;
       const cell = toCell(world, width, height);
       if (!cell || !relief || !selected.visible || selected.locked) return true;
@@ -128,6 +147,40 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
         case 'elevationBrush': {
           const level = state.elevationLevel;
           startStroke((target, from, to) => paintElevation(target, width, height, from, to, radius, level));
+          break;
+        }
+        case 'elevationMountain': {
+          const heights = next.rockHeights ?? (next.rockHeights = new Array(width * height * CELLS_PER_TILE ** 2).fill(0));
+          const growth: Growth = {
+            world,
+            exact: Float32Array.from(heights),
+            ground: groundTexels(next, width, height),
+            lower: secondary,
+            time: performance.now(),
+            frame: 0,
+          };
+          const draft: Stroke = {
+            mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: cell,
+            paint: () => false, changed: false, growth,
+          };
+          stroke.current = draft;
+          const grow = (time: number) => {
+            if (stroke.current !== draft) return;
+            const seconds = Math.min(0.1, (time - growth.time) / 1000);
+            growth.time = time;
+            const { mountainRadius, mountainStrength, mountainHardness } = useEditorStore.getState();
+            const cellSize = tileSize / CELLS_PER_TILE;
+            const amount = MOUNTAIN_RATE * mountainStrength * seconds * (growth.lower ? -1 : 1);
+            const centre = { x: growth.world.x / cellSize, y: growth.world.y / cellSize };
+            brushRockHeights(growth.exact, growth.ground, width * CELLS_PER_TILE, centre,
+              mountainRadius * CELLS_PER_TILE, mountainHardness, amount);
+            if (storeRockHeights(growth.exact, heights)) {
+              draft.changed = true;
+              setPreview(next);
+            }
+            growth.frame = requestAnimationFrame(grow);
+          };
+          growth.frame = requestAnimationFrame(grow);
           break;
         }
         case 'elevationRamp':
@@ -165,7 +218,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       }
       return true;
     },
-    [toCell, toast, setPreview],
+    [toCell, toast, setPreview, tileSize],
   );
 
   const move = useCallback(
@@ -173,6 +226,10 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       const draft = stroke.current;
       const current = useEditorStore.getState().currentMap;
       if (!draft || !current || draft.mapId !== current.id) return false;
+      if (draft.growth) {
+        draft.growth.world = world;
+        return true;
+      }
       const cell = toCell(world, current.width, current.height);
       if (!cell || (cell.x === draft.last.x && cell.y === draft.last.y)) return true;
       if (draft.paint(draft.relief, draft.last, cell)) {
@@ -205,6 +262,7 @@ function drawElevation(
       graphics.rect(x, y, size, size).fill({ color, alpha: level === 0 ? 0.14 : 0.45 });
     });
   }
+  if (relief.rockHeights) drawRock(graphics, relief, width, height, size);
   const cliffs = mapCliffEdges(relief, width, height, true);
   for (const { x, y, east, rise } of cliffs) {
     const span = size * Math.min(0.5, 0.13 + 0.09 * Math.abs(rise));
@@ -245,4 +303,39 @@ function drawElevation(
     }
   }
   graphics.stroke({ color: 0xffd271, width: 1.5 });
+}
+
+/** Rock heights this high or more show the lightest grey in the flat view: eight levels. */
+const ROCK_SHADE_TOP = 8 * TEXELS_PER_TILE;
+
+/** Rock above the ground as grey cells, lighter the higher it stands; runs of one shade along a row are one rectangle. */
+function drawRock(graphics: Graphics, relief: MapRelief, width: number, height: number, size: number) {
+  const heights = relief.rockHeights!;
+  const ground = groundTexels(relief, width, height);
+  const cellsWide = width * CELLS_PER_TILE;
+  const cell = size / CELLS_PER_TILE;
+  const shades = new Map<number, Array<[number, number, number]>>();
+  for (let cy = 0; cy < heights.length / cellsWide; cy++) {
+    let runStart = 0;
+    let runShade = -1;
+    for (let cx = 0; cx <= cellsWide; cx++) {
+      const index = cy * cellsWide + cx;
+      const shade =
+        cx < cellsWide && heights[index] > ground[index]
+          ? Math.round(Math.min(1, heights[index] / ROCK_SHADE_TOP) * 15)
+          : -1;
+      if (shade === runShade) continue;
+      if (runShade >= 0) {
+        if (!shades.has(runShade)) shades.set(runShade, []);
+        shades.get(runShade)!.push([runStart, cy, cx - runStart]);
+      }
+      runStart = cx;
+      runShade = shade;
+    }
+  }
+  for (const [shade, runs] of shades) {
+    for (const [x, y, length] of runs) graphics.rect(x * cell, y * cell, length * cell, cell);
+    const grey = Math.round(0x50 + (shade / 15) * (0xf0 - 0x50));
+    graphics.fill({ color: (grey << 16) | (grey << 8) | grey, alpha: 0.8 });
+  }
 }

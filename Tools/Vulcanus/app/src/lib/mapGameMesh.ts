@@ -3,12 +3,15 @@ import type { TerrainType } from '../types/editor';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
+import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
 
 /**
  * An outdoor map's terrain as one coloured mesh for the game view, in tiles: x east, y up (height, one level per tile),
  * z south, so the game camera's shear shows a point at height h, h tiles further up the screen. Each cell (4×4 per
  * tile) is a top at its tile's height, ramps included, in its terrains' colours blended by weight; sea and drawn
- * water are flat water; where neighbouring tiles' tops do not meet, a wall in the cliff colour joins them.
+ * water are flat water; where neighbouring tiles' tops do not meet, a wall in the cliff colour joins them. Rock
+ * raises the cells' corners into a smooth height field: its steep parts, and any part over water, are rock grey lit
+ * from the upper left; its gentle tops keep the ground's colour, lit the same way, so a mound reads.
  */
 export interface MapGameMesh {
   positions: Float32Array;
@@ -22,6 +25,14 @@ const SEA = [0.18, 0.43, 0.6];
 const POND = [0.29, 0.56, 0.72];
 const CLIFF = [0.54, 0.46, 0.38];
 const UNPAINTED = [0.5, 0.5, 0.5];
+const ROCK = [0.8, 0.78, 0.72];
+/** Rock rising more than this per tile across shows as rock, not as the ground painted on it. */
+const STEEP = 1;
+/** Towards the light: from the west, above, and a little from the south, so faces towards the camera are mid-lit. */
+const LIGHT = (() => {
+  const length = Math.hypot(-0.5, 1, 0.35);
+  return [-0.5 / length, 1 / length, 0.35 / length];
+})();
 
 export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): MapGameMesh {
   const { width, height } = map;
@@ -35,6 +46,7 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
   };
 
   const colors = cellColors(map, terrainTypes, tileSize);
+  const rock = rockCorners(map);
   const cellsWide = width * CELLS_PER_TILE;
   const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
   const topQuads = width * height * quadsPerTile;
@@ -72,25 +84,50 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
   const colorValues = new Float32Array(quads * 12);
   const indices = new Uint32Array(quads * 6);
   const step = 1 / CELLS_PER_TILE;
-  const corner = new Float32Array((CELLS_PER_TILE + 1) * (CELLS_PER_TILE + 1));
+  const side = CELLS_PER_TILE + 1;
+  const corner = new Float32Array(side * side);
+  const raised = new Uint8Array(side * side);
+  const color = [0, 0, 0];
   let vertex = 0;
   for (let tile = 0; tile < width * height; tile++) {
     const tx = tile % width;
     const ty = Math.floor(tile / width);
     for (let cy = 0; cy <= CELLS_PER_TILE; cy++)
-      for (let cx = 0; cx <= CELLS_PER_TILE; cx++) corner[cy * (CELLS_PER_TILE + 1) + cx] = top(tile, cx * step, cy * step);
+      for (let cx = 0; cx <= CELLS_PER_TILE; cx++) {
+        const at = cy * side + cx;
+        corner[at] = top(tile, cx * step, cy * step);
+        const rockTop = rock ? rock[(ty * CELLS_PER_TILE + cy) * (cellsWide + 1) + tx * CELLS_PER_TILE + cx] : NaN;
+        raised[at] = Number(rockTop > corner[at]);
+        if (raised[at]) corner[at] = rockTop;
+      }
     for (let cy = 0; cy < CELLS_PER_TILE; cy++)
       for (let cx = 0; cx < CELLS_PER_TILE; cx++) {
         const cell = (ty * CELLS_PER_TILE + cy) * cellsWide + tx * CELLS_PER_TILE + cx;
+        const [sw, se, ne, nw] = QUAD_CORNERS.map(([dx, dy]) => (cy + dy) * side + cx + dx);
+        color[0] = colors[cell * 3];
+        color[1] = colors[cell * 3 + 1];
+        color[2] = colors[cell * 3 + 2];
+        if (raised[sw] || raised[se] || raised[ne] || raised[nw]) {
+          // Rise per tile east and north across the cell.
+          const east = (corner[se] + corner[ne] - corner[sw] - corner[nw]) / (2 * step);
+          const north = (corner[nw] + corner[ne] - corner[sw] - corner[se]) / (2 * step);
+          const length = Math.hypot(east, 1, north);
+          const lit = Math.max(0, (-east * LIGHT[0] + LIGHT[1] + north * LIGHT[2]) / length);
+          if (Math.hypot(east, north) > STEEP || (levels?.[tile] ?? 0) < 0)
+            for (let channel = 0; channel < 3; channel++) color[channel] = ROCK[channel] * (0.55 + 0.45 * lit);
+          else {
+            // The ground's colour as it would look flat, lighter or darker as the slope turns to or from the light.
+            const shading = Math.min(1.15, 0.55 + (0.45 * lit) / LIGHT[1]);
+            for (let channel = 0; channel < 3; channel++) color[channel] *= shading;
+          }
+        }
         // Corners south-west, south-east, north-east, north-west, wound to face up.
         for (const [dx, dy] of QUAD_CORNERS) {
           const at = vertex * 3;
           positions[at] = tx + (cx + dx) * step;
-          positions[at + 1] = corner[(cy + dy) * (CELLS_PER_TILE + 1) + cx + dx];
+          positions[at + 1] = corner[(cy + dy) * side + cx + dx];
           positions[at + 2] = -(ty + (cy + dy) * step);
-          colorValues[at] = colors[cell * 3];
-          colorValues[at + 1] = colors[cell * 3 + 1];
-          colorValues[at + 2] = colors[cell * 3 + 2];
+          colorValues.set(color, at);
           vertex++;
         }
       }
@@ -162,6 +199,37 @@ function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize
   return colors;
 }
 
+/**
+ * The rock's height at every cell corner, in tiles, row-major from the south-west with one more corner than cells
+ * each way: the average of the four cells round it, each at its rock or its ground whichever is higher. NaN where no
+ * cell round the corner has rock above its ground. Null when the map has no rock.
+ */
+function rockCorners(map: GameMap): Float32Array | null {
+  const { relief, width, height } = map;
+  if (!relief?.rockHeights) return null;
+  const heights = relief.rockHeights;
+  const ground = groundTexels(relief, width, height);
+  const cellsWide = width * CELLS_PER_TILE;
+  const cellsHigh = height * CELLS_PER_TILE;
+  const corners = new Float32Array((cellsWide + 1) * (cellsHigh + 1)).fill(NaN);
+  for (let gy = 0; gy <= cellsHigh; gy++)
+    for (let gx = 0; gx <= cellsWide; gx++) {
+      let sum = 0;
+      let count = 0;
+      let rocky = false;
+      for (const [x, y] of [[gx - 1, gy - 1], [gx, gy - 1], [gx - 1, gy], [gx, gy]]) {
+        if (x < 0 || y < 0 || x >= cellsWide || y >= cellsHigh) continue;
+        // Cells are stored from the north-west; corners count rows from the south.
+        const index = (cellsHigh - 1 - y) * cellsWide + x;
+        rocky ||= heights[index] > ground[index];
+        sum += Math.max(heights[index], ground[index]);
+        count++;
+      }
+      if (rocky) corners[gy * (cellsWide + 1) + gx] = sum / count / TEXELS_PER_TILE;
+    }
+  return corners;
+}
+
 /** The height of the surface the game view draws at a map point given in tiles from the south-west, in tiles. */
 export function surfaceHeight(map: GameMap, x: number, north: number): number {
   const { relief, width, height } = map;
@@ -169,7 +237,15 @@ export function surfaceHeight(map: GameMap, x: number, north: number): number {
   const column = Math.min(Math.max(Math.floor(x), 0), width - 1);
   const row = Math.min(Math.max(Math.floor(north), 0), height - 1);
   const tile = row * width + column;
-  return relief.levels[tile] < 0 ? SEA_SURFACE : heightAt(relief.levels, relief.slopes, tile, x - column, north - row);
+  const ground =
+    relief.levels[tile] < 0 ? SEA_SURFACE : heightAt(relief.levels, relief.slopes, tile, x - column, north - row);
+  if (!relief.rockHeights) return ground;
+  // The rock of the cell under the point, as a level, not the smoothed surface the mesh draws.
+  const cellsWide = width * CELLS_PER_TILE;
+  const cellX = Math.min(Math.max(Math.floor(x * CELLS_PER_TILE), 0), cellsWide - 1);
+  const cellRow = Math.min(Math.max(Math.floor((height - north) * CELLS_PER_TILE), 0), height * CELLS_PER_TILE - 1);
+  const rock = relief.rockHeights[cellRow * cellsWide + cellX];
+  return rock > 0 ? Math.max(ground, rock / TEXELS_PER_TILE) : ground;
 }
 
 const shade = (color: number[], amount: number) => color.map((channel) => channel * amount);
