@@ -107,6 +107,63 @@
       }
     ]
   },
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "sanctuary",
+          "at": {
+            "x": 5,
+            "y": 4
+          },
+          "name": "Sanctuary",
+          "floor": "minoan:gypsum_paving"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 5,
+          "y": 7
+        },
+        {
+          "id": "w_east",
+          "kind": "window",
+          "size": "medium",
+          "x": 8,
+          "y": 7
+        },
+        {
+          "id": "w_west",
+          "kind": "window",
+          "size": "small",
+          "x": 3,
+          "y": 7
+        }
+      ],
+      "footprint": [
+        {
+          "x": 2,
+          "y": 2,
+          "width": 8,
+          "depth": 6
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "width": 2,
+          "depth": 4,
+          "height": 2.75
+        }
+      ],
+      "height": 3.25
+    }
+  ],
+  "roof": {
+    "material": "minoan:earth_roof"
+  },
   "tags": [
     "luxurious"
   ]
