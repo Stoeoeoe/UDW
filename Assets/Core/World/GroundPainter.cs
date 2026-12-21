@@ -8,11 +8,12 @@ namespace Core.World
     /// <summary>
     /// Paints a world's flat ground once, when it loads, into a texture with one texel per world texel (16 per tile) that
     /// the land and the cliff lips show (<see cref="GroundCanvas"/>). Each texel takes:
-    /// - its material: the material map's cell, overlapped by any neighbouring cell stacked higher (later in
-    ///   <see cref="GroundMaterial"/>) up to about <see cref="Reach"/> texels away, in two-texel bumps, so borders are ragged
-    ///   but chunky. Ground keeps to its level: where the smoothed outline of a plateau (<see cref="TerrainHeightField"/>)
-    ///   draws a texel at another level than its tile's, the texel takes the ground of the nearest neighbouring tile at
-    ///   that level, and borders are ragged only between cells at the texel's level, so a cliff is always a clean edge;
+    /// - its material: each material's weight in the material map's cells, smoothed between cell centres, picks the
+    ///   heaviest material, or by noise the next heaviest in proportion to its share, so blends and borders mix the two
+    ///   texel by texel, mostly in two-texel bumps (<see cref="MaterialAt"/>). Ground keeps to its level: where the
+    ///   smoothed outline of a plateau (<see cref="TerrainHeightField"/>) draws a texel at another level than its tile's,
+    ///   the texel takes the ground of the nearest neighbouring tile at that level, and cells at other levels never mix
+    ///   in, so a cliff is always a clean edge;
     /// - over that, the material of any road (<see cref="GroundRoad"/>) whose curve passes within half its width, only
     ///   where the texel lies at the level of the road beside it, so a road never spills over a cliff
     ///   (<see cref="PaintRoad"/>): an edge that swells a little along the road, lets grass tufts reach over it and blends
@@ -28,9 +29,6 @@ namespace Core.World
     public static class GroundPainter
     {
         public const int TileSize = LowResCamera.PixelsPerUnit;
-
-        /// <summary>Texels a material reaches into a neighbouring cell stacked lower, at most.</summary>
-        public const float Reach = 2.5f;
 
         private const int TexelsPerCell = TileSize / GroundMaterialMap.CellsPerTile;
 
@@ -80,25 +78,13 @@ namespace Core.World
                 throw new ArgumentException("The ground's materials, maps and heights must cover the same world.");
             var definitions = palette.ByMaterial();
             var priority = Array.ConvertAll(definitions, definition => definition.edgePriority < 0 ? (int)definition.material : definition.edgePriority);
-            var edgeWidth = new float[definitions.Length, definitions.Length];
-            var edgeRoughness = new float[definitions.Length, definitions.Length];
-            for (var from = 0; from < definitions.Length; from++)
-            for (var into = 0; into < definitions.Length; into++)
-            {
-                edgeWidth[from, into] = palette.edgeWidth;
-                edgeRoughness[from, into] = palette.edgeRoughness;
-            }
-            foreach (var edge in palette.transitions)
-            {
-                edgeWidth[(int)edge.from, (int)edge.into] = edge.width;
-                edgeRoughness[(int)edge.from, (int)edge.into] = edge.roughness;
-            }
             int width = materials.Width * TexelsPerCell, height = materials.Height * TexelsPerCell;
 
             var material = new byte[width * height];
+            var materialWeights = new float[GroundMaterialMap.MaterialCount];
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
-                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y, priority, edgeWidth, edgeRoughness);
+                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y, materialWeights);
             var roadMarks = roads.Count > 0 || pondBeds != null ? new RoadMarks(width * height) : null;
             foreach (var road in roads) PaintRoad(road, material, roadMarks, maps, heights);
             if (pondBeds != null)
@@ -226,39 +212,47 @@ namespace Core.World
         }
 
         /// <summary>
-        /// The material at a texel: the cell of the tile whose ground shows there (<see cref="SourceTile"/>), or a
-        /// higher-stacked neighbouring cell at the texel's level within its ragged reach.
+        /// The material at a texel. Each material's weight is smoothed between the centres of the four cells around the
+        /// texel. The heaviest material shows, or the next heaviest where its share of the two beats the texel's noise, so
+        /// a cell blending a quarter of a material shows it on about a quarter of its texels, and a border between two
+        /// whole cells mixes them over about two texels either side. The noise is uniform: mostly two-texel bumps, the rest
+        /// single texels. Ground keeps to its level: a cell whose tile lies at another level than the texel is drawn at
+        /// counts as the nearest cell of the tile whose ground shows there (<see cref="SourceTile"/>).
         /// </summary>
+        /// <param name="weights">Scratch space, one weight per material.</param>
         private static GroundMaterial MaterialAt(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, int x, int y,
-            int[] priority, float[,] edgeWidth, float[,] edgeRoughness)
+            float[] weights)
         {
             var level = DrawnLevel(maps, heights, x, y);
             var source = SourceTile(maps, x, y, level);
             const int cells = GroundMaterialMap.CellsPerTile;
-            var material = materials.At(
-                Mathf.Clamp(x / TexelsPerCell, source.x * cells, source.x * cells + cells - 1),
-                Mathf.Clamp(y / TexelsPerCell, source.y * cells, source.y * cells + cells - 1));
-
-            int cellX = x / TexelsPerCell, cellY = y / TexelsPerCell;
-            var noise = 0.65f * Hash(x >> 1, y >> 1) + 0.35f * Hash(x + 7919, y + 7919);
-            var baseMaterial = (int)material;
-            float centreX = x + 0.5f, centreY = y + 0.5f;
-            for (var dy = -1; dy <= 1; dy++)
-            for (var dx = -1; dx <= 1; dx++)
+            float u = (x + 0.5f) / TexelsPerCell - 0.5f, v = (y + 0.5f) / TexelsPerCell - 0.5f;
+            int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
+            float fx = u - x0, fy = v - y0;
+            Array.Clear(weights, 0, weights.Length);
+            for (var corner = 0; corner < 4; corner++)
             {
-                int nx = cellX + dx, ny = cellY + dy;
-                if (nx < 0 || ny < 0 || nx >= materials.Width || ny >= materials.Height) continue;
-                if (maps.LevelAt(nx / cells, ny / cells) != level) continue;
-                var neighbour = materials.At(nx, ny);
-                if (priority[(int)neighbour] <= priority[(int)material]) continue;
-                var reach = edgeWidth[(int)neighbour, baseMaterial] * Mathf.Lerp(1, noise, edgeRoughness[(int)neighbour, baseMaterial]);
-                float lowX = nx * TexelsPerCell, lowY = ny * TexelsPerCell;
-                var gapX = Mathf.Max(Mathf.Max(lowX - centreX, centreX - (lowX + TexelsPerCell)), 0);
-                var gapY = Mathf.Max(Mathf.Max(lowY - centreY, centreY - (lowY + TexelsPerCell)), 0);
-                if (Mathf.Sqrt(gapX * gapX + gapY * gapY) < reach) material = neighbour;
+                int cx = Mathf.Clamp(x0 + corner % 2, 0, materials.Width - 1), cy = Mathf.Clamp(y0 + corner / 2, 0, materials.Height - 1);
+                if (maps.LevelAt(cx / cells, cy / cells) != level)
+                {
+                    cx = Mathf.Clamp(cx, source.x * cells, source.x * cells + cells - 1);
+                    cy = Mathf.Clamp(cy, source.y * cells, source.y * cells + cells - 1);
+                }
+                var share = (corner % 2 == 1 ? fx : 1 - fx) * (corner / 2 == 1 ? fy : 1 - fy);
+                var index = cy * materials.Width + cx;
+                var blend = materials.BlendWeights[index] / 255f;
+                weights[(int)materials.Cells[index]] += share * (1 - blend);
+                weights[(int)materials.Blends[index]] += share * blend;
             }
 
-            return material;
+            int heaviest = 0, next = -1;
+            for (var i = 1; i < weights.Length; i++)
+                if (weights[i] > weights[heaviest]) heaviest = i;
+            for (var i = 0; i < weights.Length; i++)
+                if (i != heaviest && weights[i] > 0 && (next < 0 || weights[i] > weights[next])) next = i;
+            if (next < 0) return (GroundMaterial)heaviest;
+            var noise = Hash(x + 7919, y + 7919) < 0.35f ? Hash(x + 3571, y - 3571) : Hash(x >> 1, y >> 1);
+            return (GroundMaterial)(weights[next] / (weights[heaviest] + weights[next]) > noise ? next : heaviest);
         }
 
         /// <summary>Where each texel lies on the road painted over it, for its wear (<see cref="WearRoad"/>).</summary>

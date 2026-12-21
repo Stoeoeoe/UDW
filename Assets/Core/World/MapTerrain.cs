@@ -107,15 +107,18 @@ namespace Core.World
             Freshwater = freshwater;
             (PondWater, PondCount) = ReadPondWater(map, Maps);
 
-            // The seabed takes sand until the map has water drawn over it.
+            // The seabed takes sand until the map has water drawn over it. An outdoor map gives its ground per cell as
+            // terrain weights; an indoor map per tile.
+            GroundMaterial MaterialOf(string terrainId) => materials.TryGetValue(terrainId, out var material)
+                ? material
+                : throw new InvalidOperationException($"Map ground has no material for terrain '{terrainId}' of map '{map.MapId}'.");
             Materials = new GroundMaterialMap(map.Width, map.Height);
-            foreach (var cell in map.TerrainCells)
-            {
-                if (Maps.LevelAt(cell.x, cell.y) == 0) continue;
-                if (!materials.TryGetValue(cell.terrainId, out var material))
-                    throw new InvalidOperationException($"Map ground has no material for terrain '{cell.terrainId}' of map '{map.MapId}'.");
-                Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), material);
-            }
+            if (map.GroundWeights.Count > 0)
+                SetGroundWeights(Materials, Maps, map.GroundWeights, MaterialOf);
+            else
+                foreach (var cell in map.TerrainCells)
+                    if (Maps.LevelAt(cell.x, cell.y) != 0)
+                        Materials.FillTiles(new RectInt(cell.x, cell.y, 1, 1), MaterialOf(cell.terrainId));
             RoundSandEdges(Materials, Maps);
 
             // Roads lie over the ground, as curves and as the tiles they mostly cover.
@@ -237,6 +240,31 @@ namespace Core.World
         /// <summary>How far the sand edge wanders, as a share of the blend between two tiles (below 0.5).</summary>
         private const float SandWobble = 0.3f;
 
+        /// <summary>Gives each cell above the seabed the one or two materials its terrain weights blend.</summary>
+        private static void SetGroundWeights(GroundMaterialMap materials, WorldMaps maps,
+            IReadOnlyList<VulcanusImportedMap.TerrainWeights> ground, Func<string, GroundMaterial> materialOf)
+        {
+            var used = ground.Where(entry => entry.weights.Any(weight => weight > 0)).ToArray();
+            var materialsUsed = used.Select(entry => materialOf(entry.terrainId)).ToArray();
+            const int cells = GroundMaterialMap.CellsPerTile;
+            for (var cy = 0; cy < materials.Height; cy++)
+            for (var cx = 0; cx < materials.Width; cx++)
+            {
+                if (maps.LevelAt(cx / cells, cy / cells) == 0) continue;
+                var index = cy * materials.Width + cx;
+                int first = -1, second = -1;
+                for (var i = 0; i < used.Length; i++)
+                {
+                    if (used[i].weights[index] == 0) continue;
+                    if (first < 0) first = i;
+                    else second = i;
+                }
+                if (first < 0) continue;
+                if (second < 0) materials.Set(cx, cy, materialsUsed[first]);
+                else materials.Set(cx, cy, materialsUsed[first], materialsUsed[second], used[second].weights[index]);
+            }
+        }
+
         /// <summary>
         /// Rounds the edges of the sand, which tiles give in straight runs and square corners. Each cell takes sand where
         /// the sand of the four tiles around it, blended by its distance to their centres plus a little noise, outweighs
@@ -244,6 +272,7 @@ namespace Core.World
         /// the material of the nearest tile without it. Only cells within about a quarter tile of a sand edge change, so a
         /// tile keeps the main material gameplay reads, unless it is a lone tile of sand or of something else. Land at
         /// another level counts as the cell's own tile, so sand never climbs over a cliff onto the ground above or below.
+        /// Cells blending two materials keep their blend.
         /// </summary>
         private static void RoundSandEdges(GroundMaterialMap materials, WorldMaps maps)
         {
@@ -252,7 +281,7 @@ namespace Core.World
             var tiles = new GroundMaterial[width * height];
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
-                tiles[y * width + x] = materials.At(x * cells, y * cells);
+                tiles[y * width + x] = materials.MainAt(x, y);
             GroundMaterial TileAt(int x, int y) => tiles[Mathf.Clamp(y, 0, height - 1) * width + Mathf.Clamp(x, 0, width - 1)];
 
             for (var cy = 0; cy < materials.Height; cy++)
@@ -266,7 +295,7 @@ namespace Core.World
                 var own = tiles[ownY * width + ownX];
                 var corners = new[] { Corner(x0, y0), Corner(x0 + 1, y0), Corner(x0, y0 + 1), Corner(x0 + 1, y0 + 1) };
                 var sandCorners = corners.Count(material => material == GroundMaterial.Sand);
-                if (sandCorners is 0 or 4) continue;
+                if (sandCorners is 0 or 4 || materials.BlendWeights[cy * materials.Width + cx] > 0) continue;
                 float Sand(int i) => corners[i] == GroundMaterial.Sand ? 1 : 0;
                 var sand = Mathf.Lerp(Mathf.Lerp(Sand(0), Sand(1), fx), Mathf.Lerp(Sand(2), Sand(3), fx), fy);
                 sand += (Noise(cx, cy) - 0.5f) * 2 * SandWobble;

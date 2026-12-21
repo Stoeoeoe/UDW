@@ -159,36 +159,67 @@ namespace Core.World.Editor
         }
 
         [Test]
-        public void AMaterialStackedHigherReachesARaggedFewTexelsIntoItsNeighbourButNotTheOtherWay()
+        public void TwoMaterialsMixRaggedlyOverAFewTexelsEitherSideOfTheirBorder()
         {
-            // Sand in the west half, grass (stacked higher) in the east half, the border at texel 32.
+            // Sand in the west half, grass in the east half, the border at texel 32.
             var materials = new GroundMaterialMap(4, 1);
             materials.FillTiles(new RectInt(0, 0, 2, 1), GroundMaterial.Sand);
             materials.FillTiles(new RectInt(2, 0, 2, 1), GroundMaterial.Grass);
 
             var pixels = Paint(materials, Palette());
 
-            var grassIntoSand = 0;
+            int grassIntoSand = 0, sandIntoGrass = 0;
             for (var y = 0; y < 16; y++)
+            for (var x = 0; x < 64; x++)
             {
-                for (var x = 0; x < 32; x++)
-                    if (pixels[y * 64 + x].Equals(Grey(GroundMaterial.Grass)))
-                    {
-                        Assert.That(32 - x, Is.LessThanOrEqualTo(Mathf.CeilToInt(GroundPainter.Reach)), "Within its reach.");
-                        grassIntoSand++;
-                    }
-
-                for (var x = 32; x < 64; x++)
-                    Assert.That(pixels[y * 64 + x], Is.EqualTo(Grey(GroundMaterial.Grass)), "Sand never reaches over grass.");
+                var pixel = pixels[y * 64 + x];
+                var expected = Grey(x < 32 ? GroundMaterial.Sand : GroundMaterial.Grass);
+                if (pixel.Equals(expected)) continue;
+                Assert.That(pixel, Is.EqualTo(Grey(x < 32 ? GroundMaterial.Grass : GroundMaterial.Sand)), $"Texel {x},{y}");
+                Assert.That(Mathf.Abs(x + 0.5f - 32), Is.LessThan(2), $"Texel {x},{y} mixes only near the border.");
+                if (x < 32) grassIntoSand++;
+                else sandIntoGrass++;
             }
 
             Assert.That(grassIntoSand, Is.GreaterThan(0));
+            Assert.That(sandIntoGrass, Is.GreaterThan(0), "The mix goes both ways.");
+        }
+
+        [TestCase(64)]
+        [TestCase(127)]
+        public void ACellBlendingTwoMaterialsShowsEachOnItsShareOfTexels(int sandWeight)
+        {
+            var materials = new GroundMaterialMap(6, 6);
+            for (var y = 0; y < materials.Height; y++)
+            for (var x = 0; x < materials.Width; x++)
+                materials.Set(x, y, GroundMaterial.Grass, GroundMaterial.Sand, (byte)sandWeight);
+
+            var pixels = Paint(materials, Palette());
+
+            var sand = pixels.Count(pixel => pixel.Equals(Grey(GroundMaterial.Sand)));
+            Assert.That(pixels.Count(pixel => pixel.Equals(Grey(GroundMaterial.Grass))) + sand, Is.EqualTo(pixels.Length),
+                "Every texel is one of the two materials, never a mix of their colours.");
+            Assert.That(sand / (float)pixels.Length, Is.EqualTo(sandWeight / 255f).Within(0.05f));
+        }
+
+        [Test]
+        public void ATileIsMainlyTheMaterialWithTheMostWeightOverItsCells()
+        {
+            var materials = new GroundMaterialMap(1, 1);
+            for (var y = 0; y < 4; y++)
+            for (var x = 0; x < 4; x++)
+                materials.Set(x, y, GroundMaterial.Grass, GroundMaterial.Sand, 100);
+            materials.Set(0, 0, GroundMaterial.Sand);
+            Assert.That(materials.MainAt(0, 0), Is.EqualTo(GroundMaterial.Grass), "Grass weighs 15 x 155 against sand's 255 + 15 x 100.");
+
+            for (var x = 1; x < 4; x++) materials.Set(x, 0, GroundMaterial.Sand);
+            Assert.That(materials.MainAt(0, 0), Is.EqualTo(GroundMaterial.Sand), "Sand now weighs 4 x 255 + 12 x 100.");
         }
 
         [Test]
         public void GroundKeepsToItsLevelWhereARoundedPlateauEdgeLeavesTheTileBorders()
         {
-            // A sand plateau one level up on grass, which is stacked higher and so would reach ragged into the sand.
+            // A sand plateau one level up on grass, which would mix ragged into the sand if they met on one level.
             var maps = new WorldMaps(6, 6);
             var materials = new GroundMaterialMap(6, 6);
             materials.FillTiles(new RectInt(0, 0, 6, 6), GroundMaterial.Grass);

@@ -18,7 +18,9 @@ namespace Core.World
 
     /// <summary>
     /// The ground material of a world at <see cref="CellsPerTile"/> × <see cref="CellsPerTile"/> cells per tile,
-    /// row-major from the south-west corner. Gameplay reads one material per tile through <see cref="MainAt"/>.
+    /// row-major from the south-west corner. A cell may blend two materials: its own, in <see cref="Cells"/>, and a
+    /// lighter one in <see cref="Blends"/> with its weight out of 255 in <see cref="BlendWeights"/>. Gameplay reads one
+    /// material per tile through <see cref="MainAt"/>.
     /// </summary>
     public sealed class GroundMaterialMap
     {
@@ -33,7 +35,14 @@ namespace Core.World
         /// <summary>Height in cells.</summary>
         public int Height { get; }
 
+        /// <summary>Each cell's material, the heavier where the cell blends two.</summary>
         public GroundMaterial[] Cells { get; }
+
+        /// <summary>Each cell's lighter material, where <see cref="BlendWeights"/> is above 0.</summary>
+        public GroundMaterial[] Blends { get; }
+
+        /// <summary>The weight of each cell's lighter material, out of 255: at most 127, and 0 where the cell is one material.</summary>
+        public byte[] BlendWeights { get; }
 
         public GroundMaterialMap(int tilesWide, int tilesHigh)
         {
@@ -42,11 +51,25 @@ namespace Core.World
             Width = tilesWide * CellsPerTile;
             Height = tilesHigh * CellsPerTile;
             Cells = new GroundMaterial[Width * Height];
+            Blends = new GroundMaterial[Width * Height];
+            BlendWeights = new byte[Width * Height];
         }
 
         public GroundMaterial At(int x, int y) => Cells[y * Width + x];
 
-        public void Set(int x, int y, GroundMaterial material) => Cells[y * Width + x] = material;
+        /// <summary>Covers a cell with one material.</summary>
+        public void Set(int x, int y, GroundMaterial material) => Set(x, y, material, material, 0);
+
+        /// <summary>Blends two materials in a cell, the second weighing <paramref name="weight"/> out of 255.</summary>
+        public void Set(int x, int y, GroundMaterial material, GroundMaterial blend, byte weight)
+        {
+            if (weight > 127) (material, blend, weight) = (blend, material, (byte)(255 - weight));
+            if (material == blend) weight = 0;
+            var index = y * Width + x;
+            Cells[index] = material;
+            Blends[index] = blend;
+            BlendWeights[index] = weight;
+        }
 
         /// <summary>Covers whole tiles with one material.</summary>
         public void FillTiles(RectInt tiles, GroundMaterial material)
@@ -56,13 +79,17 @@ namespace Core.World
                 Set(x, y, material);
         }
 
-        /// <summary>The material covering most of a tile; a tie goes to the material stacked higher.</summary>
+        /// <summary>The material with the most weight over a tile's cells; a tie goes to the material stacked higher.</summary>
         public GroundMaterial MainAt(int tileX, int tileY)
         {
             Span<int> counts = stackalloc int[MaterialCount];
             for (var y = 0; y < CellsPerTile; y++)
             for (var x = 0; x < CellsPerTile; x++)
-                counts[(int)At(tileX * CellsPerTile + x, tileY * CellsPerTile + y)]++;
+            {
+                var index = (tileY * CellsPerTile + y) * Width + tileX * CellsPerTile + x;
+                counts[(int)Cells[index]] += 255 - BlendWeights[index];
+                counts[(int)Blends[index]] += BlendWeights[index];
+            }
 
             var main = 0;
             for (var i = 1; i < counts.Length; i++)
@@ -70,7 +97,7 @@ namespace Core.World
             return (GroundMaterial)main;
         }
 
-        /// <summary>One texel per cell holding its material, for the ground shader.</summary>
+        /// <summary>One texel per cell holding its heavier material, for the ground shader.</summary>
         public Texture2D CreateTexture()
         {
             var bytes = new byte[Cells.Length];

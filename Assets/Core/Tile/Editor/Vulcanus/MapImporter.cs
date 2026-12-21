@@ -125,6 +125,7 @@ namespace Core.Tile.Editor.Vulcanus
                 Tilemap farmlandTilemap = null;
                 var terrainCells = new List<VulcanusImportedMap.TerrainCell>();
                 var roadCells = new List<VulcanusImportedMap.TerrainCell>();
+                VulcanusImportedMap.TerrainWeights[] groundWeights = null;
                 var persistentEntities = new List<AuthoredSpawnPlacement>();
                 void SpawnFloorEntities(string floor, IReadOnlyList<EntityInstanceDto> entities, string groupName)
                 {
@@ -229,7 +230,9 @@ namespace Core.Tile.Editor.Vulcanus
                         if (!weighted && layer.GroundWeights != null)
                             throw new InvalidOperationException(
                                 $"Map '{mapId}' terrain layer '{layer.Name}' has ground weights, which only an outdoor map's main terrain layer has.");
-                        if (weighted) ExtractMainTerrainCells(layer.GroundWeights, mapId, width, height, terrainCells);
+                        if (weighted && groundWeights != null)
+                            throw new InvalidOperationException($"Map '{mapId}' has more than one terrain layer with ground weights.");
+                        if (weighted) groundWeights = ExtractGround(layer.GroundWeights, mapId, width, height, terrainCells);
                         else ExtractTerrainCells(layer, height, layer.Id == RoadsLayerId ? roadCells : terrainCells, project);
                     }
 
@@ -300,6 +303,7 @@ namespace Core.Tile.Editor.Vulcanus
                 mapComponent.SetFloorSurfaces(floorSurfaces.ToArray());
                 mapComponent.SetFloorSupport(floorSupport.ToArray());
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
+                mapComponent.SetGroundWeights(groundWeights ?? Array.Empty<VulcanusImportedMap.TerrainWeights>());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
                 mapComponent.SetPlacedBuildings(placedBuildings.ToArray());
@@ -536,8 +540,11 @@ namespace Core.Tile.Editor.Vulcanus
         private static bool HasTerrain(LayerDto layer) =>
             layer.TerrainData?.Children<JArray>().Any(row => row.Any(cell => cell.Type != JTokenType.Null)) == true;
 
-        /// <summary>Each tile's main terrain, the one covering most of its cells; tiles no terrain covers are left out.</summary>
-        private static void ExtractMainTerrainCells(GroundWeightsDto ground, string mapId, int width, int height,
+        /// <summary>
+        /// Adds each tile's main terrain, the one covering most of its cells, to the terrain cells, leaving out tiles no
+        /// terrain covers, and returns each terrain's cell weights with rows from the south-west corner.
+        /// </summary>
+        internal static VulcanusImportedMap.TerrainWeights[] ExtractGround(GroundWeightsDto ground, string mapId, int width, int height,
             List<VulcanusImportedMap.TerrainCell> terrainCells)
         {
             const int cells = GroundMaterialMap.CellsPerTile;
@@ -565,6 +572,15 @@ namespace Core.Tile.Editor.Vulcanus
                     terrainType = VulcanusImportHelpers.MapTerrainIdToTerrainType(terrainId),
                 });
             }
+
+            int cellsWide = width * cells, cellsHigh = height * cells;
+            return weights.Select((decoded, material) =>
+            {
+                var flipped = new byte[decoded.Length];
+                for (var row = 0; row < cellsHigh; row++)
+                    Array.Copy(decoded, row * cellsWide, flipped, (cellsHigh - 1 - row) * cellsWide, cellsWide);
+                return new VulcanusImportedMap.TerrainWeights { terrainId = ground.Materials[material].TerrainId, weights = flipped };
+            }).ToArray();
         }
 
         /// <summary>

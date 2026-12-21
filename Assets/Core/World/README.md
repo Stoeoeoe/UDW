@@ -138,16 +138,20 @@ channel.
 
 ### Ground materials
 
-The generated location draws its ground from a `GroundMaterialMap`: one `GroundMaterial` per cell at 4×4 cells per
-tile, filled from the Vulcanus map's surfaces. Gameplay reads one material per tile (`MainAt`, the most common one) as its `TerrainType`: stone,
+The generated location draws its ground from a `GroundMaterialMap` at 4×4 cells per tile. A cell holds one
+`GroundMaterial` or blends two, the lighter with its weight out of 255. Outdoor maps fill it from the Vulcanus map's
+ground weights (`VulcanusImportedMap.GroundWeights`), indoor maps from their terrain cells. Gameplay reads one material
+per tile (`MainAt`, the one with the most weight) as its `TerrainType`: stone,
 gravel and cobblestone have their own types, mud counts as dirt and forest floor as grass.
 
 The ground is painted once when the location loads (`GroundPainter`, proof of concept) into a texture with one texel
 per world texel, which the land shader and the cliff lips show. The location's **Terrain Palette** holds one
 `TerrainDefinition` per material (`Art/Ground`): its tiles, 16 px variants of which every world tile picks one by
-hash, and detail scattered over it. Materials are stacked by the palette's overlap priority. A higher-priority surface
-can reach into its neighbor by the palette's default width or its transition width for that pair. Borders are texel steps that do not
-follow the cell grid. Texels that border a material stacked lower take the palette's rim tint. Then each definition's
+hash, and detail scattered over it. Each material's weight is smoothed between cell centres; a texel shows the
+heaviest material, or the next heaviest where its share beats the texel's noise (uniform: mostly two-texel bumps, the
+rest single texels). So a blended cell shows each material on its share of texels, never a mix of their colours, and a
+border between whole cells mixes both ways over about two texels either side. Cells at another level never mix in.
+Texels that border a material stacked lower, by the palette's overlap priority, take the palette's rim tint. Then each definition's
 scatter stamps its detail (tufts and flowers on grass, pebbles on dirt, shells on sand, twigs on forest floor) at random
 spots where the material covers the stamp and a margin around it. The sand definition also uses
 `Art/Ground/BeachShells.png` for scallops, spiral shells and mussel clusters. **Beach Only** places this detail
@@ -386,7 +390,7 @@ The island stands one level higher than baked, since the height field starts at 
 at level 0, one level below the beach, whatever its depth. Ramps and ladders come from the bake; the location adds no
 ramps, ladders or trees. **Island ground** gives the ground material for each terrain type of the island's
 terrain layer, and a terrain type missing from it fails the location. The seabed is sand. The edge of the sand is
-rounded below tile size (`MapTerrain`): each material cell near it takes sand where the sand of the four tiles around
+rounded below tile size (`MapTerrain`): each unblended material cell near it takes sand where the sand of the four tiles around
 it, blended by distance plus a little noise, outweighs the rest, so beaches curve and wander instead of following tile
 edges. Near the shore the seabed rises into a shelf (`TerrainHeightField.RaiseShelf`) that slopes up to one texel under
 the water surface over the sea profile's beach slope, so sand runs on under the shallows as the water fades in over it. Collision runs along the

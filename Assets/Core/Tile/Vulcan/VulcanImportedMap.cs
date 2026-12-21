@@ -19,6 +19,18 @@ namespace Core.Tile.Vulcanus
         }
 
         /// <summary>
+        /// One terrain's weight, 0 to 255, in each ground cell of an outdoor map: <see cref="GroundMaterialMap.CellsPerTile"/>
+        /// cells along each side of a tile, row-major from the map's south-west corner. A cell's weights add up to 255,
+        /// or to 0 where no terrain covers it, and at most two terrains share a cell.
+        /// </summary>
+        [Serializable]
+        public struct TerrainWeights
+        {
+            public string terrainId;
+            public byte[] weights;
+        }
+
+        /// <summary>
         /// A road painted as a curve on a baked island: points in tile units from the map's south-west corner, the
         /// painted width in tiles and the terrain it is painted with.
         /// </summary>
@@ -75,6 +87,8 @@ namespace Core.Tile.Vulcanus
 
         [Header("Terrain")]
         [SerializeField] private TerrainCell[] terrainCells;
+        [Tooltip("An outdoor map's ground as terrain weights per cell; empty on indoor maps, whose ground is the terrain cells.")]
+        [SerializeField] private TerrainWeights[] groundWeights = Array.Empty<TerrainWeights>();
         [SerializeField] private AuthoredSpawnPlacement[] persistentEntities = Array.Empty<AuthoredSpawnPlacement>();
 
         [Header("Navigation")]
@@ -244,6 +258,10 @@ namespace Core.Tile.Vulcanus
         }
 
         public IReadOnlyList<TerrainCell> TerrainCells => terrainCells;
+
+        public IReadOnlyList<TerrainWeights> GroundWeights => groundWeights;
+
+        public void SetGroundWeights(TerrainWeights[] weights) => groundWeights = weights;
 
         public void SetTerrainCells(TerrainCell[] cells)
         {

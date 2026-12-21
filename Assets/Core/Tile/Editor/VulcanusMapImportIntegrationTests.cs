@@ -257,6 +257,25 @@ namespace Core.Tile.Editor
                 "'groundWeights':{'width':4,'height':4,'cellsPerTile':4,'materials':[{'terrainId':'dirt','rle':[255,256]}]}}");
         }
 
+        [Test]
+        public void OutdoorGroundKeepsItsCellWeightsWithRowsFromTheSouthWest()
+        {
+            // The north-west cell blends grass into the dirt; every other cell is dirt.
+            var dto = JsonConvert.DeserializeObject<GroundWeightsDto>(@"{'width':4,'height':4,'cellsPerTile':4,'materials':[
+                {'terrainId':'dirt','rle':[100,1,255,255]},{'terrainId':'grass','rle':[155,1,0,255]}]}");
+            var terrainCells = new List<VulcanusImportedMap.TerrainCell>();
+
+            var ground = MapImporter.ExtractGround(dto, "test:map", 4, 4, terrainCells)
+                .ToDictionary(entry => entry.terrainId, entry => entry.weights);
+
+            Assert.That(ground.Keys, Is.EquivalentTo(new[] { "dirt", "grass" }));
+            const int northWest = 15 * 16;
+            Assert.That((ground["dirt"][northWest], ground["grass"][northWest]), Is.EqualTo(((byte)100, (byte)155)));
+            Assert.That((ground["dirt"][0], ground["grass"][0]), Is.EqualTo(((byte)255, (byte)0)));
+            Assert.That(terrainCells, Has.Count.EqualTo(16));
+            Assert.That(terrainCells.All(cell => cell.terrainId == "dirt"), Is.True, "Dirt covers most of every tile.");
+        }
+
         [TestCase("terrainData", "still holds terrainData; outdoor ground is stored as weights")]
         [TestCase("indoor", "which only an outdoor map's main terrain layer has")]
         [TestCase("sum", "ground weights adding up to 200 at cell 1,0")]
