@@ -157,7 +157,7 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
           delete layer.terrainData;
         }
         for (const { x, y, terrainId } of cells)
-          if (isMapCell(map, x, y)) setTileTerrain(layer.groundWeights, map.width * map.height, y * map.width + x, terrainId);
+          if (isMapCell(map, x, y)) setTileTerrain(layer.groundWeights, map.width, map.height, x, y, terrainId);
         return;
       }
       for (const { x, y, terrainId } of cells) {

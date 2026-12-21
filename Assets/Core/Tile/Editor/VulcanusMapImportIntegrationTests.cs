@@ -254,14 +254,15 @@ namespace Core.Tile.Editor
             _mapJson["metadata"]["locationType"] = "Outdoor";
             _mapJson["layers"][0] = JObject.Parse(
                 "{'id':'terrain','name':'Terrain','kind':'terrain','data':[[0]]," +
-                "'groundWeights':{'width':4,'height':4,'materials':[{'terrainId':'dirt','rle':[255,16]}]}}");
+                "'groundWeights':{'width':4,'height':4,'cellsPerTile':4,'materials':[{'terrainId':'dirt','rle':[255,256]}]}}");
         }
 
         [TestCase("terrainData", "still holds terrainData; outdoor ground is stored as weights")]
         [TestCase("indoor", "which only an outdoor map's main terrain layer has")]
-        [TestCase("sum", "ground weights adding up to 200 at tile 1,0")]
-        [TestCase("three", "blends 3 terrains at tile 0,0; a tile blends at most two")]
+        [TestCase("sum", "ground weights adding up to 200 at cell 1,0")]
+        [TestCase("three", "blends 3 terrains at cell 0,0; a cell blends at most two")]
         [TestCase("size", "ground weights for 2x2 tiles, not 4x4")]
+        [TestCase("cells", "ground weights at 1 cells per tile, not 4")]
         public void InvalidGroundWeightsFailAtTheImportBoundary(string defect, string expected)
         {
             UseOutdoorGround();
@@ -272,14 +273,15 @@ namespace Core.Tile.Editor
                     _mapJson["layers"][0] = JObject.Parse("{'id':'terrain','name':'Terrain','kind':'terrain','data':[[0]],'terrainData':[['dirt']]}");
                     break;
                 case "indoor": _mapJson["metadata"]["locationType"] = "Indoor"; break;
-                case "sum": ground["materials"] = JArray.Parse("[{'terrainId':'dirt','rle':[255,1,200,1,255,14]}]"); break;
+                case "sum": ground["materials"] = JArray.Parse("[{'terrainId':'dirt','rle':[255,1,200,1,255,254]}]"); break;
                 case "three":
                     ground["materials"] = JArray.Parse(@"[
-                        {'terrainId':'dirt','rle':[85,1,255,15]},
-                        {'terrainId':'grass','rle':[85,1,0,15]},
-                        {'terrainId':'sand','rle':[85,1,0,15]}]");
+                        {'terrainId':'dirt','rle':[85,1,255,255]},
+                        {'terrainId':'grass','rle':[85,1,0,255]},
+                        {'terrainId':'sand','rle':[85,1,0,255]}]");
                     break;
                 case "size": ground["width"] = 2; ground["height"] = 2; break;
+                case "cells": ground["cellsPerTile"] = 1; break;
             }
             var messages = new List<string>();
             Application.LogCallback capture = (message, stack, type) => messages.Add(message);

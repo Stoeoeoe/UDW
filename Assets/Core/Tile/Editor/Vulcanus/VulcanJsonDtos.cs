@@ -285,13 +285,14 @@ namespace Core.Tile.Editor.Vulcanus
     }
 
     /// <summary>
-    /// Each terrain's weight per tile, 0 to 255, as [weight, run, ...] runs row-major from the top-left. A tile's
-    /// weights add up to 255, or to 0 where no terrain covers it.
+    /// Each terrain's weight per cell, 0 to 255, at <see cref="CellsPerTile"/> cells along each side of a tile, as
+    /// [weight, run, ...] runs row-major from the top-left. A cell's weights add up to 255, or to 0 where no terrain covers it.
     /// </summary>
     internal class GroundWeightsDto
     {
         [JsonProperty("width")] public int Width { get; set; }
         [JsonProperty("height")] public int Height { get; set; }
+        [JsonProperty("cellsPerTile")] public int CellsPerTile { get; set; }
         [JsonProperty("materials")] public List<GroundWeightMaterialDto> Materials { get; set; } = new();
     }
 

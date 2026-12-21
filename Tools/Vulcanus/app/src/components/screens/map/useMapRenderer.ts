@@ -37,7 +37,7 @@ import {
 import type { Map as GameMap, Tileset } from '../../../types/schema';
 import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
 import { stampSource, stampTiles, type StampSource } from '../../../lib/mapStamps';
-import { FULL_WEIGHT } from '../../../lib/groundWeights';
+import { CELLS_PER_TILE, FULL_WEIGHT } from '../../../lib/groundWeights';
 import {
   footprintCollisionCells,
   placementOrigin,
@@ -702,12 +702,14 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
 
     for (const layer of currentMap.layers) {
       if (!layer.visible || layer.kind !== 'terrain') continue;
-      // Ground weights tint each tile with every terrain on it, as strongly as it covers the tile.
+      // Ground weights tint each cell with every terrain on it, as strongly as it covers the cell.
+      const cellsWide = currentMap.width * CELLS_PER_TILE;
+      const cellSize = tileSize / CELLS_PER_TILE;
       for (const { terrainId, weights } of layer.groundWeights?.materials ?? []) {
         const color = getColor(terrainId);
         weights.forEach((weight, index) => {
           if (weight === 0) return;
-          g.rect((index % currentMap.width) * tileSize, Math.floor(index / currentMap.width) * tileSize, tileSize, tileSize);
+          g.rect((index % cellsWide) * cellSize, Math.floor(index / cellsWide) * cellSize, cellSize, cellSize);
           g.fill({ color, alpha: (0.45 * weight) / FULL_WEIGHT });
         });
       }

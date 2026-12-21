@@ -275,12 +275,13 @@
     },
     "GroundWeights": {
       "type": "object",
-      "description": "The main terrain layer of an outdoor map, in place of terrainData: each terrain's weight per tile, 0 to 255. A tile's weights add up to 255, or to 0 where no terrain covers it; the heaviest is its main terrain.",
-      "required": ["width", "height", "materials"],
+      "description": "The main terrain layer of an outdoor map, in place of terrainData: each terrain's weight per cell, 0 to 255, at cellsPerTile x cellsPerTile cells per tile. A cell's weights add up to 255, or to 0 where no terrain covers it; a tile's main terrain covers most of its cells.",
+      "required": ["width", "height", "cellsPerTile", "materials"],
       "additionalProperties": false,
       "properties": {
         "width": { "type": "integer", "minimum": 1 },
         "height": { "type": "integer", "minimum": 1 },
+        "cellsPerTile": { "type": "integer", "const": 4, "description": "Cells along each side of a tile." },
         "materials": {
           "type": "array",
           "items": {
@@ -291,7 +292,7 @@
               "terrainId": { "type": "string" },
               "rle": {
                 "type": "array",
-                "description": "The terrain's weights as [weight, run, weight, run, ...], row-major from the top-left.",
+                "description": "The terrain's cell weights as [weight, run, weight, run, ...], row-major from the top-left.",
                 "items": { "type": "integer", "minimum": 0 }
               }
             }
