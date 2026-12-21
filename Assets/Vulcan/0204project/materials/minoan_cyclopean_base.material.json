@@ -6,7 +6,8 @@
   "category": "structure",
   "texture": "materials/minoan_cyclopean_base.png",
   "tilePixels": [
-    64,
-    64
-  ]
+    32,
+    32
+  ],
+  "borderPixels": 1
 }

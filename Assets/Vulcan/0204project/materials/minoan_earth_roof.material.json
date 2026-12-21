@@ -6,8 +6,8 @@
   "category": "roof",
   "texture": "materials/minoan_earth_roof.png",
   "tilePixels": [
-    48,
-    48
+    32,
+    32
   ],
   "roofWear": "mineral"
 }

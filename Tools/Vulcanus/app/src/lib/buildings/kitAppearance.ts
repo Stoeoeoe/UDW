@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import defaults from './kitAppearanceDefaults.json';
-import { RESOURCE_ID_PATTERN } from '../resourceIds';
+import { LOCAL_ID_PATTERN, RESOURCE_ID_PATTERN } from '../resourceIds';
 
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const fraction = z.number().min(0).max(1);
@@ -154,6 +154,20 @@ const wallWeathering = z.strictObject({
 export type AdornmentRule = z.infer<typeof adornmentRule>;
 export type WallWeathering = z.infer<typeof wallWeathering>;
 
+const compoundWallStyleSchema = z.strictObject({
+  material: materialId,
+  coping: materialId,
+  height: z.number().min(0.25).max(6),
+  thickness: z.number().int().min(1).max(16),
+  pillarEvery: z.number().int().min(0).max(16),
+});
+
+const fenceStyleSchema = compoundWallStyleSchema.extend({
+  id: z.string().regex(LOCAL_ID_PATTERN),
+  name: z.string().trim().min(1),
+  railCount: z.number().int().min(1).max(4),
+});
+
 export const appearanceSchema = z.strictObject({
   grade: z.strictObject({
     saturation: z.number().min(0).max(3), contrast: z.number().min(0).max(3),
@@ -183,6 +197,8 @@ export const appearanceSchema = z.strictObject({
     mossAmount: fraction.default(0), chipAmount: fraction.default(0),
     fineWear: fraction.default(0),
     parapetHeight: distance.default(defaults.roof.parapetHeight),
+    /** Fraction of flat-roof parapet tiles that crumble into lower stepped ruin spans. */
+    parapetDecay: fraction.default(defaults.roof.parapetDecay),
     /** Whether merlons also stand on the side and back parapets of flat roofs, not only on the front. */
     merlonSides: z.boolean().default(defaults.roof.merlonSides),
   }),
@@ -307,18 +323,10 @@ export const appearanceSchema = z.strictObject({
   modules: z.array(featureModule).refine((modules) => distinct(modules.map(({ id }) => id)), 'Module IDs must be unique.')
     .default([]),
   /** The look of the free-standing walls a building draws round its yards. */
-  compoundWall: z.strictObject({
-    /** Empty for the kit's wall material. */
-    material: materialId,
-    /** The cap along the top and on the pillars; empty for none. */
-    coping: materialId,
-    /** In tiles, for walls that set no height of their own. */
-    height: z.number().min(0.25).max(6),
-    /** In art pixels. */
-    thickness: z.number().int().min(1).max(16),
-    /** A pillar every this many tiles, besides those at the ends, corners and gates; zero for none between. */
-    pillarEvery: z.number().int().min(0).max(16),
-  }).default({ material: '', coping: '', height: 1.5, thickness: 4, pillarEvery: 4 }),
+  compoundWall: compoundWallStyleSchema.default({ material: '', coping: '', height: 1.5, thickness: 4, pillarEvery: 4 }),
+  /** Rail fences that can be assigned to individual compound-wall paths. */
+  fences: z.array(fenceStyleSchema).refine((fences) => distinct(fences.map(({ id }) => id)), 'Fence IDs must be unique.')
+    .default([]),
   /** How walls are cut into bays, and the windows placed in them. */
   bays: z.strictObject({
     /** The width of a bay in tiles; a wall run is divided into as many whole bays as come nearest to it. */
@@ -332,6 +340,11 @@ export const appearanceSchema = z.strictObject({
 });
 export type KitAppearance = z.infer<typeof appearanceSchema>;
 export const defaultKitAppearance = appearanceSchema.parse(defaults);
+
+export function compoundWallStyle(appearance: KitAppearance, fence?: string):
+  (KitAppearance['compoundWall'] & { railCount?: number }) | undefined {
+  return fence === undefined ? appearance.compoundWall : appearance.fences.find(({ id }) => id === fence);
+}
 
 export const pieceCatalogs = {
   door: 'sprites', smallWindow: 'sprites', window: 'sprites', largeWindow: 'sprites', vent: 'sprites', beamEnd: 'sprites', acroterion: 'sprites', glazedWindow: 'sprites', ornateDoor: 'sprites',
@@ -402,10 +415,13 @@ export function appearanceProblems(appearance: KitAppearance, assets: Appearance
     for (const { piece } of module.pieces)
       if (!assets.geometry.some(({ id }) => id === piece)) problems.push(`Module ${module.name} stands missing piece ${piece}.`);
   const wallMaterials = availableKitPieces(assets, 'wall');
-  for (const [field, name] of [['material', 'material'], ['coping', 'coping']] as const) {
-    const id = appearance.compoundWall[field];
-    if (id && !wallMaterials.some((material) => material.id === id))
-      problems.push(`The compound wall ${name} ${id} is not a wall material of the kit.`);
+  for (const [label, style] of [['Compound wall', appearance.compoundWall] as const,
+    ...appearance.fences.map((fence) => [`Fence ${fence.name}`, fence] as const)]) {
+    for (const field of ['material', 'coping'] as const) {
+      const id = style[field];
+      if (id && !wallMaterials.some((material) => material.id === id))
+        problems.push(`${label} ${field} ${id} is not a wall material of the kit.`);
+    }
   }
   const wallSprites = new Set(wallAdornmentSprites(assets.sprites).map(({ id }) => id));
   const roofMaterials = availableKitPieces(assets, 'roofMaterial');

@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../Schemas/building.schema.json",
   "formatVersion": 1,
   "id": "atlantean:tide_archive",
   "name": "Archive of the Tides",
@@ -118,38 +119,38 @@
       {
         "id": "entrance-portico",
         "module": "shell-portico",
-        "x": 5,
+        "x": 5.5,
         "y": 6
       },
       {
         "id": "west-gate",
         "module": "moon-gate",
-        "x": 0,
-        "y": 6
+        "x": 0.5,
+        "y": 10
       },
       {
         "id": "east-gate",
         "module": "wave-gate",
-        "x": 11,
-        "y": 6
+        "x": 10.5,
+        "y": 10
       },
       {
         "id": "forecourt-beacon",
         "module": "trident-beacon",
-        "x": 10,
-        "y": 8
+        "x": 5.5,
+        "y": 8.25
       },
       {
         "id": "western-fin",
         "module": "prow-buttress-mirror",
-        "x": 3,
-        "y": 6
+        "x": 8.25,
+        "y": 10.5
       },
       {
         "id": "eastern-fin",
         "module": "prow-buttress",
-        "x": 9,
-        "y": 6
+        "x": 4.75,
+        "y": 10.5
       }
     ]
   },
@@ -202,7 +203,8 @@
     }
   ],
   "roof": {
-    "material": "atlantean:deep_teal_shingles"
+    "material": "atlantean:teal_shingles"
   },
-  "furnishingSeed": 23
+  "furnishingSeed": 23,
+  "folderPath": "Atlantean"
 }

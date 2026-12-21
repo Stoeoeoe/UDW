@@ -16,6 +16,7 @@ export interface EditorState {
   resourcesLoaded: boolean;
   resourceLoadingLabel: string | null;
   resourceLoadingProgress: number;
+  resourceLoadingError: string | null;
   mode: EditorMode;
 
   // Assets

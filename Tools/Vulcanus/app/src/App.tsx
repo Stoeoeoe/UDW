@@ -49,6 +49,8 @@ function Workspace() {
   const resourcesLoaded = useEditorStore((state) => state.resourcesLoaded);
   const resourceLoadingLabel = useEditorStore((state) => state.resourceLoadingLabel);
   const resourceLoadingProgress = useEditorStore((state) => state.resourceLoadingProgress);
+  const resourceLoadingError = useEditorStore((state) => state.resourceLoadingError);
+  const closeProject = useEditorStore((state) => state.closeProject);
   const mapFullscreen = useEditorStore((state) => state.mapFullscreen);
 
   const expandedNodeIds = useWorkspaceStore((state) => state.expandedNodeIds);
@@ -104,6 +106,8 @@ function Workspace() {
             projectName={project.name}
             label={resourceLoadingLabel}
             progress={resourceLoadingProgress}
+            error={resourceLoadingError}
+            onClose={closeProject}
           />
         }
         status={<Text>{resourceLoadingLabel ?? 'Loading project resources...'}</Text>}

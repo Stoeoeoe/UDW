@@ -11,7 +11,7 @@
   },
   "roof": {
     "overhang": 0.2, "rearRake": true,
-    "kinds": ["gable", "hip", "shed"], "parapetHeight": 0.5, "merlonSides": true
+    "kinds": ["gable", "hip", "shed"], "parapetHeight": 0.5, "parapetDecay": 0, "merlonSides": true
   },
   "facade": { "ventTint": "#a09081" },
   "members": {

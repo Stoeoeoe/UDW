@@ -281,5 +281,6 @@
   "roof": {
     "material": "atlantean:teal_shingles"
   },
-  "furnishingSeed": 14
+  "furnishingSeed": 14,
+  "folderPath": "Atlantean"
 }

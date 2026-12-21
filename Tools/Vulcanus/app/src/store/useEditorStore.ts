@@ -8,6 +8,7 @@ import {
 import { firstFloor, floorView } from '../lib/mapFloors';
 import { create } from 'zustand';
 import { useWorkspaceStore } from './useWorkspaceStore';
+import { useDocumentDraftHistory } from './useDocumentDraftHistory';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { immer } from 'zustand/middleware/immer';
 import { subscribeWithSelector, devtools } from 'zustand/middleware';
@@ -106,6 +107,7 @@ export interface EditorStore
   resourcesLoaded: boolean;
   resourceLoadingLabel: string | null;
   resourceLoadingProgress: number;
+  resourceLoadingError: string | null;
   mode: EditorMode;
   loadedSprites: globalThis.Map<string, HTMLImageElement>;
   selectedEntityTypeId: string | null;
@@ -295,6 +297,14 @@ export function runEditorHistoryCommand(
     return false;
   }
   const workspace = useWorkspaceStore.getState();
+  const { draft } = useDocumentDraftHistory.getState();
+  if (draft && draft.tabId === workspace.activeTabId) {
+    if (command === 'undo' ? draft.canUndo : draft.canRedo) {
+      draft.run(command);
+      return true;
+    }
+    if (command === 'redo' && draft.canUndo) return true;
+  }
   const activeDocument = workspace.tabs.find((tab) => tab.id === workspace.activeTabId)?.document;
   if (activeDocument?.kind === 'terrain') {
     useTerrainStore.getState().history(command, activeDocument.surfaceId);
@@ -427,6 +437,7 @@ export const useEditorStore = create<EditorStore>()(
           resourcesLoaded: false,
           resourceLoadingLabel: null,
           resourceLoadingProgress: 0,
+          resourceLoadingError: null,
           mode: 'project' as EditorMode,
           loadedSprites: new globalThis.Map(),
           selectedEntityTypeId: null,
@@ -465,6 +476,7 @@ export const useEditorStore = create<EditorStore>()(
                   state.resourcesLoaded = false;
                   state.resourceLoadingLabel = 'Preparing workspace';
                   state.resourceLoadingProgress = 0.05;
+                  state.resourceLoadingError = null;
                   state.currentMap = null;
                   state.currentMapPath = null;
                   state.connectionWizard = null;
@@ -520,6 +532,7 @@ export const useEditorStore = create<EditorStore>()(
                   state.resourcesLoaded = false;
                   state.resourceLoadingLabel = null;
                   state.resourceLoadingProgress = 0;
+                  state.resourceLoadingError = null;
                   state.currentMap = null;
                   state.connectionWizard = null;
                   state.maps = [];

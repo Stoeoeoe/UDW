@@ -260,6 +260,7 @@ export async function loadArchitectureScene(
       }
       if (piece.contactShadow) {
         const mesh = contactShadowMesh(piece.contactShadow, appearance.shadows);
+        mesh.userData.contactShadow = true;
         mesh.position.fromArray(piece.position);
         if (piece.turn) mesh.rotation.y = piece.turn * Math.PI / 2;
         if (piece.roll) mesh.rotation.z = piece.roll;
@@ -331,8 +332,10 @@ export async function loadArchitectureScene(
         const roof = appearance.roof;
         const tiled = (asset.roofWear ?? 'tile') === 'tile';
         const pitchedSurface = piece.id === 'exterior-roof' || piece.id === 'exterior-valley';
-        const wearSeed = pitchedSurface && roof.wearMaterials.includes(asset.id)
-          && (roof.fineWear || (tiled && (roof.mossAmount || roof.chipAmount)))
+        const deckSurface = piece.id === 'exterior-deck';
+        const wearEligible = pitchedSurface || deckSurface;
+        const wearSeed = wearEligible && roof.wearMaterials.includes(asset.id)
+          && (roof.fineWear || ((tiled || asset.roofWear === 'mineral') && (roof.mossAmount || roof.chipAmount)))
           ? building?.id : undefined;
         const map = await texture(asset, texels, wearSeed);
         if (!isCurrent()) {
@@ -346,7 +349,7 @@ export async function loadArchitectureScene(
           (coordinate, index) => coordinate / scale[index % 2],
         ), 2));
         geometry.computeVertexNormals();
-        if (wearSeed !== undefined) {
+        if (wearSeed !== undefined && pitchedSurface) {
           const uv = geometry.getAttribute('uv');
           const normals = geometry.getAttribute('normal');
           // Offset opposing slopes by whole repeats of the original tiles so only the wear differs.
@@ -428,6 +431,7 @@ export async function loadArchitectureScene(
       if (piece.exteriorOnly) mesh.userData.exteriorOnly = true;
       mesh.userData.floor = piece.floor;
       mesh.userData.repeatTiles = materialAsset.repeatTiles;
+      mesh.userData.verticalCourses = entry.category === 'roof' && materialAsset.verticalCourses;
       if (piece.turn) mesh.rotation.y = (piece.turn * Math.PI) / 2;
       if (piece.roll) mesh.rotation.z = piece.roll;
       if (piece.scale) {
@@ -465,6 +469,11 @@ function projectedExteriorUvs(mesh: THREE.Mesh) {
     const edge = edgeRepeat && edgeFaces?.[i] ? edgeRepeat : undefined;
     if (edge) {
       projected.setXY(i, vertex.x / edge[0], screenY / edge[1]);
+    } else if (mesh.userData.verticalCourses) {
+      // Let shingle rows bend around a roof and narrow towards its crown.
+      // Retain some screen height to keep the far side of a dome readable.
+      const local = vertex.sub(mesh.position);
+      projected.setXY(i, (local.y - 0.65 * local.z) / repeatX, local.x * (0.8 + 0.12 * local.y) / repeatY);
     } else {
       projected.setXY(i, vertex.x / repeatX, screenY / repeatY);
     }
@@ -883,7 +892,7 @@ export function ArchitecturePreview({
           const massing = module ? moduleExteriorShape(module) : building!.massing!;
           const frame = drawLitExterior(canvas.current, preview, massing, kit, projectGameLight(project), pickExterior);
           if (pickExterior) setSelectionFrame({ ...frame, source: pieces,
-            modelDepth: Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) });
+            modelDepth: module ? module.depth : Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) });
         }
         else {
           showBuilding(preview);

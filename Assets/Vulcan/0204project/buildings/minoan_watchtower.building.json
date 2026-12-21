@@ -1,0 +1,124 @@
+{
+  "formatVersion": 1,
+  "id": "minoan:minoan_watchtower",
+  "name": "Minoan Watchtower Ruin",
+  "kit": "minoan:building_kit",
+  "folderPath": "Minoan",
+  "furnishingSeed": 42,
+  "massing": {
+    "blocks": [
+      {
+        "id": "tower",
+        "x": 2,
+        "y": 1,
+        "width": 5,
+        "depth": 5,
+        "storeys": 2,
+        "height": 6.0,
+        "roof": {
+          "kind": "flat"
+        }
+      },
+      {
+        "id": "annex",
+        "x": 0,
+        "y": 3,
+        "width": 2,
+        "depth": 3,
+        "storeys": 1,
+        "height": 2.75,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 4,
+      "y": 5,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "w_upper",
+        "x": 4,
+        "y": 5,
+        "side": "south",
+        "size": "small",
+        "bottom": 3.9
+      },
+      {
+        "id": "w_annex",
+        "x": 1,
+        "y": 5,
+        "side": "south",
+        "size": "small",
+        "bottom": 1.15
+      }
+    ],
+    "features": [
+      {
+        "id": "shrine",
+        "module": "horns-shrine",
+        "x": 7,
+        "y": 3
+      },
+      {
+        "id": "west_ruin",
+        "module": "broken-wall",
+        "x": 0,
+        "y": 6
+      }
+    ]
+  },
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "guardroom",
+          "at": {
+            "x": 6,
+            "y": 5
+          },
+          "name": "Guardroom",
+          "floor": "minoan:gypsum_paving"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 5,
+          "y": 9
+        },
+        {
+          "id": "w_annex",
+          "kind": "window",
+          "size": "small",
+          "x": 1,
+          "y": 9
+        }
+      ],
+      "footprint": [
+        {
+          "x": 2,
+          "y": 0,
+          "width": 9,
+          "depth": 10
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "width": 2,
+          "depth": 7,
+          "height": 2.75
+        }
+      ],
+      "height": 3.25
+    }
+  ],
+  "roof": {
+    "material": "minoan:earth_roof"
+  }
+}

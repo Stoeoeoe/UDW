@@ -7,7 +7,7 @@
   "texture": "materials/minoan_terracotta_ridge.png",
   "tilePixels": [
     32,
-    8
+    32
   ],
   "borderPixels": 1,
   "inkedBorder": true

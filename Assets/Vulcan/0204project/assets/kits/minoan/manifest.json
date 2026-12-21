@@ -574,25 +574,25 @@
       "id": "minoan_column",
       "category": "column",
       "file": "geometry/minoan_column.glb",
-      "material": "minoan:column_red",
       "bounds": [
         [
-          -0.44,
+          -0.38,
           0.0,
-          -0.44
+          -0.38
         ],
         [
-          0.44,
-          2.92,
-          0.44
+          0.38,
+          2.76,
+          0.38
         ]
       ],
       "sizeTiles": [
-        0.88,
-        2.92,
-        0.88
+        0.76,
+        2.76,
+        0.76
       ],
-      "triangles": 156
+      "triangles": 188,
+      "texture": "painted/minoan_column.png"
     },
     {
       "id": "minoan_capital",
@@ -622,7 +622,6 @@
       "id": "minoan_column_broken",
       "category": "column",
       "file": "geometry/minoan_column_broken.glb",
-      "material": "minoan:column_red",
       "bounds": [
         [
           -0.34,
@@ -631,16 +630,17 @@
         ],
         [
           0.34,
-          1.28,
+          1.18,
           0.34
         ]
       ],
       "sizeTiles": [
         0.68,
-        1.28,
+        1.18,
         0.68
       ],
-      "triangles": 108
+      "triangles": 112,
+      "texture": "painted/minoan_column.png"
     },
     {
       "id": "horns_of_consecration",
@@ -697,20 +697,20 @@
       "material": "minoan:cedar_beam",
       "bounds": [
         [
-          -2.06,
+          -1.78,
           0.0,
-          -0.48
+          -0.32
         ],
         [
-          2.06,
-          0.56,
-          0.48
+          1.78,
+          0.26,
+          0.32
         ]
       ],
       "sizeTiles": [
-        4.12,
-        0.56,
-        0.96
+        3.56,
+        0.26,
+        0.64
       ],
       "triangles": 24
     },
@@ -785,6 +785,54 @@
         0.16
       ],
       "triangles": 60
+    },
+    {
+      "id": "minoan_stylobate",
+      "category": "platform",
+      "file": "geometry/minoan_stylobate.glb",
+      "material": "minoan:ashlar_ruin",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.5
+        ],
+        [
+          2.0,
+          0.28,
+          0.5
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.28,
+        1.0
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "fallen_drum",
+      "category": "ornament",
+      "file": "geometry/fallen_drum.glb",
+      "texture": "painted/minoan_column.png",
+      "bounds": [
+        [
+          -0.421363,
+          0.0,
+          -0.527334
+        ],
+        [
+          0.421363,
+          0.54,
+          0.527334
+        ]
+      ],
+      "sizeTiles": [
+        0.842726,
+        0.54,
+        1.054668
+      ],
+      "triangles": 64
     }
   ],
   "profiles": [
@@ -1176,6 +1224,101 @@
         0.625
       ],
       "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_ivy",
+      "category": "ornament",
+      "file": "details/ruin_ivy.png",
+      "pixels": [
+        16,
+        14
+      ],
+      "anchorPixels": [
+        8,
+        13
+      ],
+      "sizeTiles": [
+        1.0,
+        0.875
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_ivy_cluster",
+      "category": "ornament",
+      "file": "details/ruin_ivy_cluster.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_bush",
+      "category": "clutter",
+      "file": "details/ruin_bush.png",
+      "pixels": [
+        16,
+        14
+      ],
+      "anchorPixels": [
+        8,
+        13
+      ],
+      "sizeTiles": [
+        1.0,
+        0.875
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_grass_tuft",
+      "category": "clutter",
+      "file": "details/ruin_grass_tuft.png",
+      "pixels": [
+        12,
+        8
+      ],
+      "anchorPixels": [
+        6,
+        7
+      ],
+      "sizeTiles": [
+        0.75,
+        0.5
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_wall_hole",
+      "category": "wear",
+      "file": "details/ruin_wall_hole.png",
+      "pixels": [
+        20,
+        12
+      ],
+      "anchorPixels": [
+        10,
+        11
+      ],
+      "sizeTiles": [
+        1.25,
+        0.75
+      ],
+      "placement": "wall",
       "filter": "nearest"
     }
   ],

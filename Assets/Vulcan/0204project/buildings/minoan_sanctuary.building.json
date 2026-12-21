@@ -71,7 +71,8 @@
         "y": 3,
         "side": "south",
         "size": "medium",
-        "bottom": 3.75
+        "bottom": 3.75,
+        "halfStep": true
       }
     ],
     "features": [
@@ -85,25 +86,7 @@
         "id": "east_colonnade",
         "module": "ruined-colonnade",
         "x": 10,
-        "y": 5
-      },
-      {
-        "id": "west_wall",
-        "module": "broken-wall",
-        "x": 0,
-        "y": 8
-      },
-      {
-        "id": "altar_east",
-        "module": "horns-shrine",
-        "x": 9,
         "y": 7
-      },
-      {
-        "id": "labrys_north",
-        "module": "labrys-altar",
-        "x": 10,
-        "y": 1
       }
     ]
   },
@@ -114,8 +97,8 @@
         {
           "id": "sanctuary",
           "at": {
-            "x": 5,
-            "y": 4
+            "x": 8,
+            "y": 6
           },
           "name": "Sanctuary",
           "floor": "minoan:gypsum_paving"
@@ -125,36 +108,36 @@
         {
           "id": "entrance",
           "kind": "door",
-          "x": 5,
-          "y": 7
+          "x": 8,
+          "y": 11
         },
         {
           "id": "w_east",
           "kind": "window",
           "size": "medium",
-          "x": 8,
-          "y": 7
+          "x": 12,
+          "y": 11
         },
         {
           "id": "w_west",
           "kind": "window",
           "size": "small",
-          "x": 3,
-          "y": 7
+          "x": 5,
+          "y": 11
         }
       ],
       "footprint": [
         {
-          "x": 2,
-          "y": 2,
-          "width": 8,
-          "depth": 6
+          "x": 3,
+          "y": 0,
+          "width": 12,
+          "depth": 12
         },
         {
           "x": 0,
           "y": 4,
-          "width": 2,
-          "depth": 4,
+          "width": 3,
+          "depth": 7,
           "height": 2.75
         }
       ],
@@ -166,5 +149,6 @@
   },
   "tags": [
     "luxurious"
-  ]
+  ],
+  "folderPath": "Minoan"
 }

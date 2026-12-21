@@ -44,18 +44,24 @@ export const LandingScreen: React.FC = () => {
   };
 
   const handleOpenRecent = async (recent: RecentProject) => {
+    let opened = false;
     try {
       const { project, path } = await fileSystem.loadProjectByPath(recent.path);
+      opened = true;
       await loadProject(path, project);
       await loadProjectResources();
     } catch (e) {
       console.error(e);
-      recentProjects.remove(recent.path);
+      if (!opened) {
+        recentProjects.remove(recent.path);
+      }
       toast({
-        title: 'Failed to open recent project',
-        description: 'The project may have been moved or deleted.',
+        title: opened ? 'Failed to load project resources' : 'Failed to open recent project',
+        description: opened
+          ? (e instanceof Error ? e.message : String(e))
+          : 'The project may have been moved or deleted.',
         status: 'error',
-        duration: 5000,
+        duration: 8000,
       });
     }
   };

@@ -1,0 +1,13 @@
+sprite ruin_grass_tuft 12x8
+outline auto
+a=lichen.0 b=lichen.1
+c=#4d5d33
+grid
+..b...b..b..
+..ba..b.ab..
+.abac.baca..
+..cc.bccc...
+..cccccccc..
+...cc..cc...
+............
+............

@@ -3,10 +3,11 @@
   "formatVersion": 1,
   "id": "minoan:ashlar_ruin",
   "name": "Ashlar limestone ruin",
-  "category": "wall",
+  "category": "structure",
   "texture": "materials/minoan_ashlar_ruin.png",
   "tilePixels": [
-    64,
-    64
-  ]
+    32,
+    32
+  ],
+  "borderPixels": 1
 }

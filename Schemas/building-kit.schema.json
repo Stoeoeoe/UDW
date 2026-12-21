@@ -102,6 +102,7 @@
             "fineWear": {"type":"number","minimum":0,"maximum":1,"default":0},
             "kinds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["gable","hip","shed","flat"]},"description":"Block roof kinds this kit builds."},
             "parapetHeight": {"type":"number","minimum":0,"maximum":2},
+            "parapetDecay": {"type":"number","minimum":0,"maximum":1,"default":0,"description":"Fraction of flat-roof parapet tiles that crumble into lower stepped ruin spans."},
             "merlonSides": {"type":"boolean"}
           }
         },
@@ -172,6 +173,14 @@
           "height":{"type":"number","minimum":0.25,"maximum":6,"description":"In tiles, for walls that set no height of their own."},
           "thickness":{"type":"integer","minimum":1,"maximum":16,"description":"In art pixels."},
           "pillarEvery":{"type":"integer","minimum":0,"maximum":16,"description":"A pillar every this many tiles, besides those at the ends, corners and gates; zero for none between."}}},
+        "fences": {"type":"array","description":"Named rail fence styles for individual compound-wall paths.","items":{"type":"object","additionalProperties":false,"required":["id","name","material","coping","height","thickness","pillarEvery","railCount"],"properties":{
+          "id":{"type":"string","pattern":"^[a-z0-9_-]+$"},"name":{"type":"string","minLength":1},
+          "material":{"type":"string","description":"Rail and post material ID; empty for the kit's wall material."},
+          "coping":{"type":"string","description":"Cap material; empty for no cap."},
+          "height":{"type":"number","minimum":0.25,"maximum":6},
+          "thickness":{"type":"integer","minimum":1,"maximum":16},
+          "pillarEvery":{"type":"integer","minimum":0,"maximum":16},
+          "railCount":{"type":"integer","minimum":1,"maximum":4}}}},
         "bays": {"type":"object","additionalProperties":false,"required":["width","windows"],"description":"How walls are cut into bays, and the windows placed in them.","properties":{
           "width":{"type":"number","minimum":1,"maximum":8,"description":"A bay's width in tiles; a wall run is divided into as many whole bays as come nearest to it."},
           "windows":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","walls","storeys","bays","size"],"properties":{
@@ -304,6 +313,8 @@
                 },
                 "perTiles": {"type": "integer", "minimum": 1, "description": "Places count again for every this many floor tiles of the room, so larger rooms get more."},
                 "perWall": {"type": "integer", "minimum": 1, "description": "Places count again for every this many tiles of the room's north wall, for things hung on it."},
+                "maxPerFloor": {"type": "integer", "minimum": 0, "description": "Maximum objects placed by this rule on each floor. Omit for no limit."},
+                "maxPerBuilding": {"type": "integer", "minimum": 0, "description": "Maximum objects placed by this rule across the whole building. Omit for no limit."},
                 "spread": {"type": "boolean", "description": "Each object keeps away from what already stands in the room, instead of joining it."},
                 "onlyIn": {"type": "string", "pattern": "\\S", "description": "Only in rooms with this tag, or within their areas with it."},
                 "near": {"type": "string", "pattern": "\\S", "description": "Keeps each object close to what already stands or lies in the room with this tag."}

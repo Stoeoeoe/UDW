@@ -1,0 +1,16 @@
+sprite ruin_rubble_pile 16x10
+outline auto
+a=stone.0 b=stone.1 c=stone.2 d=stone.3 e=stone.4
+m=lichen.0 n=lichen.1
+o=stone.out
+grid
+................
+.....eeeec......
+....eddddc..n...
+..eeedcccb..nm..
+.edddccbaeeeddc.
+.ecccbbaodddccb.
+.ebbbaaaoccbbba.
+..ooooooobbaaa..
+................
+................

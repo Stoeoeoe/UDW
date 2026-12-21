@@ -1,0 +1,18 @@
+sprite rosette_medallion 12x12
+outline auto
+a=teal.0 b=teal.1 c=teal.2
+s=stone.3 t=stone.4
+g=bronze.3 h=bronze.4
+grid
+............
+....cccc....
+..cctsstcc..
+..ctsttstc..
+.cttcghcttc.
+.cstshgctsc.
+.cstghhcbsc.
+.cttcggbttc.
+..ctbtbtbc..
+..cbbssbbc..
+....bbbb....
+............

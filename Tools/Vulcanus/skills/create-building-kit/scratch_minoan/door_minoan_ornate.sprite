@@ -1,0 +1,38 @@
+sprite door_minoan_ornate 16x32
+a=oak.0 b=oak.1 c=oak.2 d=oak.3 e=oak.4 o=oak.out
+g=bronze.1 h=bronze.2 i=bronze.3 j=bronze.4 k=bronze.glint
+t=teal.0 u=teal.1 v=teal.2 w=teal.3
+r=terracotta.1
+grid
+................
+.oooooooooooooo.
+.oijjjjjjjjjjho.
+.oreeeeeeeeeero.
+.oredccoddcbero.
+.orjkhhojihhgro.
+.orevwvoewvuero.
+.orewkuoekutero.
+.oreuvtoevutero.
+.oretuuoetuutro.
+.oretuuoetuutro.
+.oredccoddcbero.
+.orjjhhohjjhhgo.
+.orecbboadcaero.
+.orecbboadcaero.
+.orecbkojkcaero.
+.orecbboadcaero.
+.orecaaoaaabero.
+.orecaaoaaabero.
+.orecaaoaaabero.
+.orecaaoaaabero.
+.oredccoddcbero.
+.orecbboadcaero.
+.orecbboadcaero.
+.orecaaoaaabero.
+.orecaaoaaabero.
+.orecaaoaaabero.
+.orjkhhojihhgro.
+.oredccoddcbero.
+.oraaaaoaaaabro.
+.oooooooooooooo.
+................

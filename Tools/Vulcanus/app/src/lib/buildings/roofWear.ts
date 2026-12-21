@@ -59,9 +59,59 @@ export function weatherRoof(image: Pick<ImageData, 'width' | 'height' | 'data'>,
       }
     }
   }
-  if (finish !== 'tile' || !mossAmount) return;
+  // Crisp stepped noise-driven erosion patches on mineral flat roofs & decks (no soft linear smudge).
+  if (finish === 'mineral' && chipAmount) {
+    const random = randomStream(0, seed + '/mineral-erosion');
+    const erosion = noiseField(width, height, 7, random);
+    const detail = noiseField(width, height, 3, random);
+    const threshold = 0.78 - chipAmount * 0.24;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const val = erosion({ x, y }) * 0.75 + detail({ x, y }) * 0.25;
+        const depth = val - threshold;
+        if (depth <= 0) continue;
+        const i = pixel(x, y);
+        // Hard 3-step pixel cluster: dark lip -> weathered warm earth -> deep compacted soil
+        if (depth < 0.055) {
+          data[i] = 112;
+          data[i + 1] = 96;
+          data[i + 2] = 76;
+        } else if (depth < 0.16) {
+          data[i] = 152;
+          data[i + 1] = 132;
+          data[i + 2] = 104;
+        } else {
+          data[i] = 128;
+          data[i + 1] = 109;
+          data[i + 2] = 84;
+        }
+      }
+    }
+  }
+  if ((finish !== 'tile' && finish !== 'mineral') || !mossAmount) return;
   const random = randomStream(0, seed + '/moss');
   const damp = noiseField(width, height, 4, random);
+  if (finish === 'mineral') {
+    const threshold = 0.86 - mossAmount * 0.28;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const growth = damp({ x, y }) - threshold;
+        if (growth <= 0) continue;
+        const i = pixel(x, y);
+        // Crisp 2-shade olive moss cluster (no blurry alpha gradient)
+        if (growth < 0.08) {
+          data[i] = 92;
+          data[i + 1] = 106;
+          data[i + 2] = 62;
+        } else {
+          data[i] = 116;
+          data[i + 1] = 132;
+          data[i + 2] = 76;
+        }
+      }
+    }
+    return;
+  }
   const threshold = 0.98 - mossAmount * 0.35;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {

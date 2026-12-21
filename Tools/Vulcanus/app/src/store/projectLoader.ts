@@ -28,6 +28,9 @@ function setResourceLoadingState(set: SetFn, label: string, progress: number): v
 }
 
 export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void> {
+  set((state) => {
+    state.resourceLoadingError = null;
+  });
   setResourceLoadingState(set, 'Loading tilesets', 0.12);
 
   try {
@@ -272,11 +275,14 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.resourcesLoaded = true;
       state.resourceLoadingLabel = null;
       state.resourceLoadingProgress = 1;
+      state.resourceLoadingError = null;
     });
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
     set((state) => {
       state.resourceLoadingLabel = 'Loading failed';
       state.resourceLoadingProgress = 0;
+      state.resourceLoadingError = message;
     });
     throw error;
   }
