@@ -111,3 +111,52 @@ export function decodeGroundWeights(wire: WireGroundWeights, width: number, heig
   }
   return { materials };
 }
+
+/**
+ * Adds the terrain's weight around a point given in cells, most at the centre and fading to none at the radius.
+ * Strength 1 adds a full weight at the centre. A cell keeps at most two terrains, so the painted one pushes out the
+ * lighter of the others; a cell no terrain covered takes the painted one whole. Returns the indices of changed tiles.
+ */
+export function brushGroundWeights(
+  ground: GroundWeights,
+  width: number,
+  height: number,
+  centre: { x: number; y: number },
+  radius: number,
+  terrainId: string,
+  strength: number,
+): Set<number> {
+  const cellsWide = width * CELLS_PER_TILE;
+  const cellsHigh = height * CELLS_PER_TILE;
+  let target = ground.materials.find((entry) => entry.terrainId === terrainId);
+  if (!target) {
+    target = { terrainId, weights: new Array<number>(cellsWide * cellsHigh).fill(0) };
+    ground.materials.push(target);
+  }
+  const changed = new Set<number>();
+  const minX = Math.max(0, Math.floor(centre.x - radius));
+  const maxX = Math.min(cellsWide - 1, Math.ceil(centre.x + radius));
+  const minY = Math.max(0, Math.floor(centre.y - radius));
+  const maxY = Math.min(cellsHigh - 1, Math.ceil(centre.y + radius));
+  for (let cy = minY; cy <= maxY; cy++)
+    for (let cx = minX; cx <= maxX; cx++) {
+      const distance = Math.hypot(cx + 0.5 - centre.x, cy + 0.5 - centre.y);
+      if (distance >= radius) continue;
+      const t = 1 - distance / radius;
+      const added = Math.round(strength * t * t * (3 - 2 * t) * FULL_WEIGHT);
+      const index = cy * cellsWide + cx;
+      const before = target.weights[index];
+      if (added <= 0 || before === FULL_WEIGHT) continue;
+      // The heaviest other terrain keeps what the painted one leaves; every further one goes.
+      let other: { weights: number[] } | null = null;
+      for (const entry of ground.materials)
+        if (entry !== target && entry.weights[index] > 0 && (!other || entry.weights[index] > other.weights[index]))
+          other = entry;
+      const weight = other ? Math.min(FULL_WEIGHT, before + added) : FULL_WEIGHT;
+      for (const entry of ground.materials) if (entry !== target && entry !== other) entry.weights[index] = 0;
+      target.weights[index] = weight;
+      if (other) other.weights[index] = FULL_WEIGHT - weight;
+      changed.add(Math.floor(cy / CELLS_PER_TILE) * width + Math.floor(cx / CELLS_PER_TILE));
+    }
+  return changed;
+}

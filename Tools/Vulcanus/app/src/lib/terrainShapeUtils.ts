@@ -58,11 +58,7 @@ export async function applyTerrainShape(params: {
 
   if (!currentMap || !selectedLayerId || !activeTilesetId) return;
 
-  const tileset = tilesets.get(activeTilesetId);
-  if (!tileset) return;
-
-  const layer = currentMap.layers.find((l) => l.id === selectedLayerId);
-  if (!layer) return;
+  if (!tilesets.has(activeTilesetId) || !currentMap.layers.some((l) => l.id === selectedLayerId)) return;
 
   const effectiveBrushSize = mode === 'point' || mode === 'line' ? brushSize : 1;
 
@@ -113,6 +109,52 @@ export async function applyTerrainShape(params: {
 
   if (positions.size === 0) return;
 
+  autotileTerrain({
+    currentMap,
+    layerId: selectedLayerId,
+    activeTilesetId,
+    tilesets,
+    paintTilesBatch,
+    eraseTilesBatch,
+    cells: Array.from(positions.values(), ({ x, y }) => ({ x, y, terrainId })),
+    terrainGridRef,
+    terrainGridInitializedRef,
+  });
+
+  // For terrain layers: persist the painted terrain ID so the layer can be re-resolved
+  if (paintTerrainDataBatch && positions.size > 0) {
+    const terrainCells = Array.from(positions.values(), ({ x, y }) => ({ x, y, terrainId }));
+    paintTerrainDataBatch(selectedLayerId!, terrainCells);
+  }
+}
+
+/** Picks autotiles around the given tiles' new terrains and paints them into the layer's visual tiles. */
+export function autotileTerrain(params: {
+  currentMap: GameMap;
+  layerId: string;
+  activeTilesetId: string;
+  tilesets: Map<string, Tileset>;
+  paintTilesBatch: (layerId: string, tiles: TilePaintOp[]) => void;
+  eraseTilesBatch: (layerId: string, tiles: TileEraseOp[]) => void;
+  cells: Array<{ x: number; y: number; terrainId: string | null }>;
+  terrainGridRef: Map<string, string | null>;
+  terrainGridInitializedRef?: { current: boolean };
+}) {
+  const {
+    currentMap,
+    layerId,
+    activeTilesetId,
+    tilesets,
+    paintTilesBatch,
+    eraseTilesBatch,
+    cells,
+    terrainGridRef,
+    terrainGridInitializedRef,
+  } = params;
+  const tileset = tilesets.get(activeTilesetId);
+  const layer = currentMap.layers.find((l) => l.id === layerId);
+  if (!tileset || !layer) return;
+
   if (!terrainGridInitializedRef?.current) {
     terrainGridRef.clear();
     const built = buildTerrainGridFromLayer(layer.data ?? [], tilesets, currentMap.tilesetRefs);
@@ -124,11 +166,11 @@ export async function applyTerrainShape(params: {
 
   const allTilesToUpdate = new Map<string, { tileX: number; tileY: number }>();
 
-  for (const pos of positions.values()) {
+  for (const cell of cells) {
     const tilesToUpdate = applyTerrainToTile(
-      pos.x,
-      pos.y,
-      terrainId,
+      cell.x,
+      cell.y,
+      cell.terrainId,
       terrainGridRef,
       currentMap.width,
       currentMap.height,
@@ -161,12 +203,6 @@ export async function applyTerrainShape(params: {
     }
   }
 
-  if (tilesToPaint.length > 0) paintTilesBatch(selectedLayerId!, tilesToPaint);
-  if (tilesToErase.length > 0) eraseTilesBatch(selectedLayerId!, tilesToErase);
-
-  // For terrain layers: persist the painted terrain ID so the layer can be re-resolved
-  if (paintTerrainDataBatch && positions.size > 0) {
-    const terrainCells = Array.from(positions.values(), ({ x, y }) => ({ x, y, terrainId }));
-    paintTerrainDataBatch(selectedLayerId!, terrainCells);
-  }
+  if (tilesToPaint.length > 0) paintTilesBatch(layerId, tilesToPaint);
+  if (tilesToErase.length > 0) eraseTilesBatch(layerId, tilesToErase);
 }

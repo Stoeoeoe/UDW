@@ -15,6 +15,7 @@ import {
 } from '@chakra-ui/react';
 import { FiCrosshair, FiSquare, FiCircle, FiMinus, FiDroplet } from 'react-icons/fi';
 import { useEditorStore } from '../../store/useEditorStore';
+import { usesGroundWeights } from '../../lib/groundWeights';
 import { PanelShell } from '../common/PanelShell';
 
 interface DrawModeOption {
@@ -44,6 +45,13 @@ export const ToolPropertiesPanel: React.FC = () => {
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
   const selectedTerrainId = useEditorStore((state) => state.selectedTerrainId);
   const setSelectedTerrain = useEditorStore((state) => state.setSelectedTerrain);
+  const groundBrushStrength = useEditorStore((state) => state.groundBrushStrength);
+  const setGroundBrushStrength = useEditorStore((state) => state.setGroundBrushStrength);
+  const paintsGroundWeights = useEditorStore((state) => {
+    const map = state.shownMap;
+    const layer = map?.layers.find((l) => l.id === state.selectedLayerId);
+    return !!layer && usesGroundWeights(map!, layer);
+  });
   const [showTooltip, setShowTooltip] = React.useState(false);
 
   // Show for stamp, random, erase, terrain tools
@@ -215,6 +223,31 @@ export const ToolPropertiesPanel: React.FC = () => {
                   </Tooltip>
                 </Slider>
               </Box>
+              {paintsGroundWeights && (
+                <Box>
+                  <HStack justify="space-between" mb={2}>
+                    <Text fontSize="xs" color="gray.400" fontWeight="medium">
+                      Strength
+                    </Text>
+                    <Text fontSize="xs" color="gray.300" fontWeight="bold">
+                      {Math.round(groundBrushStrength * 100)}%
+                    </Text>
+                  </HStack>
+                  <Slider
+                    aria-label="Brush strength"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={groundBrushStrength}
+                    onChange={setGroundBrushStrength}
+                  >
+                    <SliderTrack bg="gray.600">
+                      <SliderFilledTrack bg="blue.500" />
+                    </SliderTrack>
+                    <SliderThumb boxSize={4} />
+                  </Slider>
+                </Box>
+              )}
             </>
           )}
 

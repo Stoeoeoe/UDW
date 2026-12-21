@@ -19,7 +19,8 @@ import { saveMapDebounced } from '../../../lib/saveManager';
 import { getTriggerCenter } from '../../../lib/locationLinkUtils';
 import { getPattern as getPatternUtil } from '../../../lib/patternUtils';
 import { applyShape as applyShapeUtil } from '../../../lib/shapeUtils';
-import { applyTerrainShape as applyTerrainShapeUtil } from '../../../lib/terrainShapeUtils';
+import { applyTerrainShape as applyTerrainShapeUtil, autotileTerrain } from '../../../lib/terrainShapeUtils';
+import { CELLS_PER_TILE, mainTerrainAt, usesGroundWeights } from '../../../lib/groundWeights';
 import { paintDisc, paintStroke } from '../../../lib/waterMask';
 import {
   FLOW_ERASE_REACH,
@@ -149,6 +150,7 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
   const terrainGridRef = useRef<Map<string, string | null>>(new Map());
   const terrainGridInitializedRef = useRef(false);
   const lastTerrainPaintRef = useRef<{ x: number; y: number } | null>(null);
+  const lastGroundDabRef = useRef<{ x: number; y: number } | null>(null);
   const isSamplingRef = useRef(false);
   const sampleStartRef = useRef<{ x: number; y: number } | null>(null);
   const historyBatchActiveRef = useRef(false);
@@ -280,6 +282,56 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       eraseTilesBatch,
       paintTerrainDataBatch,
     ],
+  );
+
+  // Point-mode terrain painting on a layer that stores ground weights goes through the soft brush.
+  const usesGroundBrush = useCallback(() => {
+    const layer = currentMap?.layers.find((l) => l.id === selectedLayerId);
+    return drawMode === 'point' && !!selectedTerrainId && !!layer && usesGroundWeights(currentMap!, layer);
+  }, [currentMap, selectedLayerId, drawMode, selectedTerrainId]);
+
+  // One soft-brush dab at a world position; tiles whose main terrain changed get new autotiles.
+  const dabGround = useCallback(
+    (worldPos: { x: number; y: number }) => {
+      const cellSize = projectTileSize / CELLS_PER_TILE;
+      const cell = { x: Math.floor(worldPos.x / cellSize), y: Math.floor(worldPos.y / cellSize) };
+      const last = lastGroundDabRef.current;
+      if (last && Math.max(Math.abs(cell.x - last.x), Math.abs(cell.y - last.y)) < 1) return;
+      lastGroundDabRef.current = cell;
+
+      const { currentMap: mapBefore, brushSize, groundBrushStrength, brushGround } = useEditorStore.getState();
+      const layerBefore = mapBefore!.layers.find((l) => l.id === selectedLayerId)!;
+      const mainTerrain = (layer: typeof layerBefore, x: number, y: number) =>
+        layer.groundWeights
+          ? mainTerrainAt(layer.groundWeights, mapBefore!.width, x, y)
+          : (layer.terrainData?.[y]?.[x] ?? null);
+      const radius = ((brushSize + 1) * CELLS_PER_TILE) / 2;
+      const centre = { x: worldPos.x / cellSize, y: worldPos.y / cellSize };
+      const changed = brushGround(selectedLayerId!, centre, radius, selectedTerrainId!, groundBrushStrength);
+
+      const mapAfter = useEditorStore.getState().currentMap!;
+      const layerAfter = mapAfter.layers.find((l) => l.id === selectedLayerId)!;
+      const cells: Array<{ x: number; y: number; terrainId: string | null }> = [];
+      for (const index of changed) {
+        const x = index % mapAfter.width;
+        const y = Math.floor(index / mapAfter.width);
+        const terrainId = mainTerrain(layerAfter, x, y);
+        if (terrainId !== mainTerrain(layerBefore, x, y)) cells.push({ x, y, terrainId });
+      }
+      if (cells.length === 0 || !activeTilesetId) return;
+      autotileTerrain({
+        currentMap: mapAfter,
+        layerId: selectedLayerId!,
+        activeTilesetId,
+        tilesets,
+        paintTilesBatch,
+        eraseTilesBatch,
+        cells,
+        terrainGridRef: terrainGridRef.current,
+        terrainGridInitializedRef,
+      });
+    },
+    [projectTileSize, selectedLayerId, selectedTerrainId, activeTilesetId, tilesets, paintTilesBatch, eraseTilesBatch],
   );
 
   // Helper: hit-test all entities across all layers
@@ -1160,7 +1212,12 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         isDrawingRef.current = true;
         drawStartRef.current = { x: tx, y: ty };
 
-        if (drawMode === 'point') {
+        lastGroundDabRef.current = null;
+
+        if (usesGroundBrush()) {
+          startHistoryBatch();
+          dabGround(worldPos);
+        } else if (drawMode === 'point') {
           startHistoryBatch();
           // Point mode: paint immediately on click with brush size support
           applyTerrainShape('point', { x: tx, y: ty }, { x: tx, y: ty }, selectedTerrainId);
@@ -1229,6 +1286,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       screenToTile,
       applyShape,
       applyTerrainShape,
+      usesGroundBrush,
+      dabGround,
       placeObjectInstance,
       removeObjectInstance,
       moveObjectInstance,
@@ -1683,8 +1742,9 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
         drawMode === 'point'
       ) {
         const { x: tx, y: ty } = tile;
+        if (usesGroundBrush()) dabGround(worldPos!);
         // Only paint if we've moved to a new position
-        if (lastTerrainPaintRef.current?.x !== tx || lastTerrainPaintRef.current?.y !== ty) {
+        else if (lastTerrainPaintRef.current?.x !== tx || lastTerrainPaintRef.current?.y !== ty) {
           lastTerrainPaintRef.current = { x: tx, y: ty };
           applyTerrainShape('point', { x: tx, y: ty }, { x: tx, y: ty }, selectedTerrainId);
         }
@@ -1716,6 +1776,8 @@ export function useMapTools({ viewport, onSceneChange }: UseMapToolsProps) {
       setDrawPreview,
       applyShape,
       applyTerrainShape,
+      usesGroundBrush,
+      dabGround,
       moveEntity,
       moveElevation,
       updateTrigger,

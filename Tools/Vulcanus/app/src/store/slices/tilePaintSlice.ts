@@ -10,7 +10,8 @@ import {
 } from '../../lib/mapObjects';
 import { createTileReader } from '../../lib/mapUtils';
 import { createEmptyStringGrid, isMapCell, prepareTileWrite } from '../storeHelpers';
-import { groundWeightsFromTerrain, setTileTerrain, usesGroundWeights } from '../../lib/groundWeights';
+import { brushGroundWeights, groundWeightsFromTerrain, setTileTerrain, usesGroundWeights } from '../../lib/groundWeights';
+import type { GroundWeights, Layer, Map as GameMap } from '../../types/schema';
 
 export interface TilePaintSlice {
   selectedObjectInstanceId: string | null;
@@ -26,6 +27,17 @@ export interface TilePaintSlice {
   eraseTile: (layerId: string, x: number, y: number) => void;
   eraseTilesBatch: (layerId: string, positions: Array<{ x: number; y: number }>) => void;
   eraseObjectInstanceAt: (layerId: string, x: number, y: number) => void;
+  /**
+   * One dab of the soft ground brush on an outdoor map's main terrain layer, at a point given in cells; returns the
+   * indices of the tiles it changed.
+   */
+  brushGround: (
+    layerId: string,
+    centre: { x: number; y: number },
+    radius: number,
+    terrainId: string,
+    strength: number,
+  ) => Set<number>;
   paintTerrainDataBatch: (
     layerId: string,
     cells: Array<{ x: number; y: number; terrainId: string | null }>,
@@ -42,6 +54,15 @@ export interface TilePaintSlice {
       pattern?: { pattern: (number | null)[][]; patternW: number; patternH: number };
     },
   ) => void;
+}
+
+/** The layer's ground weights; a layer still holding terrainData keeps its ground as weights from its first stroke on. */
+function groundWeightsOf(map: GameMap, layer: Layer): GroundWeights {
+  if (!layer.groundWeights) {
+    layer.groundWeights = groundWeightsFromTerrain(layer.terrainData ?? [], map.width, map.height);
+    delete layer.terrainData;
+  }
+  return layer.groundWeights;
 }
 
 export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) => ({
@@ -144,6 +165,17 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
       for (const { x, y } of positions) write(x, y, null);
     }),
 
+  brushGround: (layerId, centre, radius, terrainId, strength) => {
+    let changed = new Set<number>();
+    set((state) => {
+      const map = state.currentMap!;
+      const layer = map.layers.find((entry) => entry.id === layerId)!;
+      if (layer.locked || !usesGroundWeights(map, layer)) return;
+      changed = brushGroundWeights(groundWeightsOf(map, layer), map.width, map.height, centre, radius, terrainId, strength);
+    });
+    return changed;
+  },
+
   paintTerrainDataBatch: (layerId, cells) =>
     set((state) => {
       const map = state.currentMap;
@@ -151,13 +183,8 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
       const layer = map.layers.find((l) => l.id === layerId);
       if (!layer || layer.locked) return;
       if (usesGroundWeights(map, layer)) {
-        // The layer keeps its ground as weights from its first stroke on.
-        if (!layer.groundWeights) {
-          layer.groundWeights = groundWeightsFromTerrain(layer.terrainData ?? [], map.width, map.height);
-          delete layer.terrainData;
-        }
         for (const { x, y, terrainId } of cells)
-          if (isMapCell(map, x, y)) setTileTerrain(layer.groundWeights, map.width, map.height, x, y, terrainId);
+          if (isMapCell(map, x, y)) setTileTerrain(groundWeightsOf(map, layer), map.width, map.height, x, y, terrainId);
         return;
       }
       for (const { x, y, terrainId } of cells) {

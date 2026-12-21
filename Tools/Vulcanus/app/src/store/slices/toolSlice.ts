@@ -12,6 +12,8 @@ export interface ToolSlice {
   activeTool: ToolType;
   drawMode: 'point' | 'rect' | 'circle' | 'line' | 'flood';
   brushSize: number;
+  /** How much weight one dab of the soft ground brush adds at its centre, 0 to 1. */
+  groundBrushStrength: number;
   /** Pixel radius of the water brush (0 is a single pixel). */
   waterBrushRadius: number;
   /** Bumped while painting so the water overlay redraws without a history entry per pointer move. */
@@ -61,6 +63,7 @@ export interface ToolSlice {
   reloadTerrainLayers: () => void;
   setDrawMode: (mode: 'point' | 'rect' | 'circle' | 'line' | 'flood') => void;
   setBrushSize: (size: number) => void;
+  setGroundBrushStrength: (strength: number) => void;
   setWaterBrushRadius: (radius: number) => void;
   bumpWaterPaintRevision: () => void;
   setWaterCursor: (pixel: { x: number; y: number } | null) => void;
@@ -90,6 +93,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   activeTool: 'stamp',
   drawMode: 'point',
   brushSize: 1,
+  groundBrushStrength: 0.25,
   waterBrushRadius: 4,
   waterPaintRevision: 0,
   waterCursor: null,
@@ -222,6 +226,11 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
     set((state) => {
       state.drawMode = mode;
     }),
+  setGroundBrushStrength: (strength) =>
+    set((state) => {
+      state.groundBrushStrength = Math.min(1, Math.max(0.05, strength));
+    }),
+
   setBrushSize: (size) =>
     set((state) => {
       state.brushSize = Math.max(1, Math.round(size));
