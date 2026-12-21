@@ -162,7 +162,10 @@ Each step is one reviewable chunk:
    stamps over it. With sea: the seabed's shelf over the terrain palette's beach slope (moved there from Unity's sea
    profile, decided 2026-12-21), each texel's distance inland, shore variations, beach details and the exposed grass
    in the alpha; the game view keeps the measured coast while the relief stays the same, and repaints the whole
-   ground when a tile by the sea changes. Not yet: patches (no terrain file sets them).
+   ground when a tile by the sea changes. Built in 4-3: roads from the map's `island-road` paths with a `surface:`
+   terrain, as Unity imports them: solid roads keeping to their level, their edges swelling, tufted and blended, faded
+   towards gaps, with a darker rim and on wide roads a worn middle and ruts; patchy trails as trodden or bare patches.
+   A changed road repaints the tiles around it and the road. Not yet: patches (no terrain file sets them).
 
 Then 3c (the Mountain brush) builds on step 2.
 

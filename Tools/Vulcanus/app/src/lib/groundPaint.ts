@@ -7,8 +7,8 @@ import { CELLS_PER_TILE } from './groundWeights';
  * rounded sand edges, the per-texel mix of a blend, ground keeping to its level), each material's tile art with its
  * weighted variants and variations, the rim tint where a material borders one stacked lower, pond beds and their
  * banks, and details scattered over each material; on maps with sea the seabed's shelf, each texel's distance inland,
- * shore variations, beach details and the exposed grass in the alpha. Not yet: roads (a later chunk), and patches,
- * which no terrain file can set.
+ * shore variations, beach details and the exposed grass in the alpha; and roads: solid roads with their worn middles
+ * and ruts, and patchy trails. Not yet: a material's patches, which no terrain file can set.
  */
 
 export const TEXELS_PER_TILE = 16;
@@ -72,6 +72,46 @@ export interface GroundPalette {
   rimTint: string;
 }
 
+/** A road as Unity imports it (`MapImporter.ImportRoads`): points in tiles from the south-west, rounded to floats. */
+export interface GroundRoad {
+  points: readonly (readonly [number, number])[];
+  width: number;
+  terrainId: string;
+  fadesIn: boolean;
+  fadesOut: boolean;
+  patchy: boolean;
+}
+
+/** A map path as Vulcanus stores it: points in tiles with y running south. */
+interface MapPath {
+  points: readonly (readonly number[])[];
+  width?: number;
+  tags?: readonly string[];
+}
+
+/**
+ * The roads among a map's paths, as Unity imports them: paths tagged `island-road` with a `surface:` terrain (others
+ * are trails drawn in the ground), turned to run north.
+ */
+export function groundRoads(paths: readonly MapPath[], mapHeight: number): GroundRoad[] {
+  return paths.flatMap((path) => {
+    const tags = path.tags ?? [];
+    const surface = tags.find((tag) => tag.startsWith('surface:'));
+    if (!tags.includes('island-road') || !surface) return [];
+    if (path.points.length < 2 || !(Number(path.width) > 0)
+      || path.points.some((point) => point.length !== 2 || !point.every(Number.isFinite)))
+      throw new Error('A road needs two or more finite points and a positive width.');
+    return [{
+      points: path.points.map(([x, y]) => [f(x), f(mapHeight - f(y))] as const),
+      width: f(path.width!),
+      terrainId: surface.slice('surface:'.length),
+      fadesIn: tags.includes('fades-in'),
+      fadesOut: tags.includes('fades-out'),
+      patchy: tags.includes('look:patchy'),
+    }];
+  });
+}
+
 /** The map as the painter needs it: tile orders as stored (relief from the south, ground weights from the north). */
 export interface GroundSource {
   width: number;
@@ -84,6 +124,7 @@ export interface GroundSource {
   weights: readonly { terrainId: string; weights: ArrayLike<number> }[];
   /** Each water layer's mask, a byte per texel (0 dry, else the pond), rows from the north. */
   ponds?: readonly ArrayLike<number>[];
+  roads?: readonly GroundRoad[];
 }
 
 const f = Math.fround;
@@ -562,11 +603,201 @@ const FAR = f(3.4028234663852886e38);
 const DAMP = f(0.38);
 const DAMP_LIGHT = f(0.2);
 
+const NO_PATCH = 255;
+
+/** `GroundPainter.RoadMarks` over a span of the world: where each texel lies on the road painted over it, and its patch. */
+class Marks {
+  /** Distance from the road's middle as a share of its half width; FAR off roads. */
+  readonly across: Float32Array;
+  readonly along: Float32Array;
+  readonly fromEdge: Float32Array;
+  readonly wide: Uint8Array;
+  /** The material of a trail's or bank's patch over the texel, or NO_PATCH. */
+  readonly patch: Uint8Array;
+  readonly bare: Uint8Array;
+  readonly shade: Float32Array;
+  readonly damp: Float32Array;
+
+  constructor(count: number) {
+    this.across = new Float32Array(count).fill(FAR);
+    this.along = new Float32Array(count);
+    this.fromEdge = new Float32Array(count);
+    this.wide = new Uint8Array(count);
+    this.patch = new Uint8Array(count).fill(NO_PATCH);
+    this.bare = new Uint8Array(count);
+    this.shade = new Float32Array(count);
+    this.damp = new Float32Array(count);
+  }
+}
+
+/** How much a road's width swells and narrows along it, as a share of its half width. */
+const ROAD_WIDTH_VARIATION = f(0.12);
+/** Texels along a road between its width's turns. */
+const ROAD_WIDTH_SPACING = 40;
+/** Texels along a road per possible grass tuft on each edge, and how far a tuft reaches in. */
+const TUFT_SPACING = 3;
+const TUFT_REACH = f(1.5);
+/** Texels either side of a road's edge over which it blends into the ground. */
+const EDGE_BLEND = f(1.25);
+/** Texels over which a road fades into the ground where it meets a gap. */
+const FADE_LENGTH = 24;
+/** Texels between the middles of a patchy trail's patches. */
+const PATCH_SPACING = 5;
+const PATCH_CHANCE = f(0.9);
+const BARE_REACH = f(0.6);
+const BARE_CHANCE = f(0.75);
+const PATCH_SHADE = f(0.05);
+const TUFT_CHANCE = f(0.3);
+
+/** The texels a painter works over: `width` by `height` from (`left`, `bottom`). */
+interface Span {
+  left: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+/** `Color32.Lerp` into `out`; Unity casts the sums to bytes unrounded. */
+function lerpColour(out: Uint8Array, at: number, a: ArrayLike<number>, b: ArrayLike<number>, t: number) {
+  t = clamp(t, 0, 1);
+  for (let channel = 0; channel < 4; channel++) out[at + channel] = Math.trunc(a[channel] + (b[channel] - a[channel]) * t);
+}
+
+/** `GroundPainter.Scale`. */
+function scaleColour(pixels: Uint8Array, at: number, factor: number) {
+  for (let channel = 0; channel < 3; channel++) pixels[at + channel] = Math.trunc(Math.min(255, f(pixels[at + channel] * factor)));
+}
+
+const FLATTENED = [176, 164, 140, 255];
+
+/** `GroundPainter.WearRoad`: a faint darker rim, and on wide roads a lighter worn middle and ruts. */
+function wearRoad(pixels: Uint8Array, at: number, marks: Marks, index: number, x: number, y: number) {
+  const across = marks.across[index];
+  if (marks.fromEdge[index] < 1) scaleColour(pixels, at, f(0.9));
+  else if (!marks.wide[index]) return;
+  else if (across > f(0.48) && across < f(0.64) && smoothNoise(f(marks.along[index] / 12), 31) > f(0.35)) scaleColour(pixels, at, f(0.93));
+  else if (across < f(0.3) && hash(x, y) < f(0.75)) scaleColour(pixels, at, f(1.05));
+}
+
+/** `GroundPainter.Smooth`: smooth value noise in [0, 1] along one axis. */
+function smoothNoise(t: number, salt: number): number {
+  const i = Math.floor(t);
+  const fraction = f(t - i);
+  return lerp(hash(i, salt), hash(i + 1, salt), f(f(fraction * fraction) * f(3 - f(2 * fraction))));
+}
+
+const distance2 = (ax: number, ay: number, bx: number, by: number) => {
+  const dx = f(ax - bx);
+  const dy = f(ay - by);
+  return f(Math.sqrt(f(f(dx * dx) + f(dy * dy))));
+};
+
 /**
- * `GroundPainter.PaintBanks` over a span of the world (`width` by `height` texels): a thin ring of wet mud at the
- * waterline, then damp ground in two steps. Returns which texels are mud and how damp each is.
+ * `GroundPainter.PaintRoad` over the span: the road's material within its edge, on texels drawn at the level of the
+ * nearest point on its curve, its edge swelling, tufted and blended, faded towards gaps; a patchy trail's patches.
  */
-function paintBanks(beds: Uint8Array, left: number, bottom: number, width: number, height: number) {
+function paintRoad(road: GroundRoad, material: number, materials: Uint8Array, marks: Marks, span: Span, worldWidth: number,
+  worldHeight: number, levelAt: (x: number, y: number) => number) {
+  const half = f(f(road.width * TEXELS_PER_TILE) / 2);
+  const reach = f(f(f(f(half * f(1.12)) + EDGE_BLEND) + PATCH_SPACING) + 1);
+  const points = road.points.map(([x, y]) => [f(x * TEXELS_PER_TILE), f(y * TEXELS_PER_TILE)]);
+  let total = 0;
+  for (let i = 1; i < road.points.length; i++)
+    total = f(total + f(distance2(road.points[i - 1][0], road.points[i - 1][1], road.points[i][0], road.points[i][1]) * TEXELS_PER_TILE));
+  let start = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1];
+    const [bx, by] = points[i];
+    const x0 = Math.max(span.left, 0, Math.floor(f(Math.min(ax, bx) - reach)));
+    const x1 = Math.min(span.left + span.width - 1, worldWidth - 1, Math.ceil(f(Math.max(ax, bx) + reach)));
+    const y0 = Math.max(span.bottom, 0, Math.floor(f(Math.min(ay, by) - reach)));
+    const y1 = Math.min(span.bottom + span.height - 1, worldHeight - 1, Math.ceil(f(Math.max(ay, by) + reach)));
+    const sx = f(bx - ax);
+    const sy = f(by - ay);
+    const length = f(Math.sqrt(f(f(sx * sx) + f(sy * sy))));
+    const lengthSquared = Math.max(f(f(sx * sx) + f(sy * sy)), f(1e-6));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const cx = f(x + 0.5);
+        const cy = f(y + 0.5);
+        const t = clamp(f(f(f(f(cx - ax) * sx) + f(f(cy - ay) * sy)) / lengthSquared), 0, 1);
+        const nearestX = f(ax + f(sx * t));
+        const nearestY = f(ay + f(sy * t));
+        const along = f(start + f(t * length));
+        const distance = distance2(cx, cy, nearestX, nearestY);
+        const side = f(f(sx * f(cy - ay)) - f(sy * f(cx - ax))) >= 0 ? 1 : 2;
+        let edge = f(half * f(1 + f(ROAD_WIDTH_VARIATION * f(f(smoothNoise(f(along / ROAD_WIDTH_SPACING), 17) * 2) - 1))));
+        if (hash(Math.floor(f(along / TUFT_SPACING)), side * 7919) < TUFT_CHANCE) edge = f(edge - TUFT_REACH);
+        if (road.patchy) {
+          paintPatch(x, y, ax, ay, sx, sy, lengthSquared, edge, material, marks, span, worldWidth, worldHeight, levelAt);
+          continue;
+        }
+        const blend = f(f(f(f(hash(x, y) * f(0.6)) + f(hash(x >> 1, y >> 1) * f(0.4))) * 2) - 1);
+        let fade = Math.min(road.fadesIn ? f(along / FADE_LENGTH) : 1, road.fadesOut ? f(f(total - along) / FADE_LENGTH) : 1);
+        fade = clamp(fade, 0, 1);
+        fade = f(f(f(f(-2 * fade) * fade) * fade) + f(f(3 * fade) * fade));
+        if (distance > f(f(edge * f(f(0.4) + f(f(0.6) * fade))) + f(EDGE_BLEND * blend))) continue;
+        if (hash(x + 3571, y + 7907) > f(fade + f(0.1))) continue;
+        const nx = clamp(Math.trunc(nearestX), 0, worldWidth - 1);
+        const ny = clamp(Math.trunc(nearestY), 0, worldHeight - 1);
+        if (levelAt(x, y) !== levelAt(nx, ny)) continue;
+        const index = (y - span.bottom) * span.width + x - span.left;
+        const across = f(distance / half);
+        // Where roads or a road's segments overlap, the texel belongs to the one whose middle is nearest.
+        if (across >= marks.across[index]) continue;
+        materials[index] = material;
+        marks.across[index] = across;
+        marks.along[index] = along;
+        marks.fromEdge[index] = f(edge - distance);
+        marks.wide[index] = road.width >= 1.5 ? 1 : 0;
+      }
+    start = f(start + length);
+  }
+}
+
+/** `GroundPainter.PaintPatch`: a patchy trail's texel, by the jittered Voronoi cell it lies in. */
+function paintPatch(x: number, y: number, ax: number, ay: number, sx: number, sy: number, lengthSquared: number, edge: number,
+  material: number, marks: Marks, span: Span, worldWidth: number, worldHeight: number, levelAt: (x: number, y: number) => number) {
+  const gx = Math.trunc(x / PATCH_SPACING);
+  const gy = Math.trunc(y / PATCH_SPACING);
+  let middleX = 0;
+  let middleY = 0;
+  let cellX = 0;
+  let cellY = 0;
+  let best = FAR;
+  const cx = f(x + 0.5);
+  const cy = f(y + 0.5);
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = gx + dx;
+      const ny = gy + dy;
+      const px = f(f(nx + hash(nx, ny * 31 + 7)) * PATCH_SPACING);
+      const py = f(f(ny + hash(nx * 17 + 3, ny)) * PATCH_SPACING);
+      const ex = f(px - cx);
+      const ey = f(py - cy);
+      const distance = f(f(ex * ex) + f(ey * ey));
+      if (distance >= best) continue;
+      best = distance;
+      [middleX, middleY, cellX, cellY] = [px, py, nx, ny];
+    }
+  const t = clamp(f(f(f(f(middleX - ax) * sx) + f(f(middleY - ay) * sy)) / lengthSquared), 0, 1);
+  const onCurveX = f(ax + f(sx * t));
+  const onCurveY = f(ay + f(sy * t));
+  const fromMiddle = f(distance2(middleX, middleY, onCurveX, onCurveY) / edge);
+  if (fromMiddle > 1 || hash(cellX + 9173, cellY + 4241) > f(PATCH_CHANCE * f(1 - f(fromMiddle * fromMiddle)))) return;
+  const nx = clamp(Math.trunc(onCurveX), 0, worldWidth - 1);
+  const ny = clamp(Math.trunc(onCurveY), 0, worldHeight - 1);
+  if (levelAt(x, y) !== levelAt(nx, ny)) return;
+  const index = (y - span.bottom) * span.width + x - span.left;
+  marks.patch[index] = material;
+  marks.bare[index] = fromMiddle < BARE_REACH && hash(cellX + 613, cellY + 2297) < BARE_CHANCE ? 1 : 0;
+  marks.shade[index] = f(1 + f(f(f(hash(cellX + 71, cellY + 997) * 2) - 1) * PATCH_SHADE));
+}
+
+/**
+ * `GroundPainter.PaintBanks` over the span: a thin ring of wet mud at the waterline, then damp ground in two steps.
+ */
+function paintBanks(beds: Uint8Array, marks: Marks, { left, bottom, width, height }: Span) {
   const distance = new Float32Array(width * height);
   for (let i = 0; i < distance.length; i++) distance[i] = beds[i] ? 0 : FAR;
   const relax = (x: number, y: number, dx: number, dy: number, cost: number) => {
@@ -586,8 +817,6 @@ function paintBanks(beds: Uint8Array, left: number, bottom: number, width: numbe
       relax(x, y, 1, 0, 1); relax(x, y, 0, 1, 1); relax(x, y, 1, 1, diagonal); relax(x, y, -1, 1, diagonal);
     }
 
-  const mud = new Uint8Array(width * height);
-  const damp = new Float32Array(width * height);
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
@@ -598,11 +827,13 @@ function paintBanks(beds: Uint8Array, left: number, bottom: number, width: numbe
       const mudWidth = f(WATERLINE_WIDTH + f(WATERLINE_SWELL * noise(worldX, worldY, BANK_WIDTH_SPACING, 4021)));
       const dampWidth = f(f(mudWidth + DAMP_WIDTH) + f(DAMP_SWELL * noise(worldX, worldY, f(BANK_WIDTH_SPACING * 1.5), 977)));
       const grain = f(f(hash(worldX >> 1, worldY >> 1) - 0.5) * 1.5);
-      if (d <= f(mudWidth + f(grain * 0.5))) mud[index] = 1;
-      else if (d <= f(dampWidth + grain))
-        damp[index] = f(d - mudWidth) < f(f(f(dampWidth - mudWidth) * f(0.45)) + grain) ? DAMP : DAMP_LIGHT;
+      if (d <= f(mudWidth + f(grain * 0.5))) {
+        marks.patch[index] = MUD;
+        marks.bare[index] = 1;
+        marks.shade[index] = f(0.82);
+      } else if (d <= f(dampWidth + grain))
+        marks.damp[index] = f(d - mudWidth) < f(f(f(dampWidth - mudWidth) * f(0.45)) + grain) ? DAMP : DAMP_LIGHT;
     }
-  return { mud, damp };
 }
 
 /** A map's coast: the whole ground's heights with the seabed's shelf raised, and each texel's distance inland. */
@@ -688,7 +919,12 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
   // area with its clearance.
   const margin = Math.max(1, beds ? Math.ceil(BANK_REACH) : 0,
     ...scatters.map((scatter) => scatter.size + scatter.edgeClearance));
-  const mud = byMaterial[MUD];
+  const roads = (source.roads ?? []).map((road) => {
+    const material = terrainMaterials.get(road.terrainId);
+    if (material === undefined) throw new Error(`No terrain surface lists road terrain '${road.terrainId}'.`);
+    return { road, material };
+  });
+  const scratch = new Uint8Array(8);
 
   return {
     paint(pixels, tileX = 0, tileY = 0, tilesWide = maps.width, tilesHigh = maps.height) {
@@ -711,14 +947,29 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
           const at = (y - bottom) * spanX + x - left;
           heights[at] = worldHeights ? worldHeights[y * texelsWide + x] : texelHeight(maps, x, y);
           materials[at] = materialAt(cells, maps, x, y, heights[at], weights);
-          if (spanBeds && beds![y * texelsWide + x]) {
-            spanBeds[at] = 1;
-            materials[at] = MUD;
-          }
+          if (spanBeds && beds![y * texelsWide + x]) spanBeds[at] = 1;
         }
       const materialOf = (x: number, y: number) =>
         materials[(clamp(y, 0, texelsHigh - 1) - bottom) * spanX + clamp(x, 0, texelsWide - 1) - left];
-      const banks = spanBeds ? paintBanks(spanBeds, left, bottom, spanX, spanY) : null;
+      // Roads over the ground, then pond beds over the roads, then the banks.
+      const span: Span = { left, bottom, width: spanX, height: spanY };
+      const marks = roads.length || spanBeds ? new Marks(spanX * spanY) : null;
+      const levelAt = (x: number, y: number) => {
+        const inside = x >= left && x < right && y >= bottom && y < top;
+        const height = inside ? heights[(y - bottom) * spanX + x - left]
+          : worldHeights ? worldHeights[y * texelsWide + x] : texelHeight(maps, x, y);
+        return drawnLevel(maps, x, y, height);
+      };
+      for (const { road, material } of roads) paintRoad(road, material, materials, marks!, span, texelsWide, texelsHigh, levelAt);
+      if (spanBeds) {
+        for (let at = 0; at < spanBeds.length; at++) {
+          if (!spanBeds[at]) continue;
+          materials[at] = MUD;
+          marks!.across[at] = FAR;
+          marks!.patch[at] = NO_PATCH;
+        }
+        paintBanks(spanBeds, marks!, span);
+      }
 
       for (let y = y0; y < y1; y++)
         for (let x = x0; x < x1; x++) {
@@ -755,24 +1006,29 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
           for (let channel = 0; channel < 3; channel++)
             pixels[to + channel] = rimmed ? Math.trunc((art.rgba[from + channel] * rim[channel]) / 255) : art.rgba[from + channel];
           pixels[to + 3] = rimmed ? 255 : art.rgba[from + 3];
-          if (!banks) continue;
+          if (!marks) continue;
           const at = (y - bottom) * spanX + x - left;
-          if (banks.mud[at]) {
-            // Wet mud: the mud's own art, darker.
-            const mudTile = weightedVariant(Math.trunc(x / TEXELS_PER_TILE), Math.trunc(y / TEXELS_PER_TILE), MUD,
-              Math.trunc(mud.art.width / TEXELS_PER_TILE), mud.tileWeights);
-            const mudFrom = ((y % TEXELS_PER_TILE) * mud.art.width + mudTile * TEXELS_PER_TILE + (x % TEXELS_PER_TILE)) * 4;
-            for (let channel = 0; channel < 3; channel++)
-              pixels[to + channel] = Math.trunc(Math.min(255, f(mud.art.rgba[mudFrom + channel] * f(0.82))));
-            pixels[to + 3] = mud.art.rgba[mudFrom + 3];
+          if (marks.across[at] <= 1) wearRoad(pixels, to, marks, at, x, y);
+          const trodden = marks.patch[at];
+          if (trodden !== NO_PATCH) {
+            // Bare patches show the surface outright; trodden ones are the ground flattened towards it. Each has its shade.
+            const troddenArt = byMaterial[trodden].art;
+            const troddenTile = weightedVariant(Math.trunc(x / TEXELS_PER_TILE), Math.trunc(y / TEXELS_PER_TILE), trodden,
+              Math.trunc(troddenArt.width / TEXELS_PER_TILE), byMaterial[trodden].tileWeights);
+            const surfaceAt = ((y % TEXELS_PER_TILE) * troddenArt.width + troddenTile * TEXELS_PER_TILE + (x % TEXELS_PER_TILE)) * 4;
+            const surfaceColour = troddenArt.rgba.subarray(surfaceAt, surfaceAt + 4);
+            if (marks.bare[at]) pixels.set(surfaceColour, to);
+            else {
+              lerpColour(scratch, 0, pixels.subarray(to, to + 4), FLATTENED, f(0.15));
+              lerpColour(pixels, to, scratch, surfaceColour, f(0.35));
+            }
+            scaleColour(pixels, to, marks.shade[at]);
           }
-          if (banks.damp[at] > 0) {
-            // Damp ground: darker and a little greener (`Color32.Lerp`). Unity casts these sums to bytes unrounded.
-            const t = clamp(f(banks.damp[at] / DAMP), 0, 1);
-            [f(0.68), f(0.8), f(0.74)].forEach((darken, channel) => {
-              const colour = pixels[to + channel];
-              pixels[to + channel] = Math.trunc(colour + (Math.trunc(colour * darken) - colour) * t);
-            });
+          if (marks.damp[at] > 0) {
+            // Damp ground: darker and a little greener.
+            const colour = pixels.subarray(to, to + 4);
+            scratch.set([Math.trunc(colour[0] * f(0.68)), Math.trunc(colour[1] * f(0.8)), Math.trunc(colour[2] * f(0.74)), colour[3]], 4);
+            lerpColour(pixels, to, colour, scratch.subarray(4, 8), f(marks.damp[at] / DAMP));
           }
         }
 
@@ -815,7 +1071,7 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
         for (let y = y0; y < y1; y++)
           for (let x = x0; x < x1; x++) {
             const at = (y - bottom) * spanX + x - left;
-            const grass = materials[at] === GRASS && heights[at] >= SEA_LEVEL && !banks?.mud[at];
+            const grass = materials[at] === GRASS && heights[at] >= SEA_LEVEL && (!marks || marks.patch[at] === NO_PATCH);
             const exposure = grass
               ? f(1 - clamp(f(f(inland[y * texelsWide + x] - 2 * TEXELS_PER_TILE) / (4 * TEXELS_PER_TILE)), 0, 1))
               : 0;

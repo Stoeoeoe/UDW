@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE, usesGroundWeights } from './groundWeights';
-import { groundPainter, groundShore, TEXELS_PER_TILE, type GroundPalette, type GroundShore, type GroundSource } from './groundPaint';
+import {
+  groundPainter, groundRoads, groundShore, TEXELS_PER_TILE, type GroundPalette, type GroundRoad, type GroundShore, type GroundSource,
+} from './groundPaint';
 import { POND_COLOR, SEA_COLOR, WATER_SEA, waterCells } from './mapGameMesh';
 import { getWaterBitmap } from './waterMaskCache';
 
@@ -24,6 +26,7 @@ interface Painted {
   water: Uint8Array;
   /** Every pond's water, a byte per texel, rows from the north. */
   ponds: Uint8Array;
+  roads: GroundRoad[];
 }
 
 /**
@@ -64,6 +67,7 @@ export class MapGroundTexture {
       weights: new Map(ground.map(({ terrainId, weights }) => [terrainId, Uint8Array.from(weights)])),
       water: waterCells(map, tileSize),
       ponds: this.ponds(map),
+      roads: groundRoads(map.spatialPrimitives?.paths ?? [], map.height),
     };
     const block = this.changedBlock(this.painted, next);
     const before = this.painted;
@@ -79,6 +83,7 @@ export class MapGroundTexture {
       moisture: relief.moisture,
       weights: ground,
       ponds: [next.ponds],
+      roads: next.roads,
     };
     const [x, y, wide, high] = block;
     const sameRelief = before && before.palette === palette && before.ladders === next.ladders
@@ -129,6 +134,17 @@ export class MapGroundTexture {
       for (const [id, weights] of after.weights) changed ||= before.weights.get(id)![stored] !== weights[stored];
       if (changed) mark(Math.floor(cx / CELLS_PER_TILE), Math.floor(cy / CELLS_PER_TILE));
     }
+    // A changed road repaints the tiles it covered and covers, with the reach of its edge and trail patches.
+    const roadKey = (road: GroundRoad) => JSON.stringify(road);
+    const kept = new Set(before.roads.map(roadKey));
+    const now = new Set(after.roads.map(roadKey));
+    for (const road of [...before.roads.filter((road) => !now.has(roadKey(road))), ...after.roads.filter((road) => !kept.has(roadKey(road)))]) {
+      const reach = (road.width * 1.12) / 2 + 1;
+      for (const [x, y] of road.points) {
+        mark(clamp(Math.floor(x - reach), 0, this.width - 1), clamp(Math.floor(y - reach), 0, this.height - 1));
+        mark(clamp(Math.floor(x + reach), 0, this.width - 1), clamp(Math.floor(y + reach), 0, this.height - 1));
+      }
+    }
     const texelsWide = this.width * TEXELS_PER_TILE;
     const texelsHigh = this.height * TEXELS_PER_TILE;
     for (let texel = 0; texel < after.ponds.length; texel++)
@@ -176,6 +192,8 @@ export class MapGroundTexture {
     this.texture.dispose();
   }
 }
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** A game-view colour (linear, as the mesh's vertex colours are) as sRGB bytes for the texture. */
 function srgbBytes(linear: readonly number[]): Uint8Array {

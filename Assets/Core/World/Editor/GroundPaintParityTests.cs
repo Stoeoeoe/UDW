@@ -30,6 +30,14 @@ namespace Core.World.Editor
             public Vector2IntDto spawn;
             public WeightsDto[] weights;
             public MaskDto[] ponds;
+            public PathDto[] paths;
+        }
+
+        private sealed class PathDto
+        {
+            public float[][] points;
+            public float width;
+            public string[] tags;
         }
 
         private sealed class MaskDto
@@ -85,6 +93,17 @@ namespace Core.World.Editor
                     }).ToArray(),
                     fixture.ponds.Select(mask =>
                         new VulcanusImportedMap.DrawnWaterMask { width = mask.width, height = mask.height, runs = mask.rle }).ToArray());
+                // The roads as the importer reads them: paths with a surface, turned to run north.
+                map.SetRoads(fixture.paths.Where(path => path.tags.Any(tag => tag.StartsWith("surface:"))).Select(path =>
+                    new VulcanusImportedMap.RoadPath
+                    {
+                        points = path.points.Select(point => new Vector2(point[0], fixture.height - point[1])).ToArray(),
+                        width = path.width,
+                        terrainId = path.tags.Single(tag => tag.StartsWith("surface:")).Substring("surface:".Length),
+                        fadesIn = path.tags.Contains("fades-in"),
+                        fadesOut = path.tags.Contains("fades-out"),
+                        patchy = path.tags.Contains("look:patchy"),
+                    }).ToArray(), Array.Empty<VulcanusImportedMap.TerrainCell>());
 
                 var terrain = new MapTerrain(map, palette.mapTerrain, "test:tree");
                 // As TerrainMap prepares the ground: the seabed's shelf raised and each texel's distance inland measured.
@@ -93,7 +112,7 @@ namespace Core.World.Editor
                 heights.RaiseShelf(ShoreDistances.Measure(heights, Scenery.SeaShoreRange), palette.beachSlope, 1);
                 var inland = ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange);
                 var pixels = GroundPainter.PaintPixels(terrain.Materials, terrain.Maps, heights, palette, TerrainMapStyle.Seed,
-                    Array.Empty<GroundRoad>(), terrain.PondWater, inland);
+                    terrain.Roads, terrain.PondWater, inland);
                 painted = new Texture2D(heights.Width, heights.Height, TextureFormat.RGBA32, false);
                 painted.SetPixels32(pixels);
                 painted.Apply();

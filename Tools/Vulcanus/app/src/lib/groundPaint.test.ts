@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { groundPainter, TEXELS_PER_TILE, type GroundArt, type GroundPalette, type GroundSource } from './groundPaint';
+import { groundPainter, groundRoads, TEXELS_PER_TILE, type GroundArt, type GroundPalette, type GroundSource } from './groundPaint';
 import { decodeWaterMask } from './waterMask';
 
 // The fixture Unity's GroundPaintParityTests paints too, with the Vulcanus test project's palette.
@@ -39,7 +39,8 @@ function testPalette(): GroundPalette {
 
 describe('groundPaint', () => {
   const stored = JSON.parse(readFileSync(path.join(assets, 'Tests/GroundPaint/ground-paint.json'), 'utf8'));
-  const fixture: GroundSource = { ...stored, ponds: stored.ponds.map(decodeWaterMask) };
+  const fixture: GroundSource = { ...stored, ponds: stored.ponds.map(decodeWaterMask),
+    roads: groundRoads(stored.paths, stored.height) };
   const expected = art(path.join(assets, 'Tests/GroundPaint/ground-paint.png'));
   const texels = fixture.width * TEXELS_PER_TILE * fixture.height * TEXELS_PER_TILE;
 
