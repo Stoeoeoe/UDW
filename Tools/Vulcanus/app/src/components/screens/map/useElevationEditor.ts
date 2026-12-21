@@ -14,6 +14,7 @@ import {
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
 import { brushRockHeights, groundTexels, storeRockHeights, TEXELS_PER_TILE } from '../../../lib/rockHeights';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { useTerrainStore } from '../../../store/useTerrainStore';
 import type { MapRelief } from '../../../types/schema';
 
 type Point = { x: number; y: number };
@@ -150,7 +151,14 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           break;
         }
         case 'elevationMountain': {
-          const heights = next.rockHeights ?? (next.rockHeights = new Array(width * height * CELLS_PER_TILE ** 2).fill(0));
+          const type = state.mountainRockType ?? useTerrainStore.getState().palette?.rockTypes?.[0]?.id;
+          if (!type && !secondary) {
+            toast({ title: 'Raising rock needs a rock type in the terrain palette.', status: 'warning', duration: 2800 });
+            break;
+          }
+          const cells = width * height * CELLS_PER_TILE ** 2;
+          const heights = next.rockHeights ?? (next.rockHeights = new Array(cells).fill(0));
+          const types = next.rockTypes ?? (next.rockTypes = new Array<string>(cells).fill(''));
           const growth: Growth = {
             world,
             exact: Float32Array.from(heights),
@@ -172,9 +180,9 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
             const cellSize = tileSize / CELLS_PER_TILE;
             const amount = MOUNTAIN_RATE * mountainStrength * seconds * (growth.lower ? -1 : 1);
             const centre = { x: growth.world.x / cellSize, y: growth.world.y / cellSize };
-            brushRockHeights(growth.exact, growth.ground, width * CELLS_PER_TILE, centre,
-              mountainRadius * CELLS_PER_TILE, mountainHardness, amount);
-            if (storeRockHeights(growth.exact, heights)) {
+            const retyped = brushRockHeights(growth.exact, growth.ground, width * CELLS_PER_TILE, centre,
+              mountainRadius * CELLS_PER_TILE, mountainHardness, amount, types, type ?? '');
+            if (storeRockHeights(growth.exact, heights, types) || retyped) {
               draft.changed = true;
               setPreview(next);
             }

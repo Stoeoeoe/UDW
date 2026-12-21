@@ -21,9 +21,8 @@ import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { projectGameLight, type GameLight } from '../../../lib/gameLight';
-import { buildRockGeometry, loadRockDetail, rockMaterial, type RockGround } from '../../../lib/rockArt';
-import { rockSurface } from '../../../lib/rockMesh';
-import type { RockType } from '../../../lib/rockTypes';
+import { buildRockGeometry, loadRockDetails, rockMaterials, type RockGround } from '../../../lib/rockArt';
+import { rockSurface, type RockSurface } from '../../../lib/rockMesh';
 import { bakeRock, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { loadGroundPalette } from '../../../lib/groundArt';
@@ -99,11 +98,11 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const elevationDraft = useEditorStore((state) => state.elevationDraft);
   // A map with rock shows once the terrain palette, which holds the rock types, has loaded.
   const terrainPalette = useTerrainStore((state) => state.palette);
-  const rockType = terrainPalette?.rockTypes?.[0];
+  const rockTypes = terrainPalette?.rockTypes;
   const map = useMemo(() => {
-    if (savedMap?.relief?.rockHeights && !rockType) return null;
+    if (savedMap?.relief?.rockHeights && !rockTypes) return null;
     return savedMap && elevationDraft ? { ...savedMap, relief: elevationDraft } : savedMap;
-  }, [savedMap, elevationDraft, rockType]);
+  }, [savedMap, elevationDraft, rockTypes]);
   // Bumped while water is painted: the painted pixels are in the water layer's bitmap, not yet in the map.
   const waterPaintRevision = useEditorStore((state) => state.waterPaintRevision);
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
@@ -254,17 +253,16 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const rock = useMemo(() => {
     const surface = map && rockSurface(map);
     return surface ? { surface, geometry: buildRockGeometry(surface) } : null;
-    // The rock type is read through the terrain palette.
+    // The rock types are read through the terrain palette.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, rockType]);
+  }, [map, rockTypes]);
   useEffect(() => () => rock?.geometry.dispose(), [rock]);
-  const [rockDetail, setRockDetail] = useState<{ type: RockType; texture: THREE.Texture } | null>(null);
+  const [rockDetails, setRockDetails] = useState<{ surface: RockSurface; textures: THREE.Texture[] } | null>(null);
   useEffect(() => {
-    const type = rock?.surface.type;
-    if (!type) return;
+    if (!rock) return;
     let current = true;
-    loadRockDetail(type).then(
-      (texture) => current && setRockDetail({ type, texture }),
+    loadRockDetails(rock.surface.types).then(
+      (textures) => current && setRockDetails({ surface: rock.surface, textures }),
       (error: unknown) => console.error('The game view cannot load the rock art:', error),
     );
     return () => {
@@ -290,10 +288,10 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     if (baked) disposeBakedRock(baked.rock);
   }, [baked]);
   useEffect(() => {
-    const detail = rock && rockDetail?.type === rock.surface.type ? rockDetail.texture : null;
-    view.current?.showRock(rock && detail ? { geometry: rock.geometry, type: rock.surface.type, detail } : null,
+    const details = rock && rockDetails?.surface === rock.surface ? rockDetails.textures : null;
+    view.current?.showRock(rock && details ? { geometry: rock.geometry, surface: rock.surface, details } : null,
       baked && baked.from === rock?.geometry ? baked.rock : null, light, rockGround);
-  }, [rock, rockDetail, baked, light, rockGround]);
+  }, [rock, rockDetails, baked, light, rockGround]);
 
   // The bakes go with the view.
   const shownBakes = useRef(bakes);
@@ -486,7 +484,8 @@ class GameViewRenderer {
   private groundMaterial: THREE.MeshBasicMaterial | null = null;
   private readonly terrain = new THREE.Mesh(new THREE.BufferGeometry(), [this.flatMaterial, this.flatMaterial]);
   private readonly overlay = new THREE.Group();
-  private rock: THREE.Mesh | null = null;
+  /** The rock's meshes: the baked one, or one per rock type while it is drawn live. */
+  private rock: THREE.Group | null = null;
   private placed = new THREE.Group();
   private preview = new THREE.Group();
   private terrainPreview = new THREE.Group();
@@ -577,30 +576,37 @@ class GameViewRenderer {
 
   /**
    * Shows the rock, a child of the terrain so it picks as ground: baked when its bake is ready, else drawn live with
-   * its rock type's art, its broad tops on `ground`, and the game's face light. The geometries and textures stay the
+   * its rock types' art, its broad tops on `ground`, and the game's face light. The geometries and textures stay the
    * caller's.
    */
   showRock(
-    live: { geometry: THREE.BufferGeometry; type: RockType; detail: THREE.Texture } | null,
+    live: { geometry: THREE.BufferGeometry; surface: RockSurface; details: THREE.Texture[] } | null,
     baked: BakedRock | null,
     light: GameLight,
     ground: RockGround | null,
   ) {
     if (this.rock) {
       this.terrain.remove(this.rock);
-      (this.rock.material as THREE.Material).dispose();
+      this.disposeRock();
       this.rock = null;
     }
     if (live) {
-      this.rock = baked
-        ? new THREE.Mesh(baked.geometry, new THREE.MeshBasicMaterial({ map: baked.texture, alphaTest: 0.5,
+      this.rock = new THREE.Group();
+      if (baked)
+        this.rock.add(new THREE.Mesh(baked.geometry, new THREE.MeshBasicMaterial({ map: baked.texture, alphaTest: 0.5,
           side: THREE.DoubleSide,
           // Drawn a little towards the camera, so the silhouette's faces at the rock's foot are not lost in the ground.
-          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }))
-        : new THREE.Mesh(live.geometry, rockMaterial(live.type, live.detail, light, ground));
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })));
+      else
+        for (const material of rockMaterials(live.surface, live.details, light, ground))
+          this.rock.add(new THREE.Mesh(live.geometry, material));
       this.terrain.add(this.rock);
     }
     this.render();
+  }
+
+  private disposeRock() {
+    for (const mesh of this.rock!.children as THREE.Mesh[]) (mesh.material as THREE.Material).dispose();
   }
 
   /** Replaces the overlay lines, each a closed loop of points in the mesh's space. */
@@ -657,7 +663,7 @@ class GameViewRenderer {
     window.removeEventListener('keyup', this.onKeyUp);
     for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
     this.overlayMaterial.dispose();
-    if (this.rock) (this.rock.material as THREE.Material).dispose();
+    if (this.rock) this.disposeRock();
     this.terrain.geometry.dispose();
     this.flatMaterial.dispose();
     this.groundMaterial?.dispose();

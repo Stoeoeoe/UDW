@@ -3,7 +3,7 @@ import { buildRockGeometry } from './rockArt';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import { rockSurface } from './rockMesh';
-import { loadTestRockType } from './rockType.fixture';
+import { loadTestRockTypes, rockTypesFor } from './rockType.fixture';
 import type { Map as GameMap } from '../types/schema';
 
 // Six by six tiles at level 0, with rock four levels high over the middle four by four tiles.
@@ -12,10 +12,11 @@ function plateau(): GameMap {
   map.layers = [createElevationLayer([])];
   map.relief = { ...createFlatRelief(6, 6), rockHeights: new Array(6 * 6 * 16).fill(0) };
   for (let row = 4; row < 20; row++) for (let column = 4; column < 20; column++) map.relief.rockHeights![row * 24 + column] = 64;
+  map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
   return map;
 }
 
-beforeEach(loadTestRockType);
+beforeEach(loadTestRockTypes);
 
 describe('the rock geometry', () => {
   it('shows the ground on its broad flat top and rock on its steep sides', () => {

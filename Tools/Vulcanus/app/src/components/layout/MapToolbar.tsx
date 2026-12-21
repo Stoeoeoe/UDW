@@ -38,6 +38,7 @@ import {
 import { FaMountain } from 'react-icons/fa';
 import { GiMountains } from 'react-icons/gi';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useTerrainStore } from '../../store/useTerrainStore';
 import { getEffectiveToolLayerKind } from '../../store/storeHelpers';
 import { ToolType } from '../../types/editor';
 import { LayerKind } from '../../types/schema';
@@ -294,6 +295,9 @@ function MountainControls() {
   const setRadius = useEditorStore((state) => state.setMountainRadius);
   const setStrength = useEditorStore((state) => state.setMountainStrength);
   const setHardness = useEditorStore((state) => state.setMountainHardness);
+  const rockTypes = useTerrainStore((state) => state.palette?.rockTypes);
+  const rockType = useEditorStore((state) => state.mountainRockType) ?? rockTypes?.[0]?.id;
+  const setRockType = useEditorStore((state) => state.setMountainRockType);
   const slider = (label: string, value: number, min: number, max: number, step: number, onChange: (value: number) => void, shown: string) => (
     <>
       <Text fontSize="xs" color="gray.400">{label}</Text>
@@ -306,6 +310,10 @@ function MountainControls() {
   );
   return (
     <HStack spacing={2}>
+      <Select size="xs" w="auto" aria-label="Mountain rock type" value={rockType ?? ''} isDisabled={!rockTypes?.length}
+        onChange={(event) => setRockType(event.target.value)}>
+        {rockTypes?.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+      </Select>
       {slider('Size', radius, 0.5, 16, 0.5, setRadius, `${radius}`)}
       {slider('Strength', strength, 0.05, 1, 0.05, setStrength, `${Math.round(strength * 100)}%`)}
       {slider('Hardness', hardness, 0, 0.9, 0.05, setHardness, `${Math.round(hardness * 100)}%`)}

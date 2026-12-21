@@ -73,7 +73,13 @@ first, red volcanic rock later. Terraces alone give only stepped cliffs.
   cell; types blend where they meet. Red volcanic is the second type. Chunks: types-1 the format, limestone moved into
   `terrain/limestone.rocktype.json` and `assets/terrain/LimestoneDetail.png` (its `.sprite` source beside it), the
   map's rock using the palette's first type; types-2 the type per cell, the brush's picker and blending; types-3 the
-  Terrain editor UI; types-4 red volcanic art. Built: types-1.
+  Terrain editor UI; types-4 red volcanic art. Built: types-1. Built types-2: `relief.rockTypes`, each cell's type id
+  ('' where the rock height is 0), stored as runs over a list of ids beside `rockHeights`; the Mountain brush's type
+  picker (default the palette's first type) stamps its type on cells it raises, across the brush's stronger half or
+  where a cell had none, so a soft rim does not repaint a neighbour; each type's cells are spread by two box blurs so
+  shapes blend over about a tile, each grid point taking its types where its warped shape is read; the art draws one
+  material per type, each texel showing one type by a clumped dither, and the bake outlines each edge in the colour of
+  the type beside it. Unity is unchanged: it reads only the bake.
 
 ## Vulcanus editor
 

@@ -15,9 +15,28 @@ export const TEST_ROCK_TYPE: RockType = {
   detail: 'assets/terrain/TestRockDetail.png',
 };
 
-/** Loads a terrain palette that lists only `TEST_ROCK_TYPE`, as the rock reads its type from the palette. */
-export function loadTestRockType() {
+/** A second rock type for tests, with taller, narrower-ledged layers and its own colours. */
+export const TEST_TALL_ROCK_TYPE: RockType = {
+  ...TEST_ROCK_TYPE,
+  id: 'test:tall-rock',
+  name: 'Tall test rock',
+  layerHeight: 1.5,
+  ledge: 0.2,
+  ramp: ['#4a2420', '#7a3a2c', '#a4553a', '#c87a52', '#e8a878'],
+  outline: '#2a1210',
+};
+
+/** Loads a terrain palette that lists the test rock types, as the rock reads its types from the palette. */
+export function loadTestRockTypes() {
   useTerrainStore.setState({
-    palette: { id: 'test:terrain', surfaces: [], transitions: [], edgeWidth: 0, edgeRoughness: 0, rockTypes: [TEST_ROCK_TYPE] },
+    palette: {
+      id: 'test:terrain', surfaces: [], transitions: [], edgeWidth: 0, edgeRoughness: 0,
+      rockTypes: [TEST_ROCK_TYPE, TEST_TALL_ROCK_TYPE],
+    },
   });
+}
+
+/** Each cell's rock type for `heights`: `id` wherever a cell has a rock height, as the Mountain brush leaves it. */
+export function rockTypesFor(heights: readonly number[], id = TEST_ROCK_TYPE.id) {
+  return heights.map((height) => (height ? id : ''));
 }

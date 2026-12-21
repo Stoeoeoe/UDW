@@ -15,7 +15,9 @@ import { Layer, Map as GameMap, MapRelief } from '../types/schema';
 import { createElevationLayer, validateMapRelief } from './mapElevation';
 import { validateMapFloors } from './mapFloors';
 import { decodeGroundWeights, encodeGroundWeights, type WireGroundWeights } from './groundWeights';
-import { decodeRockHeights, encodeRockHeights, type WireRockHeights } from './rockHeights';
+import {
+  decodeRockHeights, decodeRockTypes, encodeRockHeights, encodeRockTypes, type WireRockHeights, type WireRockTypes,
+} from './rockHeights';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
 
@@ -132,7 +134,7 @@ type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-type WireRelief = Omit<MapRelief, 'rockHeights'> & { rockHeights?: WireRockHeights };
+type WireRelief = Omit<MapRelief, 'rockHeights' | 'rockTypes'> & { rockHeights?: WireRockHeights; rockTypes?: WireRockTypes };
 type WireMap = Omit<GameMap, 'layers' | 'relief'> & { layers: WireLayer[]; relief?: WireRelief };
 
 /** Prepare a map for JSON serialization. Applies sparse encoding and terrain palette compression. */
@@ -159,9 +161,9 @@ export function serializeMap(map: GameMap): WireMap {
   const { relief, ...rest } = map;
   if (!relief) return { ...rest, layers };
   // No rock leaves the field out.
-  const { rockHeights, ...ground } = relief;
+  const { rockHeights, rockTypes, ...ground } = relief;
   const wireRelief: WireRelief = rockHeights?.some((height) => height > 0)
-    ? { ...ground, rockHeights: encodeRockHeights(rockHeights) }
+    ? { ...ground, rockHeights: encodeRockHeights(rockHeights), rockTypes: encodeRockTypes(rockTypes!) }
     : ground;
   return { ...rest, layers, relief: wireRelief };
 }
@@ -205,8 +207,12 @@ export function deserializeMap(loaded: WireMap | GameMap): GameMap {
   }
   let relief: MapRelief | undefined;
   if (raw.relief) {
-    const { rockHeights, ...rest } = raw.relief;
-    relief = rockHeights ? { ...rest, rockHeights: decodeRockHeights(rockHeights, raw.width, raw.height, raw.id) } : rest;
+    const { rockHeights, rockTypes, ...rest } = raw.relief;
+    if (!rockHeights !== !rockTypes) throw new Error(`Map '${raw.id}' needs rock types with its rock heights, and only then.`);
+    if (rockHeights) {
+      const heights = decodeRockHeights(rockHeights, raw.width, raw.height, raw.id);
+      relief = { ...rest, rockHeights: heights, rockTypes: decodeRockTypes(rockTypes!, heights, raw.id) };
+    } else relief = rest;
     validateMapRelief(relief, raw.width, raw.height, raw.id);
     if (elevationCount === 0) layers.push(createElevationLayer(layers));
   }

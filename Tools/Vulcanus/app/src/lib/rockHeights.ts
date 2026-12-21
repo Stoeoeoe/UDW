@@ -46,6 +46,47 @@ export function decodeRockHeights(wire: WireRockHeights, width: number, height: 
   return heights;
 }
 
+/** Stored form of a relief's rock types: each cell's as [value, run, ...] runs, 0 for none, else `ids[value - 1]`. */
+export interface WireRockTypes {
+  cellsPerTile: number;
+  ids: string[];
+  rle: number[];
+}
+
+/** Rock types in their stored form. */
+export function encodeRockTypes(types: readonly string[]): WireRockTypes {
+  const ids = [...new Set(types.filter(Boolean))];
+  const rle: number[] = [];
+  for (const type of types) {
+    const value = type ? ids.indexOf(type) + 1 : 0;
+    if (rle.length > 0 && rle[rle.length - 2] === value) rle[rle.length - 1]++;
+    else rle.push(value, 1);
+  }
+  return { cellsPerTile: CELLS_PER_TILE, ids, rle };
+}
+
+/** Restores stored rock types: a namespaced id on every cell with a rock height, none elsewhere. */
+export function decodeRockTypes(wire: WireRockTypes, heights: readonly number[], mapId: string): string[] {
+  if (wire.cellsPerTile !== CELLS_PER_TILE)
+    throw new Error(`Map '${mapId}' has rock types at ${wire.cellsPerTile} cells per tile, not ${CELLS_PER_TILE}.`);
+  const wrongId = wire.ids.find((id, index) => typeof id !== 'string' || !id.includes(':') || wire.ids.indexOf(id) !== index);
+  if (wrongId !== undefined) throw new Error(`Map '${mapId}' lists rock type '${wrongId}': ids are namespaced and listed once.`);
+  const types: string[] = [];
+  for (let i = 0; i < wire.rle.length; i += 2) {
+    const value = wire.rle[i];
+    if (!Number.isInteger(value) || value < 0 || value > wire.ids.length)
+      throw new Error(`Map '${mapId}' has rock type ${value}, not one of its ${wire.ids.length} listed types.`);
+    for (let run = 0; run < wire.rle[i + 1]; run++) types.push(value ? wire.ids[value - 1] : '');
+  }
+  if (types.length !== heights.length)
+    throw new Error(`Map '${mapId}' has ${types.length} rock types, not ${heights.length}.`);
+  const wrong = types.findIndex((type, index) => !type !== !heights[index]);
+  if (wrong >= 0)
+    throw new Error(`Map '${mapId}' has ${types[wrong] ? 'a rock type' : 'no rock type'} at cell ${wrong} `
+      + `with rock height ${heights[wrong]}; every cell with rock has one, others none.`);
+  return types;
+}
+
 /**
  * Each cell's ground top in texels, row-major from the north-west like the rock heights: its tile's height at the
  * cell's centre, ramps included. Sea counts as 0, so rock raised there stands from the sea floor's surface.
@@ -69,7 +110,9 @@ export function groundTexels(relief: MapRelief, width: number, height: number): 
  * One step of the Mountain brush on exact (unrounded) rock heights round a point given in cells from the north-west.
  * `amount` texels are added at full reach (taken away when negative), fading to none at the radius; `hardness` (0 to
  * below 1) is the share of the radius at full reach. Raised rock starts from the ground's top; rock lowered to the
- * ground or below is gone.
+ * ground or below is gone. Raising stamps `type` into `types`, the stored types, on cells it raises to at least a
+ * stored texel, across the brush's stronger half or where they had none, so a soft rim does not repaint a neighbour.
+ * Returns whether a type changed.
  */
 export function brushRockHeights(
   exact: Float32Array,
@@ -79,7 +122,10 @@ export function brushRockHeights(
   radius: number,
   hardness: number,
   amount: number,
-) {
+  types: string[],
+  type: string,
+): boolean {
+  let changed = false;
   const cellsHigh = exact.length / cellsWide;
   const inner = radius * hardness;
   for (let cy = Math.max(0, Math.floor(centre.y - radius)); cy <= Math.min(cellsHigh - 1, Math.ceil(centre.y + radius)); cy++)
@@ -89,21 +135,28 @@ export function brushRockHeights(
       const t = distance <= inner ? 1 : (radius - distance) / (radius - inner);
       const reach = t * t * (3 - 2 * t);
       const index = cy * cellsWide + cx;
-      if (amount > 0) exact[index] = Math.min(MAX_ROCK_HEIGHT, Math.max(exact[index], ground[index]) + amount * reach);
-      else if (exact[index] > ground[index]) {
+      if (amount > 0) {
+        exact[index] = Math.min(MAX_ROCK_HEIGHT, Math.max(exact[index], ground[index]) + amount * reach);
+        if (exact[index] >= 0.5 && types[index] !== type && (reach >= 0.5 || !types[index])) {
+          types[index] = type;
+          changed = true;
+        }
+      } else if (exact[index] > ground[index]) {
         const lowered = exact[index] + amount * reach;
         exact[index] = lowered > ground[index] ? lowered : 0;
       }
     }
+  return changed;
 }
 
-/** Writes exact rock heights as whole texels, returning whether any stored height changed. */
-export function storeRockHeights(exact: Float32Array, heights: number[]): boolean {
+/** Writes exact rock heights as whole texels, clearing the type of cells left without rock; whether a height changed. */
+export function storeRockHeights(exact: Float32Array, heights: number[], types: string[]): boolean {
   let changed = false;
   for (let index = 0; index < exact.length; index++) {
     const value = Math.round(exact[index]);
     if (value === heights[index]) continue;
     heights[index] = value;
+    if (!value) types[index] = '';
     changed = true;
   }
   return changed;

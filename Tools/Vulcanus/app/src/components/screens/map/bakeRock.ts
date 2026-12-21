@@ -14,7 +14,7 @@ import type { GameLight } from '../../../lib/gameLight';
 import { fileSystem } from '../../../lib/fileSystem';
 import { loadGroundPalette } from '../../../lib/groundArt';
 import { MapGroundTexture } from '../../../lib/mapGroundTexture';
-import { buildRockGeometry, loadRockDetail, ROCK_TEXELS, rockMaterial, type RockGround } from '../../../lib/rockArt';
+import { buildRockGeometry, loadRockDetails, ROCK_TEXELS, rockMaterials, type RockGround } from '../../../lib/rockArt';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
@@ -29,12 +29,12 @@ export interface BakedRock {
 }
 
 /**
- * The rock through the game camera at `ROCK_TEXELS` per tile, as the building bake draws a building: its rock type's
- * art at full sun with a silhouette in the type's outline colour, each pixel's normal and distance from the camera,
- * and the height image of what the rock stands over. `ground` as for `rockMaterial`.
+ * The rock through the game camera at `ROCK_TEXELS` per tile, as the building bake draws a building: its rock types'
+ * art at full sun with a silhouette in the outline colour of the type beside it, each pixel's normal and distance from
+ * the camera, and the height image of what the rock stands over. `ground` as for `rockMaterials`.
  */
 async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, ground: RockGround | null) {
-  const detail = await loadRockDetail(rock.type);
+  const details = await loadRockDetails(rock.types);
   const positions = rockGeometry.getAttribute('position') as THREE.BufferAttribute;
   // The view: across, and up the screen as height less southing, with a tile round the rock.
   const bounds = { minX: Infinity, maxX: -Infinity, minUp: Infinity, maxUp: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -56,9 +56,9 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
 
-  const material = rockMaterial(rock.type, detail, null, ground);
+  const materials = rockMaterials(rock, details, null, ground);
   const scene = new THREE.Scene();
-  scene.add(new THREE.Mesh(rockGeometry, material));
+  for (const material of materials) scene.add(new THREE.Mesh(rockGeometry, material));
   const renderer = new THREE.WebGLRenderer({ alpha: true });
   try {
     renderer.setSize(width, height);
@@ -66,23 +66,31 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
     const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
     context.drawImage(renderer.domElement, 0, 0);
     const color = context.getImageData(0, 0, width, height).data;
+    // Each pixel's type, as its place in the order plus one; 0 off the rock.
+    for (const material of materials) material.uniforms.idPass.value = 1;
+    renderer.render(scene, camera);
+    context.clearRect(0, 0, width, height);
+    context.drawImage(renderer.domElement, 0, 0);
+    const ids = context.getImageData(0, 0, width, height).data;
+    const outlines = rock.types.map(({ outline }) => {
+      const colour = new THREE.Color(outline);
+      return [colour.r, colour.g, colour.b].map((channel) => Math.round(channel * 255));
+    });
     const { depth, normal } = drawGeometry(renderer, scene, camera, width, height, true);
 
     const surface = new Uint8ClampedArray(width * height);
     for (let index = 0; index < surface.length; index++) surface[index] = color[4 * index + 3] === 255 ? 1 : 0;
-    // The silhouette: every empty pixel beside the rock takes the outline colour.
+    // The silhouette: every empty pixel beside the rock takes the outline colour of the type beside it.
     const inked = surface.slice();
-    const outline = new THREE.Color(rock.type.outline);
-    const ink = [outline.r, outline.g, outline.b].map((channel) => Math.round(channel * 255));
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
         const index = y * width + x;
         if (surface[index]) continue;
-        const beside = (x > 0 && surface[index - 1]) || (x < width - 1 && surface[index + 1])
-          || (y > 0 && surface[index - width]) || (y < height - 1 && surface[index + width]);
-        if (!beside) continue;
+        const beside = x > 0 && surface[index - 1] ? index - 1 : x < width - 1 && surface[index + 1] ? index + 1
+          : y > 0 && surface[index - width] ? index - width : y < height - 1 && surface[index + width] ? index + width : -1;
+        if (beside < 0) continue;
         inked[index] = 1;
-        color.set([...ink, 255], 4 * index);
+        color.set([...outlines[ids[4 * beside] - 1], 255], 4 * index);
       }
     return {
       view, color, surface, inked, depth,
@@ -91,7 +99,7 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
       heights: rockHeights(rock, bounds),
     };
   } finally {
-    material.dispose();
+    for (const material of materials) material.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   }
@@ -117,7 +125,7 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
 
 /**
  * Writes the map's rock for the game into `<folder>/`, as the building bake writes a building: `rock.png`, the
- * rock type's art through the game camera without light, its broad tops showing the ground painted under them as the
+ * rock types' art through the game camera without light, its broad tops showing the ground painted under them as the
  * game paints it; `rock_normal.png`, each pixel's
  * normal; `rock_height.png`, the rock's top over each texel in levels from level 0; `rock.glb`, the shown surfaces in
  * the map's space from its south-west corner, mapped onto those images; and `rock.vrock`, the bake's description.

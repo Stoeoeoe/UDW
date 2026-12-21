@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import { ROCK_GRID, rockHeightAt, rockSurface } from './rockMesh';
-import { loadTestRockType } from './rockType.fixture';
+import { loadTestRockTypes, rockTypesFor, TEST_TALL_ROCK_TYPE } from './rockType.fixture';
 import type { Map as GameMap } from '../types/schema';
 
 // Eight by four tiles of flat ground at level 1, with a ridge rising steeply from the west to eight levels at the east.
@@ -13,10 +13,11 @@ function ridge(id = 'test:ridge'): GameMap {
   map.relief.levels.fill(1);
   for (let row = 0; row < 16; row++)
     for (let column = 0; column < 32; column++) map.relief.rockHeights![row * 32 + column] = Math.round(column * 4 * 1.2);
+  map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
   return map;
 }
 
-beforeEach(loadTestRockType);
+beforeEach(loadTestRockTypes);
 
 describe('the ragged rock surface', () => {
   it('builds the same rock for the same map, and other rock for another', () => {
@@ -47,5 +48,29 @@ describe('the ragged rock surface', () => {
     // A new relief, as the editor makes for every change: surfaces are kept per relief.
     map.relief = { ...map.relief!, rockHeights: [40, ...map.relief!.rockHeights!.slice(1)] };
     expect(rockHeightAt(rockSurface(map)!, 6, 2)).toBeNaN();
+  });
+
+  it('blends two rock types over about a tile where they meet', () => {
+    // The ridge's west half is the test rock, its east half the tall test rock.
+    const map = ridge();
+    map.relief!.rockTypes = map.relief!.rockTypes!.map((type, cell) => (type && cell % 32 >= 16 ? TEST_TALL_ROCK_TYPE.id : type));
+    const rock = rockSurface(map)!;
+    expect(rock.types.map(({ id }) => id)).toEqual(['test:rock', TEST_TALL_ROCK_TYPE.id]);
+    const row = 2 * ROCK_GRID;
+    const tall = (x: number) => rock.weights[(row * rock.columns + x * ROCK_GRID) * 2 + 1];
+    expect(tall(2)).toBe(0);
+    expect(tall(6)).toBe(1);
+    expect(tall(4)).toBeGreaterThan(0.3);
+    expect(tall(4)).toBeLessThan(0.7);
+    for (let point = 0; point < rock.columns * rock.rows; point++)
+      expect(rock.weights[2 * point] + rock.weights[2 * point + 1]).toBeCloseTo(1, 5);
+    // The east half breaks into the tall rock's layers, so its surface differs from all-one-type rock there.
+    expect(rockHeightAt(rock, 6.3, 2)).not.toBeCloseTo(rockHeightAt(rockSurface(ridge())!, 6.3, 2), 3);
+  });
+
+  it('refuses rock of a type the terrain palette does not list', () => {
+    const map = ridge();
+    map.relief!.rockTypes = rockTypesFor(map.relief!.rockHeights!, 'test:missing');
+    expect(() => rockSurface(map)).toThrow("rock of type 'test:missing', which the terrain palette does not list");
   });
 });

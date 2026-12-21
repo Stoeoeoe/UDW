@@ -28,6 +28,8 @@ export interface ToolSlice {
   mountainRadius: number;
   mountainStrength: number;
   mountainHardness: number;
+  /** The rock type id the Mountain brush raises; null for the terrain palette's first. */
+  mountainRockType: string | null;
   /** The current map's relief as the level brush stroke being drawn leaves it; null outside a stroke. */
   elevationDraft: MapRelief | null;
   hoveredTile: { x: number; y: number } | null;
@@ -79,6 +81,7 @@ export interface ToolSlice {
   setMountainRadius: (radius: number) => void;
   setMountainStrength: (strength: number) => void;
   setMountainHardness: (hardness: number) => void;
+  setMountainRockType: (id: string) => void;
   setElevationDraft: (relief: MapRelief | null) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
@@ -113,6 +116,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   mountainRadius: 3,
   mountainStrength: 0.25,
   mountainHardness: 0.3,
+  mountainRockType: null,
   elevationDraft: null,
   hoveredTile: null,
   hoveredWorldPosition: null,
@@ -175,6 +179,10 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setMountainHardness: (hardness) =>
     set((state) => {
       state.mountainHardness = Math.min(0.9, Math.max(0, hardness));
+    }),
+  setMountainRockType: (id) =>
+    set((state) => {
+      state.mountainRockType = id;
     }),
 
   setEntitySnapMode: (mode) =>
