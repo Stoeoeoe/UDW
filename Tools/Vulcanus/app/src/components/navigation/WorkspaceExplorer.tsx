@@ -53,11 +53,10 @@ import {
   FiUsers,
 } from 'react-icons/fi';
 import { WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
-import { useSaveStore } from '../../lib/saveManager';
+import { useWorkspaceDirty } from '../../hooks/useWorkspaceDirty';
 import { SectionLabel } from '../common/Typography.tsx';
 import {
   supportsPreviewTab,
-  getDocumentSaveUnitId,
   getWorkspaceTabId,
   useWorkspaceStore,
 } from '../../store/useWorkspaceStore';
@@ -730,11 +729,10 @@ const WorkspaceExplorerNode: React.FC<{
   onEditResource,
   onDeleteResource,
 }) => {
-  const saveUnits = useSaveStore((state) => state.saveUnits);
   const isExpanded = expandedNodeIds.includes(node.id);
   const IconComponent = getNodeIcon(node);
   const isActive = Boolean(node.document) && activeTabId === getActiveTabId(node);
-  const isDirty = Boolean(node.document && saveUnits[getDocumentSaveUnitId(node.document)]?.dirty);
+  const isDirty = useWorkspaceDirty(node.document, 'tree');
   // Spacing tokens skip 11 and 15, which would silently become pixels, so indents are explicit pixels.
   const indent = 8 + depth * 12;
   const isUtilityLeaf =

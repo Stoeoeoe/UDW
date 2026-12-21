@@ -1,6 +1,9 @@
 import type { BuildingKit, FurnishingRule, RoomKind } from '../../types/building';
 import type { WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
 import { getEditorResourceSaveUnitId } from '../editorResourceTypes';
+import type { BuildingKitSlice } from '../../store/slices/buildingKitSlice';
+import { useResolvedKitsStore } from '../../store/useResolvedKitsStore';
+import { appearanceSchema, defaultKitAppearance, initialKitAppearance } from './kitAppearance';
 
 /**
  * A part of a kit that opens in its own tab: the interior settings, the room kinds, one room kind, or one of a room
@@ -13,6 +16,42 @@ export type KitPart =
   | { view: 'room-rule'; room: string; rule: string };
 
 type KitPartDocument = Extract<WorkspaceDocument, { kind: 'kit-part' }>;
+
+export function kitDocumentChanged(
+  document: Extract<WorkspaceDocument, { kind: 'building-kit' | 'kit-part' }>,
+  { buildingKits, savedBuildingKits }: Pick<BuildingKitSlice, 'buildingKits' | 'savedBuildingKits'>,
+): boolean {
+  const current = buildingKits.find(({ id }) => id === document.kitId);
+  const saved = savedBuildingKits[document.kitId];
+  if (current === saved) return false;
+  const appearanceChanged = current?.appearance !== saved?.appearance;
+
+  function appearance(kit: BuildingKit) {
+    if (kit.appearance) return appearanceSchema.parse(kit.appearance);
+    const { kits, sources } = useResolvedKitsStore.getState();
+    const resolved = kits[kit.id];
+    return resolved?.status === 'ready' && sources[kit.id] === kit.source
+      ? initialKitAppearance(resolved.kit)
+      : defaultKitAppearance;
+  }
+
+  function content(kit: BuildingKit | undefined) {
+    if (!kit) return undefined;
+    if (document.kind === 'building-kit') {
+      const { appearance: authored, roomKinds, ...fields } = kit;
+      if (!appearanceChanged) return fields;
+      const { interior, ...exterior } = appearance(kit);
+      return { ...fields, exterior };
+    }
+    const { part } = document;
+    if (part.view === 'interior-settings') return appearanceChanged ? appearance(kit).interior : undefined;
+    if (part.view === 'rooms') return kit.roomKinds ?? [];
+    const room = kit.roomKinds?.find(({ id }) => id === part.room);
+    return part.view === 'room' ? room : room?.rules.find(({ id }) => id === part.rule);
+  }
+
+  return JSON.stringify(content(current)) !== JSON.stringify(content(saved));
+}
 
 /** A key naming the part within its kit, unique among the kit's parts. */
 export function kitPartKey(part: KitPart): string {

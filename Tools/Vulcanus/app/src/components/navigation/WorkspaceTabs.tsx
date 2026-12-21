@@ -2,9 +2,8 @@ import React from 'react';
 import { Box, HStack, Icon, IconButton, Text, Tooltip } from '@chakra-ui/react';
 import { CloseIcon } from '@chakra-ui/icons';
 import { documentPresentation } from '../workspace/documentPresentation';
-import { WorkspaceTab } from '../../types/workspace';
-import { useSaveStore } from '../../lib/saveManager';
-import { getDocumentSaveUnitId } from '../../store/useWorkspaceStore';
+import { WorkspaceDocument, WorkspaceTab } from '../../types/workspace';
+import { useWorkspaceDirty } from '../../hooks/useWorkspaceDirty';
 
 interface WorkspaceTabsProps {
   tabs: WorkspaceTab[];
@@ -17,6 +16,20 @@ interface WorkspaceTabsProps {
 
 function getDocumentIcon(tab: WorkspaceTab) {
   return documentPresentation[tab.document.kind].icon;
+}
+
+function TabDirtyIndicator({ document, active }: { document: WorkspaceDocument; active: boolean }) {
+  const dirty = useWorkspaceDirty(document, 'tab');
+  return dirty && (
+    <Box
+      role="img"
+      aria-label="Unsaved changes"
+      boxSize="2"
+      borderRadius="full"
+      bg={active ? 'orange.300' : 'orange.400'}
+      flexShrink={0}
+    />
+  );
 }
 
 function createDragPreviewElement(label: string): HTMLDivElement {
@@ -50,7 +63,6 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
   onReorder,
   onClose,
 }) => {
-  const saveUnits = useSaveStore((state) => state.saveUnits);
   const [draggedTabId, setDraggedTabId] = React.useState<string | null>(null);
   const dragPreviewRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -76,8 +88,6 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
     >
       {tabs.map((tab) => {
         const isActive = tab.id === activeTabId;
-        const saveUnit = saveUnits[getDocumentSaveUnitId(tab.document)];
-        const isDirty = Boolean(saveUnit?.dirty);
         const IconComponent = getDocumentIcon(tab);
 
         return (
@@ -154,14 +164,7 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
               >
                 {tab.document.label}
               </Text>
-              {isDirty && (
-                <Box
-                  boxSize="2"
-                  borderRadius="full"
-                  bg={isActive ? 'orange.300' : 'orange.400'}
-                  flexShrink={0}
-                />
-              )}
+              <TabDirtyIndicator document={tab.document} active={isActive} />
               <Tooltip label="Close tab" hasArrow>
                 <IconButton
                   aria-label={`Close ${tab.document.label}`}
