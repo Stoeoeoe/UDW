@@ -68,7 +68,19 @@ first, red volcanic rock later. Terraces alone give only stepped cliffs.
 
 An outdoor map's main view is 3D, through the game's camera: top-down with the game's shear, so faces show as they do
 in the game. A switch shows the flat top view for precise layout. Brushes and tools work in both: in the 3D view the
-pointer is cast as a ray onto the terrain and hands the tools the map position under it. Indoor maps keep the 2D view.
+pointer is cast as a ray onto the terrain and hands the tools the map position under it.
+
+**The indoor editor stays roughly as it is** (user, 2026-12-21): the flat 2D view, tile layers, the layer panel and
+today's tools. Everything below that changes the map screen (the game view, the map outline, regrouped tools, removing
+tile layers) is for outdoor maps only.
+
+A throwaway prototype shows the outdoor editor's intended end state: https://claude.ai/artifact/WUTNNxNRB3HhBaSBjmjDAE.
+Beyond the steps below it adds two outdoor-only changes to the map screen, not yet scheduled:
+
+- a **map outline** (terrain, water, roads, stamps, buildings, objects, anchors and triggers) in place of the layer
+  panel;
+- **tools grouped by what they shape** (ground, terraces, mountain, water, roads, place), each one button with its
+  settings beside the map.
 
 The 3D view starts simple: heights, cliffs and flat material colours, then the baked rock. Unity stays the judge of the
 final look. How the view feels, looks and behaves: [TerrainEditorView.md](TerrainEditorView.md).
@@ -102,5 +114,6 @@ One reviewable chunk each, in this order:
    - Then rock: 3c `rockHeights` and the Mountain brush; 3d the ragged limestone rock mesh in Vulcanus; 3e bake and
      export to Unity, with blocking, collision and shadows.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
+   Indoor maps keep theirs.
 
 Interiors and the 2D runtime are planned separately.
