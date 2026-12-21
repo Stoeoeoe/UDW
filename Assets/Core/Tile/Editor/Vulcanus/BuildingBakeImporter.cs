@@ -54,7 +54,7 @@ namespace Core.Tile.Editor.Vulcanus
             [JsonProperty("y")] public int Y { get; set; }
         }
 
-        private static string Beside(string assetPath, string file) => $"{Path.GetDirectoryName(assetPath)!.Replace('\\', '/')}/{file}";
+        private static string Beside(string assetPath, string file) => BakeImport.Beside(assetPath, file);
 
         private static string[] GatherDependenciesFromSourceFile(string assetPath) =>
             new[] { Beside(assetPath, MeshFile), ShaderPath };
@@ -133,17 +133,7 @@ namespace Core.Tile.Editor.Vulcanus
             var image = LoadImage(ctx, path, linear: true, readable: true);
             try
             {
-                var texels = image.GetPixels32();
-                var heights = new float[texels.Length];
-                var bottoms = new float[texels.Length];
-                // Red and green hold the top in 256ths of a level, blue the bottom in eighths. The image's rows run from
-                // the north and Unity's from the south, as the world's do.
-                for (var i = 0; i < texels.Length; i++)
-                {
-                    if (texels[i].a == 0) continue;
-                    heights[i] = (texels[i].r * 256 + texels[i].g) / 256f;
-                    bottoms[i] = texels[i].b / 8f;
-                }
+                var (heights, bottoms) = BakeImport.DecodeHeights(image);
                 // South is -z in the mesh's axes and north +y in the world's: the image's south edge lies its height
                 // in tiles south of its north-west corner.
                 var corner = new Vector2Int(bake.Heights.X, -(bake.Heights.Z + image.height / BakedBuilding.TexelsPerTile))
@@ -156,39 +146,9 @@ namespace Core.Tile.Editor.Vulcanus
             }
         }
 
-        /// <summary>A baked image, one texel per pixel, read as it is rather than through the PNG's own import settings.</summary>
-        private static Texture2D LoadImage(AssetImportContext ctx, string path, bool linear, bool readable = false)
-        {
-            ctx.DependsOnSourceAsset(path);
-            var absolute = VulcanusImportHelpers.ToAbsolutePath(path);
-            if (!File.Exists(absolute)) throw new FileNotFoundException($"The bake has no {Path.GetFileName(path)}.", path);
-            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, linear)
-            {
-                name = Path.GetFileNameWithoutExtension(path),
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-            if (!texture.LoadImage(File.ReadAllBytes(absolute), !readable))
-                throw new InvalidOperationException($"{path} is not a readable image.");
-            return texture;
-        }
+        private static Texture2D LoadImage(AssetImportContext ctx, string path, bool linear, bool readable = false) =>
+            BakeImport.LoadImage(ctx, path, linear, readable);
 
-        /// <summary>
-        /// The glTF mesh turned into world axes. glTFast imports glTF's axes (x east, y up, z south) with x negated, so
-        /// world east is -x, north -z and height -y, which lies along -z in the world.
-        /// </summary>
-        private static Mesh WorldMesh(AssetImportContext ctx, string path)
-        {
-            ctx.DependsOnArtifact(path);
-            var source = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().SingleOrDefault()
-                ?? throw new InvalidOperationException($"{path} holds no single mesh; is glTFast installed?");
-            var vertices = source.vertices.Select(v => new Vector3(-v.x, -v.z, -v.y)).ToArray();
-            var mesh = new Mesh { indexFormat = vertices.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-            mesh.SetVertices(vertices);
-            mesh.SetUVs(0, source.uv);
-            mesh.SetTriangles(source.triangles, 0);
-            mesh.RecalculateBounds();
-            return mesh;
-        }
+        private static Mesh WorldMesh(AssetImportContext ctx, string path) => BakeImport.WorldMesh(ctx, path);
     }
 }

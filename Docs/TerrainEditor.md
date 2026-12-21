@@ -128,6 +128,10 @@ One reviewable chunk each, in this order:
      (`src/assets/rock/limestone_detail.sprite`); while the rock changes the game view draws it live with the away tint,
      and after each change it bakes it like a building (game camera, 16 texels per tile, silhouette outline, `gameLit`
      with the rock's own shadows; its ground shadow is left out). The bake stays in memory: files and export are 3e.
+     3e-1 (export): saving a map with rock writes `maps/baked/<map file>/rock.*` (unlit art with broad tops as
+     limestone until ground art comes, normals, heights, mesh, `rock.vrock`); Unity imports it as a prefab with
+     `BakedRock`, the map importer requires it when the map has rock, and the terrain map draws it and adds its heights
+     to the shadow field. 3e-2: blocking, collision and navigation along the rock outline in 4-texel cells.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
    Indoor maps keep theirs. The outdoor map screen gets the map outline and the regrouped tools.
 

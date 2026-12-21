@@ -506,6 +506,14 @@ namespace Core.World
             }
         }
 
+        /// <summary>The map's baked rock, its mesh in the map's space from the south-west corner at level 0.</summary>
+        public void CreateRock(BakedRock rock)
+        {
+            var shown = UnityEngine.Object.Instantiate(rock.gameObject, _parent, false);
+            shown.name = "Rock";
+            shown.transform.position = Origin;
+        }
+
         /// <summary>Texels per side of the cells collision is traced on.</summary>
         private const int CollisionCell = 4;
 

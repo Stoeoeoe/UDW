@@ -106,6 +106,20 @@ namespace Core.World
             }
         }
 
+        /// <summary>Adds the map's rock, standing from level 0 to its top over each texel.</summary>
+        public void AddRock(BakedRock rock)
+        {
+            var heights = rock.Heights;
+            for (var i = 0; i < heights.Count; i++)
+            {
+                if (heights[i] <= 0) continue;
+                int x = rock.HeightsCorner.x + i % rock.HeightsWidth, y = rock.HeightsCorner.y + i / rock.HeightsWidth;
+                if (x < 0 || y < 0 || x >= Width || y >= Height)
+                    throw new ArgumentOutOfRangeException(nameof(rock), $"Map '{rock.MapId}' has rock outside the world.");
+                Add(x, y, 0, heights[i]);
+            }
+        }
+
         private void Add(int x, int y, float bottom, float top)
         {
             var i = y * Width + x;

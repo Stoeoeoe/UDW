@@ -316,6 +316,7 @@ namespace Core.Tile.Editor.Vulcanus
                 // A terrain map without painted heights is flat ground at level 0.
                 else if (terrainStyle)
                     mapComponent.SetRelief(new int[width * height], new TileSlope[width * height], Array.Empty<Vector2Int>());
+                if (dto.Relief?.RockHeights != null) mapComponent.SetRock(LoadRock(ctx, mapId));
 
                 if (terrainStyle)
                 {
@@ -830,6 +831,21 @@ namespace Core.Tile.Editor.Vulcanus
                     building = building,
                 };
             }
+        }
+
+        /// <summary>The map's rock, which Vulcanus bakes beside the map into <c>baked/&lt;map file&gt;/rock.vrock</c> when it saves it.</summary>
+        private static BakedRock LoadRock(AssetImportContext ctx, string mapId)
+        {
+            var folder = Path.GetDirectoryName(ctx.assetPath)!.Replace('\\', '/');
+            var path = $"{folder}/baked/{Path.GetFileNameWithoutExtension(ctx.assetPath)}/rock.vrock";
+            if (!File.Exists(VulcanusImportHelpers.ToAbsolutePath(path)))
+                throw new InvalidOperationException($"Map '{mapId}' has rock but no rock bake at '{path}'; save the map in Vulcanus.");
+            VulcanusImportHelpers.AddDependency(ctx, path);
+            var rock = AssetDatabase.LoadAssetAtPath<BakedRock>(path);
+            if (!rock) throw new InvalidOperationException($"The rock bake '{path}' has not imported successfully.");
+            if (rock.MapId != mapId)
+                throw new InvalidOperationException($"The rock bake '{path}' is map '{rock.MapId}'s, not '{mapId}'s.");
+            return rock;
         }
 
         // ── Stamp layer → tileset pixels painted on the ground ───────────────

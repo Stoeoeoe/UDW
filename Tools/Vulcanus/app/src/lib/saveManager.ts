@@ -302,6 +302,13 @@ export async function saveMapImmediate(map: GameMap): Promise<void> {
         ...serializeMap(map),
       },
     );
+    // A map with rock saves its rock's bake for the game beside it, in baked/<map file>/.
+    if (map.relief?.rockHeights?.some((height) => height > 0)) {
+      const filename = fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', map.id));
+      const stem = filename.slice(0, -resourceRegistry.location.extension.length);
+      const { exportRock } = await import('../components/screens/map/bakeRock');
+      await exportRock(map, `${resourceRegistry.location.folder}/baked/${stem}`);
+    }
     useSaveStore.getState().markSaved(saveUnitId);
     scheduleSavedReset(saveUnitId);
   } catch (error) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import {
   CAMERA_DISTANCE,
   gameLit,
@@ -10,8 +11,10 @@ import {
   type BakeView,
 } from '../../../lib/buildings/exteriorBake';
 import type { GameLight } from '../../../lib/gameLight';
-import { LIMESTONE_OUTLINE, limestoneMaterial, loadLimestoneDetail, ROCK_TEXELS } from '../../../lib/rockArt';
-import { rockHeightAt, type RockSurface } from '../../../lib/rockMesh';
+import { fileSystem } from '../../../lib/fileSystem';
+import { buildRockGeometry, LIMESTONE_OUTLINE, limestoneMaterial, loadLimestoneDetail, ROCK_TEXELS } from '../../../lib/rockArt';
+import { rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
+import type { Map as GameMap } from '../../../types/schema';
 import { drawGeometry } from '../building/ArchitecturePreview';
 
 /** The rock baked for the game view: its surfaces mapped onto the lit image. */
@@ -21,11 +24,11 @@ export interface BakedRock {
 }
 
 /**
- * Bakes the rock as the building bake does: through the game camera at `ROCK_TEXELS` per tile, the limestone art at
- * full sun with a silhouette in the rock's outline colour, then lit as the game lights it (see `gameLit`), its own
- * shadows included. The shadow it casts on the ground is left out: the bake knows only flat ground at level 0.
+ * The rock through the game camera at `ROCK_TEXELS` per tile, as the building bake draws a building: the limestone
+ * art at full sun with a silhouette in the rock's outline colour, each pixel's normal and distance from the camera,
+ * and the height image of what the rock stands over. `groundTops` as for `limestoneMaterial`.
  */
-export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, light: GameLight): Promise<BakedRock> {
+async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, groundTops: boolean) {
   await loadLimestoneDetail();
   const positions = rockGeometry.getAttribute('position') as THREE.BufferAttribute;
   // The view: across, and up the screen as height less southing, with a tile round the rock.
@@ -48,7 +51,7 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
   camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
   camera.matrixWorldAutoUpdate = false;
 
-  const material = limestoneMaterial(null);
+  const material = limestoneMaterial(null, groundTops);
   const scene = new THREE.Scene();
   scene.add(new THREE.Mesh(rockGeometry, material));
   const renderer = new THREE.WebGLRenderer({ alpha: true });
@@ -76,25 +79,68 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
         inked[index] = 1;
         color.set([...ink, 255], 4 * index);
       }
-
-    const heights = rockHeights(rock, bounds);
-    const lit = gameLit(color, normalImage(normal, inked, width, height),
-      pixelDistances(width, height, surface, inked, depth), view, heights, light);
-    // The ground shadow `gameLit` adds would lie at level 0, wherever the ground really is: leave it out.
-    for (let index = 0; index < surface.length; index++) if (!inked[index]) lit[4 * index + 3] = 0;
-
-    const texture = new THREE.DataTexture(lit, width, height, THREE.RGBAFormat);
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.generateMipmaps = false;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.needsUpdate = true;
-    return { geometry: shownGeometry(rockGeometry, view, outlineFaces(view, surface, inked, depth)), texture };
+    return {
+      view, color, surface, inked, depth,
+      normal: normalImage(normal, inked, width, height),
+      distances: pixelDistances(width, height, surface, inked, depth),
+      heights: rockHeights(rock, bounds),
+    };
   } finally {
     material.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   }
+}
+
+/**
+ * The rock for the game view: drawn as `drawRock` draws it, then lit as the game lights it (see `gameLit`), its own
+ * shadows included. The shadow it casts on the ground is left out: the lighting knows only flat ground at level 0.
+ */
+export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, light: GameLight): Promise<BakedRock> {
+  const { view, color, surface, inked, depth, normal, distances, heights } = await drawRock(rockGeometry, rock, true);
+  const lit = gameLit(color, normal, distances, view, heights, light);
+  for (let index = 0; index < surface.length; index++) if (!inked[index]) lit[4 * index + 3] = 0;
+  const texture = new THREE.DataTexture(lit, view.width, view.height, THREE.RGBAFormat);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return { geometry: shownGeometry(rockGeometry, view, outlineFaces(view, surface, inked, depth)), texture };
+}
+
+/**
+ * Writes the map's rock for the game into `<folder>/`, as the building bake writes a building: `rock.png`, the
+ * limestone art through the game camera without light, its broad tops limestone too; `rock_normal.png`, each pixel's
+ * normal; `rock_height.png`, the rock's top over each texel in levels from level 0; `rock.glb`, the shown surfaces in
+ * the map's space from its south-west corner, mapped onto those images; and `rock.vrock`, the bake's description.
+ * Does nothing for a map without rock.
+ */
+export async function exportRock(map: GameMap, folder: string) {
+  const rock = rockSurface(map);
+  if (!rock) return;
+  const geometry = buildRockGeometry(map, rock, new Float32Array(map.width * map.height * 16 * 3));
+  try {
+    const { view, color, surface, inked, depth, normal, heights } = await drawRock(geometry, rock, false);
+    const shown = shownGeometry(geometry, view, outlineFaces(view, surface, inked, depth));
+    const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(shown), { binary: true }) as ArrayBuffer;
+    shown.dispose();
+    const manifest = { mapId: map.id, pixelsPerTile: ROCK_TEXELS, heights: heights.corner };
+    await fileSystem.saveProjectFile(`${folder}/rock.png`, await png(color, view.width, view.height));
+    await fileSystem.saveProjectFile(`${folder}/rock_normal.png`, await png(normal, view.width, view.height));
+    await fileSystem.saveProjectFile(`${folder}/rock_height.png`, await png(heights.data, heights.width, heights.height));
+    await fileSystem.saveProjectFile(`${folder}/rock.glb`, new Blob([glb]));
+    await fileSystem.saveProjectFile(`${folder}/rock.vrock`,
+      new Blob([`${JSON.stringify(manifest, null, 2)}\n`], { type: 'application/json' }));
+  } finally {
+    geometry.dispose();
+  }
+}
+
+async function png(data: Uint8ClampedArray, width: number, height: number) {
+  const canvas = new OffscreenCanvas(width, height);
+  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
+  return canvas.convertToBlob({ type: 'image/png' });
 }
 
 /** The rock's height image (see `heightImage`): its top over each texel, standing from nothing below. */

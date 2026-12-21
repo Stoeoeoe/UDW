@@ -86,9 +86,10 @@ export function loadLimestoneDetail() {
  * terrain mesh shows its vertex colours, so both come out as painted.: each texel's shade from its place in the rock's layers (ledge tops light with a
  * lit lip, risers darker toward their foot), nudged by the detail tile, which lies on the screen as the game camera
  * sees it. With `light`, faces turned away from the game's shading light take its away tint; without, the colours are
- * the art at full sun, as the bake draws them.
+ * the art at full sun, as the bake draws them. With `groundTops` off, broad tops are limestone too: the game's bake
+ * shows them so until Vulcanus draws the ground's art.
  */
-export function limestoneMaterial(light: GameLight | null) {
+export function limestoneMaterial(light: GameLight | null, groundTops = true) {
   const ramp = LIMESTONE.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
   return new THREE.ShaderMaterial({
@@ -98,6 +99,7 @@ export function limestoneMaterial(light: GameLight | null) {
       away: { value: away },
       shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
       lit: { value: light ? 1 : 0 },
+      groundTops: { value: groundTops ? 1 : 0 },
     },
     side: THREE.DoubleSide,
     vertexShader: `
@@ -124,6 +126,7 @@ export function limestoneMaterial(light: GameLight | null) {
       uniform vec3 away;
       uniform vec3 shadeLight;
       uniform float lit;
+      uniform float groundTops;
       varying vec3 vPosition;
       varying vec3 vGround;
       varying float vTop;
@@ -134,7 +137,7 @@ export function limestoneMaterial(light: GameLight | null) {
         vec3 normal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
         if (normal.y + normal.z < 0.0) normal = -normal;
         vec3 color;
-        if (vTop > 0.5) color = vGround;
+        if (vTop > 0.5 && groundTops > 0.5) color = vGround;
         else {
           float within = fract((vPosition.y + vWander) / ${STRATUM.toFixed(3)});
           float shade;

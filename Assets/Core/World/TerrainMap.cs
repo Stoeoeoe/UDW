@@ -112,6 +112,7 @@ namespace Core.World
                 blocked.AddRange(standing.Blocked);
                 scenery.CreateBuilding(standing.Placed, standing.Level, standing.Blocked);
             }
+            if (map.Rock) scenery.CreateRock(map.Rock);
             scenery.CreateEnclosure(WalkableArea.Find(maps, blocked), blocked);
             var navigation = maps.CreateNavigationGrid(blocked);
             navigation.BakeTerrainSteps();
@@ -204,6 +205,7 @@ namespace Core.World
             foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);
             foreach (var standing in source.Buildings)
                 occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
+            if (map.Rock) occluders.AddRock(map.Rock);
             return new WorldLook(source.Maps, occluders, shadowPerLevel, awayTint, shadowTint, Origin);
         }
 
