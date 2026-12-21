@@ -313,6 +313,9 @@ export const MapToolbarActions: React.FC = () => {
   const setShowTerrainOverlay = useEditorStore((state) => state.setShowTerrainOverlay);
   const show3DLayerView = useEditorStore((state) => state.show3DLayerView);
   const setShow3DLayerView = useEditorStore((state) => state.setShow3DLayerView);
+  const showGameView = useEditorStore((state) => state.showGameView);
+  const setShowGameView = useEditorStore((state) => state.setShowGameView);
+  const outdoor = useEditorStore((state) => state.shownMap?.metadata?.locationType !== 'Indoor');
   const showMapTestMode = useEditorStore((state) => state.showMapTestMode);
   const setShowMapTestMode = useEditorStore((state) => state.setShowMapTestMode);
   const mapFullscreen = useEditorStore((state) => state.mapFullscreen);
@@ -385,6 +388,23 @@ export const MapToolbarActions: React.FC = () => {
           <FiLayers />
         </Button>
       </Tooltip>
+
+      {outdoor && (
+        <Tooltip label={showGameView ? 'Show the flat top view' : 'Show the map through the game camera'} fontSize="xs">
+          <Button
+            size="xs"
+            variant={showGameView ? 'solid' : 'outline'}
+            colorScheme="teal"
+            onClick={() => {
+              setShowGameView(!showGameView);
+              setShow3DLayerView(false);
+            }}
+            aria-label="Toggle game view"
+          >
+            <FaMountain />
+          </Button>
+        </Tooltip>
+      )}
 
       <Tooltip label={show3DLayerView ? 'Exit 3D layer view' : 'Show 3D layer view'} fontSize="xs">
         <Button

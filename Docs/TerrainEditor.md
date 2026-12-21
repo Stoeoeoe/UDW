@@ -50,27 +50,28 @@ collision. They replace visual tile layers.
 
 ## Rock and mountains
 
-Mediterranean islands have steep cliffs and exposed rock, and some rise into mountains. Terraces alone give only
-stepped cliffs.
+Mediterranean islands have steep cliffs and exposed rock, and some rise into mountains and sea cliffs: white limestone
+first, red volcanic rock later. Terraces alone give only stepped cliffs.
 
-- **Rock** is a separate kind of ground, painted with its own brush. It is drawn as exposed stone and cannot be walked
-  on.
-- Rock can rise above the terraces around it, into a mountain, or fall to the sea as a cliff face.
-- Paths through rock are terraces cut into it: the walkable ground stays terraces.
+- **Rock heights** are painted with the **Mountain** brush (raise and lower, size, strength, soft edge): a free height
+  per cell, at 4×4 cells per tile like the ground weights, in texels from level 0. Where a cell's rock stands above the
+  ground, it is rock. Rock may stand in the sea, as sea stacks.
+- Nothing walks on rock. Paths through rock are terraces cut into it: the walkable ground stays terraces.
+- A rock mass reads as one cliff, not a stair of levels: its steep parts are faces, its gentle tops show whatever
+  ground is painted there. Rock is also a paintable ground material, so a top can be bare rock or grass and scrub.
+- Vulcanus builds the rock as ragged procedural meshes from the painted heights (noise, ledges, rock layers), textured
+  with the rock's face art and lit like buildings, and bakes them like buildings: a mesh with colour, normal and
+  height images that Unity imports. One generator serves the editor and the game.
 - Island generation prefers terraces and adds rock where the shape calls for it (coastal cliffs, a peak).
-
-Rock stores its height like terraces: rock tiles keep a whole level like terraces, plus a rock flag. One height
-field and one set of brushes serve both. Collision is simple (rock blocks), and cliffs and the 3D view need no second
-height model. Unity breaks up rock surfaces and faces with noise, so a mountain reads as rough stone, not as stairs. If
-that still looks too stepped, rock can later store a free height on top of its level.
 
 ## Vulcanus editor
 
-The map editor works like the building editor: a 2D top view where you paint, and a 3D view of the result beside it.
-It grows from what exists: the elevation brush, ramp and ladder tools, the water brush and `Map3DLayerView`.
+An outdoor map's main view is 3D, through the game's camera: top-down with the game's shear, so faces show as they do
+in the game. A switch shows the flat top view for precise layout. Brushes and tools work in both: in the 3D view the
+pointer is cast as a ray onto the terrain and hands the tools the map position under it. Indoor maps keep the 2D view.
 
-The 3D view starts simple: heights, cliffs and flat material colours. It does not have to match the game's look. Unity
-stays the judge of the final look.
+The 3D view starts simple: heights, cliffs and flat material colours, then the baked rock. Unity stays the judge of the
+final look.
 
 ## What goes away
 
@@ -92,12 +93,14 @@ One reviewable chunk each, in this order:
    each terrain's weight per cell at 4×4 cells per tile, 0 to 255, adding up to 255 (format built; maps converted). A
    tile's main terrain covers most of its cells. Built: a soft brush in Vulcanus (size, strength, fading edge) that adds
    weight, and Unity drawing a blend as a ragged per-texel mix, at most two materials per cell.
-3. **Rock.** A rock brush, a rock flag on the terrain, and Unity drawing rock as rough stone that blocks. Built: `relief.rock`,
-   one flag per tile in the order of `levels`, painted with the Elevation layer's **Paint Rock** brush (a right-click
-   removes it). Rock lies on land only, never on a ramp or a ladder; Unity checks this on import. Unity draws rock tops
-   with the terrain palette's **Rock** surface, and nothing walks, routes or steps onto rock: the walkable area leaves it
-   out, so the enclosure walls it off. Still to come: rock raised above its level by noise, with rock faces.
-4. **Vulcanus 3D view.** A simple 3D view beside the 2D paint view: heights, cliffs, flat material colours.
+3. **Rock, first take.** Built and to be replaced: a per-tile rock flag (`relief.rock`) with a Paint Rock brush,
+   and in Unity a Rock surface on rock tops (draft art) and blocking. The free-height rock below supersedes it.
+4. **Vulcanus 3D view** (before the rest of rock).
+   - 4a: a three.js view of outdoor maps through the game's camera: heights, ramps, cliffs, flat material colours and
+     water, with a switch to the flat top view.
+   - 4b: the existing tools and brushes work in it through the ray adapter.
+   - Then rock: 3c `rockHeights` and the Mountain brush; 3d the ragged limestone rock mesh in Vulcanus; 3e bake and
+     export to Unity, with blocking, collision and shadows.
 5. **Clean-up.** Remove visual tile layers, tile collision, the collision tile layer and `FarmLand` from outdoor maps.
 
 Interiors and the 2D runtime are planned separately.

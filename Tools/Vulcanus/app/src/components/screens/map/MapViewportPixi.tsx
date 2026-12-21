@@ -10,6 +10,7 @@ import { ZoomControls } from '../../common/ZoomControls';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { EDITOR_CANVAS_HEX } from '../../../lib/editorColors';
 import { Map3DLayerView } from './Map3DLayerView';
+import { MapGameView } from './MapGameView';
 import { MapTestModeView } from './MapTestModeView';
 
 export const MapViewportPixi: React.FC = () => {
@@ -34,6 +35,9 @@ export const MapViewportPixi: React.FC = () => {
   const showCollisionOverlay = useEditorStore((state) => state.showCollisionOverlay);
   const showTerrainOverlay = useEditorStore((state) => state.showTerrainOverlay);
   const show3DLayerView = useEditorStore((state) => state.show3DLayerView);
+  const showGameView = useEditorStore(
+    (state) => state.showGameView && state.shownMap?.metadata?.locationType !== 'Indoor',
+  );
   const showMapTestMode = useEditorStore((state) => state.showMapTestMode);
   const initialCameraRef = useRef(camera);
 
@@ -871,6 +875,12 @@ export const MapViewportPixi: React.FC = () => {
       {show3DLayerView && (
         <Box position="absolute" inset={0} zIndex={10}>
           <Map3DLayerView />
+        </Box>
+      )}
+
+      {showGameView && !show3DLayerView && (
+        <Box position="absolute" inset={0} zIndex={10}>
+          <MapGameView />
         </Box>
       )}
 
