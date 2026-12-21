@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { setPieceStretch } from './kitManifest';
+import { setKitManifestEntry, setPieceStretch, updateKitManifest } from './kitManifest';
 
 describe('setting how a kit piece stretches', () => {
   let project: string;
@@ -39,5 +39,25 @@ describe('setting how a kit piece stretches', () => {
     await expect(setPieceStretch(project, manifestPath, 'test_frame', { x: [4, -4] })).rejects.toThrow(
       'A stretch span runs from low to high, across (x) or up (y).');
     expect(await read()).toBe(before);
+  });
+
+  it('preserves sprite and profile edits when Blender updates the same manifest', async () => {
+    const file = path.join(project, manifestPath);
+    await fs.mkdir(path.join(project, 'kit', 'details'));
+    await fs.copyFile(path.resolve(__dirname,
+      '../../../../Assets/Vulcan/0204project/assets/kits/atlantean/details/vent_arch.png'),
+    path.join(project, 'kit', 'details', 'vent_arch.png'));
+    const sprite = { id: 'vent_arch', category: 'ornament', file: 'details/vent_arch.png', placement: 'wall',
+      pixels: [16, 16], anchorPixels: [8, 16], sizeTiles: [1, 1], filter: 'nearest' };
+    const profile = { id: 'ridge', points: [[-1, 0], [0, 1], [1, 0]] };
+    await Promise.all([
+      setKitManifestEntry(project, manifestPath, 'sprites', sprite.id, sprite, true),
+      setKitManifestEntry(project, manifestPath, 'profileOverrides', profile.id, profile, true),
+      updateKitManifest(file, (manifest) => { manifest.profiles = [{ ...profile, points: [[-1, 0], [1, 0]] }]; }),
+    ]);
+    expect(JSON.parse(await read())).toMatchObject({ sprites: [sprite], profileOverrides: [profile],
+      profiles: [{ id: 'ridge', points: [[-1, 0], [1, 0]] }] });
+    await setKitManifestEntry(project, manifestPath, 'profileOverrides', profile.id, null, false);
+    expect(JSON.parse(await read())).toMatchObject({ profileOverrides: [], profiles: [{ id: 'ridge' }] });
   });
 });

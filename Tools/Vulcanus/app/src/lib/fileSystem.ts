@@ -510,6 +510,17 @@ export class FileSystemManager {
     await window.ipcRenderer.invoke('kit:set-piece-stretch', { projectPath: this.projectPath, manifestPath, pieceId, stretch });
   }
 
+  async setKitManifestEntry(
+    manifestPath: string, section: 'sprites' | 'profileOverrides', id: string,
+    entry: import('./buildings/kitManifestEntries').DetailSprite | import('./buildings/kitManifestEntries').RoofProfile | null,
+    isNew: boolean,
+  ) {
+    if (!this.isElectron()) throw new Error('Editing a kit manifest needs the desktop app.');
+    await window.ipcRenderer.invoke('kit:set-manifest-entry', {
+      projectPath: this.projectPath, manifestPath, section, id, entry, isNew,
+    });
+  }
+
   /** Opens a project file, such as a kit's pieces, in Blender. */
   async openInBlender(relativePath: string): Promise<void> {
     if (!this.isElectron()) throw new Error('Opening Blender needs the desktop app.');

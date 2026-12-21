@@ -10,6 +10,8 @@ import { parseArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { chooseKitManifest, loadKit } from '../../../lib/buildings/kitAssets';
 import { BuildingKitEditor } from './BuildingKitEditor';
 import { KitGlobalEditor } from './KitGlobalEditor';
+import { KitPartEditor } from './KitPartEditor';
+import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { fileSystem } from '../../../lib/fileSystem';
 import type { BuildingKit } from '../../../types/building';
 import { libraryMaterials } from '../../../lib/buildings/materialLibrary.fixture';
@@ -60,6 +62,38 @@ const show = () =>
   );
 
 describe('3D kit editor', () => {
+  it('authors a module in its own tab and uses the kit history', () => {
+    const openPart = (part: import('../../../lib/buildings/kitParts').KitPart) =>
+      render(<ChakraProvider theme={theme}><KitPartEditor kitId={document.id} part={part} /></ChakraProvider>);
+    const list = openPart({ view: 'modules' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
+    expect(useWorkspaceStore.getState().activeTabId).toBe('kit-part:base:mediterranean:module:module');
+    list.unmount();
+    openPart({ view: 'module', module: 'module' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Module name' }), { target: { value: 'Gatehouse' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Width (tiles)' }), { target: { value: '3' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Module roof' }), { target: { value: 'gable' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add window' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply module' }));
+    const read = () => useEditorStore.getState().buildingKits[0].appearance?.modules;
+    expect(read()).toEqual([expect.objectContaining({
+      id: 'module', name: 'Gatehouse', width: 3, roof: { kind: 'gable', ridge: 'y', rise: 1 },
+      windows: [expect.objectContaining({ side: 'south' })],
+    })]);
+    act(() => useEditorStore.getState().undoBuildingKit(document.id));
+    expect(read()?.[0]?.name).not.toBe('Gatehouse');
+  });
+
+  it('uses an authored roof profile in place of its Blender profile', () => {
+    const exported = { id: 'ridge_test', points: [[-1, 0], [0, 1], [1, 0]] };
+    const authored = { id: exported.id, points: [[-1, 0], [0, 2], [1, 0]] };
+    const resolved = parseArchitectureKit(document.source, {
+      ...manifest, profiles: [exported], profileOverrides: [authored],
+    }, libraryMaterials);
+    expect(resolved.profiles).toEqual([authored]);
+    expect(resolved.exportedProfileIds).toEqual([exported.id]);
+  });
+
   it('edits roof shade variation through kit history', () => {
     const { container } = show();
     fireEvent.click(screen.getByText('Roof', { exact: true }));

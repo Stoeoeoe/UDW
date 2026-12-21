@@ -5,6 +5,7 @@ import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { CompactSelect, Field } from '../../common/Fields';
 import { SectionLabel } from '../../common/Typography';
 import { KitGlobalControls } from './KitGlobalControls';
+import { DetailSpriteEditor, RoofProfileEditor } from './KitManifestEditors';
 
 /** What every kit laid from the same manifest shares, written into the manifest rather than any one kit. */
 export function KitGlobalEditor() {
@@ -31,7 +32,11 @@ export function KitGlobalEditor() {
             </Field>
           )}
           {ready?.status === 'ready' ? (
-            <KitGlobalControls key={source} kit={ready.kit} source={source} />
+            <VStack key={source} align="stretch" spacing={5}>
+              <KitGlobalControls kit={ready.kit} source={source} />
+              <DetailSpriteEditor kit={ready.kit} source={source} />
+              <RoofProfileEditor kit={ready.kit} source={source} />
+            </VStack>
           ) : failed?.status === 'error' ? (
             <Text role="alert" color="editorDangerText">{failed.error}</Text>
           ) : (

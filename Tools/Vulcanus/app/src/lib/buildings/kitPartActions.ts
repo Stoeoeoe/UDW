@@ -18,6 +18,9 @@ export function kitPartActions(document: WorkspaceDocument | undefined): KitPart
   const kinds = () => kit().roomKinds ?? [];
   const firstTag = () => store().objects.flatMap(({ tags }) => tags ?? []).sort()[0] ?? 'furniture';
   switch (part.view) {
+    case 'modules':
+    case 'module':
+      return {};
     case 'interior-settings':
       return {};
     case 'rooms':

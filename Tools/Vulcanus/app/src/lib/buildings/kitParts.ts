@@ -10,6 +10,8 @@ import { appearanceSchema, defaultKitAppearance, initialKitAppearance } from './
  * kind's furnishing rules. A part is saved, undone and redone with its kit.
  */
 export type KitPart =
+  | { view: 'modules' }
+  | { view: 'module'; module: string }
   | { view: 'interior-settings' }
   | { view: 'rooms' }
   | { view: 'room'; room: string }
@@ -40,10 +42,12 @@ export function kitDocumentChanged(
     if (document.kind === 'building-kit') {
       const { appearance: authored, roomKinds, ...fields } = kit;
       if (!appearanceChanged) return fields;
-      const { interior, ...exterior } = appearance(kit);
+      const { interior, modules, ...exterior } = appearance(kit);
       return { ...fields, exterior };
     }
     const { part } = document;
+    if (part.view === 'modules') return kit.appearance?.modules ?? [];
+    if (part.view === 'module') return kit.appearance?.modules?.find(({ id }) => id === part.module);
     if (part.view === 'interior-settings') return appearanceChanged ? appearance(kit).interior : undefined;
     if (part.view === 'rooms') return kit.roomKinds ?? [];
     const room = kit.roomKinds?.find(({ id }) => id === part.room);
@@ -56,6 +60,10 @@ export function kitDocumentChanged(
 /** A key naming the part within its kit, unique among the kit's parts. */
 export function kitPartKey(part: KitPart): string {
   switch (part.view) {
+    case 'modules':
+      return part.view;
+    case 'module':
+      return `module:${part.module}`;
     case 'interior-settings':
     case 'rooms':
       return part.view;
@@ -68,6 +76,9 @@ export function kitPartKey(part: KitPart): string {
 
 /** The part a key names; undefined for a key no part has. */
 export function parseKitPartKey(key: string): KitPart | undefined {
+  if (key === 'modules') return { view: 'modules' };
+  const module = /^module:([a-z0-9_-]+)$/.exec(key);
+  if (module) return { view: 'module', module: module[1] };
   if (key === 'interior-settings' || key === 'rooms') return { view: key };
   const [prefix, room, rule, ...rest] = key.split(':');
   if (prefix !== 'room' || !room || rest.length) return undefined;
@@ -84,6 +95,8 @@ export function ruleLabel(rule: FurnishingRule): string {
 
 /** The part's name on its own, live from the kit; undefined when the part is gone. */
 export function kitPartName(kit: BuildingKit, part: KitPart): string | undefined {
+  if (part.view === 'modules') return 'Modules';
+  if (part.view === 'module') return kit.appearance?.modules?.find(({ id }) => id === part.module)?.name;
   if (part.view === 'interior-settings') return 'Interior settings';
   if (part.view === 'rooms') return 'Rooms';
   const room = kit.roomKinds?.find(({ id }) => id === part.room);
@@ -102,7 +115,7 @@ export function kitPartDocument(kit: BuildingKit, part: KitPart): KitPartDocumen
 /** The kit's parts as Explorer rows: Interior, holding its settings and the room kinds with their rules. */
 export function kitPartNodes(kit: BuildingKit): WorkspaceTreeNode[] {
   const icons: Record<KitPart['view'], string> = { 'interior-settings': 'configuration', rooms: 'rooms', room: 'room',
-    'room-rule': 'objects' };
+    'room-rule': 'objects', modules: 'kits', module: 'building' };
   const node = (part: KitPart, label: string, children?: WorkspaceTreeNode[]): WorkspaceTreeNode => ({
     id: kitPartTabId(kit.id, part), kind: 'leaf', label, icon: icons[part.view], document: kitPartDocument(kit, part),
     ...(children ? { children } : {}),
@@ -112,7 +125,8 @@ export function kitPartNodes(kit: BuildingKit): WorkspaceTreeNode[] {
   return [{
     id: `kit-part:${kit.id}:interior`, kind: 'leaf', label: 'Interior', icon: 'folder',
     children: [node({ view: 'interior-settings' }, 'Settings'), node({ view: 'rooms' }, 'Rooms', rooms)],
-  }];
+  }, node({ view: 'modules' }, 'Modules', (kit.appearance?.modules ?? []).map(({ id, name }) =>
+    node({ view: 'module', module: id }, name)))];
 }
 
 /** The first of `base`, `base-2`, `base-3`… not in `taken`. */

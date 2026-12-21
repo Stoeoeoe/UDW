@@ -3,6 +3,8 @@ import { Box, Button, HStack, Tag, Text, VStack, Wrap, useToast } from '@chakra-
 import { FiFolder } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
+import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
+import { createWorkspaceScreenDocument } from '../../../lib/workspaceRouting';
 import { chooseKitManifest } from '../../../lib/buildings/kitAssets';
 import { fileSystem } from '../../../lib/fileSystem';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
@@ -115,6 +117,10 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
           </KitSection>
           <KitSection title={`Detail sprites (${assets.sprites.length})`}>
             <Wrap>{assets.sprites.map(({ id }) => <Tag key={id} size="sm">{id}</Tag>)}</Wrap>
+            <Button size="xs" alignSelf="start" onClick={() => useWorkspaceStore.getState()
+              .openDocument(createWorkspaceScreenDocument('kit-global'), { pin: true })}>
+              Edit shared sprites and profiles
+            </Button>
           </KitSection>
         </>
       )}

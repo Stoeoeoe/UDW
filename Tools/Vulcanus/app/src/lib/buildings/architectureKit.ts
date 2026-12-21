@@ -9,6 +9,7 @@ import type { WallTint } from './wallAdornments';
 import { appendTrimBox, assembleExterior, exteriorProblems, ringOf } from './exterior';
 import type { BuildingMaterial } from './buildingMaterial';
 import { SEASONS, type Season } from '../seasons';
+import { authoredRoofProfileSchema, detailSpriteSchema, roofProfileSchema } from './kitManifestEntries';
 
 /** Art pixels of deck kept clear between roof props and any parapet. */
 export const ROOF_PROP_CLEARANCE = 2;
@@ -54,16 +55,9 @@ const manifestSchema = z.object({
    * Cross-sections drawn in Blender: points in tiles, across and up from where the profile sits, from its outer end.
    * The kit's ridge caps, saddles and thatch rolls are swept along the roof from these.
    */
-  profiles: z.array(z.object({ id: z.string(), points: z.array(xy).min(2) })).default([]),
-  sprites: z.array(
-    asset.extend({
-      pixels: xy,
-      anchorPixels: xy,
-      sizeTiles: xy,
-      placement: z.enum(['wall', 'billboard']),
-      filter: z.literal('nearest'),
-    }),
-  ),
+  profiles: z.array(roofProfileSchema).default([]),
+  profileOverrides: z.array(authoredRoofProfileSchema).default([]),
+  sprites: z.array(detailSpriteSchema),
 });
 
 /** A library material as a kit lays it: its texture's project path, its whole image size and its repeat in tiles. */
@@ -75,7 +69,9 @@ export type KitMaterial = Omit<BuildingMaterial, '$schema' | 'formatVersion' | '
 
 export type ArchitectureManifest = z.infer<typeof manifestSchema>;
 /** A kit's manifest and the material library, with every `file` a project-relative path. */
-export type ArchitectureKit = ArchitectureManifest & {
+export type ArchitectureKit = Omit<ArchitectureManifest, 'profileOverrides'> & {
+  profileOverrides?: ArchitectureManifest['profileOverrides'];
+  exportedProfileIds?: string[];
   materials: KitMaterial[];
   floors: string[];
   appearance: KitAppearance;
@@ -111,7 +107,7 @@ export function kitSeasons(kit: ArchitectureKit): Season[] {
 
 export function parseArchitectureKit(source: string, json: unknown, library: BuildingMaterial[]): ArchitectureKit {
   const manifest = manifestSchema.parse(json);
-  for (const entries of [manifest.geometry, manifest.profiles, manifest.sprites]) {
+  for (const entries of [manifest.geometry, manifest.profiles, manifest.profileOverrides, manifest.sprites]) {
     if (new Set(entries.map(({ id }) => id)).size !== entries.length)
       throw new Error('The kit has duplicate asset IDs.');
   }
@@ -131,6 +127,8 @@ export function parseArchitectureKit(source: string, json: unknown, library: Bui
   const root = source.slice(0, source.lastIndexOf('/') + 1);
   const assets = {
     ...manifest,
+    exportedProfileIds: manifest.profiles.map(({ id }) => id),
+    profiles: [...new Map([...manifest.profiles, ...manifest.profileOverrides].map((entry) => [entry.id, entry])).values()],
     geometry: manifest.geometry.map((piece) => ({ ...piece, file: root + piece.file,
       ...(piece.texture && { texture: root + piece.texture }) })),
     sprites: manifest.sprites.map((sprite) => ({ ...sprite, file: root + sprite.file })),

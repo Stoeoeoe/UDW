@@ -18,6 +18,7 @@ import { EmptyScreen } from '../common/EmptyScreen';
 import { KitGroupControls } from './KitGroupControls';
 import { useAppearanceEditing } from './kitAppearanceEditing';
 import { ObjectTagList, RoomRuleFields, TextField } from './KitRoomFields';
+import { KitModulesEditor } from './KitModulesEditor';
 
 /** One part of a kit on the whole screen: the interior settings, the room kinds, a room kind or one of its rules. */
 export function KitPartEditor({ kitId, part }: { kitId: string; part: KitPart }) {
@@ -26,6 +27,9 @@ export function KitPartEditor({ kitId, part }: { kitId: string; part: KitPart })
   if (!kitPartName(kit, part))
     return <EmptyScreen icon="🗂️" title="Removed from the kit" description="Undo brings it back." />;
   switch (part.view) {
+    case 'modules':
+    case 'module':
+      return <KitModulesEditor kit={kit} part={part} />;
     case 'interior-settings':
       return <InteriorSettings kit={kit} />;
     case 'rooms':

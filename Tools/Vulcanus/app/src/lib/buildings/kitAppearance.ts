@@ -96,7 +96,7 @@ const featureModule = z.strictObject({
     size: z.enum(['small', 'medium', 'large']),
     bottom: z.number().min(0),
     halfStep: z.boolean().optional(),
-  })),
+  })).refine((windows) => distinct(windows.map(({ id }) => id)), 'Window IDs must be unique within a module.'),
   /** Without it the module stamps a block; `open` modules, such as a pergola, stamp none and are only their pieces. */
   open: z.literal(true).optional(),
   /**
@@ -110,6 +110,14 @@ const featureModule = z.strictObject({
     up: z.number().min(0).optional(),
     turn: z.number().int().min(0).max(3).optional(),
   })).refine((pieces) => distinct(pieces.map(({ id }) => id)), 'Piece IDs must be unique within a module.').default([]),
+}).superRefine(({ width, depth, windows, open }, context) => {
+  if (open && windows.length) context.addIssue({ code: 'custom', path: ['windows'], message: 'An open module has no windows.' });
+  windows.forEach(({ x, y, side }, index) => {
+    const edge = side === 'north' ? y === 0 : side === 'south' ? y === depth - 1 :
+      side === 'west' ? x === 0 : x === width - 1;
+    if (x >= width || y >= depth || !edge)
+      context.addIssue({ code: 'custom', path: ['windows', index], message: 'Place the window on its wall’s outer row or column.' });
+  });
 });
 
 export const FACADE_BAYS = ['edge', 'middle', 'entrance'] as const;

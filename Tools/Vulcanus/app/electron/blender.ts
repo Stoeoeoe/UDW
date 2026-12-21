@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { readKitManifest, writeKitManifest } from './kitManifest';
+import { readKitManifest, updateKitManifest } from './kitManifest';
 
 /** Where the Blender material library is written, in a folder Unity skips (its name ends with `~`). */
 const MATERIAL_LIBRARY_FOLDER = 'materials/blender~';
@@ -100,20 +100,21 @@ type PieceReport = {
  */
 export async function exportKitPieces(projectPath: string, manifestPath: string) {
   const manifestFile = path.resolve(projectPath, manifestPath);
-  const { manifest, newline } = await readKitManifest(manifestFile);
+  const { manifest } = await readKitManifest(manifestFile);
   if (!manifest.blend) throw new Error(`${manifestPath} names no Blender file to export pieces from.`);
   const root = path.dirname(manifestFile);
   const report = await runBlenderScript('export_pieces.py', { root, geometryFolder: 'geometry' },
     path.join(root, manifest.blend)) as PieceReport;
   if (report.problems.length) throw new Error(report.problems.join('\n'));
-  const order = new Map(manifest.geometry.map(({ id }, index) => [id, index]));
-  const position = (id: string) => order.get(id) ?? order.size;
-  // How a piece stretches is written in Vulcanus, so it is kept; the rest is measured anew.
-  const stretches = new Map(manifest.geometry.flatMap(({ id, stretch }) => (stretch ? [[id, stretch]] : [])));
-  manifest.geometry = report.pieces.sort((a, b) => position(a.id) - position(b.id))
-    .map((piece) => (stretches.has(piece.id) ? { ...piece, stretch: stretches.get(piece.id) } : piece));
-  manifest.profiles = report.profiles;
-  await writeKitManifest(manifestFile, manifest, newline);
+  await updateKitManifest(manifestFile, (latest) => {
+    const order = new Map(latest.geometry.map(({ id }, index) => [id, index]));
+    const position = (id: string) => order.get(id) ?? order.size;
+    // How a piece stretches is written in Vulcanus, so it is kept; the rest is measured anew.
+    const stretches = new Map(latest.geometry.flatMap(({ id, stretch }) => (stretch ? [[id, stretch]] : [])));
+    latest.geometry = report.pieces.sort((a, b) => position(a.id) - position(b.id))
+      .map((piece) => (stretches.has(piece.id) ? { ...piece, stretch: stretches.get(piece.id) } : piece));
+    latest.profiles = report.profiles;
+  });
   return report.pieces.length;
 }
 
