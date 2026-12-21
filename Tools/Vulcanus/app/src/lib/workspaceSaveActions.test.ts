@@ -76,6 +76,33 @@ describe('workspaceSaveActions', () => {
     expect(loadCutscenes).not.toHaveBeenCalled();
   });
 
+  it('reports a map that could not be saved', async () => {
+    const { saveWorkspaceTab } = await import('./workspaceSaveActions');
+    const { useEditorStore } = await import('../store/useEditorStore');
+    const { getSaveUnitStatus, saveMapImmediate } = await import('./saveManager');
+    const map = { id: 'test:terrace' };
+    vi.mocked(useEditorStore.getState).mockReturnValueOnce({ ...useEditorStore.getState(), currentMap: map } as never);
+    vi.mocked(getSaveUnitStatus).mockReturnValueOnce({
+      status: 'error',
+      lastSaved: null,
+      error: 'Duplicate ID after normalization: terrain',
+      dirty: true,
+    } as never);
+    const tab: WorkspaceTab = {
+      id: 'location:test:terrace',
+      document: {
+        kind: 'location',
+        mapId: 'test:terrace',
+        variationId: null,
+        label: 'Terrace',
+        saveUnitId: 'location:test:terrace',
+      },
+    };
+    await expect(saveWorkspaceTab(tab)).rejects.toThrow('Duplicate ID after normalization: terrain');
+    expect(saveMapImmediate).toHaveBeenCalledExactlyOnceWith(map);
+    expect(getSaveUnitStatus).toHaveBeenCalledWith('location:test:terrace');
+  });
+
   it('includes individual dirty cutscene files in the normal Save All pipeline', async () => {
     const { saveAllDirtyWorkspaceUnits } = await import('./workspaceSaveActions');
     const { useEditorStore } = await import('../store/useEditorStore');

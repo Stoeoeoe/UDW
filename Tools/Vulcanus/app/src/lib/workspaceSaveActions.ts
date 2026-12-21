@@ -132,6 +132,8 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
         : (editor.maps.find((entry) => entry.id === document.mapId) ?? null);
     if (map) {
       await saveMapImmediate(map);
+      const unit = getSaveUnitStatus(document.saveUnitId);
+      if (unit.status === 'error') throw new Error(unit.error ?? 'The map could not be saved.');
     }
     return;
   }

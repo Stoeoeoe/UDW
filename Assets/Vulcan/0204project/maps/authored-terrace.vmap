@@ -14,6 +14,7 @@
       "id": "terrain",
       "name": "Terrain",
       "kind": "terrain",
+      "definitionId": "terrain",
       "visible": true,
       "locked": false,
       "opacity": 1,
