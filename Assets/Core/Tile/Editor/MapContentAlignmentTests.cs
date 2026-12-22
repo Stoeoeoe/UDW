@@ -58,7 +58,7 @@ namespace Core.Tile.Editor
         public void AnchorsSitWhereVulcanusShowsThemOnTheDrawnTiles()
         {
             var anchors = _map.GetComponentsInChildren<VulcanusMapAnchor>(true).ToDictionary(anchor => anchor.AnchorId);
-            var authored = (JArray)_source["spatialPrimitives"]!["anchors"];
+            var authored = (JArray)_source["anchors"];
             Assert.That(authored!, Is.Not.Empty);
             foreach (var anchor in authored)
             {

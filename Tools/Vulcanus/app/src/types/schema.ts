@@ -156,6 +156,7 @@ export interface PropertyInstance {
 }
 
 export interface Map extends NamedEditorResource {
+  format?: 'indoor' | 'outdoor';
   version: number;
   width: number; // Width in tiles
   height: number; // Height in tiles
@@ -170,6 +171,63 @@ export interface Map extends NamedEditorResource {
   floors?: MapFloor[];
   variations?: Variation[]; // Optional seasonal/contextual variants
   metadata?: MapMetadata;
+}
+
+/** Shared location contract on disk for both indoor and outdoor `.vmap` files. */
+export interface MapBase extends NamedEditorResource {
+  version: number;
+  width: number;
+  height: number;
+  metadata?: MapMetadata;
+  anchors: Anchor[];
+  triggers: MapTrigger[];
+  locationLinks: LocationLink[];
+  entities: EntityInstance[];
+  variations?: Variation[];
+}
+
+/** On-disk 2D tile-layer interior map. */
+export interface IndoorMap extends MapBase {
+  format: 'indoor';
+  baseTilesetId?: string;
+  tilesetRefs: string[];
+  floors?: MapFloor[];
+  layers: Layer[];
+  collisions?: MapCollision[];
+}
+
+/** On-disk terrain-first outdoor map (no layers[], no zOrder, no tileData, no floors, no collisions[]). */
+export interface OutdoorMap extends MapBase {
+  format: 'outdoor';
+  relief?: MapRelief;
+  ground?: GroundWeights;
+  water?: WaterData;
+  roads?: RoadPath[];
+  stamps?: StampInstance[];
+  buildings?: BuildingInstance[];
+  objects: MapObjectInstance[];
+  areas?: Area[];
+}
+
+export type StoredMap = IndoorMap | OutdoorMap;
+
+export interface WaterData {
+  bodies: WaterBodyDef[];
+  mask: WaterMask;
+}
+
+/** Outdoor road spline (tile coordinates, y down on disk). */
+export interface RoadPath {
+  id: string;
+  name: string;
+  points: [number, number][];
+  width: number;
+  closed: boolean;
+  terrainId: string;
+  fadesIn?: boolean;
+  fadesOut?: boolean;
+  patchy?: boolean;
+  tags?: string[];
 }
 
 export interface MapFloor {
@@ -251,6 +309,8 @@ export interface Layer {
   definitionId?: string; // Reference to LayerDefinition (if from project template)
   /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
   floor?: string;
+  /** Optional Outliner group name on outdoor maps. */
+  group?: string;
 }
 
 /**
@@ -292,6 +352,7 @@ export interface MapObjectInstance {
   objectId: string; // The placed object (objects/*.object.json)
   x: number; // Pixel X coordinate of the object's top-left origin; may be negative for overhangs
   y: number; // Pixel Y coordinate of the object's top-left origin; may be negative for overhangs
+  group?: string; // Optional Outliner group name on outdoor maps
 }
 
 /** A building placed on a map: its footprint's north-west cell, in tiles. */
@@ -360,6 +421,8 @@ export interface EntityInstance {
   timeScope?: TimeScope;
   /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
   floor?: string;
+  /** Optional Outliner group name on outdoor maps. */
+  group?: string;
 }
 
 export interface TimeScope {

@@ -29,7 +29,7 @@ import {
   Tileset,
 } from '../types/schema';
 import { migrateMapToEncodedData } from './tileRef';
-import { deserializeMap } from './mapMigration';
+import { deserializeMap, type WireMap } from './mapMigration';
 import { assertUniqueResourceIds, resourceIdToFileStem } from './resourceIds';
 
 // Types for Web API fallback
@@ -225,7 +225,7 @@ export class FileSystemManager {
       resourceRegistry.location.folder,
       resourceRegistry.location.extension,
     );
-    return maps.map((map) => deserializeMap(migrateMapToEncodedData(map)));
+    return maps.map((map) => deserializeMap(migrateMapToEncodedData(map) as unknown as WireMap));
   }
 
   /**

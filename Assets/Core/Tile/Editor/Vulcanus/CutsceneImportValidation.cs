@@ -39,8 +39,8 @@ namespace Core.Tile.Editor.Vulcanus
                 if (path.StartsWith("Assets/", StringComparison.Ordinal) && path.EndsWith(".vmap", StringComparison.OrdinalIgnoreCase) &&
                     !CatalogAssetDiscovery.IsTestContent(path))
                 {
-                    var map = VulcanusImportHelpers.LoadDto<MapDto>(path);
-                    var triggers = map.SpatialPrimitives?.Triggers;
+                    var map = MapDtoLoader.Load(path);
+                    var triggers = map.Triggers;
                     if (triggers != null) foreach (var trigger in triggers)
                     {
                         if (trigger.Type != "cutscene") continue;

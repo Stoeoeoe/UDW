@@ -289,10 +289,8 @@ describe('baking a curated Wilderness Island', () => {
     });
     const roundTrip = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map))));
     expect(roundTrip.layers[0].groundWeights).toEqual(map.layers[0].groundWeights);
-    expect(roundTrip.layers[0].data).toEqual(map.layers[0].data);
-    expect(roundTrip.layers[1].objectInstances?.map(({ objectId }) => objectId)).toContain(
-      object.id,
-    );
+    const objectLayer = roundTrip.layers.find((layer) => layer.kind === 'object');
+    expect(objectLayer?.objectInstances?.map(({ objectId }) => objectId)).toContain(object.id);
     expect(roundTrip.entities.map(({ typeId }) => typeId)).toContain(entity.id);
     const roads = roundTrip.spatialPrimitives!.paths!;
     expect(roads).toHaveLength(3);
@@ -306,7 +304,8 @@ describe('baking a curated Wilderness Island', () => {
       landing.anchor.x * 16 + 8,
       (candidate.height - 1 - landing.anchor.y) * 16 + 8,
     ]);
-    expect(roundTrip.spatialPrimitives!.collisions!.length).toBeGreaterThan(0);
+    // Outdoor maps drop legacy baked cliff collision rectangles; runtime terrain owns cliff collision.
+    expect(roundTrip.spatialPrimitives!.collisions).toBeUndefined();
     expect(roundTrip.relief).toMatchObject({
       levels: candidate.elevation,
       slopes: candidate.slopes,

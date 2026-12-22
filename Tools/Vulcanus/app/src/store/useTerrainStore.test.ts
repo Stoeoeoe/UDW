@@ -22,7 +22,7 @@ beforeEach(async () => {
     rockTypes: ['terrain/rock.rocktype.json'], surfaces: ['terrain/sand.terrain.json'],
   });
   files.set('terrain/sand.terrain.json', {
-    id: 'test:sand', material: 'Sand', mapTerrainIds: ['sand'], tiles: 'assets/terrain/TestSand.png', farmable: false,
+    id: 'test:sand', material: 'Sand', mapTerrainIds: ['sand'], tiles: 'assets/terrain/TestSand.png',
     edgePriority: 0, variations: [], scatter: [], transitions: [],
   });
   files.set('terrain/rock.rocktype.json', TEST_ROCK_TYPE);

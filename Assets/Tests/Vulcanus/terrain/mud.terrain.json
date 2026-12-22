@@ -3,6 +3,5 @@
   "material": "Mud",
   "mapTerrainIds": [],
   "edgePriority": 3,
-  "tiles": "assets/terrain/MudTiles.png",
-  "farmable": true
+  "tiles": "assets/terrain/MudTiles.png"
 }

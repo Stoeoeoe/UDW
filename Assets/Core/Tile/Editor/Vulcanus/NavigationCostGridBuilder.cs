@@ -40,6 +40,41 @@ namespace Core.Tile.Editor.Vulcanus
                 NavigationBlockedCellsBuilder.Build(layers, tilesetsByIndex, objectsById, collisions, width, height, tileSize));
         }
 
+        /// <summary>
+        /// Bakes <see cref="NavigationCostGrid"/> for an outdoor map directly from objects and water (no dead tile
+        /// layers or legacy cliff collision rectangles).
+        /// </summary>
+        public static NavigationCostGrid BuildOutdoor(
+            IReadOnlyList<MapObjectInstanceDto> objects,
+            WaterDataDto water,
+            IReadOnlyDictionary<string, VulcanusObjectAsset> objectsById,
+            int width,
+            int height,
+            int tileSize)
+        {
+            var costs = new byte[width * height];
+            Array.Fill(costs, (byte)NavigationCostGrid.DefaultCost);
+
+            var claimed = new HashSet<(int, int)>();
+            foreach (var instance in objects ?? Array.Empty<MapObjectInstanceDto>())
+            {
+                var placed = objectsById[instance.ObjectId];
+                var originX = FloorDiv(instance.X, tileSize);
+                var originY = FloorDiv(instance.Y, tileSize);
+                foreach (var tile in placed.Tiles)
+                {
+                    var x = originX + tile.x;
+                    var y = originY + tile.y;
+                    if (!claimed.Add((x, y))) continue;
+                    if (placed.Tileset.TryGetTile(tile.tileIndex, out var vulcanusTile) && vulcanusTile.TryGetNavigationCost(out var cost))
+                        SetCost(costs, width, height, x, y, cost);
+                }
+            }
+
+            return new NavigationCostGrid(width, height, costs,
+                NavigationBlockedCellsBuilder.BuildOutdoor(objects, water, objectsById, width, height, tileSize));
+        }
+
         private static bool IsKind(LayerDto layer, params string[] kinds) =>
             kinds.Any(kind => string.Equals(layer.Kind, kind, StringComparison.OrdinalIgnoreCase));
 

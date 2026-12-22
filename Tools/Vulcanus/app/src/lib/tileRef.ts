@@ -103,6 +103,10 @@ export function buildTilesetRefsFromData(layers: { data?: (string | null)[][] }[
  * Migrate a map from string-based data to encoded data
  */
 export function migrateMapToEncodedData(map: MigratableMap): GameMap {
+  if ((map as { format?: string }).format === 'outdoor' || !Array.isArray(map.layers)) {
+    return map as unknown as GameMap;
+  }
+
   if (!map.tilesetRefs) {
     // Build tilesetRefs from data
     map.tilesetRefs = buildTilesetRefsFromData(map.layers as any);

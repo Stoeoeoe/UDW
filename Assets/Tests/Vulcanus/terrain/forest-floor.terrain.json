@@ -3,6 +3,5 @@
   "material": "ForestFloor",
   "mapTerrainIds": [],
   "edgePriority": 6,
-  "tiles": "assets/terrain/ForestFloorTiles.png",
-  "farmable": true
+  "tiles": "assets/terrain/ForestFloorTiles.png"
 }
