@@ -9,6 +9,18 @@
   "blockWidth": 0.8,
   "blockHeight": 1.9,
   "ramp": ["#3a1c1e", "#6a2e26", "#9a4a32", "#c27148", "#e2a473"],
+  "plants": 0,
+  "plantSize": 1,
+  "plantTrail": 1,
+  "plantGathering": 0.8,
+  "droppings": 0,
+  "droppingSize": 1,
+  "droppingOpacity": 0.55,
+  "stains": 0,
+  "stainColor": "#e8a070",
+  "droppingColor": "#f4f3ea",
+  "groundGrowth": 5,
+  "plantRamp": ["#1f2d16", "#36491c", "#566b28", "#83933c"],
   "outline": "#3a1c1e",
   "detail": "assets/terrain/RedVolcanicDetail.png"
 }

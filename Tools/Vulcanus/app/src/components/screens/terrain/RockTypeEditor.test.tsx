@@ -42,6 +42,18 @@ describe('the rock type editor', () => {
     expect(screen.getByRole('alert').textContent).toContain('ledge 0–0.9');
   });
 
+  it('edits the plants, droppings and foot', () => {
+    show();
+    fireEvent.change(screen.getByLabelText('Share of rocks with plants (0–1)'), { target: { value: '0.4' } });
+    fireEvent.change(screen.getByLabelText('Share of rocks with bird droppings (0–1)'), { target: { value: '0.2' } });
+    fireEvent.change(screen.getByLabelText('Plants, lightest'), { target: { value: '#a0b040' } });
+    expect(rock()).toMatchObject({ plants: 0.4, droppings: 0.2 });
+    expect(rock().plantRamp[3]).toBe('#a0b040');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Ground grows up the foot, in pixels (0–12)'), { target: { value: '2.5' } });
+    expect(screen.getByRole('alert').textContent).toContain('whole texels');
+  });
+
   it('creates a new rock type from the open one and opens it', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'New rock type from this' }));

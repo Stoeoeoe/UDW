@@ -9,6 +9,18 @@
   "blockWidth": 1.4,
   "blockHeight": 1.5,
   "ramp": ["#46484c", "#70726c", "#9c9a8a", "#c4bea6", "#e6dec4"],
+  "plants": 0.3,
+  "plantSize": 1,
+  "plantTrail": 1,
+  "plantGathering": 0.8,
+  "droppings": 0.1,
+  "droppingSize": 1,
+  "droppingOpacity": 0.55,
+  "stains": 0.4,
+  "stainColor": "#f2ecd8",
+  "droppingColor": "#f4f3ea",
+  "groundGrowth": 5,
+  "plantRamp": ["#1f2d16", "#36491c", "#566b28", "#83933c"],
   "outline": "#46484c",
   "detail": "assets/terrain/LimestoneDetail.png"
 }

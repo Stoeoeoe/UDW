@@ -35,8 +35,7 @@ const EDGE_TRIM = 7;
 /** The radius the silhouette's corners are rounded to, in texels, so the mesh's square corners do not show. */
 const ROUNDED = 3;
 
-/** How far up a rock's foot the ground reaches, in texels, at least and at most, and how much further the foot is dark. */
-const GROWN = [1, 5];
+/** How much further than the ground grows up it a rock's foot is dark, in texels. */
 const FOOT_SHADE = 4;
 /** The light left on the ground where it meets a rock, and on the rock just above the ground. */
 const CONTACT = 0.62;
@@ -152,7 +151,7 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
     const waters = [POND_COLOR, SEA_COLOR].map((water) => [...srgbBytes(water)].slice(0, 3));
     const dry = (index: number) =>
       !waters.some((water) => water.every((value, axis) => Math.abs(painted![4 * index + axis] - value) <= 2));
-    if (painted) growGround(color, painted, width, height,
+    if (painted) growGround(color, painted, width, height, (index) => rock.types[ids[4 * index] - 1].groundGrowth,
       (index) => surface[index] === 1 && ids[4 * index + 2] > 150 && dry(index),
       (index) => !surface[index]);
     // The silhouette: every empty pixel beside the rock, but for its foot, takes the outline colour of the type beside it.
@@ -208,11 +207,11 @@ function roundCorners(solid: Uint8ClampedArray, width: number, height: number, r
 }
 
 /**
- * Lets the ground reach up a rock's `foot` where it ends on `open` ground, in uneven tufts a few texels high in the
+ * Lets the ground reach up a rock's `foot` where it ends on `open` ground, in uneven tufts up to `growth` texels high in the
  * ground's own colours (`painted`), darker towards the rock, and darkens the rock just above them, so it stands in the ground and not on it.
  */
 function growGround(color: Uint8ClampedArray, painted: Uint8ClampedArray, width: number, height: number,
-  foot: (index: number) => boolean, open: (index: number) => boolean) {
+  growth: (index: number) => number, foot: (index: number) => boolean, open: (index: number) => boolean) {
   for (let x = 0; x < width; x++)
     for (let y = height - 2; y >= 0; y--) {
       const bottom = y * width + x;
@@ -220,7 +219,8 @@ function growGround(color: Uint8ClampedArray, painted: Uint8ClampedArray, width:
       // Low swells a few texels wide, with single blades standing out of them.
       const swell = fractalNoise(x / 5, y / 5, 401, 1) * 0.5 + 0.5;
       const blade = lattice(x, y >> 2, 409) > 0.4 ? 1 : 0;
-      const grown = Math.min(GROWN[1], GROWN[0] + Math.floor(swell * (GROWN[1] - GROWN[0])) + blade);
+      const most = growth(bottom);
+      const grown = Math.min(most, 1 + Math.floor(swell * (most - 1)) + blade);
       for (let up = 0; up < grown + FOOT_SHADE && y - up >= 0; up++) {
         const index = bottom - up * width;
         if (!foot(index)) break;

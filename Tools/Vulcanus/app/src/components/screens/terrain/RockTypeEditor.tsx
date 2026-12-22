@@ -18,6 +18,19 @@ const SHAPE: { key: 'layerHeight' | 'ledge' | 'layerWander' | 'warp' | 'crags' |
   { key: 'blockHeight', label: 'Rock height in tiles (0.25–4)', min: 0.25, max: 4 },
 ];
 
+/** What covers the rock, with labels and allowed ranges. */
+const COVER: { key: 'plants' | 'plantGathering' | 'plantSize' | 'plantTrail' | 'stains' | 'droppings' | 'droppingSize' | 'droppingOpacity' | 'groundGrowth'; label: string; min: number; max: number; step?: number }[] = [
+  { key: 'plants', label: 'Share of rocks with plants (0–1)', min: 0, max: 1 },
+  { key: 'plantGathering', label: 'Plants gather in patches (0–1)', min: 0, max: 1 },
+  { key: 'plantSize', label: 'Plant size (0.25–3, usually 1)', min: 0.25, max: 3 },
+  { key: 'plantTrail', label: 'How far plants trail (0–4, usually 1)', min: 0, max: 4 },
+  { key: 'stains', label: 'Share of rocks with mineral stains (0–1)', min: 0, max: 1 },
+  { key: 'droppings', label: 'Share of rocks with bird droppings (0–1)', min: 0, max: 1 },
+  { key: 'droppingSize', label: 'Dropping size (0.25–3, usually 1)', min: 0.25, max: 3 },
+  { key: 'droppingOpacity', label: 'Dropping opacity (0–1)', min: 0, max: 1 },
+  { key: 'groundGrowth', label: 'Ground grows up the foot, in pixels (0–12)', min: 0, max: 12, step: 1 },
+];
+
 /** Edits a rock type: its name, shape, colours and detail sprite, beside a sample of it baked as the game shows it. */
 export function RockTypeEditor({ typeId }: { typeId: string }) {
   const type = useTerrainStore((state) => state.palette?.rockTypes?.find((entry) => entry.id === typeId))!;
@@ -76,6 +89,16 @@ export function RockTypeEditor({ typeId }: { typeId: string }) {
             </label>
           ))}
         </SimpleGrid>
+        <Text fontWeight="bold">Plants, stains and foot</Text>
+        <SimpleGrid columns={{ base: 1, lg: 2 }} gap={3}>
+          {COVER.map(({ key, label, min, max, step = 0.05 }) => (
+            <label key={key}>
+              <Text fontSize="sm">{label}</Text>
+              <Input size="sm" type="number" step={step} min={min} max={max} value={type[key]}
+                onChange={(event) => edit({ [key]: Number(event.target.value) })} />
+            </label>
+          ))}
+        </SimpleGrid>
         <Text fontWeight="bold">Colours</Text>
         <Flex gap={3} wrap="wrap" align="end">
           {type.ramp.map((shade, i) => (
@@ -85,6 +108,23 @@ export function RockTypeEditor({ typeId }: { typeId: string }) {
                 onChange={(event) => edit({ ramp: type.ramp.map((entry, j) => j === i ? event.target.value : entry) })} />
             </label>
           ))}
+          {type.plantRamp.map((shade, i) => (
+            <label key={`plant ${i}`}>
+              <Text fontSize="xs">{i === 0 ? 'Plants, darkest' : i === 3 ? 'Plants, lightest' : `Plants ${i + 1}`}</Text>
+              <Input size="sm" w="16" p={1} type="color" value={shade}
+                onChange={(event) => edit({ plantRamp: type.plantRamp.map((entry, j) => j === i ? event.target.value : entry) })} />
+            </label>
+          ))}
+          <label>
+            <Text fontSize="xs">Stains</Text>
+            <Input size="sm" w="16" p={1} type="color" value={type.stainColor}
+              onChange={(event) => edit({ stainColor: event.target.value })} />
+          </label>
+          <label>
+            <Text fontSize="xs">Droppings</Text>
+            <Input size="sm" w="16" p={1} type="color" value={type.droppingColor}
+              onChange={(event) => edit({ droppingColor: event.target.value })} />
+          </label>
           <label>
             <Text fontSize="xs">Outline</Text>
             <Input size="sm" w="16" p={1} type="color" value={type.outline} onChange={(event) => edit({ outline: event.target.value })} />
