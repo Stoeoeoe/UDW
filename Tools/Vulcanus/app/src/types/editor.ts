@@ -185,6 +185,9 @@ export type ToolType =
   | 'waterFlowErase' // Click a current to remove it
   | 'elevationBrush'
   | 'elevationMountain' // Grows rock while held; a right-click lowers it
+  | 'elevationFlatten' // Evens rock out to the height the stroke starts at
+  | 'elevationSetLevel' // Brings rock to a chosen level, adding it where there is none
+  | 'elevationSmooth' // Softens rock's bumps and steps
   | 'elevationRamp'
   | 'elevationLadder'
   | 'elevationErase';

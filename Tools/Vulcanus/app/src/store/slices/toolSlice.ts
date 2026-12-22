@@ -1,6 +1,7 @@
 import type { EditorSliceCreator } from '../editorSliceCreator';
 import { ToolType, EditorMode, EditorState } from '../../types/editor';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
+import { MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../lib/rockHeights';
 import type { MapRelief } from '../../types/schema';
 import {
   buildTerrainGridFromLayer,
@@ -24,11 +25,13 @@ export interface ToolSlice {
   elevationLevel: number;
   elevationRadius: number;
   elevationRampDirection: RampDirection;
-  /** The Mountain brush: radius in tiles; strength from 0.05 to 1, where 1 grows four levels a second; hardness, the share of the radius at full strength. */
+  /** The rock brushes: radius in tiles; strength from 0.05 to 1, where 1 grows the Mountain brush's rock four levels a second; hardness, the share of the radius at full strength. */
   mountainRadius: number;
   mountainStrength: number;
   mountainHardness: number;
-  /** The rock type id the Mountain brush raises; null for the terrain palette's first. */
+  /** The level the Set level brush brings rock to. */
+  mountainLevel: number;
+  /** The rock type id the rock brushes raise; null for the terrain palette's first. */
   mountainRockType: string | null;
   /** The current map's relief as the level brush stroke being drawn leaves it; null outside a stroke. */
   elevationDraft: MapRelief | null;
@@ -82,6 +85,7 @@ export interface ToolSlice {
   setMountainStrength: (strength: number) => void;
   setMountainHardness: (hardness: number) => void;
   setMountainRockType: (id: string) => void;
+  setMountainLevel: (level: number) => void;
   setElevationDraft: (relief: MapRelief | null) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
@@ -116,6 +120,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   mountainRadius: 3,
   mountainStrength: 0.25,
   mountainHardness: 0.3,
+  mountainLevel: 4,
   mountainRockType: null,
   elevationDraft: null,
   hoveredTile: null,
@@ -183,6 +188,10 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setMountainRockType: (id) =>
     set((state) => {
       state.mountainRockType = id;
+    }),
+  setMountainLevel: (level) =>
+    set((state) => {
+      state.mountainLevel = Math.min(MAX_ROCK_HEIGHT / TEXELS_PER_TILE, Math.max(0, level));
     }),
 
   setEntitySnapMode: (mode) =>

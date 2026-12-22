@@ -163,6 +163,7 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
     return sum > 0;
   };
   const seed = hashText(map.id);
+  const { east: warpEast, north: warpNorth, wander: wanderNoise, crag: cragNoise } = mapNoise(seed, columns, rows);
   const step = 1 / ROCK_GRID;
   // The shape is read a little to one side of each point, so its outline is ragged, not the painted curve.
   const shape = new Float32Array(columns * rows);
@@ -177,17 +178,16 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
     for (let column = 0; column < columns; column++) {
       const index = row * columns + column;
       const offset = index * count;
-      const [x, y] = [column * step, row * step];
       if (!shareAt(column, row, weights, offset)) weights.fill(1 / count, offset, offset + count);
       let warp = 0;
       for (let t = 0; t < count; t++) warp += weights[offset + t] * types[t].warp;
-      const across = column + warp * ROCK_GRID * fractalNoise(x * 0.5, y * 0.5, seed + 2, 2);
-      const along = row + warp * ROCK_GRID * fractalNoise(x * 0.5, y * 0.5, seed + 3, 2);
+      const across = column + warp * ROCK_GRID * warpEast[index];
+      const along = row + warp * ROCK_GRID * warpNorth[index];
       shape[index] = between(tops, across, along);
       painted[index] = between(tops, column, row);
       reach[index] = between(excess, across, along);
       shareAt(across, along, weights, offset);
-      const noise = fractalNoise(x * 0.6, y * 0.6, seed, 2);
+      const noise = wanderNoise[index];
       for (let t = 0; t < count; t++) wanders[offset + t] = noise * types[t].layerWander * types[t].layerHeight;
     }
 
@@ -223,10 +223,9 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
       const tile = Math.min(Math.floor(row / ROCK_GRID), height - 1) * width + Math.min(Math.floor(column / ROCK_GRID), width - 1);
       // Over the sea there is no ground to show.
       broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= layerHeight && relief.levels[tile] >= 0);
-      const [x, y] = [column * step, row * step];
       // Crags mostly on the faces, shallower where the rock is thin, so its rim breaks up too but gentle tops stay calm.
       const ragged = layered * broken
-        + (0.25 + 0.75 * layered) * Math.min(1, reach[index] * 2) * crags * fractalNoise(x * 0.8, y * 0.8, seed + 1, 2);
+        + (0.25 + 0.75 * layered) * Math.min(1, reach[index] * 2) * crags * cragNoise[index];
       // Low rock is lifted, so the mountain ends in a small wall, not in a film on the ground or the sea.
       const thickness = shape[index] + ragged - floor;
       const top = floor + thickness + LOW_LIFT * smoothstep(THIN / 2, 2 * THIN, thickness) * (1 - smoothstep(0.6, 1.6, thickness));
@@ -255,6 +254,17 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
   keepEnclosed(above, rock, columns, rows);
   sink(heights, faces, above, rock, weights, count, columns, rows, seed);
   return { types, columns, rows, heights, faces, standing, rocks, above, rock, mountains, broadTop, weights, wander: wanders, layered: layering };
+}
+
+interface MapNoise { seed: number; columns: number; rows: number; east: Float64Array; north: Float64Array; wander: Float64Array; crag: Float64Array }
+let latestNoise: MapNoise | null = null;
+
+/** The noise a map's rock is shaped by at each grid point. It follows only the map, so it is kept while that map is edited. */
+function mapNoise(seed: number, columns: number, rows: number): MapNoise {
+  if (latestNoise?.seed === seed && latestNoise.columns === columns && latestNoise.rows === rows) return latestNoise;
+  const field = (size: number, salt: number) => Float64Array.from({ length: columns * rows }, (_, index) =>
+    fractalNoise(((index % columns) / ROCK_GRID) * size, (Math.floor(index / columns) / ROCK_GRID) * size, seed + salt, 2));
+  return latestNoise = { seed, columns, rows, east: field(0.5, 2), north: field(0.5, 3), wander: field(0.6, 0), crag: field(0.8, 1) };
 }
 
 /** For each point of rock, how high the connected rock it is part of rises `above` the ground at most; 0 elsewhere. */
@@ -290,9 +300,11 @@ function coverTerraces(heights: Float32Array, above: Float32Array, rock: Uint8Ar
   const reach = Math.round(TERRACE_COVER * ROCK_GRID);
   const [before, was] = [heights.slice(), rock.slice()];
   const ground = before.map((height, index) => height - above[index]);
+  const highest = highestNear(ground.map((height, index) => was[index] ? height : -Infinity), columns, rows, reach);
   for (let row = 0; row < rows; row++)
     for (let column = 0; column < columns; column++) {
       const index = row * columns + column;
+      if (highest[index] < ground[index] + 0.5) continue;
       let top = before[index];
       let from = -1;
       for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r++)
@@ -445,6 +457,25 @@ function keepBroad(field: Uint8Array, columns: number, rows: number, reach: numb
       if (whole) for (let r = row - reach; r <= row + reach; r++) kept.fill(1, r * columns + column - reach, r * columns + column + reach + 1);
     }
   field.set(kept);
+}
+
+/** The highest value of a row-major field up to `reach` points away, across and north. */
+function highestNear(field: Float32Array, columns: number, rows: number, reach: number): Float32Array {
+  const across = new Float32Array(field.length);
+  const both = new Float32Array(field.length);
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      let highest = -Infinity;
+      for (let c = Math.max(0, column - reach); c <= Math.min(columns - 1, column + reach); c++) highest = Math.max(highest, field[row * columns + c]);
+      across[row * columns + column] = highest;
+    }
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      let highest = -Infinity;
+      for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r++) highest = Math.max(highest, across[r * columns + column]);
+      both[row * columns + column] = highest;
+    }
+  return both;
 }
 
 /** Averages each cell of a row-major field with those up to `radius` cells away across, then north, in place. */

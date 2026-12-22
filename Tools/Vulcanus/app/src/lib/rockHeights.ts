@@ -7,6 +7,13 @@ export const TEXELS_PER_TILE = 16;
 /** The highest rock may stand, in texels from level 0: 32 levels. */
 export const MAX_ROCK_HEIGHT = 32 * TEXELS_PER_TILE;
 
+const ROCK_BRUSHES: ReadonlySet<string> = new Set(['elevationMountain', 'elevationFlatten', 'elevationSetLevel', 'elevationSmooth']);
+
+/** Whether the tool is one of the brushes that shape rock while they are held. */
+export function isRockBrush(tool: string): boolean {
+  return ROCK_BRUSHES.has(tool);
+}
+
 /** Stored form of a relief's rock heights: the cells' heights as [value, run, value, run, ...] runs. */
 export interface WireRockHeights {
   cellsPerTile: number;
@@ -106,10 +113,30 @@ export function groundTexels(relief: MapRelief, width: number, height: number): 
   return ground;
 }
 
+/** Where a rock brush works: its middle in cells from the north-west, its radius in cells, and the share of it at full reach (0 to below 1). */
+export interface RockBrush {
+  centre: { x: number; y: number };
+  radius: number;
+  hardness: number;
+}
+
+/** Visits every cell under the brush with how strongly it reaches it, from 1 at the middle to 0 at the radius. */
+function underBrush(cells: number, cellsWide: number, { centre, radius, hardness }: RockBrush,
+  visit: (index: number, reach: number, cx: number, cy: number) => void) {
+  const cellsHigh = cells / cellsWide;
+  const inner = radius * hardness;
+  for (let cy = Math.max(0, Math.floor(centre.y - radius)); cy <= Math.min(cellsHigh - 1, Math.ceil(centre.y + radius)); cy++)
+    for (let cx = Math.max(0, Math.floor(centre.x - radius)); cx <= Math.min(cellsWide - 1, Math.ceil(centre.x + radius)); cx++) {
+      const distance = Math.hypot(cx + 0.5 - centre.x, cy + 0.5 - centre.y);
+      if (distance >= radius) continue;
+      const t = distance <= inner ? 1 : (radius - distance) / (radius - inner);
+      visit(cy * cellsWide + cx, t * t * (3 - 2 * t), cx, cy);
+    }
+}
+
 /**
- * One step of the Mountain brush on exact (unrounded) rock heights round a point given in cells from the north-west.
- * `amount` texels are added at full reach (taken away when negative), fading to none at the radius; `hardness` (0 to
- * below 1) is the share of the radius at full reach. Raised rock starts from the ground's top; rock lowered to the
+ * One step of the Mountain brush on exact (unrounded) rock heights. `amount` texels are added at full reach (taken away
+ * when negative), fading to none at the radius. Raised rock starts from the ground's top; rock lowered to the
  * ground or below is gone. Raising stamps `type` into `types`, the stored types, on cells it raises to at least a
  * stored texel, across the brush's stronger half or where they had none, so a soft rim does not repaint a neighbour.
  * Returns whether a type changed.
@@ -118,35 +145,75 @@ export function brushRockHeights(
   exact: Float32Array,
   ground: Float32Array,
   cellsWide: number,
-  centre: { x: number; y: number },
-  radius: number,
-  hardness: number,
+  brush: RockBrush,
   amount: number,
   types: string[],
   type: string,
 ): boolean {
   let changed = false;
-  const cellsHigh = exact.length / cellsWide;
-  const inner = radius * hardness;
-  for (let cy = Math.max(0, Math.floor(centre.y - radius)); cy <= Math.min(cellsHigh - 1, Math.ceil(centre.y + radius)); cy++)
-    for (let cx = Math.max(0, Math.floor(centre.x - radius)); cx <= Math.min(cellsWide - 1, Math.ceil(centre.x + radius)); cx++) {
-      const distance = Math.hypot(cx + 0.5 - centre.x, cy + 0.5 - centre.y);
-      if (distance >= radius) continue;
-      const t = distance <= inner ? 1 : (radius - distance) / (radius - inner);
-      const reach = t * t * (3 - 2 * t);
-      const index = cy * cellsWide + cx;
-      if (amount > 0) {
-        exact[index] = Math.min(MAX_ROCK_HEIGHT, Math.max(exact[index], ground[index]) + amount * reach);
-        if (exact[index] >= 0.5 && types[index] !== type && (reach >= 0.5 || !types[index])) {
-          types[index] = type;
-          changed = true;
-        }
-      } else if (exact[index] > ground[index]) {
-        const lowered = exact[index] + amount * reach;
-        exact[index] = lowered > ground[index] ? lowered : 0;
+  underBrush(exact.length, cellsWide, brush, (index, reach) => {
+    if (amount > 0) {
+      exact[index] = Math.min(MAX_ROCK_HEIGHT, Math.max(exact[index], ground[index]) + amount * reach);
+      if (exact[index] >= 0.5 && types[index] !== type && (reach >= 0.5 || !types[index])) {
+        types[index] = type;
+        changed = true;
       }
+    } else if (exact[index] > ground[index]) {
+      const lowered = exact[index] + amount * reach;
+      exact[index] = lowered > ground[index] ? lowered : 0;
     }
+  });
   return changed;
+}
+
+/**
+ * Brings rock under the brush up or down to `target` texels, by at most `amount` at full reach. Rock brought to the
+ * ground or below is gone. With a `type`, bare ground below the target is raised too, as rock of that type; rock
+ * already there keeps its own.
+ */
+export function levelRockHeights(
+  exact: Float32Array,
+  ground: Float32Array,
+  cellsWide: number,
+  brush: RockBrush,
+  amount: number,
+  target: number,
+  types: string[],
+  type: string | null,
+) {
+  underBrush(exact.length, cellsWide, brush, (index, reach) => {
+    const isRock = exact[index] > ground[index];
+    if (!isRock && (type === null || target <= ground[index])) return;
+    const from = Math.max(exact[index], ground[index]);
+    const height = from + Math.max(-amount * reach, Math.min(amount * reach, target - from));
+    exact[index] = height > ground[index] ? height : 0;
+    if (type !== null && !types[index] && exact[index] >= 0.5) types[index] = type;
+  });
+}
+
+/** Cells each way whose rock a smoothed cell is averaged over. */
+const SMOOTH_REACH = 2;
+
+/**
+ * Moves rock under the brush towards the average of the rock around it, by `share` (0 to 1) at full reach. Bare ground
+ * does not count, so the rock keeps its outline and its cliffs at the edge.
+ */
+export function smoothRockHeights(exact: Float32Array, ground: Float32Array, cellsWide: number, brush: RockBrush, share: number) {
+  const before = exact.slice();
+  const cellsHigh = exact.length / cellsWide;
+  underBrush(exact.length, cellsWide, brush, (index, reach, cx, cy) => {
+    if (before[index] <= ground[index]) return;
+    let [sum, count] = [0, 0];
+    for (let y = Math.max(0, cy - SMOOTH_REACH); y <= Math.min(cellsHigh - 1, cy + SMOOTH_REACH); y++)
+      for (let x = Math.max(0, cx - SMOOTH_REACH); x <= Math.min(cellsWide - 1, cx + SMOOTH_REACH); x++) {
+        const near = y * cellsWide + x;
+        if (before[near] <= ground[near]) continue;
+        sum += before[near];
+        count++;
+      }
+    const height = before[index] + (sum / count - before[index]) * share * reach;
+    exact[index] = height > ground[index] ? height : 0;
+  });
 }
 
 /** Writes exact rock heights as whole texels, clearing the type of cells left without rock; whether a height changed. */

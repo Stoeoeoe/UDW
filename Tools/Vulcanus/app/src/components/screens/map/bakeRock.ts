@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   CAMERA_DISTANCE,
   gameLit,
@@ -331,7 +332,10 @@ export async function exportRock(map: GameMap, folder: string) {
   try {
     const { view, color, surface, inked, depth, normal, heights } = await drawRock(geometry, rock,
       { texture: ground.texture, width: map.width, height: map.height });
-    const shown = shownGeometry(geometry, view, outlineFaces(view, surface, inked, depth));
+    const separate = shownGeometry(geometry, view, outlineFaces(view, surface, inked, depth));
+    // Neighbouring triangles share their corners, which makes the file several times smaller.
+    const shown = mergeVertices(separate);
+    separate.dispose();
     const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(shown), { binary: true }) as ArrayBuffer;
     shown.dispose();
     const manifest = { mapId: map.id, pixelsPerTile: ROCK_TEXELS, heights: heights.corner };

@@ -21,51 +21,64 @@ export function buildRockGeometry(rock: RockSurface) {
   const { columns, rows, heights, faces, standing, broadTop, weights, wander } = rock;
   const count = rock.types.length;
   const step = 1 / ROCK_GRID;
-  const positions: number[] = [];
-  const normals: number[] = [];
   // Each point's facing from its neighbours' heights (x east, y up, z south), so faces shade smoothly across the grid's
   // triangles instead of triangle by triangle.
   const at = (column: number, row: number) =>
     faces[Math.min(Math.max(row, 0), rows - 1) * columns + Math.min(Math.max(column, 0), columns - 1)];
-  const facing = (column: number, row: number) => {
-    const east = (at(column + 4, row) - at(column - 4, row)) / (8 * step);
-    const north = (at(column, row + 4) - at(column, row - 4)) / (8 * step);
-    const length = Math.hypot(east, 1, north);
-    return [-east / length, 1 / length, north / length];
-  };
-  const above: number[] = [];
-  const stands: number[] = [];
-  const tops: number[] = [];
-  const typed: number[][] = rock.types.map(() => []);
+  const isRock = (index: number) => rock.rock[index] === 1;
+  let squares = 0;
   for (let row = 0; row + 1 < rows; row++)
     for (let column = 0; column + 1 < columns; column++) {
-      const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => [column + dx, row + dy, (row + dy) * columns + column + dx]);
-      if (!corners.some(([, , index]) => rock.rock[index])) continue;
-      const top = Number(corners.filter(([, , index]) => broadTop[index]).length >= 3
-        && !corners.some(([, , index]) => standing[index] && !broadTop[index]));
-      // South-west, south-east, north-east, then south-west, north-east, north-west: wound to face up.
-      for (const corner of [0, 1, 2, 0, 2, 3]) {
-        const [x, north, index] = corners[corner];
-        positions.push(x * step, heights[index] + LIFT, -north * step);
-        normals.push(...facing(x, north));
-        above.push(rock.above[index]);
-        stands.push(standing[index]);
-        tops.push(top);
+      const index = row * columns + column;
+      if (isRock(index) || isRock(index + 1) || isRock(index + columns) || isRock(index + columns + 1)) squares++;
+    }
+  // Filled in place: this runs on every step of a brush stroke.
+  const vertices = squares * 6;
+  const [positions, normals] = [new Float32Array(vertices * 3), new Float32Array(vertices * 3)];
+  const [above, stands, tops] = [new Float32Array(vertices), new Float32Array(vertices), new Float32Array(vertices)];
+  const typed = rock.types.map(() => new Float32Array(vertices * 3));
+  // South-west, south-east, north-east, then south-west, north-east, north-west: wound to face up.
+  const [cornersEast, cornersNorth] = [[0, 1, 1, 0, 1, 0], [0, 0, 1, 0, 1, 1]];
+  let vertex = 0;
+  for (let row = 0; row + 1 < rows; row++)
+    for (let column = 0; column + 1 < columns; column++) {
+      const square = row * columns + column;
+      const [a, b, c, d] = [square, square + 1, square + columns + 1, square + columns];
+      if (!isRock(a) && !isRock(b) && !isRock(c) && !isRock(d)) continue;
+      const raised = (index: number) => standing[index] && !broadTop[index];
+      const top = Number(broadTop[a] + broadTop[b] + broadTop[c] + broadTop[d] >= 3 && !raised(a) && !raised(b) && !raised(c) && !raised(d));
+      for (let corner = 0; corner < 6; corner++, vertex++) {
+        const [x, north] = [column + cornersEast[corner], row + cornersNorth[corner]];
+        const index = north * columns + x;
+        positions[3 * vertex] = x * step;
+        positions[3 * vertex + 1] = heights[index] + LIFT;
+        positions[3 * vertex + 2] = -north * step;
+        const eastward = (at(x + 4, north) - at(x - 4, north)) / (8 * step);
+        const northward = (at(x, north + 4) - at(x, north - 4)) / (8 * step);
+        const length = Math.hypot(eastward, 1, northward);
+        normals[3 * vertex] = -eastward / length;
+        normals[3 * vertex + 1] = 1 / length;
+        normals[3 * vertex + 2] = northward / length;
+        above[vertex] = rock.above[index];
+        stands[vertex] = standing[index];
+        tops[vertex] = top;
         let before = 0;
         for (let t = 0; t < count; t++) {
           const weight = weights[index * count + t];
-          typed[t].push(weight, before, wander[index * count + t]);
+          typed[t][3 * vertex] = weight;
+          typed[t][3 * vertex + 1] = before;
+          typed[t][3 * vertex + 2] = wander[index * count + t];
           before += weight;
         }
       }
     }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('above', new THREE.Float32BufferAttribute(above, 1));
-  geometry.setAttribute('stands', new THREE.Float32BufferAttribute(stands, 1));
-  geometry.setAttribute('top', new THREE.Float32BufferAttribute(tops, 1));
-  typed.forEach((values, t) => geometry.setAttribute(`type${t}`, new THREE.Float32BufferAttribute(values, 3)));
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('above', new THREE.BufferAttribute(above, 1));
+  geometry.setAttribute('stands', new THREE.BufferAttribute(stands, 1));
+  geometry.setAttribute('top', new THREE.BufferAttribute(tops, 1));
+  typed.forEach((values, t) => geometry.setAttribute(`type${t}`, new THREE.BufferAttribute(values, 3)));
   return geometry;
 }
 

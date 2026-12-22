@@ -11,23 +11,25 @@ import {
   buildPlacedThings,
   disposePlaced,
   loadBakedExterior,
-  onSurface as onSurfaceAt,
   placeBakedExterior,
   type BakedExterior,
 } from '../../../lib/mapGamePlaced';
 import { buildToolPreview } from '../../../lib/mapGamePreview';
-import { buildTerrainMarks, buildTerrainToolPreview } from '../../../lib/mapGameMarks';
+import { buildTerrainMarks, buildTerrainToolPreview, type HeightAt } from '../../../lib/mapGameMarks';
 import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { projectGameLight, type GameLight } from '../../../lib/gameLight';
 import { buildRockGeometry, loadRockDetails, rockMaterials, type RockGround } from '../../../lib/rockArt';
-import { rockSurface, type RockSurface } from '../../../lib/rockMesh';
+import { ROCK_GRID, rockSurface, type RockSurface } from '../../../lib/rockMesh';
+import { isRockBrush } from '../../../lib/rockHeights';
+import { disposePart, withoutMountains } from '../../../lib/rockMountains';
+import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
 import { bakeRock, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { loadGroundPalette } from '../../../lib/groundArt';
 import type { GroundPalette } from '../../../lib/groundPaint';
-import { MapGroundTexture } from '../../../lib/mapGroundTexture';
+import { MapGroundTexture, type GroundBlock } from '../../../lib/mapGroundTexture';
 import { CaptionText } from '../../common/Typography';
 import type { Map as GameMap } from '../../../types/schema';
 import type { MapToolInput } from './useMapTools';
@@ -41,6 +43,9 @@ const BRUSH_TOOLS = new Set([
   'terrain',
   'elevationBrush',
   'elevationMountain',
+  'elevationFlatten',
+  'elevationSetLevel',
+  'elevationSmooth',
   'elevationRamp',
   'elevationLadder',
   'elevationErase',
@@ -99,10 +104,33 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // A map with rock shows once the terrain palette, which holds the rock types, has loaded.
   const terrainPalette = useTerrainStore((state) => state.palette);
   const rockTypes = terrainPalette?.rockTypes;
-  const map = useMemo(() => {
+  const latestMap = useMemo(() => {
     if (savedMap?.relief?.rockHeights && !rockTypes) return null;
     return savedMap && elevationDraft ? { ...savedMap, relief: elevationDraft } : savedMap;
   }, [savedMap, elevationDraft, rockTypes]);
+  const activeTool = useEditorStore((state) => state.activeTool);
+  // Finishing the rock and the ground takes too long to keep up with a brush stroke. Until no stroke has changed the
+  // elevation for a moment, the view keeps both as they were last finished and draws a sketch of the changed mountains.
+  const [settledMap, setSettledMap] = useState<GameMap | null>(null);
+  const sketching = (activeTool === 'elevationBrush' || isRockBrush(activeTool)) && !!latestMap?.relief && settledMap?.id === latestMap.id
+    && settledMap.relief !== latestMap.relief;
+  const map = sketching ? settledMap : latestMap;
+  // The rock brushes leave the terrain under the rock alone.
+  const terrainMap = isRockBrush(activeTool) ? map : latestMap;
+  useEffect(() => {
+    if (sketching && elevationDraft) return;
+    const timer = setTimeout(() => setSettledMap(latestMap), sketching ? ROCK_SETTLE_DELAY : 0);
+    return () => clearTimeout(timer);
+  }, [latestMap, sketching, elevationDraft]);
+  const sketch = useMemo(
+    () => (sketching && latestMap?.relief?.rockHeights && settledMap && rockTypes ? sketchRock(latestMap, settledMap, rockTypes) : null),
+    [sketching, latestMap, settledMap, rockTypes],
+  );
+  useEffect(() => () => sketch?.geometry.dispose(), [sketch]);
+  const heightAt = useCallback(
+    (x: number, north: number) => (sketch ? sketch.heightAt(x, north) : terrainMap ? surfaceHeight(terrainMap, x, north) : 0),
+    [sketch, terrainMap],
+  );
   // Bumped while water is painted: the painted pixels are in the water layer's bitmap, not yet in the map.
   const waterPaintRevision = useEditorStore((state) => state.waterPaintRevision);
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
@@ -121,7 +149,6 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   });
   const setHoveredTile = useEditorStore((state) => state.setHoveredTile);
   const setShowGameView = useEditorStore((state) => state.setShowGameView);
-  const activeTool = useEditorStore((state) => state.activeTool);
   const selectedLayerId = useEditorStore((state) => state.selectedLayerId);
   const opened = useRef(false);
   const host = useRef<HTMLDivElement>(null);
@@ -178,10 +205,10 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   );
 
   const mesh = useMemo(
-    () => (map ? buildMapGameMesh(map, terrainTypes, tileSize) : null),
+    () => (terrainMap ? buildMapGameMesh(terrainMap, terrainTypes, tileSize) : null),
     // The revision is read through the water bitmaps the mesh colours its water from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [map, terrainTypes, tileSize, waterPaintRevision],
+    [terrainMap, terrainTypes, tileSize, waterPaintRevision],
   );
 
   useEffect(() => {
@@ -204,8 +231,8 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   }, [activeTool, selectedLayerId, setShowGameView]);
 
   useEffect(() => {
-    if (map && mesh) view.current?.show(mesh, map, tileSize);
-  }, [map, mesh, tileSize]);
+    if (terrainMap && mesh) view.current?.show(mesh, terrainMap, tileSize);
+  }, [terrainMap, mesh, tileSize]);
 
   // The ground's art, painted as the game paints it, once the terrain palette and its art have loaded. Until then, or
   // where the palette cannot paint the map, the tops show flat colours.
@@ -228,14 +255,20 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // The painted ground as the rock's broad tops show it: a new value whenever it was painted again.
   const [rockGround, setRockGround] = useState<RockGround | null>(null);
   useEffect(() => {
-    if (!map || !groundPalette) return;
+    if (!map || !groundPalette || sketching) return;
     if (ground.current?.width !== map.width || ground.current.height !== map.height) {
       ground.current?.dispose();
       ground.current = new MapGroundTexture(map.width, map.height);
     }
     try {
       const { texture } = ground.current;
-      if (ground.current.update(map, groundPalette, tileSize)) setRockGround({ texture, width: map.width, height: map.height });
+      const painted = ground.current.update(map, groundPalette, tileSize);
+      if (painted) {
+        // The rock shows the ground on its broad tops and at its foot, so ground painted elsewhere leaves its bake alone.
+        const surface = rockSurface(map);
+        const shown = !!surface && rockNear(surface, painted);
+        setRockGround((known) => known?.texture === texture && !shown ? known : { texture, width: map.width, height: map.height });
+      }
       view.current?.showGround(texture);
     } catch (error) {
       console.error('The game view cannot paint the ground:', error);
@@ -244,25 +277,26 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     }
     // The revision is read through the water bitmaps the ground's water comes from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, groundPalette, tileSize, waterPaintRevision]);
+  }, [map, groundPalette, tileSize, waterPaintRevision, sketching]);
+  useEffect(() => {
+    if (!sketching || !terrainMap?.relief || !mesh || !ground.current) return;
+    if (ground.current.sketchCoast(terrainMap.relief.levels, mesh.groundColors)) view.current?.showGround(ground.current.texture);
+  }, [sketching, terrainMap, mesh]);
   useEffect(() => () => ground.current?.dispose(), []);
 
   // The rock: drawn live while it changes, then baked once nothing has changed it for a moment and no stroke is held.
   const project = useEditorStore((state) => state.project);
   const light = useMemo(() => projectGameLight(project), [project]);
-  const rock = useMemo(() => {
-    const surface = map && rockSurface(map);
-    return surface ? { surface, geometry: buildRockGeometry(surface) } : null;
-    // The rock types are read through the terrain palette.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, rockTypes]);
+  // The same surface while only other things on the map change, so the rock is not built and baked again for them.
+  const surface = map && rockSurface(map);
+  const rock = useMemo(() => surface && { surface, geometry: buildRockGeometry(surface) }, [surface]);
   useEffect(() => () => rock?.geometry.dispose(), [rock]);
-  const [rockDetails, setRockDetails] = useState<{ surface: RockSurface; textures: THREE.Texture[] } | null>(null);
+  const [rockDetails, setRockDetails] = useState<{ sprites: string; textures: THREE.Texture[] } | null>(null);
   useEffect(() => {
     if (!rock) return;
     let current = true;
     loadRockDetails(rock.surface.types).then(
-      (textures) => current && setRockDetails({ surface: rock.surface, textures }),
+      (textures) => current && setRockDetails({ sprites: detailSprites(rock.surface), textures }),
       (error: unknown) => console.error('The game view cannot load the rock art:', error),
     );
     return () => {
@@ -271,7 +305,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   }, [rock]);
   const [baked, setBaked] = useState<{ from: THREE.BufferGeometry; rock: BakedRock } | null>(null);
   useEffect(() => {
-    if (!rock || elevationDraft) return;
+    if (!rock || elevationDraft || sketching) return;
     let current = true;
     const timer = setTimeout(() => {
       void bakeRock(rock.geometry, rock.surface, light, rockGround).then((result) => {
@@ -283,15 +317,16 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       current = false;
       clearTimeout(timer);
     };
-  }, [rock, elevationDraft, light, rockGround]);
+  }, [rock, elevationDraft, sketching, light, rockGround]);
   useEffect(() => () => {
     if (baked) disposeBakedRock(baked.rock);
   }, [baked]);
   useEffect(() => {
-    const details = rock && rockDetails?.surface === rock.surface ? rockDetails.textures : null;
+    const details = rock && rockDetails?.sprites === detailSprites(rock.surface) ? rockDetails.textures : null;
     view.current?.showRock(rock && details ? { geometry: rock.geometry, surface: rock.surface, details } : null,
       baked && baked.from === rock?.geometry ? baked.rock : null, light, rockGround);
   }, [rock, rockDetails, baked, light, rockGround]);
+  useEffect(() => view.current?.showSketch(sketch), [sketch]);
 
   // The bakes go with the view.
   const shownBakes = useRef(bakes);
@@ -355,7 +390,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         editingElevation: layer?.kind === 'elevation' && layer.visible !== false && !layer.locked,
         elevationRadius: state.elevationRadius,
         elevationRampDirection: state.elevationRampDirection,
-        hoveredPoint: state.activeTool === 'elevationMountain' ? state.hoveredWorldPosition : null,
+        hoveredPoint: isRockBrush(state.activeTool) ? state.hoveredWorldPosition : null,
         mountainRadius: state.mountainRadius,
         mountainHardness: state.mountainHardness,
         waterCursor: state.waterCursor,
@@ -367,20 +402,20 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     }),
   );
   useEffect(() => {
-    if (!map) return;
+    if (!terrainMap) return;
     const tile = hoveredX === undefined || hoveredY === undefined ? null : { x: hoveredX, y: hoveredY };
-    view.current?.setTerrainPreview(buildTerrainToolPreview(map, { ...terrainTools, hoveredTile: tile }, tileSize));
-  }, [map, terrainTools, hoveredX, hoveredY, tileSize]);
+    view.current?.setTerrainPreview(buildTerrainToolPreview(terrainMap, { ...terrainTools, hoveredTile: tile }, tileSize, heightAt));
+  }, [terrainMap, terrainTools, hoveredX, hoveredY, tileSize, heightAt]);
 
   useEffect(() => {
     setHoveredTile(hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null);
-    if (!map) return;
-    const lines = hover ? [tileOutline(map, hover, tileSize)] : [];
-    if (hover && brushRadius > 0) lines.push(brushRing(map, hover, tileSize, brushRadius));
+    if (!terrainMap) return;
+    const lines = hover ? [tileOutline(terrainMap, hover, tileSize, heightAt)] : [];
+    if (hover && brushRadius > 0) lines.push(brushRing(terrainMap, hover, tileSize, brushRadius, heightAt));
     view.current?.setOverlay(lines);
-  }, [map, hover, tileSize, brushRadius, setHoveredTile]);
+  }, [terrainMap, hover, tileSize, brushRadius, setHoveredTile, heightAt]);
 
-  const readout = map && hover ? describePoint(map, hover, tileSize, terrainTypes) : '';
+  const readout = terrainMap && hover ? describePoint(terrainMap, hover, tileSize, terrainTypes) : '';
   return (
     <Box position="absolute" inset={0}>
       <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />
@@ -407,12 +442,12 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
 const OVERLAY_LIFT = 0.02;
 
 /** A point of the overlay on the drawn surface, from a map point in tiles from the south-west. */
-function onSurface(map: GameMap, x: number, north: number) {
-  return onSurfaceAt(map, x, north, OVERLAY_LIFT);
+function onSurface(heightAt: HeightAt, x: number, north: number) {
+  return new THREE.Vector3(x, heightAt(x, north) + OVERLAY_LIFT, -north);
 }
 
 /** The hovered tile's edges on its top, a cell at a time so ramps bend them. */
-function tileOutline(map: GameMap, hover: WorldPoint, tileSize: number) {
+function tileOutline(map: GameMap, hover: WorldPoint, tileSize: number, heightAt: HeightAt) {
   const x = Math.floor(hover.x / tileSize);
   const north = map.height - 1 - Math.floor(hover.y / tileSize);
   // Just inside the tile, so an edge on a wall stays on this tile's top.
@@ -423,20 +458,20 @@ function tileOutline(map: GameMap, hover: WorldPoint, tileSize: number) {
     const [x1, y1] = corners[(index + 1) % 4];
     for (let step = 0; step < CELLS_PER_TILE; step++) {
       const t = step / CELLS_PER_TILE;
-      points.push(onSurface(map, x + x0 + (x1 - x0) * t, north + y0 + (y1 - y0) * t));
+      points.push(onSurface(heightAt, x + x0 + (x1 - x0) * t, north + y0 + (y1 - y0) * t));
     }
   });
   return points;
 }
 
 /** The ground brush's reach as a ring lying on the ground, climbing walls where it crosses them. */
-function brushRing(map: GameMap, hover: WorldPoint, tileSize: number, radius: number) {
+function brushRing(map: GameMap, hover: WorldPoint, tileSize: number, radius: number, heightAt: HeightAt) {
   const centreX = hover.x / tileSize;
   const centreNorth = map.height - hover.y / tileSize;
   const steps = Math.max(32, Math.ceil(radius * 2 * Math.PI * CELLS_PER_TILE));
   return Array.from({ length: steps }, (_, step) => {
     const angle = (step / steps) * 2 * Math.PI;
-    return onSurface(map, centreX + Math.cos(angle) * radius, centreNorth + Math.sin(angle) * radius);
+    return onSurface(heightAt, centreX + Math.cos(angle) * radius, centreNorth + Math.sin(angle) * radius);
   });
 }
 
@@ -466,6 +501,25 @@ function describePoint(
   return parts.join(' · ');
 }
 
+/** Whether rock stands on the block of tiles or within two tiles of it. */
+function rockNear({ rock, columns, rows }: RockSurface, [x, y, width, height]: GroundBlock) {
+  for (let row = Math.max(0, (y - 2) * ROCK_GRID); row <= Math.min(rows - 1, (y + height + 2) * ROCK_GRID); row++)
+    for (let column = Math.max(0, (x - 2) * ROCK_GRID); column <= Math.min(columns - 1, (x + width + 2) * ROCK_GRID); column++)
+      if (rock[row * columns + column]) return true;
+  return false;
+}
+
+/** The rock types' detail sprites, which the loaded textures are in the order of. */
+function detailSprites({ types }: RockSurface) {
+  return types.map(({ detail }) => detail).join('\n');
+}
+
+function disposeMaterials(group: THREE.Group) {
+  for (const mesh of group.children as THREE.Mesh[]) (mesh.material as THREE.Material).dispose();
+}
+
+/** How long the sketch stays after the last stroke before the rock and the ground are finished, in milliseconds. */
+const ROCK_SETTLE_DELAY = 800;
 /** How long the rock waits after its last change before it bakes, in milliseconds. */
 const ROCK_BAKE_DELAY = 300;
 
@@ -486,6 +540,13 @@ class GameViewRenderer {
   private readonly overlay = new THREE.Group();
   /** The rock's meshes: the baked one, or one per rock type while it is drawn live. */
   private rock: THREE.Group | null = null;
+  /** The rock last drawn live, whose materials stay while its bake shows. */
+  private liveRock: THREE.Group | null = null;
+  /** The mountains an elevation brush changed, drawn in place of the ones in `rock`. */
+  private sketch: RockSketch | null = null;
+  /** The whole `rock`'s geometry and what `rock` shows of it while a sketch replaces some of its mountains. */
+  private rest: { whole: THREE.BufferGeometry; shown: THREE.BufferGeometry; replaced: ReadonlySet<number> } | null = null;
+  private readonly sketchMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.flatMaterial);
   private placed = new THREE.Group();
   private preview = new THREE.Group();
   private terrainPreview = new THREE.Group();
@@ -585,11 +646,11 @@ class GameViewRenderer {
     light: GameLight,
     ground: RockGround | null,
   ) {
-    if (this.rock) {
-      this.terrain.remove(this.rock);
-      this.disposeRock();
-      this.rock = null;
-    }
+    const retired = this.rock === this.liveRock ? null : this.rock;
+    const retiredLive = live && !baked ? this.liveRock : null;
+    this.showWholeRock();
+    if (this.rock) this.terrain.remove(this.rock);
+    this.rock = null;
     if (live) {
       this.rock = new THREE.Group();
       if (baked)
@@ -600,13 +661,48 @@ class GameViewRenderer {
       else
         for (const material of rockMaterials(live.surface, live.details, light, ground))
           this.rock.add(new THREE.Mesh(live.geometry, material));
+      if (!baked) this.liveRock = this.rock;
       this.terrain.add(this.rock);
+      this.leaveOutSketched();
     }
+    this.render();
+    // Only once the new rock is drawn: the graphics card drops a shader nothing uses and takes long to prepare it again.
+    // For the same reason the last live rock's materials are kept while its bake shows.
+    if (retired) disposeMaterials(retired);
+    if (retiredLive) disposeMaterials(retiredLive);
+  }
+
+  /** Shows a sketch in place of the mountains it replaces, and picks it as ground; null shows the whole rock. The geometry stays the caller's. */
+  showSketch(sketch: RockSketch | null) {
+    this.sketch = sketch;
+    this.terrain.remove(this.sketchMesh);
+    if (sketch) {
+      this.sketchMesh.geometry = sketch.geometry;
+      this.terrain.add(this.sketchMesh);
+    }
+    this.leaveOutSketched();
     this.render();
   }
 
-  private disposeRock() {
-    for (const mesh of this.rock!.children as THREE.Mesh[]) (mesh.material as THREE.Material).dispose();
+  /** Leaves the mountains the sketch replaces out of the rock. */
+  private leaveOutSketched() {
+    const finished = this.sketch?.finished;
+    const left = this.rest?.replaced;
+    if (finished && left?.size === finished.replaced.size && [...left].every((mountain) => finished.replaced.has(mountain))) return;
+    this.showWholeRock();
+    if (!this.rock || !finished?.replaced.size) return;
+    const meshes = this.rock.children as THREE.Mesh[];
+    const whole = meshes[0].geometry;
+    const shown = withoutMountains(whole, finished.mountains, finished.replaced);
+    this.rest = { whole, shown, replaced: finished.replaced };
+    for (const mesh of meshes) mesh.geometry = shown;
+  }
+
+  private showWholeRock() {
+    if (!this.rest) return;
+    for (const mesh of (this.rock?.children ?? []) as THREE.Mesh[]) mesh.geometry = this.rest.whole;
+    disposePart(this.rest.shown);
+    this.rest = null;
   }
 
   /** Replaces the overlay lines, each a closed loop of points in the mesh's space. */
@@ -663,7 +759,8 @@ class GameViewRenderer {
     window.removeEventListener('keyup', this.onKeyUp);
     for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
     this.overlayMaterial.dispose();
-    if (this.rock) this.disposeRock();
+    if (this.rock) disposeMaterials(this.rock);
+    if (this.liveRock && this.liveRock !== this.rock) disposeMaterials(this.liveRock);
     this.terrain.geometry.dispose();
     this.flatMaterial.dispose();
     this.groundMaterial?.dispose();
@@ -747,8 +844,10 @@ class GameViewRenderer {
     try {
       const start = this.map && this.worldAt(event.clientX, event.clientY);
       if (!start || !this.map) return;
-      if (BRUSH_TOOLS.has(useEditorStore.getState().activeTool))
-        this.strokeHeight = surfaceHeight(this.map, start.x / this.tileSize, this.map.height - start.y / this.tileSize);
+      if (BRUSH_TOOLS.has(useEditorStore.getState().activeTool)) {
+        const [x, north] = [start.x / this.tileSize, this.map.height - start.y / this.tileSize];
+        this.strokeHeight = this.sketch ? this.sketch.heightAt(x, north) : surfaceHeight(this.map, x, north);
+      }
       this.input.down(event);
       this.toolHeld = true;
     } finally {

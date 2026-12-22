@@ -12,7 +12,14 @@ import {
   placeElevationRamp,
 } from '../../../lib/mapElevation';
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
-import { brushRockHeights, groundTexels, storeRockHeights, TEXELS_PER_TILE } from '../../../lib/rockHeights';
+import {
+  brushRockHeights,
+  groundTexels,
+  levelRockHeights,
+  smoothRockHeights,
+  storeRockHeights,
+  TEXELS_PER_TILE,
+} from '../../../lib/rockHeights';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import type { MapRelief } from '../../../types/schema';
@@ -27,7 +34,7 @@ type Stroke = {
   /** Paints the stroke from one tile to the next, returning whether anything changed. */
   paint: (relief: MapRelief, from: Point, to: Point) => boolean;
   changed: boolean;
-  /** The Mountain brush's growth while it is held: it acts on its own each frame, not as the pointer moves. */
+  /** A rock brush's work while it is held: it acts on its own each frame, not as the pointer moves. */
   growth?: Growth;
 };
 type Growth = {
@@ -37,12 +44,18 @@ type Growth = {
   exact: Float32Array;
   ground: Float32Array;
   lower: boolean;
+  /** The height the Flatten brush evens to, in texels: that of the first rock the stroke meets. */
+  flattenTo?: number;
   time: number;
   frame: number;
 };
 
 /** Rock the Mountain brush grows per second at full strength, in texels: four levels. */
 const MOUNTAIN_RATE = 4 * TEXELS_PER_TILE;
+/** How fast the Flatten and Set level brushes move rock at full strength, in texels per second: sixteen levels. */
+const LEVELLING_RATE = 16 * TEXELS_PER_TILE;
+/** How fast the Smooth brush works at full strength: the times per second it would average the rock out. */
+const SMOOTHING_RATE = 30;
 
 export function useElevationEditor(viewport: Viewport | null, requestRender: () => void) {
   const map = useEditorStore((state) => state.currentMap);
@@ -53,6 +66,8 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
   const toast = useToast();
   const stroke = useRef<Stroke | null>(null);
   const preview = useEditorStore((state) => state.elevationDraft);
+  // The game view covers the flat view and shows the elevation itself.
+  const covered = useEditorStore((state) => state.showGameView && state.shownMap?.metadata?.locationType !== 'Indoor');
   const setPreview = useEditorStore((state) => state.setElevationDraft);
   const graphics = useRef<Graphics | null>(null);
 
@@ -112,7 +127,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
 
   useEffect(() => {
     const overlay = graphics.current;
-    if (!overlay || overlay.destroyed) return;
+    if (!overlay || overlay.destroyed || covered) return;
     overlay.clear();
     const draft = stroke.current;
     const relief =
@@ -123,7 +138,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       drawElevation(overlay, relief, map.width, map.height, tileSize, layer.id === selectedLayerId);
     }
     requestRender();
-  }, [viewport, map, layer, selectedLayerId, preview, tileSize, requestRender]);
+  }, [viewport, map, layer, selectedLayerId, preview, tileSize, covered, requestRender]);
 
   /** Starts a stroke or places a ramp or ladder; `secondary` is a right-click, which no elevation tool takes yet. */
   const begin = useCallback(
@@ -150,9 +165,15 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           startStroke((target, from, to) => paintElevation(target, width, height, from, to, radius, level));
           break;
         }
-        case 'elevationMountain': {
+        case 'elevationMountain':
+        case 'elevationFlatten':
+        case 'elevationSetLevel':
+        case 'elevationSmooth': {
+          const tool = state.activeTool;
+          const raises = (tool === 'elevationMountain' && !secondary) || tool === 'elevationSetLevel';
+          if (!raises && !next.rockHeights) break;
           const type = state.mountainRockType ?? useTerrainStore.getState().palette?.rockTypes?.[0]?.id;
-          if (!type && !secondary) {
+          if (!type && raises) {
             toast({ title: 'Raising rock needs a rock type in the terrain palette.', status: 'warning', duration: 2800 });
             break;
           }
@@ -176,12 +197,25 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
             if (stroke.current !== draft) return;
             const seconds = Math.min(0.1, (time - growth.time) / 1000);
             growth.time = time;
-            const { mountainRadius, mountainStrength, mountainHardness } = useEditorStore.getState();
+            const { mountainRadius, mountainStrength, mountainHardness, mountainLevel } = useEditorStore.getState();
             const cellSize = tileSize / CELLS_PER_TILE;
-            const amount = MOUNTAIN_RATE * mountainStrength * seconds * (growth.lower ? -1 : 1);
+            const cellsWide = width * CELLS_PER_TILE;
             const centre = { x: growth.world.x / cellSize, y: growth.world.y / cellSize };
-            const retyped = brushRockHeights(growth.exact, growth.ground, width * CELLS_PER_TILE, centre,
-              mountainRadius * CELLS_PER_TILE, mountainHardness, amount, types, type ?? '');
+            const brush = { centre, radius: mountainRadius * CELLS_PER_TILE, hardness: mountainHardness };
+            const { exact, ground } = growth;
+            const work = mountainStrength * seconds;
+            let retyped = false;
+            if (tool === 'elevationMountain')
+              retyped = brushRockHeights(exact, ground, cellsWide, brush, MOUNTAIN_RATE * work * (growth.lower ? -1 : 1), types, type ?? '');
+            else if (tool === 'elevationSetLevel')
+              levelRockHeights(exact, ground, cellsWide, brush, LEVELLING_RATE * work, mountainLevel * TEXELS_PER_TILE, types, type!);
+            else if (tool === 'elevationSmooth') smoothRockHeights(exact, ground, cellsWide, brush, 1 - Math.exp(-SMOOTHING_RATE * work));
+            else {
+              const under = Math.floor(centre.y) * cellsWide + Math.floor(centre.x);
+              if (growth.flattenTo === undefined && exact[under] > ground[under]) growth.flattenTo = exact[under];
+              if (growth.flattenTo !== undefined)
+                levelRockHeights(exact, ground, cellsWide, brush, LEVELLING_RATE * work, growth.flattenTo, types, null);
+            }
             if (storeRockHeights(growth.exact, heights, types) || retyped) {
               draft.changed = true;
               setPreview(next);

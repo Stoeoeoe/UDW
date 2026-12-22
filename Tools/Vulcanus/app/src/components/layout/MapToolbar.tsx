@@ -36,13 +36,14 @@ import {
   FiHome,
 } from 'react-icons/fi';
 import { FaMountain } from 'react-icons/fa';
-import { GiMountains } from 'react-icons/gi';
+import { GiFlatPlatform, GiLevelEndFlag, GiMountains, GiWaveSurfer } from 'react-icons/gi';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useTerrainStore } from '../../store/useTerrainStore';
 import { getEffectiveToolLayerKind } from '../../store/storeHelpers';
 import { ToolType } from '../../types/editor';
 import { LayerKind } from '../../types/schema';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
+import { isRockBrush, MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../lib/rockHeights';
 import { Toolbar, ToolItem } from '../common/Toolbar';
 
 /** Tools shown per layer kind */
@@ -106,6 +107,9 @@ const TOOLS_BY_KIND: Record<LayerKind, ToolItem[]> = {
   elevation: [
     { id: 'elevationBrush', icon: FaMountain, label: 'Paint Elevation (B)', group: 'elevation' },
     { id: 'elevationMountain', icon: GiMountains, label: 'Mountain: raise rock, right-click lowers', group: 'elevation' },
+    { id: 'elevationFlatten', icon: GiFlatPlatform, label: 'Flatten: even rock out to the height you start on', group: 'elevation' },
+    { id: 'elevationSetLevel', icon: GiLevelEndFlag, label: 'Set Level: bring rock to a fixed level', group: 'elevation' },
+    { id: 'elevationSmooth', icon: GiWaveSurfer, label: 'Smooth: soften bumps and steps in rock', group: 'elevation' },
     { id: 'elevationRamp', icon: FiNavigation, label: 'Place Ramp', group: 'elevation' },
     { id: 'elevationLadder', icon: FiGrid, label: 'Place Ladder', group: 'elevation' },
     { id: 'elevationErase', icon: FiTrash2, label: 'Remove Ramp or Ladder (E)', group: 'elevation' },
@@ -271,7 +275,7 @@ function ElevationControls() {
       </Select>
     );
   }
-  if (tool === 'elevationMountain') return <MountainControls />;
+  if (isRockBrush(tool)) return <MountainControls />;
   if (tool !== 'elevationBrush') return null;
   return (
     <HStack spacing={2}>
@@ -289,6 +293,9 @@ function ElevationControls() {
 }
 
 function MountainControls() {
+  const tool = useEditorStore((state) => state.activeTool);
+  const level = useEditorStore((state) => state.mountainLevel);
+  const setLevel = useEditorStore((state) => state.setMountainLevel);
   const radius = useEditorStore((state) => state.mountainRadius);
   const strength = useEditorStore((state) => state.mountainStrength);
   const hardness = useEditorStore((state) => state.mountainHardness);
@@ -310,10 +317,14 @@ function MountainControls() {
   );
   return (
     <HStack spacing={2}>
-      <Select size="xs" w="auto" aria-label="Mountain rock type" value={rockType ?? ''} isDisabled={!rockTypes?.length}
-        onChange={(event) => setRockType(event.target.value)}>
-        {rockTypes?.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-      </Select>
+      {(tool === 'elevationMountain' || tool === 'elevationSetLevel') && (
+        <Select size="xs" w="auto" aria-label="Mountain rock type" value={rockType ?? ''} isDisabled={!rockTypes?.length}
+          onChange={(event) => setRockType(event.target.value)}>
+          {rockTypes?.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+        </Select>
+      )}
+      {tool === 'elevationSetLevel' &&
+        slider('Level', level, 0, MAX_ROCK_HEIGHT / TEXELS_PER_TILE, 0.5, setLevel, `${level}`)}
       {slider('Size', radius, 0.5, 16, 0.5, setRadius, `${radius}`)}
       {slider('Strength', strength, 0.05, 1, 0.05, setStrength, `${Math.round(strength * 100)}%`)}
       {slider('Hardness', hardness, 0, 0.9, 0.05, setHardness, `${Math.round(hardness * 100)}%`)}

@@ -3,8 +3,12 @@ import type { Map as GameMap, MapRelief } from '../types/schema';
 import { circularBrush } from './algorithms';
 import { ladderFits, placeElevationRamp, type RampDirection } from './mapElevation';
 import { surfaceHeight } from './mapGameMesh';
+import { isRockBrush } from './rockHeights';
 
 const LIFT = 0.03;
+
+/** The height of the drawn surface at a map point in tiles from the south-west, in tiles. */
+export type HeightAt = (x: number, north: number) => number;
 // Arrowheads along a current, one every this many tiles and one at its end.
 const ARROW_SPACING = 2;
 const ARROW_SIZE = 0.3;
@@ -124,29 +128,33 @@ export function currentDraft(map: GameMap, points: readonly Point[], tileSize: n
 }
 
 /** A circle on the surface round a map pixel, `radius` map pixels across from its centre. */
-export function surfaceCircle(map: GameMap, pixel: { x: number; y: number }, radius: number, tileSize: number, color: number) {
+export function surfaceCircle(map: GameMap, pixel: { x: number; y: number }, radius: number, tileSize: number, color: number,
+  heightAt: HeightAt = (x, north) => surfaceHeight(map, x, north)) {
   const centreX = (pixel.x + 0.5) / tileSize;
   const centreNorth = map.height - (pixel.y + 0.5) / tileSize;
   const reach = radius / tileSize;
   const steps = Math.max(24, Math.ceil(reach * 2 * Math.PI * 4));
   const points = Array.from({ length: steps }, (_, step) => {
     const angle = (step / steps) * 2 * Math.PI;
-    return at(map, centreX + Math.cos(angle) * reach, centreNorth + Math.sin(angle) * reach);
+    const [x, north] = [centreX + Math.cos(angle) * reach, centreNorth + Math.sin(angle) * reach];
+    return new THREE.Vector3(x, heightAt(x, north) + LIFT, -north);
   });
   return new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color }));
 }
 
 /** The tiles the level brush reaches round a tile (row from the north), shaded on their tops; water is left out. */
-export function levelBrushReach(map: GameMap, tile: { x: number; y: number }, radius: number) {
+export function levelBrushReach(map: GameMap, tile: { x: number; y: number }, radius: number,
+  heightAt: HeightAt = (x, north) => surfaceHeight(map, x, north)) {
   const { width, height, relief } = map;
   const positions: number[] = [];
   const northOf = height - 1 - tile.y;
   for (const { x, y } of circularBrush(tile.x, northOf, radius + 1)) {
     if (x < 0 || x >= width || y < 0 || y >= height || !relief || relief.levels[y * width + x] < 0) continue;
-    const corners = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([cx, cn]) =>
+    const corners = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([cx, cn]) => {
       // Corners just inside the tile, so a ramp's slope or a wall's foot doesn't pull them off its top.
-      at(map, cx + (cx === x ? 1e-3 : -1e-3), cn + (cn === y ? 1e-3 : -1e-3)),
-    );
+      const [px, north] = [cx + (cx === x ? 1e-3 : -1e-3), cn + (cn === y ? 1e-3 : -1e-3)];
+      return new THREE.Vector3(px, heightAt(px, north) + LIFT, -north);
+    });
     for (const index of [0, 1, 2, 0, 2, 3]) positions.push(...corners[index].toArray());
   }
   const geometry = new THREE.BufferGeometry();
@@ -214,19 +222,20 @@ const WATER_ERASE_COLOR = 0xff6b6b;
  * The elevation and water tools' previews, as the flat view shows them: the level brush's reach, the Mountain
  * brush's reach and hard core, the ramp or ladder the next click would place, the water brush's reach and the current being drawn.
  */
-export function buildTerrainToolPreview(map: GameMap, state: TerrainToolState, tileSize: number) {
+export function buildTerrainToolPreview(map: GameMap, state: TerrainToolState, tileSize: number,
+  heightAt?: HeightAt) {
   const group = new THREE.Group();
   const tile = state.hoveredTile;
   if (state.editingElevation && tile && map.relief) {
-    if (state.activeTool === 'elevationBrush') group.add(levelBrushReach(map, tile, state.elevationRadius));
+    if (state.activeTool === 'elevationBrush') group.add(levelBrushReach(map, tile, state.elevationRadius, heightAt));
     if (state.activeTool === 'elevationRamp') group.add(rampPreview(map, tile, state.elevationRampDirection));
     if (state.activeTool === 'elevationLadder') group.add(ladderPreview(map, tile));
   }
   const point = state.hoveredPoint;
-  if (state.editingElevation && point && state.activeTool === 'elevationMountain') {
-    group.add(surfaceCircle(map, point, state.mountainRadius * tileSize, tileSize, FITS_COLOR));
+  if (state.editingElevation && point && isRockBrush(state.activeTool)) {
+    group.add(surfaceCircle(map, point, state.mountainRadius * tileSize, tileSize, FITS_COLOR, heightAt));
     if (state.mountainHardness > 0)
-      group.add(surfaceCircle(map, point, state.mountainRadius * state.mountainHardness * tileSize, tileSize, FITS_COLOR));
+      group.add(surfaceCircle(map, point, state.mountainRadius * state.mountainHardness * tileSize, tileSize, FITS_COLOR, heightAt));
   }
   const cursor = state.waterCursor;
   if (cursor && (state.activeTool === 'waterBrush' || state.activeTool === 'waterErase')) {

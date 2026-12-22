@@ -1,47 +1,18 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { groundPainter, groundRoads, groundShore, TEXELS_PER_TILE, type GroundArt, type GroundPalette, type GroundSource } from './groundPaint';
+import { groundPainter, groundRoads, groundShore, TEXELS_PER_TILE, type GroundSource } from './groundPaint';
+import { readArt, testPalette } from './groundPalette.fixture';
 import { decodeWaterMask } from './waterMask';
 
 // The fixture Unity's GroundPaintParityTests paints too, with the Vulcanus test project's palette.
 const assets = path.resolve(__dirname, '../../../../../Assets');
-const project = path.join(assets, 'Tests/Vulcanus');
-
-/** A PNG as Unity reads it: rows from the south. */
-function art(file: string): GroundArt {
-  const png = PNG.sync.read(readFileSync(file));
-  const rgba = new Uint8Array(png.data.length);
-  const row = png.width * 4;
-  for (let y = 0; y < png.height; y++) rgba.set(png.data.subarray(y * row, (y + 1) * row), (png.height - 1 - y) * row);
-  return { width: png.width, height: png.height, rgba };
-}
-
-function testPalette(): GroundPalette {
-  const manifest = JSON.parse(readFileSync(path.join(project, 'terrain.terrainpalette'), 'utf8'));
-  return {
-    rimTint: manifest.rimTint,
-    beachSlope: manifest.beachSlope,
-    surfaces: manifest.surfaces.map((file: string) => {
-      const surface = JSON.parse(readFileSync(path.join(project, file), 'utf8'));
-      return {
-        ...surface,
-        art: art(path.join(project, surface.tiles)),
-        variations: (surface.variations ?? []).map((variation: { tiles: string }) =>
-          ({ ...variation, art: art(path.join(project, variation.tiles)) })),
-        scatter: (surface.scatter ?? []).map((scatter: { stamps: string }) =>
-          ({ ...scatter, art: art(path.join(project, scatter.stamps)) })),
-      };
-    }),
-  };
-}
 
 describe('groundPaint', () => {
   const stored = JSON.parse(readFileSync(path.join(assets, 'Tests/GroundPaint/ground-paint.json'), 'utf8'));
   const fixture: GroundSource = { ...stored, ponds: stored.ponds.map(decodeWaterMask),
     roads: groundRoads(stored.paths, stored.height) };
-  const expected = art(path.join(assets, 'Tests/GroundPaint/ground-paint.png'));
+  const expected = readArt(path.join(assets, 'Tests/GroundPaint/ground-paint.png'));
   const texels = fixture.width * TEXELS_PER_TILE * fixture.height * TEXELS_PER_TILE;
 
   it('paints every texel as Unity paints the shared fixture', () => {

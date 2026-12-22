@@ -92,11 +92,18 @@ const capDepth = (halfWidth: number) => Math.min(0.4 * halfWidth, 7);
  * Whether a rock covers a place on the screen, in texels, as the art draws it (`findRock`), its corners left out, down to
  * `reach` of its cells' heights below its top.
  */
-function covers({ data, columns, rows, height }: StandingRocks, x: number, up: number, reach: number): boolean {
-  for (let cell = 0; cell < columns * rows; cell++) {
-    const [middle, top, halfWidth] = [data[cell * ROCK_VALUES], data[cell * ROCK_VALUES + 1], data[cell * ROCK_VALUES + 2]];
-    if (Math.abs(x - middle) < 0.85 * halfWidth && up < top && up > top - reach * height * ROCK_TEXELS) return true;
-  }
+function covers({ data, columns, rows, width, height, firstRow }: StandingRocks, x: number, up: number, reach: number): boolean {
+  // Only the cells whose rocks can reach there: a rock stands within its cell's column, less than two cells wide to each
+  // side, and its top within a cell below its row or a little above it.
+  const column = Math.floor(x / ROCK_TEXELS / width);
+  const row = Math.floor(up / ROCK_TEXELS / height) - firstRow;
+  const above = Math.ceil(RIM_RISE[1] / height) + 2;
+  for (let r = Math.max(0, row - above); r <= Math.min(rows - 1, row + reach + 2); r++)
+    for (let c = Math.max(0, column - 2); c <= Math.min(columns - 1, column + 4); c++) {
+      const at = (r * columns + c) * ROCK_VALUES;
+      const top = data[at + 1];
+      if (Math.abs(x - data[at]) < 0.85 * data[at + 2] && up < top && up > top - reach * height * ROCK_TEXELS) return true;
+    }
   return false;
 }
 
@@ -122,9 +129,29 @@ export function standRocks(type: RockType, kind: 'main' | 'rubble' | 'fill', bef
     Math.min(Math.max(Math.round(y * grid), 0), north - 1) * across + Math.min(Math.max(Math.round(x * grid), 0), across - 1);
   const top = (north - 1) / grid;
   // How far north the camera first meets the surface at a place on the screen, or -1 where it never does.
+  // Each grid column is climbed once: the highest place on the screen its surface reaches up to each texel north, which
+  // only rises, so a place is found by halving.
+  const steps = Math.floor(top * ROCK_TEXELS) + 1;
+  const climbs = new Map<number, Float64Array>();
+  const climbed = (x: number) => {
+    const column = Math.min(Math.max(Math.round(x * grid), 0), across - 1);
+    let climb = climbs.get(column);
+    if (climb) return climb;
+    climbs.set(column, climb = new Float64Array(steps));
+    let reached = -Infinity;
+    for (let step = 0; step < steps; step++) climb[step] = reached = Math.max(reached, faces[point(x, step / ROCK_TEXELS)] + step / ROCK_TEXELS);
+    return climb;
+  };
   const meets = (x: number, up: number) => {
-    for (let y = 0; y <= top; y += 1 / ROCK_TEXELS) if (faces[point(x, y)] + y >= up) return y;
-    return -1;
+    const climb = climbed(x);
+    if (climb[steps - 1] < up) return -1;
+    let [from, to] = [0, steps - 1];
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if (climb[middle] >= up) to = middle;
+      else from = middle + 1;
+    }
+    return from / ROCK_TEXELS;
   };
   // The larger filling rocks also break up a tall rock's long side, which would look like a flat slab.
   const reach = kind === 'fill' ? 2 : 3;

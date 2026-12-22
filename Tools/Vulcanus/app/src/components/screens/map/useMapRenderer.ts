@@ -38,6 +38,7 @@ import type { Map as GameMap, Tileset } from '../../../types/schema';
 import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
 import { stampSource, stampTiles, type StampSource } from '../../../lib/mapStamps';
 import { CELLS_PER_TILE, FULL_WEIGHT } from '../../../lib/groundWeights';
+import { isRockBrush } from '../../../lib/rockHeights';
 import {
   footprintCollisionCells,
   placementOrigin,
@@ -1438,8 +1439,8 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
     }
 
     const selectedLayer = currentMap?.layers.find((layer) => layer.id === selectedLayerId);
-    // The Mountain brush: its reach, and within it the hard core at full strength.
-    if (activeTool === 'elevationMountain' && selectedLayer?.kind === 'elevation') {
+    // The rock brushes: their reach, and within it the hard core at full strength.
+    if (isRockBrush(activeTool) && selectedLayer?.kind === 'elevation') {
       if (!hoveredWorldPosition || !selectedLayer.visible || selectedLayer.locked) return;
       const { x, y } = hoveredWorldPosition;
       hoverGraphics.circle(x, y, mountainRadius * tileSize);

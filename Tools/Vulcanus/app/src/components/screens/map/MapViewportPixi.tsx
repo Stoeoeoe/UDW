@@ -9,6 +9,7 @@ import { useMapTools } from './useMapTools';
 import { ZoomControls } from '../../common/ZoomControls';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { EDITOR_CANVAS_HEX } from '../../../lib/editorColors';
+import { isRockBrush } from '../../../lib/rockHeights';
 import { MapGameView } from './MapGameView';
 
 export const MapViewportPixi: React.FC = () => {
@@ -362,7 +363,7 @@ export const MapViewportPixi: React.FC = () => {
         state.elevationRadius !== prevState.elevationRadius ||
         state.mountainRadius !== prevState.mountainRadius ||
         state.mountainHardness !== prevState.mountainHardness ||
-        (state.activeTool === 'elevationMountain' && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
+        (isRockBrush(state.activeTool) && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
         state.selectedWaterBodyId !== prevState.selectedWaterBodyId
       ) {
         renderHover();

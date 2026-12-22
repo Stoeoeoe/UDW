@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deserializeMap, serializeMap } from './mapMigration';
-import { brushRockHeights, groundTexels, storeRockHeights } from './rockHeights';
+import { brushRockHeights, groundTexels, levelRockHeights, smoothRockHeights, storeRockHeights } from './rockHeights';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import type { Map as GameMap } from '../types/schema';
@@ -70,7 +70,7 @@ describe('rock heights', () => {
     expect([ground[0], ground[4]]).toEqual([0, 16]);
     const exact = Float32Array.from(relief.rockHeights);
     // A brush four cells across, half of it hard, centred on the corner between the two tiles' middle rows.
-    expect(brushRockHeights(exact, ground, 8, { x: 4, y: 2 }, 2, 0.5, 8, relief.rockTypes, 'test:rock')).toBe(true);
+    expect(brushRockHeights(exact, ground, 8, { centre: { x: 4, y: 2 }, radius: 2, hardness: 0.5 }, 8, relief.rockTypes, 'test:rock')).toBe(true);
     expect(storeRockHeights(exact, relief.rockHeights, relief.rockTypes)).toBe(true);
     const row = (y: number) => relief.rockHeights.slice(y * 8, y * 8 + 8);
     // The cells next to the centre get the whole step, from their ground (16 on the east tile); the next ring out only
@@ -84,7 +84,7 @@ describe('rock heights', () => {
   it('retypes rock across the stronger half of the brush only', () => {
     const relief = { ...createFlatRelief(2, 1), rockHeights: new Array(32).fill(8), rockTypes: new Array<string>(32).fill('test:rock') };
     const exact = Float32Array.from(relief.rockHeights);
-    brushRockHeights(exact, groundTexels(relief, 2, 1), 8, { x: 4, y: 2 }, 2, 0.5, 1, relief.rockTypes, 'test:tall-rock');
+    brushRockHeights(exact, groundTexels(relief, 2, 1), 8, { centre: { x: 4, y: 2 }, radius: 2, hardness: 0.5 }, 1, relief.rockTypes, 'test:tall-rock');
     const row = (y: number) => relief.rockTypes.slice(y * 8, y * 8 + 8).map((type) => (type === 'test:rock' ? 'r' : 't')).join('');
     // The cells next to the centre are at full reach; the next ring out, less than half, keeps its type.
     expect(row(1)).toBe('rrrttrrr');
@@ -97,13 +97,51 @@ describe('rock heights', () => {
     relief.rockTypes[5] = 'test:rock';
     const ground = groundTexels(relief, 1, 1);
     const exact = Float32Array.from(relief.rockHeights);
-    brushRockHeights(exact, ground, 4, { x: 1.5, y: 1.5 }, 1, 0.9, -3, relief.rockTypes, '');
+    brushRockHeights(exact, ground, 4, { centre: { x: 1.5, y: 1.5 }, radius: 1, hardness: 0.9 }, -3, relief.rockTypes, '');
     storeRockHeights(exact, relief.rockHeights, relief.rockTypes);
     expect(relief.rockHeights[5]).toBe(17);
-    brushRockHeights(exact, ground, 4, { x: 1.5, y: 1.5 }, 1, 0.9, -3, relief.rockTypes, '');
+    brushRockHeights(exact, ground, 4, { centre: { x: 1.5, y: 1.5 }, radius: 1, hardness: 0.9 }, -3, relief.rockTypes, '');
     storeRockHeights(exact, relief.rockHeights, relief.rockTypes);
     expect(relief.rockHeights[5]).toBe(0);
     expect(relief.rockTypes[5]).toBe('');
     expect(storeRockHeights(exact, relief.rockHeights, relief.rockTypes)).toBe(false);
+  });
+
+  describe('levelling and smoothing', () => {
+    // One row of cells on a tile at level 0 and one at level 1, all within the brush's hard core.
+    const brush = { centre: { x: 4, y: 0.5 }, radius: 100, hardness: 0.9 };
+    const ground = Float32Array.from([0, 0, 0, 0, 16, 16, 16, 16]);
+    const typesOf = (exact: Float32Array) => Array.from(exact, (height) => (height ? 'test:rock' : ''));
+
+    it('flattens rock up and down to the target, and leaves bare ground alone', () => {
+      const exact = Float32Array.from([0, 30, 40, 60, 0, 50, 44, 20]);
+      const types = typesOf(exact);
+      levelRockHeights(exact, ground, 8, brush, 10, 40, types, null);
+      expect([...exact]).toEqual([0, 40, 40, 50, 0, 40, 40, 30]);
+      expect(types).toEqual(typesOf(exact));
+    });
+
+    it('sets a level on bare ground too, as the new type, and keeps the type of rock already there', () => {
+      const exact = Float32Array.from([0, 30, 0, 0, 0, 60, 0, 0]);
+      const types = typesOf(exact);
+      levelRockHeights(exact, ground, 8, brush, 100, 32, types, 'test:tall-rock');
+      expect([...exact]).toEqual(new Array(8).fill(32));
+      expect(types.map((type) => (type === 'test:rock' ? 'r' : 't')).join('')).toBe('trtttrtt');
+    });
+
+    it('takes rock away when the level is not above the ground', () => {
+      const exact = Float32Array.from([0, 30, 0, 0, 0, 60, 0, 0]);
+      levelRockHeights(exact, ground, 8, brush, 100, 16, typesOf(exact), 'test:rock');
+      expect([...exact]).toEqual([16, 16, 16, 16, 0, 0, 0, 0]);
+    });
+
+    it('smooths towards the rock around, without pulling its edge down to bare ground', () => {
+      const exact = Float32Array.from([0, 40, 40, 70, 40, 40, 0, 0]);
+      smoothRockHeights(exact, ground, 8, brush, 1);
+      expect(exact[0]).toBe(0);
+      expect(exact[1]).toBe(50);
+      expect(exact[3]).toBeCloseTo(46);
+      expect(exact[6]).toBe(0);
+    });
   });
 });
