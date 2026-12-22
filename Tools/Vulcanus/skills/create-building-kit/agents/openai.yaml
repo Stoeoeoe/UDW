@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vulcanus Building Kits"
+  short_description: "Create, revise and verify modular pixel-art building kits"
+  default_prompt: "Use $create-building-kit to build a Vulcanus kit from my references, check it and return the editable assets and ZIP."

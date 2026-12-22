@@ -1,0 +1,29 @@
+sprite window_minoan_large 20x22
+a=oak.0 b=oak.1 c=oak.2 d=oak.3 o=oak.out
+s=stone.2 t=stone.3
+x=#161110 y=#241b19
+m=lichen.0 n=lichen.1
+r=#8f3f2d
+grid
+....................
+.oooooooooooooooooo.
+.otttttttttssssssso.
+.orrrrrrrrrrrrrrrbo.
+.obccbyyccbbbyyccbo.
+.obxxayyxxbbxyyxxbo.
+.obxxayyxxbbxyyxxbo.
+.obxxayyxxbxxxyxxbo.
+.obxxayyxxbxxxyxxbo.
+.obdddddccrraadddbo.
+.obaaaaabbbbaaaaabo.
+.obxxayyxxbbxxyxxbo.
+.obxxayyxxbxxxyxxbo.
+.obxxayyxxbxyxxyxbo.
+.obxyayyxxxxyxxyxbo.
+.obmxyxxxxbxxxxmxbo.
+.obnmxyxxxbxxxnmxbo.
+.obxxxyyxbbxxxxmxbo.
+.otttttttttssssssso.
+.osssssssssssssssso.
+.oooooooooooooooooo.
+....................

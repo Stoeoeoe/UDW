@@ -1,0 +1,18 @@
+sprite window_minoan_small 12x12
+a=oak.0 b=oak.1 c=oak.2 d=oak.3 o=oak.out
+s=stone.2 t=stone.3
+x=#171211 y=#241c1a
+m=lichen.0
+grid
+............
+.oooooooooo.
+.occcccccbo.
+.obxxxyyydo.
+.obxxxxyydo.
+.obxxyxyydo.
+.obxyxxxybo.
+.obxxyxxbbo.
+.obmxxxbtto.
+.otssssttto.
+.oooooooooo.
+............
