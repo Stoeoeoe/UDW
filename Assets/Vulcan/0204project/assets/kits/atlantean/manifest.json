@@ -1202,7 +1202,6 @@
       "id": "atlantean_pillar",
       "category": "structure",
       "file": "geometry/atlantean_pillar.glb",
-      "material": "atlantean:dressed_stone",
       "bounds": [
         [
           -0.45,
@@ -1220,7 +1219,8 @@
         3.0,
         0.9
       ],
-      "triangles": 60
+      "triangles": 156,
+      "texture": "painted/atlantean_pillar.png"
     },
     {
       "id": "crystal_finial",
@@ -1274,49 +1274,49 @@
       "id": "tide_pier",
       "category": "structure",
       "file": "geometry/tide_pier.glb",
-      "material": "atlantean:tide_stone",
       "bounds": [
         [
-          -0.53,
+          -0.5265,
           0.0,
-          -0.388029
+          -0.414
         ],
         [
-          0.53,
+          0.5265,
           2.82,
-          0.388029
+          0.414
         ]
       ],
       "sizeTiles": [
-        1.06,
+        1.053,
         2.82,
-        0.776059
+        0.828
       ],
-      "triangles": 104
+      "triangles": 156,
+      "texture": "painted/tide_pier.png"
     },
     {
       "id": "tide_pier_inlay",
       "category": "structure",
       "file": "geometry/tide_pier_inlay.glb",
-      "material": "atlantean:crystal",
       "bounds": [
         [
-          -0.17,
+          -0.157,
           0.45,
-          -0.09
+          -0.064
         ],
         [
-          0.17,
+          0.157,
           2.14,
-          0.09
+          0.059
         ]
       ],
       "sizeTiles": [
-        0.34,
+        0.314,
         1.69,
-        0.18
+        0.123
       ],
-      "triangles": 24
+      "triangles": 28,
+      "texture": "painted/tide_pier_inlay.png"
     },
     {
       "id": "prow_fin",
@@ -1777,46 +1777,46 @@
       "material": "atlantean:dressed_stone",
       "bounds": [
         [
-          -0.75,
+          -0.6875,
           -0.1875,
           -0.0625
         ],
         [
-          0.75,
-          1.1875,
-          0.25
+          0.6875,
+          1.25,
+          0.1875
         ]
       ],
       "sizeTiles": [
-        1.5,
         1.375,
-        0.3125
+        1.4375,
+        0.25
       ],
-      "triangles": 60,
+      "triangles": 48,
       "boxes": [
         {
-          "material": "atlantean:window_stone",
+          "material": "atlantean:bronze_trim",
           "min": [
-            -0.75,
+            -0.6875,
             -0.1875,
             -0.0625
           ],
           "max": [
-            0.75,
-            0,
-            0.25
+            0.6875,
+            0.0,
+            0.1875
           ]
         },
         {
           "material": "atlantean:window_stone",
           "min": [
             -0.625,
-            0,
+            0.0,
             -0.0625
           ],
           "max": [
             -0.5,
-            1,
+            1.0,
             0.125
           ]
         },
@@ -1824,12 +1824,12 @@
           "material": "atlantean:window_stone",
           "min": [
             0.5,
-            0,
+            0.0,
             -0.0625
           ],
           "max": [
             0.625,
-            1,
+            1.0,
             0.125
           ]
         },
@@ -1837,26 +1837,13 @@
           "material": "atlantean:patinated_beam",
           "min": [
             -0.6875,
-            1,
+            1.0,
             -0.0625
           ],
           "max": [
             0.6875,
-            1.125,
+            1.25,
             0.1875
-          ]
-        },
-        {
-          "material": "atlantean:bronze_trim",
-          "min": [
-            -0.75,
-            1.125,
-            -0.0625
-          ],
-          "max": [
-            0.75,
-            1.1875,
-            0.25
           ]
         }
       ],
@@ -2191,25 +2178,73 @@
       "id": "onion_dome",
       "category": "roof",
       "file": "geometry/onion_dome.glb",
-      "material": "atlantean:teal_shingles",
       "bounds": [
         [
-          -1.52,
-          0.0,
-          -1.52
+          -1.625,
+          0.43,
+          -1.625
         ],
         [
-          1.52,
-          3.4,
-          1.52
+          1.625,
+          4.03,
+          1.625
         ]
       ],
       "sizeTiles": [
-        3.04,
-        3.4,
-        3.04
+        3.25,
+        3.6,
+        3.25
       ],
-      "triangles": 442
+      "triangles": 828,
+      "texture": "painted/onion_dome.png"
+    },
+    {
+      "id": "pavilion_drum",
+      "category": "roof",
+      "file": "geometry/pavilion_drum.glb",
+      "material": "atlantean:dressed_stone",
+      "bounds": [
+        [
+          -1.61,
+          0.0,
+          -1.61
+        ],
+        [
+          1.61,
+          0.47,
+          1.61
+        ]
+      ],
+      "sizeTiles": [
+        3.22,
+        0.47,
+        3.22
+      ],
+      "triangles": 88
+    },
+    {
+      "id": "pavilion_bronze",
+      "category": "roof",
+      "file": "geometry/pavilion_bronze.glb",
+      "bounds": [
+        [
+          -1.67,
+          0.12,
+          -1.67
+        ],
+        [
+          1.67,
+          4.26,
+          1.67
+        ]
+      ],
+      "sizeTiles": [
+        3.34,
+        4.14,
+        3.34
+      ],
+      "triangles": 1364,
+      "texture": "painted/pavilion_bronze.png"
     }
   ],
   "sprites": [
@@ -3749,23 +3784,19 @@
       "points": [
         [
           0.25,
-          0
+          0.0
         ],
         [
-          0.176777,
-          0.176777
+          0.155,
+          0.125
         ],
         [
-          0,
-          0.25
-        ],
-        [
-          -0.176777,
-          0.176777
+          -0.155,
+          0.125
         ],
         [
           -0.25,
-          0
+          0.0
         ]
       ]
     },

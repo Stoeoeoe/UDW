@@ -10,5 +10,6 @@
     48
   ],
   "verticalCourses": true,
+  "fallLine": true,
   "ridgeCap": "atlantean:bronze_ridge"
 }

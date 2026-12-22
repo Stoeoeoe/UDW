@@ -9,10 +9,10 @@
       "contrast": 1.06,
       "outlinePixels": 1,
       "outlineColor": "#0c161d",
-      "litEdgeMix": 0.1,
-      "shadeEdgeMix": 0.08,
+      "litEdgeMix": 0.19,
+      "shadeEdgeMix": 0.09,
       "innerOutline": true,
-      "inlineShade": 1
+      "inlineShade": 0.48
     },
     "orbitSun": {
       "color": "#fff1d5",
@@ -34,6 +34,7 @@
     },
     "roof": {
       "overhang": 0.1875,
+      "rearRake": false,
       "kinds": [
         "gable",
         "hip",
@@ -44,7 +45,7 @@
       "merlonSides": false
     },
     "facade": {
-      "ventTint": "#719990"
+      "ventTint": "#ffffff"
     },
     "members": {
       "plinth": {
@@ -52,7 +53,7 @@
         "projection": 3
       },
       "wallBeam": {
-        "thickness": 2,
+        "thickness": 3,
         "projection": 2
       },
       "cornerPost": {
@@ -99,15 +100,15 @@
         "gap": 3
       },
       "rake": {
-        "thickness": 2,
+        "thickness": 4,
         "depth": 2,
         "projection": 1
       },
       "eave": {
-        "thickness": 2
+        "thickness": 4
       },
       "frontRidge": {
-        "width": 3
+        "width": 4
       },
       "sideRidge": {
         "width": 3
@@ -122,7 +123,7 @@
       "roofMaterial": "atlantean:teal_shingles",
       "wall": "atlantean:sea_limestone",
       "gableFill": "atlantean:dressed_stone",
-      "frame": "atlantean:bronze_trim",
+      "frame": "atlantean:wave_band",
       "foundation": "atlantean:stone_blocks",
       "rake": "bronze_rake",
       "eave": "eave_trim",
@@ -375,6 +376,28 @@
         }
       ]
     },
+    "fences": [
+      {
+        "id": "bronze-rails",
+        "name": "Bronze rails",
+        "material": "atlantean:bronze_trim",
+        "coping": "",
+        "height": 1,
+        "thickness": 2,
+        "pillarEvery": 3,
+        "railCount": 3
+      },
+      {
+        "id": "tide-stone-fence",
+        "name": "Tide-stone fence",
+        "material": "atlantean:tide_stone",
+        "coping": "atlantean:bronze_edge",
+        "height": 1.25,
+        "thickness": 4,
+        "pillarEvery": 2,
+        "railCount": 2
+      }
+    ],
     "modules": [
       {
         "id": "belfry",
@@ -427,13 +450,13 @@
             "id": "left-inlay",
             "piece": "tide_pier_inlay",
             "x": 0.35,
-            "y": 0.84
+            "y": 0.79
           },
           {
             "id": "right-inlay",
             "piece": "tide_pier_inlay",
             "x": 2.65,
-            "y": 0.84
+            "y": 0.79
           }
         ]
       },
@@ -519,7 +542,7 @@
             "id": "inlay",
             "piece": "tide_pier_inlay",
             "x": 0.5,
-            "y": 0.84
+            "y": 0.79
           }
         ]
       },
@@ -637,13 +660,13 @@
             "id": "left-inlay",
             "piece": "tide_pier_inlay",
             "x": 0.7,
-            "y": 1.34
+            "y": 1.29
           },
           {
             "id": "right-inlay",
             "piece": "tide_pier_inlay",
             "x": 3.3,
-            "y": 1.34
+            "y": 1.29
           },
           {
             "id": "roof",
@@ -819,6 +842,20 @@
             "y": 3.1
           },
           {
+            "id": "drum",
+            "piece": "pavilion_drum",
+            "x": 2,
+            "y": 2,
+            "up": 3
+          },
+          {
+            "id": "ribs",
+            "piece": "pavilion_bronze",
+            "x": 2,
+            "y": 2,
+            "up": 3
+          },
+          {
             "id": "dome",
             "piece": "onion_dome",
             "x": 2,
@@ -830,7 +867,7 @@
             "piece": "crystal_finial",
             "x": 2,
             "y": 2,
-            "up": 6.35
+            "up": 7.24
           }
         ]
       }
