@@ -156,9 +156,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9b17a00ea58d8fe42984e704990d7e3e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.World.CameraFollow
+  deadZoneSize: {x: 2.5, y: 2}
+  softZoneSize: {x: 6, y: 6}
+  damping: {x: 0.45, y: 0.55}
   leadTime: 0.06
   leadMax: 0.6
   leadSmoothing: 0.8
-  heightSmoothing: 6
   heavyDipPixels: 0
   lightDipPixels: 0

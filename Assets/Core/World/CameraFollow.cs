@@ -5,12 +5,23 @@ using UnityEngine.SceneManagement;
 namespace Core.World
 {
     /// <summary>
-    /// Keeps the low-res camera on a character moving over the terrain: on the character, raised by the height it stands
-    /// on, a little ahead in the direction it moves, and dipping briefly when it lands.
+    /// Keeps the low-res camera on a character moving over the terrain: framed inside a centered dead zone with soft-zone
+    /// bounds and axis damping, raised by the height it stands on, a little ahead in the direction it moves, and dipping
+    /// briefly when it lands.
     /// </summary>
     [RequireComponent(typeof(LowResCamera))]
     public sealed class CameraFollow : MonoBehaviour
     {
+        [Header("Framing")]
+        [Tooltip("Width and height of the centered dead zone, in tiles. Moving inside it leaves the camera still.")]
+        [Min(0)] [SerializeField] private Vector2 deadZoneSize = new(2.5f, 2f);
+
+        [Tooltip("Width and height of the outer soft zone, in tiles. The camera never lets the target drift outside it.")]
+        [Min(0)] [SerializeField] private Vector2 softZoneSize = new(6f, 6f);
+
+        [Tooltip("Seconds to settle toward the dead zone edge on each axis (0 = instant).")]
+        [Min(0)] [SerializeField] private Vector2 damping = new(0.45f, 0.55f);
+
         [Header("Lead")]
         [Tooltip("Seconds of the character's movement the camera looks ahead in the direction it moves (0 = no lead).")]
         [Min(0)] [SerializeField] private float leadTime = 0.06f;
@@ -20,10 +31,6 @@ namespace Core.World
 
         [Tooltip("Seconds the camera takes to ease to a new lead, e.g. after turning around.")]
         [Min(0.01f)] [SerializeField] private float leadSmoothing = 0.8f;
-
-        [Header("Height")]
-        [Tooltip("Seconds the camera takes to ease to a new height, such as after a drop or onto a ledge.")]
-        [Min(0.01f)] [SerializeField] private float heightSmoothing = 0.6f;
 
         [Header("Landing dip")]
         [Tooltip("Pixels the camera dips on landing from a jump or drop (0 = none).")]
@@ -35,14 +42,16 @@ namespace Core.World
         /// <summary>Seconds the camera takes to recover from a landing dip.</summary>
         private const float DipDuration = 0.2f;
 
+        // Matches Cinemachine's exponential damping residual (~99% settled at dampTime).
+        private const float DampingLogResidual = 4.605170186f;
 
         private LowResCamera _camera;
         private UnityEngine.Camera _mainCamera;
         private int _mainCameraMask;
         private TerrainMovement _target;
-        private Vector2 _lead, _leadVelocity;
-        private float? _height;
-        private float _takeOff, _heightVelocity;
+        private Vector2 _focus, _lead, _leadVelocity;
+        private bool _hasFocus;
+        private float _takeOff;
 
         /// <summary>When the camera last dipped, and how far, in tiles.</summary>
         private float _dipStart = float.NegativeInfinity, _dipDepth;
@@ -81,8 +90,10 @@ namespace Core.World
         {
             if (_target) _target.Landed -= OnLanded;
             _target = target;
-            _height = null;
-            _heightVelocity = 0;
+            _hasFocus = false;
+            _lead = Vector2.zero;
+            _leadVelocity = Vector2.zero;
+            _takeOff = 0;
             target.Landed += OnLanded;
         }
 
@@ -102,27 +113,76 @@ namespace Core.World
         }
 
         // Follow the character, raised by the height of its body, so it stays on screen on ramps too. In the air the
-        // camera never rises above the height the body left from, so a jump does not bob it. The camera eases slowly to
-        // each new height, so a drop or a ledge barely shows. A character without a physical body is raised by the
-        // terrain under its feet. The focus is not snapped: the camera renders on whole texels and moves the image by the remainder
-        // in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel steps; the character,
-        // drawn on whole texels, wobbles by less than a texel instead.
-        // The camera also leads a little in the direction the character moves, easing there and back so turning around
-        // swings it over smoothly, so more of the way ahead is in view.
-        private void LateUpdate()
+        // camera never rises above the height the body left from, so a jump does not bob it. A character without a
+        // physical body is raised by the terrain under its feet. The tracked view position (including lead) stays inside
+        // a centered dead zone until it crosses an edge, then eases toward the dead-zone boundary and is clamped within
+        // the soft zone. The focus is not snapped: the camera renders on whole texels and moves the image by the
+        // remainder in screen pixels, so the world scrolls smoothly at any speed instead of in uneven texel steps.
+        private void LateUpdate() => Step(Time.deltaTime);
+
+        internal void Step(float deltaTime)
         {
             if (!_target) return;
-            var lead = Vector2.ClampMagnitude(_target.PlanarVelocity * leadTime, leadMax);
-            _lead = Vector2.SmoothDamp(_lead, lead, ref _leadVelocity, leadSmoothing);
+            var upright = _target.Upright;
+            float targetHeight;
+            if (upright.PhysicalHeight is not { } body) targetHeight = upright.BaseHeight();
+            else if (upright.InAir) targetHeight = Mathf.Min(body, _takeOff);
+            else targetHeight = _takeOff = body;
+
+            var target = (Vector2)_target.transform.position + Vector2.up * targetHeight;
+            if (!_hasFocus)
+            {
+                _focus = target;
+                _hasFocus = true;
+            }
+            else
+            {
+                var desiredLead = Vector2.ClampMagnitude(_target.PlanarVelocity * leadTime, leadMax);
+                _lead = deltaTime > 0f
+                    ? Vector2.SmoothDamp(_lead, desiredLead, ref _leadVelocity, leadSmoothing, float.PositiveInfinity, deltaTime)
+                    : _lead;
+                _focus = StepFraming(_focus, target + _lead, deadZoneSize, softZoneSize, damping, deltaTime);
+            }
+
             var dip = Mathf.Clamp01((Time.time - _dipStart) / DipDuration);
             var dipOffset = -_dipDepth * (1 - dip) * (1 - dip);
-            var upright = _target.Upright;
-            float target;
-            if (upright.PhysicalHeight is not { } body) target = upright.BaseHeight();
-            else if (upright.InAir) target = Mathf.Min(body, _takeOff);
-            else target = _takeOff = body;
-            _height = _height is { } height ? Mathf.SmoothDamp(height, target, ref _heightVelocity, heightSmoothing) : target;
-            _camera.Focus = (Vector2)_target.transform.position + Vector2.up * (_height.Value + dipOffset) + _lead;
+            _camera.Focus = _focus + Vector2.up * dipOffset;
+        }
+
+        /// <summary>
+        /// Advances <paramref name="focus"/> toward <paramref name="target"/> using a centered dead zone, exponential
+        /// damping, and outer soft-zone clamping.
+        /// </summary>
+        internal static Vector2 StepFraming(Vector2 focus, Vector2 target, Vector2 deadZoneSize, Vector2 softZoneSize,
+            Vector2 damping, float deltaTime) => new(
+            StepAxis(focus.x, target.x, deadZoneSize.x, softZoneSize.x, damping.x, deltaTime),
+            StepAxis(focus.y, target.y, deadZoneSize.y, softZoneSize.y, damping.y, deltaTime));
+
+        private static float StepAxis(float focus, float target, float deadSize, float softSize, float dampTime, float deltaTime)
+        {
+            float deadHalf = Mathf.Max(0f, deadSize) * 0.5f;
+            float softHalf = Mathf.Max(deadHalf, Mathf.Max(0f, softSize) * 0.5f);
+            float delta = target - focus;
+
+            float excess = 0f;
+            if (delta > deadHalf) excess = delta - deadHalf;
+            else if (delta < -deadHalf) excess = delta + deadHalf;
+
+            if (excess != 0f)
+                focus += Damp(excess, dampTime, deltaTime);
+
+            float postDelta = target - focus;
+            if (postDelta > softHalf) focus = target - softHalf;
+            else if (postDelta < -softHalf) focus = target + softHalf;
+
+            return focus;
+        }
+
+        private static float Damp(float excess, float dampTime, float deltaTime)
+        {
+            if (deltaTime <= 0f) return 0f;
+            if (dampTime <= 0f) return excess;
+            return excess * (1f - Mathf.Exp(-DampingLogResidual * deltaTime / dampTime));
         }
     }
 }

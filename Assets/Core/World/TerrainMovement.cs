@@ -146,11 +146,13 @@ namespace Core.World
         {
             if (Time.time - _jumpRequestedAt <= JumpBuffer && BeginPhysicalJump())
                 _jumpRequestedAt = float.NegativeInfinity;
+            ApplyInterpolatedVisualPosition();
         }
 
         private void LateUpdate()
         {
-            if (!UsesFlatGround) UpdatePhysicalPose();
+            var visual = ApplyInterpolatedVisualPosition();
+            if (!UsesFlatGround && _physicalBody != null) UpdatePhysicalPose(visual);
         }
 
         private void TakeOff(AirMove move)

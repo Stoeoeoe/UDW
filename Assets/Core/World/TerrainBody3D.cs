@@ -14,6 +14,7 @@ namespace Core.World
         private readonly CapsuleCollider _capsule;
         private readonly Vector2 _feetOffset;
         private readonly int _mask;
+        private Vector3 _previousPosition;
 
         public Vector3 Position { get; private set; }
         public bool IsGrounded { get; private set; }
@@ -41,10 +42,10 @@ namespace Core.World
             Physics.SyncTransforms();
             if (!TryFindSupport(feet, expectedHeight, out var position, out var normal))
                 throw new InvalidOperationException($"Character '{_root.name}' has no terrain support at {feet} near height {expectedHeight}.");
-            Position = position;
+            _previousPosition = Position = position;
             IsGrounded = true;
             GroundNormal = normal;
-            ApplyPosition();
+            ApplyPosition(Position);
         }
 
         internal bool TryFindSupport(Vector2 feet, float height, out Vector3 position, out Vector3 normal)
@@ -79,22 +80,28 @@ namespace Core.World
         {
             if (!float.IsFinite(height))
                 throw new InvalidOperationException($"Character '{_root.name}' has no cinematic ground at {feet}.");
+            RestorePhysicsPosition();
+            _previousPosition = Position;
             Position = new Vector3(feet.x, feet.y, -height);
             IsGrounded = true;
             GroundNormal = Vector3.back;
-            ApplyPosition();
+            ApplyPosition(Position);
         }
 
         public void PlaceOnLadder(Vector3 feet)
         {
+            RestorePhysicsPosition();
+            _previousPosition = Position;
             Position = feet;
             IsGrounded = false;
             GroundNormal = Vector3.zero;
-            ApplyPosition();
+            ApplyPosition(Position);
         }
 
         public Vector2 Move(Vector3 displacement, float deltaTime, bool followGround, out Vector2 velocityAfterWall)
         {
+            RestorePhysicsPosition();
+            _previousPosition = Position;
             var start = Position;
             velocityAfterWall = (Vector2)displacement / deltaTime;
             if (followGround)
@@ -134,7 +141,7 @@ namespace Core.World
             }
 
             if (followGround || displacement.z >= 0) ProbeGround(followGround || displacement.z > 0);
-            ApplyPosition();
+            ApplyPosition(Position);
             return (Vector2)(Position - start) / deltaTime;
         }
 
@@ -200,10 +207,19 @@ namespace Core.World
             return distance < float.PositiveInfinity;
         }
 
-        private void ApplyPosition()
+        internal Vector3 ApplyVisualPosition(float alpha)
         {
-            _root.position = new Vector3(Position.x - _feetOffset.x, Position.y - _feetOffset.y, _root.position.z);
-            _capsule.transform.position = Position;
+            var visual = Vector3.Lerp(_previousPosition, Position, Mathf.Clamp01(alpha));
+            ApplyPosition(visual);
+            return visual;
+        }
+
+        internal void RestorePhysicsPosition() => ApplyPosition(Position);
+
+        private void ApplyPosition(Vector3 position)
+        {
+            _root.position = new Vector3(position.x - _feetOffset.x, position.y - _feetOffset.y, _root.position.z);
+            _capsule.transform.position = position;
         }
     }
 }

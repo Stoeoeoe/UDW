@@ -182,6 +182,7 @@ namespace Core.World
             if (_jumping) EndPhysicalJump();
             _character.Controller.MoveOnTerrain = null;
             _character.Controller.Steer = null;
+            _physicalBody.RestorePhysicsPosition();
             _body.position = transform.position;
             _body.simulated = _previousBodySimulation;
             _physicalCapsule.enabled = false;
@@ -208,7 +209,7 @@ namespace Core.World
             _gravity = JumpGravity(JumpApex, JumpDuration);
             _lastSupportedAt = Time.fixedTime;
             CurrentAirMove = null;
-            if (!UsesFlatGround) UpdatePhysicalPose();
+            if (!UsesFlatGround) UpdatePhysicalPose(_physicalBody.Position);
         }
 
         private bool BeginPhysicalJump()
@@ -250,6 +251,7 @@ namespace Core.World
 
         private Vector2 MovePhysicalBody(Vector2 velocity)
         {
+            _physicalBody.RestorePhysicsPosition();
             float dt = Time.fixedDeltaTime;
             if (_cinematicPassThrough)
             {
@@ -331,11 +333,20 @@ namespace Core.World
             return (Vector2)(_physicalBody.Position - start) / dt;
         }
 
-        private void UpdatePhysicalPose()
+        private Vector3 ApplyInterpolatedVisualPosition()
+        {
+            if (_physicalBody == null) return default;
+            float alpha = Time.fixedDeltaTime > 0f
+                ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime)
+                : 1f;
+            return _physicalBody.ApplyVisualPosition(alpha);
+        }
+
+        private void UpdatePhysicalPose(Vector3 visual)
         {
             bool inAir = !_physicalBody.IsGrounded && _ladder == null;
             float? shadowHeight = inAir ? _physicalBody.SurfaceHeightBelow(_heights.TopLevel + JumpApex + CharacterHeight) : null;
-            Upright.SetResolvedPose(-_physicalBody.Position.z, inAir, shadowHeight);
+            Upright.SetResolvedPose(-visual.z, inAir, shadowHeight);
         }
     }
 }
