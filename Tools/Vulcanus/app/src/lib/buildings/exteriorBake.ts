@@ -231,20 +231,21 @@ export interface HeightImage {
 
 /**
  * The bake's colour image lit as the game lights it (Unity's `PixelBuilding` shader and `PixelInShadowAt`), with the
- * shadow it casts on flat ground at height 0. A pixel facing away from the sun takes the away tint. Any other is in
- * shadow if a march from just off its surface towards the sun, a texel at a time, meets something standing in the
- * height image before it rises above the highest top; it then takes the shadow tint. Pixels with no distance show
- * nothing in the game and are cleared. Ground in shadow is drawn black, as dark as the shadow tint darkens.
+ * shadow it casts on flat ground at height 0. Normals control the away tint. The height image controls the
+ * cast tint. Ground shadow is black with opacity derived from the shadow tint.
  * `color` and `normal` are RGBA images over `view`, the normal as `normalImage` writes it. Shadows on the baked surfaces
  * are looked for from `shadowLift` levels above them, so steps lower than that cast none there.
  */
 export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, distances: Float32Array, view: BakeView,
   heights: HeightImage, light: GameLight, shadowLift = 0) {
   const { left, top, pixel, width, height } = view;
-  const { shadowEast, shadowNorth } = light;
+  const { shadowEast, shadowNorth, shadeEast, shadeNorth } = light;
   const tint = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
   const [away, shadow] = [tint(light.awayTint), tint(light.shadowTint)];
-  const groundAlpha = Math.round((1 - (0.2126 * shadow[0] + 0.7152 * shadow[1] + 0.0722 * shadow[2])) * 255);
+  // Unity samples the colour texture in linear space and uses the project's RGB values as multipliers.
+  const linear = (c: number) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const srgb = (c: number) => c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+  const groundAlpha = (1 - srgb(0.2126 * shadow[0] + 0.7152 * shadow[1] + 0.0722 * shadow[2])) * 255;
   const tops = new Float32Array(heights.width * heights.height);
   const bottoms = new Float32Array(heights.width * heights.height);
   let highest = 0;
@@ -254,8 +255,7 @@ export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, dis
     bottoms[index] = b / 8;
     highest = Math.max(highest, tops[index]);
   }
-  const reach = Math.max(Math.abs(shadowEast), Math.abs(shadowNorth));
-  const step = reach > 0 ? 1 / (heights.pixelsPerTile * reach) : 0;
+  const texel = 1 / heights.pixelsPerTile;
   // Whether something stands at a height over a scene point (x east, z south).
   const blocked = (x: number, z: number, at: number) => {
     const column = Math.floor((x - heights.corner.x) * heights.pixelsPerTile);
@@ -264,12 +264,22 @@ export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, dis
     const index = row * heights.width + column;
     return at > bottoms[index] && at < tops[index];
   };
-  const inShadow = (x: number, y: number, z: number) => {
-    if (step <= 0) return false;
+  const trace = (x: number, y: number, z: number, dx: number, dn: number) => {
+    const reach = Math.max(Math.abs(dx), Math.abs(dn));
+    if (!reach) return 0;
+    const step = texel / reach;
     for (let rise = step; rise < highest - y; rise += step)
-      if (blocked(x - shadowEast * rise, z + shadowNorth * rise, y + rise)) return true;
-    return false;
+      if (blocked(x - dx * rise, z + dn * rise, y + rise)) return 1;
+    return 0;
   };
+  // The camera leaves a large transparent margin above the roof. Only trace within the projected footprint.
+  const west = heights.corner.x + Math.min(0, shadowEast * highest);
+  const eastEdge = heights.corner.x + heights.width * texel + Math.max(0, shadowEast * highest);
+  const northEdge = heights.corner.z - Math.max(0, shadowNorth * highest);
+  const south = heights.corner.z + heights.height * texel - Math.min(0, shadowNorth * highest);
+  const ground = (x: number, z: number) => x < west || x > eastEdge || z < northEdge || z > south
+    ? 0 : trace(x, 0, z, shadowEast, shadowNorth);
+  const lightLength = Math.hypot(shadeEast, shadeNorth, 1);
   const lit = new Uint8ClampedArray(color);
   for (let row = 0; row < height; row++)
     for (let column = 0; column < width; column++) {
@@ -278,21 +288,46 @@ export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, dis
       const up = top - (row + 0.5) * pixel;
       const distance = distances[index];
       if (Number.isNaN(distance)) {
-        // The ground, at height 0, starting just above it as the terrain does.
-        const shaded = inShadow(across, 0.01, -up);
-        lit.set(shaded ? [0, 0, 0, groundAlpha] : [0, 0, 0, 0], 4 * index);
+        const coverage = (4 * ground(across, -up) + ground(across - texel, -up) + ground(across + texel, -up)
+          + ground(across, -up - texel) + ground(across, -up + texel)) / 8;
+        lit.set([0, 0, 0, groundAlpha * coverage], 4 * index);
         continue;
       }
       const sum = CAMERA_DISTANCE - distance;
       const [y, z] = [(sum + up) / 2, (sum - up) / 2];
       const [east, north, upward] = [0, 1, 2].map((axis) => normal[4 * index + axis] / 127.5 - 1);
-      // The sun lies opposite the shadows, up and towards the west and south for positive reaches.
-      const facing = -east * shadowEast - north * shadowNorth + upward;
-      const length = Math.hypot(east, north, upward) || 1;
-      const off = 0.125 / length;
-      const multiply = facing <= 0 ? away
-        : inShadow(across + east * off, y + upward * off + shadowLift, z - north * off) ? shadow : undefined;
-      if (multiply) for (let axis = 0; axis < 3; axis++) lit[4 * index + axis] = Math.round(color[4 * index + axis] * multiply[axis]);
+      // The shading light lies opposite the shadows it would cast, up and towards the west and south for positive reaches.
+      const length = Math.hypot(east, north, upward);
+      const facing = (-east * shadeEast - north * shadeNorth + upward) / (length * lightLength);
+      // Front and level surfaces keep the painted midtone. A sideways turn gives even
+      // shallow gables distinct planes. The dome steps through both bands on each side.
+      const turn = (-east * shadeEast + Math.min(0, upward)) / (length * lightLength);
+      const highlight = turn > 0.3 ? 0.52 : turn > 0.075 ? 0.26 : 0;
+      const shade = turn < -0.3 ? 2.2 : turn < -0.075 ? 1.15 : facing < 0 ? 1 : 0;
+      // On a front wall the ground-shadow ray runs into the house. Look out toward the shading
+      // light instead, where a projecting tower or eave can still block it. Match PixelBuilding.
+      const front = -east * shadowEast - north * shadowNorth + upward <= 0;
+      let coverage = 0;
+      if ((shadowEast || shadowNorth) && (!front || facing > 0)) {
+        // Keep the tower's shadow edge on the lower roof instead of covering the whole slope.
+        const dx = front ? shadeEast : shadowEast * 0.4;
+        const dn = front ? shadeNorth : shadowNorth * 0.4;
+        const off = 0.125 / length;
+        const ray = (a: number, b: number) => trace(across + east * off, y + upward * off + shadowLift, z - north * off, a, b);
+        const sx = (dx - dn) * 0.1;
+        const sn = (dx + dn) * 0.1;
+        coverage = (2 * ray(dx, dn) + ray(dx - sx, dn - sn) + ray(dx + sx, dn + sn)) / 4;
+      }
+      // A roof behind a tower loses its sunlit highlight. Keep a quieter shadow on plaster.
+      const roof = Math.max(0, upward / length) ** 2;
+      if (shade || highlight || coverage) for (let axis = 0; axis < 3; axis++) {
+        const sun = 1 + highlight * (1 - coverage) * [1, 0.9, 0.65][axis];
+        const loss = coverage * (1 - shadow[axis]);
+        const cast = (1 - loss) * (1 - roof * loss) ** 2;
+        const gain = sun * away[axis] ** shade * cast;
+        const i = 4 * index + axis;
+        lit[i] = srgb(linear(color[i] / 255) * gain) * 255;
+      }
     }
   return lit;
 }

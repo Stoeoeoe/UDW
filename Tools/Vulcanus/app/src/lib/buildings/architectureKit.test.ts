@@ -497,6 +497,19 @@ describe('the Mediterranean terrace house', () => {
     const cells = footprintCollisionCells(walled, { x: 0, y: 0, id: 'farm', buildingId: walled.id });
     expect(cells).toContainEqual({ x: 4, y: 6 });
     expect(cells).not.toContainEqual({ x: 5, y: 6 });
+
+    const fence = kit.appearance.fences.find(({ id }) => id === 'timber-rails')!;
+    const fenced = { ...walled, massing: { ...walled.massing, walls: [{ ...yard, fence: fence.id }] } };
+    expect(architecturePlanProblems(fenced, kit)).toEqual([]);
+    const rails = assembleArchitectureShell(fenced, kit).filter(({ id, material, position }) =>
+      id === 'exterior_wall' && material === fence.material && position[2] === 6.5 - 5 && position[1] > 0);
+    expect(rails).toHaveLength(4);
+    expect(new Set(rails.map(({ position }) => position[1])).size).toBe(2);
+    const wallWidth = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles[0];
+    expect(rails.every(({ position, scale }) => Math.abs(position[0] - 5.5) > scale![0] * wallWidth / 2)).toBe(true);
+    expect(footprintCollisionCells(fenced, { x: 0, y: 0, id: 'farm', buildingId: fenced.id })).toEqual(cells);
+    expect(architecturePlanProblems(fenced, { ...kit, appearance: { ...kit.appearance, fences: [] } }))
+      .toContain('Wall yard uses missing fence style timber-rails.');
   });
 
   it('builds two rooms with distinct floors, a partition door and open windows', () => {

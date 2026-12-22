@@ -2,6 +2,12 @@ import React from 'react';
 import { AddIcon } from '@chakra-ui/icons';
 import {
   Box,
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
   Button,
   HStack,
   Icon,
@@ -162,6 +168,10 @@ const WorkspaceExplorerView: React.FC<WorkspaceExplorerProps> = ({
   const [contextMenu, setContextMenu] = React.useState<ContextMenuState | null>(null);
   const [createDialog, setCreateDialog] = React.useState<CreateDialogState>(null);
   const [editDialog, setEditDialog] = React.useState<EditDialogState>(null);
+  const [deleteNode, setDeleteNode] = React.useState<WorkspaceTreeNode | null>(null);
+  const [deleteError, setDeleteError] = React.useState('');
+  const [deleting, setDeleting] = React.useState(false);
+  const cancelDelete = React.useRef<HTMLButtonElement>(null);
   const favoriteResourceKeys = useWorkspaceStore((state) => state.favoriteResourceKeys);
   const recentResourceKeys = useWorkspaceStore((state) => state.recentResourceKeys);
   const toggleFavoriteResource = useWorkspaceStore((state) => state.toggleFavoriteResource);
@@ -285,14 +295,27 @@ const WorkspaceExplorerView: React.FC<WorkspaceExplorerProps> = ({
     setEditDialog({ document: node.document });
   }, []);
 
-  const handleDeleteResource = React.useCallback(async (node: WorkspaceTreeNode) => {
+  const handleDeleteResource = React.useCallback((node: WorkspaceTreeNode) => {
     if (!node.document) return;
     if (!canDeleteEditorResourceDocument(node.document)) return;
-    const refusal = editorResourceDeleteRefusal(node.document);
-    if (refusal) return alert(refusal);
-    if (!confirm(`Delete "${node.label}"?`)) return;
-    await deleteEditorResourceDocument(node.document);
+    setDeleteError(editorResourceDeleteRefusal(node.document) ?? '');
+    setDeleteNode(node);
   }, []);
+
+  const confirmDelete = async () => {
+    if (!deleteNode?.document) return;
+    const refusal = editorResourceDeleteRefusal(deleteNode.document);
+    if (refusal) { setDeleteError(refusal); return; }
+    setDeleting(true);
+    try {
+      await deleteEditorResourceDocument(deleteNode.document);
+      setDeleteNode(null);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const sharedNodeProps = {
     expandedNodeIds: visibleExpandedIds,
@@ -440,7 +463,22 @@ const WorkspaceExplorerView: React.FC<WorkspaceExplorerProps> = ({
         onClose={() => setContextMenu(null)}
         onOpenDocument={handleOpenDocument}
         onCreateResource={handleCreateResource}
+        onDeleteResource={handleDeleteResource}
       />
+      <AlertDialog isOpen={Boolean(deleteNode)} leastDestructiveRef={cancelDelete} onClose={() => setDeleteNode(null)}>
+        <AlertDialogOverlay>
+          <AlertDialogContent>
+            <AlertDialogHeader>Delete {deleteNode?.label}?</AlertDialogHeader>
+            <AlertDialogBody>
+              {deleteError || 'This removes the resource from the project.'}
+            </AlertDialogBody>
+            <AlertDialogFooter>
+              <Button ref={cancelDelete} onClick={() => setDeleteNode(null)} isDisabled={deleting}>Cancel</Button>
+              <Button colorScheme="red" ml={3} onClick={() => void confirmDelete()} isLoading={deleting} isDisabled={Boolean(deleteError)}>Delete</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogOverlay>
+      </AlertDialog>
       <WorkspaceCreateDialog
         state={createDialog}
         onClose={() => setCreateDialog(null)}
@@ -838,11 +876,12 @@ const WorkspaceExplorerNode: React.FC<{
     return (
       <Box>
         <HStack
-          spacing={1}
           pl={`${indent}px`}
           h="7"
           pr={2}
           borderRadius="sm"
+          borderWidth="1px"
+          borderColor="transparent"
           cursor="pointer"
           color="editorMutedText"
           _hover={{ bg: 'editorHoverBg', color: inheritedAccent?.color ?? 'editorText' }}
@@ -850,12 +889,14 @@ const WorkspaceExplorerNode: React.FC<{
           onContextMenu={(event) => onContextMenu(node, event)}
           role="group"
         >
-          <Icon
-            as={isExpanded ? FiChevronDown : FiChevronRight}
-            boxSize={3}
-            color={inheritedAccent?.color ?? 'gray.600'}
-          />
-          <Icon as={FiFolder} boxSize={3} color={inheritedAccent?.color ?? 'gray.400'} />
+          <Box boxSize={4} flexShrink={0} display="grid" placeItems="center" aria-hidden>
+            <Icon
+              as={isExpanded ? FiChevronDown : FiChevronRight}
+              boxSize={3}
+              color={inheritedAccent?.color ?? 'gray.600'}
+            />
+          </Box>
+          <WorkspaceNodeVisual node={node} icon={FiFolder} isActive={false} compact />
           <Text
             fontSize="xs"
             fontWeight="semibold"
@@ -897,12 +938,13 @@ const WorkspaceExplorerNode: React.FC<{
     );
   }
 
-  // A row with parts below it, such as a kit's interior, shows a toggle in the indent a leaf leaves free.
+  // Reserve the same chevron cell on every tree row so siblings line up even when only some expand.
+  const showTreeIndent = !contextLabel && !isUtilityLeaf;
   const hasParts = Boolean(node.children) && !contextLabel;
   const partActions = kitPartActions(node.document);
   const row = (
     <HStack
-      pl={contextLabel ? 2 : isUtilityLeaf ? 3 : `${indent + (hasParts ? 0 : 16)}px`}
+      pl={contextLabel ? 2 : isUtilityLeaf ? 3 : `${indent}px`}
       pr={2}
       minH={contextLabel || !isUtilityLeaf ? 6 : 7}
       py={0}
@@ -941,6 +983,7 @@ const WorkspaceExplorerNode: React.FC<{
           minW={4}
           w={4}
           h={4}
+          flexShrink={0}
           color={inheritedAccent?.color ?? 'gray.500'}
           onClick={(event) => {
             event.stopPropagation();
@@ -949,6 +992,7 @@ const WorkspaceExplorerNode: React.FC<{
           onDoubleClick={(event) => event.stopPropagation()}
         />
       )}
+      {showTreeIndent && !hasParts && <Box boxSize={4} flexShrink={0} aria-hidden />}
       <WorkspaceNodeVisual node={node} icon={IconComponent} isActive={isActive} compact />
       <VStack align="stretch" spacing={0} flex={1} minW={0}>
         <Text fontSize="xs" fontWeight={isActive ? 'semibold' : 'medium'} noOfLines={1}>

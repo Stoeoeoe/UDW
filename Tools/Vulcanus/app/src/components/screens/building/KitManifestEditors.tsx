@@ -8,6 +8,7 @@ import { fileSystem } from '../../../lib/fileSystem';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { CompactInput, CompactSelect, Field, InspectorSection } from '../../common/Fields';
+import { KitValuePicker } from './KitValuePicker';
 
 type ManifestProps = { kit: ArchitectureKit; source: string };
 type SpriteDraft = Pick<DetailSprite, 'id' | 'file' | 'category' | 'placement' | 'anchorPixels'>;
@@ -15,6 +16,15 @@ const newSprite: SpriteDraft = {
   id: '', file: '', category: '', placement: 'wall', anchorPixels: [0, 0],
 };
 const newProfile: RoofProfile = { id: '', points: [[0, 0], [1, 0]] };
+const spriteCategoryDescriptions: Record<string, string> = {
+  door: 'Door art',
+  window: 'Window art',
+  decal: 'Wall adornment',
+  ornament: 'Wall adornment with contact shading',
+  wear: 'Wall adornment coloured like the wall',
+  clutter: 'Wall adornment or rooftop prop; billboards can become map objects',
+  furniture: 'Billboards can become map objects',
+};
 
 function checkKitUses(source: string, before: ArchitectureKit, after: ArchitectureKit) {
   const state = useEditorStore.getState();
@@ -71,7 +81,9 @@ export function DetailSpriteEditor({ kit, source }: ManifestProps) {
     <Field label="Detail sprite">
       <CompactSelect aria-label="Detail sprite" value={sprite?.id ?? ''} onChange={({ target }) => setSelected(target.value)}>
         <option value="">New detail sprite</option>
-        {kit.sprites.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+        {kit.sprites.map(({ id, category, placement }) => (
+          <option key={id} value={id}>{id} ({category}, {placement})</option>
+        ))}
       </CompactSelect>
     </Field>
     <SpriteFields key={JSON.stringify(sprite)} kit={kit} source={source} sprite={sprite && { ...sprite, file: sprite.file.slice(root.length) }}
@@ -85,6 +97,8 @@ function SpriteFields({ kit, source, sprite, onSelect }: ManifestProps & {
   const [draft, setDraft] = useState<SpriteDraft>(sprite ?? newSprite);
   const [imageError, setImageError] = useState('');
   const { busy, run, feedback } = useManifestEdit(source);
+  const categories = [...new Set([...Object.keys(spriteCategoryDescriptions), ...kit.sprites.map(({ category }) => category)])]
+    .sort().map((value) => ({ value, detail: spriteCategoryDescriptions[value] }));
   const chooseImage = async () => {
     setImageError('');
     try {
@@ -135,8 +149,10 @@ function SpriteFields({ kit, source, sprite, onSelect }: ManifestProps & {
       {imageError && <Text role="alert" color="editorDangerText">{imageError}</Text>}
     </Field>
     <HStack>
-      <Field label="Sprite category"><CompactInput aria-label="Sprite category" value={draft.category}
-        onChange={({ target }) => setDraft({ ...draft, category: target.value })} /></Field>
+      <Field label="Sprite category">
+        <KitValuePicker label="Sprite category" value={draft.category} choices={categories} custom
+          onChange={(category) => setDraft({ ...draft, category })} />
+      </Field>
       <Field label="Sprite placement"><CompactSelect aria-label="Sprite placement" value={draft.placement}
         onChange={({ target }) => setDraft({ ...draft, placement: target.value === 'wall' ? 'wall' : 'billboard' })}>
         <option value="wall">Wall</option><option value="billboard">Billboard</option>

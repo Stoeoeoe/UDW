@@ -364,7 +364,7 @@ describe('the wall border', () => {
     expect([...wallTops(facing)]).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
   });
 
-  it('shades the tops as blocks, lines them against the room, outlines them against the dark and rounds outer corners', () => {
+  it('draws the tops as wooden beams, lines them against the room, outlines them against the dark and rounds outer corners', () => {
     // Wall tops in rows 0–4 over a wall face in row 5 and floor in rows 6–7; outside the image is dark.
     const size = 8;
     const walls = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4) };
@@ -376,12 +376,13 @@ describe('the wall border', () => {
       { borderColor: '#c0c0c0', borderLineColor: '#404040', borderOutlineColor: '#101010' });
     const row = (y: number) => Array.from({ length: size }, (_, x) =>
       bordered.data[(y * size + x) * 4 + 3] ? bordered.data[(y * size + x) * 4] : 'clear');
-    const [outline, line, lit, shade] = [16, 64, 211, 134];
+    const [outline, line, rim, highlight, fill, grain] = [16, 64, 113, 255, 192, 215];
     expect(row(0)).toEqual(['clear', ...Array(6).fill(outline), 'clear']);
-    // Lit along the north and west edges, shaded along the south and east, then two pixels of line above the face.
-    expect(row(1)).toEqual([outline, ...Array(6).fill(lit), outline]);
-    expect(row(2)).toEqual([outline, lit, ...Array(5).fill(shade), outline]);
-    expect(row(3)).toEqual([outline, ...Array(6).fill(line), outline]);
+    // A dark rim inside the outline on the north and the outer sides, mitres where the side beams meet the top one,
+    // grained wood between, a highlight on the south-facing edge and one pixel of line above the face.
+    expect(row(1)).toEqual([outline, ...Array(6).fill(rim), outline]);
+    expect(row(2)).toEqual([outline, rim, rim, expect.toBeOneOf([fill, grain]), expect.toBeOneOf([fill, grain]), rim, rim, outline]);
+    expect(row(3)).toEqual([outline, rim, ...Array(4).fill(highlight), rim, outline]);
     expect(row(4)).toEqual([outline, ...Array(6).fill(line), outline]);
     expect(row(5)).toEqual(Array(size).fill(200));
   });

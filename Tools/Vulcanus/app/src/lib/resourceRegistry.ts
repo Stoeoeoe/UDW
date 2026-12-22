@@ -453,7 +453,18 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     extension: '.kit.json',
     schemaFile: 'building-kit.schema.json',
     idScope: 'resource',
-    normalize: (kit, prefix) => ({ ...kit, id: qualifyResourceId(kit.id, prefix) }),
+    normalize: (kit, prefix) => {
+      for (const room of kit.roomKinds ?? []) {
+        for (const rule of room.rules) {
+          for (const key of ['maxPerFloor', 'maxPerBuilding'] as const) {
+            const limit = rule[key];
+            if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0))
+              throw new Error(`Kit ${kit.id}, room kind ${room.id}, rule ${rule.id}: ${key} must be a nonnegative integer.`);
+          }
+        }
+      }
+      return { ...kit, id: qualifyResourceId(kit.id, prefix) };
+    },
   },
   material: {
     kind: 'material',

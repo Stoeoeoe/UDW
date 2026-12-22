@@ -145,8 +145,9 @@ describe('pixelDistances', () => {
 describe('gameLit', () => {
   // A one-pixel-per-tile view, three tiles across and four up, its top-left corner at screen (0, 2).
   const wide: BakeView = { left: 0, top: 2, pixel: 1, width: 3, height: 4 };
-  // Shadows reach a tile north per level; white tints except a half-dark shadow.
-  const light: GameLight = { ...DEFAULT_GAME_LIGHT, shadowEast: 0, shadowNorth: 1, awayTint: '#808080', shadowTint: '#808080' };
+  // Half linear intensity maps sRGB 200 to 147 on a wall. Three applications on a flat roof give 76.
+  const light: GameLight = { ...DEFAULT_GAME_LIGHT, shadowEast: 0, shadowNorth: 1, shadeEast: 0, shadeNorth: 1,
+    awayTint: '#808080', shadowTint: '#808080' };
   // A column two tiles tall standing on the tile at x 1, z 0, four texels per tile.
   const tower = (): Parameters<typeof gameLit>[4] => {
     const [top, bottom] = [new Float32Array(16).fill(2), new Float32Array(16)];
@@ -163,7 +164,7 @@ describe('gameLit', () => {
     const lit = gameLit(grey(), facingUp(), new Float32Array(12).fill(NaN), wide, tower(), light);
     const alpha = (column: number, row: number) => lit[4 * (row * 3 + column) + 3];
     // Ground north of the column (one row up the screen at x 1) lies in its shadow.
-    expect(alpha(1, 1)).toBe(Math.round((1 - 128 / 255) * 255));
+    expect(alpha(1, 1)).toBe(67);
     expect(alpha(0, 1)).toBe(0);
     expect(alpha(1, 3)).toBe(0);
   });
@@ -176,21 +177,89 @@ describe('gameLit', () => {
     normal.set([128, 255, 128, 255], 4 * 2);
     const lit = gameLit(grey(), normal, distances, wide, tower(), light);
     const red = (column: number, row: number) => lit[4 * (row * 3 + column)];
-    expect(red(2, 0)).toBe(100);
+    expect(red(2, 0)).toBe(147);
     // At screen up 0.5 the top lies at height 0.75 and z 0.25, over the column's tile and below its top: shadowed.
-    expect(red(1, 1)).toBe(100);
+    expect(red(1, 1)).toBe(76);
     // West of the column the march meets nothing.
     expect(red(0, 1)).toBe(200);
   });
-
   it('looks for shadows on surfaces from the lift above them, and leaves the ground shadow whole', () => {
     const distances = new Float32Array(12).fill(CAMERA_DISTANCE - 1);
     const render = (lift: number) => gameLit(grey(), facingUp(), distances, wide, tower(), light, lift)[4 * 4];
-    expect(render(0)).toBe(100);
+    expect(render(0)).toBe(76);
     // The column rises only 1.25 above the top, less than the lift.
     expect(render(1.5)).toBe(200);
     const ground = gameLit(grey(), facingUp(), new Float32Array(12).fill(NaN), wide, tower(), light, 1.5);
-    expect(ground[4 * 4 + 3]).toBe(Math.round((1 - 128 / 255) * 255));
+    expect(ground[4 * 4 + 3]).toBe(67);
+  });
+
+  it('shades faces by the shading light, not by the sun casting the shadows', () => {
+    const distances = new Float32Array(12).fill(CAMERA_DISTANCE - 1);
+    const normal = facingUp();
+    // The top-left pixel faces south, the top-right north.
+    normal.set([128, 0, 128, 255], 0);
+    normal.set([128, 255, 128, 255], 4 * 2);
+    // Shadows drop south, as from a sun in the north, while faces are shaded from the south.
+    const red = (lit: Uint8ClampedArray, column: number) => lit[4 * column];
+    const fromFront = gameLit(grey(), normal, distances, wide, tower(), { ...light, shadowNorth: -1 });
+    expect(red(fromFront, 0)).toBe(200);
+    expect(red(fromFront, 2)).toBe(147);
+    // Shaded from the north instead, the south face turns away.
+    const fromBehind = gameLit(grey(), normal, distances, wide, tower(), { ...light, shadowNorth: -1, shadeNorth: -1 });
+    expect(red(fromBehind, 0)).toBe(147);
+  });
+
+  it('keeps the colour of lit faces turned from the light that casts shadows', () => {
+    const distances = new Float32Array(12).fill(CAMERA_DISTANCE - 1);
+    const normal = facingUp();
+    // At screen up -0.5 over the column (height 0.25, z 0.75), the pixel faces south.
+    normal.set([128, 0, 128, 255], 4 * 7);
+    // Shadows drop south, so the column's own body lies between the south face and that light.
+    const lit = gameLit(grey(), normal, distances, wide, tower(), { ...light, shadowNorth: -1 });
+    expect(lit[4 * 7]).toBe(200);
+    // A top in the same place faces that light and takes the column's shadow.
+    const top = gameLit(grey(), facingUp(), distances, wide, tower(), { ...light, shadowNorth: -1 });
+    expect(top[4 * 7]).toBe(76);
+  });
+
+  it('separates the Hall’s shallow gables and reverses them with the shade light, preserving the front', () => {
+    const normals = facingUp();
+    normals.set([97, 127, 251, 255, 128, 0, 128, 255, 158, 127, 251, 255]);
+    const render = (shadeEast: number) => {
+      const lit = gameLit(grey(), normals, new Float32Array(12).fill(CAMERA_DISTANCE - 6), wide, tower(),
+        { ...DEFAULT_GAME_LIGHT, shadeEast });
+      return [lit[0], lit[4], lit[8]];
+    };
+    const west = render(0.6);
+    expect(west[0]).toBeGreaterThan(200);
+    expect(west[1]).toBe(200);
+    expect(west[2]).toBeLessThan(200);
+    expect(render(-0.6)).toEqual(west.reverse());
+  });
+
+  it('shadows the front behind a projecting tower, fading at its side and leaving the exposed wall unchanged', () => {
+    // Three south-facing samples at height 1.25, a quarter tile north of the tower.
+    const view = { left: 1.25, top: 1.75, pixel: 0.5, width: 3, height: 1 };
+    const normals = new Uint8ClampedArray(12);
+    for (let i = 0; i < 3; i++) normals.set([128, 0, 128, 255], 4 * i);
+    const lit = gameLit(grey().slice(0, 12), normals, new Float32Array(3).fill(CAMERA_DISTANCE - 1),
+      view, tower(), { ...light, shadowNorth: -1 });
+    expect(lit[0]).toBe(147);
+    expect(lit[4]).toBeGreaterThan(147);
+    expect(lit[4]).toBeLessThan(200);
+    expect(lit[8]).toBe(200);
+  });
+
+  it('shows the tower shadow ending on the lower roof while keeping its full reach on the ground', () => {
+    // Three roof samples at height 1, immediately east of a two-level tower.
+    const strip = { left: 2, top: 0.625, pixel: 0.25, width: 3, height: 1 };
+    const east = { ...light, shadowEast: 1, shadowNorth: 0 };
+    const render = (top: number, distance: number) => gameLit(grey().slice(0, 12), facingUp().slice(0, 12),
+      new Float32Array(3).fill(distance), { ...strip, top }, tower(), east);
+    const roof = render(strip.top, CAMERA_DISTANCE - 1.5);
+    expect(roof[0]).toBe(76);
+    expect(roof[8]).toBe(200);
+    expect(render(-0.375, NaN)[11]).toBe(67);
   });
 });
 

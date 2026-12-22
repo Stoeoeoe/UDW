@@ -810,6 +810,8 @@ export function ArchitecturePreview({
   furnishing?: FurnishingObject[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const gameScroll = useRef<HTMLDivElement>(null);
+  const centeredFor = useRef<string>();
   const interiorCanvas = useRef<HTMLCanvasElement>(null);
   const orbitHost = useRef<HTMLDivElement>(null);
   const orbit = useRef<ReturnType<typeof mountOrbitView>>();
@@ -932,6 +934,20 @@ export function ArchitecturePreview({
 
   const exterior = building?.massing && exteriorFootprint(building.massing);
 
+  useEffect(() => {
+    if (mode !== 'game' || fitGameCamera || !selectionFrame) return;
+    const key = `${building?.id ?? module?.id ?? pieceId ?? ''}:${mode}`;
+    if (centeredFor.current === key) return;
+    const el = gameScroll.current;
+    if (!el) return;
+    const frame = requestAnimationFrame(() => {
+      el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2);
+      el.scrollTop = Math.max(0, (el.scrollHeight - el.clientHeight) / 2);
+      centeredFor.current = key;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [building?.id, module?.id, pieceId, mode, fitGameCamera, selectionFrame]);
+
   return (
     <Flex p={3} h="full" minH={0} direction="column" gap={2}>
       <Flex gap={2} wrap="wrap" align="center">
@@ -1029,8 +1045,8 @@ export function ArchitecturePreview({
           />
         </Box>
       ) : (
-        <Box flex={1} minH={0} overflow={fitGameCamera ? 'hidden' : 'auto'}
-          display={fitGameCamera ? 'grid' : undefined} placeItems={fitGameCamera ? 'center' : undefined}>
+        <Box ref={gameScroll} flex={1} minH={0} overflow={fitGameCamera ? 'hidden' : 'auto'}
+          display="grid" placeItems="center">
           <Box display={canSelect ? 'inline-block' : 'contents'} position="relative">
             <Box
               as="canvas"

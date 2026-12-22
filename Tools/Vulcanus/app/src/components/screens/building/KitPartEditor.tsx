@@ -17,7 +17,7 @@ import { DestructiveIconButton, InspectorSection } from '../../common/Fields';
 import { EmptyScreen } from '../common/EmptyScreen';
 import { KitGroupControls } from './KitGroupControls';
 import { useAppearanceEditing } from './kitAppearanceEditing';
-import { ObjectTagList, RoomRuleFields, TextField } from './KitRoomFields';
+import { RoomRuleFields, TextField } from './KitRoomFields';
 import { KitModulesEditor } from './KitModulesEditor';
 
 /** One part of a kit on the whole screen: the interior settings, the room kinds, a room kind or one of its rules. */
@@ -221,11 +221,12 @@ function RoomKindPart({ kit, room }: { kit: BuildingKit; room: RoomKind }) {
         <InspectorSection title="Furnishing rules">
           <Text color="editorMutedText" fontSize="xs">Applied in order; earlier rules take their places first.</Text>
           {room.rules.length > 0 && (
-            <PartTable columns={['Places', 'Objects', 'Per tiles', 'Per wall tiles', 'Only in', 'Near', 'Spread']}
+            <PartTable columns={['Places', 'Objects', 'Per tiles', 'Per wall tiles', 'Max per floor', 'Max per building', 'Only in', 'Near', 'Spread']}
               rows={room.rules.map((rule) => ({
                 key: rule.id,
                 label: ruleLabel(rule),
-                cells: [<ObjectStrip key="objects" tag={rule.tag} />, rule.perTiles ?? '—', rule.perWall ?? '—', rule.onlyIn ?? '—', rule.near ?? '—', rule.spread ? 'Yes' : '—'],
+                cells: [<ObjectStrip key="objects" tag={rule.tag} />, rule.perTiles ?? '—', rule.perWall ?? '—',
+                  rule.maxPerFloor ?? '—', rule.maxPerBuilding ?? '—', rule.onlyIn ?? '—', rule.near ?? '—', rule.spread ? 'Yes' : '—'],
                 onOpen: () => open(kit, { view: 'room-rule', room: room.id, rule: rule.id }),
                 onRemove: () => write(withoutRoomRule(kinds, room.id, rule.id)),
                 removeLabel: `Remove ${ruleLabel(rule)}`,
@@ -245,17 +246,15 @@ function RoomKindPart({ kit, room }: { kit: BuildingKit; room: RoomKind }) {
 function RoomRulePart({ kit, room, rule }: { kit: BuildingKit; room: RoomKind; rule: FurnishingRule }) {
   const kinds = kit.roomKinds!;
   const write = useRoomKinds(kit);
-  const tags = useObjectTags();
   const change = (updates: Partial<FurnishingRule>) => write(kinds.map((kind) => kind.id !== room.id ? kind
     : { ...kind, rules: kind.rules.map((entry) => entry.id === rule.id ? { ...entry, ...updates } : entry) }));
   return (
     <DetailPanel>
       <VStack align="stretch" spacing={6} maxW="2xl">
-        <ObjectTagList tags={tags} />
         <Button variant="link" size="sm" alignSelf="start" onClick={() => open(kit, { view: 'room', room: room.id })}>
           {room.name}
         </Button>
-        <RoomRuleFields rule={rule} onChange={change} />
+        <RoomRuleFields kitId={kit.id} rule={rule} onChange={change} />
         <InspectorSection title={`Objects tagged ${rule.tag}`}>
           <TaggedObjects tag={rule.tag} />
         </InspectorSection>

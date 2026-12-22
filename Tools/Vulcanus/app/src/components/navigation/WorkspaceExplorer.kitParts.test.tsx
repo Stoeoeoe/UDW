@@ -1,5 +1,5 @@
 import { ChakraProvider } from '@chakra-ui/react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { WorkspaceExplorer } from './WorkspaceExplorer';
 import { buildWorkspaceTree } from '../../lib/workspaceTree';
@@ -8,6 +8,7 @@ import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { theme } from '../../theme';
 import type { BuildingKit } from '../../types/building';
 import type { WorkspaceTreeNode } from '../../types/workspace';
+import { fileSystem } from '../../lib/fileSystem';
 import { WorkspaceTabs } from './WorkspaceTabs';
 import { kitPartDocument } from '../../lib/buildings/kitParts';
 import { createEditorResourceDocument } from '../../lib/editorResourceTypes';
@@ -20,7 +21,45 @@ const kit: BuildingKit = {
 
 beforeEach(() => {
   useWorkspaceStore.getState().resetWorkspace();
-  useEditorStore.setState({ buildingKits: [kit], buildingKitPast: {}, buildingKitFuture: {}, objects: [] });
+  useEditorStore.setState({ buildingKits: [kit], buildingKitPast: {}, buildingKitFuture: {}, objects: [], buildings: [] });
+});
+
+it('confirms kit deletion from the explorer and removes its project file', async () => {
+  const remove = vi.spyOn(fileSystem, 'deleteJson').mockResolvedValue(undefined);
+  try {
+    const Explorer = () => {
+      const buildingKits = useEditorStore((state) => state.buildingKits);
+      const nodes = buildWorkspaceTree({ maps: [], tilesets: new Map(), characters: [], entityTypes: [], shops: [], routines: [],
+        items: [], dialogues: [], buildingKits });
+      return <WorkspaceExplorer nodes={nodes} activeTabId={null} expandedNodeIds={ids(nodes)}
+        onToggleNode={vi.fn()} onOpenNode={vi.fn()} />;
+    };
+    render(<ChakraProvider theme={theme}><Explorer /></ChakraProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose editor' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test kit' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText('This removes the resource from the project.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(useEditorStore.getState().buildingKits).toEqual([]));
+    expect(remove).toHaveBeenCalledWith('kits', expect.any(String));
+  } finally { remove.mockRestore(); }
+});
+
+it('explains why a kit used by a building cannot be deleted from the context menu', async () => {
+  useEditorStore.setState({ buildings: [{ id: 'base:house', name: 'House', kit: kit.id } as never] });
+  const nodes = buildWorkspaceTree({ maps: [], tilesets: new Map(), characters: [], entityTypes: [], shops: [], routines: [],
+    items: [], dialogues: [], buildingKits: [kit] });
+  render(<ChakraProvider theme={theme}><WorkspaceExplorer nodes={nodes} activeTabId={null}
+    expandedNodeIds={ids(nodes)} onToggleNode={vi.fn()} onOpenNode={vi.fn()} /></ChakraProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Choose editor' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Kits' }));
+  fireEvent.contextMenu(screen.getByText('Test kit'));
+  fireEvent.click(screen.getByText('Delete'));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getByText(/used by House/)).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
+  expect(useEditorStore.getState().buildingKits).toEqual([kit]);
 });
 
 const ids = (nodes: WorkspaceTreeNode[]): string[] => nodes.flatMap((node) => [node.id, ...ids(node.children ?? [])]);

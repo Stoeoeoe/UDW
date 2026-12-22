@@ -128,7 +128,8 @@
             "id": {"type": "string", "minLength": 1},
             "x": {"type": "integer", "minimum": 0},
             "y": {"type": "integer", "minimum": 0},
-            "side": {"enum": ["north", "south", "east", "west"]}
+            "side": {"enum": ["north", "south", "east", "west"]},
+            "open": {"type": "boolean", "description": "Leaves the doorway open as a dark passage without a door panel."}
           }
         },
         "walls": {
@@ -142,7 +143,8 @@
               "id": {"type": "string", "minLength": 1},
               "points": {"type": "array", "minItems": 2, "items": {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0}}}},
               "closed": {"type": "boolean"},
-              "height": {"type": "number", "exclusiveMinimum": 0, "description": "In exterior tiles. Without it, the kit's compound wall height."},
+              "fence": {"type": "string", "pattern": "^[a-z0-9_-]+$", "description": "A fence style ID in the building's kit. Omit for a solid compound wall."},
+              "height": {"type": "number", "exclusiveMinimum": 0, "description": "In exterior tiles. Without it, use the style's height."},
               "gates": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0}}}}
             }
           }

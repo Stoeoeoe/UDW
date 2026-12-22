@@ -4,6 +4,15 @@ type Cell = { x: number; y: number };
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
 
+/** Vertical spans for the rails, with the top rail ending at the fence height. */
+export function fenceRailBands(height: number, count: number, pixelsPerTile: number) {
+  const thickness = Math.min(3 / pixelsPerTile, height / (2 * count));
+  return Array.from({ length: count }, (_, index) => ({
+    top: height * (index + 1) / count,
+    thickness,
+  }));
+}
+
 /** The straight runs between a wall's points, closing back to the first point when the wall is closed. */
 export function compoundWallSegments({ points, closed }: CompoundWall): [Cell, Cell][] {
   const segments = points.slice(1).map((point, i): [Cell, Cell] => [points[i], point]);

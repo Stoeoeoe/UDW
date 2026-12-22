@@ -3,7 +3,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building } from '../../../types/building';
 import { assembleArchitectureShell, kitInSeason, kitSeasons, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
-import { buildingColorFilter, inkBuildingSilhouette, inkGeometryEdges, type GeometryPasses } from '../../../lib/buildings/buildingArt';
+import { inkBuildingSilhouette, inkGeometryEdges, shadeFacade, type GeometryPasses } from '../../../lib/buildings/buildingArt';
 import { blockHeight, exteriorTiles } from '../../../lib/buildings/exterior';
 import {
   exteriorBakeManifest,
@@ -127,6 +127,9 @@ function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: Architec
   const { pixelsPerTile } = kit;
   const { scene, model, appearance } = preview;
   showBuilding(preview);
+  // The orbit view uses gradient planes. They would obscure the actual depth of window recesses
+  // and double the shading below beams in the game view.
+  for (const part of model.children) if (part.userData.contactShadow) part.visible = false;
   const { camera, focus, width, height } = gameCamera(preview, pixelsPerTile, sun);
   const view: BakeView = { left: focus.x + camera.left, top: focus.y + camera.top, pixel: 1 / pixelsPerTile, width, height };
   const restoreMaterials = withoutLight(model);
@@ -138,7 +141,6 @@ function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: Architec
     try {
       renderer.setSize(width, height);
       renderer.render(scene, camera);
-      context.filter = buildingColorFilter(appearance.grade);
       context.drawImage(renderer.domElement, 0, 0);
       geometry = drawGeometry(renderer, scene, camera, width, height, true, pickExterior);
     } finally {
@@ -149,9 +151,10 @@ function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: Architec
     const color = context.getImageData(0, 0, width, height);
     const opaque = (image: ImageData) => image.data.filter((_, index) => index % 4 === 3).map((alpha) => alpha === 255 ? 1 : 0);
     const surface = opaque(color);
+    shadeFacade(color, geometry, appearance.shadows);
     const lines = appearance.grade.innerOutline ? geometry : undefined;
     if (lines) inkGeometryEdges(color, lines, appearance.grade);
-    inkBuildingSilhouette(color, appearance.grade, lines);
+    inkBuildingSilhouette(color, appearance.grade, geometry);
     const inked = opaque(color);
     return {
       view, color, surface, inked, depth: geometry.depth,

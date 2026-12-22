@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, Text } from '@chakra-ui/react';
 import type { Building, BuildingMassing, CompoundWall } from '../../../types/building';
+import { compoundWallStyle } from '../../../lib/buildings/kitAppearance';
+import { fenceRailBands } from '../../../lib/buildings/compoundWalls';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { blockHeight } from '../../../lib/buildings/exterior';
 import { exteriorFootprint } from '../../../lib/buildings/mapPlacement';
@@ -55,7 +57,8 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
   const across = view === 'front' ? footprint.width : footprint.depth;
   const planDepth = footprint.depth;
 
-  const wallHeight = (wall: CompoundWall) => wall.height ?? kit.appearance.compoundWall.height;
+  const wallHeight = (wall: CompoundWall) => wall.height ??
+    (compoundWallStyle(kit.appearance, wall.fence) ?? kit.appearance.compoundWall).height;
   const dragged = (current: Drag): BuildingMassing => {
     const by = current.to.y - current.from.y;
     const { handle } = current;
@@ -104,7 +107,13 @@ export function MassingElevation({ building, kit, scale, selection, onSelect, on
         const height = wallHeights.get(wall.id)!;
         context.globalAlpha = 0.85;
         context.fillStyle = BUILDING_PLAN_WALL_HEX;
-        context.fillRect(at(from), up(height), length * tile, height * tile);
+        const style = compoundWallStyle(kit.appearance, wall.fence);
+        if (style?.railCount) {
+          for (const { top, thickness } of fenceRailBands(height, style.railCount, kit.pixelsPerTile))
+            context.fillRect(at(from), up(top), length * tile, thickness * tile);
+        } else {
+          context.fillRect(at(from), up(height), length * tile, height * tile);
+        }
         context.globalAlpha = 1;
         context.strokeStyle = wall.id === selectedWall ? BUILDING_PLAN_SELECTION_HEX : BUILDING_PLAN_LABEL_HEX;
         context.lineWidth = wall.id === selectedWall ? 3 : 1.5;

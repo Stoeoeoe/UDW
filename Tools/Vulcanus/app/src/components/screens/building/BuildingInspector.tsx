@@ -29,7 +29,7 @@ import { projectTags } from '../../../lib/objects';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
-import { standsOnTiles } from '../../../lib/buildings/kitAppearance';
+import { compoundWallStyle, standsOnTiles } from '../../../lib/buildings/kitAppearance';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { useModuleLibrary } from './useModuleLibrary';
 import { useWindowRuleFocus } from './KitBayControls';
@@ -427,9 +427,19 @@ export function BuildingInspector({
     const changeWall = (changes: Partial<typeof compoundWall>) =>
       changeMassing({ walls: massing.walls!.map((entry) => entry === compoundWall ? { ...compoundWall, ...changes } : entry) });
     const gates = compoundWall.gates?.length ?? 0;
+    const style = kit && compoundWallStyle(kit.appearance, compoundWall.fence);
     return (
       <InspectorShell title="Compound wall" subtitle={compoundWall.id} deleteLabel="Delete wall" onDelete={removeSelected}>
+        {kit && (kit.appearance.fences.length > 0 || compoundWall.fence) && <Field label="Fence style">
+          <CompactSelect aria-label="Fence style" value={compoundWall.fence ?? ''}
+            onChange={({ target }) => changeWall({ fence: target.value || undefined })}>
+            <option value="">Solid compound wall</option>
+            {compoundWall.fence && !style && <option value={compoundWall.fence}>{compoundWall.fence} (missing)</option>}
+            {kit.appearance.fences.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </CompactSelect>
+        </Field>}
         <CommitField label="Height (tiles, empty for the kit's)" type="number" value={String(compoundWall.height ?? '')}
+          placeholder={style?.height.toString()}
           isValid={(draft) => draft.trim() === '' || (Number.isFinite(Number(draft)) && Number(draft) > 0)}
           onCommit={(draft) => changeWall({ height: draft.trim() === '' ? undefined : Number(draft) })} />
         <Checkbox size="sm" isChecked={!!compoundWall.closed} isDisabled={compoundWall.points.length < 3}

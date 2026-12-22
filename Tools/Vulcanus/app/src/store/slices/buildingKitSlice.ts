@@ -23,7 +23,7 @@ export interface BuildingKitSlice {
   buildingKitFuture: Record<string, BuildingKit[]>;
 
   addBuildingKit: (buildingKit: BuildingKit) => Promise<void>;
-  updateBuildingKit: (id: string, updates: Partial<BuildingKit>) => void;
+  updateBuildingKit: (id: string, updates: Partial<BuildingKit>, options?: { separateUndoStep: boolean }) => void;
   deleteBuildingKit: (id: string) => Promise<void>;
   saveBuildingKit: (id: string) => Promise<void>;
   discardBuildingKit: (id: string) => void;
@@ -120,21 +120,27 @@ export const createBuildingKitSlice: EditorSliceCreator<BuildingKitSlice> = (set
       });
     },
 
-    updateBuildingKit: (id, updates) => {
+    updateBuildingKit: (id, updates, options) => {
       const before = find(id);
       if (!before) throw new Error(`Unknown kit ${id}.`);
       const merged = { ...before, ...updates, id: before.id };
       if (same(before, merged)) return;
+      if (options?.separateUndoStep) lastEditAt.delete(id);
       set((state) => {
         recordResourceEdit(lastEditAt, state.buildingKitPast[id] ??= [], castDraft(before));
         state.buildingKitFuture[id] = [];
       });
+      if (options?.separateUndoStep) lastEditAt.delete(id);
       replace(id, merged);
       syncDirty(id);
     },
 
     deleteBuildingKit: async (id) => {
       cancelPendingSaveUnit(saveUnitOf(id));
+      await fileSystem.deleteJson(
+        resourceRegistry['building-kit'].folder,
+        resourceFileKey('building-kit', id),
+      );
       useSaveStore.getState().clearUnit(saveUnitOf(id));
       set((state) => {
         state.buildingKits = state.buildingKits.filter((entry) => entry.id !== id);
@@ -142,10 +148,6 @@ export const createBuildingKitSlice: EditorSliceCreator<BuildingKitSlice> = (set
         delete state.buildingKitPast[id];
         delete state.buildingKitFuture[id];
       });
-      await fileSystem.deleteJson(
-        resourceRegistry['building-kit'].folder,
-        resourceFileKey('building-kit', id),
-      );
     },
 
     saveBuildingKit: async (id) => {

@@ -25,8 +25,6 @@ import {
   canRenameEditorResourceDocument,
   canRevealEditorResourceDocument,
   createEditorResourceDocument,
-  deleteEditorResourceDocument,
-  editorResourceDeleteRefusal,
   getEditorResourceFolderPath,
   getEditorResourceFileExplorerPath,
   getEditorResourceDocumentId,
@@ -51,6 +49,7 @@ interface WorkspaceContextMenuProps {
   state: ContextMenuState | null;
   onClose: () => void;
   onOpenDocument: (document: WorkspaceDocument, options?: { pin?: boolean }) => void;
+  onDeleteResource: (node: WorkspaceTreeNode) => void;
   onCreateResource: (
     kind:
       | 'location'
@@ -76,6 +75,7 @@ export const WorkspaceContextMenu: React.FC<WorkspaceContextMenuProps> = ({
   state,
   onClose,
   onOpenDocument,
+  onDeleteResource,
   onCreateResource,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -103,8 +103,8 @@ export const WorkspaceContextMenu: React.FC<WorkspaceContextMenuProps> = ({
 
   const menuItems = useMemo(() => {
     if (!state) return [];
-    return buildMenuItems(state.node, onOpenDocument, onClose, onCreateResource);
-  }, [onClose, onCreateResource, onOpenDocument, state]);
+    return buildMenuItems(state.node, onOpenDocument, onClose, onCreateResource, onDeleteResource);
+  }, [onClose, onCreateResource, onOpenDocument, onDeleteResource, state]);
 
   if (!state || menuItems.length === 0) return null;
 
@@ -423,6 +423,7 @@ function buildMenuItems(
       | 'cutscene',
     folderPath: string,
   ) => void,
+  onDeleteResource: (node: WorkspaceTreeNode) => void,
 ): MenuDefinition[] {
   const items: MenuDefinition[] = [];
   const resourceKind = node.resourceKind ?? null;
@@ -499,8 +500,8 @@ function buildMenuItems(
       key: 'delete',
       label: 'Delete',
       color: 'red.300',
-      onClick: async () => {
-        await handleDelete(node);
+      onClick: () => {
+        onDeleteResource(node);
         onClose();
       },
     });
@@ -581,14 +582,6 @@ async function handleRename(
   if (!nextName || nextName === node.label) return;
 
   await renameEditorResourceDocument(node.document, nextName);
-}
-
-async function handleDelete(node: WorkspaceTreeNode): Promise<void> {
-  if (!node.document) return;
-  const refusal = editorResourceDeleteRefusal(node.document);
-  if (refusal) return alert(refusal);
-  if (!confirm(`Delete "${node.label}"?`)) return;
-  await deleteEditorResourceDocument(node.document);
 }
 
 async function handleReveal(node: WorkspaceTreeNode): Promise<void> {

@@ -4,6 +4,54 @@ export function buildingColorFilter(grade: KitAppearance['grade']) {
   return `saturate(${grade.saturation}) contrast(${grade.contrast})`;
 }
 
+/** Short contact shadows and ambient occlusion from the visible surfaces around each texel. */
+export function shadeFacade(image: ImageData, { depth, normal, pixel }: {
+  depth: Float32Array; normal: Float32Array; pixel: number;
+}, { contactColor, contactOpacity }: KitAppearance['shadows']) {
+  const { data, width, height } = image;
+  const tint = [1, 3, 5].map((i) => parseInt(contactColor.slice(i, i + 2), 16) / 255);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = y * width + x;
+    const nx = normal[3 * i], ny = normal[3 * i + 1], nz = normal[3 * i + 2];
+    if (!data[4 * i + 3]) continue;
+    // Look above and left of the receiver. Measure relief above its own plane, so a
+    // continuous sloped face or a change of paint never casts a shadow.
+    let rim = 0;
+    const occlusion = (left: number, up: number) => {
+      let amount = 0;
+      for (let step = 1; step <= 5; step++) {
+        const dx = -Math.round(left * step), rise = Math.round(up * step);
+        if (x + dx < 0 || x + dx >= width || y < rise || y - rise >= height) break;
+        const other = i + dx - rise * width;
+        if (!data[4 * other + 3]) break;
+        // Camera depth gives y + z, screen height gives y - z.
+        const delta = (depth[i] - depth[other]) / pixel;
+        const relief = nx * dx + ny * (delta + rise) / 2 + nz * (delta - rise) / 2;
+        // A narrow bevel on the lit edge of raised moulding. Ignore silhouette gaps
+        // and distant backgrounds, which would give the whole building a halo.
+        if (step === 1 && relief < -0.65 && Math.abs(delta) < 9 && nz > 0.5) {
+          if (up === 1 && !left) rim = 1;
+          if (left === 1 && !up) rim = Math.max(rim, 0.55);
+        }
+        // A distant foreground silhouette is not in contact with the wall behind it.
+        const blocked = Math.min(1, Math.max(0, relief - 0.3 * step))
+          * Math.min(1, Math.max(0, (24 - Math.abs(delta)) / 12));
+        amount = Math.max(amount, blocked * (6 - step) / 5);
+      }
+      return amount;
+    };
+    const above = occlusion(0, 1), left = occlusion(1, 0);
+    const ambient = (above + left + occlusion(-1, 0) + occlusion(0, -1)) / 4;
+    const direct = 0.25 * above + 0.45 * occlusion(0.6, 1) + 0.2 * occlusion(1, 0.5) + 0.1 * left;
+    const band = Math.round(5 * Math.min(1, 0.8 * direct + 0.65 * ambient)) / 5;
+    const shade = contactOpacity * band;
+    if (shade || rim) for (let c = 0; c < 3; c++) {
+      const glint = rim * (1 - band) * [0.19, 0.15, 0.08][c];
+      data[4 * i + c] *= 1 + glint - shade * (1 - tint[c]);
+    }
+  }
+}
+
 /**
  * Draw the kit's native-pixel outline around the opaque house, above its translucent shadow, but not round drawn art,
  * which brings its own.
@@ -81,38 +129,38 @@ export function geometryEdges(image: ImageData, { depth, facing, piece, pixel }:
     for (let x = 0; x < width; x++) {
       const here = y * width + x;
       if (!opaque(x, y) || piece[here] === DRAWN_ART) continue;
-      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
-        // The pixel on the other side shows how fast this pixel's own surface recedes. Without one, the silhouette's
-        // outline already runs there.
-        if (!opaque(x + dx, y + dy) || !opaque(x - dx, y - dy)) continue;
-        const there = (y + dy) * width + x + dx;
+      // Visit each pair just once. The ink belongs to the background surface,
+      // regardless of whether the foreground object is left or right of it.
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        if (!opaque(x + dx, y + dy)) continue;
+        const stride = dy * width + dx;
+        const there = here + stride;
         if (piece[there] === DRAWN_ART) continue;
-        const slope = Math.abs(depth[here] - depth[(y - dy) * width + x - dx]);
-        const step = depth[here] - depth[there] - slope;
-        if (step > OUTLINE_STEP) {
-          edges[here] = OUTLINE_EDGE;
-          break;
+        const dz = depth[here] - depth[there];
+        const far = dz >= 0 ? here : there;
+        const otherSide = dz >= 0 ? -1 : 2;
+        if (!opaque(x + dx * otherSide, y + dy * otherSide)) continue;
+        const beyond = here + otherSide * stride;
+        // A single pixel of wall between two projecting pieces has no slope
+        // sample. The second projection mustn't cancel the first one's edge.
+        const slope = piece[far] === piece[beyond] ? Math.abs(depth[far] - depth[beyond]) : 0;
+        const gap = Math.abs(dz) - slope;
+        if (gap < INLINE_STEP && piece[here] !== piece[there]) continue;
+
+        // Project the step onto both tangent planes. A grazing surface can recede
+        // many pixels between samples without a break in the surface.
+        const offset = (i: number) => dx * pixel * facing[3 * i] - dy * pixel * facing[3 * i + 1] + dz * facing[3 * i + 2];
+        const a = offset(here), b = offset(there);
+        const separation = Math.min(Math.abs(a), Math.abs(b));
+        if (gap > OUTLINE_STEP && separation > OUTLINE_STEP) {
+          edges[far] = OUTLINE_EDGE;
+          continue;
         }
-        // Each pair of pixels is looked at once, from the pixel above or left of it.
-        if (dx < 0 || dy < 0) continue;
-        // A crease runs within one piece; a decal or tint lying on another piece makes none.
-        const same = piece[here] === piece[there];
-        const normal = (at: number, k: number) => facing[3 * at + k];
-        const turned = same && normal(here, 0) * normal(there, 0) + normal(here, 1) * normal(there, 1)
-          + normal(here, 2) * normal(there, 2) < crease;
-        // From here to there in the camera's view, right, up and toward the camera: a crease folds inward where each
-        // face turns toward the other.
-        const toward = [dx * pixel, -dy * pixel, depth[here] - depth[there]];
-        const inward = turned && [0, 1, 2].reduce((sum, k) => sum + (normal(here, k) - normal(there, k)) * toward[k], 0) > 0;
-        // Its slope may be measured across another step; the surface beyond shows the slope too, so take the gentler.
-        const beyond = opaque(x + 2 * dx, y + 2 * dy) ? Math.abs(depth[(y + 2 * dy) * width + x + 2 * dx] - depth[there]) : slope;
-        // A crease is judged by its faces alone: across one, the slope measured on the steep face beside it is no guide.
-        const apart = !same && Math.abs(step) <= OUTLINE_STEP
-          && Math.abs(depth[here] - depth[there]) - Math.min(slope, beyond) > INLINE_STEP;
-        if (inward || apart) {
-          const farther = depth[there] > depth[here] ? there : here;
-          if (!edges[farther]) edges[farther] = INLINE_EDGE;
-        }
+        const dot = facing[3 * here] * facing[3 * there] + facing[3 * here + 1] * facing[3 * there + 1]
+          + facing[3 * here + 2] * facing[3 * there + 2];
+        const creaseInward = dot < crease && a > b;
+        const raised = piece[here] !== piece[there] && separation > INLINE_STEP;
+        if ((creaseInward || raised) && !edges[far]) edges[far] = INLINE_EDGE;
       }
     }
   }
@@ -130,7 +178,8 @@ export function inkGeometryEdges(image: ImageData, geometry: GeometryPasses, gra
   geometryEdges(image, geometry).forEach((edge, pixel) => {
     for (let channel = 0; channel < 3; channel++) {
       const surface = data[4 * pixel + channel];
-      const outline = rgb[channel] + surface * grade.litEdgeMix;
+      // Ink may darken a joint but must never brighten a dark shingle or painted border.
+      const outline = Math.min(surface, rgb[channel] + surface * grade.litEdgeMix);
       if (edge === OUTLINE_EDGE) data[4 * pixel + channel] = outline;
       else if (edge === INLINE_EDGE) data[4 * pixel + channel] = surface + (outline - surface) * grade.inlineShade;
     }

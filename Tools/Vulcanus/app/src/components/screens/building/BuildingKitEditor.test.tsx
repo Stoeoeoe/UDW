@@ -1,12 +1,14 @@
 import { ChakraProvider } from '@chakra-ui/react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import manifest from '../../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
+import mediterranean from '../../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
 import { theme } from '../../../theme';
-import { useEditorStore } from '../../../store/useEditorStore';
+import { runEditorHistoryCommand, useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { watchBuildingKits } from '../../../store/watchBuildingKits';
 import { parseArchitectureKit } from '../../../lib/buildings/architectureKit';
+import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
 import { chooseKitManifest, loadKit } from '../../../lib/buildings/kitAssets';
 import { BuildingKitEditor } from './BuildingKitEditor';
 import { KitGlobalEditor } from './KitGlobalEditor';
@@ -15,6 +17,8 @@ import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { fileSystem } from '../../../lib/fileSystem';
 import type { BuildingKit } from '../../../types/building';
 import { libraryMaterials } from '../../../lib/buildings/materialLibrary.fixture';
+import { kitPartDocument } from '../../../lib/buildings/kitParts';
+import { EditorHistoryActions } from '../../layout/EditorHistoryActions';
 
 vi.mock('../../../lib/buildings/kitAssets', () => ({
   chooseKitManifest: vi.fn(async () => 'assets/kits/mediterranean/manifest.json'),
@@ -22,7 +26,17 @@ vi.mock('../../../lib/buildings/kitAssets', () => ({
 }));
 
 vi.mock('./ArchitecturePreview', () => ({
-  ArchitecturePreview: ({ pieceId }: { pieceId: string }) => <div>Preview: {pieceId}</div>,
+  ArchitecturePreview: ({ pieceId, module }: {
+    pieceId?: string;
+    module?: { width: number; roof: { kind: string }; windows: unknown[] };
+  }) => module
+    ? <div>Preview: {module.width} tiles, {module.roof.kind}, {module.windows.length} windows</div>
+    : <div>Preview: {pieceId}</div>,
+}));
+
+vi.mock('./kitThumbnails', () => ({
+  renderKitPieceThumbnail: vi.fn(async () => 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='),
+  renderModuleThumbnail: vi.fn(async () => 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='),
 }));
 
 const document: BuildingKit = {
@@ -34,6 +48,7 @@ const document: BuildingKit = {
 const kit = parseArchitectureKit(document.source, manifest, libraryMaterials);
 
 beforeEach(() => {
+  useWorkspaceStore.getState().resetWorkspace();
   useEditorStore.setState({
     projectPath: 'C:/project',
     buildingKits: [document],
@@ -62,7 +77,105 @@ const show = () =>
   );
 
 describe('3D kit editor', () => {
-  it('authors a module in its own tab and uses the kit history', () => {
+  it('opens a module from the searchable overview gallery', async () => {
+    const appearance = appearanceSchema.parse(mediterranean.appearance);
+    useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
+    render(<ChakraProvider theme={theme}>
+      <KitPartEditor kitId={document.id} part={{ view: 'modules' }} />
+    </ChakraProvider>);
+
+    expect(screen.getByRole('button', { name: /Belfry.*Enclosed/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Open \d/ }));
+    expect(screen.queryByRole('button', { name: /Belfry.*Enclosed/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search modules' }), { target: { value: 'ionic' } });
+    const card = screen.getByRole('button', { name: /Ionic portico.*Open/ });
+    await waitFor(() => expect(card.querySelector('img')).toBeInTheDocument());
+    fireEvent.click(card);
+    expect(useWorkspaceStore.getState().activeTabId).toBe('kit-part:base:mediterranean:module:ionic-portico');
+  });
+
+  it('browses rendered pieces by category and repeats the last choice', async () => {
+    const appearance = appearanceSchema.parse(mediterranean.appearance);
+    useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
+    render(<ChakraProvider theme={theme}>
+      <KitPartEditor kitId={document.id} part={{ view: 'module', module: 'portico' }} />
+    </ChakraProvider>);
+    const add = () => fireEvent.click(screen.getByRole('button', { name: 'Add piece' }));
+    add();
+    expect(screen.getByRole('button', { name: 'Move pediment (piece)' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browse pieces' }));
+    const library = within(await screen.findByRole('dialog', { name: 'Kit piece library' }));
+    expect(library.getByText('Preview: pediment')).toBeInTheDocument();
+    fireEvent.click(library.getByRole('button', { name: 'structure', exact: true }));
+    expect(library.queryByRole('button', { name: /^exterior_wall\b/ })).not.toBeInTheDocument();
+    fireEvent.change(library.getByRole('textbox', { name: 'Search assets' }), { target: { value: 'doric_column' } });
+    const card = library.getByRole('button', { name: /doric_column/ });
+    await waitFor(() => expect(card.querySelector('img')).toBeInTheDocument());
+    fireEvent.click(card);
+    expect(library.getByText('Preview: doric_column')).toBeInTheDocument();
+    fireEvent.click(library.getByRole('button', { name: 'Choose asset' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kit piece library' })).not.toBeInTheDocument());
+    add();
+    expect(screen.getByRole('button', { name: 'Move doric_column (piece-2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move doric_column (piece-3)' })).toBeInTheDocument();
+  });
+
+  it('undoes and redoes a portico piece drag as one step before applying the module', () => {
+    const appearance = appearanceSchema.parse(mediterranean.appearance);
+    useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
+    const part = { view: 'module', module: 'portico' } as const;
+    useWorkspaceStore.getState().openDocument(kitPartDocument({ ...document, appearance }, part));
+    render(<ChakraProvider theme={theme}>
+      <EditorHistoryActions />
+      <KitPartEditor kitId={document.id} part={part} />
+    </ChakraProvider>);
+
+    const plan = screen.getByRole('group', { name: 'Module piece plan' });
+    Object.defineProperties(plan, { clientWidth: { value: 800 }, clientHeight: { value: 400 } });
+    const column = screen.getByRole('button', { name: 'Move doric_column (left)' });
+    const dragFrom = { button: 0, pointerId: 1, clientX: 150, clientY: 200 };
+    const dragTo = { ...dragFrom, clientX: 221, clientY: 228 };
+    const pieceX = () => screen.getAllByRole('spinbutton', { name: 'Piece X' })[0];
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    fireEvent.pointerDown(column, dragFrom);
+    fireEvent.pointerMove(plan, { ...dragFrom, clientX: 180 });
+    fireEvent.pointerMove(plan, dragTo);
+    expect(pieceX()).toHaveValue(1.25);
+    expect(undo).toBeDisabled();
+    fireEvent.pointerUp(plan, dragTo);
+    act(() => { expect(runEditorHistoryCommand('undo', column)).toBe(true); });
+    expect(pieceX()).toHaveValue(0.5);
+    expect(undo).toBeDisabled();
+    fireEvent.click(redo);
+    expect(pieceX()).toHaveValue(1.25);
+    fireEvent.keyDown(column, { key: 'ArrowRight' });
+    expect(pieceX()).toHaveValue(1.5);
+    fireEvent.click(undo);
+    expect(pieceX()).toHaveValue(1.25);
+    fireEvent.pointerDown(column, dragFrom);
+    fireEvent.pointerMove(plan, dragTo);
+    fireEvent.pointerCancel(plan, dragTo);
+    expect(pieceX()).toHaveValue(1.25);
+    expect(redo).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate 90°' }));
+    expect(redo).toBeDisabled();
+
+    expect(screen.getAllByRole('spinbutton', { name: 'Piece X' })[0]).toHaveValue(1.25);
+    expect(screen.getAllByRole('spinbutton', { name: 'Piece Y' })[0]).toHaveValue(1.25);
+    expect(screen.getAllByRole('spinbutton', { name: 'Quarter turns' })[0]).toHaveValue(1);
+    const portico = () => useEditorStore.getState().buildingKits[0].appearance!.modules.find(({ id }) => id === 'portico')!;
+    expect(portico().pieces[0]).toMatchObject({ x: 0.5, y: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply module' }));
+    expect(portico().pieces[0]).toMatchObject({ x: 1.25, y: 1.25, turn: 1 });
+    fireEvent.click(undo);
+    expect(portico().pieces[0]).toMatchObject({ x: 0.5, y: 1 });
+    fireEvent.click(redo);
+    expect(portico().pieces[0]).toMatchObject({ x: 1.25, y: 1.25, turn: 1 });
+  });
+
+  it('previews module edits before applying them to the kit history', async () => {
     const openPart = (part: import('../../../lib/buildings/kitParts').KitPart) =>
       render(<ChakraProvider theme={theme}><KitPartEditor kitId={document.id} part={part} /></ChakraProvider>);
     const list = openPart({ view: 'modules' });
@@ -74,8 +187,10 @@ describe('3D kit editor', () => {
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Width (tiles)' }), { target: { value: '3' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Module roof' }), { target: { value: 'gable' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add window' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply module' }));
     const read = () => useEditorStore.getState().buildingKits[0].appearance?.modules;
+    expect(await screen.findByText('Preview: 3 tiles, gable, 1 windows')).toBeInTheDocument();
+    expect(read()?.[0]).toMatchObject({ width: 1, roof: { kind: 'flat' }, windows: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply module' }));
     expect(read()).toEqual([expect.objectContaining({
       id: 'module', name: 'Gatehouse', width: 3, roof: { kind: 'gable', ridge: 'y', rise: 1 },
       windows: [expect.objectContaining({ side: 'south' })],

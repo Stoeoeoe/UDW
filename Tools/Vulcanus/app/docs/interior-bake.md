@@ -154,6 +154,7 @@ location loader).
   with **Only in rooms tagged** applies only where its tag holds: in the whole room, or only inside the room's areas
   with the tag. For example, a storage room tagged `fish` picks fish crates over plain ones, and a `fish` area in a
   large storeroom keeps them in one corner.
+- **Max per floor** and **Max per building** cap the number of objects a furnishing rule places after applying the room's count and size. The limits are shared by rooms using that rule. Floors are furnished from the ground floor up. A blank limit is unlimited and zero disables placement by the rule. Only objects the rule places directly use the limit.
 - The Mediterranean kit lines each room's north wall: one `back-row` piece (cupboard, dresser, bookcase, wardrobe)
   per five tiles of it in bedrooms and multi-purpose rooms, one counter per six in kitchens, and one hung object per
   three. The dresser, counter, wine rack, bookcase and wardrobe are drafts in the **Interior drafts** tileset.

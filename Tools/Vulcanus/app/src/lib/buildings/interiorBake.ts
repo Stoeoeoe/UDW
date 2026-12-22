@@ -423,9 +423,9 @@ export interface WallBorder {
 }
 
 /**
- * Draws the wall tops as one border round the rooms, each top shaded as a block lit from the north-west, with a
- * two-pixel line where it meets the room (floor or a wall's face) and an outline where it meets the dark. Corners that
- * stick out into the dark lose their corner pixel, and corners round the room gain three, which rounds both.
+ * Draws the wall tops as one border round the rooms, each top a wooden beam with a line where it meets the room (floor
+ * or a wall's face) and an outline where it meets the dark. Corners that stick out into the dark lose their corner
+ * pixel, and corners round the room gain three, which rounds both.
  */
 export function withWallBorder(floor: Pixels, walls: Pixels, tops: Uint8Array, look: WallBorder): [Pixels, Pixels] {
   const { width, height } = walls;
@@ -460,11 +460,18 @@ export function withWallBorder(floor: Pixels, walls: Pixels, tops: Uint8Array, l
         corners.push(y * width + x);
   for (const pixel of corners) ground[pixel * 4 + 3] = upright[pixel * 4 + 3] = 0;
   const [fill, line, outline] = [look.borderColor, look.borderLineColor, look.borderOutlineColor].map(rgb);
-  const mix = (from: number[], to: number[], amount: number) => from.map((value, i) => Math.round(value + (to[i] - value) * amount));
-  const [lit, shade] = [mix(fill, [255, 255, 255], 0.3), mix(fill, line, 0.45)];
+  const scale = (color: number[], amount: number) => color.map((value) => Math.min(255, Math.round(value * amount)));
+  const [rim, highlight, grain] = [scale(fill, 0.59), scale(fill, 1.34), scale(fill, 1.12)];
   const sides = [[0, -1], [-1, 0], [1, 0], [0, 1]] as const;
-  // Each top is drawn as a block lit from the north-west: a one-pixel outline against the dark, a two-pixel line
-  // against the room, then a lit edge on its north and west sides and a shaded one on its south and east.
+  const hash = (a: number, b: number) => (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) >>> 0;
+  /** Grain streaks along a beam: broken runs of a lighter wood, `along` the beam and `across` it. */
+  const streak = (along: number, across: number) => {
+    const shifted = along + (hash(across, 7) % 6);
+    return hash(across, Math.floor(shifted / 6)) % 3 === 0 && shifted % 6 < 4;
+  };
+  // Each top is drawn as a wooden beam lit from the south: a one-pixel outline against the dark and a one-pixel line
+  // against the room; inside them a highlight on south-facing edges and on a side beam's room side, a dark rim on
+  // north-facing edges and on a side beam's outer side; grained wood between, with a mitre where two beams meet.
   const colors: number[][] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
@@ -474,13 +481,23 @@ export function withWallBorder(floor: Pixels, walls: Pixels, tops: Uint8Array, l
         while (steps < 4 && top(x + dx * steps, y + dy * steps)) steps++;
         const ends = !top(x + dx * steps, y + dy * steps);
         const against = dark(x + dx * steps, y + dy * steps);
-        return { steps: ends ? steps : 9, band: against ? 1 : 2 };
+        return { steps: ends ? steps : 9, dark: against };
       });
       const [north, west, east, south] = edges;
-      const color = edges.some(({ steps, band }) => band === 1 && steps === 1) ? outline
-        : edges.some(({ steps, band }) => band === 2 && steps <= 2) ? line
-          : north.steps === north.band + 1 || west.steps === west.band + 1 ? lit
-            : south.steps === south.band + 1 || east.steps === east.band + 1 ? shade : fill;
+      // A rounded inner corner touches the room only diagonally, and the line runs round it too.
+      const room = (dx: number, dy: number) => !top(x + dx, y + dy) && !dark(x + dx, y + dy);
+      const edge = edges.find(({ steps }) => steps === 1) ??
+        ([[-1, -1], [1, -1], [-1, 1], [1, 1]].some(([dx, dy]) => room(dx, dy)) ? { dark: false } : undefined);
+      const across = Math.min(north.steps, south.steps);
+      const along = Math.min(west.steps, east.steps);
+      // In a corner both are near; the nearer decides which beam the pixel belongs to, and a tie is the mitre.
+      const horizontal = across < along;
+      const color = edge ? (edge.dark ? outline : line)
+        : across === along && across < 9 ? rim
+          : horizontal && north.steps === 2 ? rim
+            : horizontal && south.steps === 2 ? highlight
+              : !horizontal && (west.steps === 2 || east.steps === 2) ? ((west.steps === 2 ? west : east).dark ? rim : highlight)
+                : (horizontal ? streak(x, y) : streak(y, x)) ? grain : fill;
       colors[y * width + x] = color;
     }
   colors.forEach((color, pixel) => upright.set([...color, 255], pixel * 4));

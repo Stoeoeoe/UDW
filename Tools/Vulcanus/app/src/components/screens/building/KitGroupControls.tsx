@@ -2,7 +2,8 @@ import { Accordion, AccordionButton, AccordionIcon, AccordionItem, AccordionPane
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { availableKitPieces, KIT_ROOF_KINDS, pieceCatalogs, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
-import { useEditorStore } from '../../../store/useEditorStore';
+import { KitValuePicker } from './KitValuePicker';
+import { useBuildingTagChoices } from './useKitTagChoices';
 import { appliesToRoofs, groupLabels, labelFor, type useAppearanceEditing } from './kitAppearanceEditing';
 
 export type AppearanceGroup = Exclude<keyof KitAppearance, 'adornments' | 'members' | 'bays' | 'modules'>;
@@ -15,7 +16,7 @@ export function KitGroupControls({ kit, appearance, change, groups, skip = new S
   /** Settings shown elsewhere. */
   skip?: ReadonlySet<string>;
 }) {
-  const tagDefinitions = useEditorStore((state) => state.tagDefinitions);
+  const buildingTags = useBuildingTagChoices();
   const { kinds } = appearance.roof;
   const roofMaterials = availableKitPieces(kit, 'roofMaterial').map(({ id }) => id);
   return (
@@ -31,16 +32,13 @@ export function KitGroupControls({ kit, appearance, change, groups, skip = new S
             {Object.entries(appearance[group]).filter(([key]) => !skip.has(key) && appliesToRoofs(key, kinds)).map(([key, value]) => (
               <Field label={labelFor(key)} key={key}>
                 {group === 'pieceTags' ? (
-                  <CompactSelect
-                    aria-label={`${labelFor(key)} building tag`}
+                  <KitValuePicker
+                    label={`${labelFor(key)} building tag`}
                     value={value as string}
-                    onChange={(event) => change(group, key, event.target.value)}
-                  >
-                    <option value="">Every building</option>
-                    {/* A tag since deleted from the project stays selectable until it is changed. */}
-                    {[...new Set([...tagDefinitions.map(({ id }) => id), ...(value ? [value as string] : [])])]
-                      .map((tag) => <option key={tag} value={tag}>Only buildings tagged {tag}</option>)}
-                  </CompactSelect>
+                    choices={buildingTags}
+                    empty="Every building"
+                    onChange={(tag) => change(group, key, tag)}
+                  />
                 ) : group === 'pieces' ? (
                   <CompactSelect
                     aria-label={labelFor(key)}

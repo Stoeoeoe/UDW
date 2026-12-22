@@ -59,31 +59,31 @@ export function weatherRoof(image: Pick<ImageData, 'width' | 'height' | 'data'>,
       }
     }
   }
-  // Crisp stepped noise-driven erosion patches on mineral flat roofs & decks (no soft linear smudge).
+  // Subtle stepped noise-driven dust/erosion patches on mineral flat roofs & decks (no muddy smudge).
   if (finish === 'mineral' && chipAmount) {
     const random = randomStream(0, seed + '/mineral-erosion');
     const erosion = noiseField(width, height, 7, random);
     const detail = noiseField(width, height, 3, random);
-    const threshold = 0.78 - chipAmount * 0.24;
+    const threshold = 0.84 - chipAmount * 0.22;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const val = erosion({ x, y }) * 0.75 + detail({ x, y }) * 0.25;
         const depth = val - threshold;
         if (depth <= 0) continue;
         const i = pixel(x, y);
-        // Hard 3-step pixel cluster: dark lip -> weathered warm earth -> deep compacted soil
-        if (depth < 0.055) {
-          data[i] = 112;
-          data[i + 1] = 96;
-          data[i + 2] = 76;
-        } else if (depth < 0.16) {
-          data[i] = 152;
-          data[i + 1] = 132;
-          data[i + 2] = 104;
+        // Subtle 3-step pixel cluster close to the warm limestone slab value
+        if (depth < 0.045) {
+          data[i] = 148;
+          data[i + 1] = 134;
+          data[i + 2] = 111;
+        } else if (depth < 0.14) {
+          data[i] = 182;
+          data[i + 1] = 167;
+          data[i + 2] = 140;
         } else {
-          data[i] = 128;
-          data[i + 1] = 109;
-          data[i + 2] = 84;
+          data[i] = 166;
+          data[i + 1] = 151;
+          data[i + 2] = 126;
         }
       }
     }
@@ -92,21 +92,21 @@ export function weatherRoof(image: Pick<ImageData, 'width' | 'height' | 'data'>,
   const random = randomStream(0, seed + '/moss');
   const damp = noiseField(width, height, 4, random);
   if (finish === 'mineral') {
-    const threshold = 0.86 - mossAmount * 0.28;
+    const threshold = 0.9 - mossAmount * 0.24;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const growth = damp({ x, y }) - threshold;
         if (growth <= 0) continue;
         const i = pixel(x, y);
-        // Crisp 2-shade olive moss cluster (no blurry alpha gradient)
-        if (growth < 0.08) {
-          data[i] = 92;
-          data[i + 1] = 106;
-          data[i + 2] = 62;
+        // Muted dusty sage-olive moss cluster (subtle against warm stone)
+        if (growth < 0.075) {
+          data[i] = 136;
+          data[i + 1] = 144;
+          data[i + 2] = 104;
         } else {
-          data[i] = 116;
-          data[i + 1] = 132;
-          data[i + 2] = 76;
+          data[i] = 150;
+          data[i + 1] = 156;
+          data[i + 2] = 116;
         }
       }
     }

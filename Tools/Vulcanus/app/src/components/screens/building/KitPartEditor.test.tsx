@@ -1,5 +1,5 @@
 import { ChakraProvider } from '@chakra-ui/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { theme } from '../../../theme';
 import { runEditorHistoryCommand, useEditorStore } from '../../../store/useEditorStore';
@@ -17,7 +17,7 @@ const kinds = () => useEditorStore.getState().buildingKits[0].roomKinds!;
 beforeEach(() => {
   useEditorStore.setState({
     buildingKits: [document], savedBuildingKits: { [document.id]: document }, buildingKitPast: {}, buildingKitFuture: {},
-    objects: [],
+    objects: [], buildings: [], tagDefinitions: [],
   });
   useWorkspaceStore.setState({ tabs: [], activeTabId: null });
 });
@@ -76,4 +76,33 @@ it("shows the objects a rule chooses from and opens one, and says when none carr
   useEditorStore.setState({ objects: [] });
   show({ view: 'room-rule', room: 'hall', rule: 'beds' });
   expect(screen.getByText('No object is tagged bed, so the rule places nothing.')).toBeTruthy();
+});
+
+it('offers tags from objects for placement and from the kit’s buildings, rooms and areas for restrictions', () => {
+  useEditorStore.setState({
+    objects: [
+      { formatVersion: 1, id: 'base:bed_oak', name: 'Oak bed', tags: ['bed'], tilesetId: 'base:interior', tiles: [{ x: 0, y: 0, tileIndex: 0 }] },
+    ],
+    buildings: [{
+      formatVersion: 1, id: 'base:fisher', name: 'Fisher cottage', kit: document.id, tags: ['coastal'], roof: {},
+      floors: [{
+        innerWalls: [], openings: [], footprint: [{ x: 0, y: 0, width: 8, depth: 6 }],
+        rooms: [{ id: 'hall', at: { x: 2, y: 2 }, name: 'Hall', kind: 'hall', floor: 'base:wood', tags: ['family'] }],
+        areas: [{ id: 'fish', x: 2, y: 2, width: 2, depth: 2, tags: ['fish'] }],
+      }],
+    }],
+    tagDefinitions: [{ id: 'luxurious', description: 'Uses the ornate finish' }],
+  });
+  show({ view: 'room-rule', room: 'hall', rule: 'beds' });
+  const context = within(screen.getByRole('combobox', { name: 'Only in rooms or areas tagged' }));
+  expect(context.getByRole('option', { name: /fish.*1 area/ })).toBeInTheDocument();
+  expect(context.getByRole('option', { name: /family.*1 room/ })).toBeInTheDocument();
+  expect(context.getByRole('option', { name: /coastal.*1 building/ })).toBeInTheDocument();
+  expect(context.getByRole('option', { name: /luxurious.*Uses the ornate finish/ })).toBeInTheDocument();
+  expect(context.queryByRole('option', { name: /^bed\b/ })).not.toBeInTheDocument();
+  const objects = within(screen.getByRole('combobox', { name: 'Objects tagged' }));
+  expect(objects.getByRole('option', { name: /bed.*1 object/ })).toBeInTheDocument();
+  expect(objects.queryByRole('option', { name: /^fish\b/ })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Only in rooms or areas tagged' }), { target: { value: 'fish' } });
+  expect(kinds()[0].rules[0].onlyIn).toBe('fish');
 });

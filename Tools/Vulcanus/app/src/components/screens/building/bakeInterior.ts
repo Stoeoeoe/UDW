@@ -20,7 +20,7 @@ import {
   type Placement,
 } from '../../../lib/buildings/interiorBake';
 import { renderInteriorFloors } from './interiorRender';
-import { asDrawn, furnishFloor, type UnplacedRule } from '../../../lib/buildings/furnish';
+import { asDrawn, furnishBuilding, type UnplacedRule } from '../../../lib/buildings/furnish';
 import { furnishingCatalog } from './furnishingCatalog';
 import { propShapes } from './interiorPreview';
 
@@ -37,11 +37,8 @@ export async function bakeInterior(building: Building, kit: ArchitectureKit) {
     throw new Error(`The project draws ${tileSize} px tiles but the kit ${kit.pixelsPerTile} px.`);
   const frame = interiorFrame(building, kit);
   const furnishing = furnishingCatalog(useEditorStore.getState(), building, tileSize);
-  const furnished = building.floors.map((_, index) => {
-    const { placed, unplaced } = furnishFloor(building, index, furnishing.roomKinds, furnishing.objects,
-      cutawayWalls(kit));
-    return { placed: asDrawn(placed), unplaced };
-  });
+  const furnished = furnishBuilding(building, furnishing.roomKinds, furnishing.objects, cutawayWalls(kit))
+    .map(({ placed, unplaced }) => ({ placed: asDrawn(placed), unplaced }));
   const rendered = await renderInteriorFloors(building, kit, frame, tileSize);
   // The furniture's shadows are part of the floor, so the floor tiles carry them.
   const { objects: definitions, tilesets, loadedSprites } = useEditorStore.getState();

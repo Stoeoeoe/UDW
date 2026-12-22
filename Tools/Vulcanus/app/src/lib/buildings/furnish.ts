@@ -1,4 +1,4 @@
-import type { Building, RoomKind } from '../../types/building';
+import type { Building, FurnishingRule, RoomKind } from '../../types/building';
 import type { ObjectDefinition, ObjectFurnishing, ObjectStance, TileArea } from '../../types/object';
 import { buildGrid, footprintEdges, isFloor, isWall, type Grid } from './grid';
 import { floorPlan } from './plan';
@@ -288,6 +288,35 @@ export function furnishFloor(
   objects: readonly FurnishingObject[],
   walls?: CutawayWalls,
 ) {
+  const buildingCounts = new Map<FurnishingRule, number>();
+  if (roomKinds.some(({ rules }) => rules.some(({ maxPerBuilding }) => maxPerBuilding !== undefined))) {
+    for (let index = 0; index < floor; index++)
+      furnishFloorWithCounts(building, index, roomKinds, objects, buildingCounts, walls);
+  }
+  return furnishFloorWithCounts(building, floor, roomKinds, objects, buildingCounts, walls);
+}
+
+/** Furnish in floor order so the preview and bake spend each rule's building limit the same way. */
+export function furnishBuilding(
+  building: Building,
+  roomKinds: readonly RoomKind[],
+  objects: readonly FurnishingObject[],
+  walls?: CutawayWalls,
+) {
+  const buildingCounts = new Map<FurnishingRule, number>();
+  return building.floors.map((_, floor) =>
+    furnishFloorWithCounts(building, floor, roomKinds, objects, buildingCounts, walls));
+}
+
+function furnishFloorWithCounts(
+  building: Building,
+  floor: number,
+  roomKinds: readonly RoomKind[],
+  objects: readonly FurnishingObject[],
+  buildingCounts: Map<FurnishingRule, number>,
+  walls?: CutawayWalls,
+) {
+  const floorCounts = new Map<FurnishingRule, number>();
   const grid = buildGrid(floorPlan(building, floor));
   const { regionAt, regions } = findRegions(grid);
   const plan = floorPlan(building, floor);
@@ -553,6 +582,10 @@ export function furnishFloor(
         rule.perWall ? Math.round(wall.length / rule.perWall) : 1);
       let count = 0;
       for (let time = 0; time < times; time++) count += fewest + Math.floor(roll() * (most - fewest + 1));
+      const onFloor = floorCounts.get(rule) ?? 0;
+      const inBuilding = buildingCounts.get(rule) ?? 0;
+      count = Math.min(count, (rule.maxPerFloor ?? Infinity) - onFloor, (rule.maxPerBuilding ?? Infinity) - inBuilding);
+      if (count === 0) continue;
       const choices = objects.filter(({ tags }) => tags.includes(rule.tag));
       const near = rule.near;
       const anchors = near ? present.filter(({ tags }) => tags.includes(near)).map(({ centre }) => centre) : [];
@@ -587,6 +620,9 @@ export function furnishFloor(
         // What comes with a hung object hangs on it; what comes with a lifted or dropped one moves with it.
         fillSlots(object, origin, rule.id, object.furnishing?.stance === 'wall-hung', 0, lift);
       }
+      const placedCount = count - missing;
+      if (rule.maxPerFloor !== undefined) floorCounts.set(rule, onFloor + placedCount);
+      if (rule.maxPerBuilding !== undefined) buildingCounts.set(rule, inBuilding + placedCount);
       if (missing) unplaced.push({ room: room.id, rule: rule.id, missing, reason: choices.length ? 'no-room' : 'no-object' });
     }
   }

@@ -7,6 +7,7 @@ import {
   type EditorStore,
 } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
+import { useDocumentDraftHistory } from '../../store/useDocumentDraftHistory';
 import { useTerrainStore } from '../../store/useTerrainStore';
 import type { WorkspaceDocument } from '../../types/workspace';
 
@@ -76,6 +77,8 @@ function documentHistoryDepth(
 
 /** One command location for the active document; unsupported histories are visibly disabled. */
 export function EditorHistoryActions() {
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId);
+  const draft = useDocumentDraftHistory((s) => s.draft?.tabId === activeTabId ? s.draft : null);
   const document = useWorkspaceStore(
     (s) => s.tabs.find((tab) => tab.id === s.activeTabId)?.document,
   );
@@ -94,7 +97,7 @@ export function EditorHistoryActions() {
           size="sm"
           variant="ghost"
           icon={<FiCornerUpLeft />}
-          isDisabled={!canUndo}
+          isDisabled={!draft?.canUndo && !canUndo}
           onClick={() => runEditorHistoryCommand('undo')}
         />
       </Tooltip>
@@ -104,7 +107,7 @@ export function EditorHistoryActions() {
           size="sm"
           variant="ghost"
           icon={<FiCornerUpRight />}
-          isDisabled={!canRedo}
+          isDisabled={!(draft?.canRedo || (!draft?.canUndo && canRedo))}
           onClick={() => runEditorHistoryCommand('redo')}
         />
       </Tooltip>

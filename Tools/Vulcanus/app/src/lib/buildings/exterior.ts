@@ -193,7 +193,7 @@ function surroundAround(kit: ArchitectureKit, door: boolean, width: number, foot
 }
 
 /** Every exterior opening. Doors stand on the step; only the entrance carries the entrance adornments. */
-type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number; pickId?: string } &
+type ExteriorOpening = { id: string; x: number; y: number; side: CompassSide; bottom: number; pickId?: string; open?: boolean } &
   ({ size: WindowSize } | { entrance?: true });
 const openingsOf = (massing: BuildingMassing, kit?: ArchitectureKit): ExteriorOpening[] => {
   const { entrance, doors = [], windows = [] } = massing;
@@ -1074,14 +1074,14 @@ function faceFrame({ x, y, side, halfStep }: OpeningSpot, depth: number): Face {
 const onFace = ({ center, along: a, out: o, depth }: Face, along: number, up: number, out: number): ShellPiece['position'] =>
   [center.x + a.x * along + o.x * out, up, center.y + a.y * along + o.y * out - depth];
 
-type DressedOpening = OpeningSpot & { bottom: number; head: number; width: number; door: boolean;
+type DressedOpening = OpeningSpot & { bottom: number; head: number; width: number; door: boolean; open?: boolean;
   art: NonNullable<ReturnType<typeof openingArt>> };
 
 /**
  * The art one pixel behind the wall face, shaded by the head and reveals, with a stone step and surround at a door
  * and a projecting sill under a window.
  */
-function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, width, door }: DressedOpening): ShellPiece[] {
+function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, width, door, open }: DressedOpening): ShellPiece[] {
   const { pieces, members, shadows } = kit.appearance;
   const pixel = 1 / kit.pixelsPerTile;
   const [wallWidth, wallHeight, wallThickness] = kit.geometry.find(({ id }) => id === 'exterior_wall')!.sizeTiles;
@@ -1163,7 +1163,15 @@ function dressOpening(kit: ArchitectureKit, face: Face, { art, bottom, head, wid
     block(pieces.lintel, 0, head + rise, (front - pixel) / 2, [lintel, height + 0.002, front + pixel], all);
     shadeBelow(0, head + rise, lintel + pixel, shadows.sillPixels * pixel);
   }
-  if ('painted' in art) {
+  if (door && open) {
+    // Open doorway passage: skip the door panel and draw a dark recessed hole inside the surround.
+    const holeMat = pieces.wall || kit.geometry.find(({ id }) => id === 'exterior_wall')!.material!;
+    result.push({
+      id: 'exterior_wall', material: holeMat, tint: 0x161110, turn, exteriorOnly: true,
+      position: onFace(face, 0, bottom - pixel, -pixel),
+      scale: [width / wallWidth, (head - bottom + pixel) / wallHeight, 0.02 / wallThickness],
+    });
+  } else if ('painted' in art) {
     // A painted door stands on the threshold, as far behind the wall face as a sprite's art.
     result.push({ id: art.id, painted: true, turn, exteriorOnly: true, position: onFace(face, 0, bottom, -pixel) });
   } else {
@@ -1508,7 +1516,7 @@ function flatRoofEdges(massing: ExteriorShape, kit: ArchitectureKit, tiles: Map<
       const overhang = front ? members.coping.projection * pixel : 0;
       const sideHash = run.side.charCodeAt(0) * 31 + run.side.charCodeAt(1) * 7;
       if (front && frieze) {
-        result.push(strip(pieces.frieze, rim, members.frieze.projection * pixel, height - frieze, frieze, [0, 0],
+        result.push(strip(pieces.frieze, rim, members.frieze.projection * pixel, height - frieze - pixel, frieze, [0, 0],
           [run.at, run.to], ringOf(kit, pieces.frieze)));
       }
       const rubbleMat = kit.materials.some(({ id }) => id === pieces.foundation) ? pieces.foundation : wallMaterial;
@@ -1517,8 +1525,9 @@ function flatRoofEdges(massing: ExteriorShape, kit: ArchitectureKit, tiles: Map<
         h = Math.imul(h ^ (tile * 73856093) ^ (Math.round(run.line * 16) * 19349663) ^ sideHash, 2246822519);
         return ((h >>> 0) % 1000) / 1000;
       };
-      const isDecayed = (tile: number) => tileRand(tile) < look.parapetDecay;
-      const snap = (frac: number) => Math.max(pixel, Math.round((look.parapetHeight * frac) / pixel) * pixel);
+      const isDecayed = (tile: number) =>
+        tile !== run.at && tile !== run.to - 1 && tileRand(tile) < look.parapetDecay;
+      const snap = (frac: number) => Math.max(pixel * 2, Math.round((look.parapetHeight * frac) / pixel) * pixel);
       const sign = (dx || dy) > 0 ? 1 : -1;
       const deckBox = (mat: string, alongStart: number, alongEnd: number, inStart: number, inEnd: number, up: number, tall: number) => {
         const across: [number, number] = sign > 0 ? [run.line - inEnd, run.line - inStart] : [run.line + inStart, run.line + inEnd];
@@ -1529,7 +1538,7 @@ function flatRoofEdges(massing: ExteriorShape, kit: ArchitectureKit, tiles: Map<
       let tile = run.at;
       while (tile < run.to) {
         if (!isDecayed(tile)) {
-          // Group contiguous intact tiles into one unbroken parapet + coping span.
+          // Contiguous intact parapet + coping stays completely unbroken and readable.
           const start = tile;
           while (tile < run.to && !isDecayed(tile)) tile++;
           const segEnds: [number, number] = [start === run.at ? ends[0] : 0, tile === run.to ? ends[1] : 0];
@@ -1541,53 +1550,15 @@ function flatRoofEdges(massing: ExteriorShape, kit: ArchitectureKit, tiles: Map<
         }
         const r = tileRand(tile);
         const r2 = tileRand(tile, 0x517cc1b7);
-        const r3 = tileRand(tile, 0x94d049bb);
         const segEnds: [number, number] = [tile === run.at ? ends[0] : 0, tile === run.to - 1 ? ends[1] : 0];
-        const variant = Math.floor(r3 * 3);
-        if (r < look.parapetDecay * 0.48) {
-          // Full breach: rim ripped away down to a jagged exposed stone scar, with a broken coping chunk
-          // still hanging over the edge and 2 rubble fragments spilled inward onto the deck.
-          const scarH = pixel * 2;
-          const a = tile + Math.floor(r2 * 3) * pixel;
-          const b = tile + (12 + Math.floor(((r2 * 5) % 1) * 3)) * pixel;
-          // Left jagged stone tooth at the fracture edge.
-          if (a > tile) result.push(strip(rubbleMat, rim, 0, height, snap(0.28), [segEnds[0], 0], [tile, a]));
-          // Exposed broken scar dipping across the breach floor right along the outer edge.
-          result.push(strip(rubbleMat, rim + pixel * 2, 0, height, scarH * 0.5, [0, 0], [a, b]));
-          // Fallen broken coping slab resting partly across the missing rim line, angled by offset.
-          const s0 = tile + (2 + Math.floor(((r2 * 13) % 1) * 4)) * pixel;
-          const s1 = s0 + (7 + Math.floor(((r2 * 7) % 1) * 4)) * pixel;
-          result.push(deckBox(rubbleMat, s0, s1, rim + pixel, rim + 6 * pixel, height, pixel * 3));
-          // Smaller chip trailing onto the terrace deck.
-          const c0 = tile + (1 + Math.floor(((r2 * 19) % 1) * 9)) * pixel;
-          const c1 = c0 + (3 + Math.floor(((r2 * 23) % 1) * 3)) * pixel;
-          result.push(deckBox(trim, c0, c1, rim + 7 * pixel, rim + 11 * pixel, height, pixel * 2));
-          // Right tooth.
-          if (b < tile + 1) result.push(strip(rubbleMat, rim, 0, height, snap(0.32), [0, segEnds[1]], [b, tile + 1]));
-        } else if (variant === 0) {
-          // Stepped collapse descending left-to-right with raw stone fracture caps.
-          const split = tile + (6 + Math.floor(r2 * 4)) * pixel;
-          result.push(strip(wallMaterial, rim, 0, height, snap(0.62), [segEnds[0], 0], [tile, split]));
-          result.push(strip(rubbleMat, rim, 0, height + snap(0.62), pixel, [0, 0], [tile, split]));
-          result.push(strip(rubbleMat, rim, 0, height, snap(0.24), [0, segEnds[1]], [split, tile + 1]));
-          result.push(deckBox(rubbleMat, split + pixel, split + 6 * pixel, rim + pixel, rim + 5 * pixel, height, pixel * 2));
-        } else if (variant === 1) {
-          // Stepped collapse ascending left-to-right with spilled stone chip.
-          const split = tile + (6 + Math.floor(r2 * 4)) * pixel;
-          result.push(strip(rubbleMat, rim, 0, height, snap(0.22), [segEnds[0], 0], [tile, split]));
-          result.push(strip(wallMaterial, rim, 0, height, snap(0.58), [0, segEnds[1]], [split, tile + 1]));
-          result.push(strip(rubbleMat, rim, 0, height + snap(0.58), pixel, [0, 0], [split, tile + 1]));
-          result.push(deckBox(trim, tile + 2 * pixel, tile + 6 * pixel, rim + 2 * pixel, rim + 6 * pixel, height, pixel * 2));
+        if (r < look.parapetDecay * 0.5) {
+          // Bold full breach: parapet cleanly open down to the wall head, with one fallen stone slab inside the deck.
+          const s0 = tile + 2 * pixel;
+          const s1 = s0 + (8 + Math.floor(r2 * 4)) * pixel;
+          result.push(deckBox(rubbleMat, s0, Math.min(tile + 1 - pixel, s1), rim + 2 * pixel, rim + 7 * pixel, height, pixel * 3));
         } else {
-          // Jagged deep V-notch: two uneven broken teeth with exposed raw stone center and a fallen chunk.
-          const a = tile + 4 * pixel;
-          const b = tile + 12 * pixel;
-          result.push(strip(wallMaterial, rim, 0, height, snap(0.72), [segEnds[0], 0], [tile, a]));
-          result.push(strip(rubbleMat, rim, 0, height + snap(0.72), pixel, [0, 0], [tile, a]));
-          result.push(strip(rubbleMat, rim, 0, height, pixel * 2, [0, 0], [a, b]));
-          result.push(deckBox(rubbleMat, a + pixel, b - pixel, rim + 2 * pixel, rim + 7 * pixel, height, pixel * 2));
-          result.push(strip(wallMaterial, rim, 0, height, snap(0.52), [0, segEnds[1]], [b, tile + 1]));
-          result.push(strip(rubbleMat, rim, 0, height + snap(0.52), pixel, [0, 0], [b, tile + 1]));
+          // Clean half-height broken stone step (no 1–2 px confetti or jagged micro-teeth).
+          result.push(strip(rubbleMat, rim, 0, height, snap(0.5), segEnds, [tile, tile + 1]));
         }
         tile++;
       }

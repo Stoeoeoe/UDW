@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Building, RoomKind } from '../../types/building';
 import type { ObjectFurnishing } from '../../types/object';
-import { asDrawn, furnishFloor, objectFootprint, type FurnishingObject } from './furnish';
+import { asDrawn, furnishBuilding, furnishFloor, objectFootprint, type FurnishingObject } from './furnish';
 
 /**
  * A 7 × 6 house: one room of 5 × 4 floor cells, x 1–5 and y 1–4, with a door in the middle of the south wall. A wider
@@ -57,6 +57,47 @@ describe('object footprints', () => {
 });
 
 describe('furnishing a floor', () => {
+  it('shares a rule’s limits across rooms and floors, with matching preview and bake results', () => {
+    const building = house({
+      footprint: [{ x: 0, y: 0, width: 13, depth: 6 }],
+      innerWalls: [{ x: 6, y: 1, direction: 'south', length: 4 }],
+      stairsUp: { x: 4, y: 3 },
+      rooms: [
+        { id: 'west', at: { x: 2, y: 2 }, name: 'West bedroom', floor: 'boards', kind: 'bedroom' },
+        { id: 'east', at: { x: 9, y: 2 }, name: 'East bedroom', floor: 'boards', kind: 'bedroom' },
+      ],
+    });
+    const [ground] = building.floors;
+    building.floors.push({ ...ground, stairsUp: undefined, openings: [] });
+    const objects = [object('test:jar', ['jar'])];
+    const rules = kinds({ ...rule('jar', [1, 1]), maxPerFloor: 1, maxPerBuilding: 2 });
+    const floors = furnishBuilding(building, rules, objects);
+    expect(floors.map(({ placed, unplaced }) => [placed.length, unplaced.length])).toEqual([[1, 0], [1, 0]]);
+    expect(furnishFloor(building, 1, rules, objects)).toEqual(floors[1]);
+
+    rules[0].rules[0].maxPerBuilding = 1;
+    const capped = furnishBuilding(building, rules, objects);
+    expect(capped.map(({ placed, unplaced }) => [placed.length, unplaced.length])).toEqual([[1, 0], [0, 0]]);
+    expect(furnishFloor(building, 1, rules, objects)).toEqual(capped[1]);
+
+    rules[0].rules[0].maxPerFloor = 0;
+    expect(furnishBuilding(building, rules, objects)).toEqual([
+      { placed: [], unplaced: [] }, { placed: [], unplaced: [] },
+    ]);
+  });
+
+  it('keeps the building allowance available after a lower floor cannot fit the object', () => {
+    const building = house({
+      innerWalls: [{ x: 6, y: 1, direction: 'south', length: 4 }],
+      stairsUp: { x: 4, y: 3 },
+    }, 'bedroom', 12);
+    building.floors.push(house({}, 'bedroom', 12).floors[0]);
+    const rules = kinds({ ...rule('bench'), maxPerBuilding: 1 });
+    const result = furnishBuilding(building, rules, [object('test:bench', ['bench'], 6, 1, { stance: 'back-wall' })]);
+    expect(result[0].unplaced).toMatchObject([{ missing: 1, reason: 'no-room' }]);
+    expect(result[1].placed).toHaveLength(1);
+  });
+
   it('stands back-wall objects against the north wall and corner objects where two walls meet', () => {
     const { placed } = furnishFloor(house(), 0, kinds(rule('bed'), rule('jar', [2, 2])), [
       object('test:bed', ['bed'], 2, 1, { stance: 'back-wall' }), object('test:jar', ['jar'], 1, 1, { stance: 'corner' }),

@@ -31,6 +31,10 @@ export interface FurnishingRule {
   perTiles?: number;
   /** Places `count` again for every this many tiles of the room's north wall, for things hung on it. */
   perWall?: number;
+  /** Caps successful placements by this rule across all eligible rooms on one floor. */
+  maxPerFloor?: number;
+  /** Caps successful placements by this rule across all floors of this building. */
+  maxPerBuilding?: number;
   /** Each object keeps away from what already stands in the room, instead of joining it. */
   spread?: boolean;
   /** Only in rooms with this tag, or within their areas with it. */
@@ -146,7 +150,9 @@ export interface CompoundWall {
   id: string;
   points: { x: number; y: number }[];
   closed?: boolean;
-  /** In exterior tiles. Without it, the kit's compound wall height. */
+  /** The kit fence style ID. Omit for the kit's solid compound wall. */
+  fence?: string;
+  /** In exterior tiles. Without it, use the style's height. */
   height?: number;
   gates?: { x: number; y: number }[];
 }
@@ -156,7 +162,7 @@ export interface BuildingMassing {
   blocks: BuildingBlock[];
   holes?: BuildingHole[];
   /** The map-facing threshold of the ground floor door with the same ID. */
-  entrance: { id: string; x: number; y: number; side: CompassSide };
+  entrance: { id: string; x: number; y: number; side: CompassSide; open?: boolean };
   /**
    * Placed kit modules, such as a belfry. Each was stamped into a block and windows that carry its ID in `feature`;
    * placing it again, or moving it, stamps them anew. An open module stamps neither, so it may stand between tiles.

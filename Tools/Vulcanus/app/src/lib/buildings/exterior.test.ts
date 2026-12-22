@@ -7,8 +7,8 @@ import document from '../../../../../../Assets/Vulcan/0204project/kits/mediterra
 import desertHouse from '../../../../../../Assets/Vulcan/0204project/buildings/middle_eastern.building.json';
 import desertDocument from '../../../../../../Assets/Vulcan/0204project/kits/middle-eastern.kit.json';
 import type { Building } from '../../types/building';
-import { parseArchitectureKit } from './architectureKit';
-import { assembleExterior, exteriorOpeningFrames, exteriorProblems, lowestWindowBase, wallRole } from './exterior';
+import { parseArchitectureKit, windowArt } from './architectureKit';
+import { assembleExterior, assembleModuleExterior, exteriorOpeningFrames, exteriorProblems, lowestWindowBase, wallRole } from './exterior';
 import { farmhouse } from './farmhouse.fixture';
 import { appearanceProblems, appearanceSchema, availableKitPieces } from './kitAppearance';
 import { placedOpening, wallEdgeAt } from './massingEdit';
@@ -17,6 +17,23 @@ import { libraryMaterials } from './materialLibrary.fixture';
 const appearance = appearanceSchema.parse(document.appearance);
 const kit = { ...parseArchitectureKit(document.source, manifest, libraryMaterials), appearance: { ...appearance,
   pieces: { ...appearance.pieces, acroterion: 'acroterion', windowSurround: '' }, pieceTags: { ...appearance.pieceTags, acroterion: 'luxurious' } } };
+
+it('assembles the belfry with its window and the open portico with only its placed kit pieces', () => {
+  const belfry = appearance.modules.find(({ id }) => id === 'belfry')!;
+  const tower = assembleModuleExterior(belfry, kit);
+  const window = windowArt(kit, belfry.windows[0].size)!;
+  expect(tower).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'exterior-wall' }),
+    expect.objectContaining({ id: 'exterior-roof' }),
+    expect.objectContaining({ id: window.id, sprite: true }),
+  ]));
+  expect(tower.some(({ id, sprite }) => sprite && id === kit.appearance.pieces.door)).toBe(false);
+
+  const portico = appearance.modules.find(({ id }) => id === 'portico')!;
+  const porticoPieces = assembleModuleExterior(portico, kit);
+  expect(porticoPieces).toHaveLength(portico.pieces.length);
+  expect(porticoPieces).toContainEqual(expect.objectContaining({ id: 'pediment', position: [2, 3, -1] }));
+});
 
 it('builds outlined sandstone corners on the flat house and earth roofs when its block is pitched', () => {
   const desertKit = { ...parseArchitectureKit(desertDocument.source, manifest, libraryMaterials),
@@ -56,6 +73,20 @@ const frontGable = (tags?: string[]): Building => {
   return { ...house, tags, massing: { ...house.massing!,
     blocks: house.massing!.blocks.map((block) => ({ ...block, roof: { kind: 'gable', ridge: 'y', rise: 1.25 } })) } };
 };
+
+it('inks both outer side boards and ends the Atlantean Hall ridge at the bare rear eave', () => {
+  const appearance = appearanceSchema.parse(atlantean.appearance);
+  const assets = parseArchitectureKit(atlantean.source, atlanteanManifest, libraryMaterials);
+  const pieces = assembleExterior(hall as Building, { ...assets, appearance });
+  const side = pieces.find(({ id }) => id === 'exterior-eave-boards')!;
+  const width = assets.materials.find(({ id }) => id === side.material)!.pixels[0];
+  const u = side.surface!.tiles.filter((_, i) => i % 2 === 0);
+  expect(Math.min(...u)).toBeCloseTo(0);
+  expect(Math.max(...u)).toBeCloseTo(width);
+  const rear = (id: string) => Math.min(...pieces.find((piece) => piece.id === id)!.surface!.vertices
+    .filter((_, i) => i % 3 === 2));
+  expect(rear('exterior-ridge-caps')).toBeCloseTo(rear('exterior-roof'));
+});
 
 it('keeps the hall’s joined roof, authored openings, and placed features identifiable in the preview', () => {
   const assets = parseArchitectureKit(atlantean.source, atlanteanManifest, libraryMaterials);

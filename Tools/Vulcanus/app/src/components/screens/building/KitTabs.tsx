@@ -9,7 +9,7 @@ import { useAppearanceEditing } from './kitAppearanceEditing';
 import { KitMemberControls } from './KitMemberControls';
 import { KitRoofTab } from './KitRoofTab';
 import { KitSection } from './KitFields';
-import { KitCompoundWallControls } from './KitCompoundWallControls';
+import { KitCompoundWallControls, KitFenceControls } from './KitCompoundWallControls';
 
 /** The settings of each tab that live in one of the roof tab's own controls. */
 const roofKeys = new Set(['roofMaterial', 'ridgeMaterial', 'rake', 'eave', 'ridge', 'ridgeProfile', 'saddleProfile', 'rollProfile',
@@ -47,6 +47,10 @@ export function KitTabs({ kitId, kit, appearance, onChange, pieces }: {
               <KitSection title="Compound walls">
                 <KitCompoundWallControls kit={kit} settings={appearance.compoundWall}
                   onChange={(compoundWall, label) => apply({ ...appearance, compoundWall }, label)} />
+              </KitSection>
+              <KitSection title="Fences">
+                <KitFenceControls kitId={kitId} kit={kit} fences={appearance.fences}
+                  onChange={(fences, label) => apply({ ...appearance, fences }, label)} />
               </KitSection>
               <KitSection title="Bays and windows">
                 <KitBayControls kitId={kitId} settings={appearance.bays}

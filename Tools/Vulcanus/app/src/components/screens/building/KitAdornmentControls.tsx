@@ -5,8 +5,9 @@ import {
   type AdornmentRule, type KitAppearance,
 } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
-import { useEditorStore } from '../../../store/useEditorStore';
 import { NumberField } from './NumberField';
+import { KitValuePicker } from './KitValuePicker';
+import { useBuildingTagChoices } from './useKitTagChoices';
 
 const modeNames = {
   scatter: 'Scatter', weathered: 'Cluster in damp areas', entrance: 'Beside entrance', 'above-entrance': 'Above entrance',
@@ -21,7 +22,7 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
   const sprites = wallAdornmentSprites(kit.sprites);
   const roofSprites = roofAdornmentSprites(kit.sprites);
   const { rules, weathering } = settings;
-  const tagDefinitions = useEditorStore((state) => state.tagDefinitions);
+  const buildingTags = useBuildingTagChoices();
   const changeRule = (id: string, updates: Partial<AdornmentRule>) => onChange({
     ...settings,
     rules: rules.map((rule) => rule.id === id ? { ...rule, ...updates } : rule),
@@ -107,20 +108,15 @@ export function KitAdornmentControls({ kit, settings, onChange }: {
                   <CompactSelect aria-label="Add sprite to pool" value="" onChange={({ target }) =>
                     change({ sprites: [...rule.sprites, target.value] })}>
                     <option value="" disabled>Add a sprite…</option>
-                    {pool.filter(({ id }) => !rule.sprites.includes(id)).map(({ id }) => (
-                      <option key={id} value={id}>{id}</option>
+                    {pool.filter(({ id }) => !rule.sprites.includes(id)).map(({ id, category }) => (
+                      <option key={id} value={id}>{id} ({category})</option>
                     ))}
                   </CompactSelect>
                 </VStack>
               </Field>
               <Field label="Buildings">
-                <CompactSelect aria-label="Buildings" value={rule.onlyTagged ?? ''}
-                  onChange={({ target }) => change({ onlyTagged: target.value || undefined })}>
-                  <option value="">Every building</option>
-                  {/* A tag since deleted from the project stays selectable until it is changed. */}
-                  {[...new Set([...tagDefinitions.map(({ id }) => id), ...(rule.onlyTagged ? [rule.onlyTagged] : [])])]
-                    .map((tag) => <option key={tag} value={tag}>Only buildings tagged {tag}</option>)}
-                </CompactSelect>
+                <KitValuePicker label="Buildings" value={rule.onlyTagged ?? ''} choices={buildingTags}
+                  empty="Every building" onChange={(tag) => change({ onlyTagged: tag || undefined })} />
               </Field>
               <NumberField label={`Minimum ${heightLabel} (pixels)`}
                 value={rule.minHeight} onChange={(minHeight) => change({ minHeight })} />
