@@ -576,22 +576,22 @@
       "file": "geometry/minoan_column.glb",
       "bounds": [
         [
-          -0.38,
+          -0.405689,
           0.0,
-          -0.38
+          -0.405689
         ],
         [
-          0.38,
+          0.405689,
           2.76,
-          0.38
+          0.405689
         ]
       ],
       "sizeTiles": [
-        0.76,
+        0.811378,
         2.76,
-        0.76
+        0.811378
       ],
-      "triangles": 188,
+      "triangles": 192,
       "texture": "painted/minoan_column.png"
     },
     {
@@ -624,22 +624,22 @@
       "file": "geometry/minoan_column_broken.glb",
       "bounds": [
         [
-          -0.34,
+          -0.347733,
           0.0,
-          -0.34
+          -0.347733
         ],
         [
-          0.34,
-          1.18,
-          0.34
+          0.347733,
+          1.24,
+          0.347733
         ]
       ],
       "sizeTiles": [
-        0.68,
-        1.18,
-        0.68
+        0.695466,
+        1.24,
+        0.695466
       ],
-      "triangles": 112,
+      "triangles": 96,
       "texture": "painted/minoan_column.png"
     },
     {
@@ -790,7 +790,7 @@
       "id": "minoan_stylobate",
       "category": "platform",
       "file": "geometry/minoan_stylobate.glb",
-      "material": "minoan:ashlar_ruin",
+      "material": "minoan:cyclopean_base",
       "bounds": [
         [
           -2.0,
@@ -817,22 +817,46 @@
       "texture": "painted/minoan_column.png",
       "bounds": [
         [
-          -0.421363,
-          0.0,
-          -0.527334
+          -0.2608,
+          0.0092,
+          -0.45
         ],
         [
-          0.421363,
-          0.54,
-          0.527334
+          0.2608,
+          0.5308,
+          0.45
         ]
       ],
       "sizeTiles": [
-        0.842726,
-        0.54,
-        1.054668
+        0.5216,
+        0.5216,
+        0.9
       ],
-      "triangles": 64
+      "triangles": 48
+    },
+    {
+      "id": "ceiling_hole",
+      "category": "ornament",
+      "file": "geometry/ceiling_hole.glb",
+      "texture": "painted/ceiling_hole.png",
+      "bounds": [
+        [
+          -1.0,
+          0.02,
+          -0.75
+        ],
+        [
+          1.0,
+          0.02,
+          0.75
+        ]
+      ],
+      "sizeTiles": [
+        2.0,
+        0.0,
+        1.5
+      ],
+      "triangles": 2
     }
   ],
   "profiles": [
@@ -1316,6 +1340,63 @@
       ],
       "sizeTiles": [
         1.25,
+        0.75
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_light_rubble",
+      "category": "clutter",
+      "file": "details/ruin_light_rubble.png",
+      "pixels": [
+        14,
+        8
+      ],
+      "anchorPixels": [
+        7,
+        7
+      ],
+      "sizeTiles": [
+        0.875,
+        0.5
+      ],
+      "placement": "billboard",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_exposed_bricks_a",
+      "category": "wear",
+      "file": "details/ruin_exposed_bricks_a.png",
+      "pixels": [
+        22,
+        14
+      ],
+      "anchorPixels": [
+        11,
+        13
+      ],
+      "sizeTiles": [
+        1.375,
+        0.875
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "ruin_exposed_bricks_b",
+      "category": "wear",
+      "file": "details/ruin_exposed_bricks_b.png",
+      "pixels": [
+        16,
+        12
+      ],
+      "anchorPixels": [
+        8,
+        11
+      ],
+      "sizeTiles": [
+        1.0,
         0.75
       ],
       "placement": "wall",

@@ -6,7 +6,7 @@
   "category": "floor",
   "texture": "materials/stone_flagstones.aseprite",
   "tilePixels": [
-    32,
-    32
+    96,
+    96
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:terracotta_bricks",
+  "name": "Terracotta bricks",
+  "category": "floor",
+  "texture": "materials/terracotta_bricks.aseprite",
+  "tilePixels": [
+    96,
+    96
+  ]
+}

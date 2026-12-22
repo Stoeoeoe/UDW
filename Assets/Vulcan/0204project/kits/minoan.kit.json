@@ -51,15 +51,15 @@
         "shed"
       ],
       "shadeVariation": 7,
-      "mossAmount": 0.4,
-      "chipAmount": 0.48,
-      "fineWear": 0.25,
+      "mossAmount": 0.22,
+      "chipAmount": 0.22,
+      "fineWear": 0.1,
       "wearMaterials": [
         "minoan:terracotta_roof",
         "minoan:earth_roof"
       ],
       "parapetHeight": 0.5,
-      "parapetDecay": 0.55,
+      "parapetDecay": 0.38,
       "merlonSides": false
     },
     "facade": {
@@ -218,22 +218,6 @@
           "count": 1
         },
         {
-          "id": "ruin-wall-holes",
-          "name": "Collapsed wall breaches",
-          "sprites": [
-            "ruin_wall_hole"
-          ],
-          "walls": [
-            "front",
-            "side"
-          ],
-          "mode": "scatter",
-          "minHeight": 8,
-          "maxHeight": 24,
-          "chance": 0.9,
-          "count": 2
-        },
-        {
           "id": "rosette",
           "name": "Rosette medallions",
           "sprites": [
@@ -250,98 +234,25 @@
           "count": 1
         },
         {
-          "id": "base-moss",
-          "name": "Ruin base moss",
+          "id": "terrace-light-rubble",
+          "name": "Light terrace rubble scatter",
           "sprites": [
-            "rubble_moss_base"
+            "ruin_light_rubble",
+            "ruin_rubble_pile"
           ],
           "walls": [
-            "front",
-            "side",
-            "back",
-            "courtyard"
+            "roof"
           ],
-          "mode": "weathered",
-          "minHeight": 0,
-          "maxHeight": 0,
-          "chance": 0.85,
+          "mode": "scatter",
+          "minHeight": 6,
+          "maxHeight": 24,
+          "chance": 0.75,
           "count": 2
         },
         {
-          "id": "seismic-cracks",
-          "name": "Seismic plaster cracks",
-          "sprites": [
-            "plaster_crack_minoan"
-          ],
-          "walls": [
-            "front",
-            "side",
-            "back",
-            "courtyard"
-          ],
-          "mode": "scatter",
-          "minHeight": 4,
-          "maxHeight": 24,
-          "chance": 0.45,
-          "count": 1
-        },
-        {
-          "id": "flaked-ashlar",
-          "name": "Exposed ashlar patches",
-          "sprites": [
-            "plaster_flake_ashlar"
-          ],
-          "walls": [
-            "front",
-            "side",
-            "back"
-          ],
-          "mode": "weathered",
-          "minHeight": 4,
-          "maxHeight": 22,
-          "chance": 0.5,
-          "count": 1
-        },
-        {
-          "id": "ruin-ivy",
-          "name": "Creeping ruin ivy",
-          "sprites": [
-            "ruin_ivy",
-            "ruin_ivy_cluster"
-          ],
-          "walls": [
-            "front",
-            "side",
-            "back"
-          ],
-          "mode": "scatter",
-          "minHeight": 0,
-          "maxHeight": 16,
-          "chance": 0.95,
-          "count": 4
-        },
-        {
-          "id": "upper-ivy",
-          "name": "Upper wall draping ivy",
-          "sprites": [
-            "ruin_ivy",
-            "ruin_ivy_cluster"
-          ],
-          "walls": [
-            "front",
-            "side"
-          ],
-          "mode": "scatter",
-          "minHeight": 28,
-          "maxHeight": 40,
-          "chance": 0.95,
-          "count": 3
-        },
-        {
           "id": "terrace-clutter",
-          "name": "Terrace rubble and overgrowth",
+          "name": "Terrace overgrowth and vessels",
           "sprites": [
-            "ruin_rubble_pile",
             "ruin_bush",
             "ruin_grass_tuft",
             "ruin_pithos",
@@ -352,9 +263,9 @@
           ],
           "mode": "scatter",
           "minHeight": 0,
-          "maxHeight": 6,
-          "chance": 1,
-          "count": 8
+          "maxHeight": 8,
+          "chance": 0.9,
+          "count": 5
         }
       ]
     },
@@ -524,6 +435,48 @@
             "piece": "minoan_pier",
             "x": 0.5,
             "y": 0.5
+          }
+        ]
+      },
+      {
+        "id": "ceiling-hole-low",
+        "name": "Collapsed ceiling hole (1 storey)",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "hole",
+            "piece": "ceiling_hole",
+            "x": 1.0,
+            "y": 1.0,
+            "up": 3.25
+          }
+        ]
+      },
+      {
+        "id": "ceiling-hole-high",
+        "name": "Collapsed ceiling hole (2 storeys)",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "hole",
+            "piece": "ceiling_hole",
+            "x": 1.0,
+            "y": 1.0,
+            "up": 6.0
           }
         ]
       },

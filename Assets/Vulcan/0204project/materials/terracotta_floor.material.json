@@ -6,7 +6,7 @@
   "category": "floor",
   "texture": "materials/terracotta_floor.aseprite",
   "tilePixels": [
-    32,
-    32
+    96,
+    96
   ]
 }

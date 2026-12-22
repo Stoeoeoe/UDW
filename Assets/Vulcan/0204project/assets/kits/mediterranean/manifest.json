@@ -1486,6 +1486,44 @@
       "filter": "nearest"
     },
     {
+      "id": "door_arched_wood",
+      "category": "door",
+      "file": "details/door_arched_wood.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "door_planked_wood",
+      "category": "door",
+      "file": "details/door_planked_wood.png",
+      "pixels": [
+        16,
+        32
+      ],
+      "sizeTiles": [
+        1,
+        2
+      ],
+      "anchorPixels": [
+        8,
+        31
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
       "id": "door_warehouse",
       "category": "door",
       "file": "details/door_warehouse.png",
