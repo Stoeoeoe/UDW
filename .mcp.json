@@ -2,7 +2,17 @@
   "mcpServers": {
     "blender": {
       "command": "uvx",
-      "args": ["mcp-for-blender"]
+      "args": [
+        "mcp-for-blender"
+      ]
+    },
+    "vulcanus": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "C:/GameDev/UrdewValley/Tools/Vulcanus/app/scripts/vulcanus-mcp.mjs"
+      ],
+      "env": {}
     }
   }
 }
