@@ -31,8 +31,14 @@ export interface RockType {
   plantTrail: number;
   /** How far plants gather in some parts of the mountain and leave others bare: 0 spread evenly, 1 only in those parts. */
   plantGathering: number;
-  /** The plants' four shades, darkest first. */
+  /** How much of its plants and bushes grows on small rocks, as a share of what grows on mountains. */
+  smallRockPlants: number;
+  /** How thickly low bushes stand along the top of its mountains, 0 none and 1 closed scrub, and their size, 1 as usual. */
+  scrub: number;
+  scrubSize: number;
+  /** The plants' and the bushes' four shades, darkest first, which is also their outline. */
   plantRamp: string[];
+  scrubRamp: string[];
   /** The share of its bigger rocks that birds have left droppings on, their size, 1 as usual, how
    * much they cover the rock, 1 fully, and their colour. */
   droppings: number;
@@ -42,6 +48,9 @@ export interface RockType {
   /** The share of its rocks that minerals have run down in soft streaks, and the streaks' colour. */
   stains: number;
   stainColor: string;
+  /** The share of its rocks that flat crusts of lichen grow on, and the lichen's colour. */
+  lichen: number;
+  lichenColor: string;
   /** How far the ground grows up its foot at most, in texels. */
   groundGrowth: number;
   /** A square tiling sprite over the shades: clear keeps a shade, black and dark grey darken it a little, light lightens it a little. */
@@ -61,13 +70,16 @@ export function checkRockType(value: unknown, reference: string): RockType {
     || !inRange(type.blockWidth, 0.25, 4) || !inRange(type.blockHeight, 0.25, 4)
     || !Array.isArray(type.ramp) || type.ramp.length !== 5 || !type.ramp.every((shade) => COLOUR.test(shade))
     || !inRange(type.plants, 0, 1) || !inRange(type.plantSize, 0.25, 3) || !inRange(type.plantTrail, 0, 4)
+    || !inRange(type.smallRockPlants, 0, 1) || !inRange(type.scrub, 0, 1) || !inRange(type.scrubSize, 0.5, 3)
     || !inRange(type.plantGathering, 0, 1) || !inRange(type.droppings, 0, 1) || !inRange(type.droppingSize, 0.25, 3) || !inRange(type.droppingOpacity, 0, 1) || !COLOUR.test(type.droppingColor)
     || !inRange(type.stains, 0, 1) || !COLOUR.test(type.stainColor)
+    || !inRange(type.lichen, 0, 1) || !COLOUR.test(type.lichenColor)
     || !Number.isInteger(type.groundGrowth) || !inRange(type.groundGrowth, 0, 12)
     || !Array.isArray(type.plantRamp) || type.plantRamp.length !== 4 || !type.plantRamp.every((shade) => COLOUR.test(shade))
+    || !Array.isArray(type.scrubRamp) || type.scrubRamp.length !== 4 || !type.scrubRamp.every((shade) => COLOUR.test(shade))
     || !COLOUR.test(type.outline) || typeof type.detail !== 'string' || !isTerrainProjectAsset(type.detail))
     throw new Error(`Rock type '${reference}' needs an id, a name, its shape (layer height 0.25–4 levels, ledge 0–0.9, `
-      + 'layer wander, warp and crags 0–1, block width and height 0.25–4 tiles), five ramp shades, four plant shades, a stain colour, a dropping colour and an outline as #rrggbb, '
-      + 'its plants (share and gathering 0–1, size 0.25–3, trail 0–4), droppings, their opacity and stains 0–1, dropping size 0.25–3, ground growth of 0–12 whole texels, and a detail sprite under assets/.');
+      + 'layer wander, warp and crags 0–1, block width and height 0.25–4 tiles), five ramp shades, four plant shades, four scrub shades, a stain colour, a lichen colour, a dropping colour and an outline as #rrggbb, '
+      + 'its plants (share, gathering and share on small rocks 0–1, size 0.25–3, trail 0–4), scrub (0–1, size 0.5–3), droppings, their opacity, stains and lichen 0–1, dropping size 0.25–3, ground growth of 0–12 whole texels, and a detail sprite under assets/.');
   return type;
 }

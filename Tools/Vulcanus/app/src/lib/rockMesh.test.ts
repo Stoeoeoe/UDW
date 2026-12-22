@@ -87,6 +87,24 @@ describe('the ragged rock surface', () => {
     }
   });
 
+  it('knows how high each separate piece of rock rises', () => {
+    // A low rock beside a tall one, with open ground between.
+    const map = { ...testMap('test:two', []), width: 12, height: 6 };
+    map.layers = [createElevationLayer([])];
+    map.relief = { ...createFlatRelief(12, 6), rockHeights: new Array(12 * 6 * 16).fill(0) };
+    for (let row = 6; row < 18; row++) {
+      for (let column = 4; column < 14; column++) map.relief.rockHeights![row * 48 + column] = 80;
+      for (let column = 26; column < 38; column++) map.relief.rockHeights![row * 48 + column] = 18;
+    }
+    map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
+    const { mountains, columns } = rockSurface(map)!;
+    const at = (x: number, north: number) => mountains[north * ROCK_GRID * columns + x * ROCK_GRID];
+    expect(at(2, 3)).toBeGreaterThan(4);
+    expect(at(8, 3)).toBeGreaterThan(0.5);
+    expect(at(8, 3)).toBeLessThan(2);
+    expect(at(5, 3)).toBe(0);
+  });
+
   it('has no rock where none stands above the ground', () => {
     const map = ridge();
     map.relief!.rockHeights!.fill(16);

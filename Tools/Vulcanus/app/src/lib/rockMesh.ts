@@ -42,6 +42,8 @@ export interface RockSurface {
   above: Float32Array;
   /** 1 where the point is rock. */
   rock: Uint8Array;
+  /** How high the connected rock a point is part of rises over the ground at most, in tiles, before rocks stood on it; 0 off it. */
+  mountains: Float32Array;
   /**
    * 1 where the point lies on a broad gentle top, which shows the ground painted there: judged on the shape as painted,
    * before the ragged detail, gentle and standing at least a layer above land.
@@ -240,9 +242,10 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
   keepBroad(broadTop, columns, rows, TOP_REACH);
   const standing = new Uint8Array(columns * rows);
   const aboveBefore = above.slice();
+  const mountains = mountainHeights(above, columns);
   const rocks = types.map((type, t) => {
     const stand = (kind: 'main' | 'rubble' | 'fill', before: StandingRocks[]) => standRocks(type, kind, before, {
-      grid: ROCK_GRID, columns, rows, types: count, type: t, faces, isRock, layered: layering, broadTop, weights, heights, above, aboveBefore, rock, standing },
+      grid: ROCK_GRID, columns, rows, types: count, type: t, faces, isRock, layered: layering, broadTop, weights, heights, above, aboveBefore, rock, standing, mountains },
     (column, cell, purpose) => (lattice(column, cell, seed + 211 + 26 * t + (kind === 'rubble' ? 13 : kind === 'fill' ? 7 : 0) + 1009 * purpose) + 1) / 2);
     const main = stand('main', []);
     const fill = stand('fill', [main]);
@@ -251,7 +254,30 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
   keepBroad(broadTop, columns, rows, TOP_REACH);
   keepEnclosed(above, rock, columns, rows);
   sink(heights, faces, above, rock, weights, count, columns, rows, seed);
-  return { types, columns, rows, heights, faces, standing, rocks, above, rock, broadTop, weights, wander: wanders, layered: layering };
+  return { types, columns, rows, heights, faces, standing, rocks, above, rock, mountains, broadTop, weights, wander: wanders, layered: layering };
+}
+
+/** For each point of rock, how high the connected rock it is part of rises `above` the ground at most; 0 elsewhere. */
+function mountainHeights(above: Float32Array, columns: number): Float32Array {
+  const mountains = new Float32Array(above.length);
+  for (let start = 0; start < above.length; start++) {
+    if (above[start] <= 0 || mountains[start]) continue;
+    const mountain = [start];
+    let highest = above[start];
+    mountains[start] = highest;
+    for (let next = 0; next < mountain.length; next++) {
+      const index = mountain[next];
+      const column = index % columns;
+      for (const beside of [column > 0 ? index - 1 : -1, column < columns - 1 ? index + 1 : -1, index - columns, index + columns]) {
+        if (beside < 0 || beside >= above.length || above[beside] <= 0 || mountains[beside]) continue;
+        mountains[beside] = above[beside];
+        highest = Math.max(highest, above[beside]);
+        mountain.push(beside);
+      }
+    }
+    for (const index of mountain) mountains[index] = highest;
+  }
+  return mountains;
 }
 
 /**

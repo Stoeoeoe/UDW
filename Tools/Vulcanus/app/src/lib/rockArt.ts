@@ -153,6 +153,8 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       droppingSize: { value: type.droppingSize },
       droppingOpacity: { value: type.droppingOpacity },
       stains: { value: type.stains },
+      lichen: { value: type.lichen },
+      lichenColor: { value: new THREE.Color(type.lichenColor) },
       stainColor: { value: new THREE.Color(type.stainColor) },
       droppingColor: { value: new THREE.Color(type.droppingColor) },
       detail: { value: detail },
@@ -209,6 +211,8 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       uniform float droppingOpacity;
       uniform float stains;
       uniform vec3 stainColor;
+      uniform float lichen;
+      uniform vec3 lichenColor;
       uniform vec3 droppingColor;
       uniform vec3 plantRamp[4];
       uniform sampler2D detail;
@@ -314,6 +318,21 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         }
         return strongest;
       }
+      // How thickly lichen covers a texel of a rock, from 0 to 1, placed as for plantsAt: up to four flat crusts on its
+      // cap and high on its face, ragged and thinning out towards their edge.
+      float lichenAt(vec2 id, float halfWidth, float across, float down) {
+        if (hash(id + 171.0) >= lichen) return 0.0;
+        float thickest = 0.0;
+        for (float i = 0.0; i < 4.0; i++) {
+          vec2 key = id + 173.0 + 7.0 * i;
+          if (i > 0.0 && hash(key) < 0.35) continue;
+          vec2 from = vec2(across - (hash(key + 1.0) - 0.5) * 1.8 * halfWidth, down + 6.0 - 16.0 * hash(key + 2.0));
+          float wide = 2.0 + 0.6 * halfWidth * hash(key + 3.0);
+          float ragged = 0.5 * hash(key + floor(vec2(across, down) / 2.0)) + 0.35 * hash(key + vec2(across, down));
+          thickest = max(thickest, 1.0 - length(from * vec2(1.0, 1.3)) / wide * 0.75 - ragged * 0.75);
+        }
+        return clamp(1.8 * thickest, 0.0, 1.0);
+      }
       // Whether a bird's dropping lies at a texel of a rock, placed as for plantsAt: up to three splashes on the front of
       // its cap, most running down over the edge, 2 in the splash and 1 in the thinner run.
       float droppingAt(vec2 id, float halfWidth, float across, float down) {
@@ -337,6 +356,8 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       vec2 facing;
       // How far the rock's top rises over the ground, in tiles.
       float rises;
+      // The share of its plants that grow on its mountain.
+      float growth;
       // How much wider than they are rocks count as.
       float grow = 1.0;
       void findRock(highp sampler2D places, vec3 cells, vec2 size, float salt, int reach, vec2 p, bool onTop,
@@ -366,7 +387,9 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
             stands = rock.w;
             halfWidth = rock.z;
             facing = standing.zw;
-            rises = texelFetch(places, ivec2(cell.x * ${ROCK_VALUES / 4} + 2, cell.y), 0).x;
+            vec4 rising = texelFetch(places, ivec2(cell.x * ${ROCK_VALUES / 4} + 2, cell.y), 0);
+            rises = rising.x;
+            growth = rising.y;
             found = vec4(id + salt, across, below);
           }
       }
@@ -436,6 +459,7 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         bool covered = stands < 1e8;
         vec2 rockFacing = facing;
         float rockRises = rises;
+        float rockGrowth = growth;
         // A rock on a gentle top casts its shadow on it.
         float shadowed = 0.0;
         if (!covered && plain)
@@ -458,6 +482,7 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           trim = max(trim, 0.5);
           rockFacing = facing;
           rockRises = rises;
+          rockGrowth = growth;
           // Bare rock is dark between the rocks, but a low gentle skirt with none on it lies open to the light.
           if (!covered) tone = level > 0.5 ? 0.6 : 0.25;
         }
@@ -533,11 +558,12 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           vec3 sideways = normalize(vec3(1.0, 0.0, 0.0) - normal * normal.x);
           normal = normalize(normal + turned * sideways);
         }
-        // Plants cover the rock in small leaves, each light on top, darker down the strands and at their edge.
+        // Plants cover the rock in small leaves, each light on top, darker down the strands. The bake outlines them.
         float leaf = -1.0;
         float plantShadow = 0.0;
         float dropping = 0.0;
         float stain = 0.0;
+        float crust = 0.0;
         if (covered && raised > 0.7) {
           float across = floor(rock.z * halfWidth + 0.5);
           float below = floor(plantDown + 0.5);
@@ -545,16 +571,14 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           // Plants gather in some parts of the mountain and leave others bare.
           vec2 cap = floor(vec2(p.x - rock.z * halfWidth, p.y + rock.w) + 0.5);
           stain = stainAt(rock.xy, halfWidth, across, below);
+          crust = lichenAt(rock.xy, halfWidth, across, below);
           float lush = hash(blockMiddle(cap, vec2(56.0, 44.0), 127.0).xy) < 0.45 ? 1.0 + 1.5 * plantGathering : 1.0 - 0.95 * plantGathering;
+          lush *= rockGrowth;
           float inside = plantsAt(rock.xy, halfWidth, lush, across, below);
           if (inside > 0.0) {
             vec3 clump = blockMiddle(p, vec2(3.5, 3.0), 113.0);
             leaf = 1.35 + 0.5 * (p.y - clump.y) - 0.25 * (p.x - clump.x) + 0.8 * (hash(clump.xy) - 0.5) - 0.07 * max(below, 0.0);
             leaf = clamp(floor(leaf + 0.5 - (tone < 0.3 ? 1.0 : 0.0)), 0.0, 3.0);
-            // A thin dark edge sets the plant off from the rock, softer along its lit top.
-            if (min(min(plantsAt(rock.xy, halfWidth, lush, across - 1.0, below), plantsAt(rock.xy, halfWidth, lush, across + 1.0, below)),
-              plantsAt(rock.xy, halfWidth, lush, across, below + 1.0)) <= 0.0) leaf = 0.0;
-            else if (plantsAt(rock.xy, halfWidth, lush, across, below - 1.0) <= 0.0) leaf = min(leaf, 1.0);
             normal = normalize(vec3(normal.x * 0.5, 0.7, 0.7));
           }
           // Its shadow falls on the rock below and to the right.
@@ -565,6 +589,10 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         // Rock standing in the sea is dark and wet along the water, up to an uneven line.
         float wet = 0.28 + 0.07 * floor(3.0 * hash(vec2(floor(screenTexel.x / 3.0), 83.0)));
         if (atSea && raised < wet) tone = min(tone, 0.5) - (raised < wet - 0.13 ? 0.3 : 0.16);
+        if (pass > 3.5) {
+          gl_FragColor = vec4(leaf > -0.5 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
+          return;
+        }
         if (pass > 2.5) {
           // The ground's image runs across and north from the map's south-west corner.
           gl_FragColor = vec4(texture2D(groundMap, vec2(vPosition.x, vAbove - vPosition.z) / mapSize).rgb, 1.0);
@@ -594,6 +622,9 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           // Stains tint the rock in even steps and take its light and dark.
           stain = floor(stain * 4.0 + 0.5) / 4.0;
           color = mix(color, stainColor * (0.3 + 0.8 * tone), 0.65 * stain);
+          // So does lichen.
+          crust = ceil(crust * 3.0) / 3.0;
+          color = mix(color, lichenColor * (0.3 + 0.8 * tone), 0.6 * crust);
           // Droppings darken with the rock they lie on, and let it show through where they run thin.
           if (dropping > 0.5) color = mix(color, droppingColor * (tone < 0.35 ? 0.6 : 1.0), droppingOpacity * (dropping > 1.5 ? 1.0 : 0.7));
           color *= 1.0 - plantShadow;

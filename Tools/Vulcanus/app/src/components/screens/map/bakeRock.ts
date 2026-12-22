@@ -20,6 +20,9 @@ import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
+import { growScrub, outlineLeaves } from '../../../lib/rockScrub';
+import type { RockType } from '../../../lib/rockTypes';
+import { plantGrowth } from '../../../lib/standingRocks';
 import type { Map as GameMap } from '../../../types/schema';
 import { drawGeometry } from '../building/ArchitecturePreview';
 
@@ -34,6 +37,9 @@ const EDGE_TRIM = 7;
 
 /** The radius the silhouette's corners are rounded to, in texels, so the mesh's square corners do not show. */
 const ROUNDED = 3;
+
+/** How far round a bush the mountain counts for how near its top the bush stands, in tiles. */
+const AROUND = 6;
 
 /** How much further than the ground grows up it a rock's foot is dark, in texels. */
 const FOOT_SHADE = 4;
@@ -146,12 +152,53 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
       surface[index] = 0;
       color[4 * index + 3] = 0;
     }
+    // How high a texel lies, as a share of the highest rock within `AROUND` tiles of it.
+    const placeOf = (index: number) => {
+      const up = top - (Math.floor(index / width) + 0.5) / ROCK_TEXELS;
+      const sum = CAMERA_DISTANCE - depth[index];
+      return { level: (sum + up) / 2, north: (up - sum) / 2, east: left + (index % width + 0.5) / ROCK_TEXELS };
+    };
+    const heightShare = (index: number) => {
+      const { level, north, east } = placeOf(index);
+      let highest = level;
+      for (let dn = -AROUND; dn <= AROUND; dn++)
+        for (let de = -AROUND; de <= AROUND; de++) {
+          const height = rockHeightAt(rock, east + de, north + dn);
+          if (height > highest) highest = height;
+        }
+      return level / highest;
+    };
+    // The mountain a texel is part of, looked for a little to each side too, as rocks reach out over its edge.
+    const growth = (index: number, type: RockType) => {
+      const { north, east } = placeOf(index);
+      let highest = 0;
+      for (const dn of [-0.5, 0, 0.5])
+        for (const de of [-0.5, 0, 0.5]) {
+          const [column, row] = [Math.round((east + de) * ROCK_GRID), Math.round((north + dn) * ROCK_GRID)];
+          if (column >= 0 && column < rock.columns && row >= 0 && row < rock.rows) highest = Math.max(highest, rock.mountains[row * rock.columns + column]);
+        }
+      return plantGrowth(type, highest);
+    };
+    // The image's corner on the map, so what grows keeps its place when rock painted elsewhere widens the image.
+    const corner = { x: left * ROCK_TEXELS, y: -top * ROCK_TEXELS };
+    const typeAt = (index: number) => surface[index] && !sunken(index) ? rock.types[ids[4 * index] - 1] : null;
+    // Outlined as they show, so a plant another rock partly hides has its line there too.
+    const plants = drawPass(4);
+    // Specks of a plant hidden but for a few texels get no line of their own.
+    const leafy = surface.map((_, index) => {
+      let around = 0;
+      if (plants[4 * index] && typeAt(index))
+        for (const row of [-width, 0, width]) for (const across of [-1, 0, 1]) if (plants[4 * (index + row + across)]) around++;
+      return Number(around >= 4);
+    });
+    outlineLeaves(color, width, height, (index) => leafy[index] === 1, (index) => typeAt(index)?.plantRamp[0] ?? null);
+    growScrub({ color, normal, width, height, corner }, typeAt, heightShare, growth);
     const painted = ground && drawPass(3);
     // The ground's image shows the sea and ponds in one flat colour each; only dry ground grows up a rock.
     const waters = [POND_COLOR, SEA_COLOR].map((water) => [...srgbBytes(water)].slice(0, 3));
     const dry = (index: number) =>
       !waters.some((water) => water.every((value, axis) => Math.abs(painted![4 * index + axis] - value) <= 2));
-    if (painted) growGround(color, painted, width, height, (index) => rock.types[ids[4 * index] - 1].groundGrowth,
+    if (painted) growGround(color, painted, width, height, corner, (index) => rock.types[ids[4 * index] - 1].groundGrowth,
       (index) => surface[index] === 1 && ids[4 * index + 2] > 150 && dry(index),
       (index) => !surface[index]);
     // The silhouette: every empty pixel beside the rock, but for its foot, takes the outline colour of the type beside it.
@@ -211,14 +258,14 @@ function roundCorners(solid: Uint8ClampedArray, width: number, height: number, r
  * ground's own colours (`painted`), darker towards the rock, and darkens the rock just above them, so it stands in the ground and not on it.
  */
 function growGround(color: Uint8ClampedArray, painted: Uint8ClampedArray, width: number, height: number,
-  growth: (index: number) => number, foot: (index: number) => boolean, open: (index: number) => boolean) {
+  corner: { x: number; y: number }, growth: (index: number) => number, foot: (index: number) => boolean, open: (index: number) => boolean) {
   for (let x = 0; x < width; x++)
     for (let y = height - 2; y >= 0; y--) {
       const bottom = y * width + x;
       if (!foot(bottom) || !open(bottom + width)) continue;
       // Low swells a few texels wide, with single blades standing out of them.
-      const swell = fractalNoise(x / 5, y / 5, 401, 1) * 0.5 + 0.5;
-      const blade = lattice(x, y >> 2, 409) > 0.4 ? 1 : 0;
+      const swell = fractalNoise((x + corner.x) / 5, (y + corner.y) / 5, 401, 1) * 0.5 + 0.5;
+      const blade = lattice(x + corner.x, (y + corner.y) >> 2, 409) > 0.4 ? 1 : 0;
       const most = growth(bottom);
       const grown = Math.min(most, 1 + Math.floor(swell * (most - 1)) + blade);
       for (let up = 0; up < grown + FOOT_SHADE && y - up >= 0; up++) {

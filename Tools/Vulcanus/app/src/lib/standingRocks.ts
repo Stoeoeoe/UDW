@@ -30,6 +30,8 @@ const RUBBLE_SIZE = 0.42;
 const RUBBLE_HEIGHT = 1;
 const RUBBLE_REACH = 0.4;
 const RUBBLE_SHARE = 0.8;
+/** Plants grow fully on mountains at least the second height over the ground, in tiles, and thin out down to the first. */
+const PLANTS_FULL = [1.5, 3];
 /** How large the places of the rocks that fill where the main ones leave the mountain bare are, beside the main ones'. */
 const FILL_SIZE = 0.75;
 
@@ -39,8 +41,8 @@ const FILL_SIZE = 0.75;
  * texels: its middle across, its top's place up the screen, half its width (0 where no rock stands), the place up the
  * screen it stands at, by which nearer rocks stand before farther ones, and the lowest places up the screen its west
  * and east halves reach (far below for a rock on a face, which ends where nearer ones hide it), then the way the mountain
- * faces there (east and south), then how far its top rises over the ground it stands above, and
- * three unused. Rocks behind a gentle top's edge only fill the face below it: they raise nothing, and the top hides
+ * faces there (east and south), then how far its top rises over the ground it stands above, how
+ * much of its plants grow on its mountain (`plantGrowth`), and two unused. Rocks behind a gentle top's edge only fill the face below it: they raise nothing, and the top hides
  * theirs.
  */
 export interface StandingRocks {
@@ -73,6 +75,14 @@ export interface RaisedGrid {
   aboveBefore: Float32Array;
   rock: Uint8Array;
   standing: Uint8Array;
+  /** How high the mountain each point is part of rises; see `RockSurface`. */
+  mountains: Float32Array;
+}
+
+/** The share of a rock type's plants and scrub that grows on a mountain rising `height` tiles over the ground. */
+export function plantGrowth(type: RockType, height: number): number {
+  const t = Math.min(1, Math.max(0, (height - PLANTS_FULL[0]) / (PLANTS_FULL[1] - PLANTS_FULL[0])));
+  return type.smallRockPlants + (1 - type.smallRockPlants) * t;
 }
 
 /** How deep a rock's cap is, in texels each way from its middle; the art draws the same (`capDepth`). */
@@ -162,7 +172,8 @@ export function standRocks(type: RockType, kind: 'main' | 'rubble' | 'fill', bef
       const [east, southward] = [-slope(FACING_REACH, 0), slope(0, FACING_REACH)];
       const steepness = Math.hypot(east, southward, 1);
       data.set([x * ROCK_TEXELS, (stands + rise) * ROCK_TEXELS, halfWidth * ROCK_TEXELS, stands * ROCK_TEXELS,
-        foot(-0.8), foot(0.8), east / steepness, southward / steepness, surface.aboveBefore[point(x, y)] + rise], (row * columns + column) * ROCK_VALUES);
+        foot(-0.8), foot(0.8), east / steepness, southward / steepness, surface.aboveBefore[point(x, y)] + rise,
+        plantGrowth(type, surface.mountains[point(x, y)])], (row * columns + column) * ROCK_VALUES);
       if (onTop && !onRim) continue;
 
       // Its footprint is rounded to the front.

@@ -19,12 +19,16 @@ const SHAPE: { key: 'layerHeight' | 'ledge' | 'layerWander' | 'warp' | 'crags' |
 ];
 
 /** What covers the rock, with labels and allowed ranges. */
-const COVER: { key: 'plants' | 'plantGathering' | 'plantSize' | 'plantTrail' | 'stains' | 'droppings' | 'droppingSize' | 'droppingOpacity' | 'groundGrowth'; label: string; min: number; max: number; step?: number }[] = [
+const COVER: { key: 'plants' | 'plantGathering' | 'plantSize' | 'plantTrail' | 'smallRockPlants' | 'scrub' | 'scrubSize' | 'stains' | 'lichen' | 'droppings' | 'droppingSize' | 'droppingOpacity' | 'groundGrowth'; label: string; min: number; max: number; step?: number }[] = [
   { key: 'plants', label: 'Share of rocks with plants (0–1)', min: 0, max: 1 },
   { key: 'plantGathering', label: 'Plants gather in patches (0–1)', min: 0, max: 1 },
   { key: 'plantSize', label: 'Plant size (0.25–3, usually 1)', min: 0.25, max: 3 },
   { key: 'plantTrail', label: 'How far plants trail (0–4, usually 1)', min: 0, max: 4 },
+  { key: 'scrub', label: 'Scrub along the top (0–1)', min: 0, max: 1 },
+  { key: 'scrubSize', label: 'Scrub size (0.5–3, usually 1)', min: 0.5, max: 3 },
+  { key: 'smallRockPlants', label: 'Plants and scrub on small rocks (0–1, 1 as on mountains)', min: 0, max: 1 },
   { key: 'stains', label: 'Share of rocks with mineral stains (0–1)', min: 0, max: 1 },
+  { key: 'lichen', label: 'Share of rocks with lichen (0–1)', min: 0, max: 1 },
   { key: 'droppings', label: 'Share of rocks with bird droppings (0–1)', min: 0, max: 1 },
   { key: 'droppingSize', label: 'Dropping size (0.25–3, usually 1)', min: 0.25, max: 3 },
   { key: 'droppingOpacity', label: 'Dropping opacity (0–1)', min: 0, max: 1 },
@@ -115,10 +119,22 @@ export function RockTypeEditor({ typeId }: { typeId: string }) {
                 onChange={(event) => edit({ plantRamp: type.plantRamp.map((entry, j) => j === i ? event.target.value : entry) })} />
             </label>
           ))}
+          {type.scrubRamp.map((shade, i) => (
+            <label key={`scrub ${i}`}>
+              <Text fontSize="xs">{i === 0 ? 'Scrub, darkest' : i === 3 ? 'Scrub, lightest' : `Scrub ${i + 1}`}</Text>
+              <Input size="sm" w="16" p={1} type="color" value={shade}
+                onChange={(event) => edit({ scrubRamp: type.scrubRamp.map((entry, j) => j === i ? event.target.value : entry) })} />
+            </label>
+          ))}
           <label>
             <Text fontSize="xs">Stains</Text>
             <Input size="sm" w="16" p={1} type="color" value={type.stainColor}
               onChange={(event) => edit({ stainColor: event.target.value })} />
+          </label>
+          <label>
+            <Text fontSize="xs">Lichen</Text>
+            <Input size="sm" w="16" p={1} type="color" value={type.lichenColor}
+              onChange={(event) => edit({ lichenColor: event.target.value })} />
           </label>
           <label>
             <Text fontSize="xs">Droppings</Text>
