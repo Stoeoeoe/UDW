@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { groundPainter, groundRoads, TEXELS_PER_TILE, type GroundArt, type GroundPalette, type GroundSource } from './groundPaint';
+import { groundPainter, groundRoads, groundShore, TEXELS_PER_TILE, type GroundArt, type GroundPalette, type GroundSource } from './groundPaint';
 import { decodeWaterMask } from './waterMask';
 
 // The fixture Unity's GroundPaintParityTests paints too, with the Vulcanus test project's palette.
@@ -73,6 +73,16 @@ describe('groundPaint', () => {
       }
       expect(differing.length, `first at texel ${differing[0] % width},${Math.floor(differing[0] / width)}`).toBe(0);
     });
+
+  it('counts sea under rock as no open sea, so it makes no beach', () => {
+    // Land in the west half of a strip, sea in its east half, with rock over the first tile of the sea.
+    const source: GroundSource = { width: 6, height: 1, levels: [0, 0, 0, -1, -1, -1], slopes: new Array(6).fill(0), ladders: [], weights: [] };
+    const wide = 6 * TEXELS_PER_TILE;
+    const rock = new Uint8Array(wide * TEXELS_PER_TILE).map((_, index) => (index % wide < 4 * TEXELS_PER_TILE ? 1 : 0));
+    const inland = (covered: Uint8Array | null) => groundShore({ ...source, rock: covered }, testPalette())!.inland[8 * wide + 2 * TEXELS_PER_TILE];
+    expect(inland(null)).toBeLessThan(1.5 * TEXELS_PER_TILE);
+    expect(inland(rock)).toBeCloseTo(2 * TEXELS_PER_TILE, 5);
+  });
 
   it('refuses a palette without a surface for every material', () => {
     const palette = testPalette();

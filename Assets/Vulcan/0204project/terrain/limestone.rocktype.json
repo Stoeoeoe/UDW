@@ -6,7 +6,9 @@
   "layerWander": 0.5,
   "warp": 0.4,
   "crags": 0.15,
+  "blockWidth": 1.4,
+  "blockHeight": 1.5,
   "ramp": ["#46484c", "#70726c", "#9c9a8a", "#c4bea6", "#e6dec4"],
-  "outline": "#28282c",
+  "outline": "#46484c",
   "detail": "assets/terrain/LimestoneDetail.png"
 }

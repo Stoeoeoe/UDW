@@ -76,7 +76,7 @@ namespace Core.World
             var heights = source.Heights;
             var blocked = new List<Vector2Int>(source.Trees);
             using var scenery = new Scenery(maps, Origin, sceneryRoot);
-            inlandDistances = source.HasSea ? ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange) : null;
+            inlandDistances = source.HasSea ? ShoreDistances.MeasureInland(heights, ShoreSurf.AudibleRange, map.Rock) : null;
             var canvas = new GroundCanvas(source.Materials, maps, heights, style.terrainPalette, TerrainMapStyle.Seed, terrain,
                 inlandDistances);
             var landObject = scenery.CreateLand(heights, source.Materials, canvas, style.landMaterial,
@@ -94,7 +94,7 @@ namespace Core.World
             if (source.HasSea)
             {
                 ocean = scenery.CreateSea(heights, style.seaProfile, style.oceanMaterial, map.SwellDirection,
-                        style.terrainPalette.beachSlope, out oceanDistances)
+                        style.terrainPalette.beachSlope, map.Rock, out oceanDistances)
                     .GetComponent<MeshRenderer>();
                 scenery.CreateShoreCollision(heights);
             }
@@ -325,7 +325,7 @@ namespace Core.World
                 Buildings = map.PlacedBuildings.Select(placed => new StandingBuilding(map, Maps, placed)).ToArray();
                 Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed);
                 if (HasSea)
-                    Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange), style.terrainPalette.beachSlope, 1);
+                    Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange, map.Rock), style.terrainPalette.beachSlope, 1);
             }
 
 #if UNITY_EDITOR

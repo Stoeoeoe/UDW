@@ -8,12 +8,14 @@ import { TerrainAssetPicker } from './TerrainAssets';
 import { RockTypePreview } from './RockTypePreview';
 
 /** The shape values, with their labels and allowed ranges. */
-const SHAPE: { key: 'layerHeight' | 'ledge' | 'layerWander' | 'warp' | 'crags'; label: string; min: number; max: number }[] = [
+const SHAPE: { key: 'layerHeight' | 'ledge' | 'layerWander' | 'warp' | 'crags' | 'blockWidth' | 'blockHeight'; label: string; min: number; max: number }[] = [
   { key: 'layerHeight', label: 'Layer height in levels (0.25–4)', min: 0.25, max: 4 },
   { key: 'ledge', label: 'Ledge share of a layer (0–0.9)', min: 0, max: 0.9 },
   { key: 'layerWander', label: 'Layer wander, share of a layer (0–1)', min: 0, max: 1 },
   { key: 'warp', label: 'Outline warp in tiles (0–1)', min: 0, max: 1 },
   { key: 'crags', label: 'Crag depth in tiles (0–1)', min: 0, max: 1 },
+  { key: 'blockWidth', label: 'Rock width in tiles (0.25–4)', min: 0.25, max: 4 },
+  { key: 'blockHeight', label: 'Rock height in tiles (0.25–4)', min: 0.25, max: 4 },
 ];
 
 /** Edits a rock type: its name, shape, colours and detail sprite, beside a sample of it baked as the game shows it. */
@@ -89,8 +91,8 @@ export function RockTypeEditor({ typeId }: { typeId: string }) {
           </label>
         </Flex>
         <Text fontWeight="bold">Detail sprite</Text>
-        <Text fontSize="sm">A square tiling sprite over the shades: clear keeps a shade, black darkens it two steps, dark grey
-          one, light grey or white lightens it one.</Text>
+        <Text fontSize="sm">A square tiling sprite over the shades: clear keeps a shade, black darkens it a little, dark grey
+          less, light grey or white lightens it a little.</Text>
         <TerrainAssetPicker path={type.detail} label="detail sprite" accept=".png" onChange={(detail) => edit({ detail })} />
       </Stack>
     </Stack>

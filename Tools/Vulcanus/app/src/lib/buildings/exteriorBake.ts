@@ -235,10 +235,11 @@ export interface HeightImage {
  * shadow if a march from just off its surface towards the sun, a texel at a time, meets something standing in the
  * height image before it rises above the highest top; it then takes the shadow tint. Pixels with no distance show
  * nothing in the game and are cleared. Ground in shadow is drawn black, as dark as the shadow tint darkens.
- * `color` and `normal` are RGBA images over `view`, the normal as `normalImage` writes it.
+ * `color` and `normal` are RGBA images over `view`, the normal as `normalImage` writes it. Shadows on the baked surfaces
+ * are looked for from `shadowLift` levels above them, so steps lower than that cast none there.
  */
 export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, distances: Float32Array, view: BakeView,
-  heights: HeightImage, light: GameLight) {
+  heights: HeightImage, light: GameLight, shadowLift = 0) {
   const { left, top, pixel, width, height } = view;
   const { shadowEast, shadowNorth } = light;
   const tint = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -290,7 +291,7 @@ export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, dis
       const length = Math.hypot(east, north, upward) || 1;
       const off = 0.125 / length;
       const multiply = facing <= 0 ? away
-        : inShadow(across + east * off, y + upward * off, z - north * off) ? shadow : undefined;
+        : inShadow(across + east * off, y + upward * off + shadowLift, z - north * off) ? shadow : undefined;
       if (multiply) for (let axis = 0; axis < 3; axis++) lit[4 * index + axis] = Math.round(color[4 * index + axis] * multiply[axis]);
     }
   return lit;

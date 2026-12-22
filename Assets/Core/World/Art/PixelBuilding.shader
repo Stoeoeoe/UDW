@@ -8,6 +8,8 @@ Shader "World/Building"
     {
         [NoScaleOffset] _MainTex ("Colour", 2D) = "white" {}
         [NoScaleOffset] _NormalTex ("Normals (east, north, up)", 2D) = "gray" {}
+        _ShadowLift ("Levels above the surface its shadows are looked for", Float) = 0
+        _LowestLevel ("Level below which nothing is drawn (rock under the sea has its own shader)", Float) = -1000
     }
 
     SubShader
@@ -28,6 +30,10 @@ Shader "World/Building"
 
             TEXTURE2D(_MainTex);
             TEXTURE2D(_NormalTex);
+
+            CBUFFER_START(UnityPerMaterial)
+                float _ShadowLift, _LowestLevel;
+            CBUFFER_END
 
             struct Attributes
             {
@@ -54,14 +60,14 @@ Shader "World/Building"
             half4 Fragment(Varyings input) : SV_Target
             {
                 half4 color = PixelLoad(_MainTex, input.uv);
-                clip(color.a - 0.5);
+                clip(min(color.a - 0.5, -input.positionWS.z - _LowestLevel));
                 // East, north and up; the world's height runs along -z.
                 float3 baked = PixelLoad(_NormalTex, input.uv).rgb * 2 - 1;
                 float3 normalWS = normalize(float3(baked.x, baked.y, -baked.z));
                 if (dot(normalWS, _PixelSunDirection.xyz) <= 0)
                     color.rgb *= _PixelAwayTint.rgb;
                 // Start two texels off the surface so the building does not shadow itself in the occluder field.
-                else if (PixelInShadowAt(input.positionWS + normalWS * 0.125))
+                else if (PixelInShadowAt(input.positionWS + normalWS * 0.125 - float3(0, 0, _ShadowLift)))
                     color.rgb *= _PixelShadowTint.rgb;
                 return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }

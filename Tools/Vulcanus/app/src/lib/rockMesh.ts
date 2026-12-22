@@ -3,6 +3,7 @@ import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
 import type { RockType } from './rockTypes';
+import { standRocks, type StandingRocks } from './standingRocks';
 import { useTerrainStore } from '../store/useTerrainStore';
 
 /** Rock surface points per tile each way. */
@@ -12,6 +13,8 @@ const LAYERS_FROM = 0.6;
 const LAYERS_FULL = 1.4;
 /** Rock whose painted shape rises more than this per tile across shows as rock, not as the ground painted on it. */
 const STEEP = 1;
+/** The narrowest a top may be to show the ground, as grid points each way from its middle; slivers between rocks do not. */
+const TOP_REACH = 7;
 /** How far rock types blend where they meet: each type's cells are spread by two box blurs this many cells wide. */
 const BLEND_CELLS = 2;
 
@@ -29,6 +32,14 @@ export interface RockSurface {
   rows: number;
   /** Each point's height in tiles: the rock's where it stands above the ground, else the ground's. */
   heights: Float32Array;
+  /** Each point's height before rocks were stood on it: the mountain's own shape, which faces are shaded by. */
+  faces: Float32Array;
+  /** 1 where a standing rock raises the mountain, 2 where it stands on the ground beside it, 0 elsewhere. */
+  standing: Uint8Array;
+  /** Each type's rocks, its rubble and the rocks filling between them, in the order of `types`. */
+  rocks: { rocks: StandingRocks; rubble: StandingRocks; fill: StandingRocks }[];
+  /** How far each point's rock stands above the ground, in tiles; 0 where it is not rock. */
+  above: Float32Array;
   /** 1 where the point is rock. */
   rock: Uint8Array;
   /**
@@ -74,6 +85,16 @@ export function rockHeightAt(surface: RockSurface, x: number, north: number): nu
   const [a, b, c, d] = corners.map((corner) => surface.heights[corner]);
   const [fu, fv] = [u - column, v - row];
   return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
+}
+
+/** 1 for each texel of the map, rows from the south, that rock stands over: the footprint the game takes from its bake. */
+export function rockFootprint(surface: RockSurface, width: number, height: number): Uint8Array {
+  const [wide, high] = [width * TEXELS_PER_TILE, height * TEXELS_PER_TILE];
+  const covered = new Uint8Array(wide * high);
+  for (let y = 0; y < high; y++)
+    for (let x = 0; x < wide; x++)
+      if (rockHeightAt(surface, (x + 0.5) / TEXELS_PER_TILE, (y + 0.5) / TEXELS_PER_TILE) > 0) covered[y * wide + x] = 1;
+  return covered;
 }
 
 function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null {
@@ -158,17 +179,18 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
       if (!shareAt(column, row, weights, offset)) weights.fill(1 / count, offset, offset + count);
       let warp = 0;
       for (let t = 0; t < count; t++) warp += weights[offset + t] * types[t].warp;
-      const across = column + warp * ROCK_GRID * fractalNoise(x * 0.9, y * 0.9, seed + 2);
-      const along = row + warp * ROCK_GRID * fractalNoise(x * 0.9, y * 0.9, seed + 3);
+      const across = column + warp * ROCK_GRID * fractalNoise(x * 0.5, y * 0.5, seed + 2, 2);
+      const along = row + warp * ROCK_GRID * fractalNoise(x * 0.5, y * 0.5, seed + 3, 2);
       shape[index] = between(tops, across, along);
       painted[index] = between(tops, column, row);
       reach[index] = between(excess, across, along);
       shareAt(across, along, weights, offset);
-      const noise = fractalNoise(x * 1.2, y * 1.2, seed);
+      const noise = fractalNoise(x * 0.6, y * 0.6, seed, 2);
       for (let t = 0; t < count; t++) wanders[offset + t] = noise * types[t].layerWander * types[t].layerHeight;
     }
 
   const heights = new Float32Array(columns * rows);
+  const above = new Float32Array(columns * rows);
   const rock = new Uint8Array(columns * rows);
   const broadTop = new Uint8Array(columns * rows);
   const layering = new Float32Array(columns * rows);
@@ -200,19 +222,166 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
       // Over the sea there is no ground to show.
       broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= layerHeight && relief.levels[tile] >= 0);
       const [x, y] = [column * step, row * step];
-      // Crags everywhere, shallower where the rock is thin, so its rim breaks up too.
-      const ragged = layered * broken + Math.min(1, reach[index] * 2) * crags * fractalNoise(x * 2, y * 2, seed + 1);
-      const top = shape[index] + ragged;
+      // Crags mostly on the faces, shallower where the rock is thin, so its rim breaks up too but gentle tops stay calm.
+      const ragged = layered * broken
+        + (0.25 + 0.75 * layered) * Math.min(1, reach[index] * 2) * crags * fractalNoise(x * 0.8, y * 0.8, seed + 1, 2);
+      // Low rock is lifted, so the mountain ends in a small wall, not in a film on the ground or the sea.
+      const thickness = shape[index] + ragged - floor;
+      const top = floor + thickness + LOW_LIFT * smoothstep(THIN / 2, 2 * THIN, thickness) * (1 - smoothstep(0.6, 1.6, thickness));
       layering[index] = layered;
       if (top <= floor + 1e-3) continue;
       heights[index] = top;
+      above[index] = top - floor;
       rock[index] = 1;
     }
-  return { types, columns, rows, heights, rock, broadTop, weights, wander: wanders, layered: layering };
+  coverTerraces(heights, above, rock, weights, count, columns, rows);
+  const faces = heights.slice();
+  const isRock = rock.slice();
+  keepBroad(broadTop, columns, rows, TOP_REACH);
+  const standing = new Uint8Array(columns * rows);
+  const aboveBefore = above.slice();
+  const rocks = types.map((type, t) => {
+    const stand = (kind: 'main' | 'rubble' | 'fill', before: StandingRocks[]) => standRocks(type, kind, before, {
+      grid: ROCK_GRID, columns, rows, types: count, type: t, faces, isRock, layered: layering, broadTop, weights, heights, above, aboveBefore, rock, standing },
+    (column, cell, purpose) => (lattice(column, cell, seed + 211 + 26 * t + (kind === 'rubble' ? 13 : kind === 'fill' ? 7 : 0) + 1009 * purpose) + 1) / 2);
+    const main = stand('main', []);
+    const fill = stand('fill', [main]);
+    return { rocks: main, fill, rubble: stand('rubble', [main, fill]) };
+  });
+  keepBroad(broadTop, columns, rows, TOP_REACH);
+  keepEnclosed(above, rock, columns, rows);
+  sink(heights, faces, above, rock, weights, count, columns, rows, seed);
+  return { types, columns, rows, heights, faces, standing, rocks, above, rock, broadTop, weights, wander: wanders, layered: layering };
+}
+
+/**
+ * Wraps the rock round every terrace it stands on, `TERRACE_COVER` tiles past its edge and at least `TERRACE_LIFT` over
+ * its top: the game draws terraces with outlines that wander by about that much, which would show through the rock.
+ * A terrace's edge that stands bare in a narrow slit between rock is covered too.
+ */
+function coverTerraces(heights: Float32Array, above: Float32Array, rock: Uint8Array, weights: Float32Array, count: number,
+  columns: number, rows: number) {
+  const reach = Math.round(TERRACE_COVER * ROCK_GRID);
+  const [before, was] = [heights.slice(), rock.slice()];
+  const ground = before.map((height, index) => height - above[index]);
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      const index = row * columns + column;
+      let top = before[index];
+      let from = -1;
+      for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r++)
+        for (let c = Math.max(0, column - reach); c <= Math.min(columns - 1, column + reach); c++) {
+          const other = r * columns + c;
+          if (!was[other] || ground[other] < ground[index] + 0.5 || Math.hypot(r - row, c - column) > reach) continue;
+          const covered = was[index] ? ground[other] + TERRACE_LIFT : Math.max(before[other], ground[other] + TERRACE_LIFT);
+          if (covered > top) [top, from] = [covered, other];
+        }
+      if (from < 0) continue;
+      heights[index] = top;
+      above[index] = top - ground[index];
+      if (was[index]) continue;
+      rock[index] = 1;
+      for (let t = 0; t < count; t++) weights[index * count + t] = weights[from * count + t];
+    }
+  const wrapped = rock.slice();
+  const rockBeside = (index: number, position: number, length: number, stride: number) => {
+    for (let away = 1; away <= Math.min(SLIT, length - 1 - position); away++) if (wrapped[index + away * stride]) return index + away * stride;
+    return -1;
+  };
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      const index = row * columns + column;
+      if (wrapped[index]) continue;
+      const [east, north] = [rockBeside(index, column, columns, 1), rockBeside(index, row, rows, columns)];
+      const [west, south] = [rockBeside(index, columns - 1 - column, columns, -1), rockBeside(index, rows - 1 - row, rows, -columns)];
+      const from = east >= 0 && west >= 0 ? east : north >= 0 && south >= 0 ? north : -1;
+      const across = from === east ? west : south;
+      // Only a terrace's step: elsewhere the ground between rock is part of its ragged rim.
+      if (from < 0 || Math.min(ground[from], ground[across]) > ground[index] - 0.5) continue;
+      heights[index] = ground[index] + TERRACE_LIFT;
+      above[index] = TERRACE_LIFT;
+      rock[index] = 1;
+      for (let t = 0; t < count; t++) weights[index * count + t] = weights[from * count + t];
+    }
+}
+/**
+ * Carries the rock on under the sea it stands in: down to `SUNK_DEPTH` tiles under the surface, sloping out from its foot
+ * more or less steeply along it. Its thin rim at the waterline goes under with it.
+ */
+function sink(heights: Float32Array, faces: Float32Array, above: Float32Array, rock: Uint8Array, weights: Float32Array,
+  count: number, columns: number, rows: number, seed: number) {
+  const reach = Math.ceil(SUNK_REACH * ROCK_GRID) + 2;
+  const solid = rock.map((is, index) => Number(is && above[index] > THIN));
+  // How far each sea point near the rock lies from it, in tiles, and the rock's nearest point: spread from the rock's edge.
+  const away = new Float32Array(rock.length).fill(Infinity);
+  const nearest = new Int32Array(rock.length);
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      const index = row * columns + column;
+      if (!solid[index]) continue;
+      if (solid[index - 1] && solid[index + 1] && solid[index - columns] && solid[index + columns]) continue;
+      for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r++)
+        for (let c = Math.max(0, column - reach); c <= Math.min(columns - 1, column + reach); c++) {
+          const other = r * columns + c;
+          if (solid[other] || heights[other] - above[other] >= 0) continue;
+          // The camera sees the front's whole depth, so it drops steeply; the other sides slope out to be seen at all.
+          const distance = Math.hypot((row - r) * (row > r ? SUNK_FRONT : 1), column - c) / ROCK_GRID;
+          if (distance < away[other]) [away[other], nearest[other]] = [distance, index];
+        }
+    }
+  for (let index = 0; index < away.length; index++) {
+    if (away[index] === Infinity) continue;
+    const slope = SUNK_REACH * (0.85 + 0.15 * fractalNoise((index % columns) / ROCK_GRID, Math.floor(index / columns) / ROCK_GRID, seed + 5, 2));
+    // The ground just past the rock lies as deep, so the rock's edge does not climb back to the surface.
+    heights[index] = faces[index] = SEA_TOP - SUNK_DEPTH * Math.min(1, away[index] / slope);
+    rock[index] = Number(away[index] <= slope);
+    above[index] = rock[index] ? SUNK_ABOVE : 0;
+    for (let t = 0; rock[index] && t < count; t++) weights[index * count + t] = weights[nearest[index] * count + t];
+  }
+}
+/** How far out from its foot the rock goes on under the sea at most, and how deep under the surface, in tiles. */
+const SUNK_REACH = 1.7;
+const SUNK_DEPTH = 1;
+/** How much steeper it drops on its south side. */
+const SUNK_FRONT = 5;
+/** How far sunken rock counts as standing above the ground, in tiles: enough for the art to draw it, as the rock's foot. */
+const SUNK_ABOVE = 0.3;
+
+/** The widest slit between rock that is covered, in grid points to either side. */
+const SLIT = 2;
+const TERRACE_COVER = 0.5;
+const TERRACE_LIFT = 0.2;
+
+/** How much low rock is lifted at most, in tiles. */
+const LOW_LIFT = 0.55;
+
+/** Rock no thicker than this, in tiles, is left out of the art where it is the mountain's rim on the ground. */
+export const THIN = 0.12;
+
+/** Counts thin rock that no thin rim joins to the open ground as thick enough to draw: it would be a hole in the mountain. */
+function keepEnclosed(above: Float32Array, rock: Uint8Array, columns: number, rows: number) {
+  const thin = (index: number) => !rock[index] || above[index] <= THIN;
+  const open = new Uint8Array(above.length);
+  const reached: number[] = [];
+  const reach = (index: number) => {
+    if (open[index] || !thin(index)) return;
+    open[index] = 1;
+    reached.push(index);
+  };
+  for (let index = 0; index < above.length; index++) if (!rock[index]) reach(index);
+  while (reached.length) {
+    const index = reached.pop()!;
+    const column = index % columns;
+    if (column > 0) reach(index - 1);
+    if (column < columns - 1) reach(index + 1);
+    if (index >= columns) reach(index - columns);
+    if (index < columns * (rows - 1)) reach(index + columns);
+  }
+  for (let index = 0; index < above.length; index++) if (rock[index] && !open[index] && thin(index)) above[index] = THIN + 0.01;
 }
 
 /** The sea's surface, as the game view's terrain draws it. */
-const SEA_TOP = -1 / 16;
+export const SEA_TOP = -1 / 16;
 
 /** A height broken into layers: a ledge, then a riser up to the next layer. */
 function layers(height: number, layerHeight: number, ledge: number) {
@@ -239,6 +408,19 @@ function groundAt(map: GameMap, x: number, north: number) {
   return top;
 }
 
+/** Clears the set points of a grid that lie in no wholly set square reaching `reach` points each way from its middle. */
+function keepBroad(field: Uint8Array, columns: number, rows: number, reach: number) {
+  const kept = new Uint8Array(field.length);
+  for (let row = reach; row < rows - reach; row++)
+    for (let column = reach; column < columns - reach; column++) {
+      let whole = true;
+      for (let r = row - reach; whole && r <= row + reach; r++)
+        for (let c = column - reach; whole && c <= column + reach; c++) whole = field[r * columns + c] === 1;
+      if (whole) for (let r = row - reach; r <= row + reach; r++) kept.fill(1, r * columns + column - reach, r * columns + column + reach + 1);
+    }
+  field.set(kept);
+}
+
 /** Averages each cell of a row-major field with those up to `radius` cells away across, then north, in place. */
 function boxBlur(field: Float32Array, wide: number, high: number, radius: number) {
   const line = new Float32Array(Math.max(wide, high));
@@ -262,11 +444,11 @@ const smoothstep = (from: number, to: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Value noise from -1 to 1 over three octaves. */
-function fractalNoise(x: number, y: number, seed: number) {
+/** Value noise from about -1 to 1 over `octaves` octaves, each twice as fine and half as strong as the last. */
+export function fractalNoise(x: number, y: number, seed: number, octaves: number) {
   let sum = 0;
   let amplitude = 0.55;
-  for (let octave = 0; octave < 3; octave++) {
+  for (let octave = 0; octave < octaves; octave++) {
     sum += amplitude * valueNoise(x, y, seed + octave * 101);
     x *= 2.03;
     y *= 2.03;
@@ -286,7 +468,7 @@ function valueNoise(x: number, y: number, seed: number) {
 }
 
 /** A lattice point's value from -1 to 1. */
-function lattice(x: number, y: number, seed: number) {
+export function lattice(x: number, y: number, seed: number) {
   let hash = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1);
   hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
   hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);

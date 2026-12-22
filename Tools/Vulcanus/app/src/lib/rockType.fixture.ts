@@ -10,6 +10,8 @@ export const TEST_ROCK_TYPE: RockType = {
   layerWander: 0.5,
   warp: 0.4,
   crags: 0.15,
+  blockWidth: 1.5,
+  blockHeight: 1,
   ramp: ['#46484c', '#70726c', '#9c9a8a', '#c4bea6', '#e6dec4'],
   outline: '#28282c',
   detail: 'assets/terrain/TestRockDetail.png',

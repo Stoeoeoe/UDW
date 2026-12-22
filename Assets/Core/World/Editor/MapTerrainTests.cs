@@ -343,6 +343,23 @@ namespace Core.World.Editor
             Assert.That(hit.point.x, Is.EqualTo(2.25f).Within(0.001f));
         }
 
+        [Test]
+        public void RockStandsAndCastsItsShadowFromTheRaisedGround()
+        {
+            var rock = new GameObject("Baked rock").AddComponent<BakedRock>();
+            rock.transform.SetParent(_root.transform, false);
+            rock.Configure("test:island", new Vector2Int(16, 16), 1, new[] { 2f });
+
+            var island = new MapTerrain(_map, Ground, Tree);
+            var scenery = new Scenery(island.Maps, new Vector2(5, 7), _root.transform);
+            scenery.CreateRock(rock);
+            Assert.That(_root.transform.Find("Rock").position, Is.EqualTo(new Vector3(5, 7, -1)));
+
+            var occluders = new OccluderField(island.Maps);
+            occluders.AddRock(rock);
+            Assert.That(occluders.Highest, Is.EqualTo(3));
+        }
+
         [TestCase("wildflower")]
         [TestCase("loose-rock")]
         public void ForageSceneryStandsBetweenTilesWithoutBlockingTheIsland(string name)

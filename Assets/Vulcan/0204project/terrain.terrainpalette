@@ -8,7 +8,8 @@
   "beachSlope": 22,
   "farmlandEdgeTint": "#998C8C",
   "rockTypes": [
-    "terrain/limestone.rocktype.json"
+    "terrain/limestone.rocktype.json",
+    "terrain/red-volcanic.rocktype.json"
   ],
   "surfaces": [
     "terrain/sand.terrain.json",

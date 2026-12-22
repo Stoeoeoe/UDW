@@ -13,24 +13,32 @@ namespace Core.World
     {
         /// <param name="heights">The terrain; texels below the sea level are water.</param>
         /// <param name="range">The largest distance kept, in pixels.</param>
+        /// <param name="rock">The map's rock, if any. Land it covers is no shore: the sea beside it stays deep.</param>
         /// <returns>One float per texel, row-major from the south-west corner.</returns>
-        public static float[] Measure(TerrainHeightField heights, float range)
-            => Measure(heights, range, toOcean: false);
+        public static float[] Measure(TerrainHeightField heights, float range, BakedRock rock = null)
+            => Measure(heights, range, i => heights.Heights[i] >= Scenery.SeaLevel && !Covers(rock, heights, i));
 
-        /// <summary>Inland distance to the nearest sea texel, in pixels, capped at the audible range.</summary>
-        internal static float[] MeasureInland(TerrainHeightField heights, float range)
-            => Measure(heights, range, toOcean: true);
+        /// <summary>Distance to the nearest texel the map's rock stands over, in pixels, capped at the range.</summary>
+        internal static float[] MeasureToRock(TerrainHeightField heights, float range, BakedRock rock)
+            => Measure(heights, range, i => Covers(rock, heights, i));
 
-        private static float[] Measure(TerrainHeightField heights, float range, bool toOcean)
+        /// <summary>
+        /// Distance to the nearest texel of open sea, in pixels, capped at the range. Sea the map's rock covers is not open:
+        /// it makes no beach beside the rock and no sound.
+        /// </summary>
+        internal static float[] MeasureInland(TerrainHeightField heights, float range, BakedRock rock = null)
+            => Measure(heights, range, i => heights.Heights[i] < Scenery.SeaLevel && !Covers(rock, heights, i));
+
+        private static bool Covers(BakedRock rock, TerrainHeightField heights, int texel)
+            => rock && rock.Covers(new Vector2Int(texel % heights.Width, texel / heights.Width));
+
+        private static float[] Measure(TerrainHeightField heights, float range, Func<int, bool> isTarget)
         {
             if (!(range > 0)) throw new ArgumentOutOfRangeException(nameof(range), "The shore range must be positive.");
             int width = heights.Width, height = heights.Height;
             var squared = new float[width * height];
             for (var i = 0; i < squared.Length; i++)
-            {
-                var isOcean = heights.Heights[i] < Scenery.SeaLevel;
-                squared[i] = isOcean == toOcean ? 0 : float.PositiveInfinity;
-            }
+                squared[i] = isTarget(i) ? 0 : float.PositiveInfinity;
 
             // Exact Euclidean distances: squared distances along each column, then along each row of those.
             var line = new float[Math.Max(width, height)];
@@ -55,16 +63,28 @@ namespace Core.World
             return squared;
         }
 
-        /// <summary>One distance per world texel. The surf also samples between centres along the incoming swell.</summary>
-        public static Texture2D CreateTexture(TerrainHeightField heights, float range)
+        /// <summary>
+        /// One distance per world texel. The surf also samples between centres along the incoming swell. Rock is a
+        /// cliff, not a shore, and neither is the land it covers; with rock, green holds how much nearer than the range the texel
+        /// lies to it, which reads as 0 far from rock and without any.
+        /// </summary>
+        public static Texture2D CreateTexture(TerrainHeightField heights, float range, BakedRock rock = null)
         {
-            var texture = new Texture2D(heights.Width, heights.Height, TextureFormat.RFloat, false, true)
+            var texture = new Texture2D(heights.Width, heights.Height, rock ? TextureFormat.RGFloat : TextureFormat.RFloat, false, true)
             {
                 name = "Shore distances",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
             };
-            texture.SetPixelData(Measure(heights, range), 0);
+            var shore = Measure(heights, range, rock);
+            if (rock)
+            {
+                var toRock = MeasureToRock(heights, range, rock);
+                var both = new Vector2[shore.Length];
+                for (var i = 0; i < both.Length; i++) both[i] = new Vector2(shore[i], range - toRock[i]);
+                texture.SetPixelData(both, 0);
+            }
+            else texture.SetPixelData(shore, 0);
             texture.Apply(false, true);
             return texture;
         }

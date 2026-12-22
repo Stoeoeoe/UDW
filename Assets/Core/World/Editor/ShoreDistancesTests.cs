@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -50,6 +51,52 @@ namespace Core.World.Editor
             Assert.That(At(shore + 5), Is.LessThan(At(shore)), "The shelf slopes down away from the land.");
             Assert.That(At(shore + 12), Is.Zero, "Past the reach the seabed is unchanged.");
             Assert.That(ShoreDistances.Measure(heights, 32)[8 * heights.Width + shore], Is.EqualTo(1), "The shelf still counts as water.");
+        }
+
+        [Test]
+        public void RockInTheSeaIsMeasuredApartFromTheShore()
+        {
+            var holder = new GameObject("Baked rock");
+            try
+            {
+                // One texel of rock in open sea, at 16 east and 16 north.
+                var rock = holder.AddComponent<BakedRock>();
+                rock.Configure("test:sea", new Vector2Int(16, 16), 1, new[] { 1f });
+                var heights = new TerrainHeightField(new WorldMaps(2, 2), 1);
+                var distances = ShoreDistances.MeasureToRock(heights, 12, rock);
+                Assert.That(distances[16 * heights.Width + 16], Is.Zero);
+                Assert.That(distances[16 * heights.Width + 19], Is.EqualTo(3));
+                Assert.That(distances[0], Is.EqualTo(12));
+                Assert.That(ShoreDistances.Measure(heights, 12), Is.All.EqualTo(12), "Rock is no shore.");
+                var inland = ShoreDistances.MeasureInland(heights, 12, rock);
+                Assert.That(inland[16 * heights.Width + 16], Is.EqualTo(1), "Sea under rock is not open sea.");
+                Assert.That(inland[16 * heights.Width + 17], Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder);
+            }
+        }
+
+        [Test]
+        public void LandUnderRockIsNoShore()
+        {
+            var holder = new GameObject("Baked rock");
+            try
+            {
+                // Rock covers the land tile and the coast wandering past its east edge.
+                var rock = holder.AddComponent<BakedRock>();
+                rock.Configure("test:sea", Vector2Int.zero, 20, Enumerable.Repeat(1f, 20 * 16).ToArray());
+                var maps = new WorldMaps(2, 1);
+                maps.Levels[0] = 1;
+                var heights = new TerrainHeightField(maps, 1);
+                Assert.That(ShoreDistances.Measure(heights, 12)[8 * heights.Width + 22], Is.LessThan(12));
+                Assert.That(ShoreDistances.Measure(heights, 12, rock), Is.All.EqualTo(12));
+            }
+            finally
+            {
+                Object.DestroyImmediate(holder);
+            }
         }
 
         [Test]

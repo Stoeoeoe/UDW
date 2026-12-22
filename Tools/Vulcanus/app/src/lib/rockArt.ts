@@ -1,38 +1,56 @@
 import * as THREE from 'three';
 import type { GameLight } from './gameLight';
 import { fileSystem } from './fileSystem';
-import { ROCK_GRID, type RockSurface } from './rockMesh';
+import { ROCK_GRID, SEA_TOP, THIN, type RockSurface } from './rockMesh';
 import type { RockType } from './rockTypes';
+import { ROCK_TEXELS, ROCK_VALUES, type StandingRocks } from './standingRocks';
+
+export { ROCK_TEXELS };
 /** How far the rock is lifted over the ground it meets, in tiles, so the two do not flicker against each other. */
 const LIFT = 2e-3;
-/** Texels per tile, in the art and in the bake. */
-export const ROCK_TEXELS = 16;
 
 /**
  * The rock as triangles (x east, y up, z south), two per grid square wherever a corner is rock. Each vertex carries
- * what the art needs: `layered`, how fully it breaks into layers; `top`, 1 on a broad gentle top over land, which shows
+ * what the art needs: `top`, 1 on a broad gentle top over land, which shows
  * the ground painted under it instead of rock; and for each of the rock's types (`type0`, `type1`, ...) its share,
- * the shares of the types before it, and how far its layers are shifted.
+ * the shares of the types before it, and how far its layers are shifted. `above` is
+ * how far it stands over the ground, `stands`
+ * 1 where a standing rock raises it.
  */
 export function buildRockGeometry(rock: RockSurface) {
-  const { columns, rows, heights, broadTop, weights, wander, layered } = rock;
+  const { columns, rows, heights, faces, standing, broadTop, weights, wander } = rock;
   const count = rock.types.length;
   const step = 1 / ROCK_GRID;
   const positions: number[] = [];
+  const normals: number[] = [];
+  // Each point's facing from its neighbours' heights (x east, y up, z south), so faces shade smoothly across the grid's
+  // triangles instead of triangle by triangle.
+  const at = (column: number, row: number) =>
+    faces[Math.min(Math.max(row, 0), rows - 1) * columns + Math.min(Math.max(column, 0), columns - 1)];
+  const facing = (column: number, row: number) => {
+    const east = (at(column + 4, row) - at(column - 4, row)) / (8 * step);
+    const north = (at(column, row + 4) - at(column, row - 4)) / (8 * step);
+    const length = Math.hypot(east, 1, north);
+    return [-east / length, 1 / length, north / length];
+  };
+  const above: number[] = [];
+  const stands: number[] = [];
   const tops: number[] = [];
-  const layers: number[] = [];
   const typed: number[][] = rock.types.map(() => []);
   for (let row = 0; row + 1 < rows; row++)
     for (let column = 0; column + 1 < columns; column++) {
       const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => [column + dx, row + dy, (row + dy) * columns + column + dx]);
       if (!corners.some(([, , index]) => rock.rock[index])) continue;
-      const top = Number(corners.filter(([, , index]) => broadTop[index]).length >= 3);
+      const top = Number(corners.filter(([, , index]) => broadTop[index]).length >= 3
+        && !corners.some(([, , index]) => standing[index] && !broadTop[index]));
       // South-west, south-east, north-east, then south-west, north-east, north-west: wound to face up.
       for (const corner of [0, 1, 2, 0, 2, 3]) {
         const [x, north, index] = corners[corner];
         positions.push(x * step, heights[index] + LIFT, -north * step);
+        normals.push(...facing(x, north));
+        above.push(rock.above[index]);
+        stands.push(standing[index]);
         tops.push(top);
-        layers.push(layered[index]);
         let before = 0;
         for (let t = 0; t < count; t++) {
           const weight = weights[index * count + t];
@@ -43,8 +61,10 @@ export function buildRockGeometry(rock: RockSurface) {
     }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('above', new THREE.Float32BufferAttribute(above, 1));
+  geometry.setAttribute('stands', new THREE.Float32BufferAttribute(stands, 1));
   geometry.setAttribute('top', new THREE.Float32BufferAttribute(tops, 1));
-  geometry.setAttribute('layered', new THREE.Float32BufferAttribute(layers, 1));
   typed.forEach((values, t) => geometry.setAttribute(`type${t}`, new THREE.Float32BufferAttribute(values, 3)));
   return geometry;
 }
@@ -90,32 +110,51 @@ export interface RockGround {
 
 /**
  * The rock's art as one material per rock type, in the surface's order, each drawn on the whole rock geometry; each
- * texel shows one type's art, chosen by a clumped dither from the types' shares, so where types meet their texels mix
- * in small clusters. Each type's colours are worked in linear light as three.js keeps them: each texel's shade from
- * its place in the type's layers (ledge tops light with a lit lip, risers darker toward their foot), nudged by the
- * type's detail tile (`details`, in the same order), which lies on the screen as the game camera sees it. Broad tops
+ * texel shows one type's art, chosen by smooth clumps from the types' shares, so where types meet their texels mix
+ * in small clusters. Each type's colours are worked in linear light as three.js keeps them. Its faces are drawn as
+ * rocks standing before each other, each light on its cap and darkening to its foot, with the dark gathered in the gaps
+ * between them, nudged by the type's detail tile (`details`, in the same order). All of it lies on the screen as the
+ * game camera sees it; how the rocks turn sideways is in the facing of pass 2, which the light shades. Broad tops
  * show `ground`, the ground painted under them; without it, until the ground is painted, they are rock too. With
  * `light`, faces turned away from the game's shading light take its away tint; without, the colours are the art at
- * full sun, as the bake draws them. Set a material's `idPass` uniform to 1 to draw its type's place in the order plus
- * one, over 255, in red instead.
+ * full sun, as the bake draws them. Set a material's `pass` uniform to 1 to draw its type's place in the order plus
+ * one, over 255, in red instead, with green where the texel is left out when it lies on the rock's silhouette, half of it where no rock of its own covers it, and blue
+ * where the rock meets the ground, three quarters of it a little higher up, half of it where it lies under the sea, to 2 to draw each texel's facing, its rock's turn included, as 0.5 + facing / 2, or to 3 to
+ * draw the painted ground as if it ran on behind the rock, for the rock's foot.
  */
 export function rockMaterials(rock: RockSurface, details: readonly THREE.Texture[], light: GameLight | null,
   ground: RockGround | null) {
-  return rock.types.map((type, t) => rockMaterial(type, t, t === rock.types.length - 1, details[t], light, ground));
+  return rock.types.map((type, t) => rockMaterial(type, rock.rocks[t], t, t === rock.types.length - 1, details[t], light, ground));
 }
 
-function rockMaterial(type: RockType, index: number, last: boolean, detail: THREE.Texture, light: GameLight | null,
+function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index: number, last: boolean, detail: THREE.Texture, light: GameLight | null,
   ground: RockGround | null) {
   const ramp = type.ramp.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
-  return new THREE.ShaderMaterial({
+  const placesOf = ({ data, columns, rows }: StandingRocks) => {
+    const texture = new THREE.DataTexture(data, columns * (ROCK_VALUES / 4), rows, THREE.RGBAFormat, THREE.FloatType);
+    texture.needsUpdate = true;
+    return texture;
+  };
+  const cellsOf = ({ columns, rows, firstRow }: StandingRocks) => new THREE.Vector3(columns, rows, firstRow);
+  const sizeOf = ({ width, height }: StandingRocks) => new THREE.Vector2(width, height).multiplyScalar(ROCK_TEXELS);
+  const [rockPlaces, rubblePlaces, fillPlaces] = [placesOf(rocks.rocks), placesOf(rocks.rubble), placesOf(rocks.fill)];
+  const material = new THREE.ShaderMaterial({
     uniforms: {
-      idPass: { value: 0 },
+      pass: { value: 0 },
       ramp: { value: ramp },
       detail: { value: detail },
       detailSize: { value: (detail.image as ImageBitmap).width },
       layerHeight: { value: type.layerHeight },
-      riser: { value: (1 + type.ledge) / 2 },
+      blockSize: { value: sizeOf(rocks.rocks) },
+      rocks: { value: rockPlaces },
+      rockCells: { value: cellsOf(rocks.rocks) },
+      rubble: { value: rubblePlaces },
+      rubbleCells: { value: cellsOf(rocks.rubble) },
+      rubbleSize: { value: sizeOf(rocks.rubble) },
+      fill: { value: fillPlaces },
+      fillCells: { value: cellsOf(rocks.fill) },
+      fillSize: { value: sizeOf(rocks.fill) },
       away: { value: away },
       shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
       lit: { value: light ? 1 : 0 },
@@ -126,86 +165,337 @@ function rockMaterial(type: RockType, index: number, last: boolean, detail: THRE
     side: THREE.DoubleSide,
     vertexShader: `
       attribute float top;
-      attribute float layered;
       attribute vec3 type${index};
       varying vec3 vPosition;
       varying float vTop;
-      varying float vWander;
-      varying float vLayered;
       varying float vShare;
       varying float vBefore;
+      varying vec3 vNormal;
+      attribute float above;
+      varying float vAbove;
+      attribute float stands;
+      varying float vStands;
       void main() {
+        vAbove = above;
+        vStands = stands;
         vPosition = position;
+        vNormal = normal;
         vTop = top;
-        vLayered = layered;
         vShare = type${index}.x;
         vBefore = type${index}.y;
-        vWander = type${index}.z;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      uniform float idPass;
+      uniform float pass;
       uniform vec3 ramp[5];
       uniform sampler2D detail;
       uniform float detailSize;
       uniform float layerHeight;
-      uniform float riser;
       uniform vec3 away;
       uniform vec3 shadeLight;
       uniform float lit;
       uniform float groundTops;
       uniform sampler2D groundMap;
       uniform vec2 mapSize;
+      uniform vec2 blockSize;
       varying vec3 vPosition;
       varying float vTop;
-      varying float vWander;
-      varying float vLayered;
       varying float vShare;
       varying float vBefore;
+      varying vec3 vNormal;
+      varying float vAbove;
+      varying float vStands;
+      uniform highp sampler2D rocks;
+      uniform vec3 rockCells;
+      uniform highp sampler2D rubble;
+      uniform vec3 rubbleCells;
+      uniform vec2 rubbleSize;
+      uniform highp sampler2D fill;
+      uniform vec3 fillCells;
+      uniform vec2 fillSize;
       float hash(vec2 point) {
         return fract(sin(dot(point, vec2(12.9898, 78.233))) * 43758.5453);
       }
+      // The middle of the block at a texel p, in texels, and how deep the rock lies there; see blockAt.
+      vec3 blockMiddle(vec2 p, vec2 size, float salt) {
+        vec2 q = p / size;
+        vec2 base = floor(q);
+        float nearest = 1e9;
+        vec2 middle = vec2(0.0);
+        for (int dy = -2; dy <= 2; dy++)
+          for (int dx = -2; dx <= 2; dx++) {
+            vec2 id = base + vec2(float(dx), float(dy));
+            vec2 point = id + 0.1 + 0.8 * vec2(hash(id + salt), hash(id + salt + 17.0));
+            float away = dot(point - q, point - q) - 0.45 * hash(id + salt + 31.0);
+            if (away < nearest) { nearest = away; middle = point; }
+          }
+        return vec3(middle * size, nearest + 0.4);
+      }
+      // Where a rock's front plane ends on the side a texel lies, as a share of its half width; past it the rock turns.
+      float planeEnd(vec2 id, float across) { return 0.15 + 0.6 * hash(id + (across < 0.0 ? 37.0 : 47.0)); }
+      // How far a rock's top edge stands out, from 1 along its front plane to 0 at its sides, and how deep its cap is.
+      float roundness(vec2 id, float across) {
+        float turn = max(0.0, abs(across) - planeEnd(id, across)) / (1.0 - planeEnd(id, across));
+        return 1.0 - 0.6 * turn - 0.4 * turn * turn;
+      }
+      float capDepth(float halfWidth) { return min(0.4 * halfWidth, 7.0); }
+      // How strongly a rock with a lip overhangs: a few of the bigger ones about twice as far as the rest.
+      float overhang(vec2 id, float halfWidth) { return halfWidth > 8.5 && hash(id + 73.0) < 0.2 ? 1.9 : 1.0; }
+      // How far below its cap's front edge a rock's overhanging lip ends, a little unevenly, in texels, across texels from
+      // its middle; past 1e8 for the rocks without one, among them all the small ones.
+      float lipEnd(vec2 id, float halfWidth, float across) {
+        if (overhang(id, halfWidth) == 1.0 && (halfWidth < 7.5 || hash(id + 53.0) > 0.2)) return 1e9;
+        return 4.0 + floor(3.0 * hash(id + 59.0)) + floor(2.0 * hash(id + floor(across / 3.0)));
+      }
+      // Under its lip a rock is cut back by up to this many texels, deep on one side and less on the other, coming out
+      // again further down.
+      float undercut(vec2 id, float halfWidth, float across, float under) {
+        if (under < 0.0) return 0.0;
+        float strength = overhang(id, halfWidth);
+        float deep = (across < 0.0) == (hash(id + 61.0) < 0.5) ? 1.0 : 0.25;
+        return strength * deep * min(0.3 * halfWidth, 4.0) * (1.0 - smoothstep(3.0, 16.0 * strength, under));
+      }
+      // The rock standing at a texel p (see StandingRocks), the nearest of those that cover it: xy is its cell, z the
+      // texel's place across it from -1 to 1, w how many texels the texel lies below its top. stands is where it stands,
+      // the lower the nearer, and past 1e8 where no rock covers p. onTop asks
+      // for a texel of a gentle top, which only rocks standing on it cover, down to where they stand.
+      // facing is the way the mountain faces where it stands.
+      vec2 facing;
+      // How far the rock's top rises over the ground, in tiles.
+      float rises;
+      // How much wider than they are rocks count as.
+      float grow = 1.0;
+      void findRock(highp sampler2D places, vec3 cells, vec2 size, float salt, int reach, vec2 p, bool onTop,
+        inout float stands, inout float halfWidth, inout vec4 found) {
+        vec2 base = floor(p / size);
+        int widened = grow > 1.0 ? 2 : 0;
+        for (int dy = -2; dy <= 3; dy++)
+          for (int dx = -reach - widened; dx <= reach + widened; dx++) {
+            vec2 id = base + vec2(float(dx), float(dy));
+            ivec2 cell = ivec2(id - vec2(-1.0, cells.z));
+            if (cell.x < 0 || cell.y < 0 || cell.x >= int(cells.x) || cell.y >= int(cells.y)) continue;
+            vec4 rock = texelFetch(places, ivec2(cell.x * ${ROCK_VALUES / 4}, cell.y), 0);
+            rock.z *= grow;
+            if (rock.z == 0.0 || rock.w >= stands) continue;
+            // Its shoulders are rounded: it narrows towards its top.
+            float across = (p.x - rock.x) / (rock.z * mix(0.78, 1.0, smoothstep(0.0, 0.8 * rock.z, rock.y - p.y)));
+            if (abs(across) >= 1.0) continue;
+            vec4 standing = texelFetch(places, ivec2(cell.x * ${ROCK_VALUES / 4} + 1, cell.y), 0);
+            float lowest = across < 0.0 ? standing.x : standing.y;
+            if (onTop && (p.y < lowest || lowest < -1e5)) continue;
+            // The cap leans to one side.
+            float below = rock.y - p.y + across * rock.z * 0.5 * (hash(id + salt + 19.0) - 0.5);
+            float curve = roundness(id + salt, across);
+            if (below < capDepth(rock.z) * (1.0 - curve)) continue;
+            float under = below - capDepth(rock.z) * (1.0 + curve) - lipEnd(id + salt, rock.z / grow, across * rock.z);
+            if (abs(across) * rock.z > rock.z - undercut(id + salt, rock.z, across, under)) continue;
+            stands = rock.w;
+            halfWidth = rock.z;
+            facing = standing.zw;
+            rises = texelFetch(places, ivec2(cell.x * ${ROCK_VALUES / 4} + 2, cell.y), 0).x;
+            found = vec4(id + salt, across, below);
+          }
+      }
+      vec4 rockAt(vec2 p, bool onTop, out float stands, out float halfWidth) {
+        vec4 found = vec4(0.0);
+        stands = 1e9;
+        halfWidth = 1.0;
+        findRock(rocks, rockCells, blockSize, 0.0, 2, p, onTop, stands, halfWidth, found);
+        findRock(rubble, rubbleCells, rubbleSize, 500.0, 1, p, onTop, stands, halfWidth, found);
+        findRock(fill, fillCells, fillSize, 900.0, 1, p, onTop, stands, halfWidth, found);
+        return found;
+      }
+      // The block of rock at a texel p: uneven cells about size texels across and up, some swelling over their
+      // neighbours. xy is the block's middle in texels, z the distance to its edge in texels, and w how deep the
+      // rock lies there, from 0 on a block's middle to about 1 in the pockets where blocks meet. beside is the middle of
+      // the block across that edge.
+      vec4 blockAt(vec2 p, vec2 size, float salt, out vec2 beside) {
+        vec2 q = p / size;
+        vec2 base = floor(q);
+        vec3 found = blockMiddle(p, size, salt);
+        vec2 middle = found.xy / size;
+        float nearest = found.z - 0.4;
+        float edge = 1e9;
+        for (int dy = -2; dy <= 2; dy++)
+          for (int dx = -2; dx <= 2; dx++) {
+            vec2 id = base + vec2(float(dx), float(dy));
+            vec2 point = id + 0.1 + 0.8 * vec2(hash(id + salt), hash(id + salt + 17.0));
+            float apart = length(point - middle);
+            if (apart < 1e-3) continue;
+            float away = dot(point - q, point - q) - 0.45 * hash(id + salt + 31.0);
+            float to = (away - nearest) / (2.0 * apart);
+            if (to < edge) { edge = to; beside = point * size; }
+          }
+        return vec4(middle * size, edge * min(size.x, size.y), clamp(nearest + 0.4, 0.0, 1.0));
+      }
       void main() {
-        // The face's own facing (x east, y up, z south), turned towards the camera; taken before any texel is discarded.
-        vec3 normal = normalize(cross(dFdx(vPosition), dFdy(vPosition)));
-        if (normal.y + normal.z < 0.0) normal = -normal;
+        // How far the triangle itself faces up, taken before any texel is discarded: a standing rock's sides are walls.
+        float level = abs(normalize(cross(dFdx(vPosition), dFdy(vPosition))).y);
+        // The surface's smoothed facing (x east, y up, z south).
+        vec3 normal = normalize(vNormal);
+        // The rock's thin rim on the ground is left out, so its foot follows its shape, not the grid's squares; the foot
+        // stands steep.
+        if (vAbove < ${THIN}) discard;
+        float foot = vTop > 0.5 ? 0.0 : 1.0 - smoothstep(0.2, 0.7, vAbove);
+        normal = normalize(vec3(normal.x, normal.y * (1.0 - 0.75 * foot), normal.z + 0.3 * foot));
         // The texel on the screen as the game camera sees it: across, and up as north plus height.
         vec2 screenTexel = floor(vec2(vPosition.x, vPosition.y - vPosition.z) * ${ROCK_TEXELS.toFixed(1)});
-        // The dither, from 0 to 1: smooth clumps four texels across with a little grain, so mixed types form clusters.
+        // From 0 to 1 in smooth clumps four texels across, so mixed types form clean patches.
         vec2 clump = screenTexel / 4.0;
         vec2 corner = floor(clump);
         vec2 blend = smoothstep(0.0, 1.0, fract(clump));
         float clumps = mix(mix(hash(corner), hash(corner + vec2(1.0, 0.0)), blend.x),
           mix(hash(corner + vec2(0.0, 1.0)), hash(corner + vec2(1.0, 1.0)), blend.x), blend.y);
-        float dither = clamp(0.7 * clumps + 0.3 * hash(screenTexel), 0.0, 0.9999);
-        // This type's texels: the dither within its share, after the types before it. The first and last types take
+        clumps = min(clumps, 0.9999);
+        // This type's texels: the clumps within its share, after the types before it. The first and last types take
         // the ends, so no texel falls between them.
-        if (${index === 0 ? 'false' : 'dither < vBefore'} || ${last ? 'false' : 'dither >= vBefore + vShare'}) discard;
-        if (idPass > 0.5) {
-          gl_FragColor = vec4(${(index + 1).toFixed(1)} / 255.0, 0.0, 0.0, 1.0);
+        if (${index === 0 ? 'false' : 'clumps < vBefore'} || ${last ? 'false' : 'clumps >= vBefore + vShare'}) discard;
+        float tone = 0.875;
+        // Broad tops stay plain, or show the ground, up to where the rock itself falls away.
+        bool plain = vTop > 0.5 && normal.y > 0.6 && level > 0.5;
+        vec2 p = screenTexel + 0.5;
+        float stands;
+        float halfWidth;
+        float other;
+        float unusedWidth;
+        vec4 rock = rockAt(p, plain, stands, halfWidth);
+        bool covered = stands < 1e8;
+        vec2 rockFacing = facing;
+        float rockRises = rises;
+        // A rock on a gentle top casts its shadow on it.
+        float shadowed = 0.0;
+        if (!covered && plain)
+          for (int i = 1; i <= 5; i++) {
+            rockAt(p + float(i) * vec2(-1.0, 0.25), true, other, unusedWidth);
+            if (other < 1e8) shadowed = 1.0;
+          }
+        tone -= 0.3 * shadowed;
+        plain = plain && !covered;
+        // A raised point's squares show a little past its rock's edge: a gap before other rock, nothing before the sky.
+        float trim = !covered && !plain && vStands > 0.0 ? 1.0 : 0.0;
+        // Under the sea a hole stays plain rock, which fades calmly into the deep. Elsewhere the nearest rock behind it
+        // widens to fill it.
+        if (!covered && vPosition.y < ${SEA_TOP}) tone = 0.5;
+        else if (!covered && !plain) {
+          grow = 2.2;
+          rock = rockAt(p, false, stands, halfWidth);
+          grow = 1.0;
+          covered = stands < 1e8;
+          trim = max(trim, 0.5);
+          rockFacing = facing;
+          rockRises = rises;
+          // Bare rock is dark between the rocks, but a low gentle skirt with none on it lies open to the light.
+          if (!covered) tone = level > 0.5 ? 0.6 : 0.25;
+        }
+        // A rock faces one way all over, as the mountain does where it stands, but always upright towards the camera.
+        if (covered) normal = normalize(vec3(rockFacing.x, 0.4, max(rockFacing.y, 0.5)));
+        // Where the detail tile is read: each patch of rock takes it at its own offset, so it does not repeat in a
+        // grid, and keeps it off its edges.
+        vec2 unused;
+        vec4 area = blockAt(screenTexel + 0.5, vec2(26.0, 20.0), 71.0, unused);
+        vec2 detailTexel = screenTexel + floor(detailSize * vec2(hash(area.xy + 41.0), hash(area.xy + 43.0)));
+        bool detailed = area.z > 1.5;
+        // How high the texel lies over the ground, in tiles: near a rock's top by the rock's own height, not by the
+        // stepped surface hidden under it, whose steps would show as streaks.
+        float raised = vAbove;
+        bool atSea = abs(vPosition.y - vAbove + 0.0625) < 0.02;
+        if (covered) {
+          float curve = roundness(rock.xy, rock.z);
+          float front = capDepth(halfWidth) * (1.0 + curve);
+          // One calm gradient down each rock, from its light cap to its dark foot.
+          float down = rock.w - front;
+          raised = max(vAbove, rockRises - max(down, 0.0) / ${ROCK_TEXELS.toFixed(1)});
+          // The sea wets its face, not its cap.
+          atSea = atSea && down >= 1.0;
+          tone = 0.68 - 0.4 * clamp(down / (1.5 * blockSize.y), 0.0, 1.0) + 0.1 * (hash(rock.xy + 23.0) - 0.5);
+          if (down < 0.0) {
+            tone = 0.84;
+            normal = normalize(vec3(0.3 * normal.x, 0.9, 0.4));
+          }
+          else if (down < 1.0) tone = 0.98;
+          else {
+            // Thin cracks part way across, following the cap's curve, each with a light edge under it.
+            float spacing = layerHeight * ${ROCK_TEXELS.toFixed(1)} * (0.5 + 0.3 * hash(rock.xy + 29.0));
+            float along = down / spacing + hash(rock.xy + 31.0);
+            float line = floor(along);
+            float side = hash(rock.xy + line * 7.0) < 0.5 ? 1.0 : -1.0;
+            float from = fract(along) * spacing;
+            if (line > 0.0 && rock.z * side > 1.2 * hash(rock.xy + line * 11.0) - 0.7) {
+              if (from < 1.0) tone -= 0.24;
+              else if (from < 2.0) tone += 0.13;
+            }
+          }
+          // An overhanging lip shades the rock under it, in steps.
+          float under = down - lipEnd(rock.xy, halfWidth, rock.z * halfWidth);
+          if (under >= 0.0) {
+            under /= overhang(rock.xy, halfWidth);
+            tone = min(tone, 0.6) - (under < 2.0 ? 0.42 : under < 4.0 ? 0.26 : under < 7.0 ? 0.12 : 0.0);
+            detailed = detailed && under > 7.0;
+          }
+          // Dark gathers where a rock stands before this one: a thin line round it, a soft gap above and beside it, and
+          // its shadow, which falls to the right.
+          float gap = 0.0;
+          for (int i = 1; i <= 6; i++) {
+            float reach = float(i);
+            float near = 1.0 - (reach - 1.0) / 6.0;
+            rockAt(p + vec2(0.0, -reach), false, other, unusedWidth);
+            if (other < stands) gap = max(gap, i == 1 ? 1.0 : 0.55 * near);
+            rockAt(p + vec2(-reach, 0.25 * reach), false, other, unusedWidth);
+            if (other < stands) gap = max(gap, i == 1 ? 1.0 : 0.6 * near + 0.1);
+            if (i > 2) continue;
+            rockAt(p + vec2(reach, 0.0), false, other, unusedWidth);
+            if (other < stands) gap = max(gap, i == 1 ? 1.0 : 0.35);
+          }
+          tone -= 0.6 * gap;
+          detailed = detailed && gap < 0.1 && down > 2.0;
+          // The rocks at the mountain's foot stand in the dark, but for the tops of taller ones.
+          tone -= 0.22 * (1.0 - smoothstep(0.1, 1.2, raised));
+          // Even in the dark a face shows as rock, not as a hole; only the lines and gaps between rocks are darker.
+          tone = max(tone, gap > 0.5 ? 0.0 : 0.25);
+          // Its front plane faces as the mountain does; past a corner it turns to the side.
+          float turned = down >= 0.0 && abs(rock.z) > planeEnd(rock.xy, rock.z) ? 0.55 * sign(rock.z) : 0.0;
+          vec3 sideways = normalize(vec3(1.0, 0.0, 0.0) - normal * normal.x);
+          normal = normalize(normal + turned * sideways);
+        }
+        // Rock standing in the sea is dark and wet along the water, up to an uneven line.
+        float wet = 0.28 + 0.07 * floor(3.0 * hash(vec2(floor(screenTexel.x / 3.0), 83.0)));
+        if (atSea && raised < wet) tone = min(tone, 0.5) - (raised < wet - 0.13 ? 0.3 : 0.16);
+        if (pass > 2.5) {
+          // The ground's image runs across and north from the map's south-west corner.
+          gl_FragColor = vec4(texture2D(groundMap, vec2(vPosition.x, vAbove - vPosition.z) / mapSize).rgb, 1.0);
+          #include <colorspace_fragment>
+          return;
+        }
+        if (pass > 1.5) {
+          gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
+          return;
+        }
+        if (pass > 0.5) {
+          gl_FragColor = vec4(${(index + 1).toFixed(1)} / 255.0, trim, vPosition.y < ${SEA_TOP} ? 0.5 : vAbove < 0.35 ? 1.0 : vAbove < 0.9 ? 0.75 : 0.0, 1.0);
           return;
         }
         vec3 color;
         // The ground's image runs across and north from the map's south-west corner.
-        if (vTop > 0.5 && groundTops > 0.5) color = texture2D(groundMap, vec2(vPosition.x, -vPosition.z) / mapSize).rgb;
+        if (plain && groundTops > 0.5) color = texture2D(groundMap, vec2(vPosition.x, -vPosition.z) / mapSize).rgb * (1.0 - 0.3 * shadowed);
         else {
-          float within = fract((vPosition.y + vWander) / layerHeight);
-          float shade;
-          if (vLayered < 0.5) shade = normal.y > 0.7 ? 3.0 : 2.0;
-          else if (normal.y > 0.75) shade = within > 0.9 || within < 0.08 ? 4.0 : 3.0;
-          else shade = within > 0.85 ? 3.0 : within > riser ? 2.0 : 1.0;
-          // The detail tile lies on the screen texels; the texture's rows count up from its bottom.
-          // Each layer takes the tile at its own offset, so the detail does not repeat in a grid.
-          float layer = floor((vPosition.y + vWander) / layerHeight);
-          vec2 texel = screenTexel + layer * vec2(13.0, 7.0);
-          vec4 nudge = texture2D(detail, (texel + 0.5) / detailSize);
-          if (nudge.a > 0.5) shade += nudge.r < 0.2 ? -2.0 : nudge.r < 0.5 ? -1.0 : 1.0;
-          int index = int(clamp(shade, 0.0, 4.0));
-          color = index == 0 ? ramp[0] : index == 1 ? ramp[1] : index == 2 ? ramp[2] : index == 3 ? ramp[3] : ramp[4];
+          // The tone in clean bands, half shades of the ramp. How the rocks turn sideways is left to the normals, which
+          // the light shades.
+          float shade = clamp(floor(tone * 8.0 + 0.5) / 2.0, 0.0, 4.0);
+          // The hand-drawn detail stays quiet: a mark only leans its texel part of the way to the next shade.
+          vec4 mark = texture2D(detail, (detailTexel + 0.5) / detailSize);
+          if (detailed && mark.a > 0.5) shade = clamp(shade + (mark.r < 0.2 ? -0.6 : mark.r < 0.5 ? -0.35 : 0.35), 0.0, 4.0);
+          color = shade < 1.0 ? mix(ramp[0], ramp[1], shade) : shade < 2.0 ? mix(ramp[1], ramp[2], shade - 1.0)
+            : shade < 3.0 ? mix(ramp[2], ramp[3], shade - 2.0) : mix(ramp[3], ramp[4], shade - 3.0);
         }
         if (lit > 0.5 && dot(normal, shadeLight) < 0.0) color *= away;
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
   });
+  material.addEventListener('dispose', () => {
+    rockPlaces.dispose();
+    rubblePlaces.dispose();
+    fillPlaces.dispose();
+  });
+  return material;
 }

@@ -14,7 +14,7 @@ namespace Core.Tile.Editor.Vulcanus
     /// prefab's origin is the map's south-west corner at level 0; its mesh lies in world axes, height along -z. Its
     /// <see cref="BakedRock"/> holds the rock's top over each texel from <c>rock_height.png</c>.
     /// </summary>
-    [ScriptedImporter(1, "vrock")]
+    [ScriptedImporter(4, "vrock")]
     public class RockBakeImporter : ScriptedImporter
     {
         private const string ColorFile = "rock.png";
@@ -22,6 +22,13 @@ namespace Core.Tile.Editor.Vulcanus
         private const string HeightFile = "rock_height.png";
         private const string MeshFile = "rock.glb";
         private const string ShaderPath = "Assets/Core/World/Art/PixelBuilding.shader";
+        private const string SunkenShaderPath = "Assets/Core/World/Art/SunkenRock.shader";
+
+        /// <summary>
+        /// How many levels above the rock its own shadows are looked for, so the steps under the drawn rocks do not tear
+        /// them into streaks. Vulcanus lights its preview with the same (<c>SHADOW_LIFT</c> in <c>bakeRock.ts</c>).
+        /// </summary>
+        private const float ShadowLift = 1;
 
         private sealed class BakeDto
         {
@@ -37,7 +44,7 @@ namespace Core.Tile.Editor.Vulcanus
         }
 
         private static string[] GatherDependenciesFromSourceFile(string assetPath) =>
-            new[] { BakeImport.Beside(assetPath, MeshFile), ShaderPath };
+            new[] { BakeImport.Beside(assetPath, MeshFile), ShaderPath, SunkenShaderPath };
 
         public override void OnImportAsset(AssetImportContext ctx)
         {
@@ -59,10 +66,17 @@ namespace Core.Tile.Editor.Vulcanus
             var material = new Material(shader) { name = $"{bake.MapId} rock" };
             material.SetTexture("_MainTex", color);
             material.SetTexture("_NormalTex", normal);
+            material.SetFloat("_ShadowLift", ShadowLift);
+            material.SetFloat("_LowestLevel", Scenery.SeaLevel);
+            var sunkenShader = AssetDatabase.LoadAssetAtPath<Shader>(SunkenShaderPath);
+            if (!sunkenShader) throw new InvalidOperationException($"The sunken rock shader '{SunkenShaderPath}' has not imported.");
+            var sunken = new Material(sunkenShader) { name = $"{bake.MapId} sunken rock" };
+            sunken.SetTexture("_MainTex", color);
+            sunken.SetFloat("_SeaLevel", Scenery.SeaLevel);
 
             var root = new GameObject($"{bake.MapId} rock");
             root.AddComponent<MeshFilter>().sharedMesh = mesh;
-            root.AddComponent<MeshRenderer>().sharedMaterial = material;
+            root.AddComponent<MeshRenderer>().sharedMaterials = new[] { material, sunken };
             var image = BakeImport.LoadImage(ctx, BakeImport.Beside(ctx.assetPath, HeightFile), linear: true, readable: true);
             try
             {
@@ -82,6 +96,7 @@ namespace Core.Tile.Editor.Vulcanus
             ctx.AddObjectToAsset("normals", normal);
             ctx.AddObjectToAsset("mesh", mesh);
             ctx.AddObjectToAsset("material", material);
+            ctx.AddObjectToAsset("sunken material", sunken);
             ctx.AddObjectToAsset("rock", root);
             ctx.SetMainObject(root);
         }

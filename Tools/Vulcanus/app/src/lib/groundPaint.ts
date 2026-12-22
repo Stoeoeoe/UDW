@@ -125,6 +125,8 @@ export interface GroundSource {
   /** Each water layer's mask, a byte per texel (0 dry, else the pond), rows from the north. */
   ponds?: readonly ArrayLike<number>[];
   roads?: readonly GroundRoad[];
+  /** 1 for each texel the map's rock covers, rows from the south: sea under it makes no beach. */
+  rock?: Uint8Array | null;
 }
 
 const f = Math.fround;
@@ -243,11 +245,12 @@ class SeededRandom {
 
 /**
  * `ShoreDistances.Measure`: each texel's exact distance to the nearest texel on the other side of the sea level (to
- * land from the sea, or with `toOcean` to the sea from land), capped at the range.
+ * land from the sea, or with `toOcean` to the open sea from land, which sea covered by `rock` is not), capped at the range.
  */
-function shoreDistances(heights: Float32Array, width: number, height: number, range: number, toOcean: boolean): Float32Array {
+function shoreDistances(heights: Float32Array, width: number, height: number, range: number, toOcean: boolean,
+  rock?: Uint8Array | null): Float32Array {
   const squared = new Float32Array(width * height);
-  for (let i = 0; i < squared.length; i++) squared[i] = (heights[i] < SEA_LEVEL) === toOcean ? 0 : Infinity;
+  for (let i = 0; i < squared.length; i++) squared[i] = (heights[i] < SEA_LEVEL) === toOcean && !(toOcean && rock?.[i]) ? 0 : Infinity;
   const length = Math.max(width, height);
   const line = new Float32Array(length);
   const result = new Float32Array(length);
@@ -843,8 +846,8 @@ export interface GroundShore {
 }
 
 /**
- * The map's coast as Unity measures it (`TerrainMap`), or null without sea. It follows only the relief and the beach
- * slope, so a painter for the same relief can take it again.
+ * The map's coast as Unity measures it (`TerrainMap`), or null without sea. It follows only the relief, its rock and the
+ * beach slope, so a painter for the same relief can take it again.
  */
 export function groundShore(source: GroundSource, palette: GroundPalette): GroundShore | null {
   const maps = liftMaps(source);
@@ -860,7 +863,7 @@ export function groundShore(source: GroundSource, palette: GroundPalette): Groun
     for (let i = 0; i < heights.length; i++)
       if (heights[i] < 1 && offshore[i] < reach) heights[i] = Math.max(heights[i], f(1 - f(offshore[i] / reach)));
   }
-  return { heights, inland: shoreDistances(heights, texelsWide, texelsHigh, INLAND_RANGE, true) };
+  return { heights, inland: shoreDistances(heights, texelsWide, texelsHigh, INLAND_RANGE, true, source.rock) };
 }
 
 /** A painter for one map and palette, painting the whole ground or a block of tiles of it. */

@@ -182,6 +182,16 @@ describe('gameLit', () => {
     // West of the column the march meets nothing.
     expect(red(0, 1)).toBe(200);
   });
+
+  it('looks for shadows on surfaces from the lift above them, and leaves the ground shadow whole', () => {
+    const distances = new Float32Array(12).fill(CAMERA_DISTANCE - 1);
+    const render = (lift: number) => gameLit(grey(), facingUp(), distances, wide, tower(), light, lift)[4 * 4];
+    expect(render(0)).toBe(100);
+    // The column rises only 1.25 above the top, less than the lift.
+    expect(render(1.5)).toBe(200);
+    const ground = gameLit(grey(), facingUp(), new Float32Array(12).fill(NaN), wide, tower(), light, 1.5);
+    expect(ground[4 * 4 + 3]).toBe(Math.round((1 - 128 / 255) * 255));
+  });
 });
 
 describe('standingExtent', () => {

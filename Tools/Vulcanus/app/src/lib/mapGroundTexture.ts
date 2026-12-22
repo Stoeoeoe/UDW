@@ -5,6 +5,7 @@ import {
   groundPainter, groundRoads, groundShore, TEXELS_PER_TILE, type GroundPalette, type GroundRoad, type GroundShore, type GroundSource,
 } from './groundPaint';
 import { POND_COLOR, SEA_COLOR, WATER_SEA, waterCells } from './mapGameMesh';
+import { rockFootprint, rockSurface } from './rockMesh';
 import { getWaterBitmap } from './waterMaskCache';
 
 /**
@@ -27,6 +28,8 @@ interface Painted {
   /** Every pond's water, a byte per texel, rows from the north. */
   ponds: Uint8Array;
   roads: GroundRoad[];
+  /** The texels rock covers on a map with sea, where it changes the beach; else null. */
+  rock: Uint8Array | null;
 }
 
 /**
@@ -57,6 +60,7 @@ export class MapGroundTexture {
     const flat = new Array<number>(map.width * map.height).fill(0);
     const relief = map.relief ?? { levels: flat, slopes: flat, ladders: [] };
     const ground = map.layers.find((layer) => usesGroundWeights(map, layer))?.groundWeights?.materials ?? [];
+    const rock = rockSurface(map);
     const next: Painted = {
       map,
       palette,
@@ -68,6 +72,7 @@ export class MapGroundTexture {
       water: waterCells(map, tileSize),
       ponds: this.ponds(map),
       roads: groundRoads(map.spatialPrimitives?.paths ?? [], map.height),
+      rock: rock && relief.levels.some((level) => level < 0) ? rockFootprint(rock, map.width, map.height) : null,
     };
     const block = this.changedBlock(this.painted, next);
     const before = this.painted;
@@ -84,9 +89,10 @@ export class MapGroundTexture {
       weights: ground,
       ponds: [next.ponds],
       roads: next.roads,
+      rock: next.rock,
     };
     const [x, y, wide, high] = block;
-    const sameRelief = before && before.palette === palette && before.ladders === next.ladders
+    const sameRelief = before && !this.rockChangedBySea(before, next) && before.palette === palette && before.ladders === next.ladders
       && before.levels.every((level, tile) => level === next.levels[tile] && before.slopes[tile] === next.slopes[tile]);
     if (!sameRelief) this.shore = groundShore(source, palette);
     groundPainter(source, palette, this.shore).paint(this.pixels, x, y, wide, high);
@@ -99,7 +105,7 @@ export class MapGroundTexture {
   private changedBlock(before: Painted | null, after: Painted): [number, number, number, number] | null {
     const whole: [number, number, number, number] = [0, 0, this.width, this.height];
     if (!before || before.palette !== after.palette || before.ladders !== after.ladders
-      || before.moisture.length !== after.moisture.length
+      || before.moisture.length !== after.moisture.length || this.rockChangedBySea(before, after)
       || before.weights.size !== after.weights.size || [...after.weights.keys()].some((id) => !before.weights.has(id)))
       return whole;
     let [left, bottom, right, top] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -111,16 +117,9 @@ export class MapGroundTexture {
     };
     // A changed coastline moves every texel's distance inland, which shore variations and beach details follow: a tile
     // changed by the sea, whose outline the sea's edge follows, repaints the whole ground.
-    const bySea = (tile: number) => {
-      const [x, y] = [tile % this.width, Math.floor(tile / this.width)];
-      for (let ny = Math.max(y - 1, 0); ny <= Math.min(y + 1, this.height - 1); ny++)
-        for (let nx = Math.max(x - 1, 0); nx <= Math.min(x + 1, this.width - 1); nx++)
-          if (before.levels[ny * this.width + nx] < 0 || after.levels[ny * this.width + nx] < 0) return true;
-      return false;
-    };
     for (let tile = 0; tile < this.width * this.height; tile++)
       if (before.levels[tile] !== after.levels[tile] || before.slopes[tile] !== after.slopes[tile]) {
-        if (bySea(tile)) return whole;
+        if (this.bySea(before, after, tile)) return whole;
         mark(tile % this.width, Math.floor(tile / this.width));
       } else if (before.moisture[tile] !== after.moisture[tile]) mark(tile % this.width, Math.floor(tile / this.width));
     const cellsWide = this.width * CELLS_PER_TILE;
@@ -156,6 +155,26 @@ export class MapGroundTexture {
     right = Math.min(right + REPAINT_MARGIN, this.width - 1);
     top = Math.min(top + REPAINT_MARGIN, this.height - 1);
     return [left, bottom, right - left + 1, top - bottom + 1];
+  }
+
+  /** Whether the tile or one beside it is sea, before or after. */
+  private bySea(before: Painted, after: Painted, tile: number): boolean {
+    const [x, y] = [tile % this.width, Math.floor(tile / this.width)];
+    for (let ny = Math.max(y - 1, 0); ny <= Math.min(y + 1, this.height - 1); ny++)
+      for (let nx = Math.max(x - 1, 0); nx <= Math.min(x + 1, this.width - 1); nx++)
+        if (before.levels[ny * this.width + nx] < 0 || after.levels[ny * this.width + nx] < 0) return true;
+    return false;
+  }
+
+  /** Whether the rock changed by the sea, where it changes the beach; rock further inland leaves the beach alone. */
+  private rockChangedBySea(before: Painted, after: Painted): boolean {
+    const texelsWide = this.width * TEXELS_PER_TILE;
+    for (let texel = 0; texel < this.width * this.height * TEXELS_PER_TILE ** 2; texel++) {
+      if ((before.rock?.[texel] ?? 0) === (after.rock?.[texel] ?? 0)) continue;
+      const tile = Math.floor(texel / texelsWide / TEXELS_PER_TILE) * this.width + Math.floor((texel % texelsWide) / TEXELS_PER_TILE);
+      if (this.bySea(before, after, tile)) return true;
+    }
+    return false;
   }
 
   /** Every water layer's mask in one, copied: a brush stroke edits the layer's bitmap in place. */
@@ -196,7 +215,7 @@ export class MapGroundTexture {
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** A game-view colour (linear, as the mesh's vertex colours are) as sRGB bytes for the texture. */
-function srgbBytes(linear: readonly number[]): Uint8Array {
+export function srgbBytes(linear: readonly number[]): Uint8Array {
   const color = new THREE.Color().setRGB(linear[0], linear[1], linear[2], THREE.LinearSRGBColorSpace);
   const srgb = { r: 0, g: 0, b: 0 };
   color.getRGB(srgb, THREE.SRGBColorSpace);

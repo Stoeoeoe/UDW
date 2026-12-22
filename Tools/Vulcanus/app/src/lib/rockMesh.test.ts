@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
-import { ROCK_GRID, rockHeightAt, rockSurface } from './rockMesh';
+import { ROCK_GRID, rockFootprint, rockHeightAt, rockSurface } from './rockMesh';
 import { loadTestRockTypes, rockTypesFor, TEST_TALL_ROCK_TYPE } from './rockType.fixture';
 import type { Map as GameMap } from '../types/schema';
 
@@ -39,6 +39,52 @@ describe('the ragged rock surface', () => {
     expect(rises.filter((rise) => rise < 0.8).length).toBeGreaterThan(rises.length / 5);
     expect(rises.filter((rise) => rise > 1.6).length).toBeGreaterThan(rises.length / 5);
     expect(rockHeightAt(rock, 6, 2)).toBeGreaterThan(5);
+  });
+
+  it('stands rocks on its faces and rims, which only ever raise it', () => {
+    // A block of rock five levels high in the middle of flat ground.
+    const map = { ...testMap('test:block', []), width: 8, height: 8 };
+    map.layers = [createElevationLayer([])];
+    map.relief = { ...createFlatRelief(8, 8), rockHeights: new Array(8 * 8 * 16).fill(0) };
+    for (let row = 10; row < 22; row++) for (let column = 10; column < 22; column++) map.relief.rockHeights![row * 32 + column] = 80;
+    map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
+    const rock = rockSurface(map)!;
+    const raised = [...rock.standing.keys()].filter((index) => rock.standing[index]);
+    expect(raised.length).toBeGreaterThan(0);
+    for (const index of raised) {
+      expect(rock.rock[index]).toBe(1);
+      expect(rock.heights[index]).toBeGreaterThan(rock.faces[index]);
+    }
+    for (let index = 0; index < rock.heights.length; index++)
+      if (!rock.standing[index]) expect(rock.heights[index]).toBe(rock.faces[index]);
+    // Rocks along the rim stand above the flat top; its middle stays as painted.
+    expect(Math.max(...rock.heights)).toBeGreaterThan(Math.max(...rock.faces));
+    expect(rock.standing[4 * ROCK_GRID * rock.columns + 4 * ROCK_GRID]).toBe(0);
+  });
+
+  it('goes on under the sea it stands in, deeper the further out, and leaves its footprint alone', () => {
+    // A block of rock three levels high in the middle of open sea.
+    const map = { ...testMap('test:sea-rock', []), width: 8, height: 8 };
+    map.layers = [createElevationLayer([])];
+    map.relief = { ...createFlatRelief(8, 8), rockHeights: new Array(8 * 8 * 16).fill(0) };
+    map.relief.levels.fill(-1);
+    for (let row = 12; row < 20; row++) for (let column = 12; column < 20; column++) map.relief.rockHeights![row * 32 + column] = 48;
+    map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
+    const rock = rockSurface(map)!;
+    const footprint = rockFootprint(rock, 8, 8);
+    const sunk = [...rock.rock.keys()].filter((index) => rock.rock[index] && rock.heights[index] < -0.0625);
+    expect(sunk.length).toBeGreaterThan(0);
+    expect(Math.min(...sunk.map((index) => rock.heights[index]))).toBeLessThan(-0.7);
+    // Next to sunken rock nothing lies at the surface but the rock standing out of it.
+    for (const index of sunk)
+      for (const beside of [index - 1, index + 1, index - rock.columns, index + rock.columns])
+        if (!rock.rock[beside]) expect(rock.heights[beside]).toBeLessThan(-0.7);
+    for (const index of sunk) {
+      const [column, row] = [index % rock.columns, Math.floor(index / rock.columns)];
+      const texel = 16 / ROCK_GRID;
+      const around = [-1, 0].flatMap((dy) => [-1, 0].map((dx) => footprint[(row * texel + dy) * 128 + column * texel + dx]));
+      expect(around.every(Boolean)).toBe(false);
+    }
   });
 
   it('has no rock where none stands above the ground', () => {

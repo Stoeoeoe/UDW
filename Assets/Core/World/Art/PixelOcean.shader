@@ -123,6 +123,15 @@ Shader "World/Ocean"
                 return LOAD_TEXTURE2D(_ShoreDistances, texel).r;
             }
 
+            // Distance to rock standing in the sea; the texture holds how much nearer than the range it is.
+            float RockDistance(int2 texel)
+            {
+                uint width, height;
+                _ShoreDistances.GetDimensions(width, height);
+                if (texel.x < 0 || texel.y < 0 || texel.x >= (int)width || texel.y >= (int)height) return _ShoreRange;
+                return _ShoreRange - LOAD_TEXTURE2D(_ShoreDistances, texel).g;
+            }
+
             half4 Water(int index)
             {
                 return index <= 0 ? _Water0 : index == 1 ? _Water1 : index == 2 ? _Water2 : index == 3 ? _Water3
@@ -253,7 +262,8 @@ Shader "World/Ocean"
                 return lerp(runUp, 1, 0.75 * impact);
             }
 
-            void Shore(float2 p, float distance, float seconds, inout half3 color, inout half alpha)
+            // openness runs from 1 on a beach to 0 beside rock, where the run-up dies away.
+            void Shore(float2 p, float distance, float openness, float seconds, inout half3 color, inout half alpha)
             {
                 float storm = _WaterSeaState;
                 float reach = _ShoreWash.x * (0.5 + Noise(p / 40 + 2.9)) * (1 + storm * 0.6);
@@ -263,7 +273,7 @@ Shader "World/Ocean"
                 float exposure = min(OffshoreExposure(p, landDistance, 9), OffshoreExposure(p, landDistance, 28));
                 float strength = lerp(_ShelteredSurf, 1, exposure);
                 float impact = _BreakerIntensity * strength;
-                reach *= lerp(0.38, 1, strength) * (1 + 0.5 * impact);
+                reach *= lerp(0.38, 1, strength) * (1 + 0.5 * impact) * openness;
                 formAt *= lerp(0.45, 1, strength);
                 // Alongshore lag lets the incoming swell peel around the beach.
                 float wave = seconds / _ShoreWash.y - dot(p, _SwellShape.xy) / 190 + Noise(p / 64) * 0.24;
@@ -322,6 +332,31 @@ Shader "World/Ocean"
                 foam = saturate(foam * strength * lerp(0.58, 1, runUp) * (1 + 0.5 * impact));
                 color = lerp(color, _FoamColor.rgb, foam);
                 alpha = max(alpha, foam);
+            }
+
+            // Rock is a cliff in the sea: the swell washes up in a thin, soft collar there,
+            // and each wave sends a faint ring back out.
+            void RockSurf(float2 p, float distance, float seconds, inout half3 color, inout half alpha)
+            {
+                if (distance > 12) return;
+                float patch = Noise(p / 9 + float2(seconds * 0.15, 7.7));
+
+                float2 seaward = (p - _SwellShape.xy * 9) * _ShoreDistances_TexelSize.xy;
+                float beyond = _ShoreRange - SAMPLE_TEXTURE2D_LOD(_ShoreDistances, sampler_ShoreDistances, seaward, 0).g;
+                float exposure = smoothstep(-0.2, 0.8, (beyond - distance) / 9);
+                float strength = lerp(_ShelteredSurf, 1, exposure) * (1 + 0.6 * _WaterSeaState);
+                float wave = seconds / _ShoreWash.y - dot(p, _SwellShape.xy) / 190 + Noise(p / 40) * 0.6;
+                float cycle = frac(wave);
+                float swell = 0.5 + 0.5 * cos(cycle * 6.2831853);
+                // The wash thins out seaward and along the rock in even steps, and swells with each wave.
+                float wash = saturate((patch - 0.3) * 2) * (0.6 + 0.4 * swell * strength) * saturate(1 - (distance - 1) / (1.5 + 2 * patch));
+                float foam = 0.5 * floor(wash * 4 + 0.5) / 4;
+                float ring = 3 + 8 * cycle;
+                float drift = (1 - cycle) * strength * smoothstep(0.5, 0.7, Noise(p / 14 + floor(wave) * 5.3));
+                foam = max(foam, 0.2 * drift * step(abs(distance + (patch - 0.5) * 3 - ring), 0.6));
+                // Thin foam keeps the sea's tint; plain white over the dark water would turn stone grey.
+                color = lerp(color, _FoamColor.rgb * half3(0.55, 0.9, 1), saturate(foam));
+                alpha = max(alpha, saturate(foam));
             }
 
             float Ring(float2 offset, float2 radius)
@@ -393,7 +428,11 @@ Shader "World/Ocean"
 
                 Surface(p, surfaceTime, depth, tintDistance, color);
 
-                Shore(p, distance, surfaceTime, color, alpha);
+                // Beach waves die away towards rock.
+                float toRock = RockDistance(g);
+                float openness = smoothstep(4, 20, toRock);
+                if (openness > 0) Shore(p, distance, openness, surfaceTime, color, alpha);
+                RockSurf(p, toRock, surfaceTime, color, alpha);
 
                 float foam = Interactions(floor(input.positionWS.xy * _PixelsPerUnit) + 0.5, interactionTime);
                 color = lerp(color, _FoamColor.rgb, foam);

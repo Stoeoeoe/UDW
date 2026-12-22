@@ -1,0 +1,14 @@
+{
+  "id": "base:red-volcanic",
+  "name": "Red volcanic",
+  "layerHeight": 1.25,
+  "ledge": 0.25,
+  "layerWander": 0.7,
+  "warp": 0.6,
+  "crags": 0.3,
+  "blockWidth": 0.8,
+  "blockHeight": 1.9,
+  "ramp": ["#3a1c1e", "#6a2e26", "#9a4a32", "#c27148", "#e2a473"],
+  "outline": "#3a1c1e",
+  "detail": "assets/terrain/RedVolcanicDetail.png"
+}

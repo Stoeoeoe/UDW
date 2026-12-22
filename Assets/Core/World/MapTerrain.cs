@@ -20,10 +20,14 @@ namespace Core.World
     /// <summary>
     /// The world maps of a Vulcanus map, generated or authored, read from whatever layers it has: its relief, with sea
     /// where the relief lies below zero, its drawn ponds, roads, trees and decorations, and the anchor the player starts
-    /// at. The ground stands one level higher than authored, so the seabed, at any water depth, lies at level 0.
+    /// at. The ground stands <see cref="GroundRise"/> higher than authored, so the seabed, at any water depth, lies at
+    /// level 0.
     /// </summary>
     public sealed class MapTerrain
     {
+        /// <summary>How many levels higher than authored everything on the map stands.</summary>
+        public const int GroundRise = 1;
+
         public WorldMaps Maps { get; }
         public GroundMaterialMap Materials { get; }
 
@@ -81,7 +85,7 @@ namespace Core.World
             for (var i = 0; i < Maps.Levels.Length; i++)
             {
                 var level = map.ReliefLevels[i];
-                Maps.Levels[i] = Math.Max(0, level + 1);
+                Maps.Levels[i] = Math.Max(0, level + GroundRise);
                 Maps.Slopes[i] = map.ReliefSlopes[i];
                 Maps.Sea[i] = level < 0;
                 if (level < 0) water.Add(new Vector2Int(i % map.Width, i / map.Width));

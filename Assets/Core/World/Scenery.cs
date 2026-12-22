@@ -131,15 +131,16 @@ namespace Core.World
         /// material holds its look. The ocean water profile gives the animation rate, swell direction and interactions.
         /// Land, all at level 1 or above, hides it through the depth test. A non-zero swell direction (the map's) replaces
         /// the profile's. The sea fades in over the beach slope (<see cref="TerrainPalette.beachSlope"/>), not the profile's.
+        /// Waves break on the map's rock, if any, as on a cliff: it has no beach, and the water beside it is deep.
         /// </summary>
         public GameObject CreateSea(TerrainHeightField heights, WaterProfile profile, Material oceanMaterial, Vector2 swellDirection,
-            float beachSlope, out Texture2D distances)
+            float beachSlope, BakedRock rock, out Texture2D distances)
         {
             profile.Validate();
             if (profile.material.shader.name != WaterProfile.OceanShaderName)
                 throw new ArgumentException($"The sea needs an ocean water profile, not '{profile.name}'.", nameof(profile));
 
-            distances = ShoreDistances.CreateTexture(heights, SeaShoreRange);
+            distances = ShoreDistances.CreateTexture(heights, SeaShoreRange, rock);
             var mesh = new Mesh { name = "Sea" };
             float width = _maps.Width, height = _maps.Height, z = -SeaLevel;
             mesh.SetVertices(new[] { new Vector3(0, 0, z), new Vector3(0, height, z), new Vector3(width, height, z), new Vector3(width, 0, z) });
@@ -511,7 +512,8 @@ namespace Core.World
         {
             var shown = UnityEngine.Object.Instantiate(rock.gameObject, _parent, false);
             shown.name = "Rock";
-            shown.transform.position = Origin;
+            // Baked from the authored level 0, it rises with the ground it stands on.
+            shown.transform.position = (Vector3)Origin + Vector3.back * MapTerrain.GroundRise;
         }
 
         /// <summary>

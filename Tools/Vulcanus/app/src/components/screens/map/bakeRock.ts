@@ -13,14 +13,34 @@ import {
 import type { GameLight } from '../../../lib/gameLight';
 import { fileSystem } from '../../../lib/fileSystem';
 import { loadGroundPalette } from '../../../lib/groundArt';
-import { MapGroundTexture } from '../../../lib/mapGroundTexture';
+import { POND_COLOR, SEA_COLOR } from '../../../lib/mapGameMesh';
+import { MapGroundTexture, srgbBytes } from '../../../lib/mapGroundTexture';
 import { buildRockGeometry, loadRockDetails, ROCK_TEXELS, rockMaterials, type RockGround } from '../../../lib/rockArt';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
-import { rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
+import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
 import type { Map as GameMap } from '../../../types/schema';
 import { drawGeometry } from '../building/ArchitecturePreview';
+
+/**
+ * How many levels above the rock its own shadows are looked for: the art draws each standing rock whole over a stepped
+ * surface, whose steps would tear a shadow into streaks. Unity's `RockBakeImporter` sets the same.
+ */
+const SHADOW_LIFT = 1;
+
+/** How far in from the silhouette an edge no rock covers is left out, in texels. */
+const EDGE_TRIM = 7;
+
+/** The radius the silhouette's corners are rounded to, in texels, so the mesh's square corners do not show. */
+const ROUNDED = 3;
+
+/** How far up a rock's foot the ground reaches, in texels, at least and at most, and how much further the foot is dark. */
+const GROWN = [1, 5];
+const FOOT_SHADE = 4;
+/** The light left on the ground where it meets a rock, and on the rock just above the ground. */
+const CONTACT = 0.62;
+const FOOT_LIGHT = 0.5;
 
 /** The rock baked for the game view: its surfaces mapped onto the lit image. */
 export interface BakedRock {
@@ -66,30 +86,98 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
     const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
     context.drawImage(renderer.domElement, 0, 0);
     const color = context.getImageData(0, 0, width, height).data;
+    const drawPass = (pass: number) => {
+      for (const material of materials) material.uniforms.pass.value = pass;
+      renderer.render(scene, camera);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(renderer.domElement, 0, 0);
+      return context.getImageData(0, 0, width, height).data;
+    };
     // Each pixel's type, as its place in the order plus one; 0 off the rock.
-    for (const material of materials) material.uniforms.idPass.value = 1;
-    renderer.render(scene, camera);
-    context.clearRect(0, 0, width, height);
-    context.drawImage(renderer.domElement, 0, 0);
-    const ids = context.getImageData(0, 0, width, height).data;
-    const outlines = rock.types.map(({ outline }) => {
-      const colour = new THREE.Color(outline);
-      return [colour.r, colour.g, colour.b].map((channel) => Math.round(channel * 255));
-    });
-    const { depth, normal } = drawGeometry(renderer, scene, camera, width, height, true);
+    const ids = drawPass(1);
+    // Each pixel's facing as the art is shaded by it, smoothed across the rock's triangles, so the light does not
+    // streak the faces triangle by triangle.
+    const facings = drawPass(2);
+    const normal = new Float32Array(width * height * 3);
+    for (let index = 0; index < width * height; index++)
+      if (facings[4 * index + 3]) for (let axis = 0; axis < 3; axis++) normal[3 * index + axis] = facings[4 * index + axis] / 127.5 - 1;
+    const outlines = rock.types.map(({ outline }) => [1, 3, 5].map((at) => parseInt(outline.slice(at, at + 2), 16)));
+    const { depth } = drawGeometry(renderer, scene, camera, width, height);
 
     const surface = new Uint8ClampedArray(width * height);
     for (let index = 0; index < surface.length; index++) surface[index] = color[4 * index + 3] === 255 ? 1 : 0;
-    // The silhouette: every empty pixel beside the rock takes the outline colour of the type beside it.
+    // Rock under the sea is no part of the silhouette: what stands out of the water ends at it as at open ground.
+    const sunken = (index: number) => surface[index] === 1 && Math.abs(ids[4 * index + 2] - 127) < 10;
+    // Texels past a standing rock's edge are left out from the silhouette inwards, where the mountain is not behind them.
+    const mountain = mountainTexels(rock, view);
+    // So is a thin edge no rock covers, up to `EDGE_TRIM` texels in from outside the rock, so the outline follows whole
+    // rocks. Not in from the sea, where it would tear the rock from its part under the water.
+    const past = (index: number, away: number) => surface[index] && !sunken(index)
+      && ((ids[4 * index + 1] === 255 && !mountain[index]) || (ids[4 * index + 1] > 0 && away <= EDGE_TRIM));
+    // The image's corner is empty, so everything open round the rock is reached from it; a pinhole between rocks is not,
+    // and the silhouette closes it.
+    const open = [0];
+    const reached = new Uint8Array(width * height);
+    const inwards = new Uint8Array(width * height);
+    reached[0] = 1;
+    for (let index = 0; index < surface.length; index++) {
+      if (!sunken(index)) continue;
+      reached[index] = 1;
+      inwards[index] = EDGE_TRIM;
+      open.push(index);
+    }
+    for (let next = 0; next < open.length; next++) {
+      const index = open[next];
+      const x = index % width;
+      for (const beside of [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, index - width, index + width]) {
+        if (beside < 0 || beside >= surface.length || reached[beside]) continue;
+        const away = surface[beside] ? Math.min(255, inwards[index] + 1) : 0;
+        if (surface[beside] && !past(beside, away)) continue;
+        reached[beside] = 1;
+        inwards[beside] = away;
+        surface[beside] = 0;
+        color[4 * beside + 3] = 0;
+        open.push(beside);
+      }
+    }
+    const solid = surface.map((_, index) => Number(!reached[index] || sunken(index)));
+    const rounded = roundCorners(solid, width, height, ROUNDED);
+    for (let index = 0; index < surface.length; index++) {
+      if (!solid[index] || rounded[index] || sunken(index)) continue;
+      surface[index] = 0;
+      color[4 * index + 3] = 0;
+    }
+    const painted = ground && drawPass(3);
+    // The ground's image shows the sea and ponds in one flat colour each; only dry ground grows up a rock.
+    const waters = [POND_COLOR, SEA_COLOR].map((water) => [...srgbBytes(water)].slice(0, 3));
+    const dry = (index: number) =>
+      !waters.some((water) => water.every((value, axis) => Math.abs(painted![4 * index + axis] - value) <= 2));
+    if (painted) growGround(color, painted, width, height,
+      (index) => surface[index] === 1 && ids[4 * index + 2] > 150 && dry(index),
+      (index) => !surface[index]);
+    // The silhouette: every empty pixel beside the rock, but for its foot, takes the outline colour of the type beside it.
     const inked = surface.slice();
+    const stands = surface.map((shown, index) => Number(shown && !sunken(index)));
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
         const index = y * width + x;
-        if (surface[index]) continue;
-        const beside = x > 0 && surface[index - 1] ? index - 1 : x < width - 1 && surface[index + 1] ? index + 1
-          : y > 0 && surface[index - width] ? index - width : y < height - 1 && surface[index + width] ? index + width : -1;
+        if (stands[index]) continue;
+        const beside = x > 0 && stands[index - 1] ? index - 1 : x < width - 1 && stands[index + 1] ? index + 1
+          : y > 0 && stands[index - width] ? index - width : y < height - 1 && stands[index + width] ? index + width : -1;
+        // No line where the rock meets the ground, so it stands on it instead of lying over it; in the sea only its front
+        // runs on down into the water.
+        // On land the ground grows up its front, and beside it lies in a thin shade.
         if (beside < 0) continue;
+        if (ids[4 * beside + 2] > 150 && painted && !sunken(index) && dry(beside)) {
+          if (y > 0 && stands[index - width]) continue;
+          inked[index] = 1;
+          for (let axis = 0; axis < 3; axis++) color[4 * index + axis] = CONTACT * painted[4 * beside + axis];
+          color[4 * index + 3] = 255;
+          continue;
+        }
+        if (ids[4 * beside + 2] === 255 && (!sunken(index) || stands[index - width])) continue;
         inked[index] = 1;
+        surface[index] = 0;
         color.set([...outlines[ids[4 * beside] - 1], 255], 4 * index);
       }
     return {
@@ -105,6 +193,44 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
   }
 }
 
+/** What of a `solid` shape a disc of `radius` texels reaches without leaving it: the shape with its corners rounded. */
+function roundCorners(solid: Uint8ClampedArray, width: number, height: number, radius: number): Uint8Array {
+  const disc: number[] = [];
+  for (let dy = -radius; dy <= radius; dy++)
+    for (let dx = -radius; dx <= radius; dx++) if (Math.hypot(dx, dy) <= radius + 0.3) disc.push(dy * width + dx);
+  const rounded = new Uint8Array(solid.length);
+  for (let y = radius; y < height - radius; y++)
+    for (let x = radius; x < width - radius; x++) {
+      const index = y * width + x;
+      if (solid[index] && disc.every((offset) => solid[index + offset])) for (const offset of disc) rounded[index + offset] = 1;
+    }
+  return rounded;
+}
+
+/**
+ * Lets the ground reach up a rock's `foot` where it ends on `open` ground, in uneven tufts a few texels high in the
+ * ground's own colours (`painted`), darker towards the rock, and darkens the rock just above them, so it stands in the ground and not on it.
+ */
+function growGround(color: Uint8ClampedArray, painted: Uint8ClampedArray, width: number, height: number,
+  foot: (index: number) => boolean, open: (index: number) => boolean) {
+  for (let x = 0; x < width; x++)
+    for (let y = height - 2; y >= 0; y--) {
+      const bottom = y * width + x;
+      if (!foot(bottom) || !open(bottom + width)) continue;
+      // Low swells a few texels wide, with single blades standing out of them.
+      const swell = fractalNoise(x / 5, y / 5, 401, 1) * 0.5 + 0.5;
+      const blade = lattice(x, y >> 2, 409) > 0.4 ? 1 : 0;
+      const grown = Math.min(GROWN[1], GROWN[0] + Math.floor(swell * (GROWN[1] - GROWN[0])) + blade);
+      for (let up = 0; up < grown + FOOT_SHADE && y - up >= 0; up++) {
+        const index = bottom - up * width;
+        if (!foot(index)) break;
+        for (let axis = 0; axis < 3; axis++)
+          color[4 * index + axis] = up < grown ? painted[4 * index + axis] * (1 - ((1 - CONTACT) * up) / grown)
+            : color[4 * index + axis] * (FOOT_LIGHT + ((1 - FOOT_LIGHT) * (up - grown)) / FOOT_SHADE);
+      }
+    }
+}
+
 /**
  * The rock for the game view: drawn as `drawRock` draws it, then lit as the game lights it (see `gameLit`), its own
  * shadows included. The shadow it casts on the ground is left out: the lighting knows only flat ground at level 0.
@@ -112,7 +238,7 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
 export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, light: GameLight,
   ground: RockGround | null): Promise<BakedRock> {
   const { view, color, surface, inked, depth, normal, distances, heights } = await drawRock(rockGeometry, rock, ground);
-  const lit = gameLit(color, normal, distances, view, heights, light);
+  const lit = gameLit(color, normal, distances, view, heights, light, SHADOW_LIFT);
   for (let index = 0; index < surface.length; index++) if (!inked[index]) lit[4 * index + 3] = 0;
   const texture = new THREE.DataTexture(lit, view.width, view.height, THREE.RGBAFormat);
   texture.magFilter = THREE.NearestFilter;
@@ -173,6 +299,27 @@ async function png(data: Uint8ClampedArray, width: number, height: number) {
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
+/** 1 for each texel of the view that shows the mountain itself, as it is before rocks are stood on it. */
+function mountainTexels({ faces, rock, standing, columns, rows }: RockSurface, { left, top, width, height }: BakeView) {
+  const shown = new Uint8Array(width * height);
+  for (let column = 0; column < width; column++) {
+    const x = Math.round((left + (column + 0.5) / ROCK_TEXELS) * ROCK_GRID);
+    if (x < 0 || x >= columns) continue;
+    // Going north, each point shows what rises above the ones before it.
+    let hidden = -Infinity;
+    for (let y = 0; y < rows; y++) {
+      const index = y * columns + x;
+      const up = faces[index] + y / ROCK_GRID;
+      if (up <= hidden) continue;
+      if (rock[index] && standing[index] !== 2)
+        for (let row = Math.max(0, Math.ceil((top - up) * ROCK_TEXELS - 0.5)); row < Math.min(height, (top - hidden) * ROCK_TEXELS - 0.5); row++)
+          shown[row * width + column] = 1;
+      hidden = up;
+    }
+  }
+  return shown;
+}
+
 /** The rock's height image (see `heightImage`): its top over each texel, standing from nothing below. */
 function rockHeights(rock: RockSurface, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) {
   const corner = { x: Math.floor(bounds.minX), z: Math.floor(bounds.minZ) };
@@ -182,9 +329,8 @@ function rockHeights(rock: RockSurface, bounds: { minX: number; maxX: number; mi
   for (let row = 0; row < height; row++)
     for (let column = 0; column < width; column++) {
       const x = corner.x + (column + 0.5) / ROCK_TEXELS;
-      const north = -(corner.z + (row + 0.5) / ROCK_TEXELS);
-      const at = rockHeightAt(rock, x, north);
-      if (at > 0) top[row * width + column] = at;
+      const raised = rockHeightAt(rock, x, -(corner.z + (row + 0.5) / ROCK_TEXELS));
+      if (raised > 0) top[row * width + column] = raised;
     }
   return { data: heightImage(top, new Float32Array(width * height), width, height), width, height,
     pixelsPerTile: ROCK_TEXELS, corner };

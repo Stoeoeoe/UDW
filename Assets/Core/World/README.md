@@ -432,7 +432,9 @@ collision boundary still use `Scenery.SeaLevel`. The ocean
 `WaterProfile` (**Sea profile**, `Content/Water/IslandSea`) gives only the animation rate, swell direction, which
 interactions show; the beach slope comes from the terrain palette. Its distance to land comes from `ShoreDistances`, an exact distance
 transform of the height field, one value per texel in pixels and capped at `SeaShoreRange` (96); the palette's import
-refuses a beach slope reaching further. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
+refuses a beach slope reaching further. Rock counts as a cliff, not a beach: the texture also holds the
+distance to rock, where the sea stays deep and foams, and sea under rock makes no wet sand or surf inland.
+The rock bake goes on about a level under the sea; `World/SunkenRock` draws that part over the water, fading with its depth. Texels in a cast shadow take the shadow tint. As on the 2D ocean, the
 weather's sea state roughens the swell and surf, and `WaterInteraction`'s ripples, rain splashes and water contact foam
 draw on it when the profile enables them. `WaterContact` still finds water through 2D water bodies only, so contacts
 standing in the island's sea raise no foam, splash or wake yet. The map's `swellDirection` (imported onto
