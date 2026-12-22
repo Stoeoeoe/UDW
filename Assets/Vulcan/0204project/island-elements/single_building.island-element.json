@@ -1,0 +1,12 @@
+{
+  "id": "base:single_building",
+  "name": "Single Building",
+  "tags": [
+    "building"
+  ],
+  "placement": {
+    "kind": "building",
+    "building": "atlantean:atlantean_hall"
+  },
+  "$schema": "../../../../Schemas/island-element.schema.json"
+}

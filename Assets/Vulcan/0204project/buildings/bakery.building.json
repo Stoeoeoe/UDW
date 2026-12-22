@@ -55,7 +55,7 @@
           "name": "Bakehouse",
           "kind": "kitchen",
           "floor": "base:terracotta_floor",
-          "wall": "base:plaster_ochre"
+          "wall": "base:plaster_interior"
         },
         {
           "id": "flour-store",

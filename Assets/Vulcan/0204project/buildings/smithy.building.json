@@ -26,18 +26,32 @@
       "y": 3,
       "side": "south"
     },
-    "features": [
+    "features": [],
+    "windows": [
       {
-        "id": "buttress-west",
-        "module": "buttress",
-        "x": 0,
-        "y": 4
+        "id": "window-1",
+        "x": 5,
+        "y": 3,
+        "side": "south",
+        "size": "medium",
+        "bottom": 1
       },
       {
-        "id": "buttress-east",
-        "module": "buttress",
-        "x": 8,
-        "y": 4
+        "id": "window-2",
+        "x": 7,
+        "y": 3,
+        "side": "south",
+        "halfStep": true,
+        "size": "medium",
+        "bottom": 1
+      },
+      {
+        "id": "window-3",
+        "x": 1,
+        "y": 3,
+        "side": "south",
+        "size": "small",
+        "bottom": 1
       }
     ]
   },
@@ -75,7 +89,7 @@
           "name": "Bedroom",
           "kind": "bedroom",
           "floor": "base:wood_floor",
-          "wall": "base:plaster_cream"
+          "wall": "base:plaster_interior"
         }
       ],
       "openings": [

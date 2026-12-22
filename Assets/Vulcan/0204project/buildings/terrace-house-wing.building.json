@@ -71,14 +71,7 @@
         "bottom": 0.875
       }
     ],
-    "features": [
-      {
-        "id": "loggia",
-        "module": "loggia",
-        "x": 2,
-        "y": 5
-      }
-    ]
+    "features": []
   },
   "floors": [
     {
@@ -100,7 +93,7 @@
           "name": "Room",
           "kind": "multi-purpose",
           "floor": "base:limestone_paving",
-          "wall": "base:plaster_cream"
+          "wall": "base:plaster_interior"
         },
         {
           "id": "storage",

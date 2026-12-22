@@ -70,7 +70,7 @@
           "name": "Room",
           "kind": "multi-purpose",
           "floor": "base:terracotta_floor",
-          "wall": "base:plaster_cream"
+          "wall": "base:plaster_interior"
         }
       ],
       "openings": [

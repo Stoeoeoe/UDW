@@ -93,14 +93,7 @@
         "halfStep": true
       }
     ],
-    "features": [
-      {
-        "id": "porch",
-        "module": "ionic-portico",
-        "x": 1,
-        "y": 3
-      }
-    ]
+    "features": []
   },
   "floors": [
     {
@@ -122,7 +115,7 @@
           "name": "Kitchen",
           "kind": "kitchen",
           "floor": "base:terracotta_floor",
-          "wall": "base:plaster_white"
+          "wall": "base:plaster_interior"
         },
         {
           "id": "room-2",
@@ -208,7 +201,7 @@
           "name": "Room",
           "kind": "storage",
           "floor": "base:wood_floor",
-          "wall": "base:plaster_cream"
+          "wall": "base:plaster_interior"
         },
         {
           "id": "room-3",
@@ -218,7 +211,7 @@
           },
           "name": "Room 3",
           "floor": "base:wood_floor",
-          "wall": "base:plaster_ochre",
+          "wall": "base:plaster_interior",
           "kind": "workshop"
         }
       ],
@@ -279,5 +272,5 @@
     "material": "base:roof_terracotta"
   },
   "folderPath": "",
-  "furnishingSeed": 1
+  "furnishingSeed": 7
 }

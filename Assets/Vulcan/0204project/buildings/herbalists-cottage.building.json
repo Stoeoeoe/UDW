@@ -8,8 +8,8 @@
     "blocks": [
       {
         "id": "main",
-        "x": 0,
-        "y": 0,
+        "x": 6,
+        "y": 6,
         "width": 8,
         "depth": 4,
         "storeys": 1,
@@ -22,22 +22,52 @@
     ],
     "entrance": {
       "id": "entrance",
-      "x": 2,
-      "y": 3,
+      "x": 8,
+      "y": 9,
       "side": "south"
     },
     "features": [
       {
-        "id": "gate",
-        "module": "garden-gate",
-        "x": 1,
-        "y": 5
-      },
+        "id": "portico-1",
+        "module": "portico",
+        "x": 8,
+        "y": 13.5
+      }
+    ],
+    "windows": [],
+    "walls": [
       {
-        "id": "wall",
-        "module": "garden-wall",
-        "x": 6,
-        "y": 5
+        "id": "wall-1",
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 19,
+            "y": 0
+          },
+          {
+            "x": 19,
+            "y": 14
+          },
+          {
+            "x": 0,
+            "y": 14
+          }
+        ],
+        "closed": true,
+        "gates": [
+          {
+            "x": 9,
+            "y": 14
+          },
+          {
+            "x": 10,
+            "y": 14
+          }
+        ],
+        "height": 0.5
       }
     ]
   },
@@ -61,7 +91,7 @@
           "name": "Room",
           "kind": "multi-purpose",
           "floor": "base:wood_floor",
-          "wall": "base:plaster_ochre"
+          "wall": "base:plaster_interior"
         },
         {
           "id": "drying-room",

@@ -8,8 +8,8 @@
     "blocks": [
       {
         "id": "nave",
-        "x": 2,
-        "y": 0,
+        "x": 7,
+        "y": 8,
         "width": 7,
         "depth": 8,
         "storeys": 1,
@@ -22,8 +22,8 @@
       },
       {
         "id": "transept",
-        "x": 0,
-        "y": 3,
+        "x": 5,
+        "y": 11,
         "width": 11,
         "depth": 3,
         "storeys": 1,
@@ -36,8 +36,38 @@
       },
       {
         "id": "belfry",
-        "x": 4,
-        "y": 8,
+        "x": 15,
+        "y": 12,
+        "width": 3,
+        "depth": 2,
+        "storeys": 2,
+        "height": 6,
+        "roof": {
+          "kind": "gable",
+          "ridge": "y",
+          "rise": 0.75
+        },
+        "feature": "belfry"
+      },
+      {
+        "id": "belfry-2",
+        "x": 3,
+        "y": 12,
+        "width": 3,
+        "depth": 2,
+        "storeys": 2,
+        "height": 6,
+        "roof": {
+          "kind": "gable",
+          "ridge": "y",
+          "rise": 0.75
+        },
+        "feature": "belfry-2"
+      },
+      {
+        "id": "belfry-3",
+        "x": 9,
+        "y": 6,
         "width": 3,
         "depth": 2,
         "storeys": 2,
@@ -45,66 +75,143 @@
         "roof": {
           "kind": "gable",
           "ridge": "y",
-          "rise": 0.75
+          "rise": 1.25
         },
-        "feature": "belfry"
+        "feature": "belfry-3"
       }
     ],
     "entrance": {
       "id": "entrance",
-      "x": 5,
-      "y": 9,
+      "x": 10,
+      "y": 15,
       "side": "south"
     },
     "features": [
       {
         "id": "belfry",
         "module": "belfry",
-        "x": 4,
-        "y": 8
+        "x": 15,
+        "y": 12
+      },
+      {
+        "id": "belfry-2",
+        "module": "belfry",
+        "x": 3,
+        "y": 12
+      },
+      {
+        "id": "belfry-3",
+        "module": "belfry",
+        "x": 9,
+        "y": 6
       }
     ],
     "windows": [
       {
         "id": "west-front-arch",
-        "x": 3,
-        "y": 7,
+        "x": 8,
+        "y": 15,
         "side": "south",
         "size": "large",
         "bottom": 0.875
       },
       {
         "id": "east-front-arch",
-        "x": 7,
-        "y": 7,
+        "x": 12,
+        "y": 15,
         "side": "south",
         "size": "large",
         "bottom": 0.875
       },
       {
         "id": "west-transept-arch",
-        "x": 1,
-        "y": 5,
+        "x": 5,
+        "y": 13,
         "side": "south",
         "size": "medium",
-        "bottom": 1
+        "bottom": 1,
+        "halfStep": true
       },
       {
         "id": "east-transept-arch",
-        "x": 9,
-        "y": 5,
+        "x": 14,
+        "y": 13,
         "side": "south",
         "size": "medium",
-        "bottom": 1
+        "bottom": 1,
+        "halfStep": true
       },
       {
         "id": "belfry-front",
-        "x": 5,
-        "y": 9,
+        "x": 16,
+        "y": 13,
         "side": "south",
         "size": "small",
         "bottom": 4.125,
         "feature": "belfry"
+      },
+      {
+        "id": "belfry-2-front",
+        "x": 4,
+        "y": 13,
+        "side": "south",
+        "size": "small",
+        "bottom": 4.125,
+        "feature": "belfry-2"
+      }
+    ],
+    "walls": [
+      {
+        "id": "wall-1",
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 20,
+            "y": 0
+          },
+          {
+            "x": 20,
+            "y": 18
+          },
+          {
+            "x": 0,
+            "y": 18
+          }
+        ],
+        "closed": true,
+        "gates": [
+          {
+            "x": 10,
+            "y": 18
+          },
+          {
+            "x": 11,
+            "y": 18
+          },
+          {
+            "x": 12,
+            "y": 18
+          },
+          {
+            "x": 13,
+            "y": 18
+          },
+          {
+            "x": 9,
+            "y": 18
+          },
+          {
+            "x": 8,
+            "y": 18
+          },
+          {
+            "x": 7,
+            "y": 18
+          }
+        ]
       }
     ]
   },
@@ -191,6 +298,8 @@
       "height": 3.25
     }
   ],
-  "roof": {},
+  "roof": {
+    "material": "base:roof_verge_slate"
+  },
   "furnishingSeed": 14
 }

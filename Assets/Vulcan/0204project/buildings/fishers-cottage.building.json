@@ -26,14 +26,8 @@
       "y": 3,
       "side": "south"
     },
-    "features": [
-      {
-        "id": "stoop",
-        "module": "entrance-ramp",
-        "x": 2,
-        "y": 4
-      }
-    ]
+    "features": [],
+    "windows": []
   },
   "floors": [
     {

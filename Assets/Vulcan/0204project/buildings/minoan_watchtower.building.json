@@ -68,6 +68,12 @@
         "module": "broken-wall",
         "x": 0,
         "y": 6
+      },
+      {
+        "id": "ceiling_breach",
+        "module": "ceiling-hole-high",
+        "x": 3.5,
+        "y": 2.5
       }
     ]
   },

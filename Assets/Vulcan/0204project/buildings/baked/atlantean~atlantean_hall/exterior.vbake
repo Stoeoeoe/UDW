@@ -2,10 +2,10 @@
   "buildingId": "atlantean:atlantean_hall",
   "pixelsPerTile": 16,
   "image": {
-    "width": 302,
-    "height": 370,
-    "left": -1.25,
-    "top": 19.25
+    "width": 304,
+    "height": 412,
+    "left": -1.3125,
+    "top": 18.875
   },
   "meshOrigin": {
     "x": 0,
@@ -164,5 +164,11 @@
   "heights": {
     "x": -1,
     "z": -4
+  },
+  "extent": {
+    "x": -1,
+    "y": -1,
+    "width": 18,
+    "depth": 10
   }
 }

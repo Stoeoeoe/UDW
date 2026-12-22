@@ -15,8 +15,8 @@
         "storeys": 2,
         "roof": {
           "kind": "gable",
-          "ridge": "x",
-          "rise": 1
+          "ridge": "y",
+          "rise": 1.75
         }
       }
     ],
@@ -26,18 +26,42 @@
       "y": 3,
       "side": "south"
     },
-    "features": [
+    "features": [],
+    "windows": [
       {
-        "id": "porch",
-        "module": "portico",
-        "x": 2,
-        "y": 4
+        "id": "window-1",
+        "x": 1,
+        "y": 3,
+        "side": "south",
+        "size": "small",
+        "bottom": 1
       },
       {
-        "id": "balcony",
-        "module": "balcony",
+        "id": "window-2",
         "x": 5,
-        "y": 4
+        "y": 3,
+        "side": "south",
+        "halfStep": true,
+        "size": "small",
+        "bottom": 1
+      },
+      {
+        "id": "window-3",
+        "x": 5,
+        "y": 3,
+        "side": "south",
+        "size": "medium",
+        "bottom": 4,
+        "halfStep": true
+      },
+      {
+        "id": "window-4",
+        "x": 1,
+        "y": 3,
+        "side": "south",
+        "halfStep": true,
+        "size": "medium",
+        "bottom": 4
       }
     ]
   },
@@ -61,7 +85,7 @@
           "name": "Kitchen",
           "kind": "kitchen",
           "floor": "base:terracotta_floor",
-          "wall": "base:plaster_white"
+          "wall": "base:plaster_interior"
         },
         {
           "id": "pantry",
@@ -181,7 +205,7 @@
     }
   ],
   "roof": {
-    "material": "base:roof_terracotta"
+    "material": "base:roof_terracotta_dark"
   },
   "folderPath": "Mediterranean",
   "furnishingSeed": 3,

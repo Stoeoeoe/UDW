@@ -46,7 +46,8 @@
       "id": "entrance",
       "x": 5,
       "y": 7,
-      "side": "south"
+      "side": "south",
+      "open": true
     },
     "windows": [
       {
@@ -87,6 +88,12 @@
         "module": "ruined-colonnade",
         "x": 10,
         "y": 7
+      },
+      {
+        "id": "ceiling_breach",
+        "module": "ceiling-hole-low",
+        "x": 6.5,
+        "y": 4.5
       }
     ]
   },
