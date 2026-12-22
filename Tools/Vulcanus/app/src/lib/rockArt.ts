@@ -119,8 +119,9 @@ export interface RockGround {
  * `light`, faces turned away from the game's shading light take its away tint; without, the colours are the art at
  * full sun, as the bake draws them. Set a material's `pass` uniform to 1 to draw its type's place in the order plus
  * one, over 255, in red instead, with green where the texel is left out when it lies on the rock's silhouette, half of it where no rock of its own covers it, and blue
- * where the rock meets the ground, three quarters of it a little higher up, half of it where it lies under the sea, to 2 to draw each texel's facing, its rock's turn included, as 0.5 + facing / 2, or to 3 to
- * draw the painted ground as if it ran on behind the rock, for the rock's foot.
+ * where the rock meets the ground, three quarters of it a little higher up, half of it where it lies under the sea, to 2 to draw each texel's facing, its rock's turn included, as 0.5 + facing / 2, to 3 to
+ * draw the painted ground as if it ran on behind the rock, for the rock's foot, to 4 to draw where plants are, in red, or
+ * to 5 to draw the colours without them.
  */
 export function rockMaterials(rock: RockSurface, details: readonly THREE.Texture[], light: GameLight | null,
   ground: RockGround | null) {
@@ -132,14 +133,22 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
   const ramp = type.ramp.map((hex) => new THREE.Color(hex));
   const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
-  const placesOf = ({ data, columns, rows }: StandingRocks) => {
-    const texture = new THREE.DataTexture(data, columns * (ROCK_VALUES / 4), rows, THREE.RGBAFormat, THREE.FloatType);
-    texture.needsUpdate = true;
-    return texture;
-  };
-  const cellsOf = ({ columns, rows, firstRow }: StandingRocks) => new THREE.Vector3(columns, rows, firstRow);
+  // All kinds in one image, one below the other, so the shader looks them up in one loop: it takes the graphics card many
+  // seconds to compile a copy of the lookup for each.
+  const kinds = [rocks.rocks, rocks.rubble, rocks.fill];
+  const wide = Math.max(...kinds.map(({ columns }) => columns)) * ROCK_VALUES;
+  const packed = new Float32Array(wide * kinds.reduce((rows, kind) => rows + kind.rows, 0));
+  const firstRows: number[] = [];
+  let packedRows = 0;
+  for (const { data, columns, rows } of kinds) {
+    firstRows.push(packedRows);
+    for (let row = 0; row < rows; row++)
+      packed.set(data.subarray(row * columns * ROCK_VALUES, (row + 1) * columns * ROCK_VALUES), (packedRows + row) * wide);
+    packedRows += rows;
+  }
+  const places = new THREE.DataTexture(packed, wide / 4, packedRows, THREE.RGBAFormat, THREE.FloatType);
+  places.needsUpdate = true;
   const sizeOf = ({ width, height }: StandingRocks) => new THREE.Vector2(width, height).multiplyScalar(ROCK_TEXELS);
-  const [rockPlaces, rubblePlaces, fillPlaces] = [placesOf(rocks.rocks), placesOf(rocks.rubble), placesOf(rocks.fill)];
   const material = new THREE.ShaderMaterial({
     uniforms: {
       pass: { value: 0 },
@@ -161,14 +170,9 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       detailSize: { value: (detail.image as ImageBitmap).width },
       layerHeight: { value: type.layerHeight },
       blockSize: { value: sizeOf(rocks.rocks) },
-      rocks: { value: rockPlaces },
-      rockCells: { value: cellsOf(rocks.rocks) },
-      rubble: { value: rubblePlaces },
-      rubbleCells: { value: cellsOf(rocks.rubble) },
-      rubbleSize: { value: sizeOf(rocks.rubble) },
-      fill: { value: fillPlaces },
-      fillCells: { value: cellsOf(rocks.fill) },
-      fillSize: { value: sizeOf(rocks.fill) },
+      places: { value: places },
+      cells: { value: kinds.map(({ columns, rows, firstRow }, kind) => new THREE.Vector4(columns, rows, firstRow, firstRows[kind])) },
+      sizes: { value: kinds.map(sizeOf) },
       away: { value: away },
       shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
       lit: { value: light ? 1 : 0 },
@@ -232,16 +236,20 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       varying vec3 vNormal;
       varying float vAbove;
       varying float vStands;
-      uniform highp sampler2D rocks;
-      uniform vec3 rockCells;
-      uniform highp sampler2D rubble;
-      uniform vec3 rubbleCells;
-      uniform vec2 rubbleSize;
-      uniform highp sampler2D fill;
-      uniform vec3 fillCells;
-      uniform vec2 fillSize;
+      // The type's main rocks, its rubble and its filling rocks: their places, and for each kind its columns, rows, first
+      // row on the screen and first row in the image, and its cells' size.
+      uniform highp sampler2D places;
+      uniform vec4 cells[3];
+      uniform vec2 sizes[3];
+      // A number from 0 to 1 for a whole-numbered point, in whole-number arithmetic so every graphics card gives the same.
       float hash(vec2 point) {
-        return fract(sin(dot(point, vec2(12.9898, 78.233))) * 43758.5453);
+        uvec2 v = uvec2(ivec2(floor(point + 0.5))) * 1664525u + 1013904223u;
+        v.x += v.y * 1664525u;
+        v.y += v.x * 1664525u;
+        v ^= v >> 16u;
+        v.x += v.y * 1664525u;
+        v.x ^= v.x >> 16u;
+        return float(v.x >> 8u) / 16777216.0;
       }
       // The middle of the block at a texel p, in texels, and how deep the rock lies there; see blockAt.
       vec3 blockMiddle(vec2 p, vec2 size, float salt) {
@@ -360,15 +368,20 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       float growth;
       // How much wider than they are rocks count as.
       float grow = 1.0;
-      void findRock(highp sampler2D places, vec3 cells, vec2 size, float salt, int reach, vec2 p, bool onTop,
-        inout float stands, inout float halfWidth, inout vec4 found) {
-        vec2 base = floor(p / size);
-        int widened = grow > 1.0 ? 2 : 0;
-        for (int dy = -2; dy <= 3; dy++)
-          for (int dx = -reach - widened; dx <= reach + widened; dx++) {
-            vec2 id = base + vec2(float(dx), float(dy));
-            ivec2 cell = ivec2(id - vec2(-1.0, cells.z));
-            if (cell.x < 0 || cell.y < 0 || cell.x >= int(cells.x) || cell.y >= int(cells.y)) continue;
+      vec4 rockAt(vec2 p, bool onTop, out float stands, out float halfWidth) {
+        vec4 found = vec4(0.0);
+        stands = 1e9;
+        halfWidth = 1.0;
+        for (int kind = 0; kind < 3; kind++) {
+          vec2 base = floor(p / sizes[kind]);
+          float salt = kind == 0 ? 0.0 : kind == 1 ? 500.0 : 900.0;
+          int reach = (kind == 0 ? 2 : 1) + (grow > 1.0 ? 2 : 0);
+          int span = 2 * reach + 1;
+          for (int step = 0; step < 6 * span; step++) {
+            vec2 id = base + vec2(float(step % span - reach), float(step / span - 2));
+            ivec2 cell = ivec2(id - vec2(-1.0, cells[kind].z));
+            if (cell.x < 0 || cell.y < 0 || cell.x >= int(cells[kind].x) || cell.y >= int(cells[kind].y)) continue;
+            cell.y += int(cells[kind].w);
             vec4 rock = texelFetch(places, ivec2(cell.x * ${ROCK_VALUES / 4}, cell.y), 0);
             rock.z *= grow;
             if (rock.z == 0.0 || rock.w >= stands) continue;
@@ -392,14 +405,7 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
             growth = rising.y;
             found = vec4(id + salt, across, below);
           }
-      }
-      vec4 rockAt(vec2 p, bool onTop, out float stands, out float halfWidth) {
-        vec4 found = vec4(0.0);
-        stands = 1e9;
-        halfWidth = 1.0;
-        findRock(rocks, rockCells, blockSize, 0.0, 2, p, onTop, stands, halfWidth, found);
-        findRock(rubble, rubbleCells, rubbleSize, 500.0, 1, p, onTop, stands, halfWidth, found);
-        findRock(fill, fillCells, fillSize, 900.0, 1, p, onTop, stands, halfWidth, found);
+        }
         return found;
       }
       // The block of rock at a texel p: uneven cells about size texels across and up, some swelling over their
@@ -498,7 +504,6 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         // stepped surface hidden under it, whose steps would show as streaks.
         float raised = vAbove;
         float plantDown = 0.0;
-        bool atSea = abs(vPosition.y - vAbove + 0.0625) < 0.02;
         if (covered) {
           float curve = roundness(rock.xy, rock.z);
           float front = capDepth(halfWidth) * (1.0 + curve);
@@ -506,8 +511,6 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           float down = rock.w - front;
           plantDown = down;
           raised = max(vAbove, rockRises - max(down, 0.0) / ${ROCK_TEXELS.toFixed(1)});
-          // The sea wets its face, not its cap.
-          atSea = atSea && down >= 1.0;
           tone = 0.68 - 0.4 * clamp(down / (1.5 * blockSize.y), 0.0, 1.0) + 0.1 * (hash(rock.xy + 23.0) - 0.5);
           if (down < 0.0) {
             tone = 0.84;
@@ -536,16 +539,12 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           // Dark gathers where a rock stands before this one: a thin line round it, a soft gap above and beside it, and
           // its shadow, which falls to the right.
           float gap = 0.0;
-          for (int i = 1; i <= 6; i++) {
-            float reach = float(i);
+          // Six texels down, six to the left and two to the right.
+          for (int i = 0; i < 14; i++) {
+            float reach = float(i % 6 + 1);
             float near = 1.0 - (reach - 1.0) / 6.0;
-            rockAt(p + vec2(0.0, -reach), false, other, unusedWidth);
-            if (other < stands) gap = max(gap, i == 1 ? 1.0 : 0.55 * near);
-            rockAt(p + vec2(-reach, 0.25 * reach), false, other, unusedWidth);
-            if (other < stands) gap = max(gap, i == 1 ? 1.0 : 0.6 * near + 0.1);
-            if (i > 2) continue;
-            rockAt(p + vec2(reach, 0.0), false, other, unusedWidth);
-            if (other < stands) gap = max(gap, i == 1 ? 1.0 : 0.35);
+            rockAt(p + (i < 6 ? vec2(0.0, -reach) : i < 12 ? vec2(-reach, 0.25 * reach) : vec2(reach, 0.0)), false, other, unusedWidth);
+            if (other < stands) gap = max(gap, reach == 1.0 ? 1.0 : i < 6 ? 0.55 * near : i < 12 ? 0.6 * near + 0.1 : 0.35);
           }
           tone -= 0.6 * gap;
           detailed = detailed && gap < 0.1 && down > 2.0;
@@ -575,35 +574,35 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           float lush = hash(blockMiddle(cap, vec2(56.0, 44.0), 127.0).xy) < 0.45 ? 1.0 + 1.5 * plantGathering : 1.0 - 0.95 * plantGathering;
           lush *= rockGrowth;
           float inside = plantsAt(rock.xy, halfWidth, lush, across, below);
+          if (pass > 4.5) inside = 0.0;
           if (inside > 0.0) {
             vec3 clump = blockMiddle(p, vec2(3.5, 3.0), 113.0);
             leaf = 1.35 + 0.5 * (p.y - clump.y) - 0.25 * (p.x - clump.x) + 0.8 * (hash(clump.xy) - 0.5) - 0.07 * max(below, 0.0);
             leaf = clamp(floor(leaf + 0.5 - (tone < 0.3 ? 1.0 : 0.0)), 0.0, 3.0);
-            normal = normalize(vec3(normal.x * 0.5, 0.7, 0.7));
+            // The bake turns the plants it keeps itself.
+            if (pass < 0.5) normal = normalize(vec3(normal.x * 0.5, 0.7, 0.7));
           }
           // Its shadow falls on the rock below and to the right.
+          else if (pass > 4.5) plantShadow = 0.0;
           else if (plantsAt(rock.xy, halfWidth, lush, across - 1.0, below - 2.0) > 0.0
             || plantsAt(rock.xy, halfWidth, lush, across, below - 1.0) > 0.0) plantShadow = 0.74;
           else if (plantsAt(rock.xy, halfWidth, lush, across - 2.0, below - 4.0) > 0.0) plantShadow = 0.5;
         }
-        // Rock standing in the sea is dark and wet along the water, up to an uneven line.
-        float wet = 0.28 + 0.07 * floor(3.0 * hash(vec2(floor(screenTexel.x / 3.0), 83.0)));
-        if (atSea && raised < wet) tone = min(tone, 0.5) - (raised < wet - 0.13 ? 0.3 : 0.16);
-        if (pass > 3.5) {
+        if (pass > 3.5 && pass < 4.5) {
           gl_FragColor = vec4(leaf > -0.5 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
           return;
         }
-        if (pass > 2.5) {
+        if (pass > 2.5 && pass < 3.5) {
           // The ground's image runs across and north from the map's south-west corner.
           gl_FragColor = vec4(texture2D(groundMap, vec2(vPosition.x, vAbove - vPosition.z) / mapSize).rgb, 1.0);
           #include <colorspace_fragment>
           return;
         }
-        if (pass > 1.5) {
+        if (pass > 1.5 && pass < 2.5) {
           gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);
           return;
         }
-        if (pass > 0.5) {
+        if (pass > 0.5 && pass < 1.5) {
           gl_FragColor = vec4(${(index + 1).toFixed(1)} / 255.0, trim, vPosition.y < ${SEA_TOP} ? 0.5 : vAbove < 0.35 ? 1.0 : vAbove < 0.9 ? 0.75 : 0.0, 1.0);
           return;
         }
@@ -636,9 +635,7 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       }`,
   });
   material.addEventListener('dispose', () => {
-    rockPlaces.dispose();
-    rubblePlaces.dispose();
-    fillPlaces.dispose();
+    places.dispose();
   });
   return material;
 }

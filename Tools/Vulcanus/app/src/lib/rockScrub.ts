@@ -11,6 +11,8 @@ const PATCH = 15;
 const LEVEL = 0.8;
 /** How wide a twig of a tuft is, in radians of its fan. */
 const TWIG = 0.33;
+/** How wide a strip of a plant may be to count as a sliver, in texels. */
+const SLIVER = 6;
 /** The light left on the rock in a bush's shadow. */
 const SHADOW = 0.58;
 
@@ -82,6 +84,32 @@ export function growScrub({ color, normal, width, height, corner }: ScrubImage, 
       normal.set([0, Math.SQRT1_2, Math.SQRT1_2], 3 * index);
     }
   outlineLeaves(color, width, height, (index) => shades[index] >= 0, (index) => typeAt(index)?.scrubRamp[0] ?? null);
+}
+
+/** The texels of `leaves` in connected pieces at most `SLIVER` texels wide and over twice as tall. */
+export function slivers(leaves: (index: number) => boolean, width: number, height: number): number[] {
+  const seen = new Uint8Array(width * height);
+  const found: number[] = [];
+  for (let start = 0; start < seen.length; start++) {
+    if (seen[start] || !leaves(start)) continue;
+    const piece = [start];
+    seen[start] = 1;
+    let [west, east, south] = [width, 0, 0];
+    for (let next = 0; next < piece.length; next++) {
+      const index = piece[next];
+      const [x, y] = [index % width, Math.floor(index / width)];
+      [west, east, south] = [Math.min(west, x), Math.max(east, x), Math.max(south, y)];
+      for (const beside of [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, index - width, index + width]) {
+        if (beside < 0 || beside >= seen.length || seen[beside] || !leaves(beside)) continue;
+        seen[beside] = 1;
+        piece.push(beside);
+      }
+    }
+    // Rows are searched from the top, so the piece begins at its first texel's row.
+    const [wide, tall] = [east - west + 1, south - Math.floor(start / width) + 1];
+    if (wide <= SLIVER && tall > 2 * wide) for (const index of piece) found.push(index);
+  }
+  return found;
 }
 
 /** Draws a line one texel wide round all `leaves`, over the rock beside them; `lineAt` gives its colour, null off the rock. */

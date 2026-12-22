@@ -20,8 +20,9 @@ import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
-import { growScrub, outlineLeaves } from '../../../lib/rockScrub';
+import { growScrub, outlineLeaves, slivers } from '../../../lib/rockScrub';
 import type { RockType } from '../../../lib/rockTypes';
+import { drawWaterline } from '../../../lib/rockWaterline';
 import { plantGrowth } from '../../../lib/standingRocks';
 import type { Map as GameMap } from '../../../types/schema';
 import { drawGeometry } from '../building/ArchitecturePreview';
@@ -182,8 +183,25 @@ async function drawRock(rockGeometry: THREE.BufferGeometry, rock: RockSurface, g
     // The image's corner on the map, so what grows keeps its place when rock painted elsewhere widens the image.
     const corner = { x: left * ROCK_TEXELS, y: -top * ROCK_TEXELS };
     const typeAt = (index: number) => surface[index] && !sunken(index) ? rock.types[ids[4 * index] - 1] : null;
-    // Outlined as they show, so a plant another rock partly hides has its line there too.
     const plants = drawPass(4);
+    const bare = drawPass(5);
+    // A plant other rocks hide but for a thin strip would look like a line, so it is left out, its shadow too.
+    for (const index of slivers((at) => plants[4 * at] > 0, width, height)) {
+      plants[4 * index] = 0;
+      for (let down = 0; down <= 4; down++)
+        for (let across = 0; across <= 2; across++) {
+          const at = index + down * width + across;
+          if (surface[at] && !plants[4 * at]) for (let axis = 0; axis < 3; axis++) color[4 * at + axis] = bare[4 * at + axis];
+        }
+    }
+    for (let index = 0; index < surface.length; index++)
+      if (plants[4 * index]) {
+        const x = normal[3 * index] * 0.5;
+        const length = Math.hypot(x, 0.7, 0.7);
+        normal.set([x / length, 0.7 / length, 0.7 / length], 3 * index);
+      }
+    drawWaterline({ color, normal, width, height, corner }, sunken, typeAt);
+    // Outlined as they show, so a plant another rock partly hides has its line there too.
     // Specks of a plant hidden but for a few texels get no line of their own.
     const leafy = surface.map((_, index) => {
       let around = 0;

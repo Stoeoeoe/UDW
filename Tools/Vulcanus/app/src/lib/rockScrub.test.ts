@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { growScrub, outlineLeaves } from './rockScrub';
+import { growScrub, outlineLeaves, slivers } from './rockScrub';
 import { TEST_ROCK_TYPE } from './rockType.fixture';
 
 const [width, height] = [96, 96];
@@ -23,6 +23,16 @@ describe('outlineLeaves', () => {
     outlineLeaves(color, 5, 5, (index) => index === 12, (index) => index === 13 ? null : '#102030');
     const lined = Array.from({ length: 25 }, (_, index) => index).filter((index) => color[4 * index] === 16);
     expect(lined).toEqual([7, 11, 17]);
+  });
+});
+
+describe('slivers', () => {
+  it('finds tall thin strips, but not wide or low plants', () => {
+    // Across 20: a strip 2 wide and 10 tall at x 1, a plant 8 wide and 10 tall at x 6, and a tuft 3 by 3 at x 16.
+    const inside = (x: number, y: number) => (x >= 1 && x < 3 && y < 10) || (x >= 6 && x < 14 && y < 10) || (x >= 16 && x < 19 && y < 3);
+    const found = slivers((index) => inside(index % 20, Math.floor(index / 20)), 20, 12);
+    expect(found).toHaveLength(20);
+    expect(found.every((index) => index % 20 >= 1 && index % 20 < 3)).toBe(true);
   });
 });
 

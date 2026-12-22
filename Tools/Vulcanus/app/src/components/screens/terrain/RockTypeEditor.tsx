@@ -19,7 +19,7 @@ const SHAPE: { key: 'layerHeight' | 'ledge' | 'layerWander' | 'warp' | 'crags' |
 ];
 
 /** What covers the rock, with labels and allowed ranges. */
-const COVER: { key: 'plants' | 'plantGathering' | 'plantSize' | 'plantTrail' | 'smallRockPlants' | 'scrub' | 'scrubSize' | 'stains' | 'lichen' | 'droppings' | 'droppingSize' | 'droppingOpacity' | 'groundGrowth'; label: string; min: number; max: number; step?: number }[] = [
+const COVER: { key: 'plants' | 'plantGathering' | 'plantSize' | 'plantTrail' | 'smallRockPlants' | 'scrub' | 'scrubSize' | 'stains' | 'lichen' | 'waterline' | 'saltLine' | 'droppings' | 'droppingSize' | 'droppingOpacity' | 'groundGrowth'; label: string; min: number; max: number; step?: number }[] = [
   { key: 'plants', label: 'Share of rocks with plants (0–1)', min: 0, max: 1 },
   { key: 'plantGathering', label: 'Plants gather in patches (0–1)', min: 0, max: 1 },
   { key: 'plantSize', label: 'Plant size (0.25–3, usually 1)', min: 0.25, max: 3 },
@@ -29,6 +29,8 @@ const COVER: { key: 'plants' | 'plantGathering' | 'plantSize' | 'plantTrail' | '
   { key: 'smallRockPlants', label: 'Plants and scrub on small rocks (0–1, 1 as on mountains)', min: 0, max: 1 },
   { key: 'stains', label: 'Share of rocks with mineral stains (0–1)', min: 0, max: 1 },
   { key: 'lichen', label: 'Share of rocks with lichen (0–1)', min: 0, max: 1 },
+  { key: 'waterline', label: 'Wet band over the sea, in pixels (0–16)', min: 0, max: 16, step: 1 },
+  { key: 'saltLine', label: 'Pale line above the wet band (0–1)', min: 0, max: 1 },
   { key: 'droppings', label: 'Share of rocks with bird droppings (0–1)', min: 0, max: 1 },
   { key: 'droppingSize', label: 'Dropping size (0.25–3, usually 1)', min: 0.25, max: 3 },
   { key: 'droppingOpacity', label: 'Dropping opacity (0–1)', min: 0, max: 1 },
@@ -135,6 +137,11 @@ export function RockTypeEditor({ typeId }: { typeId: string }) {
             <Text fontSize="xs">Lichen</Text>
             <Input size="sm" w="16" p={1} type="color" value={type.lichenColor}
               onChange={(event) => edit({ lichenColor: event.target.value })} />
+          </label>
+          <label>
+            <Text fontSize="xs">Wet band</Text>
+            <Input size="sm" w="16" p={1} type="color" value={type.waterlineColor}
+              onChange={(event) => edit({ waterlineColor: event.target.value })} />
           </label>
           <label>
             <Text fontSize="xs">Droppings</Text>

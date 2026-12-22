@@ -51,6 +51,10 @@ export interface RockType {
   /** The share of its rocks that flat crusts of lichen grow on, and the lichen's colour. */
   lichen: number;
   lichenColor: string;
+  /** How far up its faces the sea wets them, in texels, the colour it darkens them to, and how clear the salt line over it is. */
+  waterline: number;
+  waterlineColor: string;
+  saltLine: number;
   /** How far the ground grows up its foot at most, in texels. */
   groundGrowth: number;
   /** A square tiling sprite over the shades: clear keeps a shade, black and dark grey darken it a little, light lightens it a little. */
@@ -74,12 +78,13 @@ export function checkRockType(value: unknown, reference: string): RockType {
     || !inRange(type.plantGathering, 0, 1) || !inRange(type.droppings, 0, 1) || !inRange(type.droppingSize, 0.25, 3) || !inRange(type.droppingOpacity, 0, 1) || !COLOUR.test(type.droppingColor)
     || !inRange(type.stains, 0, 1) || !COLOUR.test(type.stainColor)
     || !inRange(type.lichen, 0, 1) || !COLOUR.test(type.lichenColor)
+    || !inRange(type.waterline, 0, 16) || !COLOUR.test(type.waterlineColor) || !inRange(type.saltLine, 0, 1)
     || !Number.isInteger(type.groundGrowth) || !inRange(type.groundGrowth, 0, 12)
     || !Array.isArray(type.plantRamp) || type.plantRamp.length !== 4 || !type.plantRamp.every((shade) => COLOUR.test(shade))
     || !Array.isArray(type.scrubRamp) || type.scrubRamp.length !== 4 || !type.scrubRamp.every((shade) => COLOUR.test(shade))
     || !COLOUR.test(type.outline) || typeof type.detail !== 'string' || !isTerrainProjectAsset(type.detail))
     throw new Error(`Rock type '${reference}' needs an id, a name, its shape (layer height 0.25–4 levels, ledge 0–0.9, `
-      + 'layer wander, warp and crags 0–1, block width and height 0.25–4 tiles), five ramp shades, four plant shades, four scrub shades, a stain colour, a lichen colour, a dropping colour and an outline as #rrggbb, '
-      + 'its plants (share, gathering and share on small rocks 0–1, size 0.25–3, trail 0–4), scrub (0–1, size 0.5–3), droppings, their opacity, stains and lichen 0–1, dropping size 0.25–3, ground growth of 0–12 whole texels, and a detail sprite under assets/.');
+      + 'layer wander, warp and crags 0–1, block width and height 0.25–4 tiles), five ramp shades, four plant shades, four scrub shades, a stain colour, a lichen colour, a waterline colour, a dropping colour and an outline as #rrggbb, '
+      + 'its plants (share, gathering and share on small rocks 0–1, size 0.25–3, trail 0–4), scrub (0–1, size 0.5–3), droppings, their opacity, stains, lichen and salt line 0–1, waterline 0–16 texels, dropping size 0.25–3, ground growth of 0–12 whole texels, and a detail sprite under assets/.');
   return type;
 }
