@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameLight } from './gameLight';
 import { fileSystem } from './fileSystem';
 import { ROCK_GRID, SEA_TOP, THIN, type RockSurface } from './rockMesh';
+import { mountainBox, mountainsOf } from './rockMountains';
 import type { RockType } from './rockTypes';
 import { ROCK_TEXELS, ROCK_VALUES, type StandingRocks } from './standingRocks';
 
@@ -15,9 +16,9 @@ const LIFT = 2e-3;
  * the ground painted under it instead of rock; and for each of the rock's types (`type0`, `type1`, ...) its share,
  * the shares of the types before it, and how far its layers are shifted. `above` is
  * how far it stands over the ground, `stands`
- * 1 where a standing rock raises it.
+ * 1 where a standing rock raises it. With `mountain`, only that one of the surface's mountains (`mountainsOf`).
  */
-export function buildRockGeometry(rock: RockSurface) {
+export function buildRockGeometry(rock: RockSurface, mountain?: number) {
   const { columns, rows, heights, faces, standing, broadTop, weights, wander } = rock;
   const count = rock.types.length;
   const step = 1 / ROCK_GRID;
@@ -25,10 +26,15 @@ export function buildRockGeometry(rock: RockSurface) {
   // triangles instead of triangle by triangle.
   const at = (column: number, row: number) =>
     faces[Math.min(Math.max(row, 0), rows - 1) * columns + Math.min(Math.max(column, 0), columns - 1)];
-  const isRock = (index: number) => rock.rock[index] === 1;
+  const mountains = mountain === undefined ? null : mountainsOf(rock);
+  const isRock = (index: number) => (mountains ? mountains.at[index] === mountain : rock.rock[index] === 1);
+  // The squares to look at: the mountain's points and one more to the west and south.
+  const box = mountains ? mountainBox(mountains, mountain!) : { west: 0, south: 0, east: columns - 1, north: rows - 1 };
+  const [west, south] = [Math.max(0, box.west - 1), Math.max(0, box.south - 1)];
+  const [east, north] = [Math.min(columns - 2, box.east), Math.min(rows - 2, box.north)];
   let squares = 0;
-  for (let row = 0; row + 1 < rows; row++)
-    for (let column = 0; column + 1 < columns; column++) {
+  for (let row = south; row <= north; row++)
+    for (let column = west; column <= east; column++) {
       const index = row * columns + column;
       if (isRock(index) || isRock(index + 1) || isRock(index + columns) || isRock(index + columns + 1)) squares++;
     }
@@ -40,8 +46,8 @@ export function buildRockGeometry(rock: RockSurface) {
   // South-west, south-east, north-east, then south-west, north-east, north-west: wound to face up.
   const [cornersEast, cornersNorth] = [[0, 1, 1, 0, 1, 0], [0, 0, 1, 0, 1, 1]];
   let vertex = 0;
-  for (let row = 0; row + 1 < rows; row++)
-    for (let column = 0; column + 1 < columns; column++) {
+  for (let row = south; row <= north; row++)
+    for (let column = west; column <= east; column++) {
       const square = row * columns + column;
       const [a, b, c, d] = [square, square + 1, square + columns + 1, square + columns];
       if (!isRock(a) && !isRock(b) && !isRock(c) && !isRock(d)) continue;

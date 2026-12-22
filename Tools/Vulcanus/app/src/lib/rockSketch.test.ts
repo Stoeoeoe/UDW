@@ -3,9 +3,8 @@ import type { Map as GameMap } from '../types/schema';
 import { useTerrainStore } from '../store/useTerrainStore';
 import { testMap } from './buildings/mapPlacement.fixture';
 import { createFlatRelief } from './mapElevation';
-import { buildRockGeometry } from './rockArt';
 import { rockSurface } from './rockMesh';
-import { mountainsOf, withoutMountains } from './rockMountains';
+import { mountainsOf } from './rockMountains';
 import { TEST_ROCK_TYPE } from './rockType.fixture';
 import { sketchRock } from './rockSketch';
 
@@ -62,11 +61,9 @@ describe('sketchRock', () => {
     const surface = rockSurface(before)!;
     expect(heightAt(12.5, 2.5)).toBeCloseTo(surface.heights[20 * surface.columns + 100]);
 
-    const whole = buildRockGeometry(surface);
-    const rest = withoutMountains(whole, finished!.mountains, finished!.replaced);
-    const east = (index: number) => whole.getAttribute('position').getX(index) > WIDTH / 2;
-    const all = Array.from({ length: whole.getAttribute('position').count }, (_, index) => index);
-    expect(Array.from(rest.getIndex()!.array)).toEqual(all.filter(east));
+    const { at } = mountainsOf(surface);
+    expect(finished!.replaced.has(at[20 * surface.columns + 20])).toBe(true);
+    expect(finished!.replaced.has(at[20 * surface.columns + 100])).toBe(false);
   });
 
   it('replaces both mountains once rock joins them', () => {

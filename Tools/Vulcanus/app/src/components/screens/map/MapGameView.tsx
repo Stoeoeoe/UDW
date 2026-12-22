@@ -23,9 +23,9 @@ import { projectGameLight, type GameLight } from '../../../lib/gameLight';
 import { buildRockGeometry, loadRockDetails, rockMaterials, type RockGround } from '../../../lib/rockArt';
 import { ROCK_GRID, rockSurface, type RockSurface } from '../../../lib/rockMesh';
 import { isRockBrush } from '../../../lib/rockHeights';
-import { disposePart, withoutMountains } from '../../../lib/rockMountains';
+import { mountainKeys } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
-import { bakeRock, type BakedRock } from './bakeRock';
+import { RockBaker, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { loadGroundPalette } from '../../../lib/groundArt';
 import type { GroundPalette } from '../../../lib/groundPaint';
@@ -284,13 +284,14 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   }, [sketching, terrainMap, mesh]);
   useEffect(() => () => ground.current?.dispose(), []);
 
-  // The rock: drawn live while it changes, then baked once nothing has changed it for a moment and no stroke is held.
+  // The rock: each mountain drawn live once it changed, then baked when nothing has changed for a moment and no stroke is
+  // held. A mountain keeps its bake as long as nothing it is made from changes.
   const project = useEditorStore((state) => state.project);
   const light = useMemo(() => projectGameLight(project), [project]);
   // The same surface while only other things on the map change, so the rock is not built and baked again for them.
   const surface = map && rockSurface(map);
-  const rock = useMemo(() => surface && { surface, geometry: buildRockGeometry(surface) }, [surface]);
-  useEffect(() => () => rock?.geometry.dispose(), [rock]);
+  const rock = useMemo(() => surface && new MountainParts(surface, mountainKeys(surface, light, rockGround)), [surface, light, rockGround]);
+  useEffect(() => () => rock?.dispose(), [rock]);
   const [rockDetails, setRockDetails] = useState<{ sprites: string; textures: THREE.Texture[] } | null>(null);
   useEffect(() => {
     if (!rock) return;
@@ -303,29 +304,45 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       current = false;
     };
   }, [rock]);
-  const [baked, setBaked] = useState<{ from: THREE.BufferGeometry; rock: BakedRock } | null>(null);
+  const [baked, setBaked] = useState<ReadonlyMap<string, BakedRock>>(new Map());
+  const latestBaked = useRef(baked);
+  const baker = useMemo(() => new RockBaker(), []);
   useEffect(() => {
     if (!rock || elevationDraft || sketching) return;
     let current = true;
+    const bakeChanged = async () => {
+      for (let mountain = 1; mountain < rock.keys.length; mountain++) {
+        if (latestBaked.current.has(rock.keys[mountain])) continue;
+        const result = await baker.bake(rock.geometry(mountain), rock.surface, light, rockGround, mountain);
+        if (!current) return disposeBakedRock(result);
+        const kept = [...latestBaked.current].filter(([key]) => rock.keys.includes(key));
+        latestBaked.current = new Map([...kept, [rock.keys[mountain], result]]);
+        setBaked(latestBaked.current);
+        // Lets the editor draw and take input between two mountains.
+        await new Promise((resolve) => setTimeout(resolve));
+        if (!current) return;
+      }
+    };
     const timer = setTimeout(() => {
-      void bakeRock(rock.geometry, rock.surface, light, rockGround).then((result) => {
-        if (current) setBaked({ from: rock.geometry, rock: result });
-        else disposeBakedRock(result);
-      });
+      bakeChanged().catch((error: unknown) => console.error('The game view cannot finish the rock:', error));
     }, ROCK_BAKE_DELAY);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [rock, elevationDraft, sketching, light, rockGround]);
-  useEffect(() => () => {
-    if (baked) disposeBakedRock(baked.rock);
-  }, [baked]);
+  }, [rock, elevationDraft, sketching, light, rockGround, baker]);
   useEffect(() => {
     const details = rock && rockDetails?.sprites === detailSprites(rock.surface) ? rockDetails.textures : null;
-    view.current?.showRock(rock && details ? { geometry: rock.geometry, surface: rock.surface, details } : null,
-      baked && baked.from === rock?.geometry ? baked.rock : null, light, rockGround);
+    view.current?.showRock(rock, details, baked, light, rockGround);
   }, [rock, rockDetails, baked, light, rockGround]);
+  // The bakes no longer shown.
+  useEffect(() => () => {
+    for (const [key, bake] of baked) if (latestBaked.current.get(key) !== bake) disposeBakedRock(bake);
+  }, [baked]);
+  useEffect(() => () => {
+    for (const bake of latestBaked.current.values()) disposeBakedRock(bake);
+    baker.dispose();
+  }, [baker]);
   useEffect(() => view.current?.showSketch(sketch), [sketch]);
 
   // The bakes go with the view.
@@ -514,8 +531,22 @@ function detailSprites({ types }: RockSurface) {
   return types.map(({ detail }) => detail).join('\n');
 }
 
-function disposeMaterials(group: THREE.Group) {
-  for (const mesh of group.children as THREE.Mesh[]) (mesh.material as THREE.Material).dispose();
+/** A finished rock surface's mountains, each with its key (`mountainKeys`) and, once asked for, its geometry. */
+class MountainParts {
+  private readonly geometries = new Map<number, THREE.BufferGeometry>();
+
+  constructor(readonly surface: RockSurface, readonly keys: readonly string[]) {}
+
+  geometry(mountain: number) {
+    const geometry = this.geometries.get(mountain) ?? buildRockGeometry(this.surface, mountain);
+    this.geometries.set(mountain, geometry);
+    return geometry;
+  }
+
+  dispose() {
+    for (const geometry of this.geometries.values()) geometry.dispose();
+    this.geometries.clear();
+  }
 }
 
 /** How long the sketch stays after the last stroke before the rock and the ground are finished, in milliseconds. */
@@ -538,14 +569,15 @@ class GameViewRenderer {
   private groundMaterial: THREE.MeshBasicMaterial | null = null;
   private readonly terrain = new THREE.Mesh(new THREE.BufferGeometry(), [this.flatMaterial, this.flatMaterial]);
   private readonly overlay = new THREE.Group();
-  /** The rock's meshes: the baked one, or one per rock type while it is drawn live. */
-  private rock: THREE.Group | null = null;
-  /** The rock last drawn live, whose materials stay while its bake shows. */
-  private liveRock: THREE.Group | null = null;
-  /** The mountains an elevation brush changed, drawn in place of the ones in `rock`. */
+  /** The mountains shown, a child of the terrain so they pick as ground. */
+  private readonly rock = new THREE.Group();
+  /** Each mountain's meshes, by its number: its baked one, or one per rock type while it is drawn live. */
+  private mountains: THREE.Mesh[][] = [];
+  private bakedMaterials = new Map<BakedRock, THREE.Material>();
+  /** The materials mountains were last drawn live with, and what they were made from. */
+  private live: { from: unknown[]; materials: THREE.Material[] } | null = null;
+  /** The mountains an elevation brush changed, drawn in place of the finished ones. */
   private sketch: RockSketch | null = null;
-  /** The whole `rock`'s geometry and what `rock` shows of it while a sketch replaces some of its mountains. */
-  private rest: { whole: THREE.BufferGeometry; shown: THREE.BufferGeometry; replaced: ReadonlySet<number> } | null = null;
   private readonly sketchMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.flatMaterial);
   private placed = new THREE.Group();
   private preview = new THREE.Group();
@@ -586,6 +618,7 @@ class GameViewRenderer {
     this.renderer.setClearColor(EDITOR_CANVAS_HEX);
     host.appendChild(canvas);
     this.setCursor();
+    this.terrain.add(this.rock);
     this.scene.add(this.terrain, this.placed, this.preview, this.terrainPreview, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
@@ -636,40 +669,44 @@ class GameViewRenderer {
   }
 
   /**
-   * Shows the rock, a child of the terrain so it picks as ground: baked when its bake is ready, else drawn live with
-   * its rock types' art, its broad tops on `ground`, and the game's face light. The geometries and textures stay the
-   * caller's.
+   * Shows each of the rock's mountains: baked where its bake is ready, else, once the `details` are loaded, drawn live
+   * with its rock types' art, its broad tops on `ground`, and the game's face light. The geometries and textures stay
+   * the caller's.
    */
   showRock(
-    live: { geometry: THREE.BufferGeometry; surface: RockSurface; details: THREE.Texture[] } | null,
-    baked: BakedRock | null,
+    rock: MountainParts | null,
+    details: THREE.Texture[] | null,
+    baked: ReadonlyMap<string, BakedRock>,
     light: GameLight,
     ground: RockGround | null,
   ) {
-    const retired = this.rock === this.liveRock ? null : this.rock;
-    const retiredLive = live && !baked ? this.liveRock : null;
-    this.showWholeRock();
-    if (this.rock) this.terrain.remove(this.rock);
-    this.rock = null;
-    if (live) {
-      this.rock = new THREE.Group();
-      if (baked)
-        this.rock.add(new THREE.Mesh(baked.geometry, new THREE.MeshBasicMaterial({ map: baked.texture, alphaTest: 0.5,
-          side: THREE.DoubleSide,
-          // Drawn a little towards the camera, so the silhouette's faces at the rock's foot are not lost in the ground.
-          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })));
-      else
-        for (const material of rockMaterials(live.surface, live.details, light, ground))
-          this.rock.add(new THREE.Mesh(live.geometry, material));
-      if (!baked) this.liveRock = this.rock;
-      this.terrain.add(this.rock);
-      this.leaveOutSketched();
-    }
+    const retired: THREE.Material[] = [];
+    const liveMaterials = (surface: RockSurface, textures: THREE.Texture[]) => {
+      const from = [surface, textures, light, ground];
+      if (this.live?.from.every((part, i) => part === from[i])) return this.live.materials;
+      retired.push(...(this.live?.materials ?? []));
+      this.live = { from, materials: rockMaterials(surface, textures, light, ground) };
+      return this.live.materials;
+    };
+    const bakedMaterials = new Map<BakedRock, THREE.Material>();
+    this.mountains = (rock?.keys ?? []).map((key, mountain) => {
+      if (!key) return [];
+      const bake = baked.get(key);
+      if (!bake) return details ? liveMaterials(rock!.surface, details).map((material) => new THREE.Mesh(rock!.geometry(mountain), material)) : [];
+      const material = this.bakedMaterials.get(bake) ?? new THREE.MeshBasicMaterial({ map: bake.texture, alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        // Drawn a little towards the camera, so the silhouette's faces at the rock's foot are not lost in the ground.
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+      bakedMaterials.set(bake, material);
+      return [new THREE.Mesh(bake.geometry, material)];
+    });
+    for (const [bake, material] of this.bakedMaterials) if (!bakedMaterials.has(bake)) retired.push(material);
+    this.bakedMaterials = bakedMaterials;
+    this.placeMountains();
     this.render();
     // Only once the new rock is drawn: the graphics card drops a shader nothing uses and takes long to prepare it again.
-    // For the same reason the last live rock's materials are kept while its bake shows.
-    if (retired) disposeMaterials(retired);
-    if (retiredLive) disposeMaterials(retiredLive);
+    // For the same reason the last live materials are kept while every mountain is baked.
+    for (const material of retired) material.dispose();
   }
 
   /** Shows a sketch in place of the mountains it replaces, and picks it as ground; null shows the whole rock. The geometry stays the caller's. */
@@ -680,29 +717,17 @@ class GameViewRenderer {
       this.sketchMesh.geometry = sketch.geometry;
       this.terrain.add(this.sketchMesh);
     }
-    this.leaveOutSketched();
+    this.placeMountains();
     this.render();
   }
 
-  /** Leaves the mountains the sketch replaces out of the rock. */
-  private leaveOutSketched() {
-    const finished = this.sketch?.finished;
-    const left = this.rest?.replaced;
-    if (finished && left?.size === finished.replaced.size && [...left].every((mountain) => finished.replaced.has(mountain))) return;
-    this.showWholeRock();
-    if (!this.rock || !finished?.replaced.size) return;
-    const meshes = this.rock.children as THREE.Mesh[];
-    const whole = meshes[0].geometry;
-    const shown = withoutMountains(whole, finished.mountains, finished.replaced);
-    this.rest = { whole, shown, replaced: finished.replaced };
-    for (const mesh of meshes) mesh.geometry = shown;
-  }
-
-  private showWholeRock() {
-    if (!this.rest) return;
-    for (const mesh of (this.rock?.children ?? []) as THREE.Mesh[]) mesh.geometry = this.rest.whole;
-    disposePart(this.rest.shown);
-    this.rest = null;
+  /** Puts every mountain in the view but those the sketch replaces. */
+  private placeMountains() {
+    const replaced = this.sketch?.finished?.replaced;
+    this.rock.clear();
+    this.mountains.forEach((meshes, mountain) => {
+      if (meshes.length && !replaced?.has(mountain)) this.rock.add(...meshes);
+    });
   }
 
   /** Replaces the overlay lines, each a closed loop of points in the mesh's space. */
@@ -759,8 +784,7 @@ class GameViewRenderer {
     window.removeEventListener('keyup', this.onKeyUp);
     for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
     this.overlayMaterial.dispose();
-    if (this.rock) disposeMaterials(this.rock);
-    if (this.liveRock && this.liveRock !== this.rock) disposeMaterials(this.liveRock);
+    for (const material of [...this.bakedMaterials.values(), ...(this.live?.materials ?? [])]) material.dispose();
     this.terrain.geometry.dispose();
     this.flatMaterial.dispose();
     this.groundMaterial?.dispose();

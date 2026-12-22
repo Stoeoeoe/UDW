@@ -234,10 +234,11 @@ export interface HeightImage {
  * shadow it casts on flat ground at height 0. Normals control the away tint. The height image controls the
  * cast tint. Ground shadow is black with opacity derived from the shadow tint.
  * `color` and `normal` are RGBA images over `view`, the normal as `normalImage` writes it. Shadows on the baked surfaces
- * are looked for from `shadowLift` levels above them, so steps lower than that cast none there.
+ * are looked for from `shadowLift` levels above them, so steps lower than that cast none there. Without `onGround`, the
+ * shadow on the ground, which takes long to find, is left out.
  */
 export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, distances: Float32Array, view: BakeView,
-  heights: HeightImage, light: GameLight, shadowLift = 0) {
+  heights: HeightImage, light: GameLight, shadowLift = 0, onGround = true) {
   const { left, top, pixel, width, height } = view;
   const { shadowEast, shadowNorth, shadeEast, shadeNorth } = light;
   const tint = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -288,6 +289,7 @@ export function gameLit(color: Uint8ClampedArray, normal: Uint8ClampedArray, dis
       const up = top - (row + 0.5) * pixel;
       const distance = distances[index];
       if (Number.isNaN(distance)) {
+        if (!onGround) continue;
         const coverage = (4 * ground(across, -up) + ground(across - texel, -up) + ground(across + texel, -up)
           + ground(across, -up - texel) + ground(across, -up + texel)) / 8;
         lit.set([0, 0, 0, groundAlpha * coverage], 4 * index);

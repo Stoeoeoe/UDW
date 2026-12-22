@@ -1,7 +1,9 @@
-import * as THREE from 'three';
 import type { MapRelief } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
+import type { GameLight } from './gameLight';
+import type { RockGround } from './rockArt';
 import { ROCK_GRID, type RockSurface } from './rockMesh';
+import { ROCK_TEXELS, ROCK_VALUES } from './standingRocks';
 
 /** A finished rock surface's separate mountains, numbered from 1. */
 export interface Mountains {
@@ -116,27 +118,119 @@ export function touchedMountains(relief: MapRelief, ground: Float32Array, finish
   return { cells, finished };
 }
 
-/** The finished rock's geometry without some of its mountains. It shares the geometry's attributes: end it with `disposePart`. */
-export function withoutMountains(geometry: THREE.BufferGeometry, mountains: Mountains, hidden: ReadonlySet<number>) {
-  const { columns, rows } = mountains.surface;
-  const positions = geometry.getAttribute('position');
-  const kept: number[] = [];
-  const corner = (at: number) => geometry.index?.getX(at) ?? at;
-  for (let at = 0; at < (geometry.index ?? positions).count; at += 3) {
-    const triangle = [corner(at), corner(at + 1), corner(at + 2)];
-    const middle = (axis: (index: number) => number) => (axis(triangle[0]) + axis(triangle[1]) + axis(triangle[2])) / 3;
-    const column = Math.min(columns - 1, Math.max(0, Math.round(middle((index) => positions.getX(index)) * ROCK_GRID)));
-    const row = Math.min(rows - 1, Math.max(0, Math.round(-middle((index) => positions.getZ(index)) * ROCK_GRID)));
-    if (!hidden.has(mountains.nearest[row * columns + column])) kept.push(...triangle);
+/** A mountain's outermost points on the surface's grid. */
+export function mountainBox({ surface, points }: Mountains, mountain: number) {
+  const box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
+  for (const point of points[mountain]) {
+    const column = point % surface.columns;
+    const row = (point - column) / surface.columns;
+    box.west = Math.min(box.west, column); box.east = Math.max(box.east, column);
+    box.south = Math.min(box.south, row); box.north = Math.max(box.north, row);
   }
-  const part = new THREE.BufferGeometry();
-  for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
-  part.setIndex(new THREE.BufferAttribute(Uint32Array.from(kept), 1));
-  return part;
+  return box;
 }
 
-/** Disposes a geometry of `withoutMountains`, leaving the attributes to the geometry it shares them with. */
-export function disposePart(part: THREE.BufferGeometry) {
-  for (const name of Object.keys(part.attributes)) part.deleteAttribute(name);
-  part.dispose();
+/** How many tiles a level of rock can throw a shadow over other rock at most, in any light the bake looks along. */
+export function shadowReach({ shadowEast, shadowNorth, shadeEast, shadeNorth }: GameLight) {
+  // The bake softens shadows by looking up to a fifth further to the side.
+  return 1.2 * Math.max(...[shadowEast, shadowNorth, shadeEast, shadeNorth].map(Math.abs));
+}
+
+/** The points round a mountain whose heights slope its faces. */
+const SLOPE_POINTS = 4;
+/** The cells round a mountain, on the screen, whose standing rocks can reach over it. */
+const ROCK_CELLS = 5;
+/** How many times half its width a standing rock reaches from its middle at most: the art widens rocks to fill holes. */
+const ROCK_REACH = 2.2;
+/** How far round a mountain the painted ground can show on it, in tiles. */
+const GROUND_AROUND = 2;
+
+/**
+ * For each of the surface's mountains, a text that stays the same as long as everything its finished image is made from
+ * does: its own shape and rocks, the ones near enough to reach over it or to shade it, the ground painted round it, the
+ * rock types and the light. The first entry is empty, as no mountain has number 0.
+ */
+export function mountainKeys(surface: RockSurface, light: GameLight, ground: RockGround | null): string[] {
+  const mountains = mountainsOf(surface);
+  const { columns, rows, heights, rock } = surface;
+  const types = surface.types.length;
+  const heightBits = new Uint32Array(heights.buffer, heights.byteOffset, heights.length);
+  const reach = shadowReach(light);
+  const shared = JSON.stringify([surface.types, light]);
+  return mountains.points.map((points, mountain) => {
+    if (!points.length) return '';
+    const { west, south, east, north } = mountainBox(mountains, mountain);
+    const hash = new Hash();
+    const [x0, x1] = [Math.max(0, west - SLOPE_POINTS - 1), Math.min(columns - 1, east + SLOPE_POINTS + 1)];
+    for (let row = Math.max(0, south - SLOPE_POINTS - 1); row <= Math.min(rows - 1, north + SLOPE_POINTS + 1); row++) {
+      const [from, to] = [row * columns + x0, row * columns + x1 + 1];
+      for (const field of [heights, surface.faces, surface.above, surface.mountains, surface.standing, surface.broadTop, rock]) hash.add(field, from, to);
+      for (const field of [surface.weights, surface.wander]) hash.add(field, from * types, to * types);
+    }
+    // Rock further off counts where it is high enough to throw its shadow this far.
+    for (let index = 0; index < rock.length; index++) {
+      if (!rock[index]) continue;
+      const column = index % columns;
+      const row = (index - column) / columns;
+      const away = Math.max(west - column, column - east, south - row, row - north) / ROCK_GRID;
+      if (away > heights[index] * reach + 1) continue;
+      hash.number(index);
+      hash.number(heightBits[index]);
+    }
+    let [lowest, highest] = [Infinity, -Infinity];
+    for (const point of points) {
+      const up = heights[point] + Math.floor(point / columns) / ROCK_GRID;
+      lowest = Math.min(lowest, up); highest = Math.max(highest, up);
+    }
+    for (const kinds of surface.rocks)
+      for (const { width, height, columns: across, rows: high, firstRow, data } of [kinds.rocks, kinds.rubble, kinds.fill])
+        // Counted from the map's corner, as a higher mountain elsewhere gives the grid more rows.
+        for (let row = Math.floor(lowest / height) - ROCK_CELLS; row <= Math.ceil(highest / height) + ROCK_CELLS; row++) {
+          if (row < firstRow || row >= firstRow + high) continue;
+          const first = Math.max(0, Math.floor(west / ROCK_GRID / width) - ROCK_CELLS);
+          const last = Math.min(across - 1, Math.ceil(east / ROCK_GRID / width) + ROCK_CELLS);
+          for (let column = first; column <= last; column++) {
+            const at = ((row - firstRow) * across + column) * ROCK_VALUES;
+            const half = data[at + 2] * ROCK_REACH;
+            // No rock stands in a cell without a width. The mountain's squares end two texels past its points.
+            const beside = Math.max((west / ROCK_GRID) * ROCK_TEXELS - data[at], data[at] - (east / ROCK_GRID) * ROCK_TEXELS) - 2;
+            if (!half || beside > half || data[at + 1] + half < lowest * ROCK_TEXELS - 2) continue;
+            hash.number(row);
+            hash.number(column);
+            hash.add(data, at, at + ROCK_VALUES);
+          }
+        }
+    if (ground) {
+      const { data, width, height } = ground.texture.image as { data: Uint8Array; width: number; height: number };
+      const texels = width / ground.width;
+      const texel = (point: number, off: number, most: number) => Math.min(most, Math.max(0, Math.round((point / ROCK_GRID + off) * texels)));
+      for (let y = texel(south, -GROUND_AROUND, height); y < texel(north, GROUND_AROUND, height); y++)
+        hash.add(data, (y * width + texel(west, -GROUND_AROUND, width)) * 4, (y * width + texel(east, GROUND_AROUND, width)) * 4);
+    }
+    return `${west},${south},${east},${north} ${hash.value} ${ground ? 'on ground' : ''} ${shared}`;
+  });
+}
+
+/** A short number that differs, for all practical purposes, whenever the values added to it do. */
+class Hash {
+  private a = 0x811c9dc5;
+  private b = 0x9e3779b9;
+
+  get value() {
+    return `${this.a >>> 0}.${this.b >>> 0}`;
+  }
+
+  number(value: number) {
+    this.a = Math.imul(this.a ^ value, 0x01000193);
+    this.b = Math.imul(this.b ^ (value >>> 15) ^ value, 0x85ebca6b);
+    this.b ^= this.b >>> 13;
+  }
+
+  /** Adds a stretch of an array by its bytes: whole numbers of four where it holds such. */
+  add(values: Float32Array | Uint8Array, from: number, to: number) {
+    const wide = values.BYTES_PER_ELEMENT;
+    const [start, bytes] = [values.byteOffset + from * wide, (to - from) * wide];
+    if (start % 4 || bytes % 4) for (const byte of new Uint8Array(values.buffer, start, bytes)) this.number(byte);
+    else for (const word of new Uint32Array(values.buffer, start, bytes / 4)) this.number(word);
+  }
 }
