@@ -23,6 +23,10 @@ MonoBehaviour:
   causticIntensity: 0.954
   causticScale: 1.7
   flowDirection: {x: 1, y: 0.12}
+  oceanBeachSlopePixels: 0
+  oceanWobblePixels: 0
+  oceanWobblePeriod: 6
+  smoothFades: 0
   shorelineEnabled: 1
   foamEnabled: 1
   foamWidth: 2
@@ -64,6 +68,20 @@ MonoBehaviour:
   objectReflectionOpacity: 0.25
   objectReflectionRipplePixels: 1
   objectReflectionRippleSpeed: 0.5
+  swellEnabled: 0
+  swellDirection: {x: 0, y: 1}
+  swellWavelength: 28
+  swellSpeed: 6
+  swellCrestPixels: 1
+  swellBreakup: 0.45
+  swellCrossStrength: 0.15
+  swellMeander: 0.5
+  swellRipple: 0.5
+  swellStretchPixels: 16
+  swellShading: 0.35
+  swellShoalPixels: 20
+  surfPixels: 6
+  surfWashPixels: 4
   interactionRipplesEnabled: 1
   rainSplashesEnabled: 1
   contactFoamEnabled: 1
