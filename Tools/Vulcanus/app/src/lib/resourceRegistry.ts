@@ -26,6 +26,7 @@ import type { Cutscene } from '../types/cutscene';
 import type { Routine, RoutineEntry, RoutineGoal, RoutinePlace } from '../types/routine';
 import { parseCutscene } from './cutscenes';
 import { buildingMaterialSchema } from './buildings/buildingMaterial';
+import { plantElementSchema, plantSchema, type PlantElement, type Plant } from './plants';
 import {
   islandCandidateResourceSchema, islandElementSchema, islandSpecificationSchema,
   type IslandCandidateResource, type IslandElementDefinition, type IslandSpecification,
@@ -42,6 +43,8 @@ export interface ResourceDocuments {
   'island-specification': IslandSpecification;
   'island-element': IslandElementDefinition;
   'island-candidate': IslandCandidateResource;
+  'plant-element': PlantElement;
+  plant: Plant;
   quest: import('../types/quest').Quest;
   'quest-i18n': import('../types/quest').QuestI18n;
   routine: Routine;
@@ -65,6 +68,8 @@ export type ResourceFolder =
   | 'island-specifications'
   | 'island-elements'
   | 'island-candidates'
+  | 'plant-elements'
+  | 'plants'
   | 'quests'
   | 'routines'
   | 'entities'
@@ -434,6 +439,22 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     schemaFile: 'island-candidate.schema.json',
     idScope: 'resource',
     normalize: (document) => islandCandidateResourceSchema.parse(document),
+  },
+  'plant-element': {
+    kind: 'plant-element',
+    folder: 'plant-elements',
+    extension: '.plant-element.json',
+    schemaFile: 'plant-element.schema.json',
+    idScope: 'resource',
+    normalize: (document) => plantElementSchema.parse(document),
+  },
+  plant: {
+    kind: 'plant',
+    folder: 'plants',
+    extension: '.plant.json',
+    schemaFile: 'plant.schema.json',
+    idScope: 'resource',
+    normalize: (document) => plantSchema.parse(document),
   },
   object: {
     kind: 'object',

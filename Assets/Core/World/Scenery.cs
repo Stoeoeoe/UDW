@@ -268,7 +268,7 @@ namespace Core.World
                 CreateTileBlocker(parent, tile, "Tree collision", -1, heights.TopLevel + 2);
         }
 
-        private static void CreateTileBlocker(Transform parent, Vector2Int tile, string name, float bottom, float top)
+        internal static void CreateTileBlocker(Transform parent, Vector2Int tile, string name, float bottom, float top)
         {
             var holder = new GameObject($"{name} {tile.x},{tile.y}", typeof(BoxCollider));
             holder.transform.SetParent(parent, false);

@@ -67,7 +67,7 @@ describe('gameplay-first island generation', () => {
     }
   });
 
-  it('connects the Wilderness forage hub to the walkable edge of Huge Stone', () => {
+  it('connects the Wilderness forage hub to the walkable edge of Giant Stone', () => {
     const { specification, resources } = wilderness();
     const stone = islandElementSchema.parse(
       JSON.parse(
@@ -81,6 +81,8 @@ describe('gameplay-first island generation', () => {
       ),
     );
     resources.definitions.push(stone);
+    if (stone.placement.kind === 'population' && stone.placement.asset?.kind === 'object')
+      resources.objectIds.add(stone.placement.asset.id);
     specification.intent.requests.push({
       id: 'huge_stone',
       definition: stone.id,

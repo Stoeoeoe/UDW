@@ -1,6 +1,6 @@
 {
   "id": "base:wilderness-bush",
-  "name": "Wild bush",
+  "name": "Wild Bush",
   "tags": [
     "bush"
   ],
@@ -8,7 +8,11 @@
     "kind": "population",
     "footprint": 1,
     "clearance": 0,
-    "blocksWalking": true
+    "blocksWalking": true,
+    "asset": {
+      "kind": "object",
+      "id": "base:wild-bush"
+    }
   },
   "$schema": "../../../../Schemas/island-element.schema.json"
 }

@@ -70,6 +70,9 @@ function documentHistoryDepth(
         ]?.length ?? 0
       );
     }
+    case 'plant':
+    case 'plant-element':
+      return (direction === 'past' ? state.islandConceptPast : state.islandConceptFuture)[document.saveUnitId]?.length ?? 0;
     default:
       return 0;
   }

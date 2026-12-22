@@ -22,9 +22,15 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
         'objects/tree.object.json',
         'objects/wildflower.object.json',
         'objects/loose-rock.object.json',
+        'objects/giant-stone.object.json',
+        'objects/loose-stone.object.json',
+        'objects/wild-bush.object.json',
         'entities/foraging-spot.entity.json',
+        'entities/suzanne.entity.json',
         'tilesets/villagetileset.vts',
+        'tilesets/island-scenery.vts',
         'assets/VillageTileset.aseprite',
+        'assets/IslandScenery.png',
         ...elements
           .filter((file) => file.endsWith('.json'))
           .map((file) => `island-elements/${file}`),
@@ -36,6 +42,9 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
       'island-specifications/wilderness-island.island-specification.json',
     );
     const specification = JSON.parse(await readFile(specificationPath, 'utf8'));
+    specification.intent.requests = specification.intent.requests.filter(
+      ({ id }: { id: string }) => id !== 'single_building',
+    );
     const toStone = specification.intent.requests
       .find(({ id }: { id: string }) => id === 'trail')
       .placement.roadNetwork.connections.find(({ to }: { to: string }) => to === 'huge_stone');

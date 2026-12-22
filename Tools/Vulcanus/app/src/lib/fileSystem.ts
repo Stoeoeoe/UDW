@@ -281,6 +281,11 @@ export class FileSystemManager {
     return this.readDirectory(folder, extension, true);
   }
 
+  async loadPlantResources<K extends 'plant' | 'plant-element'>(kind: K): Promise<ResourceDocuments[K][]> {
+    const { folder, extension } = resourceRegistry[kind];
+    return this.readDirectory(folder, extension, true);
+  }
+
   async loadAllObjects(): Promise<import('../types/object').ObjectDefinition[]> {
     return this.readDirectory<import('../types/object').ObjectDefinition>(
       resourceRegistry.object.folder,

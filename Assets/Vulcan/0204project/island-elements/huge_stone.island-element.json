@@ -1,6 +1,6 @@
 {
   "id": "base:huge_stone",
-  "name": "Huge Stone",
+  "name": "Giant Stone",
   "tags": [
     "stone"
   ],
@@ -8,7 +8,11 @@
     "kind": "population",
     "footprint": 3,
     "clearance": 1,
-    "blocksWalking": true
+    "blocksWalking": true,
+    "asset": {
+      "kind": "object",
+      "id": "base:giant-stone"
+    }
   },
   "$schema": "../../../../Schemas/island-element.schema.json"
 }

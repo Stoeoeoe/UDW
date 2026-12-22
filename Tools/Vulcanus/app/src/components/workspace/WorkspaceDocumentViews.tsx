@@ -1,6 +1,7 @@
 import { QuestEditor } from '../screens/quest/QuestEditor';
 import { ObjectEditor } from '../screens/object/ObjectEditor';
 import { IslandConceptEditor, IslandPlanningEditor } from '../screens/island-planning/IslandPlanningEditor';
+import { PlantEditor, PlantElementEditor } from '../screens/vegetation/PlantEditor';
 import { KitGlobalEditor } from '../screens/building/KitGlobalEditor';
 import { BuildingEditor } from '../screens/building/BuildingEditor';
 import { BuildingKitEditor } from '../screens/building/BuildingKitEditor';
@@ -137,6 +138,10 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.elementId} />;
     case 'island-specification':
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.specificationId} />;
+    case 'plant':
+      return <PlantEditor key={tab.id} id={tab.document.resourceId} />;
+    case 'plant-element':
+      return <PlantElementEditor key={tab.id} id={tab.document.resourceId} />;
     case 'quest':
       return <QuestEditor questId={tab.document.questId} />;
     case 'object':

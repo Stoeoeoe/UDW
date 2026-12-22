@@ -654,7 +654,7 @@ export function drawGeometry(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
  * The game camera on the shown model: Unity's view, with a tile round the model and, given the direction towards the
  * `sun`, room for the shadow it casts. `focus` is the view's centre, in tiles across and up the screen.
  */
-export function gameCamera({ model }: PreviewScene, pixelsPerTile: number, sun?: THREE.Vector3) {
+export function gameCamera({ model }: Pick<PreviewScene, 'model'>, pixelsPerTile: number, sun?: THREE.Vector3) {
   const viewBounds = new THREE.Box2();
   const bounds = new THREE.Box3();
   // The orbit view may have rendered the model at interior scale. Measure at the current scale.

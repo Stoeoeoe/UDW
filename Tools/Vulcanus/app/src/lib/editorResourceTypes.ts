@@ -14,7 +14,22 @@ import {
   editorResourceTypeIds,
 } from '../types/editorResource';
 
+function vegetationResource(id: 'plant' | 'plant-element', label: string): EditorResourceTypeDefinition {
+  const definition = resourceRegistry[id];
+  return {
+    id, label, collectionLabel: `${label}s`, documentDefinition: definition, editorIcon: 'objects',
+    createFlow: 'simple', metadataFlow: 'none', saveUnitPrefix: `${id}:`,
+    accentColor: 'green.300', tint: 'green.900', hoverTint: 'green.800',
+    rowGradient: 'linear(to-r, green.900, transparent)', headerGradient: 'linear(to-r, green.900, transparent)',
+    canCreate: true, canRename: false, canEditMetadata: false, canDelete: false, canRevealInFileExplorer: true,
+    fileExplorerPath: (resourceId) =>
+      `${definition.folder}/${fileSystem.resolveFilename(definition.folder, resourceFileKey(id, resourceId))}`,
+  };
+}
+
 export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTypeDefinition> = {
+  plant: vegetationResource('plant', 'Plant'),
+  'plant-element': vegetationResource('plant-element', 'Plant Element'),
   terrain: {
     id: 'terrain',
     label: 'Terrain surface',
@@ -781,6 +796,9 @@ export function getEditorResourceDocumentId(
       return document.objectId;
     case 'island-element':
       return document.elementId;
+    case 'plant':
+    case 'plant-element':
+      return document.resourceId;
     case 'island-specification':
       return document.specificationId;
     case 'building-kit':
@@ -934,6 +952,9 @@ export function createEditorResourceDocument(
       return { kind: 'object', objectId: resource.id, label: resource.name, saveUnitId };
     case 'island-element':
       return { kind: 'island-element', elementId: resource.id, label: resource.name, saveUnitId };
+    case 'plant':
+    case 'plant-element':
+      return { kind: resource.type, resourceId: resource.id, label: resource.name, saveUnitId };
     case 'island-specification':
       return { kind: 'island-specification', specificationId: resource.id, label: resource.name, saveUnitId };
     case 'building-kit':
@@ -973,6 +994,8 @@ export function getEditorResourceTypeFromDocument(
     case 'object':
     case 'island-element':
     case 'island-specification':
+    case 'plant':
+    case 'plant-element':
     case 'building-kit':
     case 'material':
     case 'building':

@@ -61,8 +61,11 @@ namespace Core.World
         /// <summary>The tiles the map's trees stand on.</summary>
         public IReadOnlyList<Vector2Int> Trees { get; }
 
-        /// <summary>Collision-free objects drawn at their exact ground points in map coordinates.</summary>
+        /// <summary>Objects drawn at their exact ground points in map coordinates.</summary>
         public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> Decorations { get; }
+
+        /// <summary>Authored scenery collision cells, with obstacle heights above the ground.</summary>
+        public IReadOnlyDictionary<Vector2Int, float> SceneryBlockers { get; }
 
         /// <summary>Tile art the ground paints over its materials.</summary>
         public IReadOnlyList<VulcanusImportedMap.PlacedStamp> Stamps { get; }
@@ -159,6 +162,7 @@ namespace Core.World
             // An object stands on the tile whose drawn bottom edge lies nearest its bottom centre.
             var trees = new List<Vector2Int>();
             var decorations = new List<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)>();
+            var blockers = new Dictionary<Vector2Int, float>();
             foreach (var placed in map.PlacedObjects)
             {
                 var groundPoint = placed.position - MapManager.TileVisualOffset + Vector2.up * 0.5f;
@@ -175,11 +179,31 @@ namespace Core.World
                     !placed.asset.Prefab.TryGetComponent<SpriteRenderer>(out var renderer) || !renderer.sprite)
                     throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' without an imported sprite.");
                 if (placed.asset.Prefab.TryGetComponent<Collider2D>(out _))
-                    throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' with collision. Map decorations must be walkable.");
+                {
+                    var bottomLeft = placed.position - MapManager.TileVisualOffset - Vector2.right * (placed.asset.WidthTiles * 0.5f);
+                    var origin = Vector2Int.RoundToInt(bottomLeft);
+                    var height = renderer.sprite.bounds.size.y;
+                    foreach (var part in placed.asset.Tiles)
+                    {
+                        var source = placed.asset.Tileset.Tiles[part.tileIndex];
+                        if (source.CollisionKind == VulcanusCollisionKind.None) continue;
+                        if (source.CollisionKind != VulcanusCollisionKind.Full)
+                            throw new InvalidOperationException($"Map '{map.MapId}' places object '{placed.objectId}' with collision that does not fill its tile.");
+                        if (bottomLeft != (Vector2)origin)
+                            throw new InvalidOperationException($"Map '{map.MapId}' places solid object '{placed.objectId}' off the tile grid.");
+
+                        var cell = origin + new Vector2Int(part.x, placed.asset.HeightTiles - 1 - part.y);
+                        if (cell.x < 0 || cell.x >= map.Width || cell.y < 0 || cell.y >= map.Height || Maps.LevelAt(cell.x, cell.y) == 0)
+                            throw new InvalidOperationException($"Map '{map.MapId}' places solid object '{placed.objectId}' over non-land cell {cell}.");
+
+                        blockers[cell] = Mathf.Max(blockers.GetValueOrDefault(cell), height);
+                    }
+                }
                 decorations.Add((renderer.sprite, groundPoint, placed.asset.Prefab.GetComponentInChildren<PixelLight>(true)));
             }
             Trees = trees;
             Decorations = decorations;
+            SceneryBlockers = blockers;
             Stamps = map.Stamps;
         }
 

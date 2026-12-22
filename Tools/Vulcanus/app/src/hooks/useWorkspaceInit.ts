@@ -45,6 +45,8 @@ export function useWorkspaceInit() {
   const quests = useEditorStore((state) => state.quests);
   const objects = useEditorStore((state) => state.objects);
   const islandElements = useEditorStore((state) => state.islandElements);
+  const plants = useEditorStore((state) => state.plants);
+  const plantElements = useEditorStore((state) => state.plantElements);
   const islandSpecifications = useEditorStore((state) => state.islandSpecifications);
   const buildingKits = useEditorStore((state) => state.buildingKits);
   const materials = useEditorStore((state) => state.materials);
@@ -82,6 +84,8 @@ export function useWorkspaceInit() {
         quests,
         objects,
         islandElements,
+        plants,
+        plantElements,
         islandSpecifications,
         buildingKits,
         materials,
@@ -105,6 +109,8 @@ export function useWorkspaceInit() {
       quests,
       objects,
       islandElements,
+      plants,
+      plantElements,
       islandSpecifications,
       buildingKits,
       materials,
@@ -177,6 +183,8 @@ export function useWorkspaceInit() {
       quests,
       objects,
       islandElements,
+      plants,
+      plantElements,
       islandSpecifications,
       buildingKits,
       materials,
@@ -224,6 +232,8 @@ export function useWorkspaceInit() {
     quests,
     objects,
     islandElements,
+    plants,
+    plantElements,
     islandSpecifications,
     buildingKits,
     materials,
@@ -255,6 +265,8 @@ export function useWorkspaceInit() {
         quests,
         objects,
         islandElements,
+        plants,
+        plantElements,
         islandSpecifications,
         buildingKits,
         materials,
@@ -287,6 +299,8 @@ export function useWorkspaceInit() {
     quests,
     objects,
     islandElements,
+    plants,
+    plantElements,
     islandSpecifications,
     buildingKits,
     materials,

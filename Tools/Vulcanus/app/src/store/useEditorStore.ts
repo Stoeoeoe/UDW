@@ -361,6 +361,11 @@ export function runEditorHistoryCommand(
     else state.redoDialogue(activeDocument.dialogueId);
     return true;
   }
+  if (activeDocument?.kind === 'plant' || activeDocument?.kind === 'plant-element') {
+    if (command === 'undo') state.undoIslandConcept(activeDocument.kind, activeDocument.resourceId);
+    else state.redoIslandConcept(activeDocument.kind, activeDocument.resourceId);
+    return true;
+  }
   if (activeDocument?.kind === 'island-specification' || activeDocument?.kind === 'island-element') {
     const id =
       activeDocument.kind === 'island-specification'

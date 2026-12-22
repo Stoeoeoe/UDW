@@ -1,0 +1,114 @@
+{
+  "$schema": "../../../../Schemas/plant.schema.json",
+  "id": "base:coastal-scrub",
+  "name": "Coastal Scrub",
+  "seed": 42,
+  "nodes": [
+    {
+      "id": "stems",
+      "kind": "stems",
+      "position": {
+        "x": 45,
+        "y": 45
+      },
+      "height": 0.32,
+      "spread": 0.25,
+      "color": "#734622"
+    },
+    {
+      "id": "crown",
+      "kind": "volume",
+      "position": {
+        "x": 45,
+        "y": 218
+      },
+      "element": "base:scrub-crown",
+      "center": [
+        0,
+        0.31,
+        0
+      ]
+    },
+    {
+      "id": "cutter",
+      "kind": "volume",
+      "position": {
+        "x": 45,
+        "y": 365
+      },
+      "element": "base:scrub-notch",
+      "center": [
+        0.09,
+        0.45,
+        0
+      ]
+    },
+    {
+      "id": "cut",
+      "kind": "difference",
+      "position": {
+        "x": 280,
+        "y": 223
+      }
+    },
+    {
+      "id": "leaves",
+      "kind": "mesh",
+      "position": {
+        "x": 280,
+        "y": 398
+      },
+      "element": "base:coastal-leaves"
+    },
+    {
+      "id": "scatter",
+      "kind": "scatter",
+      "position": {
+        "x": 510,
+        "y": 222
+      },
+      "count": 52,
+      "scale": 1.1
+    },
+    {
+      "id": "assemble",
+      "kind": "assemble",
+      "position": {
+        "x": 743,
+        "y": 70
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "stems",
+      "to": "assemble",
+      "input": "Stems"
+    },
+    {
+      "from": "crown",
+      "to": "cut",
+      "input": "Canopy"
+    },
+    {
+      "from": "cutter",
+      "to": "cut",
+      "input": "Cutter"
+    },
+    {
+      "from": "cut",
+      "to": "scatter",
+      "input": "Volume"
+    },
+    {
+      "from": "leaves",
+      "to": "scatter",
+      "input": "Mesh"
+    },
+    {
+      "from": "scatter",
+      "to": "assemble",
+      "input": "Foliage"
+    }
+  ]
+}

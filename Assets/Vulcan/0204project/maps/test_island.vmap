@@ -7,7 +7,8 @@
   "height": 36,
   "baseTilesetId": "base:villagetileset",
   "tilesetRefs": [
-    "base:villagetileset"
+    "base:villagetileset",
+    "base:island-scenery"
   ],
   "layers": [
     {
@@ -6211,6 +6212,138 @@
           "objectId": "base:loose-rock",
           "x": 264,
           "y": 179
+        },
+        {
+          "id": "huge_stone-0",
+          "objectId": "base:giant-stone",
+          "x": 208,
+          "y": 208
+        },
+        {
+          "id": "bushes-0",
+          "objectId": "base:wild-bush",
+          "x": 208,
+          "y": 448
+        },
+        {
+          "id": "bushes-1",
+          "objectId": "base:wild-bush",
+          "x": 512,
+          "y": 96
+        },
+        {
+          "id": "bushes-2",
+          "objectId": "base:wild-bush",
+          "x": 176,
+          "y": 208
+        },
+        {
+          "id": "bushes-3",
+          "objectId": "base:wild-bush",
+          "x": 160,
+          "y": 256
+        },
+        {
+          "id": "bushes-4",
+          "objectId": "base:wild-bush",
+          "x": 256,
+          "y": 160
+        },
+        {
+          "id": "bushes-5",
+          "objectId": "base:wild-bush",
+          "x": 480,
+          "y": 112
+        },
+        {
+          "id": "bushes-6",
+          "objectId": "base:wild-bush",
+          "x": 192,
+          "y": 128
+        },
+        {
+          "id": "bushes-7",
+          "objectId": "base:wild-bush",
+          "x": 256,
+          "y": 432
+        },
+        {
+          "id": "bushes-8",
+          "objectId": "base:wild-bush",
+          "x": 240,
+          "y": 144
+        },
+        {
+          "id": "bushes-9",
+          "objectId": "base:wild-bush",
+          "x": 96,
+          "y": 256
+        },
+        {
+          "id": "bushes-10",
+          "objectId": "base:wild-bush",
+          "x": 496,
+          "y": 176
+        },
+        {
+          "id": "bushes-11",
+          "objectId": "base:wild-bush",
+          "x": 144,
+          "y": 224
+        },
+        {
+          "id": "stones-0",
+          "objectId": "base:loose-stone",
+          "x": 576,
+          "y": 416
+        },
+        {
+          "id": "stones-1",
+          "objectId": "base:loose-stone",
+          "x": 336,
+          "y": 336
+        },
+        {
+          "id": "stones-2",
+          "objectId": "base:loose-stone",
+          "x": 160,
+          "y": 224
+        },
+        {
+          "id": "stones-3",
+          "objectId": "base:loose-stone",
+          "x": 576,
+          "y": 160
+        },
+        {
+          "id": "stones-4",
+          "objectId": "base:loose-stone",
+          "x": 256,
+          "y": 352
+        },
+        {
+          "id": "stones-5",
+          "objectId": "base:loose-stone",
+          "x": 528,
+          "y": 112
+        },
+        {
+          "id": "stones-6",
+          "objectId": "base:loose-stone",
+          "x": 560,
+          "y": 208
+        },
+        {
+          "id": "stones-7",
+          "objectId": "base:loose-stone",
+          "x": 112,
+          "y": 256
+        },
+        {
+          "id": "stones-8",
+          "objectId": "base:loose-stone",
+          "x": 368,
+          "y": 368
         }
       ]
     },
@@ -6317,248 +6450,6 @@
         ],
         "tags": [
           "island-landing"
-        ]
-      },
-      {
-        "id": "huge_stone-0",
-        "name": "Huge Stone",
-        "position": [
-          248,
-          248
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-0",
-        "name": "Wild bush",
-        "position": [
-          216,
-          472
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-1",
-        "name": "Wild bush",
-        "position": [
-          520,
-          120
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-2",
-        "name": "Wild bush",
-        "position": [
-          184,
-          232
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-3",
-        "name": "Wild bush",
-        "position": [
-          168,
-          280
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-4",
-        "name": "Wild bush",
-        "position": [
-          264,
-          184
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-5",
-        "name": "Wild bush",
-        "position": [
-          488,
-          136
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-6",
-        "name": "Wild bush",
-        "position": [
-          200,
-          152
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-7",
-        "name": "Wild bush",
-        "position": [
-          264,
-          456
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-8",
-        "name": "Wild bush",
-        "position": [
-          248,
-          168
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-9",
-        "name": "Wild bush",
-        "position": [
-          104,
-          280
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-10",
-        "name": "Wild bush",
-        "position": [
-          504,
-          200
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "bushes-11",
-        "name": "Wild bush",
-        "position": [
-          136,
-          248
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-0",
-        "name": "Loose stone",
-        "position": [
-          584,
-          424
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-1",
-        "name": "Loose stone",
-        "position": [
-          344,
-          344
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-2",
-        "name": "Loose stone",
-        "position": [
-          168,
-          232
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-3",
-        "name": "Loose stone",
-        "position": [
-          584,
-          168
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-4",
-        "name": "Loose stone",
-        "position": [
-          264,
-          360
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-5",
-        "name": "Loose stone",
-        "position": [
-          536,
-          120
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-6",
-        "name": "Loose stone",
-        "position": [
-          568,
-          216
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-7",
-        "name": "Loose stone",
-        "position": [
-          120,
-          264
-        ],
-        "tags": [
-          "island-placeholder"
-        ]
-      },
-      {
-        "id": "stones-8",
-        "name": "Loose stone",
-        "position": [
-          376,
-          376
-        ],
-        "tags": [
-          "island-placeholder"
         ]
       }
     ],

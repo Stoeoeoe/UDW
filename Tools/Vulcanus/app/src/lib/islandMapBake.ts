@@ -378,10 +378,21 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       x: x - (dimensions.width * tileSize) / 2,
       y: 0,
     };
-    placed.y =
-      y +
-      tileSize / 2 -
-      computeObjectInstanceSortDepth(objectIndex, tilesets, scenery, placed, tileSize);
+    const solidTiles = object.tiles.filter(({ tileIndex }) => tileset.tiles[tileIndex]?.collision?.type === 'full');
+    if (solidTiles.length) {
+      // Centre the occupied ground on the planner's anchor. Tall sprite rows can extend beyond it.
+      const centre = (axis: 'x' | 'y') => {
+        const offsets = solidTiles.map((tile) => tile[axis]);
+        return (Math.min(...offsets) + Math.max(...offsets) + 1) * tileSize / 2;
+      };
+      placed.x = x - centre('x');
+      placed.y = y - centre('y');
+    } else {
+      placed.y =
+        y +
+        tileSize / 2 -
+        computeObjectInstanceSortDepth(objectIndex, tilesets, scenery, placed, tileSize);
+    }
     if (roundPixels) {
       placed.x = Math.round(placed.x);
       placed.y = Math.round(placed.y);

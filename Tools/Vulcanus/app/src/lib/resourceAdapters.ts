@@ -277,6 +277,16 @@ export function listIslandElementDescriptors(
   }));
 }
 
+export function listPlantDescriptors(
+  kind: 'plant' | 'plant-element', entries: readonly { id: string; name: string }[],
+): ResourceDescriptor[] {
+  return entries.map(({ id, name }) => ({
+    type: kind, kind, id, name, folderPath: '',
+    document: createEditorResourceDocument({ type: kind, id, name }),
+    saveUnitId: getEditorResourceSaveUnitId(kind, id),
+  }));
+}
+
 export function listIslandArchetypeDescriptors(
   specifications: import('./islandPlanningModel').IslandSpecification[],
 ): ResourceDescriptor[] {
@@ -556,6 +566,10 @@ function listDescriptorsForKind(
       return listIslandElementDescriptors(state.islandElements);
     case 'island-specification':
       return listIslandArchetypeDescriptors(state.islandSpecifications);
+    case 'plant':
+      return listPlantDescriptors(kind, state.plants);
+    case 'plant-element':
+      return listPlantDescriptors(kind, state.plantElements);
     case 'building-kit':
       return listBuildingKitDescriptors(state.buildingKits);
     case 'material':

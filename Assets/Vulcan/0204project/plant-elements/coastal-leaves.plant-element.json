@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../Schemas/plant-element.schema.json",
+  "id": "base:coastal-leaves",
+  "name": "Coastal Leaves",
+  "kind": "mesh",
+  "path": "assets/plants/coastal-leaves.glb"
+}

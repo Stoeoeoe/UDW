@@ -47,5 +47,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Maps/authored-terrace.unity
     guid: 8271b392743329d41a6f164e86ddcdb4
+  - enabled: 1
+    path: Assets/Scenes/Maps/test_island_backup.unity
+    guid: a16588081601d3142aa7aca2c5f9990a
   m_configObjects:
     com.unity.input.settings: {fileID: 11400000, guid: 9b1e9412d9c91f943b13a95b6e42f252, type: 2}
