@@ -1,0 +1,923 @@
+{
+  "formatVersion": 1,
+  "id": "base:hades",
+  "name": "Hades",
+  "source": "assets/kits/hades/manifest.json",
+  "appearance": {
+    "grade": {
+      "saturation": 1.07,
+      "contrast": 1.02,
+      "outlinePixels": 1,
+      "outlineColor": "#100913",
+      "litEdgeMix": 0.19,
+      "shadeEdgeMix": 0.09,
+      "innerOutline": true,
+      "inlineShade": 0.48
+    },
+    "orbitSun": {
+      "color": "#fff1d5",
+      "intensity": 2,
+      "x": -5,
+      "y": 9,
+      "z": 5
+    },
+    "orbitAmbient": {
+      "color": "#e4c2d1",
+      "intensity": 0.85
+    },
+    "shadows": {
+      "contactColor": "#220b18",
+      "contactOpacity": 0.45,
+      "beamPixels": 6,
+      "sillPixels": 4,
+      "sidePixels": 3
+    },
+    "roof": {
+      "overhang": 0,
+      "rearRake": false,
+      "kinds": [
+        "flat",
+        "hip",
+        "gable",
+        "shed"
+      ],
+      "parapetHeight": 0,
+      "merlonSides": false
+    },
+    "facade": {
+      "ventTint": "#ffffff"
+    },
+    "members": {
+      "plinth": {
+        "thickness": 8,
+        "projection": 3
+      },
+      "wallBeam": {
+        "thickness": 3,
+        "projection": 2
+      },
+      "cornerPost": {
+        "thickness": 3,
+        "projection": 2
+      },
+      "frieze": {
+        "thickness": 4,
+        "projection": 2
+      },
+      "coping": {
+        "thickness": 2,
+        "projection": 2
+      },
+      "skirting": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "insideBeam": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "insidePost": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "rail": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "sill": {
+        "thickness": 2,
+        "projection": 2,
+        "overhang": 2
+      },
+      "lintel": {
+        "thickness": 2,
+        "projection": 2,
+        "overhang": 2
+      },
+      "merlon": {
+        "thickness": 3,
+        "width": 0,
+        "gap": 3
+      },
+      "rake": {
+        "thickness": 4,
+        "depth": 2,
+        "projection": 1
+      },
+      "eave": {
+        "thickness": 4
+      },
+      "frontRidge": {
+        "width": 4
+      },
+      "sideRidge": {
+        "width": 3
+      }
+    },
+    "pieces": {
+      "door": "lock",
+      "smallWindow": "slit",
+      "window": "lancet",
+      "largeWindow": "inferno",
+      "vent": "grate",
+      "roofMaterial": "hades:garnet",
+      "wall": "hades:basalt",
+      "gableFill": "hades:basalt",
+      "frame": "hades:obol",
+      "foundation": "hades:ashlar",
+      "rake": "copper_rake",
+      "eave": "eave_trim",
+      "ridge": "roof_ridge",
+      "ridgeMaterial": "hades:cap",
+      "cornerPost": "hades:iron",
+      "trim": "hades:copper",
+      "frieze": "hades:obol",
+      "acroterion": "fork",
+      "glazedWindow": "amber_screen",
+      "ornateDoor": "bronze_gate",
+      "doorSurround": "door_surround_styx",
+      "windowSurround": "window_surround_styx",
+      "ridgeProfile": "ridge_cap",
+      "saddleProfile": "saddle",
+      "railing": "railing_styx",
+      "merlon": "merlon_styx",
+      "stairs": "hades:ashlar",
+      "deck": "hades:ferry",
+      "lintel": "hades:iron",
+      "rollProfile": "ridge_cap"
+    },
+    "adornments": {
+      "weathering": {
+        "scalePixels": 24,
+        "shadeStep": 0.07,
+        "patchShades": 0,
+        "dampShades": 1,
+        "dampPixels": 6,
+        "streakPixels": 3
+      },
+      "rules": [
+        {
+          "id": "shackle",
+          "name": "Prison chains",
+          "sprites": [
+            "shackle"
+          ],
+          "walls": [
+            "side",
+            "back"
+          ],
+          "mode": "scatter",
+          "minHeight": 10,
+          "maxHeight": 16,
+          "chance": 0.25,
+          "count": 1
+        },
+        {
+          "id": "psyche_seal",
+          "name": "Shade seal",
+          "sprites": [
+            "psyche_seal"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "above-entrance",
+          "minHeight": 1,
+          "maxHeight": 2,
+          "chance": 1,
+          "count": 1,
+          "onlyTagged": "residential"
+        },
+        {
+          "id": "lekythos_seal",
+          "name": "Urn seal",
+          "sprites": [
+            "lekythos_seal"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "above-entrance",
+          "minHeight": 1,
+          "maxHeight": 2,
+          "chance": 1,
+          "count": 1,
+          "onlyTagged": "funerary"
+        },
+        {
+          "id": "dikasterion_seal",
+          "name": "Scales seal",
+          "sprites": [
+            "dikasterion_seal"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "above-entrance",
+          "minHeight": 1,
+          "maxHeight": 2,
+          "chance": 1,
+          "count": 1,
+          "onlyTagged": "judicial"
+        },
+        {
+          "id": "wick",
+          "name": "Oil light",
+          "sprites": [
+            "wick"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "entrance",
+          "minHeight": 13,
+          "maxHeight": 15,
+          "chance": 1,
+          "count": 1,
+          "onlyTagged": "residential"
+        },
+        {
+          "id": "mourning",
+          "name": "Mourning cloth",
+          "sprites": [
+            "mourning"
+          ],
+          "walls": [
+            "side",
+            "back"
+          ],
+          "mode": "scatter",
+          "minHeight": 14,
+          "maxHeight": 25,
+          "chance": 1,
+          "count": 2,
+          "onlyTagged": "funerary"
+        }
+      ]
+    },
+    "modules": [
+      {
+        "id": "vault",
+        "name": "Suspended sanctuary",
+        "width": 12,
+        "depth": 10,
+        "storeys": 1,
+        "open": true,
+        "windows": [],
+        "roof": {
+          "kind": "flat"
+        },
+        "pieces": [
+          {
+            "id": "mantle-0",
+            "piece": "mantle",
+            "x": 6,
+            "y": 5,
+            "up": 4.1,
+            "turn": 0
+          },
+          {
+            "id": "veil-1",
+            "piece": "veil",
+            "x": 6,
+            "y": 5,
+            "up": 5.12,
+            "turn": 0
+          },
+          {
+            "id": "altar-2",
+            "piece": "altar",
+            "x": 6,
+            "y": 5,
+            "up": 6.42,
+            "turn": 0
+          },
+          {
+            "id": "eclipse-3",
+            "piece": "eclipse",
+            "x": 6,
+            "y": 5,
+            "up": 7.23,
+            "turn": 0
+          },
+          {
+            "id": "heart-4",
+            "piece": "heart",
+            "x": 6,
+            "y": 5,
+            "up": 7.99,
+            "turn": 0
+          }
+        ]
+      },
+      {
+        "id": "peristyle",
+        "name": "Inclined colonnade",
+        "width": 12,
+        "depth": 10,
+        "storeys": 1,
+        "open": true,
+        "windows": [],
+        "roof": {
+          "kind": "flat"
+        },
+        "pieces": [
+          {
+            "id": "pilgrim-0",
+            "piece": "pilgrim",
+            "x": 1.08,
+            "y": 3.65,
+            "up": 0,
+            "turn": 0
+          },
+          {
+            "id": "pilgrim-1",
+            "piece": "pilgrim",
+            "x": 1.08,
+            "y": 6.35,
+            "up": 0,
+            "turn": 0
+          },
+          {
+            "id": "pilgrim-2",
+            "piece": "pilgrim",
+            "x": 2.72,
+            "y": 2.05,
+            "up": 0,
+            "turn": 0
+          },
+          {
+            "id": "pilgrim-3",
+            "piece": "pilgrim",
+            "x": 2.72,
+            "y": 7.95,
+            "up": 0,
+            "turn": 0
+          },
+          {
+            "id": "pilgrim-4",
+            "piece": "pilgrim",
+            "x": 10.92,
+            "y": 3.65,
+            "up": 0,
+            "turn": 2
+          },
+          {
+            "id": "pilgrim-5",
+            "piece": "pilgrim",
+            "x": 10.92,
+            "y": 6.35,
+            "up": 0,
+            "turn": 2
+          },
+          {
+            "id": "pilgrim-6",
+            "piece": "pilgrim",
+            "x": 9.28,
+            "y": 2.05,
+            "up": 0,
+            "turn": 2
+          },
+          {
+            "id": "pilgrim-7",
+            "piece": "pilgrim",
+            "x": 9.28,
+            "y": 7.95,
+            "up": 0,
+            "turn": 2
+          }
+        ]
+      },
+      {
+        "id": "sanctum",
+        "name": "Inner portal",
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "open": true,
+        "windows": [],
+        "roof": {
+          "kind": "flat"
+        },
+        "pieces": [
+          {
+            "id": "threshold-0",
+            "piece": "threshold",
+            "x": 2,
+            "y": 1,
+            "up": 0,
+            "turn": 0
+          }
+        ]
+      },
+      {
+        "id": "votive",
+        "name": "Floating offering",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "open": true,
+        "windows": [],
+        "roof": {
+          "kind": "flat"
+        },
+        "pieces": [
+          {
+            "id": "votive-0",
+            "piece": "votive",
+            "x": 1,
+            "y": 1,
+            "up": 0,
+            "turn": 0
+          }
+        ]
+      },
+      {
+        "id": "approach",
+        "name": "Processional path",
+        "width": 4,
+        "depth": 5,
+        "storeys": 1,
+        "open": true,
+        "windows": [],
+        "roof": {
+          "kind": "flat"
+        },
+        "pieces": [
+          {
+            "id": "procession-0",
+            "piece": "procession",
+            "x": 2,
+            "y": 0.5,
+            "up": 0,
+            "turn": 0
+          }
+        ]
+      },
+      {
+        "id": "shade-porch",
+        "name": "Porch of the wandering shade",
+        "width": 3,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "shade_post-0",
+            "piece": "shade_post",
+            "x": 0.35,
+            "y": 1.68,
+            "up": 0
+          },
+          {
+            "id": "shade_post-1",
+            "piece": "shade_post",
+            "x": 2.65,
+            "y": 1.68,
+            "up": 0
+          },
+          {
+            "id": "porch_band-2",
+            "piece": "porch_band",
+            "x": 1.5,
+            "y": 1,
+            "up": 2.36
+          },
+          {
+            "id": "psyche-3",
+            "piece": "psyche",
+            "x": 1.5,
+            "y": 1,
+            "up": 2.79
+          }
+        ]
+      },
+      {
+        "id": "ossuary",
+        "name": "Urn roof for a 3-tile-high tomb",
+        "width": 5,
+        "depth": 5,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "tomb_cap-0",
+            "piece": "tomb_cap",
+            "x": 2.5,
+            "y": 2.5,
+            "up": 3
+          },
+          {
+            "id": "lekythos-1",
+            "piece": "lekythos",
+            "x": 2.5,
+            "y": 2.5,
+            "up": 3.43
+          }
+        ]
+      },
+      {
+        "id": "urn",
+        "name": "Lidded ash urn",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "ash_urn-0",
+            "piece": "ash_urn",
+            "x": 1,
+            "y": 1,
+            "up": 0
+          }
+        ]
+      },
+      {
+        "id": "stoa",
+        "name": "Four-column stoa",
+        "width": 9,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "doric-0",
+            "piece": "doric",
+            "x": 0.75,
+            "y": 1,
+            "up": 0
+          },
+          {
+            "id": "doric-1",
+            "piece": "doric",
+            "x": 3,
+            "y": 1,
+            "up": 0
+          },
+          {
+            "id": "doric-2",
+            "piece": "doric",
+            "x": 6,
+            "y": 1,
+            "up": 0
+          },
+          {
+            "id": "doric-3",
+            "piece": "doric",
+            "x": 8.25,
+            "y": 1,
+            "up": 0
+          },
+          {
+            "id": "stoa_band-4",
+            "piece": "stoa_band",
+            "x": 4.5,
+            "y": 1,
+            "up": 3.2
+          }
+        ]
+      },
+      {
+        "id": "scales",
+        "name": "Pavement of the judges",
+        "width": 5,
+        "depth": 3,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "dikasterion-0",
+            "piece": "dikasterion",
+            "x": 2.5,
+            "y": 1.5,
+            "up": 0
+          }
+        ]
+      },
+      {
+        "id": "flame",
+        "name": "Tripod of eternal fire",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "tripod-0",
+            "piece": "tripod",
+            "x": 1,
+            "y": 1,
+            "up": 0
+          }
+        ]
+      }
+    ],
+    "pieceTags": {
+      "ornateDoor": "wealthy",
+      "glazedWindow": "wealthy",
+      "acroterion": "judicial"
+    }
+  },
+  "roomKinds": [
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "rules": [
+        {
+          "id": "bed",
+          "tag": "bed",
+          "count": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "chest",
+          "tag": "chest",
+          "count": [
+            1,
+            1
+          ],
+          "near": "bed"
+        },
+        {
+          "id": "back-row",
+          "tag": "back-row",
+          "count": [
+            1,
+            1
+          ],
+          "perWall": 5
+        },
+        {
+          "id": "bench",
+          "tag": "bench",
+          "count": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "over-bed",
+          "tag": "painting",
+          "count": [
+            0,
+            1
+          ],
+          "near": "bed"
+        },
+        {
+          "id": "wall-decor",
+          "tag": "wall-decor",
+          "count": [
+            1,
+            1
+          ],
+          "perWall": 3
+        },
+        {
+          "id": "fillers",
+          "tag": "filler",
+          "count": [
+            0,
+            1
+          ],
+          "perTiles": 20
+        },
+        {
+          "id": "rug",
+          "tag": "rug",
+          "count": [
+            0,
+            1
+          ],
+          "near": "bed"
+        }
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "rules": [
+        {
+          "id": "oven",
+          "tag": "oven",
+          "count": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "counter",
+          "tag": "counter",
+          "count": [
+            1,
+            1
+          ],
+          "perWall": 6
+        },
+        {
+          "id": "flour",
+          "tag": "sack",
+          "count": [
+            1,
+            2
+          ],
+          "onlyIn": "baker",
+          "near": "oven"
+        },
+        {
+          "id": "barrels",
+          "tag": "barrel",
+          "count": [
+            0,
+            1
+          ],
+          "perTiles": 30,
+          "near": "oven"
+        },
+        {
+          "id": "sacks",
+          "tag": "sack",
+          "count": [
+            0,
+            1
+          ],
+          "perTiles": 40,
+          "near": "oven"
+        },
+        {
+          "id": "table",
+          "tag": "dining",
+          "count": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "cupboard",
+          "tag": "cupboard",
+          "count": [
+            0,
+            1
+          ],
+          "perWall": 6
+        },
+        {
+          "id": "over-oven",
+          "tag": "herbs",
+          "count": [
+            1,
+            1
+          ],
+          "near": "oven"
+        },
+        {
+          "id": "milk",
+          "tag": "bucket",
+          "count": [
+            1,
+            1
+          ],
+          "onlyIn": "dairy"
+        },
+        {
+          "id": "fish-crate",
+          "tag": "crate",
+          "count": [
+            1,
+            1
+          ],
+          "onlyIn": "fish"
+        },
+        {
+          "id": "wine-crate",
+          "tag": "crate",
+          "count": [
+            0,
+            1
+          ],
+          "onlyIn": "wine"
+        },
+        {
+          "id": "wall-decor",
+          "tag": "wall-decor",
+          "count": [
+            1,
+            1
+          ],
+          "perWall": 3
+        },
+        {
+          "id": "fillers",
+          "tag": "filler",
+          "count": [
+            0,
+            1
+          ],
+          "perTiles": 20,
+          "spread": true
+        },
+        {
+          "id": "doormat",
+          "tag": "doormat",
+          "count": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ossuary",
+      "name": "Urn chamber",
+      "rules": [
+        {
+          "id": "amphora",
+          "tag": "amphora",
+          "count": [
+            2,
+            4
+          ],
+          "spread": true
+        },
+        {
+          "id": "chest",
+          "tag": "chest",
+          "count": [
+            0,
+            1
+          ],
+          "spread": true
+        },
+        {
+          "id": "wall-decor",
+          "tag": "wall-decor",
+          "count": [
+            1,
+            2
+          ],
+          "spread": true
+        }
+      ]
+    },
+    {
+      "id": "tribunal",
+      "name": "Tribunal",
+      "rules": [
+        {
+          "id": "bench",
+          "tag": "bench",
+          "count": [
+            2,
+            4
+          ],
+          "spread": true
+        },
+        {
+          "id": "painting",
+          "tag": "painting",
+          "count": [
+            1,
+            2
+          ],
+          "spread": true
+        },
+        {
+          "id": "rug",
+          "tag": "rug",
+          "count": [
+            1,
+            1
+          ],
+          "spread": true
+        }
+      ]
+    }
+  ]
+}

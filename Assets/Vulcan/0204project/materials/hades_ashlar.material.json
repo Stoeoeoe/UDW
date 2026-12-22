@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "id": "hades:ashlar",
+  "name": "Hades \u00b7 Ashlar",
+  "category": "structure",
+  "texture": "materials/hades_ashlar.png",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

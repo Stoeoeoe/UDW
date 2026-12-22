@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "id": "hades:copper",
+  "name": "Hades \u00b7 Copper",
+  "category": "structure",
+  "texture": "materials/hades_copper.png",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

@@ -1,0 +1,1447 @@
+{
+  "version": 1,
+  "pixelsPerTile": 16,
+  "unitsPerTile": 1,
+  "upAxis": "Y",
+  "blend": "blender~/pieces.blend",
+  "geometry": [
+    {
+      "id": "exterior_wall",
+      "category": "wall",
+      "file": "geometry/exterior_wall.glb",
+      "material": "hades:basalt",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.2
+        ],
+        [
+          2.0,
+          3.0,
+          0.2
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.4
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "interior_wall",
+      "category": "wall",
+      "file": "geometry/interior_wall.glb",
+      "material": "hades:basalt",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.1
+        ],
+        [
+          2.0,
+          3.0,
+          0.1
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        3.0,
+        0.2
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "floor_slab",
+      "category": "structure",
+      "file": "geometry/floor_slab.glb",
+      "material": "hades:ferry",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -2.0
+        ],
+        [
+          2.0,
+          0.2,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.2,
+        4.0
+      ],
+      "triangles": 12
+    },
+    {
+      "id": "stairs",
+      "category": "structure",
+      "file": "geometry/stairs.glb",
+      "material": "hades:ashlar",
+      "bounds": [
+        [
+          -0.7,
+          0.0,
+          -1.2
+        ],
+        [
+          0.7,
+          1.5,
+          1.2
+        ]
+      ],
+      "sizeTiles": [
+        1.4,
+        1.5,
+        2.4
+      ],
+      "triangles": 52
+    },
+    {
+      "id": "eave_trim",
+      "category": "structure",
+      "file": "geometry/eave_trim.glb",
+      "material": "hades:iron",
+      "bounds": [
+        [
+          -0.2,
+          0.0,
+          -2.0
+        ],
+        [
+          0.2,
+          0.4,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        0.4,
+        0.4,
+        4.0
+      ],
+      "triangles": 20
+    },
+    {
+      "id": "copper_rake",
+      "category": "structure",
+      "file": "geometry/copper_rake.glb",
+      "material": "hades:copper",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -0.145
+        ],
+        [
+          2.0,
+          0.2275,
+          0.145
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.2275,
+        0.29
+      ],
+      "triangles": 24
+    },
+    {
+      "id": "mantle",
+      "category": "structure",
+      "file": "geometry/mantle.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -5.98,
+          0.0,
+          -4.38
+        ],
+        [
+          5.98,
+          0.667,
+          4.38
+        ]
+      ],
+      "sizeTiles": [
+        11.96,
+        0.667,
+        8.76
+      ],
+      "triangles": 1064
+    },
+    {
+      "id": "veil",
+      "category": "structure",
+      "file": "geometry/veil.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -5.25,
+          0.0,
+          -3.825
+        ],
+        [
+          5.25,
+          0.905,
+          3.825
+        ]
+      ],
+      "sizeTiles": [
+        10.5,
+        0.905,
+        7.65
+      ],
+      "triangles": 140
+    },
+    {
+      "id": "altar",
+      "category": "structure",
+      "file": "geometry/altar.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -3.69,
+          0.0,
+          -2.6
+        ],
+        [
+          3.69,
+          0.81,
+          2.6
+        ]
+      ],
+      "sizeTiles": [
+        7.38,
+        0.81,
+        5.2
+      ],
+      "triangles": 140
+    },
+    {
+      "id": "pilgrim",
+      "category": "structure",
+      "file": "geometry/pilgrim.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.78,
+          0.0,
+          -0.75
+        ],
+        [
+          1.415,
+          4.1,
+          0.75
+        ]
+      ],
+      "sizeTiles": [
+        2.195,
+        4.1,
+        1.5
+      ],
+      "triangles": 544
+    },
+    {
+      "id": "threshold",
+      "category": "structure",
+      "file": "geometry/threshold.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -2.03,
+          0.0,
+          -0.675
+        ],
+        [
+          2.03,
+          4.1,
+          0.69
+        ]
+      ],
+      "sizeTiles": [
+        4.06,
+        4.1,
+        1.365
+      ],
+      "triangles": 616
+    },
+    {
+      "id": "eclipse",
+      "category": "structure",
+      "file": "geometry/eclipse.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -1.972329,
+          -0.022329,
+          -0.24
+        ],
+        [
+          1.972329,
+          3.922329,
+          0.24
+        ]
+      ],
+      "sizeTiles": [
+        3.944659,
+        3.944658,
+        0.48
+      ],
+      "triangles": 1536
+    },
+    {
+      "id": "heart",
+      "category": "structure",
+      "file": "geometry/heart.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.675,
+          0.0,
+          -0.535
+        ],
+        [
+          0.675,
+          2.38,
+          0.535
+        ]
+      ],
+      "sizeTiles": [
+        1.35,
+        2.38,
+        1.07
+      ],
+      "triangles": 180
+    },
+    {
+      "id": "votive",
+      "category": "structure",
+      "file": "geometry/votive.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.66,
+          0.0,
+          -0.66
+        ],
+        [
+          0.66,
+          2.87,
+          0.66
+        ]
+      ],
+      "sizeTiles": [
+        1.32,
+        2.87,
+        1.32
+      ],
+      "triangles": 172
+    },
+    {
+      "id": "procession",
+      "category": "structure",
+      "file": "geometry/procession.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -1.95,
+          0.0,
+          -0.39
+        ],
+        [
+          1.95,
+          0.132,
+          3.67
+        ]
+      ],
+      "sizeTiles": [
+        3.9,
+        0.132,
+        4.06
+      ],
+      "triangles": 420
+    },
+    {
+      "id": "psyche",
+      "category": "structure",
+      "file": "geometry/psyche.glb",
+      "texture": "painted/psyche.png",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -1.0
+        ],
+        [
+          1.5,
+          0.11,
+          1.0
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        0.11,
+        2.0
+      ],
+      "triangles": 28
+    },
+    {
+      "id": "lekythos",
+      "category": "structure",
+      "file": "geometry/lekythos.glb",
+      "texture": "painted/lekythos.png",
+      "bounds": [
+        [
+          -2.0,
+          0.0,
+          -2.0
+        ],
+        [
+          2.0,
+          0.12,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        4.0,
+        0.12,
+        4.0
+      ],
+      "triangles": 28
+    },
+    {
+      "id": "dikasterion",
+      "category": "structure",
+      "file": "geometry/dikasterion.glb",
+      "texture": "painted/dikasterion.png",
+      "bounds": [
+        [
+          -2.5,
+          0.0,
+          -1.5
+        ],
+        [
+          2.5,
+          0.055,
+          1.5
+        ]
+      ],
+      "sizeTiles": [
+        5.0,
+        0.055,
+        3.0
+      ],
+      "triangles": 28
+    },
+    {
+      "id": "doric",
+      "category": "structure",
+      "file": "geometry/doric.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.531,
+          0.0,
+          -0.531
+        ],
+        [
+          0.531,
+          3.2,
+          0.531
+        ]
+      ],
+      "sizeTiles": [
+        1.062,
+        3.2,
+        1.062
+      ],
+      "triangles": 396
+    },
+    {
+      "id": "shade_post",
+      "category": "structure",
+      "file": "geometry/shade_post.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.2478,
+          0.0,
+          -0.2478
+        ],
+        [
+          0.2478,
+          2.36,
+          0.2478
+        ]
+      ],
+      "sizeTiles": [
+        0.4956,
+        2.36,
+        0.4956
+      ],
+      "triangles": 396
+    },
+    {
+      "id": "porch_band",
+      "category": "structure",
+      "file": "geometry/porch_band.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -1.5,
+          0.0,
+          -1.0
+        ],
+        [
+          1.5,
+          0.43,
+          1.0
+        ]
+      ],
+      "sizeTiles": [
+        3.0,
+        0.43,
+        2.0
+      ],
+      "triangles": 84
+    },
+    {
+      "id": "tomb_cap",
+      "category": "structure",
+      "file": "geometry/tomb_cap.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -2.5,
+          0.0,
+          -2.5
+        ],
+        [
+          2.5,
+          0.43,
+          2.5
+        ]
+      ],
+      "sizeTiles": [
+        5.0,
+        0.43,
+        5.0
+      ],
+      "triangles": 84
+    },
+    {
+      "id": "stoa_band",
+      "category": "structure",
+      "file": "geometry/stoa_band.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -4.5,
+          0.0,
+          -0.75
+        ],
+        [
+          4.5,
+          0.47,
+          0.75
+        ]
+      ],
+      "sizeTiles": [
+        9.0,
+        0.47,
+        1.5
+      ],
+      "triangles": 616
+    },
+    {
+      "id": "ash_urn",
+      "category": "structure",
+      "file": "geometry/ash_urn.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.755,
+          0.0,
+          -0.64
+        ],
+        [
+          0.755,
+          1.93,
+          0.64
+        ]
+      ],
+      "sizeTiles": [
+        1.51,
+        1.93,
+        1.28
+      ],
+      "triangles": 452
+    },
+    {
+      "id": "tripod",
+      "category": "structure",
+      "file": "geometry/tripod.glb",
+      "texture": "painted/forge.png",
+      "bounds": [
+        [
+          -0.625,
+          0.0,
+          -0.625
+        ],
+        [
+          0.625,
+          2.16,
+          0.625
+        ]
+      ],
+      "sizeTiles": [
+        1.25,
+        2.16,
+        1.25
+      ],
+      "triangles": 300
+    },
+    {
+      "id": "roof_ridge",
+      "category": "roof",
+      "file": "geometry/roof_ridge.glb",
+      "material": "hades:cap",
+      "bounds": [
+        [
+          -0.3,
+          0.0,
+          -2.0
+        ],
+        [
+          0.3,
+          0.3,
+          2.0
+        ]
+      ],
+      "sizeTiles": [
+        0.6,
+        0.3,
+        4.0
+      ],
+      "triangles": 84
+    },
+    {
+      "id": "door_surround_styx",
+      "category": "door_surround",
+      "file": "geometry/door_surround_styx.glb",
+      "material": "hades:ashlar",
+      "bounds": [
+        [
+          -0.8125,
+          0.0,
+          -0.0625
+        ],
+        [
+          0.8125,
+          2.6875,
+          0.4375
+        ]
+      ],
+      "sizeTiles": [
+        1.625,
+        2.6875,
+        0.5
+      ],
+      "triangles": 132,
+      "boxes": [
+        {
+          "material": "hades:ashlar",
+          "min": [
+            -0.75,
+            0.0,
+            -0.0625
+          ],
+          "max": [
+            0.75,
+            0.1875,
+            0.4375
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            -0.6875,
+            0.1875,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.1875
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            0.5,
+            0.1875,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            2.3125,
+            0.1875
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.75,
+            2.1875,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            2.3125,
+            0.25
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            0.5,
+            2.1875,
+            -0.0625
+          ],
+          "max": [
+            0.75,
+            2.3125,
+            0.25
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.695,
+            2.23,
+            0.205
+          ],
+          "max": [
+            -0.505,
+            2.39,
+            0.355
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            0.505,
+            2.23,
+            0.205
+          ],
+          "max": [
+            0.695,
+            2.39,
+            0.355
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            -0.8125,
+            2.3125,
+            -0.0625
+          ],
+          "max": [
+            0.8125,
+            2.5,
+            0.25
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.11,
+            2.32,
+            0.205
+          ],
+          "max": [
+            0.11,
+            2.59,
+            0.375
+          ]
+        },
+        {
+          "material": "hades:obol",
+          "min": [
+            -0.6875,
+            2.5,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            2.625,
+            0.1875
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.5625,
+            2.625,
+            -0.0625
+          ],
+          "max": [
+            0.5625,
+            2.6875,
+            0.25
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          3,
+          34
+        ]
+      }
+    },
+    {
+      "id": "window_surround_styx",
+      "category": "window_surround",
+      "file": "geometry/window_surround_styx.glb",
+      "material": "hades:copper",
+      "bounds": [
+        [
+          -0.695,
+          -0.1875,
+          -0.0625
+        ],
+        [
+          0.695,
+          1.27,
+          0.315
+        ]
+      ],
+      "sizeTiles": [
+        1.39,
+        1.4575,
+        0.3775
+      ],
+      "triangles": 84,
+      "boxes": [
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.6875,
+            -0.1875,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            0.0,
+            0.1875
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            -0.625,
+            0.0,
+            -0.0625
+          ],
+          "max": [
+            -0.5,
+            1.0,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            0.5,
+            0.0,
+            -0.0625
+          ],
+          "max": [
+            0.625,
+            1.0,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.695,
+            0.91,
+            0.145
+          ],
+          "max": [
+            -0.505,
+            1.07,
+            0.295
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            0.505,
+            0.91,
+            0.145
+          ],
+          "max": [
+            0.695,
+            1.07,
+            0.295
+          ]
+        },
+        {
+          "material": "hades:obol",
+          "min": [
+            -0.6875,
+            1.0,
+            -0.0625
+          ],
+          "max": [
+            0.6875,
+            1.25,
+            0.1875
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.11,
+            1.0,
+            0.145
+          ],
+          "max": [
+            0.11,
+            1.27,
+            0.315
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          -8,
+          8
+        ],
+        "y": [
+          0,
+          16
+        ]
+      }
+    },
+    {
+      "id": "merlon_styx",
+      "category": "merlon",
+      "file": "geometry/merlon_styx.glb",
+      "material": "hades:iron",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          -0.125
+        ],
+        [
+          0.75,
+          0.5,
+          0.125
+        ]
+      ],
+      "sizeTiles": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "triangles": 48,
+      "boxes": [
+        {
+          "material": "hades:iron",
+          "min": [
+            0.0,
+            0.0,
+            -0.125
+          ],
+          "max": [
+            0.75,
+            0.125,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            0.0625,
+            0.125,
+            -0.125
+          ],
+          "max": [
+            0.6875,
+            0.25,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            0.1875,
+            0.25,
+            -0.125
+          ],
+          "max": [
+            0.5625,
+            0.375,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            0.3125,
+            0.375,
+            -0.125
+          ],
+          "max": [
+            0.4375,
+            0.5,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          0,
+          20
+        ],
+        "repeat": true
+      }
+    },
+    {
+      "id": "railing_styx",
+      "category": "railing",
+      "file": "geometry/railing_styx.glb",
+      "material": "hades:iron",
+      "bounds": [
+        [
+          -0.125,
+          0.0,
+          -0.125
+        ],
+        [
+          0.625,
+          0.75,
+          0.125
+        ]
+      ],
+      "sizeTiles": [
+        0.75,
+        0.75,
+        0.25
+      ],
+      "triangles": 72,
+      "boxes": [
+        {
+          "material": "hades:iron",
+          "min": [
+            -0.125,
+            0.0,
+            -0.125
+          ],
+          "max": [
+            0.625,
+            0.125,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            -0.125,
+            0.125,
+            -0.125
+          ],
+          "max": [
+            0.0,
+            0.75,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:obol",
+          "min": [
+            0.125,
+            0.125,
+            -0.0625
+          ],
+          "max": [
+            0.375,
+            0.375,
+            0.0625
+          ]
+        },
+        {
+          "material": "hades:iron",
+          "min": [
+            0.5,
+            0.125,
+            -0.125
+          ],
+          "max": [
+            0.625,
+            0.75,
+            0.125
+          ]
+        },
+        {
+          "material": "hades:obol",
+          "min": [
+            0.1875,
+            0.375,
+            -0.0625
+          ],
+          "max": [
+            0.3125,
+            0.625,
+            0.0625
+          ]
+        },
+        {
+          "material": "hades:copper",
+          "min": [
+            -0.125,
+            0.625,
+            -0.125
+          ],
+          "max": [
+            0.625,
+            0.75,
+            0.125
+          ]
+        }
+      ],
+      "stretch": {
+        "x": [
+          0,
+          8
+        ],
+        "repeat": true
+      }
+    }
+  ],
+  "sprites": [
+    {
+      "id": "slit",
+      "category": "window",
+      "file": "details/slit.png",
+      "pixels": [
+        10,
+        14
+      ],
+      "sizeTiles": [
+        0.625,
+        0.875
+      ],
+      "anchorPixels": [
+        5,
+        13
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "lancet",
+      "category": "window",
+      "file": "details/lancet.png",
+      "pixels": [
+        14,
+        18
+      ],
+      "sizeTiles": [
+        0.875,
+        1.125
+      ],
+      "anchorPixels": [
+        7,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "inferno",
+      "category": "window",
+      "file": "details/inferno.png",
+      "pixels": [
+        20,
+        26
+      ],
+      "sizeTiles": [
+        1.25,
+        1.625
+      ],
+      "anchorPixels": [
+        10,
+        25
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "grate",
+      "category": "window",
+      "file": "details/grate.png",
+      "pixels": [
+        10,
+        12
+      ],
+      "sizeTiles": [
+        0.625,
+        0.75
+      ],
+      "anchorPixels": [
+        5,
+        11
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "lock",
+      "category": "door",
+      "file": "details/lock.png",
+      "pixels": [
+        12,
+        28
+      ],
+      "sizeTiles": [
+        0.75,
+        1.75
+      ],
+      "anchorPixels": [
+        6,
+        27
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "fork",
+      "category": "ornament",
+      "file": "details/fork.png",
+      "pixels": [
+        8,
+        9
+      ],
+      "sizeTiles": [
+        0.5,
+        0.5625
+      ],
+      "anchorPixels": [
+        4,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "shackle",
+      "category": "ornament",
+      "file": "details/shackle.png",
+      "pixels": [
+        8,
+        11
+      ],
+      "sizeTiles": [
+        0.5,
+        0.6875
+      ],
+      "anchorPixels": [
+        4,
+        10
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "psyche_seal",
+      "category": "ornament",
+      "file": "details/psyche_seal.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "lekythos_seal",
+      "category": "ornament",
+      "file": "details/lekythos_seal.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "dikasterion_seal",
+      "category": "ornament",
+      "file": "details/dikasterion_seal.png",
+      "pixels": [
+        16,
+        16
+      ],
+      "sizeTiles": [
+        1.0,
+        1.0
+      ],
+      "anchorPixels": [
+        8,
+        15
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "wick",
+      "category": "ornament",
+      "file": "details/wick.png",
+      "pixels": [
+        8,
+        9
+      ],
+      "sizeTiles": [
+        0.5,
+        0.5625
+      ],
+      "anchorPixels": [
+        4,
+        8
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "mourning",
+      "category": "ornament",
+      "file": "details/mourning.png",
+      "pixels": [
+        12,
+        11
+      ],
+      "sizeTiles": [
+        0.75,
+        0.6875
+      ],
+      "anchorPixels": [
+        6,
+        10
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "bronze_gate",
+      "category": "door",
+      "file": "details/bronze_gate.png",
+      "pixels": [
+        12,
+        28
+      ],
+      "sizeTiles": [
+        0.75,
+        1.75
+      ],
+      "anchorPixels": [
+        6,
+        27
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    },
+    {
+      "id": "amber_screen",
+      "category": "window",
+      "file": "details/amber_screen.png",
+      "pixels": [
+        14,
+        18
+      ],
+      "sizeTiles": [
+        0.875,
+        1.125
+      ],
+      "anchorPixels": [
+        7,
+        17
+      ],
+      "placement": "wall",
+      "filter": "nearest"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "ridge_cap",
+      "points": [
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.155,
+          0.125
+        ],
+        [
+          -0.155,
+          0.125
+        ],
+        [
+          -0.25,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "saddle",
+      "points": [
+        [
+          0.5,
+          0.0
+        ],
+        [
+          0.3,
+          0.3
+        ],
+        [
+          -0.3,
+          0.3
+        ],
+        [
+          -0.5,
+          0.0
+        ]
+      ]
+    }
+  ]
+}
