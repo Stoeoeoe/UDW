@@ -1,0 +1,8 @@
+{
+  "mapId": "base:test_island_backup",
+  "pixelsPerTile": 16,
+  "heights": {
+    "x": 0,
+    "z": -36
+  }
+}

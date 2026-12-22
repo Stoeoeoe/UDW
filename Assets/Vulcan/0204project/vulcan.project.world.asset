@@ -93,11 +93,7 @@ MonoBehaviour:
     mapPrefab: {fileID: 3945316462323117631, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
     locationData: {fileID: 447913706122126786, guid: 2ac353c0d644e7d4fa00552065213915, type: 3}
     sourceAssetGuid: 2ac353c0d644e7d4fa00552065213915
-  - mapId: base:wilderness-island-seed-107
-    mapPrefab: {fileID: -2393957662104001157, guid: 0633e968a09132041b011e9758ed82a6, type: 3}
-    locationData: {fileID: 447913706122126786, guid: 0633e968a09132041b011e9758ed82a6, type: 3}
-    sourceAssetGuid: 0633e968a09132041b011e9758ed82a6
-  - mapId: base:wilderness-island-seed-44
-    mapPrefab: {fileID: 5968304945559753475, guid: 1e52cf228c96c34458307d85e63174ae, type: 3}
-    locationData: {fileID: 447913706122126786, guid: 1e52cf228c96c34458307d85e63174ae, type: 3}
-    sourceAssetGuid: 1e52cf228c96c34458307d85e63174ae
+  - mapId: base:test_island_backup
+    mapPrefab: {fileID: -94277571676866294, guid: 9af3a73df0a26f94c9c49c71107ddd65, type: 3}
+    locationData: {fileID: 447913706122126786, guid: 9af3a73df0a26f94c9c49c71107ddd65, type: 3}
+    sourceAssetGuid: 9af3a73df0a26f94c9c49c71107ddd65

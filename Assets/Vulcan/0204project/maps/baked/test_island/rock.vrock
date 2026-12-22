@@ -2,7 +2,7 @@
   "mapId": "base:test_island",
   "pixelsPerTile": 16,
   "heights": {
-    "x": 5,
-    "z": -20
+    "x": 0,
+    "z": -32
   }
 }
