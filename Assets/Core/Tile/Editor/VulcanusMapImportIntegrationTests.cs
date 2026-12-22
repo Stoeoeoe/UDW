@@ -116,6 +116,7 @@ namespace Core.Tile.Editor
             AssetDatabase.CreateAsset(_catalog, _root + "/fixture.project.world.asset");
 
             _mapJson = JObject.Parse(@"{
+                'format':'indoor',
                 'id':'test:map', 'name':'A display name', 'width':4, 'height':4,
                 'tilesetRefs':['test:tiles'],
                 'metadata':{'id':'override:forbidden','scenePath':'wrong','locationType':'Indoor','muteWeatherAudio':true},
@@ -126,10 +127,8 @@ namespace Core.Tile.Editor
                         {'id':'chair-2','objectId':'test:chair','x':32,'y':16}]}
                 ],
                 'entities':[{'id':'crate-1','typeId':'test:crate','position':[16,32],'rotation':90,'properties':{'prefabId':'wrong:identity'}}],
-                'spatialPrimitives':{
-                    'anchors':[{'id':'entry','position':[16,16],'facing':[0,-1]}],
-                    'triggers':[{'id':'door','shape':'rectangle','position':[32,32],'size':[16,16]}]
-                },
+                'anchors':[{'id':'entry','position':[16,16],'facing':[0,-1]}],
+                'triggers':[{'id':'door','shape':'rectangle','position':[32,32],'size':[16,16]}],
                 'locationLinks':[{'id':'exit','triggerId':'door','targetMapId':'test:target','targetAnchorId':'spawn'}]
             }");
             _mapJson["entities"][0]["typeId"] = _sourcePrefabId;
@@ -209,29 +208,20 @@ namespace Core.Tile.Editor
         }
 
         [Test]
-        public void BakedIslandRoadsImportApartFromTheGroundWithTheirCurvesAndFades()
+        public void OutdoorRoadsImportWithTheirCurvesAndFades()
         {
-            _mapJson["layers"] = JArray.Parse(@"[
-                {'id':'island-terrain','name':'Terrain','kind':'terrain','data':[[0]],'terrainData':[['grass','grass','grass','grass']],'terrainPalette':['grass']},
-                {'id':'island-roads','name':'Roads','kind':'terrain','data':[[0]],'terrainData':[[null,'dirt',null,null]]}
-            ]");
-            _mapJson["spatialPrimitives"]["paths"] = JArray.Parse(@"[
+            UseOutdoorGround();
+            _mapJson["roads"] = JArray.Parse(@"[
                 {'id':'road-1','name':'Track','points':[[0.5,1.25],[3,0.5]],'closed':false,'width':1,
-                 'tags':['island-road','surface:dirt','fades-out','look:patchy']},
-                {'id':'trail-1','name':'Trail','points':[[0,0],[1,1]],'closed':false,'width':2,'tags':['island-road']},
-                {'id':'other','name':'Patrol','points':[[0,0],[1,1]],'closed':false,'tags':[]}
+                 'terrainId':'dirt','fadesOut':true,'patchy':true}
             ]");
             var map = ImportMap();
 
-            // Only the road with a surface is a painted curve; its points turn to run north from the south-west corner.
             var road = map.Roads.Single();
             Assert.That(road.terrainId, Is.EqualTo("dirt"));
             Assert.That(road.width, Is.EqualTo(1));
             Assert.That(road.points, Is.EqualTo(new[] { new Vector2(0.5f, 2.75f), new Vector2(3, 3.5f) }));
             Assert.That(road.fadesOut && road.patchy && !road.fadesIn, Is.True);
-            // The roads layer's tiles stay apart from the ground's.
-            Assert.That(map.RoadCells.Select(cell => (cell.x, cell.y, cell.terrainId)), Is.EqualTo(new[] { (1, 3, "dirt") }));
-            Assert.That(map.TerrainCells.All(cell => cell.terrainId == "grass"), Is.True);
         }
 
         [Test]
@@ -251,10 +241,12 @@ namespace Core.Tile.Editor
         /// <summary>Makes the fixture an outdoor map whose ground is dirt throughout, stored as weights.</summary>
         private void UseOutdoorGround()
         {
+            _mapJson["format"] = "outdoor";
             _mapJson["metadata"]["locationType"] = "Outdoor";
-            _mapJson["layers"][0] = JObject.Parse(
-                "{'id':'terrain','name':'Terrain','kind':'terrain','data':[[0]]," +
-                "'groundWeights':{'width':4,'height':4,'cellsPerTile':4,'materials':[{'terrainId':'dirt','rle':[255,256]}]}}");
+            _mapJson.Remove("layers");
+            _mapJson.Remove("tilesetRefs");
+            _mapJson["ground"] = JObject.Parse(
+                "{'width':4,'height':4,'cellsPerTile':4,'materials':[{'terrainId':'dirt','rle':[255,256]}]}");
         }
 
         [Test]
@@ -276,8 +268,6 @@ namespace Core.Tile.Editor
             Assert.That(terrainCells.All(cell => cell.terrainId == "dirt"), Is.True, "Dirt covers most of every tile.");
         }
 
-        [TestCase("terrainData", "still holds terrainData; outdoor ground is stored as weights")]
-        [TestCase("indoor", "which only an outdoor map's main terrain layer has")]
         [TestCase("sum", "ground weights adding up to 200 at cell 1,0")]
         [TestCase("three", "blends 3 terrains at cell 0,0; a cell blends at most two")]
         [TestCase("size", "ground weights for 2x2 tiles, not 4x4")]
@@ -285,13 +275,9 @@ namespace Core.Tile.Editor
         public void InvalidGroundWeightsFailAtTheImportBoundary(string defect, string expected)
         {
             UseOutdoorGround();
-            var ground = (JObject)_mapJson["layers"][0]["groundWeights"];
+            var ground = (JObject)_mapJson["ground"];
             switch (defect)
             {
-                case "terrainData":
-                    _mapJson["layers"][0] = JObject.Parse("{'id':'terrain','name':'Terrain','kind':'terrain','data':[[0]],'terrainData':[['dirt']]}");
-                    break;
-                case "indoor": _mapJson["metadata"]["locationType"] = "Indoor"; break;
                 case "sum": ground["materials"] = JArray.Parse("[{'terrainId':'dirt','rle':[255,1,200,1,255,254]}]"); break;
                 case "three":
                     ground["materials"] = JArray.Parse(@"[
@@ -313,10 +299,9 @@ namespace Core.Tile.Editor
         }
 
         [Test]
-        public void StampsOnAnIndoorMapFailAtTheImportBoundary()
+        public void MissingMapFormatFailsAtTheImportBoundary()
         {
-            _mapJson["layers"].Last!.AddAfterSelf(JObject.Parse(
-                "{'name':'Flowers','kind':'stamp','stamps':[{'id':'patch','tilesetId':'test:tiles','tileX':0,'tileY':0,'width':1,'height':1,'x':1,'y':1}]}"));
+            _mapJson.Remove("format");
             var messages = new List<string>();
             Application.LogCallback capture = (message, stack, type) => messages.Add(message);
             var previous = LogAssert.ignoreFailingMessages;
@@ -324,7 +309,7 @@ namespace Core.Tile.Editor
             Application.logMessageReceived += capture;
             try { WriteAndImport(_mapPath, _mapJson.ToString()); }
             finally { Application.logMessageReceived -= capture; LogAssert.ignoreFailingMessages = previous; }
-            Assert.That(messages.Any(message => message.Contains("places stamps, which lie only on outdoor maps")), Is.True,
+            Assert.That(messages.Any(message => message.Contains("must specify format 'indoor' or 'outdoor'")), Is.True,
                 string.Join("\n", messages));
         }
 
@@ -359,9 +344,9 @@ namespace Core.Tile.Editor
             _mapJson["floors"] = JArray.Parse("[{'id':'ground','name':'Ground floor'},{'id':'upper','name':'Upper floor'}]");
             _mapJson["layers"][1]["floor"] = "ground";
             _mapJson["layers"].Last!.AddAfterSelf(JObject.Parse("{'name':'Upper tiles','kind':'visual','floor':'upper','data':[[0]]}"));
-            _mapJson["spatialPrimitives"]["anchors"].Last!.AddAfterSelf(
+            _mapJson["anchors"].Last!.AddAfterSelf(
                 JObject.Parse("{'id':'landing','floor':'upper','position':[32,16],'facing':[0,1]}"));
-            _mapJson["spatialPrimitives"]["triggers"][0]["floor"] = "ground";
+            _mapJson["triggers"][0]["floor"] = "ground";
         }
 
         [Test]
@@ -396,7 +381,7 @@ namespace Core.Tile.Editor
             AddFloors();
             _mapJson["layers"][0]["floorSurface"] = true;
             _mapJson["layers"].Last!["floorSurface"] = true;
-            _mapJson["spatialPrimitives"]["collisions"] = JArray.Parse(
+            _mapJson["collisions"] = JArray.Parse(
                 "[{'id':'upper-wall','floor':'upper','shape':'rectangle','position':[16,16],'size':[32,16]}]");
             var map = Object.Instantiate(ImportMap().gameObject);
             _views.Add(map);
@@ -465,7 +450,6 @@ namespace Core.Tile.Editor
         }
 
         [TestCase("unknown", "names floor 'attic', which is not one of its floors")]
-        [TestCase("outdoor", "has floors, which only indoor maps can have")]
         [TestCase("persistent", "puts persistent entity 'crate-1' on floor 'upper'")]
         public void InvalidFloorsFailAtTheImportBoundary(string defect, string expected)
         {
@@ -473,7 +457,6 @@ namespace Core.Tile.Editor
             switch (defect)
             {
                 case "unknown": _mapJson["layers"][0]["floor"] = "attic"; break;
-                case "outdoor": _mapJson["metadata"]["locationType"] = "Outdoor"; break;
                 case "persistent": _mapJson["entities"][0]["floor"] = "upper"; break;
             }
             var messages = new List<string>();
@@ -556,7 +539,8 @@ namespace Core.Tile.Editor
             _mapJson["width"] = _mapJson["height"] = 1;
             _mapJson["layers"] = JArray.Parse("[{'name':'Water','kind':'terrain','data':[[0]]}]");
             _mapJson.Remove("entities");
-            _mapJson.Remove("spatialPrimitives");
+            _mapJson.Remove("anchors");
+            _mapJson.Remove("triggers");
             _mapJson.Remove("locationLinks");
             var openWater = ImportMap().GetComponentInChildren<WaterBody>(true);
             Assert.That(SampleShoreline(openWater.Shoreline, new Vector2Int(0, -8)), Is.EqualTo(32));
@@ -609,7 +593,8 @@ namespace Core.Tile.Editor
             _mapJson["height"] = height;
             _mapJson["layers"] = new JArray(layer);
             _mapJson.Remove("entities");
-            _mapJson.Remove("spatialPrimitives");
+            _mapJson.Remove("anchors");
+            _mapJson.Remove("triggers");
             _mapJson.Remove("locationLinks");
         }
 
@@ -1009,6 +994,7 @@ namespace Core.Tile.Editor
             }
             _mapJson = new JObject
             {
+                ["format"] = "indoor",
                 ["id"] = "test:navmap", ["name"] = "Nav", ["width"] = 4, ["height"] = 3,
                 ["metadata"] = new JObject { ["locationType"] = "Indoor" },
                 ["tilesetRefs"] = new JArray("test:nav"),
@@ -1189,7 +1175,7 @@ namespace Core.Tile.Editor
             _extraScenePaths.Add(VulcanusMapScenePostprocessor.GetScenePath(mapPath));
             File.WriteAllText(Absolute(folder + "/fixture.vproj"), Project("cold"));
             File.WriteAllText(Absolute(folder + "/tiles.vts"), "{\"id\":\"test:cold\",\"spriteSheet\":\"../sheet.png\",\"columns\":1,\"tileCount\":1}");
-            File.WriteAllText(Absolute(mapPath), "{\"id\":\"test:cold-map\",\"metadata\":{\"locationType\":\"Indoor\"},\"width\":1,\"height\":1,\"tilesetRefs\":[\"test:cold\"],\"layers\":[{\"kind\":\"terrain\",\"data\":[[0]]}]}");
+            File.WriteAllText(Absolute(mapPath), "{\"format\":\"indoor\",\"id\":\"test:cold-map\",\"metadata\":{\"locationType\":\"Indoor\"},\"width\":1,\"height\":1,\"tilesetRefs\":[\"test:cold\"],\"layers\":[{\"kind\":\"terrain\",\"data\":[[0]]}]}");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(mapPath);
             Assert.That(prefab, Is.Not.Null);
@@ -1318,7 +1304,7 @@ namespace Core.Tile.Editor
             WriteAndImport(_root + "/nested/nested.vproj", Project("nested"));
             // A source move changes ownership to the nearest project. Keep the destination map
             // valid without relying on the original project's entities or tilesets.
-            _mapJson = JObject.Parse("{\"id\":\"test:map\",\"metadata\":{\"locationType\":\"Indoor\"},\"width\":1,\"height\":1}");
+            _mapJson = JObject.Parse("{\"format\":\"indoor\",\"id\":\"test:map\",\"metadata\":{\"locationType\":\"Indoor\"},\"width\":1,\"height\":1}");
             ImportMap();
             var movedPath = _root + "/nested/" + Path.GetFileName(_mapPath);
             Assert.That(AssetDatabase.MoveAsset(_mapPath, movedPath), Is.Empty);

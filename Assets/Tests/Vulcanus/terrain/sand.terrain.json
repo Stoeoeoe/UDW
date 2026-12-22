@@ -7,7 +7,6 @@
   ],
   "edgePriority": 0,
   "tiles": "assets/terrain/SandTiles.png",
-  "farmable": false,
   "scatter": [
     {
       "stamps": "assets/terrain/TestDetails.png",

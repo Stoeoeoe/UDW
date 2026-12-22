@@ -2,11 +2,8 @@
   "id": "test:terrain",
   "edgeWidth": 2,
   "edgeRoughness": 0.5,
-  "tilledTiles": "assets/terrain/TilledTiles.png",
-  "wateredTiles": "assets/terrain/WateredTiles.png",
   "rimTint": "#B8BDDB",
   "beachSlope": 22,
-  "farmlandEdgeTint": "#998C8C",
   "surfaces": [
     "terrain/sand.terrain.json",
     "terrain/dirt.terrain.json",

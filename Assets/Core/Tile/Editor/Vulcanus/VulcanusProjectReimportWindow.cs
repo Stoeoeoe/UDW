@@ -746,7 +746,7 @@ namespace Core.Tile.Editor.Vulcanus
             SourceEntry source,
             Dictionary<string, EntitySummaryBuilder> entityBuilders)
         {
-            var dto = VulcanusImportHelpers.LoadDto<MapDto>(source.AbsolutePath);
+            var dto = MapDtoLoader.Load(source.AbsolutePath);
             var mapId = !string.IsNullOrWhiteSpace(dto.Id) ? dto.Id : VulcanusImportHelpers.GetBaseName(source.AbsolutePath);
             var mapName = !string.IsNullOrWhiteSpace(dto.Name) ? dto.Name : mapId;
             var instances = EnumerateEntities(dto).ToArray();
@@ -766,7 +766,8 @@ namespace Core.Tile.Editor.Vulcanus
             }
 
             source.EntityCount = instances.Length;
-            source.SummaryText = $"{instances.Length} placed entit{(instances.Length == 1 ? "y" : "ies")}, {dto.Layers.Count} layer(s), {dto.Width}x{dto.Height}.";
+            var formatLabel = dto is IndoorMapDto indoorDto ? $"indoor, {indoorDto.Layers.Count} layer(s)" : "outdoor";
+            source.SummaryText = $"{instances.Length} placed entit{(instances.Length == 1 ? "y" : "ies")}, {formatLabel}, {dto.Width}x{dto.Height}.";
             summary.TotalEntityInstances += instances.Length;
             summary.Maps.Add(new MapSummary(mapId, mapName, dto.Width, dto.Height, entityTypeIds.OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToArray(), source));
         }
@@ -785,7 +786,7 @@ namespace Core.Tile.Editor.Vulcanus
             source.SummaryText = $"Item '{itemName}', class '{classId}', category '{dto.Category ?? "none"}'.";
         }
 
-        private static IEnumerable<EntityInstanceDto> EnumerateEntities(MapDto map)
+        private static IEnumerable<EntityInstanceDto> EnumerateEntities(MapBaseDto map)
         {
             if (map == null)
                 yield break;
@@ -794,7 +795,8 @@ namespace Core.Tile.Editor.Vulcanus
                 if (entity != null)
                     yield return entity;
 
-            foreach (var layer in map.Layers ?? new List<LayerDto>())
+            if (map is IndoorMapDto indoor)
+                foreach (var layer in indoor.Layers ?? new List<LayerDto>())
             {
                 foreach (var entity in layer.Entities ?? new List<EntityInstanceDto>())
                     if (entity != null)

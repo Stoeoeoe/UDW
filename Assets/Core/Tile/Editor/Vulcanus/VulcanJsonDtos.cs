@@ -137,23 +137,80 @@ namespace Core.Tile.Editor.Vulcanus
 
     // ── Map ───────────────────────────────────────────────────────────────────
 
-    internal class MapDto
+    /// <summary>Shared location envelope for both indoor and outdoor `.vmap` files.</summary>
+    internal abstract class MapBaseDto
     {
+        [JsonProperty("format")] public string Format { get; set; }
         [JsonProperty("version")] public int Version { get; set; } = 1;
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("name")] public string Name { get; set; }
         [JsonProperty("width")] public int Width { get; set; } = 1;
         [JsonProperty("height")] public int Height { get; set; } = 1;
+        [JsonProperty("folderPath")] public string FolderPath { get; set; } = "";
+        [JsonProperty("metadata")] public MapMetadataDto Metadata { get; set; }
+        [JsonProperty("anchors")] public List<AnchorDto> Anchors { get; set; } = new();
+        [JsonProperty("triggers")] public List<MapTriggerDto> Triggers { get; set; } = new();
+        [JsonProperty("locationLinks")] public List<LocationLinkDto> LocationLinks { get; set; } = new();
+        [JsonProperty("entities")] public List<EntityInstanceDto> Entities { get; set; } = new();
+    }
+
+    /// <summary>2D tile-layer interior map (kept until interiors move to 3D).</summary>
+    internal sealed class IndoorMapDto : MapBaseDto
+    {
         [JsonProperty("baseTilesetId")] public string BaseTilesetId { get; set; }
         [JsonProperty("tilesetRefs")] public List<string> TilesetRefs { get; set; } = new();
-        [JsonProperty("layers")] public List<LayerDto> Layers { get; set; } = new();
-        [JsonProperty("entities")] public List<EntityInstanceDto> Entities { get; set; } = new();
-        [JsonProperty("locationLinks")] public List<LocationLinkDto> LocationLinks { get; set; } = new();
-        [JsonProperty("metadata")] public MapMetadataDto Metadata { get; set; }
-        [JsonProperty("spatialPrimitives")] public SpatialPrimitivesDto SpatialPrimitives { get; set; }
-        [JsonProperty("relief")] public MapReliefDto Relief { get; set; }
         [JsonProperty("floors")] public List<MapFloorDto> Floors { get; set; } = new();
-        [JsonProperty("folderPath")] public string FolderPath { get; set; } = "";
+        [JsonProperty("layers")] public List<LayerDto> Layers { get; set; } = new();
+        [JsonProperty("collisions")] public List<MapCollisionDto> Collisions { get; set; } = new();
+    }
+
+    /// <summary>Terrain-first outdoor map with no tile layers, z-orders, floors, or baked cliff boxes.</summary>
+    internal sealed class OutdoorMapDto : MapBaseDto
+    {
+        [JsonProperty("relief")] public MapReliefDto Relief { get; set; }
+        [JsonProperty("ground")] public GroundWeightsDto Ground { get; set; }
+        [JsonProperty("water")] public WaterDataDto Water { get; set; }
+        [JsonProperty("roads")] public List<RoadPathDto> Roads { get; set; } = new();
+        [JsonProperty("stamps")] public List<StampInstanceDto> Stamps { get; set; } = new();
+        [JsonProperty("buildings")] public List<BuildingInstanceDto> Buildings { get; set; } = new();
+        [JsonProperty("objects")] public List<MapObjectInstanceDto> Objects { get; set; } = new();
+        [JsonProperty("areas")] public List<AreaDto> Areas { get; set; } = new();
+    }
+
+    internal sealed class WaterDataDto
+    {
+        [JsonProperty("bodies")] public List<WaterBodyDto> Bodies { get; set; } = new();
+        [JsonProperty("mask")] public WaterMaskDto Mask { get; set; }
+    }
+
+    internal sealed class RoadPathDto
+    {
+        [JsonProperty("id")] public string Id { get; set; }
+        [JsonProperty("name")] public string Name { get; set; }
+        [JsonProperty("points")] public List<List<float>> Points { get; set; } = new();
+        [JsonProperty("width")] public float Width { get; set; }
+        [JsonProperty("closed")] public bool Closed { get; set; }
+        [JsonProperty("terrainId")] public string TerrainId { get; set; }
+        [JsonProperty("fadesIn")] public bool FadesIn { get; set; }
+        [JsonProperty("fadesOut")] public bool FadesOut { get; set; }
+        [JsonProperty("patchy")] public bool Patchy { get; set; }
+        [JsonProperty("tags")] public List<string> Tags { get; set; } = new();
+    }
+
+    internal static class MapDtoLoader
+    {
+        public static MapBaseDto Load(string assetPathOrAbsolute)
+        {
+            var raw = VulcanusImportHelpers.LoadDto<JObject>(assetPathOrAbsolute);
+            var format = raw?["format"]?.Value<string>();
+            return format switch
+            {
+                "indoor" => raw.ToObject<IndoorMapDto>(),
+                "outdoor" => raw.ToObject<OutdoorMapDto>(),
+                _ => throw new InvalidOperationException(
+                    $"Map '{assetPathOrAbsolute}' must specify format 'indoor' or 'outdoor', got '{format ?? "(missing)"}'."),
+            };
+        }
     }
 
     /// <summary>A floor of an interior map; the map's floors show one at a time.</summary>
@@ -207,6 +264,7 @@ namespace Core.Tile.Editor.Vulcanus
     {
         /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
         [JsonProperty("floor")] public string Floor { get; set; }
+        [JsonProperty("group")] public string Group { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("label")] public string Label { get; set; }
         [JsonProperty("shape")] public string Shape { get; set; } = "rectangle";
@@ -236,6 +294,7 @@ namespace Core.Tile.Editor.Vulcanus
     {
         /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
         [JsonProperty("floor")] public string Floor { get; set; }
+        [JsonProperty("group")] public string Group { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("name")] public string Name { get; set; }
         [JsonProperty("position")] public List<float> Position { get; set; }
@@ -364,6 +423,7 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("objectId")] public string ObjectId { get; set; }
         [JsonProperty("x")] public int X { get; set; }
         [JsonProperty("y")] public int Y { get; set; }
+        [JsonProperty("group")] public string Group { get; set; }
     }
 
     internal class ObjectDto
@@ -395,6 +455,7 @@ namespace Core.Tile.Editor.Vulcanus
     {
         /// <summary>The floor it belongs to on a map with floors; null for every floor.</summary>
         [JsonProperty("floor")] public string Floor { get; set; }
+        [JsonProperty("group")] public string Group { get; set; }
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("typeId")] public string TypeId { get; set; } = "";
         [JsonProperty("layerId")] public string LayerId { get; set; } = "";

@@ -40,7 +40,7 @@ namespace Core.Tile.Editor.Vulcanus
 
         public static void ImportMap(AssetImportContext ctx, int shorelineDistancePixels = 32)
         {
-            var dto = VulcanusImportHelpers.LoadDto<MapDto>(ctx.assetPath);
+            var map = MapDtoLoader.Load(ctx.assetPath);
             ctx.DependsOnCustomDependency(CatalogDiscovery.DependencyName<SpawnedObject>());
             var spawnCatalog = AssetDatabase.LoadAssetAtPath<DefinitionCatalog>(SpawnableCatalogEditor.CatalogPath);
 
@@ -58,10 +58,161 @@ namespace Core.Tile.Editor.Vulcanus
                 catalog = VulcanusProjectRegistry.FindWorldCatalogForProject(projectAssetPath);
                 if (catalog) VulcanusImportHelpers.AddDependency(ctx, AssetDatabase.GetAssetPath(catalog));
             }
-            // Every map but an interior is a 3D terrain map.
-            var indoor = dto.Metadata?.Extra.GetValueOrDefault("locationType")?.Value<string>() == "Indoor";
-            var terrainStyle = indoor ? null : FindTerrainStyle(projectAssetPath, ctx.assetPath);
 
+            if (map is IndoorMapDto indoor)
+                ImportIndoorMap(ctx, indoor, projectAssetPath, project, catalog, spawnCatalog, tileSize, shorelineDistancePixels);
+            else if (map is OutdoorMapDto outdoor)
+                ImportOutdoorMap(ctx, outdoor, projectAssetPath, project, catalog, spawnCatalog, tileSize, shorelineDistancePixels);
+            else
+                throw new InvalidOperationException($"Unsupported map DTO type '{map?.GetType().Name}'.");
+        }
+
+        private static Dictionary<string, VulcanusObjectAsset> LoadObjectAssets(
+            AssetImportContext ctx,
+            string projectAssetPath,
+            IEnumerable<MapObjectInstanceDto> instances)
+        {
+            var objectPaths = VulcanusImportHelpers.BuildObjectIndex(ctx.assetPath, projectAssetPath);
+            var objectsById = new Dictionary<string, VulcanusObjectAsset>(StringComparer.Ordinal);
+            foreach (var placed in instances)
+            {
+                if (objectsById.ContainsKey(placed.ObjectId)) continue;
+                if (!objectPaths.TryGetValue(placed.ObjectId, out var objectPath))
+                    throw new InvalidOperationException($"Object '{placed.Id}' references missing object '{placed.ObjectId}'.");
+                VulcanusImportHelpers.AddDependency(ctx, objectPath);
+                var placedObject = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(objectPath);
+                if (!placedObject)
+                    throw new InvalidOperationException($"Object '{placed.ObjectId}' at '{objectPath}' has not imported successfully.");
+                if (!placedObject.Prefab)
+                    throw new InvalidOperationException($"Object '{placed.Id}' places '{placed.ObjectId}', which has no tiles.");
+                objectsById.Add(placed.ObjectId, placedObject);
+            }
+            return objectsById;
+        }
+
+        private static void ImportOutdoorMap(
+            AssetImportContext ctx,
+            OutdoorMapDto dto,
+            string projectAssetPath,
+            VulcanusProject project,
+            VulcanusWorldCatalog catalog,
+            DefinitionCatalog spawnCatalog,
+            int tileSize,
+            int shorelineDistancePixels)
+        {
+            var terrainStyle = FindTerrainStyle(projectAssetPath, ctx.assetPath);
+            var mapId = !string.IsNullOrEmpty(dto.Id) ? dto.Id : VulcanusImportHelpers.GetBaseName(ctx.assetPath);
+            var mapName = !string.IsNullOrEmpty(dto.Name) ? dto.Name : mapId;
+            var width = Math.Max(1, dto.Width);
+            var height = Math.Max(1, dto.Height);
+            var tilesetPaths = VulcanusImportHelpers.BuildTilesetIndex(ctx.assetPath, projectAssetPath);
+            var objectsById = LoadObjectAssets(ctx, projectAssetPath, dto.Objects ?? new List<MapObjectInstanceDto>());
+
+            var mapRoot = new GameObject(string.IsNullOrEmpty(mapName) ? mapId : mapName);
+            try
+            {
+                var mapComponent = mapRoot.AddComponent<VulcanusImportedMap>();
+                mapRoot.AddComponent<GameSceneScope>();
+                mapComponent.Configure(mapId, mapName, width, height, tileSize);
+                ImportMusic(ctx, mapRoot, dto.Metadata, mapId);
+
+                var gridGo = new GameObject("Grid");
+                gridGo.transform.SetParent(mapRoot.transform, false);
+                var grid = gridGo.AddComponent<Grid>();
+                grid.cellLayout = GridLayout.CellLayout.Rectangle;
+                grid.cellSize = Vector3.one;
+
+                var objectSource = new GameObject("Object source").transform;
+                objectSource.SetParent(mapRoot.transform, false);
+
+                var terrainCells = new List<VulcanusImportedMap.TerrainCell>();
+                var groundWeights = dto.Ground != null
+                    ? ExtractGround(dto.Ground, mapId, width, height, terrainCells)
+                    : Array.Empty<VulcanusImportedMap.TerrainWeights>();
+
+                var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
+                SpawnObjects(objectSource, dto.Objects, "Objects", 0, height, tileSize, objectsById, placedObjects, flatWalls: null);
+
+                var placedBuildings = PlaceBuildings(ctx, dto.Buildings, projectAssetPath, height).ToList();
+                var stamps = PlaceStamps(ctx, dto.Stamps, tilesetPaths, mapId, width, height, tileSize).ToList();
+
+                var waterSources = new List<Tilemap>();
+                var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
+                if (dto.Water?.Mask != null && dto.Water.Bodies?.Count > 0)
+                {
+                    var drawnTilemap = CreateTilemapLayer(gridGo.transform, "Water", 0, 1f, "ground", addCollider: true);
+                    drawnWater.Add(drawnTilemap, DrawnWaterImporter.Import(ctx, drawnTilemap, dto.Water.Bodies, dto.Water.Mask, "Water", width, height, tileSize));
+                    waterSources.Add(drawnTilemap);
+                }
+
+                mapComponent.SetNavigationCostGrid(
+                    NavigationCostGridBuilder.BuildOutdoor(dto.Objects, dto.Water, objectsById, width, height, tileSize));
+
+                var swellDirection = WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection);
+                mapComponent.SetSwellDirection(swellDirection);
+                WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater, swellDirection);
+
+                var persistentEntities = new List<AuthoredSpawnPlacement>();
+                SpawnEntities(mapRoot.transform, dto.Entities, "Entities", height, tileSize, catalog, spawnCatalog, ctx, persistentEntities);
+
+                var anchorsById = VulcanusMapTriggerImporter.SpawnAnchors(mapRoot.transform, dto.Anchors ?? new List<AnchorDto>(), height, tileSize);
+                VulcanusMapTriggerImporter.SpawnTriggers(mapRoot.transform, dto.LocationLinks, dto.Triggers ?? new List<MapTriggerDto>(),
+                    anchorsById, height, tileSize, catalog);
+
+                var overlayTilemap = CreateTilemapLayer(gridGo.transform, "Overlay", 999, DefaultOverlayAlpha);
+                var terrainTilemap = CreateTilemapLayer(gridGo.transform, "Terrain", 0, 1f);
+                terrainTilemap.gameObject.SetActive(false);
+
+                mapComponent.SetTilemaps(terrainTilemap, null, null, null, overlayTilemap);
+                mapComponent.SetFloorSurfaces(Array.Empty<Tilemap>());
+                mapComponent.SetFloorSupport(Array.Empty<BoxCollider>());
+                mapComponent.SetTerrainCells(terrainCells.ToArray());
+                mapComponent.SetGroundWeights(groundWeights);
+                mapComponent.SetPersistentEntities(persistentEntities.ToArray());
+                mapComponent.SetPlacedObjects(placedObjects.ToArray());
+                mapComponent.SetPlacedBuildings(placedBuildings.ToArray());
+                mapComponent.SetStamps(stamps.ToArray());
+                mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
+                mapComponent.SetRoads(ImportRoads(dto.Roads, mapId, height), Array.Empty<VulcanusImportedMap.TerrainCell>());
+
+                if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
+                else mapComponent.SetRelief(new int[width * height], new TileSlope[width * height], Array.Empty<Vector2Int>());
+
+                if (dto.Relief?.RockHeights != null) mapComponent.SetRock(LoadRock(ctx, mapId));
+
+                var stylePath = AssetDatabase.GetAssetPath(terrainStyle);
+                foreach (var dependency in AssetDatabase.GetDependencies(stylePath))
+                    ctx.DependsOnArtifact(dependency);
+                var assetIndex = 0;
+                if (!project)
+                    throw new InvalidOperationException($"3D terrain map '{mapId}' needs its Vulcanus project for the game light.");
+                TerrainMap.Bake(mapComponent, terrainStyle, project.GameLight,
+                    asset => ctx.AddObjectToAsset($"terrain-{assetIndex++}", asset));
+                foreach (Transform layer in gridGo.transform)
+                    if (layer != overlayTilemap.transform) layer.gameObject.SetActive(false);
+                objectSource.gameObject.SetActive(false);
+
+                ctx.AddObjectToAsset("map", mapRoot);
+                ctx.SetMainObject(mapRoot);
+                ctx.AddObjectToAsset("locationData", BuildLocationData(mapId, mapName, dto.Metadata, ctx.assetPath));
+            }
+            catch
+            {
+                Object.DestroyImmediate(mapRoot);
+                throw;
+            }
+        }
+
+        private static void ImportIndoorMap(
+            AssetImportContext ctx,
+            IndoorMapDto dto,
+            string projectAssetPath,
+            VulcanusProject project,
+            VulcanusWorldCatalog catalog,
+            DefinitionCatalog spawnCatalog,
+            int tileSize,
+            int shorelineDistancePixels)
+        {
             var mapId = !string.IsNullOrEmpty(dto.Id) ? dto.Id : VulcanusImportHelpers.GetBaseName(ctx.assetPath);
             var mapName = !string.IsNullOrEmpty(dto.Name) ? dto.Name : mapId;
             var width = Math.Max(1, dto.Width);
@@ -80,21 +231,7 @@ namespace Core.Tile.Editor.Vulcanus
                 tilesetsByIndex.Add(tileset);
             }
 
-            var objectPaths = VulcanusImportHelpers.BuildObjectIndex(ctx.assetPath, projectAssetPath);
-            var objectsById = new Dictionary<string, VulcanusObjectAsset>(StringComparer.Ordinal);
-            foreach (var placed in dto.Layers.SelectMany(layer => layer.ObjectInstances))
-            {
-                if (objectsById.ContainsKey(placed.ObjectId)) continue;
-                if (!objectPaths.TryGetValue(placed.ObjectId, out var objectPath))
-                    throw new InvalidOperationException($"Object '{placed.Id}' references missing object '{placed.ObjectId}'.");
-                VulcanusImportHelpers.AddDependency(ctx, objectPath);
-                var placedObject = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(objectPath);
-                if (!placedObject)
-                    throw new InvalidOperationException($"Object '{placed.ObjectId}' at '{objectPath}' has not imported successfully.");
-                if (!placedObject.Prefab)
-                    throw new InvalidOperationException($"Object '{placed.Id}' places '{placed.ObjectId}', which has no tiles.");
-                objectsById.Add(placed.ObjectId, placedObject);
-            }
+            var objectsById = LoadObjectAssets(ctx, projectAssetPath, dto.Layers.SelectMany(layer => layer.ObjectInstances));
 
             var mapRoot = new GameObject(string.IsNullOrEmpty(mapName) ? mapId : mapName);
             try
@@ -110,29 +247,15 @@ namespace Core.Tile.Editor.Vulcanus
                 grid.cellLayout = GridLayout.CellLayout.Rectangle;
                 grid.cellSize = Vector3.one;
                 var floorRoots = ImportFloors(mapRoot.transform, dto, mapId);
-                Transform objectSource = null;
-                if (terrainStyle)
-                {
-                    if (floorRoots.Count > 0)
-                        throw new InvalidOperationException($"3D terrain map '{mapId}' requires a single ground plane.");
-                    objectSource = new GameObject("Object source").transform;
-                    objectSource.SetParent(mapRoot.transform, false);
-                }
-                // Content on a floor goes under the floor's root, content on every floor under the map's.
                 Transform ContentRoot(string floor) => floor == null ? mapRoot.transform : floorRoots[floor];
 
                 Tilemap terrainTilemap = null;
-                Tilemap farmlandTilemap = null;
                 var terrainCells = new List<VulcanusImportedMap.TerrainCell>();
-                var roadCells = new List<VulcanusImportedMap.TerrainCell>();
-                VulcanusImportedMap.TerrainWeights[] groundWeights = null;
                 var persistentEntities = new List<AuthoredSpawnPlacement>();
                 void SpawnFloorEntities(string floor, IReadOnlyList<EntityInstanceDto> entities, string groupName)
                 {
                     var persistentBefore = persistentEntities.Count;
-                    SpawnEntities(ContentRoot(floor), entities, groupName, height, tileSize, catalog, spawnCatalog, ctx,
-                        persistentEntities);
-                    // Saved world objects don't know floors yet.
+                    SpawnEntities(ContentRoot(floor), entities, groupName, height, tileSize, catalog, spawnCatalog, ctx, persistentEntities);
                     if (floor != null && persistentEntities.Count > persistentBefore)
                         throw new InvalidOperationException(
                             $"Map '{mapId}' puts persistent entity '{persistentEntities[^1].id}' on floor '{floor}'; persistent entities go on every floor for now.");
@@ -140,50 +263,29 @@ namespace Core.Tile.Editor.Vulcanus
                 var waterSources = new List<Tilemap>();
                 var drawnWater = new Dictionary<Tilemap, List<DrawnWaterBody>>();
                 var placedObjects = new List<VulcanusImportedMap.PlacedObject>();
-                var placedBuildings = new List<VulcanusImportedMap.PlacedBuilding>();
-                var stamps = new List<VulcanusImportedMap.PlacedStamp>();
                 var floorSurfaces = new List<Tilemap>();
                 var floorSupport = new List<BoxCollider>();
-                var flatWalls = terrainStyle ? null : new List<Collider2D>();
+                var flatWalls = new List<Collider2D>();
 
                 foreach (var layer in dto.Layers)
                 {
-                    if (layer.FloorSurface && (!indoor
-                        || !layer.Visible || layer.Data == null ||
+                    if (layer.FloorSurface && (!layer.Visible || layer.Data == null ||
                         !(layer.Kind.Equals("visual", StringComparison.OrdinalIgnoreCase) ||
                           layer.Kind.Equals("terrain", StringComparison.OrdinalIgnoreCase))))
                         throw new InvalidOperationException($"Map '{mapId}' floor surface layer '{layer.Name}' must be a visible indoor visual or terrain tile layer with data.");
                     if (!layer.Visible) continue;
 
-                    if (string.Equals(layer.Kind, "building", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (layer.Buildings.Count > 0 && !terrainStyle)
-                            throw new InvalidOperationException(
-                                $"Map '{mapId}' places buildings; baked buildings stand only on outdoor maps.");
-                        placedBuildings.AddRange(PlaceBuildings(ctx, layer, projectAssetPath, height));
-                        continue;
-                    }
-
-                    if (string.Equals(layer.Kind, "stamp", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (layer.Stamps.Count > 0 && !terrainStyle)
-                            throw new InvalidOperationException($"Map '{mapId}' places stamps, which lie only on outdoor maps.");
-                        stamps.AddRange(PlaceStamps(ctx, layer, tilesetPaths, mapId, width, height, tileSize));
-                        continue;
-                    }
-
                     if (string.Equals(layer.Kind, "object", StringComparison.OrdinalIgnoreCase))
                     {
-                        SpawnObjectLayer(objectSource ? objectSource : ContentRoot(layer.Floor), layer, height, tileSize, objectsById,
-                            placedObjects, flatWalls);
+                        SpawnObjects(ContentRoot(layer.Floor), layer.ObjectInstances, layer.Name, layer.ZOrder, height, tileSize,
+                            objectsById, placedObjects, flatWalls);
                         continue;
                     }
 
                     if (string.Equals(layer.Kind, "water", StringComparison.OrdinalIgnoreCase))
                     {
                         var drawnTilemap = CreateTilemapLayer(layer.Floor == null ? gridGo.transform : floorRoots[layer.Floor],
-                            layer.Name, layer.ZOrder, layer.Opacity,
-                            layer.SortingLayer, addCollider: true);
+                            layer.Name, layer.ZOrder, layer.Opacity, layer.SortingLayer, addCollider: true);
                         drawnWater.Add(drawnTilemap, DrawnWaterImporter.Import(ctx, drawnTilemap, layer, width, height, tileSize));
                         waterSources.Add(drawnTilemap);
                         continue;
@@ -199,13 +301,9 @@ namespace Core.Tile.Editor.Vulcanus
                                            layer.Kind.Equals("terrain", StringComparison.OrdinalIgnoreCase);
                     var tilemap = CreateTilemapLayer(
                         layer.Floor == null ? gridGo.transform : floorRoots[layer.Floor],
-                        layer.Name,
-                        layer.ZOrder,
-                        layer.Opacity,
-                        layer.SortingLayer,
-                        hasTileCollision);
+                        layer.Name, layer.ZOrder, layer.Opacity, layer.SortingLayer, hasTileCollision);
                     PopulateTileLayer(tilemap, layer.Data, height, tilesetsByIndex);
-                    if (flatWalls != null && hasTileCollision && HasTileCollision(tilemap))
+                    if (hasTileCollision && HasTileCollision(tilemap))
                         flatWalls.Add(tilemap.GetComponent<TilemapCollider2D>());
                     if (layer.FloorSurface)
                     {
@@ -216,50 +314,30 @@ namespace Core.Tile.Editor.Vulcanus
 
                     var isTerrain = layer.Kind.Equals("terrain", StringComparison.OrdinalIgnoreCase);
                     if (terrainTilemap == null && isTerrain) terrainTilemap = tilemap;
-                    if (farmlandTilemap == null && layer.Name.Equals("FarmLand", StringComparison.OrdinalIgnoreCase))
-                        farmlandTilemap = tilemap;
-
-                    // A baked island's roads layer holds the road tiles over the ground, which stays in the terrain cells.
-                    if (isTerrain)
-                    {
-                        // An outdoor map's main terrain layer keeps its ground as weights.
-                        var weighted = terrainStyle && layer.Id != RoadsLayerId;
-                        if (weighted && layer.GroundWeights == null && HasTerrain(layer))
-                            throw new InvalidOperationException(
-                                $"Map '{mapId}' terrain layer '{layer.Name}' still holds terrainData; outdoor ground is stored as weights.");
-                        if (!weighted && layer.GroundWeights != null)
-                            throw new InvalidOperationException(
-                                $"Map '{mapId}' terrain layer '{layer.Name}' has ground weights, which only an outdoor map's main terrain layer has.");
-                        if (weighted && groundWeights != null)
-                            throw new InvalidOperationException($"Map '{mapId}' has more than one terrain layer with ground weights.");
-                        if (weighted) groundWeights = ExtractGround(layer.GroundWeights, mapId, width, height, terrainCells);
-                        else ExtractTerrainCells(layer, height, layer.Id == RoadsLayerId ? roadCells : terrainCells, project);
-                    }
+                    if (isTerrain) ExtractTerrainCells(layer, height, terrainCells, project);
 
                     SpawnFloorEntities(layer.Floor, layer.Entities, $"{layer.Name}_Entities");
                 }
 
-                // Characters other than the player stay on the first floor for now, so it alone is navigated.
                 var navigatedFloor = dto.Floors.FirstOrDefault()?.Id;
                 mapComponent.SetNavigationCostGrid(
                     NavigationCostGridBuilder.Build(
                         dto.Layers.Where(layer => layer.Floor == null || layer.Floor == navigatedFloor).ToList(),
                         tilesetsByIndex, objectsById,
-                        (dto.SpatialPrimitives?.Collisions ?? new List<MapCollisionDto>())
+                        (dto.Collisions ?? new List<MapCollisionDto>())
                         .Where(collision => collision.Floor == null || collision.Floor == navigatedFloor).ToList(),
                         width, height, tileSize));
 
                 var swellDirection = WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection);
                 mapComponent.SetSwellDirection(swellDirection);
-                WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater,
-                    swellDirection);
-                var spatial = dto.SpatialPrimitives ?? new SpatialPrimitivesDto();
+                WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater, swellDirection);
+
                 var anchorsById = new Dictionary<string, VulcanusMapAnchor>(StringComparer.Ordinal);
                 foreach (var floor in floorRoots.Keys.Prepend(null))
                 {
                     SpawnFloorEntities(floor, dto.Entities.Where(entity => entity.Floor == floor).ToList(), "Entities");
                     var anchors = VulcanusMapTriggerImporter.SpawnAnchors(ContentRoot(floor),
-                        spatial.Anchors.Where(anchor => anchor?.Floor == floor).ToList(), height, tileSize);
+                        (dto.Anchors ?? new List<AnchorDto>()).Where(anchor => anchor?.Floor == floor).ToList(), height, tileSize);
                     foreach (var (id, anchor) in anchors) anchorsById[id] = anchor;
                 }
                 foreach (var floor in floorRoots.Keys.Prepend(null))
@@ -267,75 +345,42 @@ namespace Core.Tile.Editor.Vulcanus
                     VulcanusMapTriggerImporter.SpawnTriggers(
                         ContentRoot(floor),
                         dto.LocationLinks,
-                        spatial.Triggers.Where(trigger => trigger?.Floor == floor).ToList(),
-                        anchorsById,
-                        height,
-                        tileSize,
-                        catalog);
-                    if (!terrainStyle)
-                        VulcanusMapTriggerImporter.SpawnColliders(ContentRoot(floor),
-                            spatial.Collisions.Where(collision => collision?.Floor == floor).ToList(), height, tileSize, flatWalls);
+                        (dto.Triggers ?? new List<MapTriggerDto>()).Where(trigger => trigger?.Floor == floor).ToList(),
+                        anchorsById, height, tileSize, catalog);
+                    VulcanusMapTriggerImporter.SpawnColliders(ContentRoot(floor),
+                        (dto.Collisions ?? new List<MapCollisionDto>()).Where(collision => collision.Floor == floor).ToList(),
+                        height, tileSize, flatWalls);
                 }
 
-                if (flatWalls != null)
+                if (floorSurfaces.Count == 0)
                 {
-                    if (floorSurfaces.Count == 0)
-                    {
-                        var support = CreateFloorSupport(mapRoot.transform);
-                        var center = new Vector2(width * 0.5f, height * 0.5f) + MapManager.TileVisualOffset;
-                        floorSupport.Add(CreateFloorBox(support, center, width, height));
-                    }
-                    var initiallyHidden = floorRoots.Values.Where(floor => !floor.gameObject.activeSelf).ToArray();
-                    foreach (var floor in initiallyHidden) floor.gameObject.SetActive(true);
-                    try { IndoorWallBake.Build(ctx, mapId, flatWalls); }
-                    finally { foreach (var floor in initiallyHidden) floor.gameObject.SetActive(false); }
+                    var support = CreateFloorSupport(mapRoot.transform);
+                    var center = new Vector2(width * 0.5f, height * 0.5f) + MapManager.TileVisualOffset;
+                    floorSupport.Add(CreateFloorBox(support, center, width, height));
                 }
+                var initiallyHidden = floorRoots.Values.Where(floor => !floor.gameObject.activeSelf).ToArray();
+                foreach (var floor in initiallyHidden) floor.gameObject.SetActive(true);
+                try { IndoorWallBake.Build(ctx, mapId, flatWalls); }
+                finally { foreach (var floor in initiallyHidden) floor.gameObject.SetActive(false); }
 
-                var plowedTilemap = CreateTilemapLayer(gridGo.transform, "FarmLand_Plowed", 10, DefaultOverlayAlpha);
-                var irrigatedTilemap =
-                    CreateTilemapLayer(gridGo.transform, "FarmLand_Irrigated", 11, DefaultOverlayAlpha);
                 var overlayTilemap = CreateTilemapLayer(gridGo.transform, "Overlay", 999, DefaultOverlayAlpha);
-
                 if (terrainTilemap == null)
                     terrainTilemap = CreateTilemapLayer(gridGo.transform, "Terrain", 0, 1f);
 
-                mapComponent.SetTilemaps(terrainTilemap, farmlandTilemap, plowedTilemap, irrigatedTilemap, overlayTilemap);
+                mapComponent.SetTilemaps(terrainTilemap, null, null, null, overlayTilemap);
                 mapComponent.SetFloorSurfaces(floorSurfaces.ToArray());
                 mapComponent.SetFloorSupport(floorSupport.ToArray());
                 mapComponent.SetTerrainCells(terrainCells.ToArray());
-                mapComponent.SetGroundWeights(groundWeights ?? Array.Empty<VulcanusImportedMap.TerrainWeights>());
+                mapComponent.SetGroundWeights(Array.Empty<VulcanusImportedMap.TerrainWeights>());
                 mapComponent.SetPersistentEntities(persistentEntities.ToArray());
                 mapComponent.SetPlacedObjects(placedObjects.ToArray());
-                mapComponent.SetPlacedBuildings(placedBuildings.ToArray());
-                mapComponent.SetStamps(stamps.ToArray());
+                mapComponent.SetPlacedBuildings(Array.Empty<VulcanusImportedMap.PlacedBuilding>());
+                mapComponent.SetStamps(Array.Empty<VulcanusImportedMap.PlacedStamp>());
                 mapComponent.SetDrawnWater(drawnWater.Keys.ToArray(), drawnWater.Values.Select(DrawnWaterMask).ToArray());
-                mapComponent.SetRoads(ImportRoads(dto.SpatialPrimitives?.Paths, mapId, height), roadCells.ToArray());
-                if (dto.Relief != null && indoor)
-                    throw new InvalidOperationException($"Indoor map '{mapId}' has heights, which only outdoor maps can have.");
-                if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
-                // A terrain map without painted heights is flat ground at level 0.
-                else if (terrainStyle)
-                    mapComponent.SetRelief(new int[width * height], new TileSlope[width * height], Array.Empty<Vector2Int>());
-                if (dto.Relief?.RockHeights != null) mapComponent.SetRock(LoadRock(ctx, mapId));
-
-                if (terrainStyle)
-                {
-                    var stylePath = AssetDatabase.GetAssetPath(terrainStyle);
-                    foreach (var dependency in AssetDatabase.GetDependencies(stylePath))
-                        ctx.DependsOnArtifact(dependency);
-                    var assetIndex = 0;
-                    if (!project)
-                        throw new InvalidOperationException($"3D terrain map '{mapId}' needs its Vulcanus project for the game light.");
-                    TerrainMap.Bake(mapComponent, terrainStyle, project.GameLight,
-                        asset => ctx.AddObjectToAsset($"terrain-{assetIndex++}", asset));
-                    foreach (Transform layer in gridGo.transform)
-                        if (layer != overlayTilemap.transform) layer.gameObject.SetActive(false);
-                    objectSource.gameObject.SetActive(false);
-                }
+                mapComponent.SetRoads(Array.Empty<VulcanusImportedMap.RoadPath>(), Array.Empty<VulcanusImportedMap.TerrainCell>());
 
                 ctx.AddObjectToAsset("map", mapRoot);
                 ctx.SetMainObject(mapRoot);
-
                 ctx.AddObjectToAsset("locationData", BuildLocationData(mapId, mapName, dto.Metadata, ctx.assetPath));
             }
             catch
@@ -365,13 +410,10 @@ namespace Core.Tile.Editor.Vulcanus
         /// The roots of an interior map's floors by ID, each with its own grid for the floor's tilemaps. The first floor
         /// shows; arriving at an anchor on another floor shows that one instead.
         /// </summary>
-        private static Dictionary<string, Transform> ImportFloors(Transform mapRoot, MapDto dto, string mapId)
+        private static Dictionary<string, Transform> ImportFloors(Transform mapRoot, IndoorMapDto dto, string mapId)
         {
             var roots = new Dictionary<string, Transform>(StringComparer.Ordinal);
             if (dto.Floors.Count == 0) return roots;
-            var locationType = dto.Metadata?.Extra.GetValueOrDefault("locationType")?.Value<string>();
-            if (locationType != "Indoor")
-                throw new InvalidOperationException($"Map '{mapId}' has floors, which only indoor maps can have.");
             foreach (var floor in dto.Floors)
             {
                 if (string.IsNullOrWhiteSpace(floor.Id) || string.IsNullOrWhiteSpace(floor.Name) || roots.ContainsKey(floor.Id))
@@ -383,13 +425,12 @@ namespace Core.Tile.Editor.Vulcanus
                 root.SetActive(roots.Count == 0);
                 roots.Add(floor.Id, root.transform);
             }
-            var spatial = dto.SpatialPrimitives ?? new SpatialPrimitivesDto();
             var named = dto.Layers.Select(layer => layer.Floor)
                 .Concat(dto.Layers.SelectMany(layer => layer.Entities ?? new List<EntityInstanceDto>()).Select(entity => entity.Floor))
                 .Concat(dto.Entities.Select(entity => entity.Floor))
-                .Concat(spatial.Anchors.Select(anchor => anchor.Floor))
-                .Concat(spatial.Triggers.Select(trigger => trigger.Floor))
-                .Concat(spatial.Collisions.Select(collision => collision.Floor));
+                .Concat((dto.Anchors ?? new List<AnchorDto>()).Select(anchor => anchor.Floor))
+                .Concat((dto.Triggers ?? new List<MapTriggerDto>()).Select(trigger => trigger.Floor))
+                .Concat((dto.Collisions ?? new List<MapCollisionDto>()).Select(collision => collision.Floor));
             var unknown = named.FirstOrDefault(floor => floor != null && !roots.ContainsKey(floor));
             if (unknown != null)
                 throw new InvalidOperationException($"Map '{mapId}' names floor '{unknown}', which is not one of its floors.");
@@ -398,25 +439,16 @@ namespace Core.Tile.Editor.Vulcanus
 
         // ── Roads ─────────────────────────────────────────────────────────────
 
-        /// <summary>The layer a baked island keeps its road tiles in, above the ground (Vulcanus islandMapBake).</summary>
-        internal const string RoadsLayerId = "island-roads";
-
-        private const string RoadTag = "island-road";
-        private const string SurfaceTagPrefix = "surface:";
-
         /// <summary>
-        /// A baked island's painted roads: paths tagged <c>island-road</c> with the terrain they were baked with as a
-        /// <c>surface:</c> tag, and <c>fades-in</c> or <c>fades-out</c> on ends that meet a gap and <c>look:patchy</c> on patchy trails. Their points, in tile units with y running south, are turned to run north from the
-        /// south-west corner. Trails without a surface are dirt tiles in the ground and are not painted as curves.
+        /// Converts outdoor road splines (tile coordinates, y down on disk) into Unity's north-up coordinates.
         /// </summary>
-        private static VulcanusImportedMap.RoadPath[] ImportRoads(List<PathDto> paths, string mapId, int height)
+        private static VulcanusImportedMap.RoadPath[] ImportRoads(List<RoadPathDto> paths, string mapId, int height)
         {
             var roads = new List<VulcanusImportedMap.RoadPath>();
-            foreach (var path in paths ?? new List<PathDto>())
+            foreach (var path in paths ?? new List<RoadPathDto>())
             {
-                if (!path.Tags.Contains(RoadTag)) continue;
-                var surface = path.Tags.FirstOrDefault(tag => tag.StartsWith(SurfaceTagPrefix, StringComparison.Ordinal));
-                if (surface == null) continue;
+                if (string.IsNullOrWhiteSpace(path.TerrainId))
+                    throw new InvalidOperationException($"Map '{mapId}' has road '{path.Id}' without a terrainId.");
                 if (path.Points.Count < 2 || !(path.Width > 0) ||
                     path.Points.Any(point => point == null || point.Count != 2 || !float.IsFinite(point[0]) || !float.IsFinite(point[1])))
                     throw new InvalidOperationException($"Map '{mapId}' has road '{path.Id}' without two or more finite points and a positive width.");
@@ -424,10 +456,10 @@ namespace Core.Tile.Editor.Vulcanus
                 {
                     points = path.Points.Select(point => new Vector2(point[0], height - point[1])).ToArray(),
                     width = path.Width,
-                    terrainId = surface.Substring(SurfaceTagPrefix.Length),
-                    fadesIn = path.Tags.Contains("fades-in"),
-                    fadesOut = path.Tags.Contains("fades-out"),
-                    patchy = path.Tags.Contains("look:patchy"),
+                    terrainId = path.TerrainId,
+                    fadesIn = path.FadesIn,
+                    fadesOut = path.FadesOut,
+                    patchy = path.Patchy,
                 });
             }
             return roads.ToArray();
@@ -808,13 +840,13 @@ namespace Core.Tile.Editor.Vulcanus
 
         // ── Building layer → baked buildings for the terrain ─────────────────
 
-        /// <summary>The layer's buildings with their baked exteriors, each at the tile its bake's origin stands on.</summary>
-        private static IEnumerable<VulcanusImportedMap.PlacedBuilding> PlaceBuildings(AssetImportContext ctx, LayerDto layer,
-            string projectAssetPath, int mapHeight)
+        /// <summary>Placed buildings with their baked exteriors, each at the tile its bake's origin stands on.</summary>
+        private static IEnumerable<VulcanusImportedMap.PlacedBuilding> PlaceBuildings(AssetImportContext ctx,
+            IReadOnlyList<BuildingInstanceDto> buildings, string projectAssetPath, int mapHeight)
         {
-            if (layer.Buildings.Count == 0) yield break;
+            if (buildings == null || buildings.Count == 0) yield break;
             var bakes = VulcanusImportHelpers.BuildBuildingBakeIndex(ctx.assetPath, projectAssetPath);
-            foreach (var placed in layer.Buildings)
+            foreach (var placed in buildings)
             {
                 if (!bakes.TryGetValue(placed.BuildingId, out var path))
                     throw new InvalidOperationException(
@@ -850,11 +882,13 @@ namespace Core.Tile.Editor.Vulcanus
 
         // ── Stamp layer → tileset pixels painted on the ground ───────────────
 
-        /// <summary>The layer's stamps as pixel rectangles of their tilesets' sheets, each from the map tile under its south-west tile.</summary>
-        private static IEnumerable<VulcanusImportedMap.PlacedStamp> PlaceStamps(AssetImportContext ctx, LayerDto layer,
-            IReadOnlyDictionary<string, string> tilesetPaths, string mapId, int mapWidth, int mapHeight, int tileSize)
+        /// <summary>Stamps as pixel rectangles of their tilesets' sheets, each from the map tile under its south-west tile.</summary>
+        private static IEnumerable<VulcanusImportedMap.PlacedStamp> PlaceStamps(AssetImportContext ctx,
+            IReadOnlyList<StampInstanceDto> stamps, IReadOnlyDictionary<string, string> tilesetPaths,
+            string mapId, int mapWidth, int mapHeight, int tileSize)
         {
-            foreach (var stamp in layer.Stamps)
+            if (stamps == null || stamps.Count == 0) yield break;
+            foreach (var stamp in stamps)
             {
                 if (!tilesetPaths.TryGetValue(stamp.TilesetId, out var path))
                     throw new InvalidOperationException($"Stamp '{stamp.Id}' of map '{mapId}' uses missing tileset '{stamp.TilesetId}'.");
@@ -885,21 +919,23 @@ namespace Core.Tile.Editor.Vulcanus
 
         // ── Objects layer → baked sprite GameObjects ─────────────────────────
 
-        private static void SpawnObjectLayer(
+        private static void SpawnObjects(
             Transform mapRoot,
-            LayerDto layer,
+            IReadOnlyList<MapObjectInstanceDto> instances,
+            string groupName,
+            int sortingOrder,
             int mapHeight,
             int tileSize,
             IReadOnlyDictionary<string, VulcanusObjectAsset> objectsById,
             List<VulcanusImportedMap.PlacedObject> placedObjects,
             List<Collider2D> flatWalls)
         {
-            if (layer.ObjectInstances.Count == 0) return;
+            if (instances == null || instances.Count == 0) return;
 
-            var group = new GameObject(layer.Name);
+            var group = new GameObject(groupName);
             group.transform.SetParent(mapRoot, false);
 
-            foreach (var inst in layer.ObjectInstances)
+            foreach (var inst in instances)
             {
                 var placed = objectsById[inst.ObjectId];
                 var instance = Object.Instantiate(placed.Prefab, group.transform);
@@ -907,7 +943,7 @@ namespace Core.Tile.Editor.Vulcanus
                 // The object's bottom-centre, lined up with the drawn tiles like every pixel-placed item.
                 instance.transform.localPosition = VulcanusMapTriggerImporter.PixelToLocalPosition(
                     inst.X + placed.WidthTiles * 0.5f * tileSize, inst.Y + placed.HeightTiles * tileSize, mapHeight, tileSize);
-                ApplyObjectSorting(instance, layer.ZOrder);
+                ApplyObjectSorting(instance, sortingOrder);
                 if (flatWalls != null)
                     flatWalls.AddRange(instance.GetComponentsInChildren<Collider2D>(true).Where(collider => !collider.isTrigger));
                 placedObjects.Add(new VulcanusImportedMap.PlacedObject

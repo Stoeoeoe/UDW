@@ -6,7 +6,6 @@
   ],
   "edgePriority": 5,
   "tiles": "assets/terrain/StoneTiles.png",
-  "farmable": false,
   "variations": [
     {
       "id": "test:high-stone",

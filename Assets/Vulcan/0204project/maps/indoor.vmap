@@ -1,10 +1,84 @@
 {
-  "$schema": "../../../../Schemas/map.schema.json",
+  "format": "indoor",
   "version": 1,
   "id": "base:indoor",
   "name": "Indoor",
   "width": 16,
   "height": 16,
+  "metadata": {
+    "locationType": "Indoor",
+    "musicCue": "base:interior",
+    "musicPreset": "full"
+  },
+  "anchors": [
+    {
+      "id": "anchor-1793454943629",
+      "name": "Anchor",
+      "position": [
+        128,
+        230
+      ],
+      "facing": [
+        0,
+        -1
+      ],
+      "tags": []
+    },
+    {
+      "id": "anchor-1793894673996",
+      "name": "Debug Spawn",
+      "position": [
+        128,
+        176
+      ],
+      "facing": [
+        0,
+        1
+      ],
+      "tags": [
+        "debug_spawn_point"
+      ]
+    },
+    {
+      "id": "fabia-home",
+      "name": "Fabia's home",
+      "position": [
+        40,
+        104
+      ],
+      "facing": [
+        0,
+        1
+      ],
+      "tags": []
+    }
+  ],
+  "triggers": [
+    {
+      "id": "trigger-1793454828014",
+      "type": "locationLinkTrigger",
+      "shape": "rectangle",
+      "position": [
+        112,
+        256
+      ],
+      "size": [
+        32,
+        1
+      ],
+      "tags": []
+    }
+  ],
+  "locationLinks": [
+    {
+      "id": "link-1793455025194",
+      "triggerId": "trigger-1793454828014",
+      "targetMapId": "base:map-1",
+      "targetAnchorId": "anchor-1776461296590",
+      "linkType": "open"
+    }
+  ],
+  "entities": [],
   "baseTilesetId": "base:villagetileset",
   "tilesetRefs": [
     "base:villagetileset"
@@ -1218,81 +1292,5 @@
         ]
       }
     }
-  ],
-  "entities": [],
-  "locationLinks": [
-    {
-      "id": "link-1793455025194",
-      "triggerId": "trigger-1793454828014",
-      "targetMapId": "base:map-1",
-      "targetAnchorId": "anchor-1776461296590",
-      "linkType": "open"
-    }
-  ],
-  "spatialPrimitives": {
-    "triggers": [
-      {
-        "id": "trigger-1793454828014",
-        "type": "locationLinkTrigger",
-        "shape": "rectangle",
-        "position": [
-          112,
-          256
-        ],
-        "size": [
-          32,
-          1
-        ],
-        "tags": []
-      }
-    ],
-    "anchors": [
-      {
-        "id": "anchor-1793454943629",
-        "name": "Anchor",
-        "position": [
-          128,
-          230
-        ],
-        "facing": [
-          0,
-          -1
-        ],
-        "tags": []
-      },
-      {
-        "id": "anchor-1793894673996",
-        "name": "Debug Spawn",
-        "position": [
-          128,
-          176
-        ],
-        "facing": [
-          0,
-          1
-        ],
-        "tags": [
-          "debug_spawn_point"
-        ]
-      },
-      {
-        "id": "fabia-home",
-        "name": "Fabia's home",
-        "position": [
-          40,
-          104
-        ],
-        "facing": [
-          0,
-          1
-        ],
-        "tags": []
-      }
-    ]
-  },
-  "metadata": {
-    "locationType": "Indoor",
-    "musicCue": "base:interior",
-    "musicPreset": "full"
-  }
+  ]
 }

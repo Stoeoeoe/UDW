@@ -72,7 +72,7 @@ namespace Core.Tile.Editor.Vulcanus
                                 foreach (var polygon in TilePolygons(tile, origin + new Vector2(part.x, part.y))) BlockUnder(polygon);
                     }
                 else if (IsKind(layer, "water") && layer.WaterMask != null)
-                    BlockWater(layer, width, height, tileSize, Block);
+                    BlockWater(layer.WaterMask, layer.WaterBodies.Count, layer.Name, width, height, tileSize, Block);
             }
 
             foreach (var collision in collisions)
@@ -80,6 +80,57 @@ namespace Core.Tile.Editor.Vulcanus
                 var polygon = CollisionPolygon(collision, tileSize);
                 if (polygon.Length >= 3) BlockUnder(polygon);
             }
+
+            return blocked;
+        }
+
+        /// <summary>
+        /// Blocked cells for an outdoor map: static object colliders and drawn water. Cliff/rock/sea blocking comes
+        /// from <see cref="Core.World.TerrainMap"/> at runtime and import.
+        /// </summary>
+        public static bool[] BuildOutdoor(
+            IReadOnlyList<MapObjectInstanceDto> objects,
+            WaterDataDto water,
+            IReadOnlyDictionary<string, VulcanusObjectAsset> objectsById,
+            int width,
+            int height,
+            int tileSize)
+        {
+            var blocked = new bool[width * height];
+            void Block(int x, int y)
+            {
+                if (x >= 0 && y >= 0 && x < width && y < height) blocked[(height - 1 - y) * width + x] = true;
+            }
+            bool IsBlocked(int x, int y) => blocked[(height - 1 - y) * width + x];
+            void BlockUnder(Vector2[] polygon)
+            {
+                var min = polygon[0];
+                var max = min;
+                for (var i = 1; i < polygon.Length; i++)
+                {
+                    min = Vector2.Min(min, polygon[i]);
+                    max = Vector2.Max(max, polygon[i]);
+                }
+                var minX = Mathf.Max(0, Mathf.FloorToInt(min.x));
+                var maxX = Mathf.Min(width - 1, Mathf.FloorToInt(max.x));
+                var minY = Mathf.Max(0, Mathf.FloorToInt(min.y));
+                var maxY = Mathf.Min(height - 1, Mathf.FloorToInt(max.y));
+                for (var y = minY; y <= maxY; y++)
+                    for (var x = minX; x <= maxX; x++)
+                        if (!IsBlocked(x, y) && PolygonOverlapsBox(polygon, Footprint(x, y))) Block(x, y);
+            }
+
+            foreach (var instance in objects ?? Array.Empty<MapObjectInstanceDto>())
+            {
+                var placed = objectsById[instance.ObjectId];
+                var origin = new Vector2(instance.X, instance.Y) / tileSize;
+                foreach (var part in placed.Tiles)
+                    if (placed.Tileset.TryGetTile(part.tileIndex, out var tile))
+                        foreach (var polygon in TilePolygons(tile, origin + new Vector2(part.x, part.y))) BlockUnder(polygon);
+            }
+
+            if (water?.Mask != null && water.Bodies?.Count > 0)
+                BlockWater(water.Mask, water.Bodies.Count, "Water", width, height, tileSize, Block);
 
             return blocked;
         }
@@ -110,10 +161,10 @@ namespace Core.Tile.Editor.Vulcanus
         }
 
         /// <summary>Drawn water blocks a cell when it covers more than half of its pixels, like its imported collider.</summary>
-        private static void BlockWater(LayerDto layer, int width, int height, int tileSize, Action<int, int> block)
+        private static void BlockWater(WaterMaskDto mask, int bodyCount, string name, int width, int height, int tileSize, Action<int, int> block)
         {
             var pixelWidth = width * tileSize;
-            var values = DrawnWaterImporter.Decode(layer.WaterMask, pixelWidth, height * tileSize, layer.WaterBodies.Count, layer.Name);
+            var values = DrawnWaterImporter.Decode(mask, pixelWidth, height * tileSize, bodyCount, name);
             for (var y = 0; y < height; y++)
                 for (var x = 0; x < width; x++)
                 {

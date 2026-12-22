@@ -23,25 +23,6 @@ namespace Core.World
         [Tooltip("A loop for the coast. Empty uses the island's synthesized surf.")]
         public AudioClip surfLoop;
 
-        [Header("Farmland")]
-        [Tooltip("Tilled soil, laid out like a definition's tiles: 16 px tall, 16 px wide variants. Import with Read/Write enabled.")]
-        public Texture2D tilledTiles;
-
-        [Tooltip("Watered soil, laid out like the tilled tiles.")]
-        public Texture2D wateredTiles;
-
-        [Tooltip("Tint of a tilled bed's outermost texel where it meets untilled ground.")]
-        public Color farmlandEdgeTint = new(0.6f, 0.55f, 0.55f, 1);
-
-        /// <summary>Whether a ground material can be tilled into farmland.</summary>
-        public bool IsFarmable(GroundMaterial material)
-        {
-            foreach (var definition in definitions)
-                if (definition && definition.material == material)
-                    return definition.farmable;
-            throw new InvalidOperationException($"Terrain palette '{name}' has no definition for {material}.");
-        }
-
         /// <summary>The definitions by material, checked to cover every material once with readable art.</summary>
         public TerrainDefinition[] ByMaterial()
         {
@@ -58,8 +39,6 @@ namespace Core.World
                 if (definition.patchTiles && (!definition.patchTiles.isReadable || definition.patchTiles.height != GroundPainter.TileSize
                     || definition.patchTiles.width % GroundPainter.TileSize != 0))
                     throw new InvalidOperationException($"Terrain definition '{definition.name}' needs readable patch tiles, 16 px tall and a multiple of 16 wide.");
-                if (definition.farmable && (!tilledTiles || !wateredTiles))
-                    throw new InvalidOperationException($"Terrain palette '{name}' needs tilled and watered tiles, as {definition.material} is farmable.");
                 var variationIds = new System.Collections.Generic.HashSet<string>();
                 foreach (var variation in definition.variations)
                 {

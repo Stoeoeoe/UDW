@@ -376,14 +376,10 @@ namespace Core.Tile
             UpdateFarmlandState(tile.Coordinates, irrigated: false);
         }
 
-        /// <summary>Shows a tile's farmland: painted into a generated location's ground, or on the farmland tilemaps.</summary>
+        /// <summary>Shows a tile's farmland on the legacy farmland tilemaps; generated terrain no longer draws farmland.</summary>
         private void ShowFarmland(Vector2Int coordinates, bool plowed, bool irrigated)
         {
-            if (_groundCanvas != null)
-            {
-                _groundCanvas.SetFarmland(coordinates, plowed, irrigated);
-                return;
-            }
+            if (_groundCanvas != null) return;
 
             _plowedTilemap?.SetTile(new Vector3Int(coordinates.x, coordinates.y, 0), plowed ? plowedFarmlandTile : null);
             _irrigatedTilemap?.SetTile(new Vector3Int(coordinates.x, coordinates.y, 0), irrigated ? irrigatedFarmlandTile : null);
@@ -647,8 +643,7 @@ namespace Core.Tile
                     throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
                 var coords = new Vector2Int(x, y);
                 var tile = new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords),
-                    isFarmable: _groundCanvas.IsFarmable(material), isFreshwater: _groundCanvas.IsFreshwater(coords));
-                if (tile.IsFarmable) tile.TryEnableFarmland();
+                    isFarmable: false, isFreshwater: _groundCanvas.IsFreshwater(coords));
                 _tileDataCache.Add(coords, tile);
             }
         }

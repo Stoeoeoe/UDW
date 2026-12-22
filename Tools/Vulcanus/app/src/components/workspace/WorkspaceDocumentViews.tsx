@@ -38,6 +38,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { WorkspaceTab } from '../../types/workspace';
 import { KitPartEditor } from '../screens/building/KitPartEditor';
+import { isOutdoorMap } from '../screens/map/outdoor/outdoorModes';
 
 /** Memoized: the open editor re-renders for its own state, not for every App render. */
 export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocument({
@@ -60,9 +61,12 @@ export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocume
 
 function WorkspaceDocumentFrame({ tab }: { tab: WorkspaceTab }) {
   const title = useEditorStore((state) => documentTitle(tab.document, state));
+  const outdoorLocation = useEditorStore(
+    (state) => tab.document.kind === 'location' && isOutdoorMap(state.currentMap),
+  );
   const presentation = documentPresentation[tab.document.kind];
   const toolbar =
-    tab.document.kind === 'location' ? (
+    tab.document.kind === 'location' && !outdoorLocation ? (
       <>
         <MapToolbar />
         <HStack ml="auto">

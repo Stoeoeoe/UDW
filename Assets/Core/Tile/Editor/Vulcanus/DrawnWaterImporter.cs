@@ -42,12 +42,15 @@ namespace Core.Tile.Editor.Vulcanus
         private const int MaximumBodies = 255;
 
         internal static List<DrawnWaterBody> Import(AssetImportContext context, Tilemap tilemap, LayerDto layer,
-            int mapWidth, int mapHeight, int tileSize)
+            int mapWidth, int mapHeight, int tileSize) =>
+            Import(context, tilemap, layer.WaterBodies, layer.WaterMask, layer.Name, mapWidth, mapHeight, tileSize);
+
+        internal static List<DrawnWaterBody> Import(AssetImportContext context, Tilemap tilemap,
+            List<WaterBodyDto> bodies, WaterMaskDto mask, string layerName, int mapWidth, int mapHeight, int tileSize)
         {
-            var bodies = layer.WaterBodies;
-            ValidateBodies(bodies, layer.Name);
+            ValidateBodies(bodies, layerName);
             var mapPixelWidth = mapWidth * tileSize;
-            var values = Decode(layer.WaterMask, mapPixelWidth, mapHeight * tileSize, bodies.Count, layer.Name);
+            var values = Decode(mask, mapPixelWidth, mapHeight * tileSize, bodies.Count, layerName);
 
             // Unique cell patterns, in order of first appearance so reimports are deterministic.
             var patterns = new List<bool[]>();

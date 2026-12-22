@@ -10,14 +10,14 @@ using UnityEngine;
 
 namespace Core.World.Editor
 {
-    [ScriptedImporter(3, "terrainpalette")]
+    [ScriptedImporter(4, "terrainpalette")]
     public sealed class VulcanusTerrainPaletteImporter : ScriptedImporter
     {
         private sealed class PaletteSource
         {
             [JsonRequired] public string id;
             [JsonRequired] public string[] surfaces;
-            [JsonRequired] public string tilledTiles, wateredTiles, rimTint, farmlandEdgeTint;
+            [JsonRequired] public string rimTint;
             [JsonRequired] public float edgeWidth, edgeRoughness, beachSlope;
             public string surfLoop;
         }
@@ -26,7 +26,6 @@ namespace Core.World.Editor
         {
             [JsonRequired] public string id, material, tiles;
             [JsonRequired] public string[] mapTerrainIds;
-            public bool farmable;
             [JsonRequired] public int edgePriority;
             public FootstepSource footsteps;
             public int[] tileWeights;
@@ -87,10 +86,7 @@ namespace Core.World.Editor
             ValidateId(source.id);
             var palette = ScriptableObject.CreateInstance<TerrainPalette>();
             palette.name = source.id;
-            palette.tilledTiles = Texture(source.tilledTiles);
-            palette.wateredTiles = Texture(source.wateredTiles);
             palette.rimTint = Tint(source.rimTint);
-            palette.farmlandEdgeTint = Tint(source.farmlandEdgeTint);
             if (!(source.edgeWidth >= 0 && source.edgeWidth <= 4 && source.edgeRoughness >= 0 && source.edgeRoughness <= 1))
                 throw new InvalidOperationException("Terrain edges need a width from 0 to 4 and roughness from 0 to 1.");
             if (!(source.beachSlope >= 0 && source.beachSlope <= Scenery.SeaShoreRange))
@@ -141,7 +137,6 @@ namespace Core.World.Editor
                 var definition = ScriptableObject.CreateInstance<TerrainDefinition>();
                 definition.name = surface.id;
                 definition.material = material;
-                definition.farmable = surface.farmable;
                 definition.edgePriority = surface.edgePriority;
                 definition.tiles = Texture(surface.tiles);
                 definition.tileWeights = surface.tileWeights;

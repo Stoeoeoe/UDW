@@ -3,6 +3,5 @@
   "material": "Gravel",
   "mapTerrainIds": [],
   "edgePriority": 4,
-  "tiles": "assets/terrain/GravelTiles.png",
-  "farmable": false
+  "tiles": "assets/terrain/GravelTiles.png"
 }

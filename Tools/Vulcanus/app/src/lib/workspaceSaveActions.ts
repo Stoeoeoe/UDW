@@ -13,7 +13,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import { useAppSettingsStore } from '../store/useAppSettingsStore';
 import { WorkspaceTab } from '../types/workspace';
 import { addMissingDefinitionLayers, ensureNavigationLayer } from '../store/storeHelpers';
-import { deserializeMap } from './mapMigration';
+import { deserializeMap, type WireMap } from './mapMigration';
 import { migrateMapToEncodedData } from './tileRef';
 import { Map as GameMap, Project, Tileset } from '../types/schema';
 import { registerWorkspaceTabSaveOverride, workspaceSaveOverrides } from './workspaceSaveOverrides';
@@ -394,7 +394,7 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
     const editor = useEditorStore.getState();
     const nextMap = ensureNavigationLayer(
       addMissingDefinitionLayers(
-        deserializeMap(migrateMapToEncodedData(rawMap as GameMap)),
+        deserializeMap(migrateMapToEncodedData(rawMap as GameMap) as unknown as WireMap),
         editor.layerDefinitions,
       ),
     );
