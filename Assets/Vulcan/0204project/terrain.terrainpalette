@@ -6,7 +6,8 @@
   "beachSlope": 22,
   "rockTypes": [
     "terrain/limestone.rocktype.json",
-    "terrain/red-volcanic.rocktype.json"
+    "terrain/red-volcanic.rocktype.json",
+    "terrain/sea-boulder.rocktype.json"
   ],
   "surfaces": [
     "terrain/sand.terrain.json",
