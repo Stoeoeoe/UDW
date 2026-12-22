@@ -42,15 +42,14 @@ namespace Core.Tile.Editor.Vulcanus
             if (!string.IsNullOrEmpty(spriteSheetAssetPath))
                 VulcanusImportHelpers.AddDependency(ctx, spriteSheetAssetPath);
 
-            if (!string.IsNullOrEmpty(spriteSheetAssetPath))
-                EnsureTextureReadable(spriteSheetAssetPath);
-
             var texture = !string.IsNullOrEmpty(spriteSheetAssetPath)
                 ? AssetDatabase.LoadAssetAtPath<Texture2D>(spriteSheetAssetPath)
                 : null;
 
             if (!texture && tileCount > 0)
                 throw new InvalidOperationException($"Tileset '{tilesetId}' requires sprite sheet '{dto.SpriteSheet}'. Check its owner-relative or project-relative path.");
+
+            if (texture) ValidateSheet(spriteSheetAssetPath, texture);
 
             if (texture && AssetImporter.GetAtPath(spriteSheetAssetPath) is AsepriteImporter &&
                 (texture.width < columns * tileSize || texture.height < ((tileCount + columns - 1) / columns) * tileSize))
@@ -198,8 +197,11 @@ namespace Core.Tile.Editor.Vulcanus
                 var sheetPath = VulcanusImportHelpers.ResolveAssetReferencePath(path, twin.SpriteSheet, projectAssetPath)
                     ?? throw new InvalidOperationException($"Season twin '{twin.Id}' requires sprite sheet '{twin.SpriteSheet}'.");
                 VulcanusImportHelpers.AddDependency(ctx, sheetPath);
-                EnsureTextureReadable(sheetPath);
-                sheets.Add(season, AssetDatabase.LoadAssetAtPath<Texture2D>(sheetPath));
+                var sheet = AssetDatabase.LoadAssetAtPath<Texture2D>(sheetPath);
+                if (!sheet)
+                    throw new InvalidOperationException($"Season twin '{twin.Id}' requires an imported texture at '{sheetPath}'.");
+                ValidateSheet(sheetPath, sheet);
+                sheets.Add(season, sheet);
             }
             return sheets;
         }
@@ -281,18 +283,9 @@ namespace Core.Tile.Editor.Vulcanus
             var y = texture.height - ((tileIndex / columns + 1) * tileSize);
             if (x < 0 || y < 0 || x + tileSize > texture.width || y + tileSize > texture.height) return null;
 
-            try
-            {
-                var pixels = texture.GetPixels(x, y, tileSize, tileSize);
-                var anyOpaque = false;
-                const float AlphaEpsilon = 0.003f;
-                for (int i = 0; i < pixels.Length; i++)
-                {
-                    if (pixels[i].a > AlphaEpsilon) { anyOpaque = true; break; }
-                }
-                if (!anyOpaque) return null;
-            }
-            catch { }
+            const float AlphaEpsilon = 0.003f;
+            var pixels = texture.GetPixels(x, y, tileSize, tileSize);
+            if (!Array.Exists(pixels, pixel => pixel.a > AlphaEpsilon)) return null;
 
             var pivot = new Vector2(0.5f, Mathf.Clamp01(pivotY));
             return Sprite.Create(texture, new Rect(x, y, tileSize, tileSize), pivot, tileSize, 0,
@@ -330,7 +323,7 @@ namespace Core.Tile.Editor.Vulcanus
             return list.Count > 0 ? list.ToArray() : null;
         }
 
-        internal static void EnsureTextureReadable(string assetPath)
+        private static void ValidateSheet(string assetPath, Texture2D texture)
         {
             var importer = AssetImporter.GetAtPath(assetPath);
             if (importer is AsepriteImporter aseprite)
@@ -341,12 +334,9 @@ namespace Core.Tile.Editor.Vulcanus
                     aseprite.layerImportMode != LayerImportModes.MergeFrame ||
                     aseprite.mosaicPadding != 0 || aseprite.spritePadding != 0)
                     throw new InvalidOperationException($"Tileset sheet '{assetPath}' uses a packed Aseprite import mode. Reimport the Aseprite source to apply Vulcanus sprite-sheet settings.");
-                return;
             }
-            var ti = importer as TextureImporter;
-            if (ti == null || ti.isReadable) return;
-            ti.isReadable = true;
-            ti.SaveAndReimport();
+            if (!texture.isReadable)
+                throw new InvalidOperationException($"Tileset sheet '{assetPath}' must be readable. Reimport the source texture first or enable Read/Write in its import settings.");
         }
 
         private static string GetFirstTerrainCorner(TileMetaDto meta)

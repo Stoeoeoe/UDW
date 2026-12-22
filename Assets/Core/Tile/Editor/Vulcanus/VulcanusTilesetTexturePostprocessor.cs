@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Core.Tile.Editor.Vulcanus
 {
     /// <summary>
-    /// Configures Aseprite images used as Vulcanus tileset sheets before Unity imports them.
+    /// Configures textures used as Vulcanus tileset sheets before Unity imports them.
     /// A .vts source refers to an image and assigns tile IDs to cells in its original grid.
     /// For example, tile 1 is the second cell of the first row. Aseprite's animation
     /// import can pack artwork into an atlas, moving those cells. TilesetImporter would
@@ -16,6 +16,17 @@ namespace Core.Tile.Editor.Vulcanus
     /// </summary>
     internal sealed class VulcanusTilesetTexturePostprocessor : AssetPostprocessor
     {
+        public override uint GetVersion() => 1;
+
+        private void OnPreprocessTexture()
+        {
+            // Interior baking writes the sheet before its .vts, so the generated path identifies it on first import.
+            var bakedInterior = assetPath.Contains("/assets/interiors/") &&
+                assetPath.EndsWith("_interior_tiles.png", StringComparison.OrdinalIgnoreCase);
+            if (bakedInterior || (assetPath.Contains("/assets/") && IsTilesetSheet(assetPath)))
+                ((TextureImporter)assetImporter).isReadable = true;
+        }
+
         private void OnPreprocessAsset()
         {
             // Unity invokes this before importing an asset. Only change Aseprite files
