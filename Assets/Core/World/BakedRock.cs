@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Core.World
 {
     /// <summary>
-    /// A map's rock as Vulcanus baked it: the prefab's mesh draws it, in the map's space from its south-west corner, and
+    /// A map's rock as Vulcanus baked it: the prefab's meshes draw it, in the map's space from its south-west corner, and
     /// this holds the rock's top over each texel, for the shadows it casts.
     /// </summary>
     public sealed class BakedRock : MonoBehaviour

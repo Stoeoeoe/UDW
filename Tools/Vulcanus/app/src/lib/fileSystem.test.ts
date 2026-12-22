@@ -56,6 +56,11 @@ describe('namespaced file persistence', () => {
       'app:fs-delete-json',
       expect.objectContaining({ filename: 'mycharacter.character.json' }),
     );
+    await fs.deleteProjectFile('maps/baked/island/rock_7.png');
+    expect(invoke).toHaveBeenLastCalledWith(
+      'app:fs-delete-json',
+      expect.objectContaining({ subDir: 'maps/baked/island', filename: 'rock_7.png' }),
+    );
     expect(fs.resolveFilename('', 'game.vproj')).toBe('game.vproj');
   });
 

@@ -455,6 +455,20 @@ export class FileSystemManager {
     await writable.close();
   }
 
+  /** Deletes a generated file at `relativePath` in the project that `saveProjectFile` wrote. */
+  async deleteProjectFile(relativePath: string): Promise<void> {
+    const parts = relativePath.split('/');
+    const filename = parts.pop()!;
+    if (this.isElectron()) {
+      await window.ipcRenderer.invoke('app:fs-delete-json', { projectPath: this.projectPath, subDir: parts.join('/'), filename });
+      return;
+    }
+    if (!this.projectRoot) throw new Error('No project open.');
+    let dir = this.projectRoot;
+    for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: false });
+    await dir.removeEntry(filename);
+  }
+
   /**
    * Load an asset file as a Blob
    */

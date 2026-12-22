@@ -23,6 +23,7 @@ import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
 import { growScrub, outlineLeaves, slivers } from '../../../lib/rockScrub';
 import { mountainsOf, shadowReach } from '../../../lib/rockMountains';
+import { cropImage, cutRock, type RockPiece } from '../../../lib/rockPieces';
 import type { RockType } from '../../../lib/rockTypes';
 import { drawWaterline } from '../../../lib/rockWaterline';
 import { plantGrowth } from '../../../lib/standingRocks';
@@ -88,7 +89,7 @@ export class RockBaker {
     texture.generateMipmaps = false;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
-    return { geometry: shownGeometry(rockGeometry, view, outlineFaces(view, surface, inked, depth)), texture };
+    return { geometry: mappedGeometry(shownPositions(rockGeometry, outlineFaces(view, surface, inked, depth)), view), texture };
   }
 
   async draw(rockGeometry: THREE.BufferGeometry, rock: RockSurface, ground: RockGround | null, mountain?: number) {
@@ -365,42 +366,80 @@ export async function bakeRock(rockGeometry: THREE.BufferGeometry, rock: RockSur
 }
 
 /**
- * Writes the map's rock for the game into `<folder>/`, as the building bake writes a building: `rock.png`, the
- * rock types' art through the game camera without light, its broad tops showing the ground painted under them as the
- * game paints it; `rock_normal.png`, each pixel's
- * normal; `rock_height.png`, the rock's top over each texel in levels from level 0; `rock.glb`, the shown surfaces in
- * the map's space from its south-west corner, mapped onto those images; and `rock.vrock`, the bake's description.
- * Does nothing for a map without rock.
+ * Writes the map's rock for the game into `<folder>/`, as the building bake writes a building. Each mountain is drawn on
+ * its own, and a large one cut into pieces (`cutRock`); a piece has `rock_<number>.png`, the rock types' art through the
+ * game camera without light, its broad tops showing the ground painted under them as the game paints it;
+ * `rock_<number>_normal.png`, each pixel's normal; and `rock_<number>.glb`, the shown surfaces in the map's space from
+ * its south-west corner, mapped onto those images. `rock_height.png` is the whole rock's top over each texel in levels
+ * from level 0, and `rock.vrock` the bake's description, which lists the pieces. The last bake's files that this one
+ * does not write are deleted. Does nothing for a map without rock.
  */
 export async function exportRock(map: GameMap, folder: string) {
   if (!map.relief?.rockHeights) return;
   // Painting the ground loads the terrain palette, which holds the rock types.
-  const ground = await paintGround(map);
+  const painted = await paintGround(map);
+  const ground = { texture: painted.texture, width: map.width, height: map.height };
   const rock = rockSurface(map)!;
-  const geometry = buildRockGeometry(rock);
   const baker = new RockBaker();
   try {
-    const { view, color, surface, inked, depth, normal, bounds } = await baker.draw(geometry, rock,
-      { texture: ground.texture, width: map.width, height: map.height });
+    const pieces: string[] = [];
+    const bounds: RockBounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (let mountain = 1; mountain < mountainsOf(rock).points.length; mountain++) {
+      const geometry = buildRockGeometry(rock, mountain);
+      const { view, color, surface, inked, depth, normal, bounds: own } = await baker.draw(geometry, rock, ground, mountain);
+      const positions = shownPositions(geometry, outlineFaces(view, surface, inked, depth));
+      geometry.dispose();
+      for (const side of ['minX', 'minZ'] as const) bounds[side] = Math.min(bounds[side], own[side]);
+      for (const side of ['maxX', 'maxZ'] as const) bounds[side] = Math.max(bounds[side], own[side]);
+      for (const piece of cutRock(positions, view)) {
+        const art = cropImage(color, view, piece.view);
+        // A speck of rock may be left out of the art whole.
+        if (!art.some((value, at) => at % 4 === 3 && value > 0)) continue;
+        const name = `rock_${pieces.length + 1}`;
+        pieces.push(name);
+        await Promise.all([
+          png(art, piece.view.width, piece.view.height).then((image) => fileSystem.saveProjectFile(`${folder}/${name}.png`, image)),
+          png(cropImage(normal, view, piece.view), piece.view.width, piece.view.height)
+            .then((image) => fileSystem.saveProjectFile(`${folder}/${name}_normal.png`, image)),
+          glb(piece).then((mesh) => fileSystem.saveProjectFile(`${folder}/${name}.glb`, mesh)),
+        ]);
+      }
+    }
     const heights = rockHeights(rock, bounds);
-    const separate = shownGeometry(geometry, view, outlineFaces(view, surface, inked, depth));
-    // Neighbouring triangles share their corners, which makes the file several times smaller.
-    const shown = mergeVertices(separate);
-    separate.dispose();
-    const glb = await new GLTFExporter().parseAsync(new THREE.Mesh(shown), { binary: true }) as ArrayBuffer;
-    shown.dispose();
-    const manifest = { mapId: map.id, pixelsPerTile: ROCK_TEXELS, heights: heights.corner };
-    await fileSystem.saveProjectFile(`${folder}/rock.png`, await png(color, view.width, view.height));
-    await fileSystem.saveProjectFile(`${folder}/rock_normal.png`, await png(normal, view.width, view.height));
     await fileSystem.saveProjectFile(`${folder}/rock_height.png`, await png(heights.data, heights.width, heights.height));
-    await fileSystem.saveProjectFile(`${folder}/rock.glb`, new Blob([glb]));
+    const last = await lastPieces(folder);
+    const manifest = { mapId: map.id, pixelsPerTile: ROCK_TEXELS, heights: heights.corner, pieces };
     await fileSystem.saveProjectFile(`${folder}/rock.vrock`,
       new Blob([`${JSON.stringify(manifest, null, 2)}\n`], { type: 'application/json' }));
+    for (const name of last)
+      if (!pieces.includes(name))
+        for (const file of [`${name}.png`, `${name}_normal.png`, `${name}.glb`]) await fileSystem.deleteProjectFile(`${folder}/${file}`);
   } finally {
     baker.dispose();
-    geometry.dispose();
-    ground.dispose();
+    painted.dispose();
   }
+}
+
+/** The names of the pieces a folder's bake is made of; none before the first bake. */
+async function lastPieces(folder: string): Promise<string[]> {
+  let text: string;
+  try {
+    text = await (await fileSystem.loadAsset(`${folder}/rock.vrock`)).text();
+  } catch {
+    return [];
+  }
+  return (JSON.parse(text) as { pieces?: string[] }).pieces ?? [];
+}
+
+/** A piece's triangles as a glTF file, mapped onto its image. */
+async function glb({ positions, view }: RockPiece) {
+  const separate = mappedGeometry(positions, view);
+  // Neighbouring triangles share their corners, which makes the file several times smaller.
+  const shown = mergeVertices(separate);
+  separate.dispose();
+  const file = await new GLTFExporter().parseAsync(new THREE.Mesh(shown), { binary: true }) as ArrayBuffer;
+  shown.dispose();
+  return new Blob([file]);
 }
 
 /** The map's whole ground painted with the project's terrain palette, as the game view paints it. */
@@ -474,12 +513,17 @@ function rockHeights(rock: RockSurface, bounds: RockBounds) {
     pixelsPerTile: ROCK_TEXELS, corner };
 }
 
-/** The rock's triangles and the silhouette's faces, each vertex mapped to its pixel on the bake. */
-function shownGeometry(rockGeometry: THREE.BufferGeometry, view: BakeView, outline: Float32Array) {
+/** The rock's triangles and the silhouette's faces. */
+function shownPositions(rockGeometry: THREE.BufferGeometry, outline: Float32Array) {
   const rock = (rockGeometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
   const positions = new Float32Array(rock.length + outline.length);
   positions.set(rock);
   positions.set(outline, rock.length);
+  return positions;
+}
+
+/** Triangles with each vertex mapped to its pixel on the bake. */
+function mappedGeometry(positions: Float32Array, view: BakeView) {
   const uv = new Float32Array((positions.length / 3) * 2);
   for (let i = 0; i < positions.length / 3; i++)
     uv.set(screenUv(view, positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]), 2 * i);
