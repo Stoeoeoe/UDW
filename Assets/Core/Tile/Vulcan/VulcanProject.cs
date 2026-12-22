@@ -60,17 +60,22 @@ namespace Core.Tile.Vulcanus
 
         /// <summary>
         /// The game's light, shared by every map: shadows reach <c>shadowEast</c> and <c>shadowNorth</c> tiles per level
-        /// of height, and the sun stands opposite them. The tints multiply faces turned from the sun and places in shadow.
+        /// of height, and the sun stands opposite them. Faces are shaded by a light of their own, which stands as the sun
+        /// would to cast shadows <c>shadeEast</c> and <c>shadeNorth</c>: so faces can be lit from the front while shadows
+        /// drop away from the camera's side. The tints multiply faces turned from the shading light and places in shadow.
         /// </summary>
         [Serializable]
         public struct GameLightDefinition
         {
             public float shadowEast;
             public float shadowNorth;
+            public float shadeEast;
+            public float shadeNorth;
             [JsonConverter(typeof(HexColorJsonConverter))] public Color awayTint;
             [JsonConverter(typeof(HexColorJsonConverter))] public Color shadowTint;
 
             public Vector2 ShadowPerLevel => new(shadowEast, shadowNorth);
+            public Vector2 ShadePerLevel => new(shadeEast, shadeNorth);
 
             /// <summary>Whether the project sets it: authored tints are opaque, and a project without one leaves them clear.</summary>
             public bool Authored => awayTint.a > 0 && shadowTint.a > 0;

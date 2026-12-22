@@ -25,8 +25,9 @@ namespace Core.World
         private readonly Texture2D _occluderMap;
 
         /// <param name="origin">World position of the maps' south-west corner; everything built from them sits there.</param>
-        public WorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Color awayTint, Color shadowTint,
-            Vector2 origin = default)
+        /// <param name="shadePerLevel">Where the light shading faces stands, as the shadows it would cast per level.</param>
+        public WorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Vector2 shadePerLevel,
+            Color awayTint, Color shadowTint, Vector2 origin = default)
         {
             Shader.SetGlobalVector(WorldOriginId, origin);
             _shadowMap = TerrainShadowBaker.Bake(maps, occluders, shadowPerLevel);
@@ -42,7 +43,7 @@ namespace Core.World
             Shader.SetGlobalTexture(LevelMapId, _levelMap);
             Shader.SetGlobalTexture(OccluderMapId, _occluderMap);
             Shader.SetGlobalVector(ShadowMarchId, new Vector4(shadowPerLevel.x, shadowPerLevel.y, highest, step));
-            Shader.SetGlobalVector(SunDirectionId, -new Vector3(shadowPerLevel.x, shadowPerLevel.y, 1).normalized);
+            Shader.SetGlobalVector(SunDirectionId, -new Vector3(shadePerLevel.x, shadePerLevel.y, 1).normalized);
             Shader.SetGlobalColor(AwayTintId, awayTint);
             Shader.SetGlobalColor(ShadowTintId, shadowTint);
         }

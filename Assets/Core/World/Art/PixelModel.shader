@@ -78,7 +78,7 @@ Shader "World/Model"
                 float facing = dot(normal, _PixelSunDirection.xyz);
                 if (facing <= _AwayBelow)
                     color *= _PixelAwayTint.rgb;
-                else if (PixelInShadowAt(input.positionWS + normal * 0.125))
+                else if (PixelFacesShadowLight(normal) && PixelInShadowAt(input.positionWS + normal * 0.125))
                     color *= _PixelShadowTint.rgb;
                 else if (facing <= _HalfBelow)
                     color *= lerp(half3(1, 1, 1), _PixelAwayTint.rgb, _HalfStrength);

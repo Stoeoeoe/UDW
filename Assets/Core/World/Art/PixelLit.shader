@@ -58,7 +58,7 @@ Shader "World/Lit"
                 if (dot(input.normalWS, _PixelSunDirection.xyz) <= 0)
                     color.rgb *= _PixelAwayTint.rgb;
                 // Start two texels off the surface so the mesh does not shadow itself in the occluder field.
-                else if (PixelInShadowAt(input.positionWS + input.normalWS * 0.125))
+                else if (PixelFacesShadowLight(input.normalWS) && PixelInShadowAt(input.positionWS + input.normalWS * 0.125))
                     color.rgb *= _PixelShadowTint.rgb;
                 return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }

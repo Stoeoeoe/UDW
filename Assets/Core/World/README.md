@@ -103,11 +103,12 @@ characters and trees rise along ramps texel by texel; in the noise demo the tile
 `Controller2D` (`Steer`) to keep its on-screen speed constant on ramps: climbing m levels per tile along a
 direction d moves the sprite (d.x, d.y + m) on screen, so the speed is divided by that length (two thirds up or down a
 north ramp, about 0.71 along an east or west ramp). The character animator plays the walk and run cycles at the controller's
-`SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on, so the
-character stays still on screen on ramps as on flat ground. During a jump or drop that height moves steadily from
-start to landing (`UprightSprite.BaseHeight`), so the camera neither jerks at the cliff edge nor bobs with the arc. The
-camera follow does not snap the focus, so the world scrolls smoothly in screen pixels at any speed; the character, drawn on
-whole texels, may wobble by less than a texel on screen.
+`SpeedFactor`, so strides keep pace, and the camera follows the character raised by the height it stands on inside a
+centered dead zone with soft-zone bounds and axis damping (`CameraFollow`), so small moves left, right, or over a
+ledge stay calm without the screen shifting. In the air the camera never rises above the take-off height so hops and
+jumps do not bob it, and when leaving the dead zone it eases cleanly toward the target rather than snapping or lagging
+behind. The camera follow does not snap the focus, so the world scrolls smoothly in screen pixels at any speed; the
+character, drawn on whole texels, may wobble by less than a texel on screen.
 
 ### Ramps
 
@@ -303,9 +304,11 @@ A bake that lists `seasons` has a colour image per listed season, `exterior_<sea
 its own. The prefab's `SeasonalBuilding` swaps to the material of `TileSeason.Current` and back to the base material in
 other seasons, as `SeasonalSprite` does for objects; the Scene view's season switch applies it too.
 
-`World/Building` lights the colours like `World/Lit`: a pixel whose baked normal turns away from the sun takes the away
-tint, the rest are traced towards the sun for cast shadows. With a high sun every face that the camera sees is lit, so
-the building shows its baked colours.
+`World/Building` matches Vulcanus's `gameLit`. Sideways turns of the normal select warm highlights or
+cool shade bands. Front walls keep their painted midtone. Three rays sample the height field for soft cast shadows. Where the shadow light would
+trace through the front wall, the rays follow the shade light outward to catch projecting towers and eaves.
+Cast shadows suppress highlights and deepen on upward-facing surfaces. The cast on the lower roof uses 40% of
+the ground reach, so the shadow of the Hall's tower ends on the shingles.
 
 The prefab's `BakedBuilding` holds the footprint tiles, the entrance tile and, from `exterior_height.png`, the bottom and
 top height of what stands over each texel of the building, features beside the footprint included, all from the origin with y north.

@@ -62,7 +62,7 @@ Shader "World/Terrain"
                 // Faces turned away from the sun take the away tint; lit faces trace towards the sun from just in front.
                 if (dot(input.normalWS, _PixelSunDirection.xyz) <= 0)
                     color.rgb *= _PixelAwayTint.rgb;
-                else if (PixelInShadowAt(input.positionWS + input.normalWS * 0.01))
+                else if (PixelFacesShadowLight(input.normalWS) && PixelInShadowAt(input.positionWS + input.normalWS * 0.01))
                     color.rgb *= _PixelShadowTint.rgb;
                 return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }

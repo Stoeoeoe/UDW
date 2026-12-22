@@ -1,7 +1,5 @@
 // Draws a building baked by Vulcanus: its mesh's texture coordinates point at the baked image, which holds the colours
-// and lines as the game camera sees them, and at the normal image, which holds each pixel's surface normal. The light
-// steps as in World/Lit: a pixel turned away from the sun takes the away tint, the rest are traced towards the sun for
-// cast shadows from just in front of the surface. Transparent pixels are cut out.
+// and lines as the game camera sees them, and at the normal image. Keep in sync with Vulcanus gameLit.
 Shader "World/Building"
 {
     Properties
@@ -57,6 +55,13 @@ Shader "World/Building"
                 return output;
             }
 
+            float BuildingRay(float3 start, float2 reach)
+            {
+                float span = max(abs(reach.x), abs(reach.y));
+                if (span == 0) return 0;
+                return PixelInShadowAt(start, reach, 1 / (16 * span)) ? 1 : 0;
+            }
+
             half4 Fragment(Varyings input) : SV_Target
             {
                 half4 color = PixelLoad(_MainTex, input.uv);
@@ -64,11 +69,31 @@ Shader "World/Building"
                 // East, north and up; the world's height runs along -z.
                 float3 baked = PixelLoad(_NormalTex, input.uv).rgb * 2 - 1;
                 float3 normalWS = normalize(float3(baked.x, baked.y, -baked.z));
-                if (dot(normalWS, _PixelSunDirection.xyz) <= 0)
-                    color.rgb *= _PixelAwayTint.rgb;
-                // Start two texels off the surface so the building does not shadow itself in the occluder field.
-                else if (PixelInShadowAt(input.positionWS + normalWS * 0.125 - float3(0, 0, _ShadowLift)))
-                    color.rgb *= _PixelShadowTint.rgb;
+                float facing = dot(normalWS, _PixelSunDirection.xyz);
+                // Measure sideways turns separately so shallow gables still read as two planes.
+                float turn = normalWS.x * _PixelSunDirection.x + max(0, normalWS.z) * _PixelSunDirection.z;
+                float highlight = turn > 0.3 ? 0.52 : turn > 0.075 ? 0.26 : 0;
+                float shade = turn < -0.3 ? 2.2 : turn < -0.075 ? 1.15 : facing < 0 ? 1 : 0;
+                float coverage = 0;
+                bool front = !PixelFacesShadowLight(normalWS);
+                if (_PixelShadowMarch.w > 0 && (!front || facing > 0))
+                {
+                    // The ground light would trace through the front wall. Trace out towards
+                    // the face light there so a projecting tower can still shade the facade.
+                    // A shorter cast keeps the edge of a tower's shadow visible on the lower roof.
+                    float2 reach = front ? _PixelSunDirection.xy / _PixelSunDirection.z : _PixelShadowMarch.xy * 0.4;
+                    float3 start = input.positionWS + normalWS * 0.125 - float3(0, 0, _ShadowLift);
+                    float2 spread = float2(reach.x - reach.y, reach.x + reach.y) * 0.1;
+                    coverage = (2 * BuildingRay(start, reach) + BuildingRay(start, reach - spread)
+                        + BuildingRay(start, reach + spread)) * 0.25;
+                }
+                float3 sun = 1 + highlight * (1 - coverage) * float3(1, 0.9, 0.65);
+                float3 loss = coverage * (1 - _PixelShadowTint.rgb);
+                float roof = saturate(-normalWS.z);
+                float3 roofCast = 1 - roof * roof * loss;
+                float3 cast = (1 - loss) * roofCast * roofCast;
+                float3 side = shade > 0 ? pow(_PixelAwayTint.rgb, shade) : 1;
+                color.rgb *= sun * side * cast;
                 return half4(PixelDaylit(color.rgb, input.positionWS), 1);
             }
             ENDHLSL

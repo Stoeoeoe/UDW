@@ -68,6 +68,8 @@ const schema = z.object({
   gameLight: z.object({
     shadowEast: z.number(),
     shadowNorth: z.number(),
+    shadeEast: z.number(),
+    shadeNorth: z.number(),
     awayTint: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     shadowTint: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   }),
@@ -211,7 +213,9 @@ export const ProjectSettingsEditor: React.FC<ProjectSettingsEditorProps> = ({
             <SectionLabel>Game Light</SectionLabel>
             <CaptionText>
               The game&apos;s light for every map: shadows reach this far per level of height, and the sun stands
-              opposite them. The tints darken faces turned from the sun and places in shadow.
+              opposite them. Faces are shaded by a light of their own, standing where a sun casting the shade
+              distances would: keep Shade North positive so the fronts the camera sees stay lit. The tints darken
+              faces turned from that light and places in shadow.
             </CaptionText>
 
             <SimpleGrid columns={2} spacing={4}>
@@ -233,6 +237,26 @@ export const ProjectSettingsEditor: React.FC<ProjectSettingsEditorProps> = ({
                   type="number"
                   step="0.05"
                   {...register('gameLight.shadowNorth', { setValueAs: (v) => (v === '' ? 0 : Number(v)) })}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel>Shade East (tiles per level)</FormLabel>
+                <Input
+                  bg="gray.950"
+                  borderColor="editorBorderLight"
+                  type="number"
+                  step="0.05"
+                  {...register('gameLight.shadeEast', { setValueAs: (v) => (v === '' ? 0 : Number(v)) })}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel>Shade North (tiles per level)</FormLabel>
+                <Input
+                  bg="gray.950"
+                  borderColor="editorBorderLight"
+                  type="number"
+                  step="0.05"
+                  {...register('gameLight.shadeNorth', { setValueAs: (v) => (v === '' ? 0 : Number(v)) })}
                 />
               </FormControl>
               <FormControl>

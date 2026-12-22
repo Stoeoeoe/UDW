@@ -20,8 +20,10 @@ namespace Core.World
         private const string CollisionLayer = "Obstacles";
 
         [SerializeField] private TerrainMapStyle style;
-        [Tooltip("The project's game light: how far shadows reach per level, and the away and shadow tints.")]
+        [Tooltip("The project's game light: how far shadows reach per level, where the light shading faces stands (as the " +
+            "shadows it would cast per level), and the away and shadow tints.")]
         [SerializeField] private Vector2 shadowPerLevel;
+        [SerializeField] private Vector2 shadePerLevel;
         [SerializeField] private Color awayTint;
         [SerializeField] private Color shadowTint;
         [SerializeField] private Transform sceneryRoot;
@@ -59,6 +61,7 @@ namespace Core.World
             var terrain = map.gameObject.AddComponent<TerrainMap>();
             terrain.style = style;
             terrain.shadowPerLevel = light.ShadowPerLevel;
+            terrain.shadePerLevel = light.ShadePerLevel;
             terrain.awayTint = light.awayTint;
             terrain.shadowTint = light.shadowTint;
             var source = new TerrainSource(map, style);
@@ -214,7 +217,7 @@ namespace Core.World
             foreach (var standing in source.Buildings)
                 occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
             if (map.Rock) occluders.AddRock(map.Rock);
-            return new WorldLook(source.Maps, occluders, shadowPerLevel, awayTint, shadowTint, Origin);
+            return new WorldLook(source.Maps, occluders, shadowPerLevel, shadePerLevel, awayTint, shadowTint, Origin);
         }
 
         private void OnEnable() => this.Subscribe<CharacterLocationEvent>();

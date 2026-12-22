@@ -131,7 +131,7 @@ Shader "World/Cliff"
                 half3 color = LOAD_TEXTURE2D(_PaintedGround, ground).rgb;
                 // The outermost texel is left to the outline strip drawn over it.
                 if (across >= 1) color = saturate(color * _LipTint.rgb);
-                return PixelInCastShadow(positionWS.xy) ? color * _PixelShadowTint.rgb : color;
+                return color * PixelGroundShadow(positionWS.xy);
             }
 
             half4 Fragment(Varyings input) : SV_Target

@@ -1,6 +1,4 @@
-// Shared stepped lighting for the World shaders. WorldLook sets these globals.
-// Light never varies smoothly: a texel is lit, turned away from the sun, or in a cast shadow, and the two darker
-// steps multiply its color by a fixed cool tint.
+// Shared lighting for the World shaders. WorldLook sets the face and cast shadow directions and tints.
 #ifndef PIXEL_WORLD_INCLUDED
 #define PIXEL_WORLD_INCLUDED
 
@@ -8,7 +6,7 @@ TEXTURE2D(_PixelShadowMap);    // baked terrain shadows on tile tops, 16 texels 
 TEXTURE2D(_PixelLevelMap);     // per tile: level on the low side (r) and TileSlope (g), or 255 in g for sea
 TEXTURE2D(_PixelOccluderMap);  // proxy bottom (r) and top (g) height, 16 texels per tile
 float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, w: march step in levels
-float4 _PixelSunDirection;     // direction towards the sun
+float4 _PixelSunDirection;     // direction towards the light that shades faces; shadows follow _PixelShadowMarch
 half4 _PixelAwayTint;          // faces turned away from the sun
 half4 _PixelShadowTint;        // tops inside a cast shadow
 half4 _PixelDaylight;          // rgb: the time of day's colour; a: how much it applies (0 outside play)
@@ -63,10 +61,15 @@ half3 PixelDaylit(half3 color, float3 positionWS)
     return color * min(daylight + PixelLocalLight(positionWS) * darkness, 1);
 }
 
-bool PixelInCastShadow(float2 positionWS)
+half3 PixelGroundShadow(float2 positionWS)
 {
-    float2 map = positionWS - _WorldOrigin.xy;
-    return LOAD_TEXTURE2D(_PixelShadowMap, int2(floor(map * 16))).r > 0.5;
+    int2 p = int2(floor((positionWS - _WorldOrigin.xy) * 16));
+    float coverage = (4 * LOAD_TEXTURE2D(_PixelShadowMap, p).r
+        + LOAD_TEXTURE2D(_PixelShadowMap, p + int2(1, 0)).r
+        + LOAD_TEXTURE2D(_PixelShadowMap, p - int2(1, 0)).r
+        + LOAD_TEXTURE2D(_PixelShadowMap, p + int2(0, 1)).r
+        + LOAD_TEXTURE2D(_PixelShadowMap, p - int2(0, 1)).r) / 8;
+    return lerp(1, _PixelShadowTint.rgb, coverage);
 }
 
 // Whether terrain or a proxy fills the given height at a ground point (in world space).
@@ -78,20 +81,32 @@ bool PixelBlocked(float2 ground, float height)
     return height > occluder.x && height < occluder.y;
 }
 
+// Whether a surface faces the light that casts shadows. Authored colours are the colours in full sun: a face turned from
+// that light would only be shadowed by its own body, so it keeps its colour and the shading light alone decides whether
+// it takes the away tint.
+bool PixelFacesShadowLight(float3 normalWS)
+{
+    return dot(normalWS, float3(-_PixelShadowMarch.xy, -1)) > 0;
+}
+
 // Whether a point anywhere above the terrain is shadowed: marches towards the sun over the level map and the occluder
 // field until the ray rises above everything. Used for upright sprites, whose texels stand at different heights.
-bool PixelInShadowAt(float3 positionWS)
+bool PixelInShadowAt(float3 positionWS, float2 reach, float step)
 {
     float height = -positionWS.z;
-    float step = _PixelShadowMarch.w;
     if (step <= 0) return false;
     [loop]
     for (float rise = step; rise < _PixelShadowMarch.z - height; rise += step)
     {
-        if (PixelBlocked(positionWS.xy - _PixelShadowMarch.xy * rise, height + rise))
+        if (PixelBlocked(positionWS.xy - reach * rise, height + rise))
             return true;
     }
     return false;
+}
+
+bool PixelInShadowAt(float3 positionWS)
+{
+    return PixelInShadowAt(positionWS, _PixelShadowMarch.xy, _PixelShadowMarch.w);
 }
 
 // Marks drawn on tile tops where the terrain changes height next to them. They are an art layer in the style of
@@ -219,8 +234,8 @@ half3 PixelLightMarkedTop(half3 color, int edge, float3 positionWS, float3 norma
     if (edge == PIXEL_EDGE_SIDE_AWAY) return color * _PixelAwayTint.rgb;
     if (edge == PIXEL_EDGE_SIDE_LIT) return color;
     if (normalWS.z > -0.99)
-        return PixelInShadowAt(positionWS + normalWS * 0.01) ? color * _PixelShadowTint.rgb : color;
-    return PixelInCastShadow(positionWS.xy) ? color * _PixelShadowTint.rgb : color;
+        return PixelFacesShadowLight(normalWS) && PixelInShadowAt(positionWS + normalWS * 0.01) ? color * _PixelShadowTint.rgb : color;
+    return color * PixelGroundShadow(positionWS.xy);
 }
 
 // Lights a top texel with the mark it takes (PixelLevelEdge).
