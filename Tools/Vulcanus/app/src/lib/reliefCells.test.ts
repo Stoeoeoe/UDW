@@ -20,13 +20,29 @@ describe('ground level cells', () => {
     expect([...cutTiles({ levelCells: cells }, 3)]).toEqual([1, 1, 0]);
   });
 
-  it('converts a map’s levels per tile to the same cells, leaving the rest of the map alone', () => {
-    const relief = { levels: [0, 2, -3, 1, 1, 0], slopes: [0, 0, 0, 0, 0, 0], ladders: [] };
-    const map = { id: 'test:old', width: 3, height: 2, relief, entities: [] };
+  it('converts a map’s levels per tile, leaving the rest of the map alone', () => {
+    const relief = { levels: [2, 2, 2, 2], slopes: [0, 0, 0, 0], ladders: [] };
+    const map = { id: 'test:old', width: 2, height: 2, relief, entities: [] };
     const converted = convertReliefCells(map)!;
     expect(Object.keys(converted.relief)).toEqual(['levelCells', 'slopes', 'ladders']);
-    expect(decodeLevelCells(converted.relief.levelCells, 3, 2, map.id)).toEqual(levelCellsOf(relief.levels, 3, 2));
+    expect(decodeLevelCells(converted.relief.levelCells, 2, 2, map.id)).toEqual(levelCellsOf(relief.levels, 2, 2));
     expect(converted.entities).toBe(map.entities);
     expect(convertReliefCells(converted)).toBeNull();
+  });
+
+  it('converts steps of tiles to a diagonal, keeping every tile’s level and the sea', () => {
+    const size = 6;
+    // Higher ground in steps to the north-west, sea in the south-east corner, and a tile standing alone.
+    const levels = Array.from({ length: size * size }, (_, tile) => {
+      const [x, y] = [tile % size, Math.floor(tile / size)];
+      if (x === 5 && y === 0) return -1;
+      return Number(y > x || (x === 4 && y === 2));
+    });
+    const map = { id: 'test:steps', width: size, height: size, relief: { levels, slopes: levels.map(() => 0), ladders: [] } };
+    const cells = decodeLevelCells(convertReliefCells(map)!.relief.levelCells, size, size, map.id);
+    expect(tileLevels({ levelCells: cells }, size)).toEqual(levels);
+    expect(tileCells(size, size, 5).every((cell) => cells[cell] === -1)).toBe(true);
+    // The low tile under a step is filled in half across its corner; its rows run from the north.
+    expect(tileCells(size, size, 2 * size + 2).map((cell) => cells[cell])).toEqual([1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });
