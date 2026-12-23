@@ -26,7 +26,7 @@ import { buildRockPieceGeometry, buildRockPieces, createRockPieceMaterial, ROCK_
 import { ROCK_GRID, rockSurface, SEA_TOP, type RockSurface } from '../../../lib/rockMesh';
 import type { RockType } from '../../../lib/rockTypes';
 import { isRockBrush, TEXELS_PER_TILE } from '../../../lib/rockHeights';
-import { mountainKeys, pieceKeys } from '../../../lib/rockMountains';
+import { mountainKeys, mountainShapes, pieceKeys, pieceShape, type RockShape } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
 import { compileRockShaders, RockBaker, type BakedRock } from './bakeRock';
 import { readSavedRock, saveGround, saveRock, takeSavedGround } from './savedPaint';
@@ -124,7 +124,8 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // elevation for a moment, the view keeps both as they were last finished and draws a sketch of the changed mountains.
   const [settledMap, setSettledMap] = useState<GameMap | null>(null);
   const shapingRock = isRockBrush(activeTool) && activeTool !== 'elevationVegetation';
-  const sketching = (activeTool === 'elevationBrush' || shapingRock) && !!latestMap?.relief && settledMap?.id === latestMap.id
+  const sketches = activeTool === 'elevationBrush' || shapingRock;
+  const sketching = sketches && !!latestMap?.relief && settledMap?.id === latestMap.id
     && settledMap.relief !== latestMap.relief;
   const map = sketching ? settledMap : latestMap;
   // The rock brushes leave the terrain under the rock alone.
@@ -332,6 +333,13 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // The painted ground as the rock's broad tops show it: a new value whenever it was painted again.
   const [rockGround, setRockGround] = useState<RockGround | null>(null);
   // The rock takes over newly painted ground once painting has rested, as every change bakes the rock beside it again.
+  // The ground the rock shows next, a moment before `rockGround` follows.
+  const nextRockGround = useRef<RockGround | null>(null);
+  const takeRockGround = (next: RockGround | null) => {
+    nextRockGround.current = next;
+    setRockGround(next);
+  };
+  const paintedRelief = useRef<GameMap['relief']>();
   const rockGroundTimer = useRef<ReturnType<typeof setTimeout>>();
   const rockGroundStale = useRef(false);
   const groundSaveTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -366,6 +374,8 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     try {
       const { texture } = ground.current;
       const painted = ground.current.update(map, groundPalette, tileSize);
+      const shaped = paintedRelief.current !== map.relief;
+      paintedRelief.current = map.relief;
       if (painted) {
         const shownGround = ground.current;
         clearTimeout(groundSaveTimer.current);
@@ -380,9 +390,10 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         const show = () => {
           const stale = rockGroundStale.current;
           rockGroundStale.current = false;
-          setRockGround((known) => known?.texture === texture && !stale ? known : { texture, width: map.width, height: map.height });
+          if (nextRockGround.current?.texture !== texture || stale) takeRockGround({ texture, width: map.width, height: map.height });
         };
-        if (groundArt.current) rockGroundTimer.current = setTimeout(show, ROCK_BAKE_DELAY);
+        // A changed relief changes the rock too, which then takes over both at once.
+        if (groundArt.current && !shaped) rockGroundTimer.current = setTimeout(show, ROCK_BAKE_DELAY);
         else show();
       }
       view.current?.showGround(texture);
@@ -392,7 +403,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       view.current?.showGround(null);
       groundArt.current = false;
       clearTimeout(rockGroundTimer.current);
-      setRockGround(null);
+      takeRockGround(null);
     }
     setPaintedMap(map.id);
     // The revision is read through the water bitmaps the ground's water comes from.
@@ -444,9 +455,15 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       current = false;
     };
   }, [rock]);
-  const [baked, setBaked] = useState<ReadonlyMap<string, BakedRock>>(new Map());
+  // Each bake by the shape it shows. A rock whose surroundings changed keeps its old one until the new one is ready.
+  const [baked, setBaked] = useState<ReadonlyMap<string, ShapeBake>>(new Map());
   const latestBaked = useRef(baked);
   const baker = useMemo(() => new RockBaker(), []);
+  // After a map opened from its saved bakes, the first change is the first to bake.
+  const hasRock = !!rock;
+  useEffect(() => {
+    if (hasRock && rockShadersReady) void baker.prepare();
+  }, [hasRock, rockShadersReady, baker]);
   // Live cell overlay while the Veg brush is active: green = lush (2), coral red = cleared (0), untouched = transparent.
   useEffect(() => {
     if (!rock?.surface || !latestMap || activeTool !== 'elevationVegetation') {
@@ -469,18 +486,22 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const [rockLookedUpMap, setRockLookedUpMap] = useState<string | null>(null);
   const rockReady = !!mapId && (paintedMap === mapId || groundFailed);
   useEffect(() => {
-    if (!rock || !rockReady || elevationDraft || sketching) return;
+    if (!rock || !rockReady || elevationDraft || sketching || nextRockGround.current !== rockGround) return;
     let current = true;
-    const show = (bakes: readonly (readonly [string, BakedRock])[]) => {
-      const kept = [...latestBaked.current].filter(([key]) => rock.keys.includes(key));
-      latestBaked.current = new Map([...kept, ...bakes]);
+    const { shapes, keys } = rock;
+    const show = (bakes: readonly (readonly [number, BakedRock])[]) => {
+      const shown = new Set(shapes.map(({ text }) => text));
+      const kept = [...latestBaked.current].filter(([shape]) => shown.has(shape));
+      latestBaked.current = new Map([...kept, ...bakes.map(([part, bake]) => [shapes[part].text, { key: keys[part], bake }] as const)]);
       setBaked(latestBaked.current);
     };
-    const missing = () => rock.keys.flatMap((key, part) => (key && !latestBaked.current.has(key) ? [part] : []));
+    const shownKey = (part: number) => latestBaked.current.get(shapes[part].text)?.key;
+    // The changed rocks first, then those that still show an older bake.
+    const missing = () => keys.flatMap((key, part) => (key && shownKey(part) !== key ? [part] : []))
+      .sort((a, b) => Number(!!shownKey(a)) - Number(!!shownKey(b)));
     const showSaved = async () => {
-      const saved = await Promise.all(missing().map(async (part) =>
-        [rock.keys[part], await readSavedRock(rock.keys[part], rock.typesOf(part))] as const));
-      const found = saved.flatMap(([key, bake]) => (bake ? [[key, bake] as const] : []));
+      const saved = await Promise.all(missing().map(async (part) => [part, await readSavedRock(keys[part], shapes[part].types)] as const));
+      const found = saved.flatMap(([part, bake]) => (bake ? [[part, bake] as const] : []));
       if (!current) found.forEach(([, bake]) => disposeBakedRock(bake));
       else if (found.length) show(found);
     };
@@ -488,38 +509,38 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       for (const part of missing()) {
         const result = await baker.bake(rock.part(part), rock, light);
         if (!current) return disposeBakedRock(result);
-        show([[rock.keys[part], result]]);
-        saveRock(rock.keys[part], rock.typesOf(part), result)
+        show([[part, result]]);
+        saveRock(keys[part], shapes[part].types, result)
           .catch((error: unknown) => console.error('The game view cannot save the rock:', error));
         // Lets the editor draw and take input between two bakes.
         await new Promise((resolve) => setTimeout(resolve));
         if (!current) return;
       }
     };
-    let timer: ReturnType<typeof setTimeout>;
-    showSaved().catch((error: unknown) => console.error('The game view cannot read the saved rock:', error)).finally(() => {
+    // After a sketch, the change has rested already.
+    const rested = new Promise((resolve) => setTimeout(resolve, sketches ? 0 : ROCK_BAKE_DELAY));
+    showSaved().catch((error: unknown) => console.error('The game view cannot read the saved rock:', error)).finally(async () => {
       if (!current) return;
       setRockLookedUpMap(mapId);
-      if (!rockShadersReady) return;
-      timer = setTimeout(() => {
-        bakeChanged().catch((error: unknown) => console.error('The game view cannot finish the rock:', error));
-      }, ROCK_BAKE_DELAY);
+      await rested;
+      if (!current || !rockShadersReady) return;
+      bakeChanged().catch((error: unknown) => console.error('The game view cannot finish the rock:', error));
     });
     return () => {
       current = false;
-      clearTimeout(timer);
     };
-  }, [rock, rockReady, rockShadersReady, mapId, elevationDraft, sketching, light, baker]);
+  }, [rock, rockGround, rockReady, rockShadersReady, mapId, elevationDraft, sketching, sketches, light, baker]);
   useEffect(() => {
+    if (nextRockGround.current !== rockGround) return;
     const details = rock && rockShadersReady && rockLookedUpMap === mapId && rockDetails?.sprites === detailSprites(rock.types) ? rockDetails.textures : null;
     view.current?.showRock(rock, details, baked, light);
-  }, [rock, rockShadersReady, rockLookedUpMap, mapId, rockDetails, baked, light]);
+  }, [rock, rockGround, rockShadersReady, rockLookedUpMap, mapId, rockDetails, baked, light]);
   // The bakes no longer shown.
   useEffect(() => () => {
-    for (const [key, bake] of baked) if (latestBaked.current.get(key) !== bake) disposeBakedRock(bake);
+    for (const [shape, { bake }] of baked) if (latestBaked.current.get(shape)?.bake !== bake) disposeBakedRock(bake);
   }, [baked]);
   useEffect(() => () => {
-    for (const bake of latestBaked.current.values()) disposeBakedRock(bake);
+    for (const { bake } of latestBaked.current.values()) disposeBakedRock(bake);
     baker.dispose();
   }, [baker]);
   useEffect(() => view.current?.showSketch(sketch), [sketch]);
@@ -957,24 +978,37 @@ function detailSprites(types: readonly RockType[]) {
   return types.map(({ detail }) => detail).join('\n');
 }
 
+/** A rock's bake and the key (`mountainKeys`, `pieceKeys`) it was made for. */
+interface ShapeBake {
+  key: string;
+  bake: BakedRock;
+}
+
 /**
  * A map's finished rock and what it is baked from, in parts that are drawn and baked each on its own: the mountains by
- * their numbers, from 1, then the rocks placed on their own. Each part has its key (`mountainKeys`, `pieceKeys`) and,
- * once asked for, its geometry.
+ * their numbers, from 1, then the rocks placed on their own. Each part has its shape and, once
+ * asked for, its key (`mountainKeys`, `pieceKeys`) and its geometry.
  */
 class RockParts {
-  readonly keys: readonly string[];
+  readonly shapes: readonly RockShape[];
   /** The rock types shown: the painted rock's in its order, then the placed rocks' others. */
   readonly types: readonly RockType[];
   private readonly mountains: number;
+  private knownKeys: readonly string[] | null = null;
   private readonly geometries = new Map<number | 'all', THREE.BufferGeometry>();
 
   constructor(readonly surface: RockSurface | null, readonly ground: RockGround | null, readonly vegetation: RockVegetation | null,
-    readonly pieces: readonly BuiltRockPiece[], light: GameLight) {
-    const mountains = surface ? mountainKeys(surface, light, ground, vegetation, pieces) : [''];
+    readonly pieces: readonly BuiltRockPiece[], private readonly light: GameLight) {
+    const mountains = surface ? mountainShapes(surface) : [{ text: '', drawn: '', types: [] }];
     this.mountains = mountains.length - 1;
-    this.keys = [...mountains, ...pieceKeys(pieces, surface, light, ground, vegetation)];
+    this.shapes = [...mountains, ...pieces.map(pieceShape)];
     this.types = [...new Map([...(surface?.types ?? []), ...pieces.map(({ type }) => type)].map((type) => [type.id, type])).values()];
+  }
+
+  get keys(): readonly string[] {
+    const { surface, ground, vegetation, pieces, light } = this;
+    return this.knownKeys ??= [...(surface ? mountainKeys(surface, light, ground, vegetation, pieces) : ['']),
+      ...pieceKeys(pieces, surface, light, ground, vegetation)];
   }
 
   /** What `RockBaker` draws as the rock's painted surface. */
@@ -986,11 +1020,6 @@ class RockParts {
     if (number <= this.mountains) return { geometry: this.painted(number), mountain: number };
     const piece = this.pieces[number - this.mountains - 1];
     return { geometry: piece.geometry, piece };
-  }
-
-  /** The rock types a part is drawn from. */
-  typesOf(number: number): readonly RockType[] {
-    return number <= this.mountains ? this.surface!.types : [this.pieces[number - this.mountains - 1].type];
   }
 
   /** The geometry of one mountain, or of all the painted rock. */
@@ -1178,7 +1207,7 @@ class GameViewRenderer {
   showRock(
     rock: RockParts | null,
     details: THREE.Texture[] | null,
-    baked: ReadonlyMap<string, BakedRock>,
+    baked: ReadonlyMap<string, ShapeBake>,
     light: GameLight,
   ) {
     // Invisible meshes for selecting and dragging the rocks placed on their own.
@@ -1208,9 +1237,9 @@ class GameViewRenderer {
       return material;
     };
     const bakedMaterials = new Map<BakedRock, THREE.Material>();
-    this.rockMeshes = (rock?.keys ?? []).map((key, number) => {
-      if (!key) return [];
-      const bake = baked.get(key);
+    this.rockMeshes = (rock?.shapes ?? []).map(({ text }, number) => {
+      if (!text) return [];
+      const bake = baked.get(text)?.bake;
       if (!bake) {
         if (!details) return [];
         const { geometry, piece } = rock!.part(number);
@@ -1995,7 +2024,8 @@ class GameViewRenderer {
         const nx = Number((wx + this.draggingPiece.offsetX).toFixed(2));
         const ny = Number((wy + this.draggingPiece.offsetY).toFixed(2));
         const state = useEditorStore.getState();
-        const draft = structuredClone(state.elevationDraft ?? this.draggingPiece.previous);
+        const before = state.elevationDraft ?? this.draggingPiece.previous;
+        const draft = { ...before, rockPieces: structuredClone(before.rockPieces) };
         const piece = draft.rockPieces?.find((entry) => entry.id === this.draggingPiece!.id);
         if (piece) {
           piece.x = nx;

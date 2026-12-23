@@ -1,4 +1,4 @@
-import type { Map as GameMap } from '../types/schema';
+import type { Map as GameMap, MapRelief } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
@@ -61,10 +61,13 @@ export interface RockSurface {
 }
 
 const surfaces = new WeakMap<object, { listed: RockType[]; surface: RockSurface | null }>();
+/** The surface last built and what it was built from. */
+let latestSurface: { map: GameMap; relief: MapRelief; listed: RockType[]; surface: RockSurface | null } | null = null;
 
 /**
- * The map's rock surface, or null when it has none; built once per relief and list of rock types. The types come from
- * the terrain palette, so a map with rock needs the palette loaded.
+ * The map's rock surface, or null when it has none; built once per relief and list of rock types, and the same one while
+ * a new relief changes only what the surface does not follow, such as the rocks placed on their own. The types come
+ * from the terrain palette, so a map with rock needs the palette loaded.
  */
 export function rockSurface(map: GameMap): RockSurface | null {
   const relief = map.relief;
@@ -72,8 +75,21 @@ export function rockSurface(map: GameMap): RockSurface | null {
   const listed = useTerrainStore.getState().palette?.rockTypes;
   if (!listed) throw new Error(`Map '${map.id}' has rock, but the terrain palette is not loaded.`);
   let built = surfaces.get(relief);
-  if (built?.listed !== listed) surfaces.set(relief, built = { listed, surface: buildRockSurface(map, listed) });
+  if (built?.listed !== listed) {
+    const known = latestSurface?.listed === listed && sameRock(latestSurface, map);
+    if (!known) latestSurface = { map, relief, listed, surface: buildRockSurface(map, listed) };
+    surfaces.set(relief, built = { listed, surface: latestSurface!.surface });
+  }
   return built.surface;
+}
+
+/** Whether `buildRockSurface` makes the same of the map with that relief and of `next`. */
+function sameRock({ map, relief }: { map: GameMap; relief: MapRelief }, next: GameMap) {
+  if (map.id !== next.id || map.width !== next.width || map.height !== next.height) return false;
+  return (['rockHeights', 'rockTypes', 'levels', 'slopes'] as const).every((part) => {
+    const [before, after] = [relief[part]!, next.relief![part]!];
+    return before === after || (before.length === after.length && before.every((value, index) => value === after[index]));
+  });
 }
 
 /** The rock's height at a map point in tiles from the south-west, between the grid's points; NaN where no rock is. */
@@ -164,7 +180,10 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
   const found = new Float32Array(count);
   const shareAt = (column: number, row: number, into: Float32Array, offset: number) => {
     let sum = 0;
-    for (let t = 0; t < count; t++) sum += found[t] = between(shares[t], column, row);
+    for (let t = 0; t < count; t++) {
+      found[t] = between(shares[t], column, row);
+      sum += found[t]; // As stored, so a type on its own has a share of exactly 1.
+    }
     if (sum > 0) for (let t = 0; t < count; t++) into[offset + t] = found[t] / sum;
     return sum > 0;
   };
@@ -177,14 +196,16 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
   // The shape as painted, unwarped: its slope decides where layers show and where the ground shows on top.
   const painted = new Float32Array(columns * rows);
   // Each point's types, as read where its shape is read, so they follow its outline; away from all rock, as read at the
-  // point; away from that too, nothing that shows, so an even share.
+  // point; away from that too, an even share until a rock stands beside it.
   const weights = new Float32Array(columns * rows * count);
   const wanders = new Float32Array(columns * rows * count);
+  const typed = new Uint8Array(columns * rows);
   for (let row = 0; row < rows; row++)
     for (let column = 0; column < columns; column++) {
       const index = row * columns + column;
       const offset = index * count;
-      if (!shareAt(column, row, weights, offset)) weights.fill(1 / count, offset, offset + count);
+      if (shareAt(column, row, weights, offset)) typed[index] = 1;
+      else weights.fill(1 / count, offset, offset + count);
       let warp = 0;
       for (let t = 0; t < count; t++) warp += weights[offset + t] * types[t].warp;
       const across = column + warp * ROCK_GRID * warpEast[index];
@@ -192,7 +213,7 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
       shape[index] = between(tops, across, along);
       painted[index] = between(tops, column, row);
       reach[index] = between(excess, across, along);
-      shareAt(across, along, weights, offset);
+      if (shareAt(across, along, weights, offset)) typed[index] = 1;
       const noise = wanderNoise[index];
       for (let t = 0; t < count; t++) wanders[offset + t] = noise * types[t].layerWander * types[t].layerHeight;
     }
@@ -259,6 +280,18 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
   keepBroad(broadTop, columns, rows, TOP_REACH);
   keepEnclosed(above, rock, columns, rows);
   sink(heights, faces, above, rock, weights, count, columns, rows, seed);
+  // The foot of a rock that stands out past the painted rock ends in the rock's own types.
+  for (let index = 0; index < rock.length; index++) {
+    if (!rock[index]) continue;
+    const column = index % columns;
+    for (let r = index - column - columns; r <= index - column + columns; r += columns)
+      for (let c = Math.max(0, column - 1); c <= Math.min(columns - 1, column + 1); c++) {
+        const beside = r + c;
+        if (r < 0 || beside >= rock.length || rock[beside] || typed[beside]) continue;
+        weights.copyWithin(beside * count, index * count, (index + 1) * count);
+        typed[beside] = 1;
+      }
+  }
   return { types, columns, rows, heights, faces, standing, rocks, above, rock, mountains, broadTop, weights, wander: wanders, layered: layering };
 }
 

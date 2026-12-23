@@ -4,6 +4,7 @@ import type { GameLight } from './gameLight';
 import type { RockGround, RockVegetation } from './rockArt';
 import { ROCK_GRID, type RockSurface } from './rockMesh';
 import { geometryBounds, type BuiltRockPiece } from './rockPieces';
+import type { RockType } from './rockTypes';
 import { ROCK_TEXELS, ROCK_VALUES } from './standingRocks';
 
 /** A finished rock surface's separate mountains, numbered from 1. */
@@ -146,20 +147,28 @@ const ROCK_REACH = 2.2;
 /** How far round a mountain the painted ground can show on it, in tiles. */
 const GROUND_AROUND = 2;
 
-/**
- * For each of the surface's mountains, a text that stays the same as long as everything its finished image is made from
- * does: its own shape and rocks, the ones near enough to reach over it or to shade it, the ground and plants painted
- * round it, the rock types and the light. The first entry is empty, as no mountain has number 0.
- */
-export function mountainKeys(surface: RockSurface, light: GameLight, ground: RockGround | null,
-  vegetation: RockVegetation | null = null, pieces: readonly BuiltRockPiece[] = []): string[] {
+/** A mountain, or a rock placed on its own, without what surrounds it. */
+export interface RockShape {
+  /** Stays the same as long as its own surface and rock types do; empty for number 0, which no mountain has. */
+  text: string;
+  /** Stays the same as long as the rock drawn on it does, with what reaches over it from beside it. */
+  drawn: string;
+  /** The rock types it is made of. */
+  types: readonly RockType[];
+}
+
+const shapes = new WeakMap<RockSurface, RockShape[]>();
+
+/** The shape of each of the surface's mountains; found once per surface. */
+export function mountainShapes(surface: RockSurface): RockShape[] {
+  const known = shapes.get(surface);
+  if (known) return known;
   const mountains = mountainsOf(surface);
   const { columns, rows, heights, rock } = surface;
-  const types = surface.types.length;
-  const reach = shadowReach(light);
-  const shared = JSON.stringify([surface.types, light]);
-  return mountains.points.map((points, mountain) => {
-    if (!points.length) return '';
+  const count = surface.types.length;
+  const [heightBits, weightBits, wanderBits] = [heights, surface.weights, surface.wander].map((field) => new Uint32Array(field.buffer, field.byteOffset, field.length));
+  const found = mountains.points.map((points, mountain): RockShape => {
+    if (!points.length) return { text: '', drawn: '', types: [] };
     const box = mountainBox(mountains, mountain);
     const { west, south, east, north } = box;
     const hash = new Hash();
@@ -167,15 +176,30 @@ export function mountainKeys(surface: RockSurface, light: GameLight, ground: Roc
     for (let row = Math.max(0, south - SLOPE_POINTS - 1); row <= Math.min(rows - 1, north + SLOPE_POINTS + 1); row++) {
       const [from, to] = [row * columns + x0, row * columns + x1 + 1];
       for (const field of [heights, surface.faces, surface.above, surface.mountains, surface.standing, surface.broadTop, rock]) hash.add(field, from, to);
-      for (const field of [surface.weights, surface.wander]) hash.add(field, from * types, to * types);
     }
-    addShading(hash, box, surface, reach);
+    // Its faces end at the points beside it, whose types they show too.
+    const own = new Hash();
+    const numbers = surface.types.flatMap((_, t) => (points.some((point) => surface.weights[point * count + t] > 0) ? [t] : []));
+    const addTypes = (point: number) => {
+      for (const t of numbers) {
+        own.number(weightBits[point * count + t]);
+        own.number(wanderBits[point * count + t]);
+      }
+    };
+    for (const point of points) {
+      own.number(point);
+      own.number(heightBits[point]);
+      addTypes(point);
+      eachBeside(point, columns, rock.length, (beside) => {
+        if (!rock[beside]) addTypes(beside);
+      });
+    }
     let [lowest, highest] = [Infinity, -Infinity];
     for (const point of points) {
       const up = heights[point] + Math.floor(point / columns) / ROCK_GRID;
       lowest = Math.min(lowest, up); highest = Math.max(highest, up);
     }
-    for (const kinds of surface.rocks)
+    for (const kinds of numbers.map((t) => surface.rocks[t]))
       for (const { width, height, columns: across, rows: high, firstRow, data } of [kinds.rocks, kinds.rubble, kinds.fill])
         // Counted from the map's corner, as a higher mountain elsewhere gives the grid more rows.
         for (let row = Math.floor(lowest / height) - ROCK_CELLS; row <= Math.ceil(highest / height) + ROCK_CELLS; row++) {
@@ -193,13 +217,39 @@ export function mountainKeys(surface: RockSurface, light: GameLight, ground: Roc
             hash.add(data, at, at + ROCK_VALUES);
           }
         }
+    const types = numbers.map((t) => surface.types[t]);
+    return { text: `${columns},${rows} ${own.value} ${JSON.stringify([numbers, types])}`, drawn: hash.value, types };
+  });
+  shapes.set(surface, found);
+  return found;
+}
+
+/**
+ * For each of the surface's mountains, a text that stays the same as long as everything its finished image is made from
+ * does: its shape, the rock near enough to shade it, the ground and plants painted round it and the light. The first
+ * entry is empty, as no mountain has number 0.
+ */
+export function mountainKeys(surface: RockSurface, light: GameLight, ground: RockGround | null,
+  vegetation: RockVegetation | null = null, pieces: readonly BuiltRockPiece[] = []): string[] {
+  const mountains = mountainsOf(surface);
+  const reach = shadowReach(light);
+  return mountainShapes(surface).map(({ text, drawn }, mountain) => {
+    if (!text) return '';
+    const box = mountainBox(mountains, mountain);
+    const hash = new Hash();
+    addShading(hash, box, surface, reach);
     addPainted(hash, box, ground, vegetation);
-    return `${west},${south},${east},${north} ${hash.value} ${ground ? 'on ground' : ''} ${shared} ${shadingPieces(box, pieces, reach)}`;
+    return `${text} ${drawn} ${hash.value} ${ground ? 'on ground' : ''} ${JSON.stringify(light)} ${shadingPieces(box, pieces, reach)}`;
   });
 }
 
 /** How far round a rock placed on its own the painted rock counts for what grows on it, in tiles. */
 const PIECE_AROUND = 7;
+
+/** The shape of a rock placed on its own. */
+export function pieceShape({ piece, type }: BuiltRockPiece): RockShape {
+  return { text: `placed ${JSON.stringify([piece, type])}`, drawn: '', types: [type] };
+}
 
 /** For each rock placed on its own, a text as `mountainKeys` gives for a mountain. */
 export function pieceKeys(pieces: readonly BuiltRockPiece[], surface: RockSurface | null, light: GameLight, ground: RockGround | null,
@@ -218,7 +268,7 @@ export function pieceKeys(pieces: readonly BuiltRockPiece[], surface: RockSurfac
       addShading(hash, box, surface, reach);
     }
     addPainted(hash, box, ground, vegetation);
-    return `placed ${hash.value} ${ground ? 'on ground' : ''} ${JSON.stringify([built.piece, built.type, light])} ${shadingPieces(box, pieces, reach)}`;
+    return `${pieceShape(built).text} ${hash.value} ${ground ? 'on ground' : ''} ${JSON.stringify(light)} ${shadingPieces(box, pieces, reach)}`;
   });
 }
 

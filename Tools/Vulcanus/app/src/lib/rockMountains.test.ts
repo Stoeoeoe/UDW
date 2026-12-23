@@ -7,9 +7,9 @@ import type { GameLight } from './gameLight';
 import { createFlatRelief } from './mapElevation';
 import { buildRockGeometry, type RockGround, type RockVegetation } from './rockArt';
 import { ROCK_GRID, rockSurface } from './rockMesh';
-import { mountainKeys, mountainsOf, pieceKeys } from './rockMountains';
+import { mountainKeys, mountainShapes, mountainsOf, pieceKeys } from './rockMountains';
 import { buildRockPieces } from './rockPieces';
-import { loadTestRockTypes, rockTypesFor } from './rockType.fixture';
+import { loadTestRockTypes, rockTypesFor, TEST_TALL_ROCK_TYPE } from './rockType.fixture';
 
 const WIDTH = 32;
 const HEIGHT = 6;
@@ -69,8 +69,27 @@ describe('mountainKeys', () => {
     expect(between.east).toBe(before.east);
   });
 
+  it('stays the same when another mountain takes a rock type new to the map', () => {
+    const map = twoMountains(2, 2);
+    const before = keysOf(map);
+    const rockTypes = map.relief!.rockTypes!.map((type, cell) => (type && cell % (WIDTH * 4) > 80 ? TEST_TALL_ROCK_TYPE.id : type));
+    const after = keysOf({ ...map, relief: { ...map.relief!, rockTypes } });
+    expect(after.east).not.toBe(before.east);
+    expect(after.west).toBe(before.west);
+  });
+
   it('changes with the light', () => {
     expect(keysOf(twoMountains(2, 2), { ...LIGHT, awayTint: '#ffffff' }).west).not.toBe(keysOf(twoMountains(2, 2)).west);
+  });
+});
+
+describe('mountainShapes', () => {
+  beforeEach(loadTestRockTypes);
+
+  it('leaves out what stands beside a mountain', () => {
+    const [before, after] = [2, 3].map((level) => mountainShapes(rockSurface(twoMountains(level, 2, 8))!).map(({ text }) => text));
+    // The first entry is empty and belongs to no mountain.
+    expect(after.filter((text) => before.includes(text))).toHaveLength(2);
   });
 });
 

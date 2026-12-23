@@ -22,8 +22,21 @@ beforeEach(loadTestRockTypes);
 describe('the ragged rock surface', () => {
   it('builds the same rock for the same map, and other rock for another', () => {
     const a = rockSurface(ridge())!;
-    expect(rockSurface(ridge())!.heights).toEqual(a.heights);
     expect(rockSurface(ridge('test:other'))!.heights).not.toEqual(a.heights);
+    expect(rockSurface(ridge())!.heights).toEqual(a.heights);
+  });
+
+  it('is built again only for a relief that changes it', () => {
+    const map = ridge();
+    const rock = rockSurface(map);
+    const changed = (change: (relief: NonNullable<GameMap['relief']>) => void) => {
+      const relief = structuredClone(map.relief!);
+      change(relief);
+      return rockSurface({ ...map, relief });
+    };
+    expect(changed((relief) => { relief.rockPieces = []; })).toBe(rock);
+    expect(changed((relief) => { relief.rockHeights![40] += 8; })).not.toBe(rock);
+    expect(changed((relief) => { relief.levels[3] = 2; })).not.toBe(rock);
   });
 
   it('stands on the ground, and breaks a steep face into layers of ledges and risers', () => {
