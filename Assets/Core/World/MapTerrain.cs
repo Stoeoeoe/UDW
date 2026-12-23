@@ -344,12 +344,15 @@ namespace Core.World
                 }
                 materials.Set(cx, cy, corners[nearest]);
 
-                // A tile across a cliff counts as the cell's own; the sea and the shore it meets still blend.
+                // A tile across a cliff counts as the cell's own; sea only blends with sea-level shore (level 1),
+                // never painting sand onto raised cliffs (level >= 2).
                 GroundMaterial Corner(int x, int y)
                 {
                     int tx = Mathf.Clamp(x, 0, width - 1), ty = Mathf.Clamp(y, 0, height - 1);
-                    var sameGround = maps.Sea[maps.Index(tx, ty)] || maps.Sea[maps.Index(ownX, ownY)]
-                        || maps.LevelAt(tx, ty) == maps.LevelAt(ownX, ownY);
+                    int ownLevel = maps.LevelAt(ownX, ownY), otherLevel = maps.LevelAt(tx, ty);
+                    var sameGround = otherLevel == ownLevel
+                        || (maps.Sea[maps.Index(tx, ty)] && ownLevel == 1)
+                        || (maps.Sea[maps.Index(ownX, ownY)] && otherLevel == 1);
                     return sameGround ? TileAt(x, y) : own;
                 }
             }

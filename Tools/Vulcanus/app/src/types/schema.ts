@@ -284,6 +284,8 @@ export interface MapRelief {
    * 0 = cleared (no scrub/plants), 1 = natural (default), 2 = lush (forced vegetation).
    */
   rockVegetation?: number[];
+  /** Optional per-map override for the rock type cliffs are drawn as (falls back to terrain palette's cliffRockType). */
+  cliffRockType?: string;
   /** Standalone procedural rock pieces (sea stacks, spires, boulders) baked into rock.* alongside terrain rock. */
   rockPieces?: RockPiece[];
 }

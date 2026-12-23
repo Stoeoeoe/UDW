@@ -7,8 +7,9 @@ import { changedTiles } from './reliefCells';
  * (`MapRelief.cliffTypes`). '' is the default.
  */
 
-/** The rock type of the cliffs that have none of their own. The one place that decides it. */
-export const defaultCliffType = (palette: { cliffRockType?: string } | null | undefined) => palette?.cliffRockType;
+/** The rock type of the cliffs that have none of their own: the map's, else the palette's. The one place that decides it. */
+export const defaultCliffType = (relief: Pick<MapRelief, 'cliffRockType'> | null | undefined,
+  palette: { cliffRockType?: string } | null | undefined) => relief?.cliffRockType ?? palette?.cliffRockType;
 
 /** How far round a point of a cliff its higher ground is looked for, in cells. */
 const REACH = 2;

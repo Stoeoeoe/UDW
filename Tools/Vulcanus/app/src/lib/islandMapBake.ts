@@ -27,9 +27,9 @@ import { createTileRef } from './tileUtils';
 import { islandRoadSurface } from './islandRoadSurface';
 import { roadConnectionKey } from './islandTrailEndpoints';
 import { islandSiteScenery, isIslandSceneryObject } from './islandSiteScenery';
-import { groundWeightsFromTerrain } from './groundWeights';
+import { CELLS_PER_TILE, FULL_WEIGHT, groundWeightsFromTerrain } from './groundWeights';
 import { decodeRockHeights, decodeRockTypes, decodeRockVegetation } from './rockHeights';
-import { levelCellsOf } from './reliefCells';
+import { levelCellsOf, tileLevels } from './reliefCells';
 
 const islandBakeSurfaces = {
   sea: { label: 'Open water', suggested: ['sea', 'water', 'lakewater'] },
@@ -182,8 +182,14 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       throw new Error(`Choose a terrain tile type for ${label}.`);
   }
 
+  const surfacePalette = provenance.specification.intent.surfacePalette;
+  const mapGroundId = (surface: IslandBakeSurface): string =>
+    surfacePalette?.[surface as keyof typeof surfacePalette] ?? palette[surface]!;
   const terrainData = Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => palette[grid[(height - 1 - y) * width + x]]!),
+  );
+  const groundWeightData = Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => mapGroundId(grid[(height - 1 - y) * width + x])),
   );
   const roadData = Array.from({ length: height }, (_, y) =>
     Array.from({ length: width }, (_, x) => {
@@ -303,7 +309,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
               // that meet a gap, where the game fades the road into the ground.
               tags: [
                 'island-road',
-                `surface:${palette[roadSurfaceKey(road.surface.terrain)]}`,
+                `surface:${mapGroundId(roadSurfaceKey(road.surface.terrain))}`,
                 ...(stretch.fadesIn ? ['fades-in'] : []),
                 ...(stretch.fadesOut ? ['fades-out'] : []),
                 ...(road.surface.look === 'patchy' ? ['look:patchy'] : []),
@@ -404,9 +410,18 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
 
   const relief = elevation && {
     levelCells: levelCellsOf(elevation, width, height),
-    moisture: islandGroundMoisture(width, height, candidate.provenance.seed),
+    moisture: islandGeographicMoisture(
+      islandGroundMoisture(width, height, candidate.provenance.seed),
+      width,
+      height,
+      elevation,
+      candidate.instances,
+    ),
     slopes: [...candidate.slopes!],
     ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),
+    ...(provenance.specification.intent.cliffRockType
+      ? { cliffRockType: provenance.specification.intent.cliffRockType }
+      : {}),
     ...(candidate.rockHeights && candidate.rockTypes
       ? (() => {
           const rockHeights = decodeRockHeights(candidate.rockHeights, width, height, id);
@@ -431,6 +446,11 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       ? { rockPieces: candidate.rockPieces.map((piece) => ({ ...piece })) }
       : {}),
   };
+  const groundWeights = groundWeightsFromTerrain(groundWeightData, width, height);
+  const apronTerrain = surfacePalette?.dirt ?? palette.dirt ?? surfacePalette?.rock ?? palette.rock;
+  if (relief && apronTerrain) {
+    paintRockAprons(groundWeights, width, height, relief, grid, roadGrid, apronTerrain, provenance.seed);
+  }
   const layers: Layer[] = [
     {
       id: terrainDefinition?.id ?? 'island-terrain',
@@ -441,8 +461,8 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
       opacity: 1,
       zOrder: terrainDefinition?.zIndex ?? 0,
       definitionId: terrainDefinition?.id,
-      // The island's ground, one terrain per tile until brushes blend them.
-      groundWeights: groundWeightsFromTerrain(terrainData, width, height),
+      // The island's ground, one terrain per tile with procedural aprons around rock formations.
+      groundWeights,
       data: convertLayerDataToEncoded(terrainTiles, tilesetRefs),
     },
     ...(roadGrid.some(Boolean)
@@ -558,4 +578,172 @@ function pondLayer(
       waterMask: { width: width * pixels, height: height * pixels, rle },
     },
   ];
+}
+
+/** Smoothly nudges tile moisture up near ponds/cliff feet and down on exposed upper ridges. */
+function islandGeographicMoisture(
+  base: readonly number[],
+  width: number,
+  height: number,
+  elevation: readonly number[],
+  instances: IslandCandidateResource['candidate']['instances'],
+): number[] {
+  const maxElev = Math.max(1, elevation.reduce((best, value) => Math.max(best, value), 0));
+  const pondCells = instances
+    .filter(({ outline }) => outline?.length)
+    .flatMap(({ outline }) => outline!);
+  return base.map((value, tile) => {
+    const level = elevation[tile];
+    if (level < 0) return value;
+    const x = tile % width;
+    const y = Math.floor(tile / width);
+    let delta = 0;
+    // Lower ridges slightly drier; sheltered hollows / cliff feet damper.
+    delta -= (level / maxElev) * 0.1;
+    let besideHigher = false;
+    for (let dy = -1; dy <= 1 && !besideHigher; dy++) {
+      for (let dx = -1; dx <= 1 && !besideHigher; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        if (elevation[ny * width + nx] > level) besideHigher = true;
+      }
+    }
+    if (besideHigher) delta += 0.14;
+    if (pondCells.length) {
+      let minDist = Infinity;
+      for (const point of pondCells) {
+        const d = Math.hypot(x + 0.5 - point.x, y + 0.5 - point.y);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist < 5) delta += (1 - minDist / 5) * 0.22;
+    }
+    return Math.min(1, Math.max(0, value + delta));
+  });
+}
+
+/**
+ * Blends an irregular dirt/scree apron into `groundWeights` around standalone land rock pieces and the foot of painted
+ * rock masses so formations look eroded into the terrain instead of resting cleanly on flat grass.
+ */
+function paintRockAprons(
+  groundWeights: ReturnType<typeof groundWeightsFromTerrain>,
+  width: number,
+  height: number,
+  relief: NonNullable<GameMap['relief']>,
+  grid: readonly IslandBakeSurface[],
+  roadGrid: readonly (IslandBakeSurface | undefined)[],
+  apronTerrain: string,
+  seed: number,
+) {
+  const cellsWide = width * CELLS_PER_TILE;
+  const cellsHigh = height * CELLS_PER_TILE;
+  const cellCount = cellsWide * cellsHigh;
+  const levels = tileLevels(relief, width);
+  let apronEntry = groundWeights.materials.find((entry) => entry.terrainId === apronTerrain);
+  if (!apronEntry) {
+    apronEntry = { terrainId: apronTerrain, weights: new Array<number>(cellCount).fill(0) };
+    groundWeights.materials.push(apronEntry);
+  }
+  const random = randomStream(seed, 'rock-aprons');
+  const jitter = (cx: number, cy: number) => {
+    const h = Math.sin(cx * 12.9898 + cy * 78.233 + seed * 0.37) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const blendAt = (cx: number, cy: number, strength: number) => {
+    if (cx < 0 || cy < 0 || cx >= cellsWide || cy >= cellsHigh || strength <= 0) return;
+    const tx = Math.floor(cx / CELLS_PER_TILE);
+    const ty = height - 1 - Math.floor(cy / CELLS_PER_TILE);
+    const tile = ty * width + tx;
+    if (levels[tile] < 0 || grid[tile] === 'sea' || grid[tile] === 'shallows' || grid[tile] === 'sand') return;
+    if (roadGrid[tile] || grid[tile] === 'dirt') return;
+    const index = cy * cellsWide + cx;
+    if (apronEntry!.weights[index] >= FULL_WEIGHT) return;
+    const add = Math.min(FULL_WEIGHT, Math.round(strength * FULL_WEIGHT));
+    if (add <= apronEntry!.weights[index]) return;
+    const rest = FULL_WEIGHT - add;
+    let firstOther = -1;
+    let firstWeight = -1;
+    for (let i = 0; i < groundWeights.materials.length; i++) {
+      const entry = groundWeights.materials[i];
+      if (entry === apronEntry) continue;
+      if (entry.weights[index] > firstWeight) {
+        firstWeight = entry.weights[index];
+        firstOther = i;
+      }
+      entry.weights[index] = 0;
+    }
+    apronEntry!.weights[index] = add;
+    if (firstOther >= 0) groundWeights.materials[firstOther].weights[index] = rest;
+  };
+
+  // Standalone land boulders: subtle irregular scree ring slightly wider on the shaded down-right foot.
+  for (const piece of relief.rockPieces ?? []) {
+    const tileX = Math.floor(piece.x);
+    const tileY = Math.floor(piece.y);
+    if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) continue;
+    const baseLevel = levels[tileY * width + tileX];
+    if (baseLevel < 0) continue;
+    const reach = piece.radius + 0.72;
+    const cCenterX = piece.x * CELLS_PER_TILE;
+    const cCenterY = (height - piece.y) * CELLS_PER_TILE;
+    const cReach = Math.ceil(reach * CELLS_PER_TILE);
+    const phase = random() * Math.PI * 2;
+    for (let cy = Math.floor(cCenterY - cReach); cy <= Math.ceil(cCenterY + cReach); cy++) {
+      for (let cx = Math.floor(cCenterX - cReach); cx <= Math.ceil(cCenterX + cReach); cx++) {
+        if (cx < 0 || cy < 0 || cx >= cellsWide || cy >= cellsHigh) continue;
+        const tx = Math.floor(cx / CELLS_PER_TILE);
+        const ty = height - 1 - Math.floor(cy / CELLS_PER_TILE);
+        if (levels[ty * width + tx] !== baseLevel) continue;
+        const dx = (cx + 0.5 - cCenterX) / CELLS_PER_TILE;
+        const dy = (cy + 0.5 - cCenterY) / CELLS_PER_TILE;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const wobble = 0.85 + 0.22 * Math.sin(angle * 3 + phase) + 0.14 * (jitter(cx, cy) - 0.5);
+        const limit = (piece.radius + 0.48) * wobble;
+        if (dist >= limit) continue;
+        const t = Math.max(0, Math.min(1, (limit - dist) / 0.48));
+        // Subtle patchy grit right at the boulder base so grass still meets the rock in places.
+        const patch = jitter(cx + 11, cy + 7);
+        if (patch < 0.35 && t < 0.65) continue;
+        const strength = (0.32 + 0.42 * t) * (0.7 + 0.45 * patch);
+        blendAt(cx, cy, Math.min(0.75, strength));
+      }
+    }
+  }
+
+  // Painted rock masses: tight patchy scree hint (at most 2 cells / 0.5 tiles) so grass still hugs the cliff.
+  const rockHeights = relief.rockHeights;
+  if (rockHeights?.length === cellCount) {
+    const reach = 2;
+    for (let cy = 0; cy < cellsHigh; cy++) {
+      for (let cx = 0; cx < cellsWide; cx++) {
+        const index = cy * cellsWide + cx;
+        if (rockHeights[index] > 0) continue;
+        const tx = Math.floor(cx / CELLS_PER_TILE);
+        const ty = height - 1 - Math.floor(cy / CELLS_PER_TILE);
+        const baseLevel = levels[ty * width + tx];
+        if (baseLevel < 0) continue;
+        let near = Infinity;
+        for (let dy = -reach; dy <= reach; dy++) {
+          const ny = cy + dy;
+          if (ny < 0 || ny >= cellsHigh) continue;
+          for (let dx = -reach; dx <= reach; dx++) {
+            const nx = cx + dx;
+            if (nx < 0 || nx >= cellsWide) continue;
+            if (rockHeights[ny * cellsWide + nx] > 0) {
+              const d = Math.hypot(dx, dy);
+              if (d < near) near = d;
+            }
+          }
+        }
+        if (near > reach) continue;
+        const patch = jitter(cx + 31, cy + 17);
+        const wobble = (patch - 0.5) * 0.85;
+        const t = 1 - (near + wobble) / (reach + 0.15);
+        if (t <= 0.1 || (patch < 0.42 && near > 1.0)) continue;
+        blendAt(cx, cy, Math.min(0.68, 0.22 + 0.44 * t));
+      }
+    }
+  }
 }

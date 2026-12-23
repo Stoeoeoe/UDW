@@ -565,6 +565,10 @@
             "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
           }
         },
+        "cliffRockType": {
+          "type": "string",
+          "description": "The rock type of this map's cliffs that have none of their own; else the terrain palette's."
+        },
         "slopes": {
           "type": "array",
           "description": "Ramp per tile: 0 flat, 1 lower and 2 upper half of a ramp rising north, 3 rising east, 4 rising west. Ramp tiles hold the lower level.",

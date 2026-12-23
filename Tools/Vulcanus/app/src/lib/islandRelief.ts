@@ -200,6 +200,26 @@ export function buildIslandElevation({
       elevation[cell] = 0;
       settled.add(cell);
     }
+  // Ease steep shores around the landing into a small natural beach cove (only lowering level-1 tiles
+  // so we never create a 2-level cliff jump or cut through a levelled area).
+  const levelledCells = new Set(levelled.flatMap((area) => area.map((point) => tileIndex(point, width))));
+  const landPoints = landing.filter((point) => terrain[tileIndex(point, width)] !== 0);
+  if (landPoints.length) {
+    const cx = landPoints.reduce((sum, p) => sum + p.x, 0) / landPoints.length;
+    const cy = landPoints.reduce((sum, p) => sum + p.y, 0) / landPoints.length;
+    const maxReach = 5;
+    for (let y = Math.max(0, Math.floor(cy - maxReach)); y <= Math.min(height - 1, Math.ceil(cy + maxReach)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - maxReach)); x <= Math.min(width - 1, Math.ceil(cx + maxReach)); x++) {
+        const cell = tileIndex({ x, y }, width);
+        if (terrain[cell] === 0 || elevation[cell] !== 1 || levelledCells.has(cell) || reserved.has(cell)) continue;
+        // Keep level-1 tiles that directly border level-2+ ground so we never turn a 1-level step into a cliff wall.
+        if (neighbors(cell).some((next) => elevation[next] > 1)) continue;
+        const dist = Math.hypot(x - cx, y - cy);
+        const wobble = 0.8 + 0.42 * detail({ x, y });
+        if (dist <= 3.9 * wobble) elevation[cell] = 0;
+      }
+    }
+  }
   // Each levelled area takes the height most of its land already has, so it sits into the land around it.
   for (const area of levelled) {
     const cells = area.map((point) => tileIndex(point, width)).filter((cell) => terrain[cell] !== 0);

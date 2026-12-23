@@ -235,8 +235,9 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     [tileSize, tilesets, objects, entityTypes, sprites, season, variationId],
   );
 
-  // The rock the cliffs are drawn as; a palette that names none keeps plain walls.
-  const cliffType = rockTypes?.find(({ id }) => id === defaultCliffType(terrainPalette));
+  // The rock the cliffs are drawn as; a map and palette that name none keep plain walls.
+  const defaultRock = defaultCliffType(terrainMap?.relief, terrainPalette);
+  const cliffType = rockTypes?.find(({ id }) => id === defaultRock);
   const chunks = useMemo(() => new MapGameChunks(), []);
   const meshes = useMemo(
     () => (terrainMap ? chunks.update(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0], waterPaintRevision) : null),

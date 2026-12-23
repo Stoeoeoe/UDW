@@ -18,7 +18,10 @@ const TEXELS_PER_CELL = TEXELS_PER_TILE / CELLS_PER_TILE;
 export const GROUND_SEED = 1;
 
 /** Unity's `GroundMaterial`, in its order. */
-export const GROUND_MATERIALS = ['Sand', 'Dirt', 'Mud', 'Gravel', 'Stone', 'ForestFloor', 'Grass', 'Cobblestone', 'Rock'] as const;
+export const GROUND_MATERIALS = [
+  'Sand', 'Dirt', 'Mud', 'Gravel', 'Stone', 'ForestFloor', 'Grass', 'Cobblestone', 'Rock',
+  'AshSand', 'AshDirt', 'ScorchedGrass', 'Basalt',
+] as const;
 const SAND = 0;
 const MUD = 2;
 const GRASS = 6;
@@ -71,6 +74,10 @@ export interface GroundPalette {
   beachSlope: number;
   /** `#rrggbb`. */
   rimTint: string;
+  /** Optional low-frequency world-space tonal modulation (0 = off, e.g. 0.08–0.12) to break up tile repetition. */
+  macroContrast?: number;
+  /** Optional contact AO and subtle scree at cliff feet and raised ledges (0 = off, 1 = strong). */
+  cliffGrounding?: number;
 }
 
 /** A road as Unity imports it (`MapImporter.ImportRoads`): points in tiles from the south-west, rounded to floats. */
@@ -516,12 +523,16 @@ function roundSandEdges(cells: Cells, maps: Maps) {
       const ownX = Math.trunc(cx / CELLS_PER_TILE);
       const ownY = Math.trunc(cy / CELLS_PER_TILE);
       const own = tiles[ownY * width + ownX];
-      // A tile across a cliff counts as the cell's own; the sea and the shore it meets still blend.
+      // A tile across a cliff counts as the cell's own; sea only blends with sea-level shore (level 1),
+      // never painting sand onto raised cliffs (level >= 2).
       const corner = (x: number, y: number) => {
         const tx = clamp(x, 0, width - 1);
         const ty = clamp(y, 0, height - 1);
-        const sameGround = maps.sea[ty * width + tx] || maps.sea[ownY * width + ownX]
-          || levelAt(maps, tx, ty) === levelAt(maps, ownX, ownY);
+        const ownLevel = levelAt(maps, ownX, ownY);
+        const otherLevel = levelAt(maps, tx, ty);
+        const sameGround = otherLevel === ownLevel
+          || (maps.sea[ty * width + tx] && ownLevel === 1)
+          || (maps.sea[ownY * width + ownX] && otherLevel === 1);
         return sameGround ? tileAt(x, y) : own;
       };
       const corners = [corner(x0, y0), corner(x0 + 1, y0), corner(x0, y0 + 1), corner(x0 + 1, y0 + 1)];
@@ -599,15 +610,19 @@ function cellOfLevel(cells: Cells, cellLevel: (cx: number, cy: number) => number
 }
 
 /** `GroundPainter.MaterialAt`: the material at a texel, blends mixed by noise, ground kept to its level. */
-function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: number, weights: Float32Array): number {
+function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: number, weights: Float32Array, organicEdge = false): number {
   const level = drawnLevel(maps, x, y, height);
   // On freely drawn cliffs a level may lie where no tile has it, so the cells are asked themselves.
   const own = maps.cellLevel && cellOfLevel(cells, maps.cellLevel, x, y, level);
   const source = own === undefined ? sourceTile(maps, x, y, level) : 0;
   const sourceX = source % maps.width;
   const sourceY = Math.trunc(source / maps.width);
-  const u = f(f(f(x + 0.5) / TEXELS_PER_CELL) - 0.5);
-  const v = f(f(f(y + 0.5) / TEXELS_PER_CELL) - 0.5);
+  let u = f(f(f(x + 0.5) / TEXELS_PER_CELL) - 0.5);
+  let v = f(f(f(y + 0.5) / TEXELS_PER_CELL) - 0.5);
+  if (organicEdge) {
+    u = f(u + f(f(noise(x, y, 14, (GROUND_SEED + 1511) | 0) - f(0.5)) * f(1.7)));
+    v = f(v + f(f(noise(x, y, 14, (GROUND_SEED + 1723) | 0) - f(0.5)) * f(1.7)));
+  }
   const x0 = Math.floor(u);
   const y0 = Math.floor(v);
   const fx = f(u - x0);
@@ -947,25 +962,26 @@ export interface GroundPainter {
 export function groundPainter(source: GroundSource, palette: GroundPalette,
   shore: GroundShore | null = groundShore(source, palette)): GroundPainter {
   const maps = liftMaps(source);
-  const byMaterial = GROUND_MATERIALS.map((name) => {
+  const byMaterial = GROUND_MATERIALS.map((name, index) => {
     const matching = palette.surfaces.filter((surface) => surface.material === name);
+    if (matching.length === 0 && index > 8) return null;
     if (matching.length !== 1) throw new Error(`The terrain palette needs one surface of material ${name}, not ${matching.length}.`);
     const surface = matching[0];
     return { ...surface, variations: surface.variations.map((variation) => ({ ...variation, rule: parseRule(variation.rule),
       patchSize: f(variation.patchSize), coverage: f(variation.coverage) })) };
   });
   const terrainMaterials = new Map<string, number>();
-  byMaterial.forEach((surface, material) => surface.mapTerrainIds.forEach((id) => terrainMaterials.set(id, material)));
+  byMaterial.forEach((surface, material) => surface?.mapTerrainIds.forEach((id) => terrainMaterials.set(id, material)));
   const cells = groundCells(source, maps, (terrainId) => {
     const material = terrainMaterials.get(terrainId);
     if (material === undefined) throw new Error(`No terrain surface lists map terrain '${terrainId}'.`);
     return material;
   });
-  const priority = byMaterial.map((surface) => surface.edgePriority);
+  const priority = byMaterial.map((surface) => surface?.edgePriority ?? -1);
   const texelsWide = maps.width * TEXELS_PER_TILE;
   const texelsHigh = maps.height * TEXELS_PER_TILE;
   const { heights: worldHeights, inland } = shore ?? { heights: null, inland: null };
-  const scatters = byMaterial.flatMap((surface, material) => surface.scatter.map((scatter, i) => {
+  const scatters = byMaterial.flatMap((surface, material) => (surface?.scatter ?? []).map((scatter, i) => {
     const size = scatter.art.height;
     const totalWeight = (scatter.rarity ?? []).reduce((sum, entry) => sum + entry.weight, 0);
     return { ...scatter, material, size, count: Math.trunc(scatter.art.width / size), totalWeight,
@@ -1013,11 +1029,12 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
       const heights = new Float32Array(spanX * spanY);
       const materials = new Uint8Array(spanX * spanY);
       const spanBeds = beds ? new Uint8Array(spanX * spanY) : null;
+      const organicEdge = (palette.macroContrast ?? 0) > 0;
       for (let y = bottom; y < top; y++)
         for (let x = left; x < right; x++) {
           const at = (y - bottom) * spanX + x - left;
           heights[at] = worldHeights ? worldHeights[y * texelsWide + x] : texelHeight(maps, x, y);
-          materials[at] = materialAt(cells, maps, x, y, heights[at], weights);
+          materials[at] = materialAt(cells, maps, x, y, heights[at], weights, organicEdge);
           if (spanBeds && beds![y * texelsWide + x]) spanBeds[at] = 1;
         }
       const materialOf = (x: number, y: number) =>
@@ -1045,23 +1062,54 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
       for (let y = y0; y < y1; y++)
         for (let x = x0; x < x1; x++) {
           const own = materialOf(x, y);
-          const surface = byMaterial[own];
+          const surface = byMaterial[own]!;
           let art = surface.art;
           let tileWeights = surface.tileWeights;
           for (let v = 0; v < surface.variations.length; v++) {
             const variation = surface.variations[v];
             if (variation.rule) {
+              let moistureValue = NaN;
+              if (variation.rule.input === 'moisture' && source.moisture?.length) {
+                if ((palette.macroContrast ?? 0) > 0) {
+                  const mx = clamp(f(f(f(x + 0.5) / TEXELS_PER_TILE) - 0.5), 0, maps.width - 1);
+                  const my = clamp(f(f(f(y + 0.5) / TEXELS_PER_TILE) - 0.5), 0, maps.height - 1);
+                  const x0 = Math.floor(mx);
+                  const y0 = Math.floor(my);
+                  const x1 = Math.min(x0 + 1, maps.width - 1);
+                  const y1 = Math.min(y0 + 1, maps.height - 1);
+                  const tx = f(mx - x0);
+                  const ty = f(my - y0);
+                  const m00 = f(source.moisture[y0 * maps.width + x0]);
+                  const m10 = f(source.moisture[y0 * maps.width + x1]);
+                  const m01 = f(source.moisture[y1 * maps.width + x0]);
+                  const m11 = f(source.moisture[y1 * maps.width + x1]);
+                  moistureValue = lerp(lerp(m00, m10, tx), lerp(m01, m11, tx), ty);
+                  moistureValue = f(moistureValue + f(f(noise(x, y, 14, (GROUND_SEED + 1301) | 0) - f(0.5)) * f(0.1)));
+                } else {
+                  moistureValue = f(source.moisture[Math.trunc(y / TEXELS_PER_TILE) * maps.width + Math.trunc(x / TEXELS_PER_TILE)]);
+                }
+              }
               const value = variation.rule.input === 'height'
                 ? heights[(y - bottom) * spanX + x - left]
                 : variation.rule.input === 'shore'
                   ? inland ? f(inland[y * texelsWide + x] / TEXELS_PER_TILE) : NaN
-                  : source.moisture?.length
-                    ? f(source.moisture[Math.trunc(y / TEXELS_PER_TILE) * maps.width + Math.trunc(x / TEXELS_PER_TILE)])
-                    : NaN;
+                  : moistureValue;
               if (!(variation.rule.lessThan ? value < variation.rule.threshold : value > variation.rule.threshold)) continue;
             }
-            if (variation.coverage < 1 && noise(x >> 1, y >> 1, f(f(variation.patchSize * TEXELS_PER_TILE) / 2),
-              (GROUND_SEED + own * 101 + v * 31) | 0) <= threshold(variation.coverage)) continue;
+            if (variation.coverage < 1) {
+              let sample: number;
+              if ((palette.macroContrast ?? 0) > 0) {
+                // Smooth pixel-resolution patch edges without chunky 2×2 blocks or harsh speckle bleed.
+                sample = noise(x, y, f(variation.patchSize * TEXELS_PER_TILE),
+                  (GROUND_SEED + own * 101 + v * 31) | 0);
+                sample = f(sample + f(f(noise(x, y, 6, (GROUND_SEED + own * 197 + v * 53) | 0) - f(0.5)) * f(0.18)));
+                sample = f(sample + f(f(hash(x + own * 13 + v * 29, y + v * 17) - f(0.5)) * f(0.06)));
+              } else {
+                sample = noise(x >> 1, y >> 1, f(f(variation.patchSize * TEXELS_PER_TILE) / 2),
+                  (GROUND_SEED + own * 101 + v * 31) | 0);
+              }
+              if (sample <= threshold(variation.coverage)) continue;
+            }
             if (variation.coverage === 0) continue;
             art = variation.art;
             tileWeights = variation.tileWeights;
@@ -1077,29 +1125,67 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
           for (let channel = 0; channel < 3; channel++)
             pixels[to + channel] = rimmed ? Math.trunc((art.rgba[from + channel] * rim[channel]) / 255) : art.rgba[from + channel];
           pixels[to + 3] = rimmed ? 255 : art.rgba[from + 3];
-          if (!marks) continue;
-          const at = (y - bottom) * spanX + x - left;
-          if (marks.across[at] <= 1) wearRoad(pixels, to, marks, at, x, y);
-          const trodden = marks.patch[at];
-          if (trodden !== NO_PATCH) {
-            // Bare patches show the surface outright; trodden ones are the ground flattened towards it. Each has its shade.
-            const troddenArt = byMaterial[trodden].art;
-            const troddenTile = weightedVariant(Math.trunc(x / TEXELS_PER_TILE), Math.trunc(y / TEXELS_PER_TILE), trodden,
-              Math.trunc(troddenArt.width / TEXELS_PER_TILE), byMaterial[trodden].tileWeights);
-            const surfaceAt = ((y % TEXELS_PER_TILE) * troddenArt.width + troddenTile * TEXELS_PER_TILE + (x % TEXELS_PER_TILE)) * 4;
-            const surfaceColour = troddenArt.rgba.subarray(surfaceAt, surfaceAt + 4);
-            if (marks.bare[at]) pixels.set(surfaceColour, to);
-            else {
-              lerpColour(scratch, 0, pixels.subarray(to, to + 4), FLATTENED, f(0.15));
-              lerpColour(pixels, to, scratch, surfaceColour, f(0.35));
+          if (marks) {
+            const at = (y - bottom) * spanX + x - left;
+            if (marks.across[at] <= 1) wearRoad(pixels, to, marks, at, x, y);
+            const trodden = marks.patch[at];
+            if (trodden !== NO_PATCH) {
+              // Bare patches show the surface outright; trodden ones are the ground flattened towards it. Each has its shade.
+              const troddenArt = byMaterial[trodden]!.art;
+              const troddenTile = weightedVariant(Math.trunc(x / TEXELS_PER_TILE), Math.trunc(y / TEXELS_PER_TILE), trodden,
+                Math.trunc(troddenArt.width / TEXELS_PER_TILE), byMaterial[trodden]!.tileWeights);
+              const surfaceAt = ((y % TEXELS_PER_TILE) * troddenArt.width + troddenTile * TEXELS_PER_TILE + (x % TEXELS_PER_TILE)) * 4;
+              const surfaceColour = troddenArt.rgba.subarray(surfaceAt, surfaceAt + 4);
+              if (marks.bare[at]) pixels.set(surfaceColour, to);
+              else {
+                lerpColour(scratch, 0, pixels.subarray(to, to + 4), FLATTENED, f(0.15));
+                lerpColour(pixels, to, scratch, surfaceColour, f(0.35));
+              }
+              scaleColour(pixels, to, marks.shade[at]);
             }
-            scaleColour(pixels, to, marks.shade[at]);
+            if (marks.damp[at] > 0) {
+              // Damp ground: darker and a little greener.
+              const colour = pixels.subarray(to, to + 4);
+              scratch.set([Math.trunc(colour[0] * f(0.68)), Math.trunc(colour[1] * f(0.8)), Math.trunc(colour[2] * f(0.74)), colour[3]], 4);
+              lerpColour(pixels, to, colour, scratch.subarray(4, 8), f(marks.damp[at] / DAMP));
+            }
           }
-          if (marks.damp[at] > 0) {
-            // Damp ground: darker and a little greener.
-            const colour = pixels.subarray(to, to + 4);
-            scratch.set([Math.trunc(colour[0] * f(0.68)), Math.trunc(colour[1] * f(0.8)), Math.trunc(colour[2] * f(0.74)), colour[3]], 4);
-            lerpColour(pixels, to, colour, scratch.subarray(4, 8), f(marks.damp[at] / DAMP));
+          const macroContrast = palette.macroContrast ?? 0;
+          if (macroContrast > 0) {
+            const macro = f(f(f(0.65) * noise(x, y, 10 * TEXELS_PER_TILE, (GROUND_SEED + 701) | 0))
+              + f(f(0.35) * noise(x, y, 4 * TEXELS_PER_TILE, (GROUND_SEED + 919) | 0)));
+            const delta = f(f(f(macro - f(0.5)) * 2) * f(macroContrast));
+            const warm = f(1 + delta);
+            const cool = f(1 + f(delta * f(0.7)));
+            pixels[to] = clamp(roundToInt(f(pixels[to] * warm)), 0, 255);
+            pixels[to + 1] = clamp(roundToInt(f(pixels[to + 1] * warm)), 0, 255);
+            pixels[to + 2] = clamp(roundToInt(f(pixels[to + 2] * cool)), 0, 255);
+          }
+          const cliffGrounding = palette.cliffGrounding ?? 0;
+          if (cliffGrounding > 0) {
+            const ownHeight = heights[(y - bottom) * spanX + x - left];
+            if (ownHeight >= SEA_LEVEL) {
+              let nearest = 99;
+              const higher = (nx: number, ny: number) =>
+                nx >= left && nx < left + spanX && ny >= bottom && ny < bottom + spanY
+                && heights[(ny - bottom) * spanX + nx - left] > f(ownHeight + f(0.15));
+              for (let d = 1; d <= 5; d++) {
+                if (higher(x, y + d)
+                  || (d <= 3 && (higher(x - d, y) || higher(x + d, y)))
+                  || (d <= 2 && higher(x, y - d))) {
+                  nearest = d;
+                  break;
+                }
+              }
+              if (nearest <= 5) {
+                const k = f(f(1 - f((nearest - 1) / 5)) * f(cliffGrounding));
+                let ao = f(1 - f(f(0.28) * f(k * k)));
+                if (nearest <= 4 && hash(x + 17, y + 31) > f(0.74)) ao = f(ao * f(0.84));
+                pixels[to] = clamp(roundToInt(f(pixels[to] * ao)), 0, 255);
+                pixels[to + 1] = clamp(roundToInt(f(pixels[to + 1] * ao)), 0, 255);
+                pixels[to + 2] = clamp(roundToInt(f(pixels[to + 2] * ao)), 0, 255);
+              }
+            }
           }
         }
 
@@ -1119,8 +1205,30 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
           }
           const stampLeft = x - Math.trunc(size / 2);
           if (stampLeft >= x1 || stampLeft + size <= x0 || y >= y1 || y + size <= y0) continue;
-          if (scatter.clumpSize > 0
-            && noise(x, y, f(scatter.clumpSize * TEXELS_PER_TILE), scatter.salt) <= threshold(scatter.clumpAmount)) continue;
+          if (scatter.clumpSize > 0) {
+            let clumpCut = scatter.clumpAmount;
+            if (!scatter.beachOnly && (palette.cliffGrounding ?? 0) > 0) {
+              const cx = clamp(x, left, left + spanX - 1);
+              const cy = clamp(y + Math.trunc(size / 2), bottom, bottom + spanY - 1);
+              const ownAt = (cy - bottom) * spanX + cx - left;
+              const ownH = heights[ownAt];
+              let nearEdge = !!(marks && marks.damp[ownAt] > 0);
+              if (!nearEdge && ownH >= SEA_LEVEL) {
+                for (let step = 4; step <= 16 && !nearEdge; step += 4) {
+                  for (const [dx, dy] of [[0, step], [step, 0], [-step, 0], [0, -Math.min(step, 8)]]) {
+                    const nx = cx + dx;
+                    const ny = cy + dy;
+                    if (nx < 0 || nx >= texelsWide || ny < 0 || ny >= texelsHigh) continue;
+                    // From the whole map, not the block's span: a stamp on a block's edge is judged alike from both sides.
+                    const there = worldHeights ? worldHeights[ny * texelsWide + nx] : texelHeight(maps, nx, ny);
+                    if (there > f(ownH + f(0.15))) { nearEdge = true; break; }
+                  }
+                }
+              }
+              clumpCut = nearEdge ? Math.max(0.05, clumpCut - 0.25) : Math.min(0.95, clumpCut + 0.14);
+            }
+            if (noise(x, y, f(scatter.clumpSize * TEXELS_PER_TILE), scatter.salt) <= threshold(clumpCut)) continue;
+          }
           if (!covered(scatter.material, stampLeft - clearance, y - clearance, stampLeft + size + clearance, y + size + clearance))
             continue;
           let stamp = roll;

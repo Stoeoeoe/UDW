@@ -19,6 +19,10 @@ namespace Core.World
 
         [Range(0, 4)] public float edgeWidth = 2.5f;
         [Range(0, 1)] public float edgeRoughness = 1;
+        [Range(0, 0.25f), Tooltip("Low-frequency world-space tonal modulation (0 = off, e.g. 0.08–0.12) to break up tile repetition.")]
+        public float macroContrast;
+        [Range(0, 1), Tooltip("Contact AO and subtle scree at cliff feet and raised ledges (0 = off, 1 = strong).")]
+        public float cliffGrounding;
         public TerrainTransition[] transitions = Array.Empty<TerrainTransition>();
         [Tooltip("A loop for the coast. Empty uses the island's synthesized surf.")]
         public AudioClip surfLoop;

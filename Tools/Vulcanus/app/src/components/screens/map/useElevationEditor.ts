@@ -173,7 +173,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           const water = waterCells(current, tileSize);
           // The default is not stored, so those cliffs follow it.
           const picked = state.terraceRockType;
-          const type = picked && picked !== defaultCliffType(useTerrainStore.getState().palette) ? picked : '';
+          const type = picked && picked !== defaultCliffType(current.relief, useTerrainStore.getState().palette) ? picked : '';
           startStroke((target, from, to) =>
             paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level, water, type));
           break;

@@ -19,6 +19,7 @@ namespace Core.World.Editor
             [JsonRequired] public string[] surfaces;
             [JsonRequired] public string rimTint;
             [JsonRequired] public float edgeWidth, edgeRoughness, beachSlope;
+            public float macroContrast, cliffGrounding;
             public string surfLoop;
         }
 
@@ -94,6 +95,8 @@ namespace Core.World.Editor
             palette.beachSlope = source.beachSlope;
             palette.edgeWidth = source.edgeWidth;
             palette.edgeRoughness = source.edgeRoughness;
+            palette.macroContrast = Mathf.Clamp(source.macroContrast, 0f, 0.25f);
+            palette.cliffGrounding = Mathf.Clamp01(source.cliffGrounding);
             if (!string.IsNullOrWhiteSpace(source.surfLoop))
                 palette.surfLoop = Audio(source.surfLoop);
             palette.definitions = Array.ConvertAll(surfaces, ImportSurface);

@@ -263,11 +263,14 @@ export function createRockPieceMaterial(
   groundMap: THREE.Texture | null,
 ): THREE.ShaderMaterial {
   const ramp = type.ramp.map((hex) => new THREE.Color(hex));
+  const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
   return new THREE.ShaderMaterial({
     uniforms: {
       pass: { value: 0 },
       ramp: { value: ramp },
+      plantRamp: { value: plantRamp },
+      hasGround: { value: groundMap ? 1 : 0 },
       detail: { value: detail },
       detailSize: { value: (detail.image as ImageBitmap).width },
       layerHeight: { value: Math.max(0.45, type.layerHeight) },
@@ -315,6 +318,8 @@ export function createRockPieceMaterial(
     fragmentShader: `
       uniform float pass;
       uniform vec3 ramp[5];
+      uniform vec3 plantRamp[4];
+      uniform float hasGround;
       uniform sampler2D detail;
       uniform float detailSize;
       uniform float layerHeight;
@@ -484,6 +489,37 @@ export function createRockPieceMaterial(
         float dropping = droppingAt(id, vHalfWidthPx, across, down);
         if (dropping > 0.5) {
           color = mix(color, droppingColor * (tone < 0.35 ? 0.6 : 1.0), droppingOpacity * (dropping > 1.5 ? 1.0 : 0.7));
+        }
+
+        // Ground grass/moss creeping gently up the base of land boulders surrounded by grassy terrain.
+        if (hasGround > 0.5 && baseY >= 0.0 && vIsCap < 0.5 && above < 0.82) {
+          vec2 footBase = vec2(vPosition.x, -vPosition.z);
+          vec3 gSum = vec3(0.0);
+          float gMax = 0.0;
+          for (int i = 0; i < 4; i++) {
+            vec2 off = i == 0 ? vec2(0.0, -0.85) : i == 1 ? vec2(-0.85, 0.0) : i == 2 ? vec2(0.85, 0.0) : vec2(0.0, 0.85);
+            vec3 gs = texture2D(groundMap, clamp((footBase + off) / mapSize, 0.0, 1.0)).rgb;
+            float grassy = smoothstep(0.015, 0.05, gs.g - gs.b)
+              * smoothstep(0.68, 0.88, gs.g / max(gs.r, 0.01))
+              * (1.0 - smoothstep(0.14, 0.24, gs.b));
+            if (grassy > gMax) { gMax = grassy; gSum = gs; }
+          }
+          if (gMax > 0.2) {
+            float pxUp = above * 16.0;
+            float col = floor(vLocalPos.x * 16.0);
+            float cluster = hash(id + vec2(floor(col / 3.0), 19.0));
+            float tuftA = hash(id + vec2(floor(col / 2.0), 61.0));
+            float tuftB = hash(id + vec2(col, 97.0));
+            float climb = cluster < 0.32 ? 0.0 : (1.6 + 4.2 * tuftA + 1.8 * tuftB) * gMax;
+            if (climb > 0.0 && pxUp < climb) {
+              float blade = clamp(pxUp / max(climb, 1.0), 0.0, 1.0);
+              vec3 moss = mix(plantRamp[0], plantRamp[2], 0.25 + 0.65 * blade);
+              vec3 turf = max(gSum * 1.12, plantRamp[1] * 0.7);
+              color = mix(moss, turf, 0.45);
+            } else if (climb > 0.0 && pxUp < climb + 1.0) {
+              color *= 0.75;
+            }
+          }
         }
 
         if (lit > 0.5 && dot(n, shadeLight) < 0.0) color *= away;

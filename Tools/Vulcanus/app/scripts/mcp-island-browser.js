@@ -17,6 +17,7 @@ import { islandSpecificationSchema } from '../src/lib/islandPlanningModel';
 import { buildMapGameMesh } from '../src/lib/mapGameMesh';
 import { MapGroundTexture } from '../src/lib/mapGroundTexture';
 import { CliffSquares } from '../src/lib/cliffArt';
+import { defaultCliffType } from '../src/lib/cliffTypes';
 import { buildRockGeometry } from '../src/lib/rockArt';
 import { decodeRockHeights, decodeRockTypes, decodeRockVegetation, TEXELS_PER_TILE } from '../src/lib/rockHeights';
 import { rockSurface } from '../src/lib/rockMesh';
@@ -245,7 +246,8 @@ function renderSchematic(candidate, rockTypePalette, scale = 8) {
 async function renderOutdoor(map, palette, project, terrainTypes, pixelsPerTile = 12) {
   const tileSize = project.tileSize || 16;
   const light = projectGameLight(project);
-  const cliffType = palette.rockTypes?.find(({ id }) => id === palette.cliffRockType);
+  const defaultRock = defaultCliffType(map.relief, palette);
+  const cliffType = palette.rockTypes?.find(({ id }) => id === defaultRock);
   const meshData = buildMapGameMesh(map, terrainTypes, tileSize, cliffType?.ramp[0]);
   const groundPalette = await loadGroundPalette(palette);
   const groundTex = new MapGroundTexture(map.width, map.height);
@@ -267,8 +269,11 @@ async function renderOutdoor(map, palette, project, terrainTypes, pixelsPerTile 
 
   const cliffs = new CliffSquares();
   if (map.relief && cliffType) {
-    const detail = await decodeArt(cliffType.detail);
-    const cliffMeshes = cliffs.update(map.width, map.height, map.relief, { type: cliffType, detail });
+    const rocks = new Map(await Promise.all(palette.rockTypes.map(async (type) =>
+      [type.id, { type, detail: await decodeArt(type.detail) }])));
+    // '' is the cliffs without a type of their own.
+    rocks.set('', rocks.get(cliffType.id));
+    const cliffMeshes = cliffs.update(map.width, map.height, map.relief, rocks);
     if (cliffMeshes.length) scene.add(...cliffMeshes);
   }
 

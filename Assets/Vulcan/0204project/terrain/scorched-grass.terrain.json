@@ -1,0 +1,53 @@
+{
+  "id": "base:scorched-grass",
+  "material": "ScorchedGrass",
+  "mapTerrainIds": [
+    "scorched-grass"
+  ],
+  "edgePriority": 11,
+  "footsteps": {
+    "walk": "assets/terrain/grass-steps.wav",
+    "run": "assets/terrain/grass-steps.wav",
+    "minPitch": 0.8,
+    "maxPitch": 1.18,
+    "volume": 0.45
+  },
+  "tiles": "assets/terrain/ScorchedGrassTiles.png",
+  "variations": [
+    {
+      "id": "base:scorched-grass-ash",
+      "tiles": "assets/terrain/ScorchedGrassAshTiles.png",
+      "rule": "height > 2.4",
+      "patchSize": 4,
+      "coverage": 0.65
+    },
+    {
+      "id": "base:scorched-grass-dry",
+      "tiles": "assets/terrain/ScorchedGrassDryTiles.png",
+      "rule": "moisture < 0.48",
+      "patchSize": 4,
+      "coverage": 0.62
+    }
+  ],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/VolcanicGrassDetail.png",
+      "perTile": 1.6,
+      "edgeClearance": 2,
+      "clumpSize": 2.5,
+      "clumpAmount": 0.35
+    }
+  ],
+  "transitions": [
+    {
+      "into": "base:ash-sand",
+      "width": 2.5,
+      "roughness": 1
+    },
+    {
+      "into": "base:ash-dirt",
+      "width": 2,
+      "roughness": 1
+    }
+  ]
+}

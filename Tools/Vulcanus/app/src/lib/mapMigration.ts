@@ -255,18 +255,20 @@ function validateRockPieces(pieces: unknown, mapId: string): RockPiece[] {
 
 function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
   if (!relief) return undefined;
-  const { levelCells, cliffTypes, rockHeights, rockTypes, rockVegetation, rockPieces, ...rest } = relief;
+  const { levelCells, cliffTypes, cliffRockType, rockHeights, rockTypes, rockVegetation, rockPieces, ...rest } = relief;
   const ground = {
     ...rest,
     levelCells: encodeLevelCells(levelCells),
     ...(cliffTypes?.some(Boolean) && { cliffTypes: encodeRockTypes(cliffTypes) }),
+    ...(cliffRockType && { cliffRockType }),
   };
   const hasRock = rockHeights?.some((height) => height > 0);
   const hasVeg = rockVegetation?.some((value) => value !== 1);
   const hasPieces = !!rockPieces && rockPieces.length > 0;
-  if (!hasRock && !hasPieces) return ground;
+  const base = cliffRockType ? { ...ground, cliffRockType } : ground;
+  if (!hasRock && !hasPieces) return base;
   return {
-    ...ground,
+    ...base,
     ...(hasRock
       ? {
           rockHeights: encodeRockHeights(rockHeights!),

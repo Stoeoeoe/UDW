@@ -121,7 +121,9 @@ const TerraceControls: React.FC = () => {
   const setRadius = useEditorStore((state) => state.setElevationRadius);
   const setDirection = useEditorStore((state) => state.setElevationRampDirection);
   const palette = useTerrainStore((state) => state.palette);
-  const rockType = useEditorStore((state) => state.terraceRockType) ?? defaultCliffType(palette);
+  const relief = useEditorStore((state) => state.currentMap?.relief);
+  const defaultRock = defaultCliffType(relief, palette);
+  const rockType = useEditorStore((state) => state.terraceRockType) ?? defaultRock;
   const setRockType = useEditorStore((state) => state.setTerraceRockType);
 
   return (
@@ -162,7 +164,7 @@ const TerraceControls: React.FC = () => {
             onChange={setRadius}
           />
           {/* Without a default rock the palette draws no cliffs to give a type. */}
-          {defaultCliffType(palette) && palette?.rockTypes && (
+          {defaultRock && palette?.rockTypes && (
             <RockTypeSwatches types={palette.rockTypes} selected={rockType} onPick={setRockType} />
           )}
         </>

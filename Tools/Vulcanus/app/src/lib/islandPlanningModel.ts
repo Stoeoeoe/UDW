@@ -754,6 +754,21 @@ export type IslandRidgeLandform = z.infer<typeof ridgeLandformSchema>;
 export type IslandRockMassLandform = z.infer<typeof rockMassLandformSchema>;
 export type IslandRockPiecesLandform = z.infer<typeof rockPiecesLandformSchema>;
 
+const islandSurfaceOverride = localId.meta({
+  description: 'Map terrain ID from the project terrain palette (e.g. ash-sand, scorched-grass, basalt).',
+});
+const islandSurfacePaletteSchema = z.strictObject({
+  sand: islandSurfaceOverride.optional().meta({ title: 'Sand surface' }),
+  grass: islandSurfaceOverride.optional().meta({ title: 'Grass surface' }),
+  'dry-grass': islandSurfaceOverride.optional().meta({ title: 'Dry grass surface' }),
+  rock: islandSurfaceOverride.optional().meta({ title: 'Rock surface' }),
+  dirt: islandSurfaceOverride.optional().meta({ title: 'Road / dirt surface' }),
+}).meta({
+  title: 'Surface palette',
+  description: 'Optional map terrain ID overrides from terrain.terrainpalette for this island archetype (e.g. ash-sand, scorched-grass, basalt).',
+});
+export type IslandSurfacePalette = z.infer<typeof islandSurfacePaletteSchema>;
+
 export const islandIntentSchema = z
   .strictObject({
     width: z.int().min(24).max(96).meta({
@@ -769,6 +784,12 @@ export const islandIntentSchema = z
     geography: islandGeographySettings.optional().meta({
       title: 'Geography',
       'x-initial': defaultIslandGeography,
+    }),
+    surfacePalette: islandSurfacePaletteSchema.optional(),
+    cliffRockType: resourceId.optional().meta({
+      title: 'Cliff rock type',
+      description: 'Optional rock type override for this island’s cliff walls (defaults to the terrain palette’s cliff rock type).',
+      'x-options': 'rock-type',
     }),
     landforms: z.array(islandLandformSchema).optional().meta({ 'x-editor': 'graph' }),
     pathStyles: weightedChoices(pathStyle).optional().meta({

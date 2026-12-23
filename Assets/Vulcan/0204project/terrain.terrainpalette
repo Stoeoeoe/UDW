@@ -4,11 +4,14 @@
   "edgeRoughness": 1,
   "rimTint": "#B8BDDB",
   "beachSlope": 22,
+  "macroContrast": 0.07,
+  "cliffGrounding": 0.72,
   "rockTypes": [
     "terrain/limestone.rocktype.json",
     "terrain/red-volcanic.rocktype.json",
     "terrain/sea-boulder.rocktype.json",
-    "terrain/earth.rocktype.json"
+    "terrain/earth.rocktype.json",
+    "terrain/basalt.rocktype.json"
   ],
   "cliffRockType": "base:earth",
   "surfaces": [
@@ -20,6 +23,10 @@
     "terrain/forest-floor.terrain.json",
     "terrain/grass.terrain.json",
     "terrain/cobblestone.terrain.json",
-    "terrain/rock.terrain.json"
+    "terrain/rock.terrain.json",
+    "terrain/ash-sand.terrain.json",
+    "terrain/ash-dirt.terrain.json",
+    "terrain/scorched-grass.terrain.json",
+    "terrain/basalt.terrain.json"
   ]
 }

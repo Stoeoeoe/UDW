@@ -193,6 +193,11 @@ function resolve(
 
   const styles = roadStyles([...definitions.values()]);
   if (resources.rockTypeIds) {
+    if (specification.intent.cliffRockType && !resources.rockTypeIds.has(specification.intent.cliffRockType)) {
+      throw new Error(
+        `Island '${specification.name}' refers to missing cliff rock type ${specification.intent.cliffRockType}.`,
+      );
+    }
     for (const landform of specification.intent.landforms ?? []) {
       if (!landform.enabled || landform.kind === 'ridge') continue;
       if (!resources.rockTypeIds.has(landform.rockTypeId)) {
@@ -636,10 +641,56 @@ function layoutAttempt(
         random(request.id),
         distribution,
       );
-      if (preferredGround || densityField) {
+      if (preferredGround || densityField || elevation) {
+        const pondPoints = instances
+          .filter(({ outline }) => outline?.length)
+          .flatMap(({ outline }) => outline!);
+        const maxElev = elevation
+          ? Math.max(1, elevation.reduce((best, value) => Math.max(best, value), 0))
+          : 1;
+        const prefersRock = preferredGround === 'rock';
+        const tieNoise = randomStream(provenance.seed, `${attempt}/edge-bias/${request.id}`);
+        const edgeJitter = new Map<number, number>();
+        for (const tile of proposals) edgeJitter.set(index(tile), (tieNoise() - 0.5) * 0.26);
+        const edgeAffinity = (tile: Tile) => {
+          if (!elevation) return 0;
+          const level = elevation[index(tile)];
+          if (level < 0) return 0;
+          let bonus = edgeJitter.get(index(tile)) ?? 0;
+          if (prefersRock) {
+            bonus += 0.28 * (level / maxElev);
+          } else {
+            // Flora hugs sheltered cliff bases and pond banks while thinning on exposed high ridges.
+            let nearCliff = 0;
+            for (let dy = -2; dy <= 2; dy++) {
+              for (let dx = -2; dx <= 2; dx++) {
+                const nx = tile.x + dx;
+                const ny = tile.y + dy;
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+                if (elevation[ny * width + nx] > level) {
+                  const d = Math.hypot(dx, dy);
+                  if (d <= 1.1) nearCliff = Math.max(nearCliff, 0.3);
+                  else if (d <= 2.1) nearCliff = Math.max(nearCliff, 0.16);
+                }
+              }
+            }
+            bonus += nearCliff;
+            if (pondPoints.length) {
+              let minPond = Infinity;
+              for (const point of pondPoints) {
+                const d = Math.hypot(tile.x + 0.5 - point.x, tile.y + 0.5 - point.y);
+                if (d < minPond) minPond = d;
+              }
+              if (minPond < 4) bonus += (1 - minPond / 4) * 0.34;
+            }
+            bonus += 0.12 * (1 - level / maxElev);
+          }
+          return Math.max(-0.15, Math.min(0.55, bonus));
+        };
         const score = (tile: Tile) =>
           Number(preferredGround !== undefined && ground![index(tile)] === preferredGround) +
-          (densityField?.(tile) ?? 0);
+          (densityField?.(tile) ?? 0) +
+          edgeAffinity(tile);
         proposals.sort((a, b) => score(b) - score(a));
       }
       let placed = 0;

@@ -311,6 +311,7 @@ describe('island rock formations and rock pieces', () => {
       'base:red-volcanic',
       'base:sea-boulder',
       'base:earth',
+      'base:basalt-rock',
     ]);
     const hall = fixture<any>('buildings/atlantean_hall.building.json');
     const resources = {

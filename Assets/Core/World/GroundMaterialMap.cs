@@ -16,6 +16,10 @@ namespace Core.World
         Cobblestone,
         /// <summary>Bare rock, painted on the ground like any other material.</summary>
         Rock,
+        AshSand,
+        AshDirt,
+        ScorchedGrass,
+        Basalt,
     }
 
     /// <summary>
