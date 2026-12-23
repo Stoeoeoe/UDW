@@ -7,6 +7,10 @@ import type { MapRelief } from '../types/schema';
 const [WIDTH, HEIGHT] = [48, 32];
 /** The test rock with a detail sprite of one dark mark. */
 const ROCK: CliffRock = { type: TEST_ROCK_TYPE, detail: { width: 4, height: 4, rgba: new Uint8Array(64).fill(255, 0, 4) } };
+/** A second rock, red where the test rock is not. */
+const RED: CliffRock = { ...ROCK, type: { ...TEST_ROCK_TYPE, id: 'test:red', outline: '#400000',
+  ramp: ['#600000', '#800000', '#a00000', '#c00000', '#e00000'] } };
+const ROCKS = new Map([['', ROCK], ['test:red', RED]]);
 /** Higher ground north of a stepped line, `top` levels up. */
 function relief(top: number): MapRelief {
   const levels = Array.from({ length: WIDTH * HEIGHT }, (_, tile) =>
@@ -15,7 +19,7 @@ function relief(top: number): MapRelief {
 }
 /** The square `sx` of those that show the line, from eight tiles up the screen. */
 const paint = (of: MapRelief, width: number, sx: number) =>
-  paintCliffSquare(width, HEIGHT, of, sx, 8 / CLIFF_SQUARE, () => ROCK);
+  paintCliffSquare(width, HEIGHT, of, sx, 8 / CLIFF_SQUARE, ROCKS);
 
 /** How many pixels of a column the face and rim cover. */
 function column({ pixels }: { pixels: Uint8Array }, x: number) {
@@ -49,11 +53,41 @@ describe('cliff art', () => {
   it('leaves a square alone when the ground changes far from it', () => {
     const squares = new CliffSquares();
     const before = relief(1);
-    const [first] = squares.update(WIDTH, HEIGHT, before, ROCK);
+    const [first] = squares.update(WIDTH, HEIGHT, before, ROCKS);
     const levels = [...tileLevels(before, WIDTH)];
     levels[20 * WIDTH + 40] = 0;
-    const [again] = squares.update(WIDTH, HEIGHT, { ...before, levelCells: levelCellsOf(levels, WIDTH, HEIGHT) }, ROCK);
+    const [again] = squares.update(WIDTH, HEIGHT, { ...before, levelCells: levelCellsOf(levels, WIDTH, HEIGHT) }, ROCKS);
     expect(again).toBe(first);
+    squares.dispose();
+  });
+
+  it('draws each stretch of a face as the rock of the ground above it, without moving its outline', () => {
+    const plain = relief(1);
+    // Red east of the square's middle.
+    const cellsWide = WIDTH * 4;
+    const typed = { ...plain, cliffTypes: plain.levelCells.map((level, cell) =>
+      (level > 0 && cell % cellsWide >= 8 ? 'test:red' : '')) };
+    const [before, after] = [paint(plain, WIDTH, 0), paint(typed, WIDTH, 0)];
+    const red = (x: number) => {
+      let count = 0;
+      for (let row = 0; row < 64; row++) {
+        const [r, g, b, a] = after.pixels.slice((row * 64 + x) * 4, (row * 64 + x) * 4 + 4);
+        if (a === 255 && r > 40 && g === 0 && b === 0) count++;
+      }
+      return count;
+    };
+    expect(red(4)).toBe(0);
+    expect(red(60)).toBeGreaterThan(10);
+    for (let x = 0; x < 64; x++) expect(column(after, x)).toBe(column(before, x));
+  });
+
+  it('paints a square again when only its cliffs change type', () => {
+    const squares = new CliffSquares();
+    const before = relief(1);
+    const [first] = squares.update(WIDTH, HEIGHT, before, ROCKS);
+    const cliffTypes = before.levelCells.map((level) => (level > 0 ? 'test:red' : ''));
+    const [again] = squares.update(WIDTH, HEIGHT, { ...before, cliffTypes }, ROCKS);
+    expect(again).not.toBe(first);
     squares.dispose();
   });
 });

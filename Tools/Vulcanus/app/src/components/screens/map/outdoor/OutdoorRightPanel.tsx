@@ -24,6 +24,8 @@ import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../../../lib/mapElev
 import { MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../../../lib/rockHeights';
 import { ROCK_PIECE_DEFAULTS } from '../../../../lib/rockPieces';
 import type { RockPiece, RockPieceShape } from '../../../../types/schema';
+import type { RockType } from '../../../../lib/rockTypes';
+import { defaultCliffType } from '../../../../lib/cliffTypes';
 import {
   createWaterBody,
   getWaterTypeOptions,
@@ -70,6 +72,45 @@ const BrushSlider: React.FC<BrushSliderProps> = ({ label, value, min, max, step,
   </Box>
 );
 
+const RockTypeSwatches: React.FC<{ types: RockType[]; selected: string | undefined; onPick: (id: string) => void }> = ({
+  types,
+  selected,
+  onPick,
+}) => (
+  <Box>
+    <Text fontSize="10px" color="gray.400" mb={1.5} textTransform="uppercase" fontWeight="bold">
+      Rock type
+    </Text>
+    <SimpleGrid columns={2} spacing={1.5}>
+      {types.map((type) => {
+        const active = type.id === selected;
+        const gradient = `linear-gradient(135deg, ${type.ramp[type.ramp.length - 1]}, ${type.ramp[0]})`;
+        return (
+          <Button
+            key={type.id}
+            h="auto"
+            p={1.5}
+            variant="ghost"
+            flexDirection="column"
+            alignItems="stretch"
+            gap={1}
+            border="1px solid"
+            borderColor={active ? 'teal.400' : 'editorShellBorder'}
+            bg={active ? 'whiteAlpha.200' : 'gray.800'}
+            aria-pressed={active}
+            onClick={() => onPick(type.id)}
+          >
+            <Box h="16px" w="full" rounded="sm" bg={gradient} border="1px solid" borderColor={type.outline} />
+            <Text fontSize="10px" noOfLines={1} textAlign="center">
+              {type.name}
+            </Text>
+          </Button>
+        );
+      })}
+    </SimpleGrid>
+  </Box>
+);
+
 const TerraceControls: React.FC = () => {
   const activeTool = useEditorStore((state) => state.activeTool);
   const setActiveTool = useEditorStore((state) => state.setActiveTool);
@@ -79,6 +120,9 @@ const TerraceControls: React.FC = () => {
   const setLevel = useEditorStore((state) => state.setElevationLevel);
   const setRadius = useEditorStore((state) => state.setElevationRadius);
   const setDirection = useEditorStore((state) => state.setElevationRampDirection);
+  const palette = useTerrainStore((state) => state.palette);
+  const rockType = useEditorStore((state) => state.terraceRockType) ?? defaultCliffType(palette);
+  const setRockType = useEditorStore((state) => state.setTerraceRockType);
 
   return (
     <VStack align="stretch" spacing={3}>
@@ -117,6 +161,10 @@ const TerraceControls: React.FC = () => {
             display={`${radius * 2 + 1} t`}
             onChange={setRadius}
           />
+          {/* Without a default rock the palette draws no cliffs to give a type. */}
+          {defaultCliffType(palette) && palette?.rockTypes && (
+            <RockTypeSwatches types={palette.rockTypes} selected={rockType} onPick={setRockType} />
+          )}
         </>
       )}
 
@@ -139,7 +187,7 @@ const TerraceControls: React.FC = () => {
       )}
 
       <Text fontSize="10px" color="gray.500" fontStyle="italic">
-        Alt+click samples level · [ ] resizes brush · Toggle Contours to inspect steps.
+        Alt+click samples level and rock · [ ] resizes brush · Toggle Contours to inspect steps.
       </Text>
     </VStack>
   );
@@ -288,40 +336,14 @@ const RockControls: React.FC = () => {
           </Box>
 
           {rockTypes && rockTypes.length > 0 && (
-            <Box>
-              <Text fontSize="10px" color="gray.400" mb={1.5} textTransform="uppercase" fontWeight="bold">
-                Rock type
-              </Text>
-              <SimpleGrid columns={2} spacing={1.5}>
-                {rockTypes.map((type) => {
-                  const active = type.id === activePieceType;
-                  const gradient = `linear-gradient(135deg, ${type.ramp[type.ramp.length - 1]}, ${type.ramp[0]})`;
-                  return (
-                    <Button
-                      key={type.id}
-                      h="auto"
-                      p={1.5}
-                      variant="ghost"
-                      flexDirection="column"
-                      alignItems="stretch"
-                      gap={1}
-                      border="1px solid"
-                      borderColor={active ? 'teal.400' : 'editorShellBorder'}
-                      bg={active ? 'whiteAlpha.200' : 'gray.800'}
-                      onClick={() => {
-                        if (selectedPiece) updateSelectedPiece({ rockTypeId: type.id });
-                        else setRockType(type.id);
-                      }}
-                    >
-                      <Box h="16px" w="full" rounded="sm" bg={gradient} border="1px solid" borderColor={type.outline} />
-                      <Text fontSize="10px" noOfLines={1} textAlign="center">
-                        {type.name}
-                      </Text>
-                    </Button>
-                  );
-                })}
-              </SimpleGrid>
-            </Box>
+            <RockTypeSwatches
+              types={rockTypes}
+              selected={activePieceType}
+              onPick={(id) => {
+                if (selectedPiece) updateSelectedPiece({ rockTypeId: id });
+                else setRockType(id);
+              }}
+            />
           )}
 
           <BrushSlider
@@ -406,37 +428,7 @@ const RockControls: React.FC = () => {
       ) : (
         <>
       {(activeTool === 'elevationMountain' || activeTool === 'elevationSetLevel') && rockTypes && rockTypes.length > 0 && (
-        <Box>
-          <Text fontSize="10px" color="gray.400" mb={1.5} textTransform="uppercase" fontWeight="bold">
-            Rock type
-          </Text>
-          <SimpleGrid columns={2} spacing={1.5}>
-            {rockTypes.map((type) => {
-              const active = type.id === rockType;
-              const gradient = `linear-gradient(135deg, ${type.ramp[type.ramp.length - 1]}, ${type.ramp[0]})`;
-              return (
-                <Button
-                  key={type.id}
-                  h="auto"
-                  p={1.5}
-                  variant="ghost"
-                  flexDirection="column"
-                  alignItems="stretch"
-                  gap={1}
-                  border="1px solid"
-                  borderColor={active ? 'teal.400' : 'editorShellBorder'}
-                  bg={active ? 'whiteAlpha.200' : 'gray.800'}
-                  onClick={() => setRockType(type.id)}
-                >
-                  <Box h="16px" w="full" rounded="sm" bg={gradient} border="1px solid" borderColor={type.outline} />
-                  <Text fontSize="10px" noOfLines={1} textAlign="center">
-                    {type.name}
-                  </Text>
-                </Button>
-              );
-            })}
-          </SimpleGrid>
-        </Box>
+        <RockTypeSwatches types={rockTypes} selected={rockType} onPick={setRockType} />
       )}
 
       {activeTool === 'elevationSetLevel' && (

@@ -268,6 +268,8 @@ export interface MapRelief {
    * depth. Tile levels come from `tileLevels`. Never changed in place (see `reliefCells`).
    */
   levelCells: number[];
+  /** The rock type of the cliffs round each cell's ground, in the same order; '' is the default. Absent: all default. */
+  cliffTypes?: string[];
   slopes: number[]; // 0 flat, 1/2 lower/upper half of a ramp rising north, 3 rises east, 4 rises west
   ladders: { x: number; y: number }[]; // Foot tiles, south of a cliff one level high
   /**

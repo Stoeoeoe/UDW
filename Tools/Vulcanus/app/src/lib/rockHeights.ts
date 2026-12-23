@@ -80,8 +80,8 @@ export function encodeRockTypes(types: readonly string[]): WireRockTypes {
   return { cellsPerTile: CELLS_PER_TILE, ids, rle };
 }
 
-/** Restores stored rock types: a namespaced id on every cell with a rock height, none elsewhere. */
-export function decodeRockTypes(wire: WireRockTypes, heights: readonly number[], mapId: string): string[] {
+/** Restores stored types as ids, '' for none. */
+export function decodeTypeCells(wire: WireRockTypes, mapId: string): string[] {
   if (wire.cellsPerTile !== CELLS_PER_TILE)
     throw new Error(`Map '${mapId}' has rock types at ${wire.cellsPerTile} cells per tile, not ${CELLS_PER_TILE}.`);
   const wrongId = wire.ids.find((id, index) => typeof id !== 'string' || !id.includes(':') || wire.ids.indexOf(id) !== index);
@@ -93,6 +93,12 @@ export function decodeRockTypes(wire: WireRockTypes, heights: readonly number[],
       throw new Error(`Map '${mapId}' has rock type ${value}, not one of its ${wire.ids.length} listed types.`);
     for (let run = 0; run < wire.rle[i + 1]; run++) types.push(value ? wire.ids[value - 1] : '');
   }
+  return types;
+}
+
+/** Restores stored rock types: a namespaced id on every cell with a rock height, none elsewhere. */
+export function decodeRockTypes(wire: WireRockTypes, heights: readonly number[], mapId: string): string[] {
+  const types = decodeTypeCells(wire, mapId);
   if (types.length !== heights.length)
     throw new Error(`Map '${mapId}' has ${types.length} rock types, not ${heights.length}.`);
   const wrong = types.findIndex((type, index) => !type !== !heights[index]);

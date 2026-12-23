@@ -7,7 +7,8 @@ import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { EDITOR_CANVAS_HEX } from '../../../lib/editorColors';
 import { surfaceHeight, type MapGameMesh } from '../../../lib/mapGameMesh';
 import { MapGameChunks } from '../../../lib/mapGameChunks';
-import { CliffSquares, type CliffRock } from '../../../lib/cliffArt';
+import { CliffSquares, type CliffRocks } from '../../../lib/cliffArt';
+import { defaultCliffType } from '../../../lib/cliffTypes';
 import { pickGameView } from '../../../lib/mapGamePick';
 import {
   buildPlacedThings,
@@ -235,7 +236,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   );
 
   // The rock the cliffs are drawn as; a palette that names none keeps plain walls.
-  const cliffType = rockTypes?.find(({ id }) => id === terrainPalette?.cliffRockType);
+  const cliffType = rockTypes?.find(({ id }) => id === defaultCliffType(terrainPalette));
   const chunks = useMemo(() => new MapGameChunks(), []);
   const meshes = useMemo(
     () => (terrainMap ? chunks.update(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0], waterPaintRevision) : null),
@@ -257,34 +258,38 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     };
   }, [setHoveredTile, input]);
 
-  // The cliffs show once their rock's detail sprite is loaded.
-  const [cliffRock, setCliffRock] = useState<CliffRock | null>(null);
+  // The cliffs show once their rocks' detail sprites are loaded.
+  const [cliffRocks, setCliffRocks] = useState<CliffRocks | null>(null);
   useEffect(() => {
-    if (!cliffType) return setCliffRock(null);
+    if (!cliffType) return setCliffRocks(null);
     let current = true;
-    decodeArt(cliffType.detail).then(
-      (detail) => current && setCliffRock({ type: cliffType, detail }),
+    Promise.all(rockTypes!.map(async (type) => [type.id, { type, detail: await decodeArt(type.detail) }] as const)).then(
+      (loaded) => {
+        const rocks = new Map(loaded);
+        // '' is the cliffs without a type of their own.
+        if (current) setCliffRocks(rocks.set('', rocks.get(cliffType.id)!));
+      },
       (error: unknown) => console.error('The game view cannot load the cliff art:', error),
     );
     return () => {
       current = false;
     };
-  }, [cliffType]);
+  }, [cliffType, rockTypes]);
   const cliffs = useMemo(() => new CliffSquares(), []);
   useEffect(() => () => cliffs.dispose(), [cliffs]);
   useEffect(() => {
     const relief = terrainMap?.relief;
-    if (!relief || !cliffRock) return view.current?.showCliffs([]);
+    if (!relief || !cliffRocks) return view.current?.showCliffs([]);
     // While levels are being drawn the art may trail the ground by a few frames, so that the stroke stays smooth.
     const budget = elevationDraft ? CLIFF_BUDGET : Infinity;
     let frame = 0;
     const paint = () => {
-      view.current?.showCliffs(cliffs.update(terrainMap.width, terrainMap.height, relief, cliffRock, budget));
+      view.current?.showCliffs(cliffs.update(terrainMap.width, terrainMap.height, relief, cliffRocks, budget));
       if (cliffs.pending) frame = requestAnimationFrame(paint);
     };
     paint();
     return () => cancelAnimationFrame(frame);
-  }, [cliffs, terrainMap, cliffRock, elevationDraft]);
+  }, [cliffs, terrainMap, cliffRocks, elevationDraft]);
 
   // Outdoor maps stay in the game camera view; only indoor maps use the flat view.
   useEffect(() => {
@@ -1648,6 +1653,7 @@ class GameViewRenderer {
         } else if (state.activeTool === 'elevationBrush') {
           const level = this.map.relief ? tileLevels(this.map.relief, this.map.width)[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0 : 0;
           state.setElevationLevel(Math.max(0, level));
+          if (level > 0) state.setTerraceRockType(this.map.relief!.cliffTypes?.[cell] || null);
         } else if (state.activeTool === 'terrain') {
           const ground = this.map.layers.find((layer) => usesGroundWeights(this.map!, layer));
           let best: { terrainId: string; weight: number } | null = null;

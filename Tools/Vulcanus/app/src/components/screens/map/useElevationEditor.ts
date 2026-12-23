@@ -4,6 +4,7 @@ import { Graphics } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { cliffLines } from '../../../lib/cliffLine';
+import { defaultCliffType } from '../../../lib/cliffTypes';
 import { islandSlope } from '../../../lib/islandRelief';
 import { waterCells } from '../../../lib/mapGameMesh';
 import {
@@ -170,7 +171,11 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           const level = state.elevationLevel;
           const inTiles = ({ x, y }: Point) => ({ x: x / tileSize, north: height - y / tileSize });
           const water = waterCells(current, tileSize);
-          startStroke((target, from, to) => paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level, water));
+          // The default is not stored, so those cliffs follow it.
+          const picked = state.terraceRockType;
+          const type = picked && picked !== defaultCliffType(useTerrainStore.getState().palette) ? picked : '';
+          startStroke((target, from, to) =>
+            paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level, water, type));
           break;
         }
         case 'elevationVegetation': {

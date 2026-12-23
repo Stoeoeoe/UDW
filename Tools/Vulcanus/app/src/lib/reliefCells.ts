@@ -86,8 +86,8 @@ function mostFrequent(values: readonly number[]): number {
   return best;
 }
 
-/** The tiles, from the south-west, with a cell that differs between two level cell arrays of one map. */
-export function changedTiles(before: readonly number[], after: readonly number[], width: number): number[] {
+/** The tiles, from the south-west, with a cell that differs between two arrays of one map's cells. */
+export function changedTiles(before: readonly unknown[], after: readonly unknown[], width: number): number[] {
   const cellsWide = width * CELLS_PER_TILE;
   const height = after.length / (cellsWide * CELLS_PER_TILE);
   const found = new Set<number>();

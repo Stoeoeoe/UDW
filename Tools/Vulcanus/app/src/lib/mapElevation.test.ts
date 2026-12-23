@@ -1,6 +1,7 @@
 import { levelCellsOf, tileCells, tileLevels } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import { islandSlope } from './islandRelief';
+import { deserializeMap, serializeMap } from './mapMigration';
 import { redoEditorChange, undoEditorChange, useEditorStore } from '../store/useEditorStore';
 import {
   accessTiles,
@@ -59,6 +60,30 @@ describe('map elevation', () => {
       useEditorStore.setState({ currentMap: null, maps: [] });
       useEditorStore.temporal.getState().clear();
     }
+  });
+
+  it('gives the ground it covers the picked rock type, changes it by painting over and drops it at level 0', () => {
+    const relief = createFlatRelief(4, 2);
+    const paint = (from: number, to: number, level: number, type: string) =>
+      paintElevation(relief, 4, 2, { x: from, north: 0.5 }, { x: to, north: 0.5 }, 0, level, undefined, type);
+    const types = () => tileCells(4, 2, 0).concat(tileCells(4, 2, 1)).map((cell) => relief.cliffTypes![cell]);
+    paint(0.5, 1.5, 2, 'base:basalt');
+    expect(types()[5]).toBe('base:basalt');
+    const levels = relief.levelCells;
+    // Painting the same level over it changes only the type.
+    expect(paint(0.5, 1.5, 2, 'base:limestone')).toBe(true);
+    expect(relief.levelCells).toBe(levels);
+    expect(types()[5]).toBe('base:limestone');
+
+    const map = { id: 'test:types', name: 'Types', version: 1, width: 4, height: 2, baseTilesetId: 'base:terrain',
+      tilesetRefs: [], layers: [], entities: [], relief };
+    expect(deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).relief).toEqual(relief);
+
+    paint(0.5, 1.5, 0, 'base:basalt');
+    expect(relief.cliffTypes!.every((type, cell) => !type || relief.levelCells[cell] > 0)).toBe(true);
+    expect(types()[5]).toBe('');
+    paint(0, 4, 0, '');
+    expect(serializeMap(map).relief).not.toHaveProperty('cliffTypes');
   });
 
   it('leaves painted water alone whether it raises or lowers', () => {

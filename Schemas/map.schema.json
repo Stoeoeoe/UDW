@@ -554,6 +554,17 @@
             "rle": { "type": "array", "items": { "type": "integer" } }
           }
         },
+        "cliffTypes": {
+          "type": "object",
+          "description": "The rock type of the cliffs round each cell's ground, on the same cells as levelCells, as [value, run, ...] runs: 0 is the default, else ids[value - 1]. Absent when every cliff has the default.",
+          "required": ["cellsPerTile", "ids", "rle"],
+          "additionalProperties": false,
+          "properties": {
+            "cellsPerTile": { "const": 4 },
+            "ids": { "type": "array", "items": { "type": "string" } },
+            "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          }
+        },
         "slopes": {
           "type": "array",
           "description": "Ramp per tile: 0 flat, 1 lower and 2 upper half of a ramp rising north, 3 rising east, 4 rising west. Ramp tiles hold the lower level.",

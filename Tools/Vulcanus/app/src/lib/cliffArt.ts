@@ -3,14 +3,16 @@ import type { GroundArt } from './groundPaint';
 import type { MapRelief } from '../types/schema';
 import { CLIFF_PIXELS, CORNER_CALM, cliffLines, type CliffCorner, type CliffLine, type TileArea } from './cliffLine';
 import { fractalNoise, lattice } from './rockMesh';
-import { changedTiles } from './reliefCells';
+import { changedCliffTiles, cliffTypeAt } from './cliffTypes';
+import { CELLS_PER_TILE } from './groundWeights';
 import type { RockType } from './rockTypes';
 
 /**
  * Paints the cliffs along their lines (`cliffLine`): one face folded into uneven ridges broken into angular blocks, with
  * narrow recesses, ledges on a high face and hairline cracks, a crumbly lip closed by a dark outline along the top and a contact shade at the foot, in
  * the half shades of a rock type's outline and five shades, with the marks of its detail sprite. A turn of the line is
- * one fold: a ridge round an outer corner, a recess in an inner one.
+ * one fold: a ridge round an outer corner, a recess in an inner one. Where the higher ground's rock type changes, the
+ * folds and blocks run on and each block takes one type's colours.
  *
  * The art is painted a square of the screen at a time: across, and up the screen (north plus height), in pixels. Each
  * painted pixel also knows where in the world it is, so rock and placed things sort against it. Every choice is made
@@ -28,6 +30,8 @@ const LEAN = 6;
 /** About how wide a fold is. */
 const FOLD = 11;
 const STEP = 0.55;
+/** How far a block can reach along the face for its rock type, either way, in pixels: it keeps a change-over ragged. */
+const MIXED = 5;
 /** How far from a turn of the line its fold reaches, and how far other folds keep their distance. */
 const CORNER = 6;
 const CALM = CORNER_CALM * CLIFF_PIXELS;
@@ -45,6 +49,39 @@ export interface CliffRock {
   type: RockType;
   /** The type's detail sprite. */
   detail: GroundArt;
+}
+
+/** The rocks cliffs can be drawn as, by type id; '' is the default. */
+export type CliffRocks = ReadonlyMap<string, CliffRock>;
+
+/** A rock as painted: its eleven tones (the outline, its five shades and the halves between them) and its marks. */
+interface Look {
+  colors: number[][];
+  detail: GroundArt;
+}
+
+/** The look of the rock behind a point of a cliff facing `nx, ny`; all in pixels. */
+type LookAt = (x: number, north: number, nx: number, ny: number, top: number) => Look;
+
+function looks(width: number, height: number, relief: MapRelief, rocks: CliffRocks): LookAt {
+  const made = new Map<string, Look>();
+  const lookOf = (id: string) => {
+    let look = made.get(id);
+    if (look) return look;
+    const rock = rocks.get(id);
+    if (!rock) throw new Error(id ? `Cliffs have rock type '${id}', which the terrain palette does not list.` : 'Cliffs need a default rock.');
+    const six = [rock.type.outline, ...rock.type.ramp].map(rgb);
+    const colors = Array.from({ length: 11 }, (_, tone) =>
+      six[tone >> 1].map((channel, at) => Math.round((channel + six[(tone + 1) >> 1][at]) / 2)));
+    made.set(id, (look = { colors, detail: rock.detail }));
+    return look;
+  };
+  if (!relief.cliffTypes) {
+    const only = lookOf('');
+    return () => only;
+  }
+  return (x, north, nx, ny, top) => lookOf(cliffTypeAt(width, height, relief,
+    x / CLIFF_PIXELS, north / CLIFF_PIXELS, nx, ny, top / CLIFF_PIXELS));
 }
 
 export interface CliffPaint {
@@ -75,24 +112,25 @@ function highest({ levelCells }: MapRelief): number {
   return top;
 }
 
-/** Paints the screen square `sx, sy` (in squares from the south-west); `typeOf` gives each line its rock. */
+/** Paints the screen square `sx, sy` (in squares from the south-west). */
 export function paintCliffSquare(
   width: number,
   height: number,
   relief: MapRelief,
   sx: number,
   sy: number,
-  rockOf: (line: CliffLine) => CliffRock,
+  rocks: CliffRocks,
 ): CliffPaint {
-  return paintLines(cliffLines(width, height, relief, squareTiles(width, height, sx, sy, highest(relief))), sx, sy, rockOf);
+  return paintLines(cliffLines(width, height, relief, squareTiles(width, height, sx, sy, highest(relief))), sx, sy,
+    looks(width, height, relief, rocks), !!relief.cliffTypes);
 }
 
 /** Paints the screen square from the lines of the tiles that can show in it. */
-function paintLines(lines: readonly CliffLine[], sx: number, sy: number, rockOf: (line: CliffLine) => CliffRock): CliffPaint {
+function paintLines(lines: readonly CliffLine[], sx: number, sy: number, lookAt: LookAt, mixed: boolean): CliffPaint {
   const canvas = new Canvas(sx * PIXELS - MARGIN, sy * PIXELS - MARGIN);
-  const samples = sampleLines(lines, rockOf, canvas);
+  const samples = sampleLines(lines, lookAt, canvas);
   // The front first, so that what stands behind is found covered and costs nothing.
-  for (const sample of [...samples].sort((a, b) => a.north - b.north)) if (canvas.beside(sample.x)) paintFace(canvas, sample);
+  for (const sample of [...samples].sort((a, b) => a.north - b.north)) if (canvas.beside(sample.x)) paintFace(canvas, sample, mixed ? lookAt : undefined);
   canvas.smooth();
   canvas.chip();
   canvas.shade();
@@ -114,9 +152,8 @@ interface Sample {
   closing: boolean;
   /** The nearest sharp bend of the line, its `along` in pixels. */
   corner: CliffCorner | null;
-  rock: CliffRock;
-  /** The rock's eleven tones: the outline, its five shades and the halves between them. */
-  colors: number[][];
+  /** The rock its lip is drawn as. */
+  look: Look;
 }
 
 /** The way the cliff faces at each end of a piece. */
@@ -134,7 +171,7 @@ const inSight = (line: CliffLine) => {
 };
 
 /** Points close together along the lines that can reach the canvas, each with the way the cliff faces there. */
-function sampleLines(lines: readonly CliffLine[], rockOf: (line: CliffLine) => CliffRock, canvas: Canvas): Sample[] {
+function sampleLines(lines: readonly CliffLine[], lookAt: LookAt, canvas: Canvas): Sample[] {
   const key = ({ x, north, top }: CliffLine[number]) => `${x},${north},${top}`;
   const hidden = new Set<string>();
   for (const line of lines) if (!inSight(line)) for (const point of line) hidden.add(key(point));
@@ -142,10 +179,6 @@ function sampleLines(lines: readonly CliffLine[], rockOf: (line: CliffLine) => C
   for (const line of lines) {
     const [a, b] = line;
     if (!canvas.reaches(a) && !canvas.reaches(b)) continue;
-    const rock = rockOf(line);
-    const six = [rock.type.outline, ...rock.type.ramp].map(rgb);
-    const colors = Array.from({ length: 11 }, (_, tone) =>
-      six[tone >> 1].map((channel, at) => Math.round((channel + six[(tone + 1) >> 1][at]) / 2)));
     const seen = inSight(line);
     const [na, nb] = facings(line);
     const length = Math.hypot(b.x - a.x, b.north - a.north) * CLIFF_PIXELS;
@@ -158,18 +191,21 @@ function sampleLines(lines: readonly CliffLine[], rockOf: (line: CliffLine) => C
       // The bend nearer to this step; between two ends near the same one, the way along to it runs on.
       const near = t < 0.5 ? a.corner ?? b.corner : b.corner ?? a.corner;
       const along = near && (near === a.corner ? near.along * CLIFF_PIXELS + t * length : near.along * CLIFF_PIXELS - (1 - t) * length);
+      const [x, north] = [mix(a.x, b.x) * CLIFF_PIXELS, mix(a.north, b.north) * CLIFF_PIXELS];
+      const top = mix(a.top, b.top) * CLIFF_PIXELS;
+      // The lip changes over a little to either side of where the types meet, as the ground does.
+      const aside = fractalNoise(x / 6, north / 6, 7140, 1) * MIXED;
       samples.push({
-        x: mix(a.x, b.x) * CLIFF_PIXELS,
-        north: mix(a.north, b.north) * CLIFF_PIXELS,
-        top: mix(a.top, b.top) * CLIFF_PIXELS,
+        x,
+        north,
+        top,
         below: mix(a.below, b.below) * CLIFF_PIXELS,
         nx: nx / norm,
         ny: ny / norm,
         seen,
         closing: seen && ((t * length < 1.2 && hidden.has(key(a))) || ((1 - t) * length < 1.2 && hidden.has(key(b)))),
         corner: near && Math.abs(along!) < CORNER_CALM * CLIFF_PIXELS ? { ...near, along: along! } : null,
-        rock,
-        colors,
+        look: lookAt(x - (ny / norm) * aside, north + (nx / norm) * aside, nx / norm, ny / norm, top),
       });
     }
   }
@@ -242,9 +278,11 @@ function blockAt(idX: number, idY: number, aside: number, t: number, high: boole
   return { which: idX * 131 + k, over: idY, height, toTop: t - breakAt(k), toBottom: breakAt(k + 1) - t };
 }
 
-/** The face below one point of a line, down to the ground there. */
-function paintFace(canvas: Canvas, sample: Sample) {
-  const { x, north, top, below, nx, ny, corner, colors, rock } = sample;
+/** The face below one point of a line, down to the ground there; with `lookAt`, each block finds its own rock. */
+function paintFace(canvas: Canvas, sample: Sample, lookAt?: LookAt) {
+  const { x, north, top, below, nx, ny, corner } = sample;
+  let { look } = sample;
+  let block: number | undefined;
   const drop = top - below;
   if (!sample.seen || drop < 0.5) return;
   const [tx, ty] = [-ny, nx];
@@ -281,6 +319,12 @@ function paintFace(canvas: Canvas, sample: Sample) {
     const { idX, idY } = fold;
     const aside = asideIn(fold, moved);
     const { which, over, height, toTop, toBottom } = blockAt(idX, idY, aside, t, high);
+    // A block is all of one rock: that behind the line where its fold stands, a little to one side or the other.
+    if (lookAt && which * 8191 + over !== block) {
+      block = which * 8191 + over;
+      const by = (random(which, over, 7141) - 0.5) * 2 * MIXED - aside;
+      look = lookAt(x + tx * by, north + ty * by, nx, ny, top);
+    }
     let tone: number;
     if (turned) tone = cornerTone(sample);
     else {
@@ -323,10 +367,11 @@ function paintFace(canvas: Canvas, sample: Sample) {
 
     const value = clamp(Math.round(tone * 2), 0, 10);
     // Each fold takes the detail sprite at its own offset, so it does not repeat in a grid.
-    const patch = Math.floor(random(idX, idY, 7117) * rock.detail.width * rock.detail.height);
+    const { colors, detail } = look;
+    const patch = Math.floor(random(idX, idY, 7117) * detail.width * detail.height);
     // What reaches past the foot lies on the ground there, and so does what would stand below it by the rounding.
-    if (t > drop || up < Math.round(north) + Math.round(below)) canvas.paint(across, up, value, colors, FLAT, Math.round(below) + 0.25, north, t, below, rock.detail, patch);
-    else canvas.paint(across, up, value, colors, UPRIGHT, Math.round(north), north, t, below, rock.detail, patch);
+    if (t > drop || up < Math.round(north) + Math.round(below)) canvas.paint(across, up, value, colors, FLAT, Math.round(below) + 0.25, north, t, below, detail, patch);
+    else canvas.paint(across, up, value, colors, UPRIGHT, Math.round(north), north, t, below, detail, patch);
   }
 }
 
@@ -443,7 +488,7 @@ class Canvas {
 
   /** A pixel of the lip or of a stone on it, flat at `height`. */
   rim(x: number, up: number, tone: number, sample: Sample, height: number) {
-    const at = this.paint(x, up, tone, sample.colors, FLAT, height, sample.north, 0, sample.below);
+    const at = this.paint(x, up, tone, sample.look.colors, FLAT, height, sample.north, 0, sample.below);
     if (at >= 0) this.lip[at] = sample;
   }
 
@@ -458,7 +503,7 @@ class Canvas {
         const tone = lightOn(nx, ny) > 0.3 ? 2 : 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           if (dx * nx + dy * ny > -0.3 || this.lip[at + dy * SIZE + dx]) continue;
-          this.paint(this.left + column + dx, this.bottom + row + dy, tone, sample.colors, FLAT,
+          this.paint(this.left + column + dx, this.bottom + row + dy, tone, sample.look.colors, FLAT,
             Math.round(sample.top) + 0.25, sample.north, 0, sample.below);
         }
       }
@@ -609,10 +654,10 @@ export class CliffSquares {
   }
 
   /** Brings the squares up to date, or as many as `budget` milliseconds allow: the others keep their art till later. */
-  update(width: number, height: number, relief: MapRelief, rock: CliffRock, budget = Infinity): THREE.Mesh[] {
+  update(width: number, height: number, relief: MapRelief, rocks: CliffRocks, budget = Infinity): THREE.Mesh[] {
     const started = performance.now();
     const top = highest(relief);
-    const style = JSON.stringify([rock.type.outline, rock.type.ramp, rock.type.detail]);
+    const style = JSON.stringify([...rocks].map(([id, { type }]) => [id, type.outline, type.ramp, type.detail]));
     const rest = JSON.stringify([width, height, top, style]);
     const known = this.from?.rest === rest && this.from.relief.slopes === relief.slopes && this.from.relief.ladders === relief.ladders
       ? this.from.relief : undefined;
@@ -626,7 +671,7 @@ export class CliffSquares {
     if (!known) add(0, 0, width, height + top);
     else
       // A line follows the cells a few tiles around it, and its face stands up the screen from it.
-      for (const tile of changedTiles(known.levelCells, relief.levelCells, width)) {
+      for (const tile of changedCliffTiles(known, relief, width)) {
         const [x, y] = [tile % width, Math.floor(tile / width)];
         add(x - 2, y - 2, x + 2, y + 2 + top);
       }
@@ -636,6 +681,7 @@ export class CliffSquares {
 
     // All the lines at once when everything is painted anyway; else each square works out its own.
     const whole = !known && budget === Infinity ? cliffLines(width, height, relief) : undefined;
+    const lookAt = looks(width, height, relief, rocks);
     for (const [key, [sx, sy]] of dirty) {
       if (performance.now() - started > budget) break;
       dirty.delete(key);
@@ -646,10 +692,10 @@ export class CliffSquares {
         continue;
       }
       // Cells near a square change more often than its lines do.
-      const drawn = JSON.stringify([own, style]);
+      const drawn = JSON.stringify([own, style, typesIn(width, height, relief, squareTiles(width, height, sx, sy, top))]);
       if (this.squares.get(key)?.drawn === drawn) continue;
       this.remove(key);
-      this.squares.set(key, { drawn, mesh: squareMesh(paintLines(own, sx, sy, () => rock)) });
+      this.squares.set(key, { drawn, mesh: squareMesh(paintLines(own, sx, sy, lookAt, !!relief.cliffTypes)) });
     }
     return [...this.squares.values()].map(({ mesh }) => mesh);
   }
@@ -668,6 +714,16 @@ export class CliffSquares {
     square.mesh.material.dispose();
     this.squares.delete(key);
   }
+}
+
+/** The cliff types of the cells of an area, as they come: what of them a square there is painted from. */
+function typesIn(width: number, height: number, { cliffTypes }: MapRelief, [x0, y0, x1, y1]: TileArea): string {
+  if (!cliffTypes) return '';
+  let found = '';
+  for (let row = (height - y1) * CELLS_PER_TILE; row < (height - y0) * CELLS_PER_TILE; row++)
+    for (let column = x0 * CELLS_PER_TILE; column < x1 * CELLS_PER_TILE; column++)
+      found += `${cliffTypes[row * width * CELLS_PER_TILE + column]},`;
+  return found;
 }
 
 function squareMesh({ pixels, positions, uvs, indices }: CliffPaint) {

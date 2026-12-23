@@ -35,6 +35,8 @@ export interface ToolSlice {
   mountainLevel: number;
   /** The rock type id the rock brushes raise; null for the terrain palette's first. */
   mountainRockType: string | null;
+  /** The rock type the Terrace tool gives the cliffs it draws; null is the default. */
+  terraceRockType: string | null;
   /** Standalone rock piece placement & selection settings. */
   rockPieceShape: RockPieceShape;
   rockPieceRadius: number;
@@ -135,6 +137,7 @@ export interface ToolSlice {
   setMountainHardness: (hardness: number) => void;
   setRockVegetationValue: (value: 0 | 1 | 2) => void;
   setMountainRockType: (id: string) => void;
+  setTerraceRockType: (id: string | null) => void;
   setMountainLevel: (level: number) => void;
   setRockPieceShape: (shape: RockPieceShape) => void;
   setRockPieceRadius: (radius: number) => void;
@@ -187,6 +190,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   rockVegetationValue: 2,
   mountainLevel: 4,
   mountainRockType: null,
+  terraceRockType: null,
   rockPieceShape: 'stack',
   rockPieceRadius: 1.2,
   rockPieceHeight: 4,
@@ -278,6 +282,10 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setMountainRockType: (id) =>
     set((state) => {
       state.mountainRockType = id;
+    }),
+  setTerraceRockType: (id) =>
+    set((state) => {
+      state.terraceRockType = id;
     }),
   setMountainLevel: (level) =>
     set((state) => {
