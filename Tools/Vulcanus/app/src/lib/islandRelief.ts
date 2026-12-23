@@ -5,7 +5,7 @@ import {
   type GeographyRoute,
   type TerrainCell,
 } from './islandGeography';
-import type { IslandIntent, IslandLandform, Tile } from './islandPlanningModel';
+import type { IslandIntent, IslandLandform, IslandRidgeLandform, Tile } from './islandPlanningModel';
 
 type Settings = NonNullable<IslandIntent['geography']>;
 
@@ -106,7 +106,7 @@ const ridgeCenters = {
 };
 
 export function islandRidgeProfile(
-  ridge: IslandLandform,
+  ridge: Pick<IslandRidgeLandform, 'id' | 'area' | 'length' | 'steepness'>,
   width: number,
   height: number,
   seed: number,
@@ -186,7 +186,7 @@ export function buildIslandElevation({
     ...routes.flatMap(({ corridor }) => corridor.map((point) => tileIndex(point, width))),
   ]);
   for (const ridge of landforms) {
-    if (!ridge.enabled) continue;
+    if (!ridge.enabled || ridge.kind !== 'ridge') continue;
     const profile = islandRidgeProfile(ridge, width, height, seed);
     elevation.forEach((level, cell) => {
       if (level < 0 || level >= ridge.height || reserved.has(cell)) return;

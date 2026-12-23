@@ -22,7 +22,7 @@ export function isRockBrush(tool: string): boolean {
 
 /** Stored form of a relief's rock heights: the cells' heights as [value, run, value, run, ...] runs. */
 export interface WireRockHeights {
-  cellsPerTile: number;
+  cellsPerTile: typeof CELLS_PER_TILE;
   rle: number[];
 }
 
@@ -61,7 +61,7 @@ export function decodeRockHeights(wire: WireRockHeights, width: number, height: 
 
 /** Stored form of a relief's rock types: each cell's as [value, run, ...] runs, 0 for none, else `ids[value - 1]`. */
 export interface WireRockTypes {
-  cellsPerTile: number;
+  cellsPerTile: typeof CELLS_PER_TILE;
   ids: string[];
   rle: number[];
 }
@@ -121,7 +121,7 @@ export function groundTexels(relief: MapRelief, width: number, height: number): 
 
 /** Stored form of a relief's rock vegetation mask: 0 cleared, 1 natural, 2 lush as [value, run, ...] runs. */
 export interface WireRockVegetation {
-  cellsPerTile: number;
+  cellsPerTile: typeof CELLS_PER_TILE;
   rle: number[];
 }
 

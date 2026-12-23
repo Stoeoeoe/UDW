@@ -54,6 +54,7 @@ import {
   syncRoadNetwork,
 } from '../../../lib/islandTrailEndpoints';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { useTerrainStore } from '../../../store/useTerrainStore';
 import { IslandCandidatePreview } from './IslandCandidatePreview';
 import { IslandBakeMapDialog } from './IslandBakeMapDialog';
 import { IslandGenerationCanvas } from './IslandGenerationCanvas';
@@ -90,11 +91,21 @@ const message = (error: unknown) =>
       : String(error);
 const assetCatalogs = async () => {
   const { objects, entityTypes, buildings, project } = useEditorStore.getState();
+  const terrain = useTerrainStore.getState();
+  if (!terrain.palette && !terrain.loadError) {
+    try {
+      await terrain.load();
+    } catch {
+      // Projects without a terrain palette still generate islands without rock types.
+    }
+  }
+  const rockTypes = useTerrainStore.getState().palette?.rockTypes;
   return {
     objectIds: new Set(objects.map(({ id }) => id)),
     entityIds: new Set(entityTypes.map(({ id }) => id)),
     buildings,
     buildingExtents: await loadBakedExtents(buildings, project?.idPrefix),
+    ...(rockTypes ? { rockTypeIds: new Set(rockTypes.map(({ id }) => id)) } : {}),
   };
 };
 
@@ -144,8 +155,12 @@ function useIslandFormContext(
   const tilesets = useEditorStore((state) => state.tilesets);
   const entities = useEditorStore((state) => state.entityTypes);
   const buildings = useEditorStore((state) => state.buildings);
+  const rockTypes = useTerrainStore((state) => state.palette?.rockTypes);
   const definitions = useEditorStore((state) => state.islandElements);
   const specifications = useEditorStore((state) => state.islandSpecifications);
+  useEffect(() => {
+    void useTerrainStore.getState().load();
+  }, []);
   const requests =
     specification?.intent.requests ?? specifications.flatMap(({ intent }) => intent.requests);
   return {
@@ -153,6 +168,8 @@ function useIslandFormContext(
     tags: [...new Set(definitions.flatMap(({ tags }) => tags))],
     definitionKind: (id) => definitions.find((entry) => entry.id === id)?.placement.kind,
     options: (source, owner) => {
+      if (source === 'rock-type')
+        return (rockTypes ?? []).map(({ id, name }) => ({ value: id, label: name }));
       if (source === 'definition')
         return definitions
           .filter(({ placement }) => placement.kind !== 'trail' || !placement.roadStyle)
@@ -1009,9 +1026,15 @@ function ArchetypeDraftPreview({
     candidate?.diagnostics.find(
       ({ request, id }) => request === road.request && id === `road/${road.key}`,
     );
-  const landformDiagnostic = landform && !stale && candidate?.diagnostics.find(
-    ({ id }) => id === `landform/${landform}/height`,
-  );
+  const landformDiagnostic =
+    landform &&
+    !stale &&
+    candidate?.diagnostics.find(
+      ({ id }) =>
+        id === `landform/${landform}/height` ||
+        id === `landform/${landform}/rock` ||
+        id === `landform/${landform}/pieces`,
+    );
   return (
     <VStack align="stretch" spacing={2}>
       <HStack flexWrap="wrap" align="end">
@@ -1075,9 +1098,9 @@ function ArchetypeDraftPreview({
             <TrailMaskPreview candidate={candidate} graph={graph} />
           ) : (
             <IslandCandidatePreview
-              key={landform ? 'landform' : 'map'}
+              key={landform ? `landform-${landform}` : 'map'}
               candidate={candidate}
-              initialView={landform ? 'elevation' : 'surface'}
+              initialView={landform && candidate.provenance.specification.intent.landforms?.find(({ id }) => id === landform)?.kind === 'ridge' ? 'elevation' : 'surface'}
               routes={Boolean(graph && previewStage === 'routes')}
               highlightedRoad={selectedLine ? selectedLine.centerline : undefined}
             />

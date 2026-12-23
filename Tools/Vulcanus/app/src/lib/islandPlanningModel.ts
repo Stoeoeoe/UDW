@@ -3,6 +3,8 @@ import { RESOURCE_ID_PATTERN } from './resourceIds';
 import { weightedChoices } from './weightedChoice';
 import { islandTrailGraphSchema } from './islandTrailGraphSchema';
 import { islandGenerationGraphSchema } from './islandGenerationGraph';
+import { CELLS_PER_TILE } from './groundWeights';
+import { MAX_ROCK_HEIGHT } from './rockHeights';
 
 const localId = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/);
 const resourceId = z.string().regex(RESOURCE_ID_PATTERN);
@@ -624,16 +626,19 @@ export const defaultIslandGeography = {
 } as const;
 
 const ridgeLength = z.int().min(20).max(80);
-export const islandLandformSchema = z.strictObject({
+const landformBase = {
   id: localId.meta({ 'x-editor': 'graph' }),
-  kind: z.literal('ridge').meta({ 'x-editor': 'graph' }),
   position: z.strictObject({ x: z.number(), y: z.number() }).optional().meta({ 'x-editor': 'graph' }),
   name: z.string().trim().min(1).meta({
     description: 'Name shown on the main archetype graph and in the planner report.',
   }),
   enabled: z.boolean().meta({
-    description: 'Toggle the ridge and regenerate with the same seed to compare its effect.',
+    description: 'Toggle this landform and regenerate with the same seed to compare its effect.',
   }),
+};
+const ridgeLandformSchema = z.strictObject({
+  ...landformBase,
+  kind: z.literal('ridge').meta({ 'x-editor': 'graph' }),
   area: z.enum(['north', 'south', 'east', 'west', 'center']).meta({
     title: 'Area',
     description: 'Approximate part of the island where the seeded ridge runs.',
@@ -653,8 +658,101 @@ export const islandLandformSchema = z.strictObject({
     title: 'Flank steepness',
     description: 'Higher values concentrate the climb around the ridge crest.',
   }),
+}).meta({ title: 'Ridge' });
+
+const rockVegetationMode = z.enum(['natural', 'bare', 'lush']).meta({
+  title: 'Vegetation',
+  description: 'Natural uses the rock type’s own plants and scrub. Bare clears them; Lush forces full growth.',
 });
+
+const rockMassLandformSchema = z.strictObject({
+  ...landformBase,
+  kind: z.literal('rockMass').meta({ 'x-editor': 'graph' }),
+  area: z.enum(['north', 'south', 'east', 'west', 'center']).meta({
+    title: 'Area',
+    description: 'Approximate part of the island where the painted rock formation rises.',
+  }),
+  length: z.strictObject({
+    min: ridgeLength.meta({ title: 'Minimum' }),
+    max: ridgeLength.meta({ title: 'Maximum' }),
+  }).meta({
+    title: 'Length (% of map)',
+    description: 'Seeded length along the formation, as a percentage of the map.',
+  }),
+  rockTypeId: resourceId.meta({
+    title: 'Rock type',
+    description: 'Rock type from the project terrain palette, such as base:limestone.',
+    'x-options': 'rock-type',
+  }),
+  height: z.number().min(0.5).max(16).meta({
+    title: 'Rock height (levels)',
+    description: 'Height added above the ground in tile-height levels.',
+  }),
+  steepness: z.number().min(0.5).max(3).meta({
+    title: 'Flank steepness',
+    description: 'Higher values concentrate height near the crest for steeper rock walls.',
+  }),
+  vegetation: rockVegetationMode.default('natural'),
+}).meta({ title: 'Rock formation' });
+
+const rockPieceShapeSchema = z.enum(['stack', 'spire', 'boulder']).meta({
+  title: 'Shape',
+  description: 'Procedural silhouette: sea stack, tapered spire, or rounded boulder.',
+});
+const rockPieceZoneSchema = z.enum(['sea', 'coast', 'land', 'anywhere']).meta({
+  title: 'Placement zone',
+  description: 'Sea places stacks in water, Coast hugs the shoreline, Land stays on open ground, Anywhere covers both.',
+});
+const rockPieceCount = z.int().min(0).max(48);
+const rockPieceRadiusBound = z.number().min(0.3).max(6);
+const rockPieceHeightBound = z.number().min(0.5).max(12);
+
+const rockPiecesLandformSchema = z.strictObject({
+  ...landformBase,
+  kind: z.literal('rockPieces').meta({ 'x-editor': 'graph' }),
+  zone: rockPieceZoneSchema,
+  shape: rockPieceShapeSchema,
+  rockTypeId: resourceId.meta({
+    title: 'Rock type',
+    description: 'Rock type from the project terrain palette, such as base:sea-boulder.',
+    'x-options': 'rock-type',
+  }),
+  count: z.strictObject({
+    min: rockPieceCount.meta({ title: 'Minimum' }),
+    max: rockPieceCount.meta({ title: 'Maximum' }),
+  }).meta({
+    title: 'Count',
+    description: 'Seeded number of individual rock pieces to attempt placing.',
+  }),
+  radius: z.strictObject({
+    min: rockPieceRadiusBound.meta({ title: 'Smallest' }),
+    max: rockPieceRadiusBound.meta({ title: 'Largest' }),
+  }).meta({
+    title: 'Radius (tiles)',
+    description: 'Base radius range for each rock piece.',
+  }),
+  height: z.strictObject({
+    min: rockPieceHeightBound.meta({ title: 'Shortest' }),
+    max: rockPieceHeightBound.meta({ title: 'Tallest' }),
+  }).meta({
+    title: 'Height (tiles)',
+    description: 'Height range above each rock piece’s base.',
+  }),
+  minSpacing: z.number().min(0.5).max(24).meta({
+    title: 'Minimum spacing (tiles)',
+    description: 'Minimum center-to-center distance between rock pieces.',
+  }),
+}).meta({ title: 'Rock pieces' });
+
+export const islandLandformSchema = z.discriminatedUnion('kind', [
+  ridgeLandformSchema,
+  rockMassLandformSchema,
+  rockPiecesLandformSchema,
+]);
 export type IslandLandform = z.infer<typeof islandLandformSchema>;
+export type IslandRidgeLandform = z.infer<typeof ridgeLandformSchema>;
+export type IslandRockMassLandform = z.infer<typeof rockMassLandformSchema>;
+export type IslandRockPiecesLandform = z.infer<typeof rockPiecesLandformSchema>;
 
 export const islandIntentSchema = z
   .strictObject({
@@ -700,10 +798,26 @@ export const islandIntentSchema = z
         context.addIssue({ code: 'custom', path: ['landforms', i, field], message });
       if (landformIds.has(landform.id)) issue('id', 'Landform IDs must be unique.');
       landformIds.add(landform.id);
-      if (landform.length.min > landform.length.max)
-        issue('length', 'Minimum ridge length must fit within its maximum.');
-      if (landform.enabled && (!geography || landform.height > geography.relief))
-        issue('height', 'An enabled ridge needs Geography with a maximum elevation at least as high as its crest.');
+      if (landform.kind === 'ridge') {
+        if (landform.length.min > landform.length.max)
+          issue('length', 'Minimum ridge length must fit within its maximum.');
+        if (landform.enabled && (!geography || landform.height > geography.relief))
+          issue('height', 'An enabled ridge needs Geography with a maximum elevation at least as high as its crest.');
+      } else if (landform.kind === 'rockMass') {
+        if (landform.length.min > landform.length.max)
+          issue('length', 'Minimum rock formation length must fit within its maximum.');
+        if (landform.enabled && !geography)
+          issue('enabled', 'An enabled rock formation needs Geography.');
+      } else {
+        if (landform.count.min > landform.count.max)
+          issue('count', 'Minimum rock piece count must fit within its maximum.');
+        if (landform.radius.min > landform.radius.max)
+          issue('radius', 'Smallest rock piece radius must fit within the largest.');
+        if (landform.height.min > landform.height.max)
+          issue('height', 'Shortest rock piece height must fit within the tallest.');
+        if (landform.enabled && !geography)
+          issue('enabled', 'Enabled rock pieces need Geography.');
+      }
     });
     if (!geography) {
       requests.forEach(({ placement }, i) => {
@@ -896,6 +1010,32 @@ const geographyRequirement = z.strictObject({
   water: z.array(tile),
   dirt: z.array(tile),
 });
+const wireRockHeightsSchema = z.strictObject({
+  cellsPerTile: z.literal(CELLS_PER_TILE),
+  rle: z.array(z.int().nonnegative()),
+});
+const wireRockTypesSchema = z.strictObject({
+  cellsPerTile: z.literal(CELLS_PER_TILE),
+  ids: z.array(resourceId),
+  rle: z.array(z.int().nonnegative()),
+});
+const wireRockVegetationSchema = z.strictObject({
+  cellsPerTile: z.literal(CELLS_PER_TILE),
+  rle: z.array(z.int().nonnegative()),
+});
+const rockPieceSchema = z.strictObject({
+  id: z.string().trim().min(1),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  baseY: z.number().finite(),
+  shape: rockPieceShapeSchema,
+  rockTypeId: resourceId,
+  radius: z.number().positive().finite(),
+  height: z.number().positive().finite(),
+  rotation: z.number().finite(),
+  seed: z.int(),
+});
+
 export const islandCandidateSchema = z
   .strictObject({
     provenance,
@@ -909,6 +1049,12 @@ export const islandCandidateSchema = z
     slopes: z.array(z.int().min(0).max(4)).optional(),
     // Ladders by the tile at their foot, south of a straight cliff one level high. Present exactly when elevation is.
     ladders: z.array(tile).optional(),
+    // Painted rock heights/types/vegetation in outdoor map wire RLE form (4x4 cells per tile, north-west row-major).
+    rockHeights: wireRockHeightsSchema.optional(),
+    rockTypes: wireRockTypesSchema.optional(),
+    rockVegetation: wireRockVegetationSchema.optional(),
+    // Standalone procedural rock pieces (sea stacks, spires, boulders).
+    rockPieces: z.array(rockPieceSchema).optional(),
     requirements: z.array(geographyRequirement),
     instances: z.array(instance),
     diagnostics: z.array(diagnostic),
@@ -967,6 +1113,34 @@ export const islandCandidateSchema = z
       )
     )
       issue('ladders', 'Each baked ladder must climb one level north from land at its foot.');
+    const { rockHeights, rockTypes, rockVegetation, rockPieces } = candidate;
+    if (Boolean(rockHeights) !== Boolean(rockTypes))
+      issue('rockHeights', 'Baked rock heights and rock types must appear together.');
+    if (rockHeights && rockTypes) {
+      const cellCount = width * height * CELLS_PER_TILE ** 2;
+      const sumRuns = (rle: readonly number[]) => {
+        if (rle.length % 2 !== 0) return -1;
+        let total = 0;
+        for (let i = 1; i < rle.length; i += 2) total += rle[i];
+        return total;
+      };
+      if (sumRuns(rockHeights.rle) !== cellCount)
+        issue('rockHeights', `Baked rock heights must cover ${cellCount} cells.`);
+      if (rockHeights.rle.some((value, i) => i % 2 === 0 && value > MAX_ROCK_HEIGHT))
+        issue('rockHeights', `Baked rock heights must be between 0 and ${MAX_ROCK_HEIGHT} texels.`);
+      if (sumRuns(rockTypes.rle) !== cellCount)
+        issue('rockTypes', `Baked rock types must cover ${cellCount} cells.`);
+      if (rockTypes.rle.some((value, i) => i % 2 === 0 && value > rockTypes.ids.length))
+        issue('rockTypes', 'Baked rock type index exceeds listed IDs.');
+      if (rockVegetation && sumRuns(rockVegetation.rle) !== cellCount)
+        issue('rockVegetation', `Baked rock vegetation must cover ${cellCount} cells.`);
+      if (rockVegetation?.rle.some((value, i) => i % 2 === 0 && value > 2))
+        issue('rockVegetation', 'Baked rock vegetation values must be 0, 1, or 2.');
+    } else if (rockVegetation) {
+      issue('rockVegetation', 'Baked rock vegetation requires rock heights.');
+    }
+    if (rockPieces && new Set(rockPieces.map(({ id }) => id)).size !== rockPieces.length)
+      issue('rockPieces', 'Rock piece IDs must be unique.');
     if (candidate.attempt >= provenance.budget)
       issue('attempt', 'Attempt exceeds the recorded budget.');
     if (!diagnostics.length || status !== expected || (curated && status !== 'valid'))

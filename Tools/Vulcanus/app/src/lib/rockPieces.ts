@@ -61,10 +61,18 @@ export function buildRockPieceGeometry(piece: RockPiece): THREE.BufferGeometry {
   const leanX = Math.cos(leanAngle) * radius * leanStrength;
   const leanZ = Math.sin(leanAngle) * radius * leanStrength;
 
-  // Subtle strata wobble along height.
+  // Subtle strata wobble and discrete angular rock tiers so silhouettes feel fractured, not extruded cones/cylinders.
   const strataSeed = rand() * 100;
-  const crownTiltX = (rand() - 0.5) * (shape === 'boulder' ? 0.1 : 0.18);
-  const crownTiltZ = (rand() - 0.5) * (shape === 'boulder' ? 0.08 : 0.16);
+  const crownTiltX = (rand() - 0.5) * (shape === 'boulder' ? 0.14 : 0.24);
+  const crownTiltZ = (rand() - 0.5) * (shape === 'boulder' ? 0.12 : 0.22);
+  const tierFreq = shape === 'spire' ? 2.5 + rand() * 1.5 : shape === 'stack' ? 2 + rand() * 1.5 : 1.5 + rand();
+  const tierPhase = rand() * Math.PI * 2;
+  const perRingJitter = Array.from({ length: rings + 1 }, (_, r) => {
+    const t = r / rings;
+    // Stronger stepping in the middle shaft so strata ledges pop crisply.
+    const tierStep = r > 0 && r < rings ? Math.round(Math.sin(t * Math.PI * tierFreq + tierPhase) * 2) * 0.045 : 0;
+    return Array.from({ length: sides }, () => 1 + tierStep + (rand() - 0.5) * (shape === 'boulder' ? 0.12 : 0.16));
+  });
 
   // Build ring vertices in local coordinates (origin at piece foot center).
   const ringVerts: Array<Array<{ x: number; y: number; z: number; h: number; theta: number }>> = [];
@@ -72,45 +80,51 @@ export function buildRockPieceGeometry(piece: RockPiece): THREE.BufferGeometry {
     const t = r / rings;
     let profile: number;
     if (shape === 'stack') {
-      // Anchored foot -> subtle wave-cut undercut waist -> clean vertical column -> crisp flat-topped bevel.
+      // Broad anchored foot -> wave-cut notch -> stepped vertical shaft -> fractured flat crown.
       if (t < 0.14) {
-        profile = 1.06 - (t / 0.14) * 0.12;
+        profile = 1.08 - (t / 0.14) * 0.14;
       } else if (t < 0.34) {
         const u = (t - 0.14) / 0.2;
-        profile = 0.94 - Math.sin(u * Math.PI) * 0.12;
+        profile = 0.94 - Math.sin(u * Math.PI) * 0.14;
+      } else if (t < 0.72) {
+        const u = (t - 0.34) / 0.38;
+        profile = 0.92 - u * 0.08 + Math.sin(t * 16 + strataSeed) * 0.06;
       } else if (t < 0.9) {
-        const u = (t - 0.34) / 0.56;
-        profile = 0.93 - u * 0.11 + Math.sin(t * 14 + strataSeed) * 0.03;
+        profile = 0.8 + Math.sin(t * 19 + strataSeed) * 0.05;
       } else {
         const u = (t - 0.9) / 0.1;
-        profile = 0.82 * (1 - u * 0.14);
+        profile = 0.78 * (1 - u * 0.18);
       }
     } else if (shape === 'spire') {
-      // Grounded base tapering smoothly to a bold narrow crown (not a razor needle).
-      const notch = t > 0.1 && t < 0.9 ? Math.sin(t * 15 + strataSeed) * 0.035 : 0;
-      profile = Math.max(0.24, Math.pow(1 - t * 0.82, 0.72) * 1.05 + notch * (1 - t));
+      // Craggy stepped spire: wide sturdy base, terraced shoulders, and a blunt broken pinnacle.
+      const shoulder = t > 0.22 && t < 0.78
+        ? (Math.sin(t * Math.PI * 3.4 + strataSeed) > 0.2 ? 0.09 : -0.05)
+        : 0;
+      const baseFlare = t < 0.2 ? (1 - t / 0.2) * 0.18 : 0;
+      profile = Math.max(0.26, Math.pow(1 - t * 0.74, 0.86) * 0.98 + baseFlare + shoulder);
     } else {
-      // Oblique top-down boulder: solid straight-ish sides curving cleanly into a broad flat-ish top.
-      if (t < 0.78) {
-        const u = t / 0.78;
-        profile = 0.96 + Math.sin(u * Math.PI * 0.7) * 0.08;
+      // Angular oblique boulder with broken shoulders and a broad flat-ish top.
+      if (t < 0.74) {
+        const u = t / 0.74;
+        profile = 0.98 + Math.sin(u * Math.PI * 0.85) * 0.08 + Math.sin(t * 12 + strataSeed) * 0.035;
       } else {
-        const u = (t - 0.78) / 0.22;
-        profile = 1.01 * (1 - u * 0.24);
+        const u = (t - 0.74) / 0.26;
+        profile = 0.98 * (1 - u * 0.26);
       }
     }
 
-    const cx = leanX * Math.pow(t, 1.3);
-    const cz = leanZ * Math.pow(t, 1.3);
+    const cx = leanX * Math.pow(t, 1.25);
+    const cz = leanZ * Math.pow(t, 1.25);
     const ring: Array<{ x: number; y: number; z: number; h: number; theta: number }> = [];
 
     for (let i = 0; i < sides; i++) {
       const theta = (i / sides) * Math.PI * 2;
-      const rad = radius * profile * angleOffsets[i];
+      const rad = radius * profile * angleOffsets[i] * perRingJitter[r][i];
       const vx = cx + Math.cos(theta) * rad * aspectX;
       const vz = cz + Math.sin(theta) * rad * aspectZ;
-      const tilt = t > 0.72 ? ((t - 0.72) / 0.28) * (vx * crownTiltX + vz * crownTiltZ) : 0;
-      const vy = Math.max(0, t * height + tilt);
+      const tilt = t > 0.65 ? ((t - 0.65) / 0.35) * (vx * crownTiltX + vz * crownTiltZ) : 0;
+      const notchY = r === rings ? (perRingJitter[r][i] - 1) * height * 0.18 : 0;
+      const vy = Math.max(0, t * height + tilt + notchY);
       ring.push({ x: vx, y: vy, z: vz, h: t, theta });
     }
     ringVerts.push(ring);
@@ -409,32 +423,41 @@ export function createRockPieceMaterial(
           return;
         }
 
-        // Exact rockArt.ts tone model: calm cap, crisp 1px rim highlight, smooth vertical face gradient.
-        // Directional left/right lighting comes exclusively from pass-2 normals + gameLit.
+        // Exact rockArt.ts tone model + crisp vertical rock-facet breaks & strata ledges so pieces match standing cliffs.
         float tone;
         if (vIsCap > 0.5) {
-          tone = 0.84;
-        } else if (vCapDown < 1.0) {
-          tone = 0.98;
+          float capPatch = hash(id + floor(vec2(vLocalPos.x * 5.0, vLocalPos.z * 5.0)));
+          tone = 0.78 + (capPatch - 0.5) * 0.16;
+        } else if (vCapDown < 1.2) {
+          tone = 0.96;
         } else {
           float fall = clamp(vCapDown / max(24.0, vHalfWidthPx * 2.2), 0.0, 1.0);
-          tone = 0.68 - 0.38 * fall + 0.08 * (hash(id + 23.0) - 0.5);
+          tone = 0.68 - 0.34 * fall + 0.08 * (hash(id + 23.0) - 0.5);
+
+          // Angular vertical rock ribs/facets so cylindrical pieces break into craggy planes.
+          float angle = atan(vLocalPos.z, vLocalPos.x);
+          float rib = floor((angle + 3.14159) / 0.78);
+          float ribShift = (hash(id + vec2(rib * 13.0, 41.0)) - 0.5) * 0.24;
+          tone += ribShift;
+          // Crisp vertical fissure between facets on roughly half the ribs.
+          float ribEdge = fract((angle + 3.14159) / 0.78);
+          if (ribEdge < 0.08 && hash(id + vec2(rib * 17.0, 53.0)) > 0.45) tone -= 0.2;
 
           // Partial crisp 1px horizontal strata cracks matching rockArt.ts.
-          float spacing = layerHeight * 16.0 * (0.55 + 0.3 * hash(id + 29.0));
+          float spacing = layerHeight * 14.0 * (0.5 + 0.3 * hash(id + 29.0));
           float along = vCapDown / spacing + hash(id + 31.0);
           float line = floor(along);
           float side = hash(id + line * 7.0) < 0.5 ? 1.0 : -1.0;
           float from = fract(along) * spacing;
           float acrossNorm = clamp(vLocalPos.x / max(0.3, vHalfWidthPx / 16.0), -1.0, 1.0);
-          if (line > 0.0 && acrossNorm * side > 1.15 * hash(id + line * 11.0) - 0.65) {
-            if (from < 1.0) tone -= 0.24;
-            else if (from < 2.0) tone += 0.13;
+          if (line > 0.0 && acrossNorm * side > 0.8 * hash(id + line * 11.0) - 0.75) {
+            if (from < 1.2) tone -= 0.26;
+            else if (from < 2.2) tone += 0.16;
           }
 
           // Foot darkening where rock meets ground/water, matching rockArt.ts.
-          tone -= 0.2 * (1.0 - smoothstep(0.1, 1.1, above));
-          tone = max(tone, 0.25);
+          tone -= 0.22 * (1.0 - smoothstep(0.1, 1.2, above));
+          tone = max(tone, 0.22);
         }
 
         // Match rockArt.ts clean half-shade ramp quantization + quiet detail sprite nudge.

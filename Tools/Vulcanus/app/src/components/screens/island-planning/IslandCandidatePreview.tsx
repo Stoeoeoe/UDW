@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Checkbox, HStack, Select, Text, VStack, useToken } from '@chakra-ui/react';
+import { CELLS_PER_TILE } from '../../../lib/groundWeights';
 import { tileIndex } from '../../../lib/islandGeography';
 import type { IslandCandidate, Tile } from '../../../lib/islandPlanningModel';
 import { islandPathNetwork } from '../../../lib/islandPathNetwork';
@@ -12,6 +13,8 @@ import {
 } from '../../../lib/islandRelief';
 import { islandRoadSurface } from '../../../lib/islandRoadSurface';
 import { islandSiteScenery } from '../../../lib/islandSiteScenery';
+import { decodeRockHeights, decodeRockTypes, decodeRockVegetation, TEXELS_PER_TILE } from '../../../lib/rockHeights';
+import { useTerrainStore } from '../../../store/useTerrainStore';
 
 const groundColors = {
   sea: '#244765',
@@ -141,7 +144,31 @@ export function IslandCandidatePreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [showReachability, setShowReachability] = useState(false);
   const [view, setView] = useState(initialView);
-  const { elevation, slopes, ladders } = candidate;
+  const { elevation, slopes, ladders, rockPieces } = candidate;
+  const rockTypePalette = useTerrainStore((state) => state.palette?.rockTypes);
+  const decodedRock = useMemo(() => {
+    if (!candidate.rockHeights || !candidate.rockTypes) return undefined;
+    try {
+      const heights = decodeRockHeights(
+        candidate.rockHeights,
+        candidate.width,
+        candidate.height,
+        'preview',
+      );
+      const types = decodeRockTypes(candidate.rockTypes, heights, 'preview');
+      const vegetation = candidate.rockVegetation
+        ? decodeRockVegetation(
+            candidate.rockVegetation,
+            candidate.width,
+            candidate.height,
+            'preview',
+          )
+        : undefined;
+      return { heights, types, vegetation };
+    } catch {
+      return undefined;
+    }
+  }, [candidate.rockHeights, candidate.rockTypes, candidate.rockVegetation, candidate.width, candidate.height]);
   const scenery = useMemo(() => islandSiteScenery(candidate), [candidate]);
   const geography = candidate.provenance.specification.intent.geography;
   const ground = useMemo(
@@ -224,6 +251,38 @@ export function IslandCandidatePreview({
       drawCliffEdges(context, { width, elevation, slopes }, height, scale);
       drawRampsAndLadders(context, { width, slopes: slopes!, ladders: ladders! }, height, scale);
     }
+    if (decodedRock) {
+      const cellSize = scale / CELLS_PER_TILE;
+      const cellsWide = width * CELLS_PER_TILE;
+      const cellsHigh = height * CELLS_PER_TILE;
+      const paletteById = new Map((rockTypePalette ?? []).map((entry) => [entry.id, entry]));
+      const fallbackRamp = ['#46484c', '#70726c', '#9c9a8a', '#c4bea6', '#e6dec4'];
+      for (let cy = 0; cy < cellsHigh; cy++) {
+        for (let cx = 0; cx < cellsWide; cx++) {
+          const idx = cy * cellsWide + cx;
+          const rockH = decodedRock.heights[idx];
+          if (rockH <= 0) continue;
+          const ramp = paletteById.get(decodedRock.types[idx])?.ramp ?? fallbackRamp;
+          const tx = Math.floor(cx / CELLS_PER_TILE);
+          const ty = height - 1 - Math.floor(cy / CELLS_PER_TILE);
+          const baseTexels = Math.max(0, (elevation?.[ty * width + tx] ?? 0) * TEXELS_PER_TILE);
+          const shade = Math.max(
+            0,
+            Math.min(4, Math.floor(((rockH - baseTexels) / (TEXELS_PER_TILE * 2.5)) * 4)),
+          );
+          context.fillStyle = ramp[shade];
+          context.fillRect(cx * cellSize, cy * cellSize, cellSize, cellSize);
+          const veg = decodedRock.vegetation?.[idx];
+          if (veg === 2 && (cx + cy) % 2 === 0) {
+            context.fillStyle = 'rgba(92, 152, 68, 0.65)';
+            context.fillRect(cx * cellSize, cy * cellSize, cellSize, cellSize);
+          } else if (veg === 0 && (cx + cy) % 3 === 0) {
+            context.fillStyle = 'rgba(235, 225, 210, 0.35)';
+            context.fillRect(cx * cellSize, cy * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+    }
     // Ponds, filled along their shorelines.
     context.fillStyle = water;
     for (const { outline } of instances) {
@@ -298,6 +357,35 @@ export function IslandCandidatePreview({
       context.arc((position.x + 0.5) * scale, (height - position.y - 0.5) * scale, 1.8, 0, Math.PI * 2);
       context.fill();
     }
+    if (rockPieces?.length) {
+      const paletteById = new Map((rockTypePalette ?? []).map((entry) => [entry.id, entry]));
+      for (const piece of rockPieces) {
+        const type = paletteById.get(piece.rockTypeId);
+        const fill = type?.ramp[3] ?? '#b4afa0';
+        const stroke = type?.outline ?? '#303236';
+        const px = piece.x * scale;
+        const py = (height - piece.y) * scale;
+        const r = Math.max(2.6, Math.min(scale * 1.4, piece.radius * scale * 0.65));
+        context.save();
+        context.fillStyle = fill;
+        context.strokeStyle = stroke;
+        context.lineWidth = 1.4;
+        context.beginPath();
+        if (piece.shape === 'spire') {
+          context.moveTo(px, py - r * 1.35);
+          context.lineTo(px + r * 0.85, py + r * 0.65);
+          context.lineTo(px - r * 0.85, py + r * 0.65);
+          context.closePath();
+        } else if (piece.shape === 'stack') {
+          context.roundRect(px - r * 0.85, py - r * 0.9, r * 1.7, r * 1.6, r * 0.45);
+        } else {
+          context.ellipse(px, py, r * 0.95, r * 0.72, 0, 0, Math.PI * 2);
+        }
+        context.fill();
+        context.stroke();
+        context.restore();
+      }
+    }
     if (network) {
       context.strokeStyle = colors[10];
       context.lineWidth = 2;
@@ -307,12 +395,15 @@ export function IslandCandidatePreview({
   }, [
     candidate,
     colors,
+    decodedRock,
     elevation,
     ground,
     highlightedRoad,
     network,
     populationColors,
     roadSurface,
+    rockPieces,
+    rockTypePalette,
     routes,
     scenery,
     view,
@@ -323,6 +414,11 @@ export function IslandCandidatePreview({
       {scenery.length > 0 && (
         <Text fontSize="sm">
           {scenery.filter(({ placed }) => placed).length} of {scenery.length} scenery objects placed (pale dots)
+        </Text>
+      )}
+      {rockPieces && rockPieces.length > 0 && (
+        <Text fontSize="sm">
+          {rockPieces.length} rock {rockPieces.length === 1 ? 'piece' : 'pieces'} placed
         </Text>
       )}
       {elevation && (
@@ -401,6 +497,8 @@ export function IslandCandidatePreview({
           <Text>Dark edges · cliffs</Text>
           <Text>Pale arrows · ramps uphill</Text>
           {ladders?.length ? <Text>Amber rungs · ladders</Text> : null}
+          {decodedRock ? <Text>Shaded rock · rock formations</Text> : null}
+          {rockPieces?.length ? <Text>Outlined shapes · rock pieces</Text> : null}
         </HStack>
       )}
       <HStack spacing={4} flexWrap="wrap" fontSize="xs" color="editorMutedText">

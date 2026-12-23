@@ -44,6 +44,54 @@
           "type": "array",
           "items": { "$ref": "island-planning-common.schema.json#/definitions/tile" }
         },
+        "rockHeights": {
+          "type": "object",
+          "properties": {
+            "cellsPerTile": { "const": 4 },
+            "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          },
+          "required": ["cellsPerTile", "rle"],
+          "additionalProperties": false
+        },
+        "rockTypes": {
+          "type": "object",
+          "properties": {
+            "cellsPerTile": { "const": 4 },
+            "ids": { "type": "array", "items": { "$ref": "island-planning-common.schema.json#/definitions/resourceId" } },
+            "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          },
+          "required": ["cellsPerTile", "ids", "rle"],
+          "additionalProperties": false
+        },
+        "rockVegetation": {
+          "type": "object",
+          "properties": {
+            "cellsPerTile": { "const": 4 },
+            "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          },
+          "required": ["cellsPerTile", "rle"],
+          "additionalProperties": false
+        },
+        "rockPieces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "baseY": { "type": "number" },
+              "shape": { "enum": ["stack", "spire", "boulder"] },
+              "rockTypeId": { "$ref": "island-planning-common.schema.json#/definitions/resourceId" },
+              "radius": { "type": "number", "exclusiveMinimum": 0 },
+              "height": { "type": "number", "exclusiveMinimum": 0 },
+              "rotation": { "type": "number" },
+              "seed": { "type": "integer" }
+            },
+            "required": ["id", "x", "y", "baseY", "shape", "rockTypeId", "radius", "height", "rotation", "seed"],
+            "additionalProperties": false
+          }
+        },
         "requirements": {
           "$ref": "island-planning-common.schema.json#/definitions/requirements"
         },

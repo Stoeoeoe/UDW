@@ -33,6 +33,7 @@ import {
   islandRidgeProfile,
   type IslandRelief,
 } from './islandRelief';
+import { generateIslandRocks } from './islandRocks';
 import {
   condition,
   distance,
@@ -67,6 +68,8 @@ export interface IslandPlanningResources {
   buildings: readonly Building[];
   /** The extents the buildings' exterior bakes recorded, by building ID. */
   buildingExtents: Readonly<Record<string, BuildingExtent>>;
+  /** Optional rock type IDs from the project terrain palette for validating rock landforms. */
+  rockTypeIds?: ReadonlySet<string>;
 }
 
 interface ResolvedRequest {
@@ -189,6 +192,16 @@ function resolve(
     .sort((a, b) => a.request.id.localeCompare(b.request.id, 'en'));
 
   const styles = roadStyles([...definitions.values()]);
+  if (resources.rockTypeIds) {
+    for (const landform of specification.intent.landforms ?? []) {
+      if (!landform.enabled || landform.kind === 'ridge') continue;
+      if (!resources.rockTypeIds.has(landform.rockTypeId)) {
+        throw new Error(
+          `Landform '${landform.name}' refers to missing rock type ${landform.rockTypeId}.`,
+        );
+      }
+    }
+  }
   const used = new Map(resolved.map(({ definition }) => [definition.id, definition]));
   for (const { request } of resolved) {
     if (request.placement.kind !== 'trail') continue;
@@ -694,6 +707,21 @@ function layoutAttempt(
     scatter(node, inputs) {
       const { terrain, elevation, slopes, ladders } = terrains.get(inputs.terrain)!;
       scatter(terrain, elevation, fields.get(inputs.density));
+      const rocks =
+        elevation && slopes && provenance.specification.intent.landforms?.some(
+          (entry) => entry.enabled && entry.kind !== 'ridge',
+        )
+          ? generateIslandRocks({
+              width,
+              height,
+              terrain,
+              elevation,
+              slopes,
+              instances,
+              landforms: provenance.specification.intent.landforms,
+              seed: provenance.seed,
+            })
+          : undefined;
       placements.set(node.id, {
         provenance,
         attempt,
@@ -701,6 +729,12 @@ function layoutAttempt(
         height,
         terrain,
         ...(elevation && { elevation, slopes, ladders }),
+        ...(rocks?.rockHeights && rocks.rockTypes && {
+          rockHeights: rocks.rockHeights,
+          rockTypes: rocks.rockTypes,
+        }),
+        ...(rocks?.rockVegetation && { rockVegetation: rocks.rockVegetation }),
+        ...(rocks?.rockPieces && { rockPieces: rocks.rockPieces }),
         instances,
         requirements,
       });
@@ -760,20 +794,49 @@ function assessLayout(
   const diagnostics: IslandDiagnostic[] = [];
   for (const landform of specification.intent.landforms ?? []) {
     if (!landform.enabled) continue;
-    const profile = islandRidgeProfile(landform, width, height, seed);
-    const peak = elevation!.reduce(
-      (highest, level, cell) => profile(cell) >= 0.8 ? Math.max(highest, level) : highest,
-      0,
-    );
-    diagnostics.push(numericCheck(
-      {
-        id: `landform/${landform.id}/height`,
-        request: landform.id,
-        message: `${landform.name} reaches elevation ${peak} of its preferred ${landform.height}.`,
-      },
-      peak,
-      { allowed: { min: 0, max: settings!.relief }, desired: { min: landform.height, max: settings!.relief } },
-    ));
+    if (landform.kind === 'ridge') {
+      const profile = islandRidgeProfile(landform, width, height, seed);
+      const peak = elevation!.reduce(
+        (highest, level, cell) => profile(cell) >= 0.8 ? Math.max(highest, level) : highest,
+        0,
+      );
+      diagnostics.push(numericCheck(
+        {
+          id: `landform/${landform.id}/height`,
+          request: landform.id,
+          message: `${landform.name} reaches elevation ${peak} of its preferred ${landform.height}.`,
+        },
+        peak,
+        { allowed: { min: 0, max: settings!.relief }, desired: { min: landform.height, max: settings!.relief } },
+      ));
+    } else if (landform.kind === 'rockMass') {
+      const hasRock = Boolean(layout.rockTypes?.ids.includes(landform.rockTypeId));
+      diagnostics.push(
+        condition(
+          landform.id,
+          `landform/${landform.id}/rock`,
+          hasRock,
+          hasRock
+            ? `${landform.name} placed ${landform.rockTypeId} rock.`
+            : `${landform.name} found no open land for ${landform.rockTypeId} rock.`,
+        ),
+      );
+    } else {
+      const placed = (layout.rockPieces ?? []).filter((piece) =>
+        piece.id.startsWith(`${landform.id}-`),
+      ).length;
+      diagnostics.push(
+        numericCheck(
+          {
+            id: `landform/${landform.id}/pieces`,
+            request: landform.id,
+            message: `${landform.name} placed ${placed} ${landform.shape}${placed === 1 ? '' : 's'}.`,
+          },
+          placed,
+          { allowed: { min: 0, max: landform.count.max }, desired: landform.count },
+        ),
+      );
+    }
   }
   const occupied = new Set<number>();
   const clearanceOwners = new Map<number, Set<string>>();

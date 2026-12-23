@@ -33,6 +33,77 @@
         },
         "height": 1,
         "steepness": 1.4
+      },
+      {
+        "id": "limestone-crag",
+        "kind": "rockMass",
+        "position": {
+          "x": 830,
+          "y": -188
+        },
+        "name": "Limestone Crag",
+        "enabled": true,
+        "area": "north",
+        "length": {
+          "min": 35,
+          "max": 55
+        },
+        "rockTypeId": "base:limestone",
+        "height": 2.5,
+        "steepness": 1.5,
+        "vegetation": "natural"
+      },
+      {
+        "id": "sea-stacks",
+        "kind": "rockPieces",
+        "position": {
+          "x": 610,
+          "y": -40
+        },
+        "name": "Sea Stacks",
+        "enabled": true,
+        "zone": "sea",
+        "shape": "stack",
+        "rockTypeId": "base:sea-boulder",
+        "count": {
+          "min": 4,
+          "max": 7
+        },
+        "radius": {
+          "min": 0.9,
+          "max": 1.6
+        },
+        "height": {
+          "min": 3.5,
+          "max": 6
+        },
+        "minSpacing": 5
+      },
+      {
+        "id": "shore-boulders",
+        "kind": "rockPieces",
+        "position": {
+          "x": 830,
+          "y": -40
+        },
+        "name": "Shore Boulders",
+        "enabled": true,
+        "zone": "coast",
+        "shape": "boulder",
+        "rockTypeId": "base:sea-boulder",
+        "count": {
+          "min": 3,
+          "max": 6
+        },
+        "radius": {
+          "min": 0.6,
+          "max": 1.1
+        },
+        "height": {
+          "min": 0.9,
+          "max": 1.7
+        },
+        "minSpacing": 4
       }
     ],
     "pathStyles": [

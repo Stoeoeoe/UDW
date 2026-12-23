@@ -4,7 +4,7 @@ import { CELLS_PER_TILE, usesGroundWeights } from './groundWeights';
 import {
   groundPainter, groundRoads, groundShore, TEXELS_PER_TILE, type GroundPalette, type GroundRoad, type GroundShore, type GroundSource,
 } from './groundPaint';
-import { POND_COLOR, SEA_COLOR, WATER_SEA, waterCells } from './mapGameMesh';
+import { WATER_SEA, waterCells } from './mapGameMesh';
 import { rockFootprint, rockSurface } from './rockMesh';
 import { getWaterBitmap } from './waterMaskCache';
 
@@ -102,7 +102,7 @@ export class MapGroundTexture {
       && before.levels.every((level, tile) => level === next.levels[tile] && before.slopes[tile] === next.slopes[tile]);
     if (!sameRelief) this.shore = groundShore(source, palette);
     groundPainter(source, palette, this.shore).paint(this.pixels, x, y, wide, high);
-    this.paintWater(next, block);
+    this.paintWater(next, block, relief.levels);
     this.texture.needsUpdate = true;
     return block;
   }
@@ -221,22 +221,239 @@ export class MapGroundTexture {
     return ponds;
   }
 
-  private paintWater({ water, ponds }: Painted, [x, y, wide, high]: GroundBlock) {
-    const sea = srgbBytes(SEA_COLOR);
-    const pond = srgbBytes(POND_COLOR);
+  private paintWater({ water, ponds }: Painted, [x, y, wide, high]: GroundBlock, levels: readonly number[]) {
     const cellsWide = this.width * CELLS_PER_TILE;
     const texelsWide = this.width * TEXELS_PER_TILE;
     const texelsHigh = this.height * TEXELS_PER_TILE;
-    for (let cy = y * CELLS_PER_TILE; cy < (y + high) * CELLS_PER_TILE; cy++)
-      for (let cx = x * CELLS_PER_TILE; cx < (x + wide) * CELLS_PER_TILE; cx++) {
-        if (water[cy * cellsWide + cx] !== WATER_SEA) continue;
-        for (let ty = cy * TEXELS_PER_CELL; ty < (cy + 1) * TEXELS_PER_CELL; ty++)
-          for (let tx = cx * TEXELS_PER_CELL; tx < (cx + 1) * TEXELS_PER_CELL; tx++)
-            this.pixels.set(sea, (ty * texelsWide + tx) * 4);
+    const total = texelsWide * texelsHigh;
+
+    // Fast smooth-coastline mask via separable box blur of the land/sea mask + organic wobble.
+    // Smooths convex corners, concave bays, and 1-tile stair-steps while keeping cliffs and ponds crisp.
+    let offshore: Float32Array | null = null;
+    let roundedSea: Uint8Array | null = null;
+    const hasSea = levels.some((level) => level < 0);
+    if (hasSea) {
+      const rawLand = new Float32Array(total);
+      for (let ty = 0; ty < texelsHigh; ty++) {
+        const cy = Math.floor(ty / TEXELS_PER_CELL);
+        for (let tx = 0; tx < texelsWide; tx++) {
+          const cx = Math.floor(tx / TEXELS_PER_CELL);
+          rawLand[ty * texelsWide + tx] = water[cy * cellsWide + cx] === WATER_SEA ? 0 : 1;
+        }
       }
-    for (let ty = y * TEXELS_PER_TILE; ty < (y + high) * TEXELS_PER_TILE; ty++)
-      for (let tx = x * TEXELS_PER_TILE; tx < (x + wide) * TEXELS_PER_TILE; tx++)
-        if (ponds[(texelsHigh - 1 - ty) * texelsWide + tx]) this.pixels.set(pond, (ty * texelsWide + tx) * 4);
+      const blurred = separableBoxBlur(rawLand, texelsWide, texelsHigh, 12);
+
+      // Copy original beach texels before painting water so smooth sand extensions match seamlessly.
+      const baseSeaMask = new Uint8Array(total);
+      for (let ty = 0; ty < texelsHigh; ty++) {
+        const cy = Math.floor(ty / TEXELS_PER_CELL);
+        for (let tx = 0; tx < texelsWide; tx++) {
+          const cx = Math.floor(tx / TEXELS_PER_CELL);
+          if (water[cy * cellsWide + cx] === WATER_SEA) baseSeaMask[ty * texelsWide + tx] = 1;
+        }
+      }
+
+      // Track whether each tile has a nearby cliff so cliffs stay crisp against the sea.
+      const isCliffTile = (tileX: number, tileY: number) => {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = tileX + dx;
+            const ny = tileY + dy;
+            if (nx < 0 || ny < 0 || nx >= this.width || ny >= this.height) continue;
+            if (levels[ny * this.width + nx] > 0) return true;
+          }
+        }
+        return false;
+      };
+      const cliffNear = new Uint8Array(this.width * this.height);
+      for (let tileY = 0; tileY < this.height; tileY++) {
+        for (let tileX = 0; tileX < this.width; tileX++) {
+          if (isCliffTile(tileX, tileY)) cliffNear[tileY * this.width + tileX] = 1;
+        }
+      }
+
+      roundedSea = new Uint8Array(total);
+      for (let ty = 0; ty < texelsHigh; ty++) {
+        const tileY = Math.floor(ty / TEXELS_PER_TILE);
+        for (let tx = 0; tx < texelsWide; tx++) {
+          const tileX = Math.floor(tx / TEXELS_PER_TILE);
+          const idx = ty * texelsWide + tx;
+          const tile = tileY * this.width + tileX;
+          if (levels[tile] > 0 || ponds[(texelsHigh - 1 - ty) * texelsWide + tx]) {
+            roundedSea[idx] = 0;
+            continue;
+          }
+          if (cliffNear[tile] && baseSeaMask[idx]) {
+            roundedSea[idx] = 1;
+            continue;
+          }
+          const wobble = (waterNoise(tx * 0.055, ty * 0.055) - 0.5) * 0.16
+            + (waterNoise(tx * 0.14 + 7.3, ty * 0.14 - 3.1) - 0.5) * 0.07;
+          // Only bend the coastline right near the shore band so interior land and far sea stay untouched.
+          const landVal = blurred[idx] + wobble;
+          roundedSea[idx] = landVal < 0.5 ? 1 : 0;
+        }
+      }
+
+      offshore = new Float32Array(total);
+      const maxD = 96;
+      for (let i = 0; i < total; i++) {
+        offshore[i] = roundedSea[i] ? maxD : 0;
+      }
+      chamferDistance(offshore, texelsWide, texelsHigh);
+    }
+
+    // Subtle wet-sand shoreline darkening (and crisp sand fill for sea texels absorbed into smooth bays).
+    if (offshore && roundedSea && hasSea) {
+      const landDist = new Float32Array(total);
+      for (let i = 0; i < total; i++) landDist[i] = roundedSea[i] ? 0 : 14;
+      chamferDistance(landDist, texelsWide, texelsHigh);
+      for (let ty = y * TEXELS_PER_TILE; ty < (y + high) * TEXELS_PER_TILE; ty++) {
+        const tileY = Math.floor(ty / TEXELS_PER_TILE);
+        for (let tx = x * TEXELS_PER_TILE; tx < (x + wide) * TEXELS_PER_TILE; tx++) {
+          const tileX = Math.floor(tx / TEXELS_PER_TILE);
+          const tile = tileY * this.width + tileX;
+          if (levels[tile] > 0) continue;
+          const idx = ty * texelsWide + tx;
+          if (roundedSea[idx]) continue;
+          const d = landDist[idx];
+          const wetEdge = 4.5 + 2.5 * waterNoise(tx * 0.08, ty * 0.08);
+          if (d <= 0 || d >= wetEdge) continue;
+          const p = idx * 4;
+          const k = 1 - (d / wetEdge);
+          const darken = 1 - 0.16 * k * k;
+          this.pixels[p] = Math.round(this.pixels[p] * darken);
+          this.pixels[p + 1] = Math.round(this.pixels[p + 1] * darken);
+          this.pixels[p + 2] = Math.round(this.pixels[p + 2] * (1 - 0.1 * k * k));
+        }
+      }
+    }
+
+    // Layered Mediterranean sea: foam rim -> warm aqua shallows -> cerulean shelf -> deep blue + subtle waves.
+    if (offshore && roundedSea) {
+      for (let ty = y * TEXELS_PER_TILE; ty < (y + high) * TEXELS_PER_TILE; ty++) {
+        for (let tx = x * TEXELS_PER_TILE; tx < (x + wide) * TEXELS_PER_TILE; tx++) {
+          const idx = ty * texelsWide + tx;
+          if (!roundedSea[idx]) continue;
+          {
+            {
+              const p = idx * 4;
+              const d = offshore[idx];
+              const wobble = (waterNoise(tx * 0.075, ty * 0.075) - 0.5) * 7.5
+                + (waterNoise(tx * 0.21 + 13.7, ty * 0.21 - 5.3) - 0.5) * 3.0;
+              const depth = Math.max(0, d + wobble);
+
+              // Pick stepped-smooth palette bands matching Unity's coastal look.
+              let r: number;
+              let g: number;
+              let b: number;
+              if (depth < 2.1) {
+                // Broken bright surf foam hugging the beach.
+                const crest = waterNoise(tx * 0.35 + 4.1, ty * 0.35 + 9.2);
+                const foam = crest > 0.3 ? 0.85 : 0.45;
+                r = lerp(98, 224, foam);
+                g = lerp(188, 240, foam);
+                b = lerp(194, 242, foam);
+              } else if (depth < 14) {
+                const t = (depth - 2.1) / 11.9;
+                r = lerp(114, 72, t);
+                g = lerp(201, 174, t);
+                b = lerp(196, 189, t);
+                // Hint of warm sand showing through the very shallowest water.
+                if (depth < 7) {
+                  const sandMix = (1 - (depth - 2.1) / 4.9) * 0.26;
+                  r = lerp(r, 214, sandMix);
+                  g = lerp(g, 204, sandMix);
+                  b = lerp(b, 176, sandMix);
+                }
+              } else if (depth < 34) {
+                const t = (depth - 14) / 20;
+                r = lerp(72, 42, t);
+                g = lerp(174, 126, t);
+                b = lerp(189, 170, t);
+              } else if (depth < 72) {
+                const t = (depth - 34) / 38;
+                r = lerp(42, 26, t);
+                g = lerp(126, 82, t);
+                b = lerp(170, 138, t);
+              } else {
+                r = 26;
+                g = 82;
+                b = 138;
+              }
+
+              // Subtle secondary surf ring in the shallows for crisp coastal readability.
+              const surfRing = Math.abs(depth - 10.5);
+              if (surfRing < 0.85 && waterNoise(tx * 0.14 + 2.3, ty * 0.14) > 0.42) {
+                r = lerp(r, 212, 0.38);
+                g = lerp(g, 236, 0.38);
+                b = lerp(b, 238, 0.38);
+              }
+
+              // Gentle pixel-art horizontal wave glints across open water.
+              if (depth > 6) {
+                const wave = Math.sin(ty * 0.38 + waterNoise(tx * 0.05, ty * 0.05) * 6.0);
+                const patch = waterNoise(tx * 0.06 + 31.1, ty * 0.14 - 7.4);
+                if (wave > 0.84 && patch > 0.56) {
+                  r = Math.min(255, r + 16);
+                  g = Math.min(255, g + 22);
+                  b = Math.min(255, b + 20);
+                } else if (wave < -0.82 && patch < 0.44) {
+                  r = Math.max(0, r - 6);
+                  g = Math.max(0, g - 8);
+                  b = Math.max(0, b - 10);
+                }
+              }
+
+              this.pixels[p] = Math.round(r);
+              this.pixels[p + 1] = Math.round(g);
+              this.pixels[p + 2] = Math.round(b);
+              this.pixels[p + 3] = 255;
+            }
+          }
+        }
+      }
+    }
+
+    // Ponds with a gentle shallow-to-deep teal gradient and subtle bank rim.
+    let hasPond = false;
+    for (let i = 0; i < ponds.length; i++) if (ponds[i]) { hasPond = true; break; }
+    if (hasPond) {
+      const pondDist = new Float32Array(total);
+      for (let ty = 0; ty < texelsHigh; ty++) {
+        const srcRow = (texelsHigh - 1 - ty) * texelsWide;
+        for (let tx = 0; tx < texelsWide; tx++) {
+          pondDist[ty * texelsWide + tx] = ponds[srcRow + tx] ? 48 : 0;
+        }
+      }
+      chamferDistance(pondDist, texelsWide, texelsHigh);
+      for (let ty = y * TEXELS_PER_TILE; ty < (y + high) * TEXELS_PER_TILE; ty++) {
+        const srcRow = (texelsHigh - 1 - ty) * texelsWide;
+        for (let tx = x * TEXELS_PER_TILE; tx < (x + wide) * TEXELS_PER_TILE; tx++) {
+          if (!ponds[srcRow + tx]) continue;
+          const idx = ty * texelsWide + tx;
+          const d = pondDist[idx];
+          const t = Math.min(1, d / 16);
+          const p = idx * 4;
+          let r = lerp(74, 34, t);
+          let g = lerp(148, 92, t);
+          let b = lerp(156, 134, t);
+          if (d < 1.6) {
+            r = lerp(r, 146, 0.35);
+            g = lerp(g, 198, 0.35);
+            b = lerp(b, 196, 0.35);
+          } else if (waterNoise(tx * 0.16, ty * 0.28) > 0.78) {
+            r += 12;
+            g += 18;
+            b += 18;
+          }
+          this.pixels[p] = Math.round(Math.min(255, r));
+          this.pixels[p + 1] = Math.round(Math.min(255, g));
+          this.pixels[p + 2] = Math.round(Math.min(255, b));
+          this.pixels[p + 3] = 255;
+        }
+      }
+    }
   }
 
   dispose() {
@@ -245,6 +462,94 @@ export class MapGroundTexture {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+function hash2(ix: number, iy: number): number {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263);
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function waterNoise(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy);
+  const b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1);
+  const d = hash2(ix + 1, iy + 1);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v);
+}
+
+/** Fast O(W*H) separable box blur for smooth SDF shoreline rounding. */
+function separableBoxBlur(src: Float32Array, width: number, height: number, radius: number): Float32Array {
+  const horiz = new Float32Array(width * height);
+  const out = new Float32Array(width * height);
+  const span = radius * 2 + 1;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let sum = 0;
+    for (let x = -radius; x <= radius; x++) {
+      sum += src[row + clamp(x, 0, width - 1)];
+    }
+    for (let x = 0; x < width; x++) {
+      horiz[row + x] = sum / span;
+      sum += src[row + clamp(x + radius + 1, 0, width - 1)] - src[row + clamp(x - radius, 0, width - 1)];
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    let sum = 0;
+    for (let y = -radius; y <= radius; y++) {
+      sum += horiz[clamp(y, 0, height - 1) * width + x];
+    }
+    for (let y = 0; y < height; y++) {
+      out[y * width + x] = sum / span;
+      sum += horiz[clamp(y + radius + 1, 0, height - 1) * width + x] - horiz[clamp(y - radius, 0, height - 1) * width + x];
+    }
+  }
+  return out;
+}
+
+/** Two-pass 3-4 chamfer distance transform approximating Euclidean distance in texels. */
+function chamferDistance(dist: Float32Array, width: number, height: number): void {
+  const diag = Math.SQRT2;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const i = row + x;
+      let d = dist[i];
+      if (d === 0) continue;
+      if (x > 0 && dist[i - 1] + 1 < d) d = dist[i - 1] + 1;
+      if (y > 0) {
+        const up = i - width;
+        if (dist[up] + 1 < d) d = dist[up] + 1;
+        if (x > 0 && dist[up - 1] + diag < d) d = dist[up - 1] + diag;
+        if (x < width - 1 && dist[up + 1] + diag < d) d = dist[up + 1] + diag;
+      }
+      dist[i] = d;
+    }
+  }
+  for (let y = height - 1; y >= 0; y--) {
+    const row = y * width;
+    for (let x = width - 1; x >= 0; x--) {
+      const i = row + x;
+      let d = dist[i];
+      if (d === 0) continue;
+      if (x < width - 1 && dist[i + 1] + 1 < d) d = dist[i + 1] + 1;
+      if (y < height - 1) {
+        const down = i + width;
+        if (dist[down] + 1 < d) d = dist[down] + 1;
+        if (x > 0 && dist[down - 1] + diag < d) d = dist[down - 1] + diag;
+        if (x < width - 1 && dist[down + 1] + diag < d) d = dist[down + 1] + diag;
+      }
+      dist[i] = d;
+    }
+  }
+}
 
 /** A game-view colour (linear, as the mesh's vertex colours are) as sRGB bytes for the texture. */
 export function srgbBytes(linear: readonly number[]): Uint8Array {

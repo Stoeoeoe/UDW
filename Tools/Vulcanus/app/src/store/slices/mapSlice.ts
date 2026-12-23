@@ -16,6 +16,7 @@ import type { EditorSliceCreator } from '../editorSliceCreator';
 import { Anchor, Map as GameMap, LocationLink, Path, type Season } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
 import { serializeMap } from '../../lib/mapMigration';
+import { exportMapRockIfNeeded } from '../../lib/mapRockExport';
 import { DEFAULT_LINK_FACING } from '../../lib/locationLinkUtils';
 import { buildLocationConnection, type LocationConnection } from '../../lib/locationConnection';
 import { saveMapDebounced } from '../../lib/saveManager';
@@ -35,6 +36,7 @@ async function persistMap(map: GameMap) {
     $schema: resourceSchemaPath('location'),
     ...serializeMap(map),
   });
+  await exportMapRockIfNeeded(map);
 }
 const creatingMaps = new Set<string>();
 

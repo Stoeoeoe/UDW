@@ -26,6 +26,8 @@ import {
   type IslandIntent,
   type IslandLandform,
 } from '../../../lib/islandPlanningModel';
+import { ROCK_PIECE_DEFAULTS } from '../../../lib/rockPieces';
+import { useTerrainStore } from '../../../store/useTerrainStore';
 import { createIslandRequest } from './IslandSchemaForm';
 
 type FeatureNode = Node<
@@ -136,14 +138,27 @@ function FeaturePort({
 }
 
 function LandformCard({ data: { landform }, selected }: NodeProps<LandformNode>) {
-  const { name, area, height, enabled } = landform;
+  const { name, enabled } = landform;
+  const subtitle =
+    landform.kind === 'ridge'
+      ? enabled
+        ? `Ridge · ${landform.area} · height ${landform.height}`
+        : 'Ridge · disabled'
+      : landform.kind === 'rockMass'
+        ? enabled
+          ? `Rock · ${landform.area} · ${landform.height} lvl${
+              landform.vegetation !== 'natural' ? ` · ${landform.vegetation}` : ''
+            }`
+          : 'Rock · disabled'
+        : enabled
+          ? `${landform.shape[0].toUpperCase()}${landform.shape.slice(1)}s · ${rangeText(
+              landform.count.min,
+              landform.count.max,
+            )} · ${landform.zone}`
+          : 'Rock pieces · disabled';
   return (
     <Box w="185px">
-      <GraphNodeFrame
-        title={name}
-        selected={selected}
-        subtitle={enabled ? `Ridge · ${area} · height ${height}` : 'Ridge · disabled'}
-      />
+      <GraphNodeFrame title={name} selected={selected} subtitle={subtitle} />
     </Box>
   );
 }
@@ -228,7 +243,9 @@ export function IslandCompositionCanvas(props: Props) {
 }
 
 const categories = { beach: 'Landings', population: 'Populations', trail: 'Trails', pond: 'Water', building: 'Buildings' };
-type Choice = GraphChoice & ({ definition: IslandElementDefinition } | { landform: 'ridge' });
+type Choice =
+  | (GraphChoice & { definition: IslandElementDefinition })
+  | (GraphChoice & { landform: IslandLandform['kind'] });
 
 function CompositionWorkspace({
   intent,
@@ -331,7 +348,13 @@ function CompositionWorkspace({
     else if (featureSelected) onRemoveFeature();
   }
   const choices: Choice[] = [
-    ...(!picker?.from ? [{ id: 'ridge', label: 'Inland Ridge', category: 'Landforms', landform: 'ridge' as const }] : []),
+    ...(!picker?.from
+      ? [
+          { id: 'ridge', label: 'Inland Ridge', category: 'Landforms', landform: 'ridge' as const },
+          { id: 'rockMass', label: 'Rock Formation', category: 'Landforms', landform: 'rockMass' as const },
+          { id: 'rockPieces', label: 'Rock Pieces', category: 'Landforms', landform: 'rockPieces' as const },
+        ]
+      : []),
     ...(intent.requests.length < 32 ? definitions
       .filter(({ placement }) => placement.kind !== 'trail' || !placement.roadStyle)
       .filter(({ placement }) => !picker?.from || placement.kind !== 'trail')
@@ -378,21 +401,74 @@ function CompositionWorkspace({
   }
   function insertChoice(choice: Choice) {
     if ('landform' in choice) {
-      let id = 'inland-ridge';
+      const baseId =
+        choice.landform === 'ridge'
+          ? 'inland-ridge'
+          : choice.landform === 'rockMass'
+            ? 'rock-formation'
+            : 'rock-pieces';
+      let id = baseId;
       for (let i = 2; intent.landforms?.some((landform) => landform.id === id); i++)
-        id = `inland-ridge-${i}`;
+        id = `${baseId}-${i}`;
       const position = picker!.position;
+      const paletteRocks = useTerrainStore.getState().palette?.rockTypes ?? [];
+      const defaultRock = paletteRocks[0]?.id ?? 'base:limestone';
+      const defaultSeaRock =
+        paletteRocks.find(({ id: rockId }) => rockId.includes('boulder') || rockId.includes('sea'))?.id ??
+        defaultRock;
       updateIntent((current) => {
         const geography = current.geography ?? defaultIslandGeography;
+        const landform: IslandLandform =
+          choice.landform === 'ridge'
+            ? {
+                id,
+                position,
+                kind: 'ridge',
+                name: choice.label,
+                enabled: true,
+                area: 'north',
+                length: { min: 45, max: 65 },
+                height: Math.max(1, geography.relief),
+                steepness: 1.4,
+              }
+            : choice.landform === 'rockMass'
+              ? {
+                  id,
+                  position,
+                  kind: 'rockMass',
+                  name: choice.label,
+                  enabled: true,
+                  area: 'north',
+                  length: { min: 30, max: 50 },
+                  rockTypeId: defaultRock,
+                  height: 2,
+                  steepness: 1.5,
+                  vegetation: 'natural',
+                }
+              : {
+                  id,
+                  position,
+                  kind: 'rockPieces',
+                  name: choice.label,
+                  enabled: true,
+                  zone: 'sea',
+                  shape: 'stack',
+                  rockTypeId: defaultSeaRock,
+                  count: { min: 3, max: 6 },
+                  radius: {
+                    min: Math.round(ROCK_PIECE_DEFAULTS.stack.radius * 0.8 * 100) / 100,
+                    max: Math.round(ROCK_PIECE_DEFAULTS.stack.radius * 1.4 * 100) / 100,
+                  },
+                  height: {
+                    min: Math.round(ROCK_PIECE_DEFAULTS.stack.height * 0.7 * 10) / 10,
+                    max: Math.round(ROCK_PIECE_DEFAULTS.stack.height * 1.3 * 10) / 10,
+                  },
+                  minSpacing: 5,
+                };
         return {
           ...current,
           geography,
-          landforms: [...(current.landforms ?? []), {
-            id, position, kind: choice.landform, name: choice.label, enabled: true, area: 'north',
-            length: { min: 45, max: 65 },
-            height: Math.max(1, geography.relief),
-            steepness: 1.4,
-          }],
+          landforms: [...(current.landforms ?? []), landform],
         };
       });
       setPicker(undefined);

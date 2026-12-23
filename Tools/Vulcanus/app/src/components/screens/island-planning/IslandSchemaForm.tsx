@@ -21,7 +21,14 @@ import {
 
 type Draft = Record<string, unknown>;
 type Option = { value: string; label: string };
-type OptionSource = 'definition' | 'request' | 'endpoint' | 'asset' | 'scenery-object' | 'building';
+type OptionSource =
+  | 'definition'
+  | 'request'
+  | 'endpoint'
+  | 'asset'
+  | 'scenery-object'
+  | 'building'
+  | 'rock-type';
 
 interface FormSchema {
   title?: string;
@@ -211,9 +218,13 @@ export function IslandLandformForm({
   onChange: (next: IslandLandform) => void;
   context: IslandFormContext;
 }) {
+  const variant =
+    alternatives(landformFormSchema)?.find(
+      (option) => option.properties?.kind?.const === value.kind,
+    ) ?? landformFormSchema;
   return (
     <ObjectFields
-      schema={landformFormSchema}
+      schema={variant}
       value={value}
       onChange={(next) => onChange(next as IslandLandform)}
       context={context}

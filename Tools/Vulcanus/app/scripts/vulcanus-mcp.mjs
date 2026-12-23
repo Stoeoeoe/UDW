@@ -462,6 +462,117 @@ async function renderPlant(args) {
     artWidth: res.artWidth, artHeight: res.artHeight, spriteSize: plant.spriteSize, scale };
 }
 
+async function loadTerrainPaletteFromProject(projectDir) {
+  const manifestPath = path.join(projectDir, 'terrain.terrainpalette');
+  const manifest = await readJson(manifestPath);
+  const surfaces = [];
+  for (const ref of manifest.surfaces ?? []) {
+    const surface = await readJson(path.join(projectDir, ref));
+    surfaces.push(surface);
+  }
+  const rockTypes = [];
+  for (const ref of manifest.rockTypes ?? []) {
+    const rockType = await readJson(path.join(projectDir, ref));
+    rockTypes.push(rockType);
+  }
+  return { ...manifest, surfaces, rockTypes };
+}
+
+async function renderIsland(args) {
+  const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
+  const projFiles = await listJsonFiles(projectDir, '.vproj');
+  if (projFiles.length !== 1) throw new Error(`Expected one .vproj in ${projectDir}.`);
+  const project = await readJson(path.join(projectDir, projFiles[0]));
+
+  const specs = await Promise.all(
+    (await listJsonFiles(path.join(projectDir, 'island-specifications'), '.island-specification.json'))
+      .map((file) => readJson(path.join(projectDir, 'island-specifications', file))),
+  );
+  const spec = specs.find((entry) => entry.id === args.archetypeId);
+  if (!spec) {
+    throw new Error(
+      `Unknown archetype "${args.archetypeId}". Available: ${specs.map((entry) => entry.id).join(', ')}`,
+    );
+  }
+  const seed = Number.isInteger(args.seed) ? args.seed : 42;
+  const pixelsPerTile = Number.isFinite(args.pixelsPerTile) ? args.pixelsPerTile : 10;
+
+  const definitions = await Promise.all(
+    (await listJsonFiles(path.join(projectDir, 'island-elements'), '.island-element.json'))
+      .map((file) => readJson(path.join(projectDir, 'island-elements', file))),
+  );
+  const objects = await Promise.all(
+    (await listJsonFiles(path.join(projectDir, 'objects'), '.object.json'))
+      .map((file) => readJson(path.join(projectDir, 'objects', file))),
+  );
+  const entityTypes = await Promise.all(
+    (await listJsonFiles(path.join(projectDir, 'entities'), '.entity.json'))
+      .map((file) => readJson(path.join(projectDir, 'entities', file))),
+  );
+  const buildings = await Promise.all(
+    (await listJsonFiles(path.join(projectDir, 'buildings'), '.building.json'))
+      .map((file) => readJson(path.join(projectDir, 'buildings', file))),
+  );
+  const buildingExtents = {};
+  const bakedDir = path.join(projectDir, 'buildings', 'baked');
+  if (existsSync(bakedDir)) {
+    for (const file of await listJsonFiles(bakedDir, '.vbuild')) {
+      const data = await readJson(path.join(bakedDir, file));
+      if (data.buildingId && data.extent) buildingExtents[data.buildingId] = data.extent;
+    }
+  }
+  // Fallback for buildings whose exterior hasn't been baked yet so planning tests still run.
+  for (const b of buildings) {
+    if (!buildingExtents[b.id] && b.massing?.blocks?.length) {
+      const minX = Math.min(...b.massing.blocks.map((bl) => bl.x));
+      const minY = Math.min(...b.massing.blocks.map((bl) => bl.y));
+      const maxX = Math.max(...b.massing.blocks.map((bl) => bl.x + bl.width));
+      const maxY = Math.max(...b.massing.blocks.map((bl) => bl.y + bl.depth));
+      buildingExtents[b.id] = { x: minX, y: minY, width: maxX - minX, depth: maxY - minY };
+    }
+  }
+  const tilesets = await Promise.all(
+    (await listJsonFiles(path.join(projectDir, 'tilesets'), '.vts'))
+      .map((file) => readJson(path.join(projectDir, 'tilesets', file))),
+  );
+  const palette = await loadTerrainPaletteFromProject(projectDir);
+
+  const res = await withRenderBrowser(projectDir, 'scripts/mcp-island-browser.js', (page) =>
+    page.evaluate((input) => window.mcpRenderIsland(input), {
+      specification: spec,
+      definitions,
+      objects,
+      entityTypes,
+      buildings,
+      buildingExtents,
+      tilesets,
+      palette,
+      project,
+      seed,
+      pixelsPerTile,
+    }),
+  );
+
+  const outDir = path.resolve(args.out || path.join(APP_DIR, 'building-audit-results', 'mcp-islands'));
+  await mkdir(outDir, { recursive: true });
+  const slug = `${spec.id.replace(/[^a-zA-Z0-9_-]/g, '_')}-seed-${seed}`;
+  const schematic = path.join(outDir, `${slug}-schematic.png`);
+  await writeFile(schematic, Buffer.from(res.pngSchematic, 'base64'));
+  let outdoor = null;
+  if (res.pngOutdoor) {
+    outdoor = path.join(outDir, `${slug}-outdoor.png`);
+    await writeFile(outdoor, Buffer.from(res.pngOutdoor, 'base64'));
+  }
+  return {
+    ...res.summary,
+    schematic,
+    outdoor,
+    outdoorWidth: res.outdoorWidth,
+    outdoorHeight: res.outdoorHeight,
+    ...(res.outdoorError ? { outdoorError: res.outdoorError } : {}),
+  };
+}
+
 const TOOLS = [
   {
     name: 'render_plant',
@@ -558,6 +669,21 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'render_island',
+    description: 'Generate an island archetype for a seed and render both a 2D schematic PNG and an outdoors 3D game-camera PNG (painted ground, cliffs, baked rock formations, vegetation and standalone rock pieces).',
+    inputSchema: {
+      type: 'object',
+      required: ['archetypeId'],
+      properties: {
+        archetypeId: { type: 'string', description: 'Namespaced island archetype ID (e.g. "base:wilderness-island").' },
+        seed: { type: 'integer', minimum: 0, maximum: 4294967295, description: 'Generation seed (default 42).' },
+        pixelsPerTile: { type: 'number', minimum: 4, maximum: 16, description: 'Outdoors render pixels per tile (default 10).' },
+        project: { type: 'string', description: 'Optional path to Vulcanus project directory.' },
+        out: { type: 'string', description: 'Optional PNG output directory.' },
+      },
+    },
+  },
 ];
 
 function send(msg) {
@@ -601,6 +727,7 @@ rl.on('line', async (line) => {
       else if (params.name === 'render_feature') data = await renderFeature(params.arguments ?? {});
       else if (params.name === 'render_cliff') data = await renderCliff(params.arguments ?? {});
       else if (params.name === 'render_plant') data = await renderPlant(params.arguments ?? {});
+      else if (params.name === 'render_island') data = await renderIsland(params.arguments ?? {});
       else throw new Error(`Unknown tool: ${params.name}`);
       send({
         jsonrpc: '2.0',

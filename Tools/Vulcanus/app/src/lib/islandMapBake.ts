@@ -28,6 +28,7 @@ import { islandRoadSurface } from './islandRoadSurface';
 import { roadConnectionKey } from './islandTrailEndpoints';
 import { islandSiteScenery, isIslandSceneryObject } from './islandSiteScenery';
 import { groundWeightsFromTerrain } from './groundWeights';
+import { decodeRockHeights, decodeRockTypes, decodeRockVegetation } from './rockHeights';
 
 const islandBakeSurfaces = {
   sea: { label: 'Open water', suggested: ['sea', 'water', 'lakewater'] },
@@ -405,6 +406,29 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     moisture: islandGroundMoisture(width, height, candidate.provenance.seed),
     slopes: [...candidate.slopes!],
     ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),
+    ...(candidate.rockHeights && candidate.rockTypes
+      ? (() => {
+          const rockHeights = decodeRockHeights(candidate.rockHeights, width, height, id);
+          const rockTypes = decodeRockTypes(candidate.rockTypes, rockHeights, id);
+          return {
+            rockHeights,
+            rockTypes,
+            ...(candidate.rockVegetation
+              ? {
+                  rockVegetation: decodeRockVegetation(
+                    candidate.rockVegetation,
+                    width,
+                    height,
+                    id,
+                  ),
+                }
+              : {}),
+          };
+        })()
+      : {}),
+    ...(candidate.rockPieces?.length
+      ? { rockPieces: candidate.rockPieces.map((piece) => ({ ...piece })) }
+      : {}),
   };
   const layers: Layer[] = [
     {
@@ -457,6 +481,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
   if (relief) layers.push(createElevationLayer(layers));
 
   return {
+    format: 'outdoor',
     version: 1,
     id,
     name: name.trim(),

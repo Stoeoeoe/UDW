@@ -69,33 +69,116 @@
         "landforms": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "id": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
-              "kind": { "const": "ridge" },
-              "name": { "type": "string", "minLength": 1 },
-              "enabled": { "type": "boolean" },
-              "area": { "enum": ["north", "south", "east", "west", "center"] },
-              "length": {
+            "oneOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "min": { "type": "integer", "minimum": 20, "maximum": 80 },
-                  "max": { "type": "integer", "minimum": 20, "maximum": 80 }
+                  "id": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+                  "kind": { "const": "ridge" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "enabled": { "type": "boolean" },
+                  "area": { "enum": ["north", "south", "east", "west", "center"] },
+                  "length": {
+                    "type": "object",
+                    "properties": {
+                      "min": { "type": "integer", "minimum": 20, "maximum": 80 },
+                      "max": { "type": "integer", "minimum": 20, "maximum": 80 }
+                    },
+                    "required": ["min", "max"],
+                    "additionalProperties": false
+                  },
+                  "height": { "type": "integer", "minimum": 1, "maximum": 16 },
+                  "steepness": { "type": "number", "minimum": 0.5, "maximum": 3 },
+                  "position": {
+                    "type": "object",
+                    "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+                    "required": ["x", "y"],
+                    "additionalProperties": false
+                  }
                 },
-                "required": ["min", "max"],
+                "required": ["id", "kind", "name", "enabled", "area", "length", "height", "steepness"],
                 "additionalProperties": false
               },
-              "height": { "type": "integer", "minimum": 1, "maximum": 16 },
-              "steepness": { "type": "number", "minimum": 0.5, "maximum": 3 },
-              "position": {
+              {
                 "type": "object",
-                "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
-                "required": ["x", "y"],
+                "properties": {
+                  "id": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+                  "kind": { "const": "rockMass" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "enabled": { "type": "boolean" },
+                  "area": { "enum": ["north", "south", "east", "west", "center"] },
+                  "length": {
+                    "type": "object",
+                    "properties": {
+                      "min": { "type": "integer", "minimum": 20, "maximum": 80 },
+                      "max": { "type": "integer", "minimum": 20, "maximum": 80 }
+                    },
+                    "required": ["min", "max"],
+                    "additionalProperties": false
+                  },
+                  "rockTypeId": { "$ref": "island-planning-common.schema.json#/definitions/resourceId" },
+                  "height": { "type": "number", "minimum": 0.5, "maximum": 16 },
+                  "steepness": { "type": "number", "minimum": 0.5, "maximum": 3 },
+                  "vegetation": { "enum": ["natural", "bare", "lush"] },
+                  "position": {
+                    "type": "object",
+                    "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+                    "required": ["x", "y"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "kind", "name", "enabled", "area", "length", "rockTypeId", "height", "steepness", "vegetation"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+                  "kind": { "const": "rockPieces" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "enabled": { "type": "boolean" },
+                  "zone": { "enum": ["sea", "coast", "land", "anywhere"] },
+                  "shape": { "enum": ["stack", "spire", "boulder"] },
+                  "rockTypeId": { "$ref": "island-planning-common.schema.json#/definitions/resourceId" },
+                  "count": {
+                    "type": "object",
+                    "properties": {
+                      "min": { "type": "integer", "minimum": 0, "maximum": 48 },
+                      "max": { "type": "integer", "minimum": 0, "maximum": 48 }
+                    },
+                    "required": ["min", "max"],
+                    "additionalProperties": false
+                  },
+                  "radius": {
+                    "type": "object",
+                    "properties": {
+                      "min": { "type": "number", "minimum": 0.3, "maximum": 6 },
+                      "max": { "type": "number", "minimum": 0.3, "maximum": 6 }
+                    },
+                    "required": ["min", "max"],
+                    "additionalProperties": false
+                  },
+                  "height": {
+                    "type": "object",
+                    "properties": {
+                      "min": { "type": "number", "minimum": 0.5, "maximum": 12 },
+                      "max": { "type": "number", "minimum": 0.5, "maximum": 12 }
+                    },
+                    "required": ["min", "max"],
+                    "additionalProperties": false
+                  },
+                  "minSpacing": { "type": "number", "minimum": 0.5, "maximum": 24 },
+                  "position": {
+                    "type": "object",
+                    "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+                    "required": ["x", "y"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "kind", "name", "enabled", "zone", "shape", "rockTypeId", "count", "radius", "height", "minSpacing"],
                 "additionalProperties": false
               }
-            },
-            "required": ["id", "kind", "name", "enabled", "area", "length", "height", "steepness"],
-            "additionalProperties": false
+            ]
           }
         },
         "generationGraph": {
