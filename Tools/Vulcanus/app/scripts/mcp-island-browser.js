@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { fileSystem } from '../src/lib/fileSystem';
 import { projectGameLight } from '../src/lib/gameLight';
-import { decodeArt, loadGroundPalette } from '../src/lib/groundArt';
+import { loadCliffRocks, loadGroundPalette } from '../src/lib/groundArt';
 import { CELLS_PER_TILE } from '../src/lib/groundWeights';
 import {
   isCliffEdge,
@@ -269,10 +269,7 @@ async function renderOutdoor(map, palette, project, terrainTypes, pixelsPerTile 
 
   const cliffs = new CliffSquares();
   if (map.relief && cliffType) {
-    const rocks = new Map(await Promise.all(palette.rockTypes.map(async (type) =>
-      [type.id, { type, detail: await decodeArt(type.detail) }])));
-    // '' is the cliffs without a type of their own.
-    rocks.set('', rocks.get(cliffType.id));
+    const rocks = await loadCliffRocks(palette.rockTypes, cliffType.id);
     const cliffMeshes = cliffs.update(map.width, map.height, map.relief, rocks);
     if (cliffMeshes.length) scene.add(...cliffMeshes);
   }

@@ -17,6 +17,7 @@ import type { RockType } from './rockTypes';
  * The art is painted a square of the screen at a time: across, and up the screen (north plus height), in pixels. Each
  * painted pixel also knows where in the world it is, so rock and placed things sort against it. Every choice is made
  * from the pixel's surroundings on the map, so a square is the same however much else is painted.
+ * Each pixel also keeps the way its surface faces, for the game's light (`cliffExport`).
  */
 export const CLIFF_SQUARE = 4;
 const PIXELS = CLIFF_SQUARE * CLIFF_PIXELS;
@@ -87,6 +88,8 @@ function looks(width: number, height: number, relief: MapRelief, rocks: CliffRoc
 export interface CliffPaint {
   /** RGBA, `CLIFF_SQUARE` tiles each way, rows from the bottom of the screen. */
   pixels: Uint8Array;
+  /** Each painted pixel's facing as east, north and up in -127 to 127, three to a pixel, rows as `pixels`. */
+  normals: Int8Array;
   /** Quads in the game view's space over the painted pixels, four corners each. */
   positions: Float32Array;
   uvs: Float32Array;
@@ -288,6 +291,7 @@ function paintFace(canvas: Canvas, sample: Sample, lookAt?: LookAt) {
   const drop = top - below;
   if (!sample.seen || drop < 0.5) return;
   const [tx, ty] = [-ny, nx];
+  canvas.facing = [nx, ny];
   const turned = corner && Math.abs(corner.along) < CORNER;
   // By a turn the folds stand straight.
   const upright = corner ? clamp((Math.abs(corner.along) - CORNER) / (CALM - CORNER), 0, 1) : 1;
@@ -449,6 +453,10 @@ class Canvas {
   private readonly colors: number[][][] = new Array(SIZE * SIZE);
   private readonly details: GroundArt[] = new Array(SIZE * SIZE);
   private readonly patches = new Int32Array(SIZE * SIZE);
+  /** East and north of each upright pixel's facing, in -127 to 127. */
+  private readonly normals = new Int8Array(SIZE * SIZE * 2);
+  /** The way the face being painted looks; upright pixels keep it. */
+  facing: readonly [number, number] = [0, -1];
   /** The pixels of the lip and its stones, each with the piece it belongs to. */
   private readonly lip: (Sample | undefined)[] = new Array(SIZE * SIZE);
 
@@ -486,6 +494,7 @@ class Canvas {
     this.kinds[at] = kind;
     this.values[at] = value;
     this.ground[at] = ground;
+    if (kind === UPRIGHT) this.normals.set([Math.round(this.facing[0] * 127), Math.round(this.facing[1] * 127)], 2 * at);
     if (detail) this.details[at] = detail;
     this.patches[at] = patch;
     return at;
@@ -602,6 +611,7 @@ class Canvas {
   /** The square itself: its image, and a quad over each run of pixels in a column that lie in one plane. */
   cut(): CliffPaint {
     const pixels = new Uint8Array(PIXELS * PIXELS * 4);
+    const normals = new Int8Array(PIXELS * PIXELS * 3);
     const positions: number[] = [];
     const uvs: number[] = [];
     const quad = (column: number, from: number, to: number, kind: number, value: number) => {
@@ -622,6 +632,8 @@ class Canvas {
         const painted = tone >= 0 || shade > 0;
         if (tone >= 0) pixels.set([...this.colors[at][tone], 255], (row * PIXELS + column) * 4);
         else if (shade > 0) pixels.set([5, 6, 10, shade], (row * PIXELS + column) * 4);
+        if (painted) normals.set(this.kinds[at] === UPRIGHT ? [this.normals[2 * at], this.normals[2 * at + 1], 0] : [0, 0, 127],
+          (row * PIXELS + column) * 3);
         if (kind && painted && this.kinds[at] === kind && this.values[at] === value) continue;
         if (kind) quad(column, from, row, kind, value);
         [from, kind, value] = painted ? [row, this.kinds[at], this.values[at]] : [0, 0, 0];
@@ -630,7 +642,7 @@ class Canvas {
     const indices = new Uint32Array((positions.length / 12) * 6);
     for (let q = 0; q < positions.length / 12; q++)
       indices.set([0, 1, 2, 0, 2, 3].map((corner) => q * 4 + corner), q * 6);
-    return { pixels, positions: new Float32Array(positions), uvs: new Float32Array(uvs), indices };
+    return { pixels, normals, positions: new Float32Array(positions), uvs: new Float32Array(uvs), indices };
   }
 }
 

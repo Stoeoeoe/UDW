@@ -10,14 +10,21 @@ export function mapHasRock(map: GameMap): boolean {
   );
 }
 
-/** Exports `baked/<map stem>/rock.vrock` and its images/meshes beside the map when it contains rock. */
-export async function exportMapRockIfNeeded(map: GameMap): Promise<void> {
-  if (!mapHasRock(map)) return;
+/** Writes what the game needs baked beside the map, into `baked/<map stem>/`: its rock and its cliffs. */
+export async function exportMapBakes(map: GameMap): Promise<void> {
+  if (!mapHasRock(map) && !map.relief) return;
   const filename = fileSystem.resolveFilename(
     resourceRegistry.location.folder,
     resourceFileKey('location', map.id),
   );
   const stem = filename.slice(0, -resourceRegistry.location.extension.length);
-  const { exportRock } = await import('../components/screens/map/bakeRock');
-  await exportRock(map, `${resourceRegistry.location.folder}/baked/${stem}`);
+  const folder = `${resourceRegistry.location.folder}/baked/${stem}`;
+  if (mapHasRock(map)) {
+    const { exportRock } = await import('../components/screens/map/bakeRock');
+    await exportRock(map, folder);
+  }
+  if (map.relief) {
+    const { exportCliffs } = await import('./cliffExport');
+    await exportCliffs(map, folder);
+  }
 }

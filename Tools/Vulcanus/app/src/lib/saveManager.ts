@@ -1,5 +1,5 @@
 import { resourceFileKey, resourceRegistry, resourceSchemaPath } from './resourceRegistry';
-import { exportMapRockIfNeeded } from './mapRockExport';
+import { exportMapBakes } from './mapRockExport';
 /**
  * Save Manager - central save-unit tracking with manual save support and optional autosave.
  */
@@ -302,8 +302,8 @@ export async function saveMapImmediate(map: GameMap): Promise<void> {
         ...serializeMap(map),
       },
     );
-    // A map with rock saves its rock's bake for the game beside it, in baked/<map file>/.
-    await exportMapRockIfNeeded(map);
+    // A map with rock or cliffs saves their bakes for the game beside it, in baked/<map file>/.
+    await exportMapBakes(map);
     useSaveStore.getState().markSaved(saveUnitId);
     scheduleSavedReset(saveUnitId);
   } catch (error) {

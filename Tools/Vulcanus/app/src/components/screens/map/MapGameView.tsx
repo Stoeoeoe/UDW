@@ -32,7 +32,7 @@ import { mountainKeys, pieceKeys } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
 import { RockBaker, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
-import { decodeArt, loadGroundPalette } from '../../../lib/groundArt';
+import { loadCliffRocks, loadGroundPalette } from '../../../lib/groundArt';
 import type { GroundPalette } from '../../../lib/groundPaint';
 import { MapGroundTexture, type GroundBlock } from '../../../lib/mapGroundTexture';
 import { ZoomControls } from '../../common/ZoomControls';
@@ -264,11 +264,9 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   useEffect(() => {
     if (!cliffType) return setCliffRocks(null);
     let current = true;
-    Promise.all(rockTypes!.map(async (type) => [type.id, { type, detail: await decodeArt(type.detail) }] as const)).then(
-      (loaded) => {
-        const rocks = new Map(loaded);
-        // '' is the cliffs without a type of their own.
-        if (current) setCliffRocks(rocks.set('', rocks.get(cliffType.id)!));
+    loadCliffRocks(rockTypes!, cliffType.id).then(
+      (rocks) => {
+        if (current) setCliffRocks(rocks);
       },
       (error: unknown) => console.error('The game view cannot load the cliff art:', error),
     );

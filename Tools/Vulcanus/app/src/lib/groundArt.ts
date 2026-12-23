@@ -1,3 +1,5 @@
+import type { CliffRocks } from './cliffArt';
+import type { RockType } from './rockTypes';
 import { fileSystem } from './fileSystem';
 import type { GroundArt, GroundPalette } from './groundPaint';
 import type { Palette } from './terrainPalette';
@@ -68,3 +70,13 @@ export async function decodeArt(path: string): Promise<GroundArt> {
   for (let y = 0; y < height; y++) rgba.set(data.subarray(y * row, (y + 1) * row), (height - 1 - y) * row);
   return { width, height, rgba };
 }
+/** The rocks cliffs can be drawn as, with their detail sprites; `defaultId` names the one cliffs without a type get. */
+export async function loadCliffRocks(rockTypes: readonly RockType[], defaultId: string): Promise<CliffRocks> {
+  const rocks = new Map(await Promise.all(rockTypes.map(async (type) =>
+    [type.id, { type, detail: await decodeArt(type.detail) }] as const)));
+  const fallback = rocks.get(defaultId);
+  if (!fallback) throw new Error(`Cliffs have rock type '${defaultId}', which the terrain palette does not list.`);
+  // '' is the cliffs without a type of their own.
+  return rocks.set('', fallback);
+}
+
