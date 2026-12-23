@@ -181,6 +181,8 @@ namespace Core.Tile.Editor.Vulcanus
                 if (dto.Relief?.RockHeights != null || (dto.Relief?.RockPieces != null && dto.Relief.RockPieces.HasValues))
                     mapComponent.SetRock(LoadRock(ctx, mapId));
 
+                mapComponent.SetCliffs(LoadCliffs(ctx, mapId, mapComponent.ReliefLevels));
+
                 var stylePath = AssetDatabase.GetAssetPath(terrainStyle);
                 foreach (var dependency in AssetDatabase.GetDependencies(stylePath))
                     ctx.DependsOnArtifact(dependency);
@@ -905,6 +907,30 @@ namespace Core.Tile.Editor.Vulcanus
             if (rock.MapId != mapId)
                 throw new InvalidOperationException($"The rock bake '{path}' is map '{rock.MapId}'s, not '{mapId}'s.");
             return rock;
+        }
+
+        /// <summary>
+        /// The map's cliffs, which Vulcanus bakes beside the map into <c>baked/&lt;map file&gt;/cliffs.vcliff</c> when it
+        /// saves it. A map with ground above its lowest land, and more than one level, has cliffs, so it needs the bake.
+        /// </summary>
+        private static BakedCliffs LoadCliffs(AssetImportContext ctx, string mapId, IReadOnlyList<int> levels)
+        {
+            var folder = Path.GetDirectoryName(ctx.assetPath)!.Replace('\\', '/');
+            var path = $"{folder}/baked/{Path.GetFileNameWithoutExtension(ctx.assetPath)}/cliffs.vcliff";
+            if (!File.Exists(VulcanusImportHelpers.ToAbsolutePath(path)))
+            {
+                // Saving the map again writes it, so the map imports then.
+                ctx.DependsOnSourceAsset(path);
+                if (levels.Any(level => level > 0) && levels.Distinct().Count() > 1)
+                    throw new InvalidOperationException($"Map '{mapId}' has cliffs but no cliff bake at '{path}'; save the map in Vulcanus.");
+                return null;
+            }
+            VulcanusImportHelpers.AddDependency(ctx, path);
+            var cliffs = AssetDatabase.LoadAssetAtPath<BakedCliffs>(path);
+            if (!cliffs) throw new InvalidOperationException($"The cliff bake '{path}' has not imported successfully.");
+            if (cliffs.MapId != mapId)
+                throw new InvalidOperationException($"The cliff bake '{path}' is map '{cliffs.MapId}'s, not '{mapId}'s.");
+            return cliffs;
         }
 
         // ── Stamp layer → tileset pixels painted on the ground ───────────────
