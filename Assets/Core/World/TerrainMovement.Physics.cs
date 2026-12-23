@@ -26,6 +26,7 @@ namespace Core.World
         private float _lastSupportedAt;
         private float _lastSupportedHeight;
         private bool _jumpsAtWall;
+        private bool _pressedAtWall;
         private float _ladderProgress;
         private float _ladderInput;
         private bool _cinematicPassThrough;
@@ -211,6 +212,7 @@ namespace Core.World
             _physicalBody.PlaceOnGround(feet, HeightAt(feet));
             _character.Controller.Stop();
             _verticalSpeed = 0;
+            _pressedAtWall = false;
             _gravity = JumpGravity(JumpApex, JumpDuration);
             _lastSupportedAt = Time.fixedTime;
             _lastSupportedHeight = -_physicalBody.Position.z;
@@ -223,8 +225,9 @@ namespace Core.World
             if (_jumping || _ladder != null || _character.Controller.IsMovementOwned ||
                 (!_physicalBody.IsGrounded && Time.fixedTime - _lastSupportedAt > CoyoteTime)) return false;
 
-            // Pressed against a wall the character stands still; it jumps the way it pushes, to get over a low cliff's lip.
-            _jumpsAtWall = PlanarVelocity.magnitude < MinJumpSpeed;
+            // Pressed against a wall the character stands still or slides along it; it jumps the way it pushes, to get over
+            // a low cliff's lip.
+            _jumpsAtWall = _pressedAtWall || PlanarVelocity.magnitude < MinJumpSpeed;
             var velocity = _jumpsAtWall ? _character.Controller.InputVelocity : PlanarVelocity;
             var hop = velocity.magnitude < MinJumpSpeed;
             var apex = hop ? HopHeight : JumpApex;
@@ -276,6 +279,7 @@ namespace Core.World
             float rise = _verticalSpeed * dt - _gravity * dt * dt / 2;
             var actual = _physicalBody.Move(new Vector3(velocity.x * dt, velocity.y * dt, -rise), dt, followGround,
                 out var velocityAfterWall);
+            _pressedAtWall = (velocityAfterWall - velocity).sqrMagnitude > 0.0001f;
             _verticalSpeed -= _gravity * dt;
             if (_physicalBody.HitCeiling) _verticalSpeed = Mathf.Min(0, _verticalSpeed);
             if (_physicalBody.IsGrounded)

@@ -6,13 +6,14 @@ namespace Core.World
     /// <summary>
     /// The sun, light steps and terrain data every World shader draws with, published as shader globals.
     /// Light has three fixed steps: lit (texture color), turned away from the sun and in cast shadow, each a cool tint.
-    /// Tile tops read the baked shadow map; upright sprites test each texel against the level map and the occluder field
+    /// Tile tops read the baked shadow map; upright sprites test each texel against the height field and the occluder field
     /// instead, so a shadow edge climbs over a sprite row by row.
     /// </summary>
     public sealed class WorldLook : IDisposable
     {
         private static readonly int ShadowMapId = Shader.PropertyToID("_PixelShadowMap");
         private static readonly int LevelMapId = Shader.PropertyToID("_PixelLevelMap");
+        private static readonly int HeightMapId = Shader.PropertyToID("_PixelHeightMap");
         private static readonly int OccluderMapId = Shader.PropertyToID("_PixelOccluderMap");
         private static readonly int ShadowMarchId = Shader.PropertyToID("_PixelShadowMarch");
         private static readonly int SunDirectionId = Shader.PropertyToID("_PixelSunDirection");
@@ -23,25 +24,27 @@ namespace Core.World
         private readonly Texture2D _shadowMap;
         private readonly Texture2D _levelMap;
         private readonly Texture2D _occluderMap;
+        private readonly Texture2D _heightMap;
 
         /// <param name="origin">World position of the maps' south-west corner; everything built from them sits there.</param>
         /// <param name="shadePerLevel">Where the light shading faces stands, as the shadows it would cast per level.</param>
-        public WorldLook(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel, Vector2 shadePerLevel,
+        public WorldLook(WorldMaps maps, TerrainHeightField heights, OccluderField occluders, Vector2 shadowPerLevel, Vector2 shadePerLevel,
             Color awayTint, Color shadowTint, Vector2 origin = default)
         {
             Shader.SetGlobalVector(WorldOriginId, origin);
-            _shadowMap = TerrainShadowBaker.Bake(maps, occluders, shadowPerLevel);
+            _shadowMap = TerrainShadowBaker.Bake(heights, occluders, shadowPerLevel);
+            _heightMap = heights.CreateTexture();
             _levelMap = LevelTexture(maps);
             _occluderMap = occluders.CreateTexture();
 
-            var highest = occluders.Highest;
-            foreach (var level in maps.Levels) highest = Mathf.Max(highest, level);
+            var highest = Mathf.Max(heights.TopLevel, occluders.Highest);
             var reach = Mathf.Max(Mathf.Abs(shadowPerLevel.x), Mathf.Abs(shadowPerLevel.y));
             var step = reach > 0 ? 1f / (LowResCamera.PixelsPerUnit * reach) : 0;
 
             Shader.SetGlobalTexture(ShadowMapId, _shadowMap);
             Shader.SetGlobalTexture(LevelMapId, _levelMap);
             Shader.SetGlobalTexture(OccluderMapId, _occluderMap);
+            Shader.SetGlobalTexture(HeightMapId, _heightMap);
             Shader.SetGlobalVector(ShadowMarchId, new Vector4(shadowPerLevel.x, shadowPerLevel.y, highest, step));
             Shader.SetGlobalVector(SunDirectionId, -new Vector3(shadePerLevel.x, shadePerLevel.y, 1).normalized);
             Shader.SetGlobalColor(AwayTintId, awayTint);
@@ -51,7 +54,7 @@ namespace Core.World
         public void Dispose()
         {
             // Outside play mode (the editor's island preview) only immediate destruction is allowed.
-            foreach (var texture in new UnityEngine.Object[] { _shadowMap, _levelMap, _occluderMap })
+            foreach (var texture in new UnityEngine.Object[] { _shadowMap, _levelMap, _occluderMap, _heightMap })
                 if (Application.isPlaying) UnityEngine.Object.Destroy(texture);
                 else UnityEngine.Object.DestroyImmediate(texture);
         }

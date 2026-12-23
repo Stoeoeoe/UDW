@@ -14,9 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Core.World.TerrainMapStyle
   terrainPalette: {fileID: -2552068270393505597, guid: 05bb99445552c14449146426064d29f9, type: 3}
   landMaterial: {fileID: 2100000, guid: af54b7026a2568642b4807d663636f30, type: 2}
-  cliff: {fileID: 11400000, guid: 7f1f34aeedfaf9e41bc4a3e1d702e70b, type: 2}
-  cliffMaterial: {fileID: 2100000, guid: d5fd3ceef3806124ea2d0f45d426c30b, type: 2}
-  cliffShadowMaterial: {fileID: 2100000, guid: 506a4ec907481d0498d64e07b15169d1, type: 2}
   ladderSprite: {fileID: 21300000, guid: 17e13d3e0828ee642aa1908c01db7b38, type: 3}
   spriteMaterial: {fileID: 2100000, guid: c684f511939120d468997b248490943e, type: 2}
   airShadows:

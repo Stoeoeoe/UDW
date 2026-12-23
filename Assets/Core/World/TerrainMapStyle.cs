@@ -11,12 +11,9 @@ namespace Core.World
     {
         public const int Seed = 1;
 
-        [Header("Ground and cliffs")]
+        [Header("Ground")]
         public TerrainPalette terrainPalette;
         public Material landMaterial;
-        public CliffDefinition cliff;
-        public Material cliffMaterial;
-        public Material cliffShadowMaterial;
         public Sprite ladderSprite;
 
         [Header("Sprites")]
@@ -40,9 +37,9 @@ namespace Core.World
         {
             if (!map.HasRelief || map.TileSize != LowResCamera.PixelsPerUnit)
                 throw new InvalidOperationException($"Terrain map '{map.MapId}' needs relief and {LowResCamera.PixelsPerUnit}-pixel tiles.");
-            if (!terrainPalette || !landMaterial || !cliff || !cliffMaterial || !cliffShadowMaterial || !ladderSprite
+            if (!terrainPalette || !landMaterial || !ladderSprite
                 || !spriteMaterial || airShadows == null || airShadows.Length == 0 || !shadowMaterial || !hybridMaterial || !tree)
-                throw new InvalidOperationException($"Terrain style '{name}' needs its palette, materials, cliffs, ladder, tree and air shadows.");
+                throw new InvalidOperationException($"Terrain style '{name}' needs its palette, materials, ladder, tree and air shadows.");
             effects.Validate();
             var oceanProfile = map.OceanProfile ? map.OceanProfile : seaProfile;
             var effectiveOceanMaterial = oceanProfile && oceanProfile.oceanMaterial ? oceanProfile.oceanMaterial : oceanMaterial;

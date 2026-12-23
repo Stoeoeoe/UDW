@@ -23,10 +23,12 @@ namespace Core.World.Editor
     /// <summary>
     /// Plays the real player over a course of cliffs laid out in code, driven by
     /// key presses, walking and running, and checks that it never ends up inside a wall or a collider, never gets stuck,
-    /// and only climbs where it may. The course, 36 by 22 tiles of grass:
+    /// and only climbs where it may. The course, 48 by 22 tiles of grass:
     /// - a low plateau one level up over x 2 to 13 and y 10 up, with a north ramp up its south face at x 8, a ladder up it
     ///   at x 4 and a tree right at its foot at (11, 9);
     /// - a tall plateau two levels up over x 20 to 31 and y 10 up, with a tree at its foot at (24, 9);
+    /// - a low plateau over x 36 to 45 and y 10 up, whose south-west corner is cut off diagonally from (36, 14) to
+    ///   (40, 10), with a ladder up it at x 43;
     /// - level ground between them and to the south.
     /// </summary>
     [Explicit("Enters Play Mode in a terrain location; each case takes a few seconds.")]
@@ -35,24 +37,44 @@ namespace Core.World.Editor
         private const string Scene = "Assets/Scenes/GeneratedLocation.unity";
         private const string TerraceScene = "Assets/Scenes/Maps/authored-terrace.unity";
 
+        private static int CourseLevel(Vector2 point)
+        {
+            if (point.y < 10) return 0;
+            if (point.x >= 2 && point.x < 14) return 1;
+            if (point.x >= 20 && point.x < 32) return 2;
+            return point.x >= 36 && point.x < 46 && point.x + point.y > 50 ? 1 : 0;
+        }
+
         private static TerrainMap.TerrainSource Course(Vector2 feet)
         {
-            var maps = new WorldMaps(36, 22);
-            for (var y = 10; y < 22; y++)
-            {
-                for (var x = 2; x <= 13; x++) maps.Levels[maps.Index(x, y)] = 1;
-                for (var x = 20; x <= 31; x++) maps.Levels[maps.Index(x, y)] = 2;
-            }
+            const int width = 48, height = 22;
+            var maps = new WorldMaps(width, height);
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                maps.Levels[maps.Index(x, y)] = CourseLevel(new Vector2(x + 0.5f, y + 0.5f));
 
             maps.AddNorthRamp(8, 8);
             maps.Ladders.Add(new Vector2Int(4, 9));
-            // A ladder up the tall cliff too, so its top is walkable ground rather than a pocket walled off from it.
+            // A ladder up every other cliff too, so their tops are walkable ground rather than pockets walled off from it.
             maps.Ladders.Add(new Vector2Int(30, 9));
-            var materials = new GroundMaterialMap(36, 22);
-            materials.FillTiles(new RectInt(0, 0, 36, 22), GroundMaterial.Grass);
+            maps.Ladders.Add(new Vector2Int(43, 9));
+            var materials = new GroundMaterialMap(width, height);
+            materials.FillTiles(new RectInt(0, 0, width, height), GroundMaterial.Grass);
+            var cliffs = CliffTests.Cliffs(width, height, CourseLevel,
+                CliffTests.Line(new Vector4(2, 22, 1, 0), new Vector4(2, 10, 1, 0), new Vector4(8, 10, 1, 0)),
+                // The ramp's side walls.
+                CliffTests.Line(new Vector4(8, 10, 1, 0), new Vector4(8, 8, 0, 0)),
+                CliffTests.Line(new Vector4(9, 8, 0, 0), new Vector4(9, 10, 1, 0)),
+                CliffTests.Line(new Vector4(9, 10, 1, 0), new Vector4(14, 10, 1, 0), new Vector4(14, 22, 1, 0)),
+                CliffTests.Line(new Vector4(20, 22, 2, 0), new Vector4(20, 10, 2, 0), new Vector4(32, 10, 2, 0),
+                    new Vector4(32, 22, 2, 0)),
+                CliffTests.Line(new Vector4(36, 22, 1, 0), new Vector4(36, 14, 1, 0), new Vector4(40, 10, 1, 0),
+                    new Vector4(46, 10, 1, 0), new Vector4(46, 22, 1, 0)));
             // Characters stand about a tile below their root.
-            return new TerrainMap.TerrainSource(maps, materials,
-                new[] { new Vector2Int(11, 9), new Vector2Int(24, 9) }, feet + Vector2.up);
+            var source = new TerrainMap.TerrainSource(maps, materials,
+                new[] { new Vector2Int(11, 9), new Vector2Int(24, 9) }, feet + Vector2.up, cliffs);
+            Object.DestroyImmediate(cliffs.gameObject);
+            return source;
         }
 
         private InputSettings.BackgroundBehavior _background;
@@ -76,6 +98,7 @@ namespace Core.World.Editor
             [nameof(ATallCliffStopsThePlayerFromBelowEvenJumping)] = _ => new Vector2(26.5f, 7),
             [nameof(LeavingATallCliffFromAboveLandsBelowIt)] = _ => new Vector2(26.5f, 12),
             [nameof(JumpingWhilePressedAgainstACliffClimbsOnlyALowOne)] = tall => new Vector2(tall ? 26.5f : 6.5f, 8.5f),
+            [nameof(JumpingWhileSlidingAlongADiagonalCliffClimbsItTheWayPressed)] = _ => new Vector2(38.5f, 9),
             [nameof(BrushingPastTheTopOfALadderDoesNotThrowThePlayer)] = _ => new Vector2(5.2f, 11.2f),
             [nameof(StandingStillAtTheTopOfALadderStaysThere)] = _ => new Vector2(4.5f, 10.4f),
             [nameof(TheRampAndTheLadderLeadUpTheLowCliff)] = ladder => new Vector2(ladder ? 4.5f : 8.5f, 6),
@@ -306,6 +329,25 @@ namespace Core.World.Editor
             yield return Hold(1.6f, new[] { Key.W }, jumpAfter: 1f);
             Assert.That(Height, Is.EqualTo(tall ? 0 : 1), Where);
             yield return AssertFreeAndNotStuck("After jumping at the cliff");
+        }
+
+        [UnityTest]
+        public IEnumerator JumpingWhileSlidingAlongADiagonalCliffClimbsItTheWayPressed()
+        {
+            Press(Key.W);
+            var deadline = Time.time + 3;
+            // Pushing north, the player meets the diagonal and slides north-west along it.
+            while (Feet.x > 38.3f)
+            {
+                Assert.That(Time.time, Is.LessThan(deadline), Where);
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.That(Height, Is.EqualTo(0), Where);
+            _movement.RequestJump();
+            yield return Hold(0.6f, new[] { Key.W });
+            Assert.That(Height, Is.EqualTo(1), Where);
+            Assert.That(Feet.x + Feet.y, Is.GreaterThan(50), Where);
+            yield return AssertFreeAndNotStuck("On top of the diagonal cliff");
         }
 
         [UnityTest]

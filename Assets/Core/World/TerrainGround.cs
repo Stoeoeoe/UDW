@@ -6,8 +6,7 @@ namespace Core.World
     /// <summary>
     /// The ground characters stand on in a generated location: the height field, raised in front of each ladder over
     /// a climbing zone <see cref="ClimbDepth"/> deep, so a character walking into the ladder rises up the cliff face
-    /// and comes out on top of it. A ladder is given by the tile at its foot, south of a cliff one level high. With cliff
-    /// meshes, the ground under their leaning walls counts as the cliff's top (<see cref="CliffMeshBuilder.Aprons"/>).
+    /// and comes out on top of it. A ladder is given by the tile at its foot, south of a cliff one level high.
     /// </summary>
     public sealed class TerrainGround : IGroundHeight
     {
@@ -20,32 +19,19 @@ namespace Core.World
         private readonly TerrainHeightField _heights;
         internal TerrainHeightField Heights => _heights;
         private readonly IReadOnlyList<Vector2Int> _ladders;
-        private readonly float[] _aprons;
 
-        /// <param name="aprons">Heights per texel of the height field that the ground rises to, if any.</param>
-        public TerrainGround(TerrainHeightField heights, IReadOnlyList<Vector2Int> ladders, float[] aprons = null)
+        public TerrainGround(TerrainHeightField heights, IReadOnlyList<Vector2Int> ladders)
         {
-            if (aprons != null && aprons.Length != heights.Heights.Length)
-                throw new System.ArgumentException("The aprons must cover the height field.", nameof(aprons));
             _heights = heights;
             _ladders = ladders;
-            _aprons = aprons;
         }
 
         public float GroundHeight(Vector2 mapPosition)
         {
-            if (!TryClimbZone(mapPosition, out var ladder)) return Mathf.Max(_heights.GroundHeight(mapPosition), Apron(mapPosition));
+            if (!TryClimbZone(mapPosition, out var ladder)) return _heights.GroundHeight(mapPosition);
             var top = ladder.y + 1;
             var foot = _heights.GroundHeight(new Vector2(ladder.x + 0.5f, ladder.y + 0.5f));
             return foot + (mapPosition.y - (top - ClimbDepth)) / ClimbDepth;
-        }
-
-        private float Apron(Vector2 mapPosition)
-        {
-            if (_aprons == null) return float.NegativeInfinity;
-            var texel = Vector2Int.FloorToInt(mapPosition * TerrainHeightField.TexelsPerTile);
-            if (texel.x < 0 || texel.y < 0 || texel.x >= _heights.Width || texel.y >= _heights.Height) return float.NegativeInfinity;
-            return _aprons[texel.y * _heights.Width + texel.x];
         }
 
         /// <summary>The ladder whose climbing zone holds the position.</summary>

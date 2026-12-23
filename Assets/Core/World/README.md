@@ -29,61 +29,42 @@ differently, as below.
 
 ### Land in the generated location
 
-`TerrainHeightField` holds the terrain's height at texel resolution (16 per tile). Plateau outlines are smoothed from
-the tile levels: each level's outline follows the bilinear blend of its tiles, which keeps straight runs on tile borders
-but rounds corners and turns stair-stepped borders into diagonals, plus a wobble of a few texels so edges look drawn.
-Tile centres keep their level, so gameplay still reads one level per tile. Ramps keep their exact slope, and next to a
-ramp outlines keep to the tile edges, so the walls beside it run straight.
+`TerrainHeightField` holds the terrain's height at texel resolution (16 per tile). On a map with cliffs the ground of a
+tile a cliff line cuts is what Vulcanus baked for it, every other tile stands at its own level, and only the lowest
+land's shore is rounded: its outline follows the bilinear blend of its tiles, with a wobble of a few texels so it looks
+drawn. A map without cliffs rounds every outline that way. Ramps keep their exact slope.
 
 `Scenery.CreateLand` draws all of it with one flat quad and the `World/Land` shader. Each pixel walks
 the height field along its view ray from the nearest candidate to the farthest and shows the first surface it meets:
 since height h at ground (x, y) shows at screen (x, y + h), the pixel at screen texel (x, s) looks at ground texels
 (x, s - k) at height k, and the first one standing at least k tall is visible. Standing exactly k tall, it shows its top
 and writes its depth, so sprites and houses sort against the land. Standing taller, it would show its south face: the
-cliff meshes draw those, so the land fills such a pixel with the ground in front of the face, set back six texels in
-depth behind any wall nearby, which keeps stray rock from peeking out where a wall and the height field differ by a texel
-or two. North ramps on paved ground (gravel or cobblestone) are drawn as stone steps over the painted paving: a dark
+painted cliffs draw those, so the land fills such a pixel with the ground in front of the face, set back six texels in
+depth behind any wall nearby, which keeps stray rock from peeking out where a painted face and the height field differ
+by a texel or two. North ramps on paved ground (gravel or cobblestone) are drawn as stone steps over the painted paving: a dark
 riser with a shadow line at its foot, a light nosing, then the tread, one step per four texels of height. They are the
 same walkable ramp underneath. Height steps of up to 1.5 texels per texel count as ramps, not drops. Every texel is traced
 for cast shadow through the height field and the occluders.
 
 ### Cliffs
 
-Cliffs are meshes along the terrain's outlines (`Scenery.CreateCliffs`), drawn with the location's `CliffDefinition`.
-`CliffOutlines` traces every level's outline along the texel borders of the height field, with the higher ground on the
-left, then straightens it (stair steps of up to two texels become straight runs), rebuilds each run from the slopes pixel
-art draws cleanly (straight, 1:3, 1:2, 1:1 and their steeper mirrors) and rounds the corners only. On an island, cliffs
-start at the drops onto the beach; the beach meets the sea without one.
+Vulcanus draws a map's cliffs and exports them beside the map as `baked/<map>/cliffs.vcliff`, which
+`CliffBakeImporter` imports as `BakedCliffs`: the lines the cliffs run along, the ground of each tile a line cuts, and
+their painted faces, cut into squares of the screen. A map with ground above its lowest land needs the bake; saving it
+in Vulcanus writes it.
 
-`CliffMeshBuilder` puts along each outline:
+- `TerrainHeightField` and `GroundPainter` cut the ground along the lines, as Vulcanus's game view does (`groundPaint.ts`).
+- The painted faces keep their painted colours; the game adds cast shadows and the time of day (`World/CliffFace` and,
+  for the translucent shade on the ground, `World/CliffShade`). Shadows are traced through the height field, so they
+  follow the lines.
+- Collision follows the same lines: a wall stands on every line, and the ground mesh ends along it at the line's upper
+  level on one side and its lower level on the other (`CliffCollision`).
+- Nothing is farmed, placed or built on a cut tile, and routes avoid cut tiles except on the way up a ramp or ladder.
 
-- a wall one level tall. South walls stand upright, east and west walls lean out at their feet (Lean Texels), and walls
-  facing mostly north are hidden. Beside a ramp a wall's top and foot follow the ground and taper. All visible walls
-  sample the same rock texture by projected world texel. A hash of each shared edge selects its crack profile, and
-  a second hash picks a block from the matching atlas group. Broad stone tones and moss patches use those coordinates.
-  Moss also hangs over exposed south-facing tops and fades into side walls and ramp tapers. The east-facing tint
-  blends around bends. Cast shadows fall on the ground below;
-- a lip on the higher ground along the top edge, showing the painted ground from a few texels further in;
-- one-pixel outlines along every top edge and every wall's foot (the outer edge of a leaning wall), in the definition's
-  outline tint, and a foot shadow under walls facing south.
+Land a character could reach by dropping or jumping but never walk out of (outside the `WalkableArea`, the largest
+area joined by `WorldMaps.CanStep`, with water, trees and buildings blocked) is walled off along tile borders
+(`CreateEnclosure`).
 
-Everything is pulled a little towards the camera along (0, -1, -1), which keeps its place on screen but sorts it in front
-of the land drawn at the same spot. Ladders stand a little in front of their face.
-
-For cliff art, lay out 16 equal groups of square, power-of-two rock blocks in one row. A group's four bits encode
-west, east, south and north edge profiles, low bit first. Opposite edges with the same profile match pixel for pixel,
-and every block shares the same corner pixel. The optional growth strip uses 16×16 blocks and matching side borders.
-Keep both textures uncompressed to preserve the matching pixels.
-`Core.World.Editor.CliffTests` checks the assigned art's borders and the shared vertices and shading inputs of wall joins.
-
-Collision follows the same outlines at each wall's foot (`Scenery.CreateCliffCollision`): drops of one level are one-way
-ledges, edge colliders with a `PlatformEffector2D` grouped by the side the high ground lies on, solid from the low ground
-and open from the high ground, so nothing walks into a face from below but a character still walks off from above.
-Taller drops are solid, and so is the map's border. A ladder's face is left open. The ground under a leaning wall counts as
-the cliff top for movement (`CliffMeshBuilder.Aprons`, read by `TerrainGround`), so walking off the top drops a character
-at the wall's foot and a jump never lands inside the rock. A jump passes them: its path check skips them and the character's collider ignores them while it is in the
-air. Land a character could reach by dropping or jumping but never walk out of (outside the `WalkableArea`, the largest
-area joined by `WorldMaps.CanStep`, with water, trees and buildings blocked) is walled off (`CreateEnclosure`).
 A character walks off one-level cliffs from the high side
 and drops down along a short arc with its air shadow, and its `TerrainMovement` also stops it walking up them: every physics step it checks the
 feet and the leading side of the character's collider, swept along the step, against the height field and drops any

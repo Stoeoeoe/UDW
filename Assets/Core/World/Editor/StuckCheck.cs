@@ -131,7 +131,7 @@ namespace Core.World.Editor
                 var terrain = map.GetComponent<TerrainMap>();
                 var source = new TerrainMap.TerrainSource(map.GetComponent<VulcanusImportedMap>(), terrain.Style);
                 var spawn = map.GetComponentInChildren<Core.Location.SpawnPoint>().transform.position;
-                var ground = new TerrainGround(source.Heights, source.Maps.Ladders, Get<float[]>(terrain, "aprons"));
+                var ground = new TerrainGround(source.Heights, source.Maps.Ladders);
 
                 // The player's Awake needs the running game; only the parts that move are set up.
                 var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPath));

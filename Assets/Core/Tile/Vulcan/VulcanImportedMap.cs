@@ -146,6 +146,9 @@ namespace Core.Tile.Vulcanus
         [Tooltip("The map's rock as Vulcanus baked it; none when the map has no rock.")]
         [SerializeField] private BakedRock rock;
 
+        [Tooltip("The map's cliffs as Vulcanus baked them; none when the map has no cliffs.")]
+        [SerializeField] private BakedCliffs cliffs;
+
         /// <summary>Tile art painted on the ground: a pixel rectangle of a tileset's sheet over the map tiles from <c>tile</c> up and right.</summary>
         [Serializable]
         public struct PlacedStamp
@@ -196,6 +199,8 @@ namespace Core.Tile.Vulcanus
         public void SetPlacedBuildings(PlacedBuilding[] buildings) => placedBuildings = buildings;
         public BakedRock Rock => rock;
         public void SetRock(BakedRock baked) => rock = baked;
+        public BakedCliffs Cliffs => cliffs;
+        public void SetCliffs(BakedCliffs baked) => cliffs = baked;
         public IReadOnlyList<PlacedStamp> Stamps => stamps;
         public void SetStamps(PlacedStamp[] placed) => stamps = placed;
 

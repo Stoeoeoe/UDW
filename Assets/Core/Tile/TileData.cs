@@ -17,6 +17,9 @@ namespace Core.Tile
         /// <summary>True when any authored map tile layer marks this cell as freshwater.</summary>
         public bool IsFreshwater { get; }
 
+        /// <summary>A cliff line runs through the tile, so nothing is farmed or placed on it.</summary>
+        public bool IsCliffCut { get; }
+
         public GameObject PlacedObject { get; set; }
 
         public TileData(
@@ -26,7 +29,8 @@ namespace Core.Tile
             TerrainData terrainData,
             Vector3 worldPosition,
             bool isFarmable = false,
-            bool isFreshwater = false)
+            bool isFreshwater = false,
+            bool isCliffCut = false)
         {
             TilemapTile = tilemapTile;
             Coordinates = new Vector2Int(x, y);
@@ -35,6 +39,7 @@ namespace Core.Tile
             PlacedObject = null;
             IsFarmable = isFarmable;
             IsFreshwater = isFreshwater;
+            IsCliffCut = isCliffCut;
         }
 
         public bool TryEnableFarmland()

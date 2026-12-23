@@ -111,7 +111,7 @@ namespace Core.World
             var occluders = new OccluderField(maps);
             foreach (var tile in treeTiles) occluders.AddTree(tile + new Vector2(0.5f, 0.5f), treeProxy);
             occluders.AddHouse(house, houseLevel);
-            _look = new WorldLook(maps, occluders, shadowPerLevel, shadowPerLevel, awayTint, shadowTint);
+            _look = new WorldLook(maps, new TerrainHeightField(maps, generation.seed), occluders, shadowPerLevel, shadowPerLevel, awayTint, shadowTint);
 
             _material = new Material(terrainMaterial);
             _material.mainTexture = _atlas;
