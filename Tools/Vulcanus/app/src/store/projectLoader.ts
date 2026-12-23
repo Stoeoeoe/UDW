@@ -180,11 +180,13 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.questFuture = {};
     });
 
-    const [islandElements, islandSpecifications] = await Promise.all([
+    const [islandElements, islandSpecifications, plantElements, plants] = await Promise.all([
       fileSystem.loadIslandPlanningResources('island-element'),
       fileSystem.loadIslandPlanningResources('island-specification'),
+      fileSystem.loadPlantResources('plant-element'),
+      fileSystem.loadPlantResources('plant'),
     ]);
-    set({ islandElements, islandSpecifications });
+    set({ islandElements, islandSpecifications, plantElements, plants });
 
     set((state) => {
       state.objects = castDraft(objects);

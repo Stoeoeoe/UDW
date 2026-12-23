@@ -14,6 +14,8 @@ export const editorResourceTypeIds = [
   'object',
   'island-element',
   'island-specification',
+  'plant',
+  'plant-element',
   'building-kit',
   'material',
   'building',

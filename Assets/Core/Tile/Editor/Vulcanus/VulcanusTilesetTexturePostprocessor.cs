@@ -23,6 +23,17 @@ namespace Core.Tile.Editor.Vulcanus
             // Interior baking writes the sheet before its .vts, so the generated path identifies it on first import.
             var bakedInterior = assetPath.Contains("/assets/interiors/") &&
                 assetPath.EndsWith("_interior_tiles.png", StringComparison.OrdinalIgnoreCase);
+            // A plant bake also writes its PNG first. Keep the one-tile strip at its exact pixel size.
+            if (assetPath.Contains("/assets/plants/") && assetPath.EndsWith("_plant_tiles.png", StringComparison.OrdinalIgnoreCase))
+            {
+                var texture = (TextureImporter)assetImporter;
+                texture.isReadable = true;
+                texture.npotScale = TextureImporterNPOTScale.None;
+                texture.textureCompression = TextureImporterCompression.Uncompressed;
+                texture.filterMode = FilterMode.Point;
+                texture.mipmapEnabled = false;
+                return;
+            }
             if (bakedInterior || (assetPath.Contains("/assets/") && IsTilesetSheet(assetPath)))
                 ((TextureImporter)assetImporter).isReadable = true;
         }

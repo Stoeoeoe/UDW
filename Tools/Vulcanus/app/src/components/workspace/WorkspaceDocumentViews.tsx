@@ -1,12 +1,14 @@
 import { QuestEditor } from '../screens/quest/QuestEditor';
 import { ObjectEditor } from '../screens/object/ObjectEditor';
 import { IslandConceptEditor, IslandPlanningEditor } from '../screens/island-planning/IslandPlanningEditor';
+import { PlantEditor, PlantElementEditor } from '../screens/vegetation/PlantEditor';
 import { KitGlobalEditor } from '../screens/building/KitGlobalEditor';
 import { BuildingEditor } from '../screens/building/BuildingEditor';
 import { BuildingKitEditor } from '../screens/building/BuildingKitEditor';
 import { MaterialEditor } from '../screens/building/MaterialEditor';
 import React from 'react';
 import { EditorDocumentFrame } from '../common/EditorDocumentFrame';
+import { ErrorBoundary } from '../common/ErrorBoundary';
 import { documentPresentation, documentTitle } from './documentPresentation';
 import {
   getEditorResourceDocumentId,
@@ -38,6 +40,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { WorkspaceTab } from '../../types/workspace';
 import { KitPartEditor } from '../screens/building/KitPartEditor';
+import { isOutdoorMap } from '../screens/map/outdoor/outdoorModes';
 
 /** Memoized: the open editor re-renders for its own state, not for every App render. */
 export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocument({
@@ -60,9 +63,12 @@ export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocume
 
 function WorkspaceDocumentFrame({ tab }: { tab: WorkspaceTab }) {
   const title = useEditorStore((state) => documentTitle(tab.document, state));
+  const outdoorLocation = useEditorStore(
+    (state) => tab.document.kind === 'location' && isOutdoorMap(state.currentMap),
+  );
   const presentation = documentPresentation[tab.document.kind];
   const toolbar =
-    tab.document.kind === 'location' ? (
+    tab.document.kind === 'location' && !outdoorLocation ? (
       <>
         <MapToolbar />
         <HStack ml="auto">
@@ -86,7 +92,9 @@ function WorkspaceDocumentFrame({ tab }: { tab: WorkspaceTab }) {
         ) : undefined
       }
     >
-      <WorkspaceDocumentContent tab={tab} />
+      <ErrorBoundary key={tab.id} label={title || tab.document.kind}>
+        <WorkspaceDocumentContent tab={tab} />
+      </ErrorBoundary>
     </EditorDocumentFrame>
   );
 }
@@ -137,6 +145,10 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.elementId} />;
     case 'island-specification':
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.specificationId} />;
+    case 'plant':
+      return <PlantEditor key={tab.id} id={tab.document.resourceId} />;
+    case 'plant-element':
+      return <PlantElementEditor key={tab.id} id={tab.document.resourceId} />;
     case 'quest':
       return <QuestEditor questId={tab.document.questId} />;
     case 'object':

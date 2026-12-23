@@ -21,6 +21,7 @@ import {
   listObjectDescriptors,
   listIslandElementDescriptors,
   listIslandArchetypeDescriptors,
+  listPlantDescriptors,
   listBuildingKitDescriptors,
   listMaterialDescriptors,
   listBuildingDescriptors,
@@ -46,6 +47,8 @@ export interface WorkspaceTreeInput {
   objects?: import('../types/object').ObjectDefinition[];
   islandElements?: import('./islandPlanningModel').IslandElementDefinition[];
   islandSpecifications?: import('./islandPlanningModel').IslandSpecification[];
+  plants?: import('./plants').Plant[];
+  plantElements?: import('./plants').PlantElement[];
   buildingKits?: import('../types/building').BuildingKit[];
   materials?: import('./buildings/buildingMaterial').BuildingMaterial[];
   buildings?: import('../types/building').Building[];
@@ -148,6 +151,11 @@ export function buildWorkspaceTree(input: WorkspaceTreeInput): WorkspaceTreeNode
       listIslandElementDescriptors(input.islandElements ?? []), 'island-elements',
     ),
     tilesetNodes,
+    buildResourceSection('plant', 'Plants', 'objects', listPlantDescriptors('plant', input.plants ?? []), 'objects'),
+    buildResourceSection(
+      'plant-element', 'Plant Elements', 'objects',
+      listPlantDescriptors('plant-element', input.plantElements ?? []), 'objects',
+    ),
     buildResourceSection(
       'object',
       'Objects',
@@ -381,6 +389,10 @@ function getResourceGroupIdSuffix(resourceKind: ResourceKind): string {
       return 'island-elements';
     case 'island-specification':
       return 'island-specifications';
+    case 'plant':
+      return 'plants';
+    case 'plant-element':
+      return 'plant-elements';
     case 'building-kit':
       return 'kits';
     case 'material':

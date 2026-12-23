@@ -268,7 +268,7 @@ namespace Core.World
                 CreateTileBlocker(parent, tile, "Tree collision", -1, heights.TopLevel + 2);
         }
 
-        private static void CreateTileBlocker(Transform parent, Vector2Int tile, string name, float bottom, float top)
+        internal static void CreateTileBlocker(Transform parent, Vector2Int tile, string name, float bottom, float top)
         {
             var holder = new GameObject($"{name} {tile.x},{tile.y}", typeof(BoxCollider));
             holder.transform.SetParent(parent, false);
@@ -440,18 +440,20 @@ namespace Core.World
             return mesh;
         }
 
-        public void CreateDecorations(IEnumerable<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> decorations,
+        public void CreateDecorations(IEnumerable<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light, Core.TimeAndWeather.CanopyWindSprite Wind)> decorations,
             IGroundHeight ground, Material spriteMaterial)
         {
-            foreach (var (sprite, groundPoint, light) in decorations)
+            foreach (var (sprite, groundPoint, light, wind) in decorations)
             {
                 var root = new GameObject($"{sprite.name} {_parent.childCount}");
                 root.transform.SetParent(_parent, false);
                 root.transform.position = Origin + groundPoint;
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
                 visual.transform.SetParent(root.transform, false);
-                visual.GetComponent<SpriteRenderer>().sprite = sprite;
+                var renderer = visual.GetComponent<SpriteRenderer>();
+                renderer.sprite = sprite;
                 visual.GetComponent<UprightSprite>().Bind(ground, spriteMaterial, Origin);
+                if (wind) wind.CopyTo(renderer);
                 if (!light) continue;
                 // The object's light, raised with the ground it stands on.
                 var copy = UnityEngine.Object.Instantiate(light, root.transform);

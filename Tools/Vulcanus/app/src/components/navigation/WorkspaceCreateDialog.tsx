@@ -153,6 +153,8 @@ export const WorkspaceCreateDialog: React.FC<{
           | 'cutscene'
           | 'object'
           | 'island-element'
+          | 'plant'
+          | 'plant-element'
           | 'building-kit'
           | 'material'
           | 'building'

@@ -7,7 +7,6 @@
   ],
   "edgePriority": 2,
   "tiles": "assets/terrain/GrassTiles.png",
-  "farmable": true,
   "tileWeights": [
     4,
     2,

@@ -2,7 +2,7 @@ import type { EditorSliceCreator } from '../editorSliceCreator';
 import { ToolType, EditorMode, EditorState } from '../../types/editor';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
 import { MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../lib/rockHeights';
-import type { MapRelief } from '../../types/schema';
+import type { MapRelief, RockPieceShape } from '../../types/schema';
 import {
   buildTerrainGridFromLayer,
   findBestMatchingTileWithFallback,
@@ -33,6 +33,13 @@ export interface ToolSlice {
   mountainLevel: number;
   /** The rock type id the rock brushes raise; null for the terrain palette's first. */
   mountainRockType: string | null;
+  /** Standalone rock piece placement & selection settings. */
+  rockPieceShape: RockPieceShape;
+  rockPieceRadius: number;
+  rockPieceHeight: number;
+  rockPieceRotation: number;
+  rockPieceSeed: number;
+  selectedRockPieceId: string | null;
   /** The current map's relief as the level brush stroke being drawn leaves it; null outside a stroke. */
   elevationDraft: MapRelief | null;
   hoveredTile: { x: number; y: number } | null;
@@ -54,6 +61,31 @@ export interface ToolSlice {
   showTerrainOverlay: boolean;
   /** Whether an outdoor map shows through the game's camera instead of the flat top view. */
   showGameView: boolean;
+  /** Active mode in the outdoor Landscape Workshop editor. */
+  outdoorMode: 'select' | 'terrace' | 'rock' | 'ground' | 'water' | 'roads' | 'place';
+  /** Active catalog tab inside the outdoor Place mode. */
+  outdoorPlaceTab: 'buildings' | 'objects' | 'entities' | 'stamps' | 'markers';
+  /** Active tab inside the outdoor right rail. */
+  outdoorRightTab: 'tool' | 'outliner';
+  /** Makes rock and baked buildings translucent so ground hidden behind them stays visible. */
+  outdoorXRay: boolean;
+  /** Draws 1-level terrace contour lines over the ground surface in the game view. */
+  outdoorContours: boolean;
+  /** Draws per-tile walkability overlay derived from terrain, rock, water, ramps, ladders, and buildings. */
+  outdoorWalkability: boolean;
+  /** Scenery placement mode: single click vs randomized scatter brush. */
+  outdoorScatterEnabled: boolean;
+  outdoorScatterRadius: number;
+  outdoorScatterSpacing: number;
+  outdoorScatterCount: number;
+  outdoorScatterSkipRock: boolean;
+  outdoorScatterSkipWater: boolean;
+  /** Selected road path id while editing outdoor roads. */
+  selectedRoadId: string | null;
+  /** Live zoom % reported by MapGameView for the status bar. */
+  outdoorGameZoom: number;
+  /** Live cursor readout reported by MapGameView for the status bar. */
+  outdoorStatusReadout: string;
   mapFullscreen: boolean;
   timePreviewEnabled: boolean;
   timeOfDay: number;
@@ -70,6 +102,21 @@ export interface ToolSlice {
   setShowNavigationCostOverlay: (enabled: boolean) => void;
   setShowTerrainOverlay: (enabled: boolean) => void;
   setShowGameView: (enabled: boolean) => void;
+  setOutdoorMode: (mode: ToolSlice['outdoorMode']) => void;
+  setOutdoorPlaceTab: (tab: ToolSlice['outdoorPlaceTab']) => void;
+  setOutdoorRightTab: (tab: ToolSlice['outdoorRightTab']) => void;
+  setOutdoorXRay: (enabled: boolean) => void;
+  setOutdoorContours: (enabled: boolean) => void;
+  setOutdoorWalkability: (enabled: boolean) => void;
+  setOutdoorScatterEnabled: (enabled: boolean) => void;
+  setOutdoorScatterRadius: (radius: number) => void;
+  setOutdoorScatterSpacing: (spacing: number) => void;
+  setOutdoorScatterCount: (count: number) => void;
+  setOutdoorScatterSkipRock: (skip: boolean) => void;
+  setOutdoorScatterSkipWater: (skip: boolean) => void;
+  selectRoad: (id: string | null) => void;
+  setOutdoorGameZoom: (zoomPercent: number) => void;
+  setOutdoorStatusReadout: (readout: string) => void;
   setMapFullscreen: (enabled: boolean) => void;
   reloadTerrainLayers: () => void;
   setDrawMode: (mode: 'point' | 'rect' | 'circle' | 'line' | 'flood') => void;
@@ -86,6 +133,12 @@ export interface ToolSlice {
   setMountainHardness: (hardness: number) => void;
   setMountainRockType: (id: string) => void;
   setMountainLevel: (level: number) => void;
+  setRockPieceShape: (shape: RockPieceShape) => void;
+  setRockPieceRadius: (radius: number) => void;
+  setRockPieceHeight: (height: number) => void;
+  setRockPieceRotation: (rotation: number) => void;
+  setRockPieceSeed: (seed: number) => void;
+  setSelectedRockPieceId: (id: string | null) => void;
   setElevationDraft: (relief: MapRelief | null) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
@@ -122,13 +175,19 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   mountainHardness: 0.3,
   mountainLevel: 4,
   mountainRockType: null,
+  rockPieceShape: 'stack',
+  rockPieceRadius: 1.2,
+  rockPieceHeight: 4,
+  rockPieceRotation: 0,
+  rockPieceSeed: 1,
+  selectedRockPieceId: null,
   elevationDraft: null,
   hoveredTile: null,
   hoveredWorldPosition: null,
   drawPreview: { isDrawing: false, start: null, end: null },
   polygonPreviewPoints: null,
   tilesetToolMode: 'select',
-  entitySnapMode: 'grid',
+  entitySnapMode: 'pixel',
   showCollisionOverlay: false,
   showTilesetCollisionOverlay: false,
   showTilesetSortPivotOverlay: false,
@@ -136,6 +195,21 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   showNavigationCostOverlay: false,
   showTerrainOverlay: false,
   showGameView: true,
+  outdoorMode: 'select',
+  outdoorPlaceTab: 'objects',
+  outdoorRightTab: 'tool',
+  outdoorXRay: false,
+  outdoorContours: false,
+  outdoorWalkability: false,
+  outdoorScatterEnabled: false,
+  outdoorScatterRadius: 3,
+  outdoorScatterSpacing: 1.5,
+  outdoorScatterCount: 4,
+  outdoorScatterSkipRock: true,
+  outdoorScatterSkipWater: true,
+  selectedRoadId: null,
+  outdoorGameZoom: 100,
+  outdoorStatusReadout: '',
   mapFullscreen: false,
   timePreviewEnabled: false,
   timeOfDay: 0.5,
@@ -193,6 +267,30 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
     set((state) => {
       state.mountainLevel = Math.min(MAX_ROCK_HEIGHT / TEXELS_PER_TILE, Math.max(0, level));
     }),
+  setRockPieceShape: (shape) =>
+    set((state) => {
+      state.rockPieceShape = shape;
+    }),
+  setRockPieceRadius: (radius) =>
+    set((state) => {
+      state.rockPieceRadius = Math.min(6, Math.max(0.3, radius));
+    }),
+  setRockPieceHeight: (height) =>
+    set((state) => {
+      state.rockPieceHeight = Math.min(12, Math.max(0.5, height));
+    }),
+  setRockPieceRotation: (rotation) =>
+    set((state) => {
+      state.rockPieceRotation = rotation;
+    }),
+  setRockPieceSeed: (seed) =>
+    set((state) => {
+      state.rockPieceSeed = Math.max(0, Math.floor(seed));
+    }),
+  setSelectedRockPieceId: (id) =>
+    set((state) => {
+      state.selectedRockPieceId = id;
+    }),
 
   setEntitySnapMode: (mode) =>
     set((state) => {
@@ -225,6 +323,67 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setShowGameView: (enabled) =>
     set((state) => {
       state.showGameView = enabled;
+    }),
+  setOutdoorMode: (mode) =>
+    set((state) => {
+      state.outdoorMode = mode;
+      state.outdoorRightTab = 'tool';
+    }),
+  setOutdoorPlaceTab: (tab) =>
+    set((state) => {
+      state.outdoorPlaceTab = tab;
+    }),
+  setOutdoorRightTab: (tab) =>
+    set((state) => {
+      state.outdoorRightTab = tab;
+    }),
+  setOutdoorXRay: (enabled) =>
+    set((state) => {
+      state.outdoorXRay = enabled;
+    }),
+  setOutdoorContours: (enabled) =>
+    set((state) => {
+      state.outdoorContours = enabled;
+    }),
+  setOutdoorWalkability: (enabled) =>
+    set((state) => {
+      state.outdoorWalkability = enabled;
+    }),
+  setOutdoorScatterEnabled: (enabled) =>
+    set((state) => {
+      state.outdoorScatterEnabled = enabled;
+    }),
+  setOutdoorScatterRadius: (radius) =>
+    set((state) => {
+      state.outdoorScatterRadius = Math.max(0.5, Math.min(12, radius));
+    }),
+  setOutdoorScatterSpacing: (spacing) =>
+    set((state) => {
+      state.outdoorScatterSpacing = Math.max(0.5, Math.min(8, spacing));
+    }),
+  setOutdoorScatterCount: (count) =>
+    set((state) => {
+      state.outdoorScatterCount = Math.max(1, Math.min(20, Math.round(count)));
+    }),
+  setOutdoorScatterSkipRock: (skip) =>
+    set((state) => {
+      state.outdoorScatterSkipRock = skip;
+    }),
+  setOutdoorScatterSkipWater: (skip) =>
+    set((state) => {
+      state.outdoorScatterSkipWater = skip;
+    }),
+  selectRoad: (id) =>
+    set((state) => {
+      state.selectedRoadId = id;
+    }),
+  setOutdoorGameZoom: (zoomPercent) =>
+    set((state) => {
+      state.outdoorGameZoom = zoomPercent;
+    }),
+  setOutdoorStatusReadout: (readout) =>
+    set((state) => {
+      state.outdoorStatusReadout = readout;
     }),
   setMapFullscreen: (enabled) =>
     set((state) => {

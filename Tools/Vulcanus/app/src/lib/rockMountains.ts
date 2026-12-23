@@ -1,8 +1,9 @@
 import type { MapRelief } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import type { GameLight } from './gameLight';
-import type { RockGround } from './rockArt';
+import type { RockGround, RockVegetation } from './rockArt';
 import { ROCK_GRID, type RockSurface } from './rockMesh';
+import { geometryBounds, type BuiltRockPiece } from './rockPieces';
 import { ROCK_TEXELS, ROCK_VALUES } from './standingRocks';
 
 /** A finished rock surface's separate mountains, numbered from 1. */
@@ -147,19 +148,20 @@ const GROUND_AROUND = 2;
 
 /**
  * For each of the surface's mountains, a text that stays the same as long as everything its finished image is made from
- * does: its own shape and rocks, the ones near enough to reach over it or to shade it, the ground painted round it, the
- * rock types and the light. The first entry is empty, as no mountain has number 0.
+ * does: its own shape and rocks, the ones near enough to reach over it or to shade it, the ground and plants painted
+ * round it, the rock types and the light. The first entry is empty, as no mountain has number 0.
  */
-export function mountainKeys(surface: RockSurface, light: GameLight, ground: RockGround | null): string[] {
+export function mountainKeys(surface: RockSurface, light: GameLight, ground: RockGround | null,
+  vegetation: RockVegetation | null = null, pieces: readonly BuiltRockPiece[] = []): string[] {
   const mountains = mountainsOf(surface);
   const { columns, rows, heights, rock } = surface;
   const types = surface.types.length;
-  const heightBits = new Uint32Array(heights.buffer, heights.byteOffset, heights.length);
   const reach = shadowReach(light);
   const shared = JSON.stringify([surface.types, light]);
   return mountains.points.map((points, mountain) => {
     if (!points.length) return '';
-    const { west, south, east, north } = mountainBox(mountains, mountain);
+    const box = mountainBox(mountains, mountain);
+    const { west, south, east, north } = box;
     const hash = new Hash();
     const [x0, x1] = [Math.max(0, west - SLOPE_POINTS - 1), Math.min(columns - 1, east + SLOPE_POINTS + 1)];
     for (let row = Math.max(0, south - SLOPE_POINTS - 1); row <= Math.min(rows - 1, north + SLOPE_POINTS + 1); row++) {
@@ -167,16 +169,7 @@ export function mountainKeys(surface: RockSurface, light: GameLight, ground: Roc
       for (const field of [heights, surface.faces, surface.above, surface.mountains, surface.standing, surface.broadTop, rock]) hash.add(field, from, to);
       for (const field of [surface.weights, surface.wander]) hash.add(field, from * types, to * types);
     }
-    // Rock further off counts where it is high enough to throw its shadow this far.
-    for (let index = 0; index < rock.length; index++) {
-      if (!rock[index]) continue;
-      const column = index % columns;
-      const row = (index - column) / columns;
-      const away = Math.max(west - column, column - east, south - row, row - north) / ROCK_GRID;
-      if (away > heights[index] * reach + 1) continue;
-      hash.number(index);
-      hash.number(heightBits[index]);
-    }
+    addShading(hash, box, surface, reach);
     let [lowest, highest] = [Infinity, -Infinity];
     for (const point of points) {
       const up = heights[point] + Math.floor(point / columns) / ROCK_GRID;
@@ -200,15 +193,86 @@ export function mountainKeys(surface: RockSurface, light: GameLight, ground: Roc
             hash.add(data, at, at + ROCK_VALUES);
           }
         }
-    if (ground) {
-      const { data, width, height } = ground.texture.image as { data: Uint8Array; width: number; height: number };
-      const texels = width / ground.width;
-      const texel = (point: number, off: number, most: number) => Math.min(most, Math.max(0, Math.round((point / ROCK_GRID + off) * texels)));
-      for (let y = texel(south, -GROUND_AROUND, height); y < texel(north, GROUND_AROUND, height); y++)
-        hash.add(data, (y * width + texel(west, -GROUND_AROUND, width)) * 4, (y * width + texel(east, GROUND_AROUND, width)) * 4);
-    }
-    return `${west},${south},${east},${north} ${hash.value} ${ground ? 'on ground' : ''} ${shared}`;
+    addPainted(hash, box, ground, vegetation);
+    return `${west},${south},${east},${north} ${hash.value} ${ground ? 'on ground' : ''} ${shared} ${shadingPieces(box, pieces, reach)}`;
   });
+}
+
+/** How far round a rock placed on its own the painted rock counts for what grows on it, in tiles. */
+const PIECE_AROUND = 7;
+
+/** For each rock placed on its own, a text as `mountainKeys` gives for a mountain. */
+export function pieceKeys(pieces: readonly BuiltRockPiece[], surface: RockSurface | null, light: GameLight, ground: RockGround | null,
+  vegetation: RockVegetation | null): string[] {
+  const reach = shadowReach(light);
+  return pieces.map((built) => {
+    const box = pieceBox(built);
+    const hash = new Hash();
+    if (surface) {
+      const { columns, rows } = surface;
+      const around = PIECE_AROUND * ROCK_GRID;
+      const [x0, x1] = [Math.max(0, Math.floor(box.west) - around), Math.min(columns - 1, Math.ceil(box.east) + around)];
+      if (x0 <= x1)
+        for (let row = Math.max(0, Math.floor(box.south) - around); row <= Math.min(rows - 1, Math.ceil(box.north) + around); row++)
+          for (const field of [surface.heights, surface.mountains]) hash.add(field, row * columns + x0, row * columns + x1 + 1);
+      addShading(hash, box, surface, reach);
+    }
+    addPainted(hash, box, ground, vegetation);
+    return `placed ${hash.value} ${ground ? 'on ground' : ''} ${JSON.stringify([built.piece, built.type, light])} ${shadingPieces(box, pieces, reach)}`;
+  });
+}
+
+/** The outermost points of a mountain or a rock placed on its own, in points of the surface's grid. */
+type Box = ReturnType<typeof mountainBox>;
+
+function pieceBox({ geometry }: BuiltRockPiece): Box {
+  const { minX, maxX, minZ, maxZ } = geometryBounds([geometry]);
+  return { west: minX * ROCK_GRID, east: maxX * ROCK_GRID, south: -maxZ * ROCK_GRID, north: -minZ * ROCK_GRID };
+}
+
+/** Adds the rock that is high enough to throw its shadow as far as the box. */
+function addShading(hash: Hash, { west, south, east, north }: Box, { rock, columns, heights }: RockSurface, reach: number) {
+  const heightBits = new Uint32Array(heights.buffer, heights.byteOffset, heights.length);
+  for (let index = 0; index < rock.length; index++) {
+    if (!rock[index]) continue;
+    const column = index % columns;
+    const row = (index - column) / columns;
+    const away = Math.max(west - column, column - east, south - row, row - north) / ROCK_GRID;
+    if (away > heights[index] * reach + 1) continue;
+    hash.number(index);
+    hash.number(heightBits[index]);
+  }
+}
+
+/** The rocks placed on their own that are high enough to throw their shadow as far as the box, as text. */
+function shadingPieces(box: Box, pieces: readonly BuiltRockPiece[], reach: number) {
+  return JSON.stringify(pieces.filter((built) => {
+    const { west, south, east, north } = pieceBox(built);
+    const away = Math.max(box.west - east, west - box.east, box.south - north, south - box.north) / ROCK_GRID;
+    return away <= (built.piece.baseY + built.piece.height) * reach + 1;
+  }).map(({ piece }) => piece));
+}
+
+/** Adds the ground and the plants painted round the box. */
+function addPainted(hash: Hash, { west, south, east, north }: Box, ground: RockGround | null, vegetation: RockVegetation | null) {
+  const place = (point: number, off: number, perTile: number, most: number) =>
+    Math.min(most, Math.max(0, Math.round((point / ROCK_GRID + off) * perTile)));
+  if (ground) {
+    const { data, width, height } = ground.texture.image as { data: Uint8Array; width: number; height: number };
+    const texels = width / ground.width;
+    for (let y = place(south, -GROUND_AROUND, texels, height); y < place(north, GROUND_AROUND, texels, height); y++)
+      hash.add(data, (y * width + place(west, -GROUND_AROUND, texels, width)) * 4, (y * width + place(east, GROUND_AROUND, texels, width)) * 4);
+  }
+  if (vegetation) {
+    const [wide, high] = [vegetation.width * CELLS_PER_TILE, vegetation.height * CELLS_PER_TILE];
+    for (let y = place(south, -GROUND_AROUND, CELLS_PER_TILE, high); y < place(north, GROUND_AROUND, CELLS_PER_TILE, high); y++)
+      for (let x = place(west, -GROUND_AROUND, CELLS_PER_TILE, wide); x < place(east, GROUND_AROUND, CELLS_PER_TILE, wide); x++)
+        // Stored from the north-west; natural growth is as if nothing was painted.
+        if ((vegetation.values[(high - 1 - y) * wide + x] ?? 1) !== 1) {
+          hash.number(y * wide + x);
+          hash.number(vegetation.values[(high - 1 - y) * wide + x]);
+        }
+  }
 }
 
 /** A short number that differs, for all practical purposes, whenever the values added to it do. */

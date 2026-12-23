@@ -28,6 +28,7 @@ export type WorkspaceDocument =
   | { kind: 'island-planning'; label: string; saveUnitId: 'island-planning' }
   | { kind: 'kit-global'; label: string; saveUnitId: 'kit-global' }
   | { kind: 'island-element'; elementId: string; label: string; saveUnitId: string }
+  | { kind: 'plant' | 'plant-element'; resourceId: string; label: string; saveUnitId: string }
   | { kind: 'island-specification'; specificationId: string; label: string; saveUnitId: string }
   | { kind: 'quest'; questId: string; label: string; saveUnitId: string }
   | { kind: 'object'; objectId: string; label: string; saveUnitId: string }
@@ -215,6 +216,8 @@ export interface WorkspaceProjectSnapshot {
   quests?: import('./quest').Quest[];
   objects?: import('./object').ObjectDefinition[];
   islandElements?: import('../lib/islandPlanningModel').IslandElementDefinition[];
+  plants?: import('../lib/plants').Plant[];
+  plantElements?: import('../lib/plants').PlantElement[];
   islandSpecifications?: import('../lib/islandPlanningModel').IslandSpecification[];
   buildingKits?: import('./building').BuildingKit[];
   materials?: import('../lib/buildings/buildingMaterial').BuildingMaterial[];

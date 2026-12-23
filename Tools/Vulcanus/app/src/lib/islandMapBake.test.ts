@@ -26,6 +26,8 @@ describe('baking a curated Wilderness Island', () => {
     const specification = fixture<IslandSpecification>(
       'island-specifications/wilderness-island.island-specification.json',
     );
+    // Keep this scenery and road comparison on the open island. The building has its own bake test below.
+    specification.intent.requests = specification.intent.requests.filter(({ id }) => id !== 'single_building');
     // The test needs a paved road beside patchy dirt tracks with gaps; the island itself uses game trails.
     const trail = specification.intent.requests.find(({ id }) => id === 'trail')!;
     if (trail.placement.kind !== 'trail' || !trail.placement.roadNetwork)
@@ -52,12 +54,17 @@ describe('baking a curated Wilderness Island', () => {
     const decorations = ['wildflower', 'loose-rock'].map((id) =>
       fixture<ObjectDefinition>(`objects/${id}.object.json`),
     );
+    const obstacles = ['giant-stone', 'loose-stone', 'wild-bush'].map((id) =>
+      fixture<ObjectDefinition>(`objects/${id}.object.json`),
+    );
+    const objects = [object, ...decorations, ...obstacles];
     const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
     const suzanne = fixture<EntityType>('entities/suzanne.entity.json');
     const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
+    const islandTileset = fixture<Tileset>('tilesets/island-scenery.vts');
     const resources = {
       definitions,
-      objectIds: new Set([object, ...decorations].map(({ id }) => id)),
+      objectIds: new Set(objects.map(({ id }) => id)),
       entityIds: new Set([entity.id, suzanne.id]),
       buildings: [],
       buildingExtents: {},
@@ -126,8 +133,8 @@ describe('baking a curated Wilderness Island', () => {
       name: record.name,
       tileSize: 16,
       baseTileset: tileset,
-      tilesets: new Map([[tileset.id, tileset]]),
-      objects: [object, ...decorations],
+      tilesets: new Map([[tileset.id, tileset], [islandTileset.id, islandTileset]]),
+      objects,
       entityTypes: [entity, suzanne],
       buildings: [],
       buildingExtents: {},
@@ -147,8 +154,8 @@ describe('baking a curated Wilderness Island', () => {
       palette: { ...options.palette, 'road:stone_road': 'dark_grass' },
     });
     const scenery = islandSiteScenery(candidate).filter(({ placed }) => placed);
-    const bakedScenery = map.layers.flatMap(({ objectInstances }) => objectInstances ?? [])
-      .filter(({ id }) => id.startsWith('scenery.'));
+    const bakedObjects = map.layers.flatMap(({ objectInstances }) => objectInstances ?? []);
+    const bakedScenery = bakedObjects.filter(({ id }) => id.startsWith('scenery.'));
     expect(bakedScenery).toEqual(scenery.map(({ id, object, position }) => ({
       id,
       objectId: object,
@@ -159,7 +166,7 @@ describe('baking a curated Wilderness Island', () => {
     expect(() => bakeIslandMap(record, {
       ...options,
       palette: { ...options.palette, 'road:stone_road': 'dark_grass' },
-      objects: [object, { ...object, id: decorations[0].id }, decorations[1]],
+      objects: objects.map((entry) => entry === decorations[0] ? { ...object, id: entry.id } : entry),
     })).toThrow(/map object without collision/);
     // Roads lie in their own layer above the ground, which keeps its cover under them.
     const paved = roadGrid.indexOf('road:stone_road');
@@ -171,16 +178,22 @@ describe('baking a curated Wilderness Island', () => {
     expect(ground[row][paved % map.width]).toBe(options.palette[grid[paved] as 'grass']);
     expect(roadLayer.terrainData!.flat().filter((cell) => cell === null).length).toBeGreaterThan(0);
     const spatial = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).spatialPrimitives!;
-    const placeholders = spatial.anchors!.filter(({ tags }) => tags?.includes('island-placeholder'));
-    expect(placeholders.map(({ name }) => name)).toEqual(expect.arrayContaining([
-      'Huge Stone', 'Loose stone', 'Wild bush',
-    ]));
-    expect(placeholders).toHaveLength(candidate.instances.filter(({ request }) =>
-      ['huge_stone', 'stones', 'bushes'].includes(request),
-    ).length);
-    const { anchor } = candidate.instances.find(({ request }) => request === 'huge_stone')!;
-    expect(placeholders.find(({ name }) => name === 'Huge Stone')?.position)
-      .toEqual([(anchor.x + 0.5) * 16, (candidate.height - anchor.y - 0.5) * 16]);
+    expect(spatial.anchors!.some(({ tags }) => tags?.includes('island-placeholder'))).toBe(false);
+    for (const [requestId, object] of [
+      ['huge_stone', obstacles[0]], ['stones', obstacles[1]], ['bushes', obstacles[2]],
+    ] as const) {
+      const placed = bakedObjects.filter(({ objectId }) => objectId === object.id);
+      const planned = candidate.instances.filter(({ request }) => request === requestId);
+      expect(placed).toHaveLength(planned.length);
+      expect(placed.length).toBeGreaterThan(0);
+      for (const instance of planned) {
+        const { x, y } = placed.find(({ id }) => id === instance.id.replace('/', '-'))!;
+        const blocked = object.tiles.filter(({ tileIndex }) => islandTileset.tiles[tileIndex]?.collision?.type === 'full')
+          .map((tile) => ({ x: x / 16 + tile.x, y: candidate.height - 1 - y / 16 - tile.y }));
+        expect(blocked).toEqual(expect.arrayContaining(instance.footprint));
+        expect(blocked).toHaveLength(instance.footprint.length);
+      }
+    }
     // Styled roads export their painted curve: the patchy dirt tracks in several stretches, the paved road in one
     // that runs between the centres of its end tiles.
     // Every island has exactly one Suzanne: a planned site that blocks walking over a 5 x 5 footprint around her anchor
@@ -276,10 +289,8 @@ describe('baking a curated Wilderness Island', () => {
     });
     const roundTrip = deserializeMap(JSON.parse(JSON.stringify(serializeMap(map))));
     expect(roundTrip.layers[0].groundWeights).toEqual(map.layers[0].groundWeights);
-    expect(roundTrip.layers[0].data).toEqual(map.layers[0].data);
-    expect(roundTrip.layers[1].objectInstances?.map(({ objectId }) => objectId)).toContain(
-      object.id,
-    );
+    const objectLayer = roundTrip.layers.find((layer) => layer.kind === 'object');
+    expect(objectLayer?.objectInstances?.map(({ objectId }) => objectId)).toContain(object.id);
     expect(roundTrip.entities.map(({ typeId }) => typeId)).toContain(entity.id);
     const roads = roundTrip.spatialPrimitives!.paths!;
     expect(roads).toHaveLength(3);
@@ -293,7 +304,8 @@ describe('baking a curated Wilderness Island', () => {
       landing.anchor.x * 16 + 8,
       (candidate.height - 1 - landing.anchor.y) * 16 + 8,
     ]);
-    expect(roundTrip.spatialPrimitives!.collisions!.length).toBeGreaterThan(0);
+    // Outdoor maps drop legacy baked cliff collision rectangles; runtime terrain owns cliff collision.
+    expect(roundTrip.spatialPrimitives!.collisions).toBeUndefined();
     expect(roundTrip.relief).toMatchObject({
       levels: candidate.elevation,
       slopes: candidate.slopes,

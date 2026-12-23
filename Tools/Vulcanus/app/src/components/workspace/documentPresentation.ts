@@ -36,6 +36,8 @@ export const documentPresentation: Record<
   'island-planning': { layout: 'canvas', icon: FiSun },
   'island-element': { layout: 'form', icon: FiHexagon },
   'island-specification': { layout: 'canvas', icon: FiSun },
+  plant: { layout: 'canvas', icon: FiLayers },
+  'plant-element': { layout: 'form', icon: FiBox },
   tileset: { layout: 'canvas', icon: FiGrid },
   character: { layout: 'sequence', icon: FiUsers },
   characters: { layout: 'sequence', icon: FiUsers },
@@ -88,6 +90,10 @@ export function documentTitle(document: WorkspaceDocument, state: EditorStore): 
       return state.islandElements.find(({ id }) => id === document.elementId)?.name ?? document.label;
     case 'island-specification':
       return state.islandSpecifications.find(({ id }) => id === document.specificationId)?.name ?? document.label;
+    case 'plant':
+    case 'plant-element':
+      return (document.kind === 'plant' ? state.plants : state.plantElements)
+        .find(({ id }) => id === document.resourceId)?.name ?? document.label;
     case 'building-kit':
       return state.buildingKits.find((k) => k.id === document.kitId)?.name ?? document.label;
     case 'kit-part': {

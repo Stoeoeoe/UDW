@@ -127,6 +127,11 @@ export function documentToHash(document: WorkspaceDocument): string {
       params.set('doc', 'island-element');
       params.set('id', document.elementId);
       break;
+    case 'plant':
+    case 'plant-element':
+      params.set('doc', document.kind);
+      params.set('id', document.resourceId);
+      break;
     case 'island-specification':
       params.set('doc', 'island-specification');
       params.set('id', document.specificationId);
@@ -301,6 +306,10 @@ export function documentFromHash(
   if (doc === 'island-element') {
     const element = snapshot.islandElements?.find(({ id }) => id === params.get('id'));
     return element ? createEditorResourceDocument({ type: doc, id: element.id, name: element.name }) : null;
+  }
+  if (doc === 'plant' || doc === 'plant-element') {
+    const resource = (doc === 'plant' ? snapshot.plants : snapshot.plantElements)?.find(({ id }) => id === params.get('id'));
+    return resource ? createEditorResourceDocument({ type: doc, id: resource.id, name: resource.name }) : null;
   }
   if (doc === 'island-specification') {
     const specification = snapshot.islandSpecifications?.find(({ id }) => id === params.get('id'));

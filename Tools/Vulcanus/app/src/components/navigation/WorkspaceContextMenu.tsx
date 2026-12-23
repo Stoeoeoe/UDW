@@ -62,6 +62,8 @@ interface WorkspaceContextMenuProps {
       | 'quest'
       | 'object'
       | 'island-element'
+      | 'plant'
+      | 'plant-element'
       | 'building-kit'
       | 'material'
       | 'building'
@@ -165,6 +167,8 @@ export const CreateNewResourceDialog: React.FC<{
     | 'cutscene'
     | 'object'
     | 'island-element'
+    | 'plant'
+    | 'plant-element'
     | 'building-kit'
     | 'material'
     | 'building';
@@ -194,6 +198,10 @@ export const CreateNewResourceDialog: React.FC<{
         return useEditorStore.getState().objects.map((object) => object.id);
       case 'island-element':
         return useEditorStore.getState().islandElements.map(({ id }) => id);
+      case 'plant':
+        return store.plants.map(({ id }) => id);
+      case 'plant-element':
+        return store.plantElements.map(({ id }) => id);
       case 'building-kit':
         return useEditorStore.getState().buildingKits.map((kit) => kit.id);
       case 'material':
@@ -261,6 +269,18 @@ export const CreateNewResourceDialog: React.FC<{
           onOpenDocument(createEditorResourceDocument({ type: kind, id: element.id, name }), {
             pin: true,
           });
+          break;
+        }
+        case 'plant': {
+          const plant = await store.addIslandConcept(kind, newPlant(qualifyResourceId(id, store.project?.idPrefix), name));
+          onOpenDocument(createEditorResourceDocument({ type: kind, id: plant.id, name }), { pin: true });
+          break;
+        }
+        case 'plant-element': {
+          const element = await store.addIslandConcept(kind, {
+            id: qualifyResourceId(id, store.project?.idPrefix), name, kind: 'ellipsoid', size: [0.6, 0.3, 0.4],
+          });
+          onOpenDocument(createEditorResourceDocument({ type: kind, id: element.id, name }), { pin: true });
           break;
         }
         case 'object': {
@@ -416,6 +436,8 @@ function buildMenuItems(
       | 'quest'
       | 'object'
       | 'island-element'
+      | 'plant'
+      | 'plant-element'
       | 'building-kit'
       | 'material'
       | 'building'
@@ -436,6 +458,8 @@ function buildMenuItems(
     node.document &&
     resourceKind &&
     resourceKind !== 'island-element' &&
+    resourceKind !== 'plant' &&
+    resourceKind !== 'plant-element' &&
     resourceKind !== 'island-specification',
   );
   const canReveal = canRevealEditorResourceDocument(node.document);
@@ -458,6 +482,8 @@ function buildMenuItems(
             | 'quest'
             | 'object'
             | 'island-element'
+            | 'plant'
+            | 'plant-element'
             | 'building-kit'
             | 'material'
             | 'building'
@@ -636,3 +662,4 @@ function getDocumentResourceId(document: WorkspaceDocument | undefined): string 
 function kindLabel(kind: ResourceKind): string {
   return getEditorResourceTypeLabel(kind);
 }
+import { newPlant } from '../../lib/plants';

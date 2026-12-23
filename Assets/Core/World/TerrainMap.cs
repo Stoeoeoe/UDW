@@ -104,6 +104,7 @@ namespace Core.World
             if (terrain != null)
             {
                 blocked.AddRange(terrain.Water);
+                blocked.AddRange(terrain.SceneryBlockers.Keys);
                 ponds = terrain.PondCount > 0
                     ? scenery.CreatePonds(map.DrawnWater, terrain.PondWater, terrain.PondCount, style.pondMaterial,
                         style.seaProfile, out pondDistances)
@@ -140,6 +141,12 @@ namespace Core.World
             foreach (var standing in source.Buildings)
                 TerrainCollision.CreateBuilding(collision.transform, standing);
             scenery.CreateBlockers(collision.transform, heights, source.Trees, terrain?.Water ?? Array.Empty<Vector2Int>());
+            if (terrain != null)
+                foreach (var (tile, obstacleHeight) in terrain.SceneryBlockers)
+                {
+                    var level = maps.LevelAt(tile.x, tile.y);
+                    Scenery.CreateTileBlocker(collision.transform, tile, "Scenery collision", level - 1, level + obstacleHeight);
+                }
             TerrainCollision.CreateBoundary(collision.transform, maps, -1, heights.TopLevel + 2);
             var layer = LayerMask.NameToLayer(CollisionLayer);
             if (layer < 0)

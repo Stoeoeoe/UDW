@@ -2,14 +2,12 @@
   "id": "base:terrain",
   "edgeWidth": 2.5,
   "edgeRoughness": 1,
-  "tilledTiles": "assets/terrain/TilledTiles.png",
-  "wateredTiles": "assets/terrain/WateredTiles.png",
   "rimTint": "#B8BDDB",
   "beachSlope": 22,
-  "farmlandEdgeTint": "#998C8C",
   "rockTypes": [
     "terrain/limestone.rocktype.json",
-    "terrain/red-volcanic.rocktype.json"
+    "terrain/red-volcanic.rocktype.json",
+    "terrain/sea-boulder.rocktype.json"
   ],
   "surfaces": [
     "terrain/sand.terrain.json",

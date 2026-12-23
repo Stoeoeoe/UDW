@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Map as GameMap } from '../types/schema';
+import type { Map as GameMap, RockPiece } from '../types/schema';
+import { useTerrainStore } from '../store/useTerrainStore';
 import { testMap } from './buildings/mapPlacement.fixture';
 import type { GameLight } from './gameLight';
 import { createFlatRelief } from './mapElevation';
-import { buildRockGeometry, type RockGround } from './rockArt';
+import { buildRockGeometry, type RockGround, type RockVegetation } from './rockArt';
 import { ROCK_GRID, rockSurface } from './rockMesh';
-import { mountainKeys, mountainsOf } from './rockMountains';
+import { mountainKeys, mountainsOf, pieceKeys } from './rockMountains';
+import { buildRockPieces } from './rockPieces';
 import { loadTestRockTypes, rockTypesFor } from './rockType.fixture';
 
 const WIDTH = 32;
@@ -69,6 +71,49 @@ describe('mountainKeys', () => {
 
   it('changes with the light', () => {
     expect(keysOf(twoMountains(2, 2), { ...LIGHT, awayTint: '#ffffff' }).west).not.toBe(keysOf(twoMountains(2, 2)).west);
+  });
+});
+
+/** A rock placed `x` tiles from the west. */
+function placed(x: number, height = 1): RockPiece {
+  const rockTypeId = useTerrainStore.getState().palette!.rockTypes![0].id;
+  return { id: `test:rock-${x}`, x, y: 3, baseY: 0, shape: 'boulder', rockTypeId, radius: 1, height, rotation: 0, seed: 7 };
+}
+
+const built = (...pieces: RockPiece[]) => buildRockPieces(pieces, useTerrainStore.getState().palette!.rockTypes!);
+
+/** The vegetation brush set to `lush` on one tile. */
+function lushAt(tileX: number): RockVegetation {
+  const values = new Array<number>(WIDTH * HEIGHT * 16).fill(1);
+  values[(HEIGHT * 4 - 1 - 3 * 4) * WIDTH * 4 + tileX * 4] = 2;
+  return { values, width: WIDTH, height: HEIGHT };
+}
+
+describe('rock placed on its own and plants painted on rock', () => {
+  beforeEach(loadTestRockTypes);
+
+  it('changes only the mountain a placed rock stands close to', () => {
+    const surface = rockSurface(twoMountains(2, 2))!;
+    const [before, after] = [mountainKeys(surface, LIGHT, null), mountainKeys(surface, LIGHT, null, null, built(placed(7)))];
+    expect(after.map((key, i) => key === before[i])).toEqual([true, false, true]);
+  });
+
+  it('changes only the mountain plants were painted on', () => {
+    const surface = rockSurface(twoMountains(2, 2))!;
+    const [before, after] = [mountainKeys(surface, LIGHT, null), mountainKeys(surface, LIGHT, null, lushAt(3))];
+    expect(after.map((key, i) => key === before[i])).toEqual([true, false, true]);
+  });
+
+  it('keeps a placed rock when something far from it changes', () => {
+    const keys = (west: number, ...pieces: RockPiece[]) => pieceKeys(built(...pieces), rockSurface(twoMountains(west, 2)), LIGHT, null, null);
+    const before = keys(2, placed(17), placed(8));
+    const after = keys(3, placed(17), placed(8, 1.5));
+    expect(after.map((key, i) => key === before[i])).toEqual([true, false]);
+  });
+
+  it('gives a placed rock a key on a map without painted rock', () => {
+    const [low, high] = [1, 2].map((height) => pieceKeys(built(placed(8, height)), null, LIGHT, null, null)[0]);
+    expect(low).not.toBe(high);
   });
 });
 

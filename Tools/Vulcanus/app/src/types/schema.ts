@@ -156,6 +156,7 @@ export interface PropertyInstance {
 }
 
 export interface Map extends NamedEditorResource {
+  format?: 'indoor' | 'outdoor';
   version: number;
   width: number; // Width in tiles
   height: number; // Height in tiles
@@ -172,9 +173,88 @@ export interface Map extends NamedEditorResource {
   metadata?: MapMetadata;
 }
 
+/** Shared location contract on disk for both indoor and outdoor `.vmap` files. */
+export interface MapBase extends NamedEditorResource {
+  version: number;
+  width: number;
+  height: number;
+  metadata?: MapMetadata;
+  anchors: Anchor[];
+  triggers: MapTrigger[];
+  locationLinks: LocationLink[];
+  entities: EntityInstance[];
+  variations?: Variation[];
+}
+
+/** On-disk 2D tile-layer interior map. */
+export interface IndoorMap extends MapBase {
+  format: 'indoor';
+  baseTilesetId?: string;
+  tilesetRefs: string[];
+  floors?: MapFloor[];
+  layers: Layer[];
+  collisions?: MapCollision[];
+}
+
+/** On-disk terrain-first outdoor map (no layers[], no zOrder, no tileData, no floors, no collisions[]). */
+export interface OutdoorMap extends MapBase {
+  format: 'outdoor';
+  relief?: MapRelief;
+  ground?: GroundWeights;
+  water?: WaterData;
+  roads?: RoadPath[];
+  stamps?: StampInstance[];
+  buildings?: BuildingInstance[];
+  objects: MapObjectInstance[];
+  areas?: Area[];
+}
+
+export type StoredMap = IndoorMap | OutdoorMap;
+
+export interface WaterData {
+  bodies: WaterBodyDef[];
+  mask: WaterMask;
+}
+
+/** Outdoor road spline (tile coordinates, y down on disk). */
+export interface RoadPath {
+  id: string;
+  name: string;
+  points: [number, number][];
+  width: number;
+  closed: boolean;
+  terrainId: string;
+  fadesIn?: boolean;
+  fadesOut?: boolean;
+  patchy?: boolean;
+  tags?: string[];
+}
+
 export interface MapFloor {
   id: string;
   name: string;
+}
+
+export type RockPieceShape = 'stack' | 'spire' | 'boulder';
+
+export interface RockPiece {
+  id: string;
+  /** Position in tiles from the south-west corner of the map. */
+  x: number;
+  y: number;
+  /** Base elevation in tiles (world Y). */
+  baseY: number;
+  shape: RockPieceShape;
+  /** Rock type id from terrain palette (e.g. 'base:limestone'). */
+  rockTypeId: string;
+  /** Approximate base radius in tiles. */
+  radius: number;
+  /** Height above baseY in tiles. */
+  height: number;
+  /** Rotation around the vertical axis, in radians. */
+  rotation: number;
+  /** Deterministic shape seed (integer). */
+  seed: number;
 }
 
 /**
@@ -193,6 +273,13 @@ export interface MapRelief {
   rockHeights?: number[];
   /** Each cell's rock type id, in the same order; '' where the rock height is 0. With `rockHeights`, always. */
   rockTypes?: string[];
+  /**
+   * Optional per-cell rock vegetation override at 4×4 cells per tile (row-major from north-west):
+   * 0 = cleared (no scrub/plants), 1 = natural (default), 2 = lush (forced vegetation).
+   */
+  rockVegetation?: number[];
+  /** Standalone procedural rock pieces (sea stacks, spires, boulders) baked into rock.* alongside terrain rock. */
+  rockPieces?: RockPiece[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -251,6 +338,8 @@ export interface Layer {
   definitionId?: string; // Reference to LayerDefinition (if from project template)
   /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
   floor?: string;
+  /** Optional Outliner group name on outdoor maps. */
+  group?: string;
 }
 
 /**
@@ -292,6 +381,7 @@ export interface MapObjectInstance {
   objectId: string; // The placed object (objects/*.object.json)
   x: number; // Pixel X coordinate of the object's top-left origin; may be negative for overhangs
   y: number; // Pixel Y coordinate of the object's top-left origin; may be negative for overhangs
+  group?: string; // Optional Outliner group name on outdoor maps
 }
 
 /** A building placed on a map: its footprint's north-west cell, in tiles. */
@@ -360,6 +450,8 @@ export interface EntityInstance {
   timeScope?: TimeScope;
   /** The floor this belongs to, from the map's floors. Without it, it belongs to every floor. */
   floor?: string;
+  /** Optional Outliner group name on outdoor maps. */
+  group?: string;
 }
 
 export interface TimeScope {

@@ -12,7 +12,7 @@ import {
 } from '@xyflow/react';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
 import { GraphDeleteButton } from '../../common/graph/GraphEditorToolbar';
-import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { FitGraphOnOpen, GraphCanvas } from '../../common/graph/GraphCanvas';
 import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
 import { useGraphEditor } from '../../common/graph/useGraphEditor';
 import { runEditorHistoryCommand } from '../../../store/useEditorStore';
@@ -26,7 +26,6 @@ import {
   type IslandIntent,
   type IslandLandform,
 } from '../../../lib/islandPlanningModel';
-import { FitIslandCanvas } from './IslandGenerationCanvas';
 import { createIslandRequest } from './IslandSchemaForm';
 
 type FeatureNode = Node<
@@ -454,7 +453,7 @@ function CompositionWorkspace({
         isValidConnection={canConnect}
         onConnect={connect}
       >
-        <FitIslandCanvas />
+        <FitGraphOnOpen />
         <Panel position="top-left">
           <Button
             size="xs"

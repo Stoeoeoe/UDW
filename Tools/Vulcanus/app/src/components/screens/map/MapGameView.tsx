@@ -20,18 +20,23 @@ import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { projectGameLight, type GameLight } from '../../../lib/gameLight';
-import { buildRockGeometry, loadRockDetails, rockMaterials, type RockGround } from '../../../lib/rockArt';
-import { ROCK_GRID, rockSurface, type RockSurface } from '../../../lib/rockMesh';
-import { isRockBrush } from '../../../lib/rockHeights';
-import { mountainKeys } from '../../../lib/rockMountains';
+import { buildRockGeometry, loadRockDetails, disposeRockMaterials, rockMaterials, type RockGround, type RockVegetation } from '../../../lib/rockArt';
+import { buildRockPieceGeometry, buildRockPieces, createRockPieceMaterial, ROCK_PIECE_DEFAULTS, type BuiltRockPiece } from '../../../lib/rockPieces';
+import { ROCK_GRID, rockSurface, SEA_TOP, type RockSurface } from '../../../lib/rockMesh';
+import type { RockType } from '../../../lib/rockTypes';
+import { isRockBrush, TEXELS_PER_TILE } from '../../../lib/rockHeights';
+import { mountainKeys, pieceKeys } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
 import { RockBaker, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { loadGroundPalette } from '../../../lib/groundArt';
 import type { GroundPalette } from '../../../lib/groundPaint';
 import { MapGroundTexture, type GroundBlock } from '../../../lib/mapGroundTexture';
-import { CaptionText } from '../../common/Typography';
-import type { Map as GameMap } from '../../../types/schema';
+import { ZoomControls } from '../../common/ZoomControls';
+import { getWaterBitmap } from '../../../lib/waterMaskCache';
+import { isRoadPath, isOutdoorMap } from './outdoor/outdoorModes';
+import { computeOutdoorWalkability } from './outdoor/walkability';
+import type { Map as GameMap, Path, RockPiece } from '../../../types/schema';
 import type { MapToolInput } from './useMapTools';
 import type { EditorState } from '../../../types/editor';
 import type { Building } from '../../../types/building';
@@ -46,6 +51,7 @@ const BRUSH_TOOLS = new Set([
   'elevationFlatten',
   'elevationSetLevel',
   'elevationSmooth',
+  'elevationVegetation',
   'elevationRamp',
   'elevationLadder',
   'elevationErase',
@@ -78,6 +84,7 @@ const GAME_VIEW_TOOLS = new Set([
   'anchorPlace',
   'triggerPlace',
   'triggerPolygon',
+  'elevationPiece',
 ]);
 
 function worksInGameView(state: Pick<EditorState, 'activeTool' | 'selectedLayerId'> & { currentMap: GameMap | null }) {
@@ -105,18 +112,19 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const terrainPalette = useTerrainStore((state) => state.palette);
   const rockTypes = terrainPalette?.rockTypes;
   const latestMap = useMemo(() => {
-    if (savedMap?.relief?.rockHeights && !rockTypes) return null;
+    if ((savedMap?.relief?.rockHeights || savedMap?.relief?.rockPieces?.length) && !rockTypes) return null;
     return savedMap && elevationDraft ? { ...savedMap, relief: elevationDraft } : savedMap;
   }, [savedMap, elevationDraft, rockTypes]);
   const activeTool = useEditorStore((state) => state.activeTool);
   // Finishing the rock and the ground takes too long to keep up with a brush stroke. Until no stroke has changed the
   // elevation for a moment, the view keeps both as they were last finished and draws a sketch of the changed mountains.
   const [settledMap, setSettledMap] = useState<GameMap | null>(null);
-  const sketching = (activeTool === 'elevationBrush' || isRockBrush(activeTool)) && !!latestMap?.relief && settledMap?.id === latestMap.id
+  const shapingRock = isRockBrush(activeTool) && activeTool !== 'elevationVegetation';
+  const sketching = (activeTool === 'elevationBrush' || shapingRock) && !!latestMap?.relief && settledMap?.id === latestMap.id
     && settledMap.relief !== latestMap.relief;
   const map = sketching ? settledMap : latestMap;
   // The rock brushes leave the terrain under the rock alone.
-  const terrainMap = isRockBrush(activeTool) ? map : latestMap;
+  const terrainMap = shapingRock ? map : latestMap;
   useEffect(() => {
     if (sketching && elevationDraft) return;
     const timer = setTimeout(() => setSettledMap(latestMap), sketching ? ROCK_SETTLE_DELAY : 0);
@@ -136,6 +144,14 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const terrainTypes = useEditorStore((state) => state.terrainTypes);
   const tileSize = useEditorStore((state) => state.project?.tileSize ?? DEFAULT_TILE_SIZE);
   const brushRadius = useEditorStore((state) => {
+    if (
+      state.outdoorMode === 'place' &&
+      state.outdoorPlaceTab === 'objects' &&
+      state.outdoorScatterEnabled &&
+      state.selectedObjectId
+    ) {
+      return state.outdoorScatterRadius;
+    }
     const layer = state.currentMap?.layers.find(({ id }) => id === state.selectedLayerId);
     const groundBrush =
       state.activeTool === 'terrain' &&
@@ -150,6 +166,16 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const setHoveredTile = useEditorStore((state) => state.setHoveredTile);
   const setShowGameView = useEditorStore((state) => state.setShowGameView);
   const selectedLayerId = useEditorStore((state) => state.selectedLayerId);
+  const outdoorXRay = useEditorStore((state) => state.outdoorXRay);
+  const outdoorContours = useEditorStore((state) => state.outdoorContours);
+  const outdoorWalkability = useEditorStore((state) => state.outdoorWalkability);
+  const outdoorMode = useEditorStore((state) => state.outdoorMode);
+  const outdoorScatterEnabled = useEditorStore((state) => state.outdoorScatterEnabled);
+  const entitySnapMode = useEditorStore((state) => state.entitySnapMode);
+  const selectedRoadId = useEditorStore((state) => state.selectedRoadId);
+  const outdoorGameZoom = useEditorStore((state) => state.outdoorGameZoom);
+  const setOutdoorGameZoom = useEditorStore((state) => state.setOutdoorGameZoom);
+  const setOutdoorStatusReadout = useEditorStore((state) => state.setOutdoorStatusReadout);
   const opened = useRef(false);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<GameViewRenderer | null>(null);
@@ -224,9 +250,10 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     };
   }, [setHoveredTile, input]);
 
-  // Choosing a tool that only works in the flat view switches to it; the tool shown when the view opens stays.
+  // Outdoor maps stay in the game camera view; only indoor maps use the flat view.
   useEffect(() => {
-    if (opened.current && !worksInGameView(useEditorStore.getState())) setShowGameView(false);
+    const state = useEditorStore.getState();
+    if (opened.current && !isOutdoorMap(state.currentMap) && !worksInGameView(state)) setShowGameView(false);
     opened.current = true;
   }, [activeTool, selectedLayerId, setShowGameView]);
 
@@ -290,14 +317,30 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const light = useMemo(() => projectGameLight(project), [project]);
   // The same surface while only other things on the map change, so the rock is not built and baked again for them.
   const surface = map && rockSurface(map);
-  const rock = useMemo(() => surface && new MountainParts(surface, mountainKeys(surface, light, rockGround)), [surface, light, rockGround]);
+  const pieceMeshes = useMemo<BuiltRockPiece[]>(
+    () => (map?.relief?.rockPieces?.length && rockTypes ? buildRockPieces(map.relief.rockPieces, rockTypes) : []),
+    [map?.relief?.rockPieces, rockTypes],
+  );
+  useEffect(() => () => {
+    for (const { geometry } of pieceMeshes) geometry.dispose();
+  }, [pieceMeshes]);
+  const vegetationValues = map?.relief?.rockVegetation;
+  const [mapWidth, mapHeight] = [map?.width ?? 0, map?.height ?? 0];
+  const rockVegetation = useMemo<RockVegetation | null>(
+    () => (vegetationValues ? { values: vegetationValues, width: mapWidth, height: mapHeight } : null),
+    [vegetationValues, mapWidth, mapHeight],
+  );
+  const rock = useMemo(
+    () => (surface || pieceMeshes.length ? new RockParts(surface, rockGround, rockVegetation, pieceMeshes, light) : null),
+    [surface, pieceMeshes, light, rockGround, rockVegetation],
+  );
   useEffect(() => () => rock?.dispose(), [rock]);
   const [rockDetails, setRockDetails] = useState<{ sprites: string; textures: THREE.Texture[] } | null>(null);
   useEffect(() => {
     if (!rock) return;
     let current = true;
-    loadRockDetails(rock.surface.types).then(
-      (textures) => current && setRockDetails({ sprites: detailSprites(rock.surface), textures }),
+    loadRockDetails(rock.types).then(
+      (textures) => current && setRockDetails({ sprites: detailSprites(rock.types), textures }),
       (error: unknown) => console.error('The game view cannot load the rock art:', error),
     );
     return () => {
@@ -307,18 +350,36 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const [baked, setBaked] = useState<ReadonlyMap<string, BakedRock>>(new Map());
   const latestBaked = useRef(baked);
   const baker = useMemo(() => new RockBaker(), []);
+  // Live cell overlay while the Veg brush is active: green = lush (2), coral red = cleared (0), untouched = transparent.
+  useEffect(() => {
+    if (!rock?.surface || !latestMap || activeTool !== 'elevationVegetation') {
+      view.current?.setVegetationOverlay(null);
+      return;
+    }
+    const values = elevationDraft?.rockVegetation ?? latestMap.relief?.rockVegetation;
+    if (!values) {
+      view.current?.setVegetationOverlay(null);
+      return;
+    }
+    view.current?.setVegetationOverlay({
+      geometry: rock.painted('all'),
+      values,
+      width: latestMap.width,
+      height: latestMap.height,
+    });
+  }, [rock, latestMap, activeTool, elevationDraft]);
   useEffect(() => {
     if (!rock || elevationDraft || sketching) return;
     let current = true;
     const bakeChanged = async () => {
-      for (let mountain = 1; mountain < rock.keys.length; mountain++) {
-        if (latestBaked.current.has(rock.keys[mountain])) continue;
-        const result = await baker.bake(rock.geometry(mountain), rock.surface, light, rockGround, mountain);
+      for (let part = 1; part < rock.keys.length; part++) {
+        if (latestBaked.current.has(rock.keys[part])) continue;
+        const result = await baker.bake(rock.part(part), rock, light);
         if (!current) return disposeBakedRock(result);
         const kept = [...latestBaked.current].filter(([key]) => rock.keys.includes(key));
-        latestBaked.current = new Map([...kept, [rock.keys[mountain], result]]);
+        latestBaked.current = new Map([...kept, [rock.keys[part], result]]);
         setBaked(latestBaked.current);
-        // Lets the editor draw and take input between two mountains.
+        // Lets the editor draw and take input between two bakes.
         await new Promise((resolve) => setTimeout(resolve));
         if (!current) return;
       }
@@ -330,11 +391,11 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       current = false;
       clearTimeout(timer);
     };
-  }, [rock, elevationDraft, sketching, light, rockGround, baker]);
+  }, [rock, elevationDraft, sketching, light, baker]);
   useEffect(() => {
-    const details = rock && rockDetails?.sprites === detailSprites(rock.surface) ? rockDetails.textures : null;
-    view.current?.showRock(rock, details, baked, light, rockGround);
-  }, [rock, rockDetails, baked, light, rockGround]);
+    const details = rock && rockDetails?.sprites === detailSprites(rock.types) ? rockDetails.textures : null;
+    view.current?.showRock(rock, details, baked, light);
+  }, [rock, rockDetails, baked, light]);
   // The bakes no longer shown.
   useEffect(() => () => {
     for (const [key, bake] of baked) if (latestBaked.current.get(key) !== bake) disposeBakedRock(bake);
@@ -344,6 +405,58 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     baker.dispose();
   }, [baker]);
   useEffect(() => view.current?.showSketch(sketch), [sketch]);
+
+  // Ghost preview & selection ring for standalone rock pieces.
+  const rockPieceShape = useEditorStore((state) => state.rockPieceShape);
+  const rockPieceRadius = useEditorStore((state) => state.rockPieceRadius);
+  const rockPieceHeight = useEditorStore((state) => state.rockPieceHeight);
+  const rockPieceRotation = useEditorStore((state) => state.rockPieceRotation);
+  const rockPieceSeed = useEditorStore((state) => state.rockPieceSeed);
+  const selectedRockPieceId = useEditorStore((state) => state.selectedRockPieceId);
+  const mountainRockType = useEditorStore((state) => state.mountainRockType);
+  useEffect(() => {
+    if (!latestMap || activeTool !== 'elevationPiece') {
+      view.current?.setRockPieceOverlay(null, null);
+      return;
+    }
+    const selected = latestMap.relief?.rockPieces?.find((p) => p.id === selectedRockPieceId) ?? null;
+    let ghost: RockPiece | null = null;
+    if (hover && !selected) {
+      const x = hover.x / tileSize;
+      const north = latestMap.height - hover.y / tileSize;
+      const tx = Math.floor(hover.x / tileSize);
+      const ty = Math.floor(hover.y / tileSize);
+      const level = latestMap.relief?.levels[(latestMap.height - 1 - ty) * latestMap.width + tx] ?? 0;
+      const baseY = level < 0 ? SEA_TOP - ROCK_PIECE_DEFAULTS[rockPieceShape].sink : level;
+      const rockTypeId = mountainRockType ?? rockTypes?.[0]?.id ?? 'base:limestone';
+      ghost = {
+        id: '__ghost__',
+        x,
+        y: north,
+        baseY,
+        shape: rockPieceShape,
+        rockTypeId,
+        radius: rockPieceRadius,
+        height: rockPieceHeight,
+        rotation: rockPieceRotation,
+        seed: rockPieceSeed,
+      };
+    }
+    view.current?.setRockPieceOverlay(selected, ghost);
+  }, [
+    latestMap,
+    activeTool,
+    hover,
+    tileSize,
+    selectedRockPieceId,
+    rockPieceShape,
+    rockPieceRadius,
+    rockPieceHeight,
+    rockPieceRotation,
+    rockPieceSeed,
+    mountainRockType,
+    rockTypes,
+  ]);
 
   // The bakes go with the view.
   const shownBakes = useRef(bakes);
@@ -394,9 +507,16 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     if (tools.activeTool === 'buildingPlace' && building) requestBakes([building]);
     const buildingRefused =
       !!building && !!currentMap && (!!variationId || !!placementRefusal(maps, currentMap, building));
-    const preview = buildToolPreview(map, sources, buildings, bakes, { ...tools, hoveredTile: tile, buildingRefused });
+    const preview = buildToolPreview(map, sources, buildings, bakes, {
+      ...tools,
+      hoveredTile: tile,
+      hoveredWorldPosition: hover,
+      entitySnapMode,
+      hideObjectGhost: outdoorScatterEnabled && tools.activeTool === 'objectPlace',
+      buildingRefused,
+    });
     view.current?.setPreview(preview, keptGeometries);
-  }, [map, sources, buildings, bakes, keptGeometries, tools, hoveredX, hoveredY, maps, currentMap, variationId, requestBakes]);
+  }, [map, sources, buildings, bakes, keptGeometries, tools, hoveredX, hoveredY, hover, entitySnapMode, outdoorScatterEnabled, maps, currentMap, variationId, requestBakes]);
 
   const terrainTools = useEditorStore(
     useShallow((state) => {
@@ -432,26 +552,67 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     view.current?.setOverlay(lines);
   }, [terrainMap, hover, tileSize, brushRadius, setHoveredTile, heightAt]);
 
+  useEffect(() => {
+    view.current?.setXRay(outdoorXRay);
+  }, [outdoorXRay, baked, rock, map, bakes]);
+
+  useEffect(() => {
+    if (!terrainMap || !outdoorContours) {
+      view.current?.setContours([]);
+      return;
+    }
+    view.current?.setContours(buildContourSegments(terrainMap));
+  }, [terrainMap, outdoorContours]);
+
+  useEffect(() => {
+    if (!terrainMap || !outdoorWalkability) {
+      view.current?.setWalkability(null);
+      return;
+    }
+    view.current?.setWalkability(buildWalkabilityGeometry(terrainMap, buildings, tileSize, heightAt));
+  }, [terrainMap, outdoorWalkability, buildings, tileSize, heightAt, waterPaintRevision]);
+
+  useEffect(() => {
+    if (!terrainMap) {
+      view.current?.setWaterBodyOverlay(null, 0);
+      return;
+    }
+    const overlay = buildWaterBodyOverlay(terrainMap, tileSize);
+    view.current?.setWaterBodyOverlay(overlay, outdoorMode === 'water' ? 0.55 : 0.25);
+    // waterPaintRevision tracks in-progress strokes on the water bitmap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terrainMap, tileSize, outdoorMode, waterPaintRevision]);
+
+  const mapPaths = currentMap?.spatialPrimitives?.paths;
+  useEffect(() => {
+    if (!terrainMap || outdoorMode !== 'roads') {
+      view.current?.setRoadOverlay(null);
+      return;
+    }
+    const roads = (mapPaths ?? []).filter(isRoadPath);
+    view.current?.setRoadOverlay({ roads, selectedRoadId, mapHeight: terrainMap.height, heightAt });
+  }, [terrainMap, outdoorMode, mapPaths, selectedRoadId, heightAt]);
+
   const readout = terrainMap && hover ? describePoint(terrainMap, hover, tileSize, terrainTypes) : '';
+  useEffect(() => {
+    setOutdoorStatusReadout(readout);
+    return () => setOutdoorStatusReadout('');
+  }, [readout, setOutdoorStatusReadout]);
+
+  useEffect(() => {
+    view.current?.setOnZoomChange(setOutdoorGameZoom);
+    return () => view.current?.setOnZoomChange(null);
+  }, [setOutdoorGameZoom]);
+
   return (
     <Box position="absolute" inset={0}>
       <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />
-      {readout && (
-        <CaptionText
-          position="absolute"
-          left={2}
-          bottom={2}
-          px={2}
-          py={1}
-          borderRadius="md"
-          bg="blackAlpha.700"
-          fontSize="xs"
-          color="gray.100"
-          pointerEvents="none"
-        >
-          {readout}
-        </CaptionText>
-      )}
+      <ZoomControls
+        zoomPercent={outdoorGameZoom}
+        onZoomIn={() => view.current?.zoomBy(1)}
+        onZoomOut={() => view.current?.zoomBy(-1)}
+        onReset={() => view.current?.fitView()}
+      />
     </Box>
   );
 };
@@ -492,7 +653,7 @@ function brushRing(map: GameMap, hover: WorldPoint, tileSize: number, radius: nu
   });
 }
 
-/** Tile, height and ground under the cursor for the readout. */
+/** Tile, height, rock height, and ground material under the cursor for the status readout. */
 function describePoint(
   map: GameMap,
   hover: WorldPoint,
@@ -503,10 +664,15 @@ function describePoint(
   const y = Math.floor(hover.y / tileSize);
   const level = map.relief?.levels[(map.height - 1 - y) * map.width + x] ?? 0;
   const parts = [`Tile ${x}, ${y}`, level < 0 ? `Depth ${-level}` : `Level ${level}`];
+  const cellSize = tileSize / CELLS_PER_TILE;
+  const cell = Math.floor(hover.y / cellSize) * map.width * CELLS_PER_TILE + Math.floor(hover.x / cellSize);
+  const rockHeight = map.relief?.rockHeights?.[cell] ?? 0;
+  if (rockHeight > 0) {
+    const rockType = map.relief?.rockTypes?.[cell];
+    parts.push(`Rock ${(rockHeight / TEXELS_PER_TILE).toFixed(1)}${rockType ? ` (${rockType.split(':').pop()})` : ''}`);
+  }
   const ground = map.layers.find((layer) => usesGroundWeights(map, layer));
   if (ground?.groundWeights && level >= 0) {
-    const cellSize = tileSize / CELLS_PER_TILE;
-    const cell = Math.floor(hover.y / cellSize) * map.width * CELLS_PER_TILE + Math.floor(hover.x / cellSize);
     let heaviest: { terrainId: string; weight: number } | null = null;
     for (const { terrainId, weights } of ground.groundWeights.materials)
       if (weights[cell] > (heaviest?.weight ?? 0)) heaviest = { terrainId, weight: weights[cell] };
@@ -518,6 +684,113 @@ function describePoint(
   return parts.join(' · ');
 }
 
+/** 1-level terrace contour segments along edges where adjacent tiles differ in ground height. */
+function buildContourSegments(map: GameMap): THREE.Vector3[] {
+  const levels = map.relief?.levels;
+  if (!levels) return [];
+  const { width, height } = map;
+  const segments: THREE.Vector3[] = [];
+  const lift = OVERLAY_LIFT + 0.015;
+  for (let north = 0; north < height; north++) {
+    for (let x = 0; x < width; x++) {
+      const h = levels[north * width + x];
+      if (x + 1 < width && levels[north * width + (x + 1)] !== h) {
+        const top = Math.max(h, levels[north * width + (x + 1)]) + lift;
+        segments.push(new THREE.Vector3(x + 1, top, -north), new THREE.Vector3(x + 1, top, -(north + 1)));
+      }
+      if (north + 1 < height && levels[(north + 1) * width + x] !== h) {
+        const top = Math.max(h, levels[(north + 1) * width + x]) + lift;
+        segments.push(new THREE.Vector3(x, top, -(north + 1)), new THREE.Vector3(x + 1, top, -(north + 1)));
+      }
+    }
+  }
+  return segments;
+}
+
+/** Single batched mesh of translucent per-tile walkability quads lifted just above the ground surface. */
+function buildWalkabilityGeometry(
+  map: GameMap,
+  buildings: readonly Building[],
+  tileSize: number,
+  heightAt: HeightAt,
+): THREE.BufferGeometry {
+  const { width, height } = map;
+  const grid = computeOutdoorWalkability(map, buildings, tileSize);
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const lift = OVERLAY_LIFT + 0.02;
+  const pad = 0.05;
+  const cWalk = new THREE.Color(0x22c55e);
+  const cAccess = new THREE.Color(0xfacc15);
+  const cBlock = new THREE.Color(0xef4444);
+
+  let vert = 0;
+  for (let y = 0; y < height; y++) {
+    const north = height - 1 - y;
+    for (let x = 0; x < width; x++) {
+      const kind = grid[y * width + x];
+      const color = kind === 'walkable' ? cWalk : kind === 'ramp' || kind === 'ladder' ? cAccess : cBlock;
+      const x0 = x + pad;
+      const x1 = x + 1 - pad;
+      const n0 = north + pad;
+      const n1 = north + 1 - pad;
+      const y00 = heightAt(x0, n0) + lift;
+      const y10 = heightAt(x1, n0) + lift;
+      const y11 = heightAt(x1, n1) + lift;
+      const y01 = heightAt(x0, n1) + lift;
+      positions.push(x0, y00, -n0, x1, y10, -n0, x1, y11, -n1, x0, y01, -n1);
+      for (let i = 0; i < 4; i++) colors.push(color.r, color.g, color.b);
+      indices.push(vert, vert + 1, vert + 2, vert, vert + 2, vert + 3);
+      vert += 4;
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+/** Pixel-accurate RGBA texture colouring each water body with its swatch colour so bodies read distinctly. */
+function buildWaterBodyOverlay(map: GameMap, tileSize: number): { texture: THREE.DataTexture; width: number; height: number } | null {
+  const layers = map.layers.filter((layer) => layer.kind === 'water' && layer.visible !== false && layer.waterBodies?.length);
+  if (layers.length === 0) return null;
+  const pxW = map.width * tileSize;
+  const pxH = map.height * tileSize;
+  const rgba = new Uint8Array(pxW * pxH * 4);
+  let hasPixels = false;
+
+  for (const layer of layers) {
+    if (!layer.waterMask) continue;
+    const bitmap = getWaterBitmap(layer.id, layer.waterMask);
+    for (let y = 0; y < pxH; y++) {
+      // Texture row 0 is south (bottom) to match the Three.js plane UVs.
+      const srcRow = (pxH - 1 - y) * pxW;
+      const dstRow = y * pxW;
+      for (let x = 0; x < pxW; x++) {
+        const value = bitmap[srcRow + x];
+        if (!value) continue;
+        const hex = waterBodyColor(value - 1);
+        const at = (dstRow + x) * 4;
+        rgba[at] = (hex >> 16) & 0xff;
+        rgba[at + 1] = (hex >> 8) & 0xff;
+        rgba[at + 2] = hex & 0xff;
+        rgba[at + 3] = 255;
+        hasPixels = true;
+      }
+    }
+  }
+
+  if (!hasPixels) return null;
+  const texture = new THREE.DataTexture(rgba, pxW, pxH, THREE.RGBAFormat);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.needsUpdate = true;
+  return { texture, width: map.width, height: map.height };
+}
+
 /** Whether rock stands on the block of tiles or within two tiles of it. */
 function rockNear({ rock, columns, rows }: RockSurface, [x, y, width, height]: GroundBlock) {
   for (let row = Math.max(0, (y - 2) * ROCK_GRID); row <= Math.min(rows - 1, (y + height + 2) * ROCK_GRID); row++)
@@ -527,22 +800,49 @@ function rockNear({ rock, columns, rows }: RockSurface, [x, y, width, height]: G
 }
 
 /** The rock types' detail sprites, which the loaded textures are in the order of. */
-function detailSprites({ types }: RockSurface) {
+function detailSprites(types: readonly RockType[]) {
   return types.map(({ detail }) => detail).join('\n');
 }
 
-/** A finished rock surface's mountains, each with its key (`mountainKeys`) and, once asked for, its geometry. */
-class MountainParts {
-  private readonly geometries = new Map<number, THREE.BufferGeometry>();
+/**
+ * A map's finished rock and what it is baked from, in parts that are drawn and baked each on its own: the mountains by
+ * their numbers, from 1, then the rocks placed on their own. Each part has its key (`mountainKeys`, `pieceKeys`) and,
+ * once asked for, its geometry.
+ */
+class RockParts {
+  readonly keys: readonly string[];
+  /** The rock types shown: the painted rock's in its order, then the placed rocks' others. */
+  readonly types: readonly RockType[];
+  private readonly mountains: number;
+  private readonly geometries = new Map<number | 'all', THREE.BufferGeometry>();
 
-  constructor(readonly surface: RockSurface, readonly keys: readonly string[]) {}
+  constructor(readonly surface: RockSurface | null, readonly ground: RockGround | null, readonly vegetation: RockVegetation | null,
+    readonly pieces: readonly BuiltRockPiece[], light: GameLight) {
+    const mountains = surface ? mountainKeys(surface, light, ground, vegetation, pieces) : [''];
+    this.mountains = mountains.length - 1;
+    this.keys = [...mountains, ...pieceKeys(pieces, surface, light, ground, vegetation)];
+    this.types = [...new Map([...(surface?.types ?? []), ...pieces.map(({ type }) => type)].map((type) => [type.id, type])).values()];
+  }
 
-  geometry(mountain: number) {
-    const geometry = this.geometries.get(mountain) ?? buildRockGeometry(this.surface, mountain);
+  /** What `RockBaker` draws as the rock's painted surface. */
+  get rock() {
+    return this.surface;
+  }
+
+  part(number: number): { geometry: THREE.BufferGeometry; mountain?: number; piece?: BuiltRockPiece } {
+    if (number <= this.mountains) return { geometry: this.painted(number), mountain: number };
+    const piece = this.pieces[number - this.mountains - 1];
+    return { geometry: piece.geometry, piece };
+  }
+
+  /** The geometry of one mountain, or of all the painted rock. */
+  painted(mountain: number | 'all') {
+    const geometry = this.geometries.get(mountain) ?? buildRockGeometry(this.surface!, mountain === 'all' ? undefined : mountain);
     this.geometries.set(mountain, geometry);
     return geometry;
   }
 
+  /** Frees the mountains' geometries; the placed rocks' are the caller's. */
   dispose() {
     for (const geometry of this.geometries.values()) geometry.dispose();
     this.geometries.clear();
@@ -569,21 +869,42 @@ class GameViewRenderer {
   private groundMaterial: THREE.MeshBasicMaterial | null = null;
   private readonly terrain = new THREE.Mesh(new THREE.BufferGeometry(), [this.flatMaterial, this.flatMaterial]);
   private readonly overlay = new THREE.Group();
-  /** The mountains shown, a child of the terrain so they pick as ground. */
+  /** The rock shown, a child of the terrain so they pick as ground. */
   private readonly rock = new THREE.Group();
-  /** Each mountain's meshes, by its number: its baked one, or one per rock type while it is drawn live. */
-  private mountains: THREE.Mesh[][] = [];
+  /** Each part's meshes, by its number in `RockParts`: its baked one, or one per rock type while it is drawn live. */
+  private rockMeshes: THREE.Mesh[][] = [];
   private bakedMaterials = new Map<BakedRock, THREE.Material>();
   /** The materials mountains were last drawn live with, and what they were made from. */
-  private live: { from: unknown[]; materials: THREE.Material[] } | null = null;
+  private live: { from: unknown[]; materials: THREE.ShaderMaterial[] } | null = null;
+  private livePieces: THREE.Material[] = [];
   /** The mountains an elevation brush changed, drawn in place of the finished ones. */
   private sketch: RockSketch | null = null;
   private readonly sketchMesh = new THREE.Mesh(new THREE.BufferGeometry(), this.flatMaterial);
   private placed = new THREE.Group();
   private preview = new THREE.Group();
   private terrainPreview = new THREE.Group();
+  private walkabilityMesh: THREE.Mesh | null = null;
+  private waterBodyOverlayMesh: THREE.Mesh | null = null;
+  private vegetationOverlayMesh: THREE.Mesh | null = null;
+  private contourGroup = new THREE.Group();
+  private roadOverlay = new THREE.Group();
+  private roadHandles: THREE.Mesh[] = [];
+  private draggingRoadHandle: { roadId: string; index: number } | null = null;
+  private pieceHitGroup = new THREE.Group();
+  private pieceOverlayGroup = new THREE.Group();
+  private draggingPiece: {
+    id: string;
+    layerId: string;
+    mapId: string;
+    previous: NonNullable<GameMap['relief']>;
+    offsetX: number;
+    offsetY: number;
+    moved: boolean;
+  } | null = null;
   private keptGeometries: ReadonlySet<THREE.BufferGeometry> = new Set();
   private previewKept: ReadonlySet<THREE.BufferGeometry> = new Set();
+  private xRayEnabled = false;
+  private onZoomChange: ((percent: number) => void) | null = null;
   /** Whether a tool's press is held. */
   private toolHeld = false;
   /**
@@ -619,7 +940,7 @@ class GameViewRenderer {
     host.appendChild(canvas);
     this.setCursor();
     this.terrain.add(this.rock);
-    this.scene.add(this.terrain, this.placed, this.preview, this.terrainPreview, this.overlay);
+    this.scene.add(this.terrain, this.placed, this.preview, this.terrainPreview, this.contourGroup, this.roadOverlay, this.pieceHitGroup, this.pieceOverlayGroup, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
       if (this.fitted) this.fit();
@@ -646,6 +967,7 @@ class GameViewRenderer {
     geometry.addGroup(mesh.topIndices, mesh.indices.length - mesh.topIndices, 1);
     this.terrain.geometry.dispose();
     this.terrain.geometry = geometry;
+    if (this.waterBodyOverlayMesh) this.waterBodyOverlayMesh.geometry = geometry;
     // Depth runs along north and down; keep the whole map between the camera's near and far planes.
     this.depthOffset = map.height + 40;
     const opened = this.map?.id !== map.id;
@@ -674,25 +996,46 @@ class GameViewRenderer {
    * the caller's.
    */
   showRock(
-    rock: MountainParts | null,
+    rock: RockParts | null,
     details: THREE.Texture[] | null,
     baked: ReadonlyMap<string, BakedRock>,
     light: GameLight,
-    ground: RockGround | null,
   ) {
+    // Invisible meshes for selecting and dragging the rocks placed on their own.
+    for (const child of this.pieceHitGroup.children as THREE.Mesh[]) (child.material as THREE.Material).dispose();
+    this.pieceHitGroup.clear();
+    for (const { piece, geometry } of rock?.pieces ?? []) {
+      const hit = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ visible: false }));
+      hit.userData = { rockPieceId: piece.id };
+      this.pieceHitGroup.add(hit);
+    }
     const retired: THREE.Material[] = [];
-    const liveMaterials = (surface: RockSurface, textures: THREE.Texture[]) => {
-      const from = [surface, textures, light, ground];
+    let retiredLive: THREE.ShaderMaterial[] = [];
+    const liveMaterials = ({ surface, ground, vegetation, types }: RockParts, textures: THREE.Texture[]) => {
+      const from = [surface, textures, light, ground, vegetation];
       if (this.live?.from.every((part, i) => part === from[i])) return this.live.materials;
-      retired.push(...(this.live?.materials ?? []));
-      this.live = { from, materials: rockMaterials(surface, textures, light, ground) };
+      retiredLive = this.live?.materials ?? [];
+      const own = surface!.types.map(({ id }) => textures[types.findIndex((type) => type.id === id)]);
+      this.live = { from, materials: rockMaterials(surface!, own, light, ground, vegetation) };
       return this.live.materials;
     };
+    // The materials of placed rocks last drawn live stay until others are made, as `live` does.
+    const livePieces: THREE.Material[] = [];
+    const livePieceMaterial = ({ ground, types }: RockParts, { piece, type }: BuiltRockPiece, textures: THREE.Texture[]) => {
+      const at = types.findIndex(({ id }) => id === type.id);
+      const material = createRockPieceMaterial(type, at, textures[at], light, piece.seed, piece.baseY, ground, ground?.texture ?? null);
+      livePieces.push(material);
+      return material;
+    };
     const bakedMaterials = new Map<BakedRock, THREE.Material>();
-    this.mountains = (rock?.keys ?? []).map((key, mountain) => {
+    this.rockMeshes = (rock?.keys ?? []).map((key, number) => {
       if (!key) return [];
       const bake = baked.get(key);
-      if (!bake) return details ? liveMaterials(rock!.surface, details).map((material) => new THREE.Mesh(rock!.geometry(mountain), material)) : [];
+      if (!bake) {
+        if (!details) return [];
+        const { geometry, piece } = rock!.part(number);
+        return (piece ? [livePieceMaterial(rock!, piece, details)] : liveMaterials(rock!, details)).map((material) => new THREE.Mesh(geometry, material));
+      }
       const material = this.bakedMaterials.get(bake) ?? new THREE.MeshBasicMaterial({ map: bake.texture, alphaTest: 0.5,
         side: THREE.DoubleSide,
         // Drawn a little towards the camera, so the silhouette's faces at the rock's foot are not lost in the ground.
@@ -702,11 +1045,59 @@ class GameViewRenderer {
     });
     for (const [bake, material] of this.bakedMaterials) if (!bakedMaterials.has(bake)) retired.push(material);
     this.bakedMaterials = bakedMaterials;
-    this.placeMountains();
+    if (livePieces.length) {
+      retired.push(...this.livePieces);
+      this.livePieces = livePieces;
+    }
+    this.placeRock();
     this.render();
     // Only once the new rock is drawn: the graphics card drops a shader nothing uses and takes long to prepare it again.
     // For the same reason the last live materials are kept while every mountain is baked.
     for (const material of retired) material.dispose();
+    disposeRockMaterials(retiredLive);
+  }
+
+  /** Renders a translucent ghost mesh while placing and a teal ring around the selected rock piece. */
+  setRockPieceOverlay(selected: RockPiece | null, ghost: RockPiece | null) {
+    for (const child of this.pieceOverlayGroup.children as Array<THREE.Mesh | THREE.LineLoop>) {
+      child.geometry.dispose();
+      (child.material as THREE.Material).dispose();
+    }
+    this.pieceOverlayGroup.clear();
+    if (selected) {
+      const segs = 32;
+      const pts: THREE.Vector3[] = [];
+      const y = Math.max(selected.baseY, SEA_TOP) + 0.06;
+      const r = selected.radius * 1.15;
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pts.push(new THREE.Vector3(selected.x + Math.cos(a) * r, y, -selected.y + Math.sin(a) * r));
+      }
+      this.pieceOverlayGroup.add(new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0x38d9c0, depthTest: false }),
+      ));
+    }
+    if (ghost) {
+      const geo = buildRockPieceGeometry(ghost);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38d9c0,
+        transparent: true,
+        opacity: 0.42,
+        wireframe: false,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 40;
+      this.pieceOverlayGroup.add(mesh);
+      const wire = new THREE.Mesh(
+        geo.clone(),
+        new THREE.MeshBasicMaterial({ color: 0x99f6e4, wireframe: true, transparent: true, opacity: 0.35 }),
+      );
+      wire.renderOrder = 41;
+      this.pieceOverlayGroup.add(wire);
+    }
+    this.render();
   }
 
   /** Shows a sketch in place of the mountains it replaces, and picks it as ground; null shows the whole rock. The geometry stays the caller's. */
@@ -717,16 +1108,16 @@ class GameViewRenderer {
       this.sketchMesh.geometry = sketch.geometry;
       this.terrain.add(this.sketchMesh);
     }
-    this.placeMountains();
+    this.placeRock();
     this.render();
   }
 
-  /** Puts every mountain in the view but those the sketch replaces. */
-  private placeMountains() {
+  /** Puts the rock in the view but for the mountains the sketch replaces. */
+  private placeRock() {
     const replaced = this.sketch?.finished?.replaced;
     this.rock.clear();
-    this.mountains.forEach((meshes, mountain) => {
-      if (meshes.length && !replaced?.has(mountain)) this.rock.add(...meshes);
+    this.rockMeshes.forEach((meshes, number) => {
+      if (meshes.length && !replaced?.has(number)) this.rock.add(...meshes);
     });
   }
 
@@ -736,6 +1127,233 @@ class GameViewRenderer {
     this.overlay.clear();
     for (const points of loops)
       this.overlay.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), this.overlayMaterial));
+    this.render();
+  }
+
+  /** Draws 1-level terrace contour lines over the terrain. */
+  setContours(segments: THREE.Vector3[]) {
+    for (const child of this.contourGroup.children as THREE.LineSegments[]) {
+      child.geometry.dispose();
+      (child.material as THREE.Material).dispose();
+    }
+    this.contourGroup.clear();
+    if (segments.length > 0) {
+      const material = new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.55 });
+      this.contourGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segments), material));
+    }
+    this.render();
+  }
+
+  /** Replaces the translucent walkability overlay mesh; null hides it. */
+  setWalkability(geometry: THREE.BufferGeometry | null) {
+    if (this.walkabilityMesh) {
+      this.scene.remove(this.walkabilityMesh);
+      this.walkabilityMesh.geometry.dispose();
+      (this.walkabilityMesh.material as THREE.Material).dispose();
+      this.walkabilityMesh = null;
+    }
+    if (geometry) {
+      const material = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      this.walkabilityMesh = new THREE.Mesh(geometry, material);
+      this.scene.add(this.walkabilityMesh);
+    }
+    this.render();
+  }
+
+  /** Tints each drawn water body with its swatch colour right on the terrain tops so bodies are easy to tell apart. */
+  setWaterBodyOverlay(overlay: { texture: THREE.DataTexture; width: number; height: number } | null, opacity: number) {
+    if (this.waterBodyOverlayMesh) {
+      this.scene.remove(this.waterBodyOverlayMesh);
+      const mats = this.waterBodyOverlayMesh.material as THREE.Material[];
+      const mat = mats[0] as THREE.MeshBasicMaterial;
+      mat.map?.dispose();
+      for (const m of mats) m.dispose();
+      this.waterBodyOverlayMesh = null;
+    }
+    if (overlay) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: overlay.texture,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      });
+      const hidden = new THREE.MeshBasicMaterial({ visible: false });
+      this.waterBodyOverlayMesh = new THREE.Mesh(this.terrain.geometry, [mat, hidden]);
+      this.waterBodyOverlayMesh.renderOrder = 5;
+      this.scene.add(this.waterBodyOverlayMesh);
+    }
+    this.render();
+  }
+
+  /** Live translucent overlay showing painted rock vegetation cells: green = lush, red = cleared. */
+  setVegetationOverlay(
+    config: { geometry: THREE.BufferGeometry; values: readonly number[]; width: number; height: number } | null,
+  ) {
+    if (this.vegetationOverlayMesh) {
+      this.scene.remove(this.vegetationOverlayMesh);
+      const mat = this.vegetationOverlayMesh.material as THREE.ShaderMaterial;
+      (mat.uniforms.vegMap?.value as THREE.DataTexture | undefined)?.dispose();
+      mat.dispose();
+      this.vegetationOverlayMesh = null;
+    }
+    if (config) {
+      const cellsWide = config.width * CELLS_PER_TILE;
+      const cellsHigh = config.height * CELLS_PER_TILE;
+      const rgba = new Uint8Array(cellsWide * cellsHigh * 4);
+      let anyPainted = false;
+      for (let cy = 0; cy < cellsHigh; cy++) {
+        const srcRow = (cellsHigh - 1 - cy) * cellsWide;
+        const dstRow = cy * cellsWide;
+        for (let cx = 0; cx < cellsWide; cx++) {
+          const v = config.values[srcRow + cx] ?? 1;
+          if (v === 1) continue;
+          const at = (dstRow + cx) * 4;
+          rgba[at] = v === 0 ? 0 : 255;
+          rgba[at + 1] = 0;
+          rgba[at + 2] = 0;
+          rgba[at + 3] = 255;
+          anyPainted = true;
+        }
+      }
+      if (anyPainted) {
+        const texture = new THREE.DataTexture(rgba, cellsWide, cellsHigh, THREE.RGBAFormat);
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.needsUpdate = true;
+        const mat = new THREE.ShaderMaterial({
+          uniforms: {
+            vegMap: { value: texture },
+            mapSize: { value: new THREE.Vector2(config.width, config.height) },
+          },
+          vertexShader: `
+            varying vec3 vPos;
+            void main() {
+              vPos = position;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }`,
+          fragmentShader: `
+            uniform sampler2D vegMap;
+            uniform vec2 mapSize;
+            varying vec3 vPos;
+            void main() {
+              vec4 cell = texture2D(vegMap, vec2(vPos.x, -vPos.z) / mapSize);
+              if (cell.a < 0.5) discard;
+              if (cell.r > 0.75) gl_FragColor = vec4(0.13, 0.77, 0.37, 0.5);
+              else gl_FragColor = vec4(0.94, 0.27, 0.27, 0.48);
+            }`,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -6,
+        });
+        this.vegetationOverlayMesh = new THREE.Mesh(config.geometry, mat);
+        this.vegetationOverlayMesh.renderOrder = 20;
+        this.scene.add(this.vegetationOverlayMesh);
+      }
+    }
+    this.render();
+  }
+
+  /** Renders outdoor road splines and draggable control-point handles while in Roads mode. */
+  setRoadOverlay(config: { roads: Path[]; selectedRoadId: string | null; mapHeight: number; heightAt: HeightAt } | null) {
+    for (const child of this.roadOverlay.children) {
+      const obj = child as THREE.Mesh | THREE.Line;
+      obj.geometry?.dispose();
+      (obj.material as THREE.Material)?.dispose();
+    }
+    this.roadOverlay.clear();
+    this.roadHandles = [];
+    if (!config) {
+      this.render();
+      return;
+    }
+    const { roads, selectedRoadId, mapHeight, heightAt } = config;
+    for (const road of roads) {
+      const isSelected = road.id === selectedRoadId;
+      const linePoints = road.points.map(([tx, ty]) => {
+        const north = mapHeight - ty;
+        return new THREE.Vector3(tx, heightAt(tx, north) + OVERLAY_LIFT + 0.04, -north);
+      });
+      if (linePoints.length >= 2) {
+        const lineMat = new THREE.LineBasicMaterial({
+          color: isSelected ? 0x5eead4 : 0xfcd34d,
+          transparent: !isSelected,
+          opacity: isSelected ? 1 : 0.65,
+        });
+        this.roadOverlay.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(linePoints), lineMat));
+      }
+      if (isSelected) {
+        road.points.forEach(([tx, ty], index) => {
+          const north = mapHeight - ty;
+          const handle = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 10, 8),
+            new THREE.MeshBasicMaterial({ color: 0x14b8a6 }),
+          );
+          handle.position.set(tx, heightAt(tx, north) + OVERLAY_LIFT + 0.08, -north);
+          handle.userData = { roadId: road.id, index };
+          this.roadOverlay.add(handle);
+          this.roadHandles.push(handle);
+        });
+      }
+    }
+    this.render();
+  }
+
+  /** Makes rock and placed meshes translucent so terrain behind tall geometry remains visible. */
+  setXRay(enabled: boolean) {
+    this.xRayEnabled = enabled;
+    const apply = (group: THREE.Object3D | null) => {
+      if (!group) return;
+      group.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of materials) {
+          if (!mat) continue;
+          if (enabled) {
+            mat.transparent = true;
+            mat.opacity = 0.28;
+            mat.depthWrite = false;
+          } else {
+            mat.opacity = 1;
+            mat.depthWrite = true;
+          }
+          mat.needsUpdate = true;
+        }
+      });
+    };
+    apply(this.rock);
+    apply(this.placed);
+    this.render();
+  }
+
+  setOnZoomChange(cb: ((percent: number) => void) | null) {
+    this.onZoomChange = cb;
+    cb?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
+  }
+
+  zoomBy(steps: number) {
+    const step = this.tileSize / 4;
+    this.fitted = false;
+    this.pixelsPerTile = THREE.MathUtils.clamp(this.pixelsPerTile + steps * step, step, this.tileSize * 8);
+    this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
+    this.render();
+  }
+
+  fitView() {
+    this.fitted = true;
+    this.fit();
     this.render();
   }
 
@@ -782,9 +1400,47 @@ class GameViewRenderer {
     canvas.removeEventListener('contextmenu', this.preventMenu);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    if (this.walkabilityMesh) {
+      this.scene.remove(this.walkabilityMesh);
+      this.walkabilityMesh.geometry.dispose();
+      (this.walkabilityMesh.material as THREE.Material).dispose();
+      this.walkabilityMesh = null;
+    }
+    if (this.vegetationOverlayMesh) {
+      this.scene.remove(this.vegetationOverlayMesh);
+      const mat = this.vegetationOverlayMesh.material as THREE.ShaderMaterial;
+      (mat.uniforms.vegMap?.value as THREE.DataTexture | undefined)?.dispose();
+      mat.dispose();
+      this.vegetationOverlayMesh = null;
+    }
+    if (this.waterBodyOverlayMesh) {
+      this.scene.remove(this.waterBodyOverlayMesh);
+      const mats = this.waterBodyOverlayMesh.material as THREE.Material[];
+      (mats[0] as THREE.MeshBasicMaterial).map?.dispose();
+      for (const m of mats) m.dispose();
+      this.waterBodyOverlayMesh = null;
+    }
     for (const line of this.overlay.children as THREE.LineLoop[]) line.geometry.dispose();
+    for (const child of this.contourGroup.children as THREE.LineSegments[]) {
+      child.geometry.dispose();
+      (child.material as THREE.Material).dispose();
+    }
+    for (const child of this.roadOverlay.children) {
+      const obj = child as THREE.Mesh | THREE.Line;
+      obj.geometry?.dispose();
+      (obj.material as THREE.Material)?.dispose();
+    }
+    for (const child of this.pieceOverlayGroup.children as Array<THREE.Mesh | THREE.LineLoop>) {
+      child.geometry.dispose();
+      (child.material as THREE.Material).dispose();
+    }
+    for (const child of this.pieceHitGroup.children as THREE.Mesh[]) {
+      (child.material as THREE.Material).dispose();
+    }
+    this.pieceHitGroup.clear();
     this.overlayMaterial.dispose();
-    for (const material of [...this.bakedMaterials.values(), ...(this.live?.materials ?? [])]) material.dispose();
+    for (const material of [...this.bakedMaterials.values(), ...this.livePieces]) material.dispose();
+    disposeRockMaterials(this.live?.materials ?? []);
     this.terrain.geometry.dispose();
     this.flatMaterial.dispose();
     this.groundMaterial?.dispose();
@@ -802,6 +1458,7 @@ class GameViewRenderer {
     const fits = Math.min(width / this.map.width, height / screenHeight);
     this.pixelsPerTile = Math.max(step, Math.floor(fits / step) * step);
     this.focus.set(this.map.width / 2, screenHeight / 2);
+    this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
   }
 
   private render() {
@@ -818,6 +1475,13 @@ class GameViewRenderer {
     const { x, y } = this.focus;
     this.camera.matrixWorldInverse.set(1, 0, 0, -x, 0, 1, -1, -y, 0, 1, 1, -this.depthOffset, 0, 0, 0, 1);
     this.camera.matrixWorld.copy(this.camera.matrixWorldInverse).invert();
+    if (this.xRayEnabled) {
+      // Keep newly added rock/placed bakes translucent when X-Ray is active.
+      this.rock?.traverse((c) => {
+        const m = (c as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && m.opacity !== 0.28) { m.transparent = true; m.opacity = 0.28; m.depthWrite = false; }
+      });
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -864,11 +1528,221 @@ class GameViewRenderer {
       this.setCursor();
       return;
     }
+
+    const state = useEditorStore.getState();
+
+    // Alt + click samples the material, level, or rock type under the cursor.
+    if (event.altKey && event.button === 0 && this.map) {
+      const hit = this.worldAt(event.clientX, event.clientY);
+      if (hit) {
+        const tx = Math.floor(hit.x / this.tileSize);
+        const ty = Math.floor(hit.y / this.tileSize);
+        const cellSize = this.tileSize / CELLS_PER_TILE;
+        const cell = Math.floor(hit.y / cellSize) * this.map.width * CELLS_PER_TILE + Math.floor(hit.x / cellSize);
+        if (isRockBrush(state.activeTool)) {
+          const rockType = this.map.relief?.rockTypes?.[cell];
+          if (rockType) state.setMountainRockType(rockType);
+        } else if (state.activeTool === 'elevationBrush') {
+          const level = this.map.relief?.levels[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
+          state.setElevationLevel(Math.max(0, level));
+        } else if (state.activeTool === 'terrain') {
+          const ground = this.map.layers.find((layer) => usesGroundWeights(this.map!, layer));
+          let best: { terrainId: string; weight: number } | null = null;
+          for (const { terrainId, weights } of ground?.groundWeights?.materials ?? []) {
+            if (weights[cell] > (best?.weight ?? 0)) best = { terrainId, weight: weights[cell] };
+          }
+          if (best) state.setSelectedTerrain(best.terrainId);
+        }
+      }
+      return;
+    }
+
+    // Scenery scatter brush: places randomized instances inside the radius while respecting spacing & walkability.
+    if (
+      state.outdoorMode === 'place' &&
+      state.outdoorPlaceTab === 'objects' &&
+      state.outdoorScatterEnabled &&
+      state.selectedObjectId &&
+      event.button === 0 &&
+      this.map
+    ) {
+      const hit = this.worldAt(event.clientX, event.clientY);
+      if (!hit) return;
+      const layer =
+        state.currentMap?.layers.find((entry) => entry.id === state.selectedLayerId && entry.kind === 'object') ??
+        state.currentMap?.layers.find((entry) => entry.kind === 'object');
+      if (!layer) return;
+
+      const grid = computeOutdoorWalkability(this.map, state.buildings, this.tileSize);
+      const radiusPx = state.outdoorScatterRadius * this.tileSize;
+      const spacingPx = state.outdoorScatterSpacing * this.tileSize;
+      const existing: Array<{ x: number; y: number }> = (layer.objectInstances ?? []).map((item) => ({ x: item.x, y: item.y }));
+
+      let placed = 0;
+      const maxAttempts = state.outdoorScatterCount * 12;
+      for (let attempt = 0; attempt < maxAttempts && placed < state.outdoorScatterCount; attempt++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.sqrt(Math.random()) * radiusPx;
+        const px = Math.round(hit.x + Math.cos(angle) * dist);
+        const py = Math.round(hit.y + Math.sin(angle) * dist);
+        const tx = Math.floor(px / this.tileSize);
+        const ty = Math.floor(py / this.tileSize);
+        if (tx < 0 || tx >= this.map.width || ty < 0 || ty >= this.map.height) continue;
+        const kind = grid[ty * this.map.width + tx];
+        if (kind === 'sea' || kind === 'building') continue;
+        if (state.outdoorScatterSkipRock && kind === 'rock') continue;
+        if (state.outdoorScatterSkipWater && kind === 'water') continue;
+        if (existing.some((pt) => Math.hypot(pt.x - px, pt.y - py) < spacingPx)) continue;
+
+        state.placeObjectInstance(layer.id, px, py, state.selectedObjectId);
+        existing.push({ x: px, y: py });
+        placed++;
+      }
+      return;
+    }
+
+    // Road spline editing directly on the terrain surface.
+    if (state.outdoorMode === 'roads' && this.map) {
+      const screen = this.screenPoint(event.clientX, event.clientY);
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(
+        new THREE.Vector2(
+          ((screen.x - this.focus.x) * this.pixelsPerTile) / (this.renderer.domElement.clientWidth / 2),
+          ((screen.y - this.focus.y) * this.pixelsPerTile) / (this.renderer.domElement.clientHeight / 2),
+        ),
+        this.camera,
+      );
+      const handleHits = raycaster.intersectObjects(this.roadHandles, false);
+      if (handleHits.length > 0) {
+        const { roadId, index } = handleHits[0].object.userData as { roadId: string; index: number };
+        if (event.button === 2) {
+          const road = state.currentMap?.spatialPrimitives?.paths?.find((entry) => entry.id === roadId);
+          if (road && road.points.length > 2) {
+            state.updateRoadPath(roadId, { points: road.points.filter((_, i) => i !== index) });
+          }
+          return;
+        }
+        if (event.button === 0) {
+          this.draggingRoadHandle = { roadId, index };
+          return;
+        }
+      }
+      if (event.button === 0) {
+        const hit = this.worldAt(event.clientX, event.clientY);
+        if (!hit) return;
+        const point: [number, number] = [
+          Number((hit.x / this.tileSize).toFixed(2)),
+          Number((hit.y / this.tileSize).toFixed(2)),
+        ];
+        const existing = state.currentMap?.spatialPrimitives?.paths?.find((entry) => entry.id === state.selectedRoadId);
+        if (existing) {
+          state.updateRoadPath(existing.id, { points: [...existing.points, point] });
+        } else {
+          const surface = state.terrainTypes[0]?.id ?? 'dirt';
+          state.addRoadPath({
+            id: `road-${Date.now()}`,
+            name: 'New Road',
+            points: [point],
+            closed: false,
+            width: 1.5,
+            tags: ['island-road', `surface:${surface}`],
+          });
+        }
+        return;
+      }
+      return;
+    }
+
+    // Standalone rock piece placement / selection / dragging / deletion.
+    if (state.activeTool === 'elevationPiece' && this.map) {
+      const elevationLayer = state.currentMap?.layers.find((entry) => entry.kind === 'elevation');
+      const relief = state.currentMap?.relief;
+      if (!elevationLayer || !relief || elevationLayer.locked) return;
+
+      // Raycast existing piece hit meshes.
+      this.pieceHitGroup.updateMatrixWorld(true);
+      const screen = this.screenPoint(event.clientX, event.clientY);
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(
+        new THREE.Vector2(
+          ((screen.x - this.focus.x) * this.pixelsPerTile) / (this.renderer.domElement.clientWidth / 2),
+          ((screen.y - this.focus.y) * this.pixelsPerTile) / (this.renderer.domElement.clientHeight / 2),
+        ),
+        this.camera,
+      );
+      const pieceHits = raycaster.intersectObjects(this.pieceHitGroup.children, false);
+      if (pieceHits.length > 0) {
+        const pieceId = pieceHits[0].object.userData.rockPieceId as string;
+        const piece = relief.rockPieces?.find((entry) => entry.id === pieceId);
+        if (piece) {
+          if (event.button === 2) {
+            const next = structuredClone(relief);
+            next.rockPieces = (next.rockPieces ?? []).filter((entry) => entry.id !== pieceId);
+            state.commitElevation(state.currentMap!.id, elevationLayer.id, relief, next);
+            if (state.selectedRockPieceId === pieceId) state.setSelectedRockPieceId(null);
+            return;
+          }
+          if (event.button === 0) {
+            state.setSelectedRockPieceId(pieceId);
+            const hit = this.worldAt(event.clientX, event.clientY);
+            if (hit) {
+              const wx = hit.x / this.tileSize;
+              const wy = this.map.height - hit.y / this.tileSize;
+              this.draggingPiece = {
+                id: pieceId,
+                layerId: elevationLayer.id,
+                mapId: state.currentMap!.id,
+                previous: structuredClone(relief),
+                offsetX: piece.x - wx,
+                offsetY: piece.y - wy,
+                moved: false,
+              };
+            }
+            return;
+          }
+        }
+      }
+
+      if (event.button === 0) {
+        // Deselect if clicking empty ground while one is selected, OR place a new piece.
+        if (state.selectedRockPieceId) {
+          state.setSelectedRockPieceId(null);
+          return;
+        }
+        const hit = this.worldAt(event.clientX, event.clientY);
+        if (!hit) return;
+        const x = Number((hit.x / this.tileSize).toFixed(2));
+        const y = Number((this.map.height - hit.y / this.tileSize).toFixed(2));
+        const tx = Math.floor(hit.x / this.tileSize);
+        const ty = Math.floor(hit.y / this.tileSize);
+        const level = relief.levels[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
+        const baseY = level < 0 ? SEA_TOP - ROCK_PIECE_DEFAULTS[state.rockPieceShape].sink : level;
+        const rockTypeId = state.mountainRockType ?? useTerrainStore.getState().palette?.rockTypes?.[0]?.id ?? 'base:limestone';
+        const newPiece: RockPiece = {
+          id: `piece-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          x,
+          y,
+          baseY,
+          shape: state.rockPieceShape,
+          rockTypeId,
+          radius: state.rockPieceRadius,
+          height: state.rockPieceHeight,
+          rotation: state.rockPieceRotation,
+          seed: state.rockPieceSeed,
+        };
+        const next = structuredClone(relief);
+        next.rockPieces = [...(next.rockPieces ?? []), newPiece];
+        state.commitElevation(state.currentMap!.id, elevationLayer.id, relief, next);
+        state.setRockPieceSeed(state.rockPieceSeed + 1);
+      }
+      return;
+    }
+
     this.pressing = true;
     try {
       const start = this.map && this.worldAt(event.clientX, event.clientY);
       if (!start || !this.map) return;
-      if (BRUSH_TOOLS.has(useEditorStore.getState().activeTool)) {
+      if (BRUSH_TOOLS.has(state.activeTool) && state.activeTool !== 'elevationVegetation') {
         const [x, north] = [start.x / this.tileSize, this.map.height - start.y / this.tileSize];
         this.strokeHeight = this.sketch ? this.sketch.heightAt(x, north) : surfaceHeight(this.map, x, north);
       }
@@ -887,6 +1761,43 @@ class GameViewRenderer {
       this.focus.y += (event.clientY - this.drag.y) / this.pixelsPerTile;
       this.drag = { x: event.clientX, y: event.clientY };
       this.render();
+    } else if (this.draggingRoadHandle && this.map) {
+      const hit = this.worldAt(event.clientX, event.clientY);
+      if (hit) {
+        const state = useEditorStore.getState();
+        const road = state.currentMap?.spatialPrimitives?.paths?.find(
+          (entry) => entry.id === this.draggingRoadHandle!.roadId,
+        );
+        if (road) {
+          const nextPoints = road.points.map((pt, i): [number, number] =>
+            i === this.draggingRoadHandle!.index
+              ? [Number((hit.x / this.tileSize).toFixed(2)), Number((hit.y / this.tileSize).toFixed(2))]
+              : pt,
+          );
+          state.updateRoadPath(road.id, { points: nextPoints });
+        }
+      }
+    } else if (this.draggingPiece && this.map) {
+      const hit = this.worldAt(event.clientX, event.clientY);
+      if (hit) {
+        const wx = hit.x / this.tileSize;
+        const wy = this.map.height - hit.y / this.tileSize;
+        const nx = Number((wx + this.draggingPiece.offsetX).toFixed(2));
+        const ny = Number((wy + this.draggingPiece.offsetY).toFixed(2));
+        const state = useEditorStore.getState();
+        const draft = structuredClone(state.elevationDraft ?? this.draggingPiece.previous);
+        const piece = draft.rockPieces?.find((entry) => entry.id === this.draggingPiece!.id);
+        if (piece) {
+          piece.x = nx;
+          piece.y = ny;
+          const tx = Math.max(0, Math.min(this.map.width - 1, Math.floor(nx)));
+          const ty = Math.max(0, Math.min(this.map.height - 1, this.map.height - 1 - Math.floor(ny)));
+          const level = draft.levels[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
+          piece.baseY = level < 0 ? SEA_TOP - ROCK_PIECE_DEFAULTS[piece.shape].sink : level;
+          this.draggingPiece.moved = true;
+          state.setElevationDraft(draft);
+        }
+      }
     } else this.input.move(event);
     this.onHover(this.pick(event.clientX, event.clientY));
   };
@@ -896,6 +1807,21 @@ class GameViewRenderer {
     if (this.drag) {
       this.drag = null;
       this.setCursor();
+      return;
+    }
+    if (this.draggingRoadHandle) {
+      this.draggingRoadHandle = null;
+      return;
+    }
+    if (this.draggingPiece) {
+      const drag = this.draggingPiece;
+      this.draggingPiece = null;
+      const state = useEditorStore.getState();
+      const draft = state.elevationDraft;
+      state.setElevationDraft(null);
+      if (drag.moved && draft) {
+        state.commitElevation(drag.mapId, drag.layerId, drag.previous, draft);
+      }
       return;
     }
     if (!this.toolHeld) return;
@@ -923,6 +1849,7 @@ class GameViewRenderer {
     this.fitted = false;
     this.pixelsPerTile = THREE.MathUtils.clamp(before + (event.deltaY < 0 ? step : -step), step, this.tileSize * 8);
     this.focus.addScaledVector(offset, 1 / before - 1 / this.pixelsPerTile);
+    this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
     this.render();
     this.onHover(this.pick(event.clientX, event.clientY));
   };
@@ -940,6 +1867,18 @@ class GameViewRenderer {
       this.fit();
       this.render();
       if (this.lastPointer) this.onHover(this.pick(this.lastPointer.x, this.lastPointer.y));
+    } else if ((event.key === '[' || event.key === ']') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const delta = event.key === ']' ? 1 : -1;
+      const state = useEditorStore.getState();
+      if (isRockBrush(state.activeTool)) {
+        state.setMountainRadius(state.mountainRadius + delta * 0.5);
+      } else if (state.activeTool === 'elevationBrush') {
+        state.setElevationRadius(state.elevationRadius + delta);
+      } else if (state.activeTool === 'terrain') {
+        state.setBrushSize(state.brushSize + delta);
+      } else if (state.activeTool === 'waterBrush' || state.activeTool === 'waterErase') {
+        state.setWaterBrushRadius(state.waterBrushRadius + delta * 2);
+      }
     }
   };
 

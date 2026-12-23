@@ -11,12 +11,35 @@
  *   Old string-array format is migrated on load.
  */
 
-import { Layer, Map as GameMap, MapRelief } from '../types/schema';
+import {
+  BuildingInstance,
+  EntityInstance,
+  IndoorMap,
+  Layer,
+  Map as GameMap,
+  MapObjectInstance,
+  MapRelief,
+  OutdoorMap,
+  Path,
+  RoadPath,
+  RockPiece,
+  RockPieceShape,
+  StampInstance,
+  WaterData,
+} from '../types/schema';
 import { createElevationLayer, validateMapRelief } from './mapElevation';
 import { validateMapFloors } from './mapFloors';
 import { decodeGroundWeights, encodeGroundWeights, type WireGroundWeights } from './groundWeights';
 import {
-  decodeRockHeights, decodeRockTypes, encodeRockHeights, encodeRockTypes, type WireRockHeights, type WireRockTypes,
+  decodeRockHeights,
+  decodeRockTypes,
+  decodeRockVegetation,
+  encodeRockHeights,
+  encodeRockTypes,
+  encodeRockVegetation,
+  type WireRockHeights,
+  type WireRockTypes,
+  type WireRockVegetation,
 } from './rockHeights';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
@@ -123,7 +146,7 @@ function decodeTerrainData(data: (number | null)[][], palette: string[]): (strin
   return data.map((row) => row.map((cell) => (cell === null ? null : (palette[cell] ?? null))));
 }
 
-// ─── Serializable layer type (wire format) ────────────────────────────────────
+// ─── Wire format types ────────────────────────────────────────────────────────
 
 type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
   data?: StoredLayerData;
@@ -132,91 +155,409 @@ type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
   groundWeights?: WireGroundWeights;
 };
 
-// ─── Public API ───────────────────────────────────────────────────────────────
+type WireRelief = Omit<MapRelief, 'rockHeights' | 'rockTypes' | 'rockVegetation'> & {
+  rockHeights?: WireRockHeights;
+  rockTypes?: WireRockTypes;
+  rockVegetation?: WireRockVegetation;
+};
 
-type WireRelief = Omit<MapRelief, 'rockHeights' | 'rockTypes'> & { rockHeights?: WireRockHeights; rockTypes?: WireRockTypes };
-type WireMap = Omit<GameMap, 'layers' | 'relief'> & { layers: WireLayer[]; relief?: WireRelief };
+export type WireIndoorMap = Omit<IndoorMap, 'layers'> & { layers: WireLayer[] };
+export type WireOutdoorMap = Omit<OutdoorMap, 'ground' | 'relief'> & {
+  ground?: WireGroundWeights;
+  relief?: WireRelief;
+};
+export type WireMap = WireIndoorMap | WireOutdoorMap;
 
-/** Prepare a map for JSON serialization. Applies sparse encoding and terrain palette compression. */
-export function serializeMap(map: GameMap): WireMap {
-  const layers: WireLayer[] = map.layers.map((layer) => {
-    const wire = { ...layer } as unknown as WireLayer;
-    if (layer.groundWeights) wire.groundWeights = encodeGroundWeights(layer.groundWeights, map.width, map.height);
+// ─── Road conversion ──────────────────────────────────────────────────────────
 
-    // Sparse encode tile data
-    if (Array.isArray(wire.data)) {
-      wire.data = encodeLayerData(wire.data);
-    }
-
-    // Terrain palette compression
-    if (wire.terrainData && wire.terrainData.length > 0) {
-      const { palette, encoded } = encodeTerrainData(wire.terrainData as (string | null)[][]);
-      wire.terrainPalette = palette;
-      wire.terrainData = encoded;
-    }
-
-    return wire;
-  });
-
-  const { relief, ...rest } = map;
-  if (!relief) return { ...rest, layers };
-  // No rock leaves the field out.
-  const { rockHeights, rockTypes, ...ground } = relief;
-  const wireRelief: WireRelief = rockHeights?.some((height) => height > 0)
-    ? { ...ground, rockHeights: encodeRockHeights(rockHeights), rockTypes: encodeRockTypes(rockTypes!) }
-    : ground;
-  return { ...rest, layers, relief: wireRelief };
+function pathToRoad(path: Path): RoadPath | null {
+  const tags = path.tags ?? [];
+  const surfaceTag = tags.find((tag) => tag.startsWith('surface:'));
+  if (!tags.includes('island-road') || !surfaceTag) return null;
+  const road: RoadPath = {
+    id: path.id,
+    name: path.name,
+    points: path.points,
+    width: path.width ?? 1,
+    closed: path.closed,
+    terrainId: surfaceTag.slice('surface:'.length),
+  };
+  if (tags.includes('fades-in')) road.fadesIn = true;
+  if (tags.includes('fades-out')) road.fadesOut = true;
+  if (tags.includes('look:patchy')) road.patchy = true;
+  const extra = tags.filter(
+    (tag) => tag !== 'island-road' && !tag.startsWith('surface:') && tag !== 'fades-in' && tag !== 'fades-out' && tag !== 'look:patchy',
+  );
+  if (extra.length > 0) road.tags = extra;
+  return road;
 }
 
-/** Restore a map loaded from JSON: decodes sparse layers, terrain palettes and ground weights. */
-export function deserializeMap(loaded: WireMap | GameMap): GameMap {
-  const raw = loaded as WireMap;
-  const layers: Layer[] = raw.layers.map((wireLayer) => {
-    const layer = { ...wireLayer } as unknown as Layer & { terrainPalette?: string[] };
-    if (wireLayer.groundWeights)
-      layer.groundWeights = decodeGroundWeights(wireLayer.groundWeights, raw.width, raw.height, raw.id);
+function roadToPath(road: RoadPath): Path {
+  const tags = ['island-road', `surface:${road.terrainId}`];
+  if (road.fadesIn) tags.push('fades-in');
+  if (road.fadesOut) tags.push('fades-out');
+  if (road.patchy) tags.push('look:patchy');
+  if (road.tags) tags.push(...road.tags);
+  return {
+    id: road.id,
+    name: road.name,
+    points: road.points,
+    closed: road.closed,
+    width: road.width,
+    tags,
+  };
+}
 
-    // Decode sparse tile data
-    if (wireLayer.data) {
-      (layer as Layer).data = decodeLayerData(wireLayer.data as StoredLayerData);
+const ROCK_PIECE_SHAPES = new Set<RockPieceShape>(['stack', 'spire', 'boulder']);
+
+function validateRockPieces(pieces: unknown, mapId: string): RockPiece[] {
+  if (!Array.isArray(pieces)) throw new Error(`Map '${mapId}' has invalid rockPieces; expected an array.`);
+  const seen = new Set<string>();
+  return pieces.map((raw, index) => {
+    const piece = raw as Partial<RockPiece> | null;
+    if (
+      !piece ||
+      typeof piece.id !== 'string' ||
+      !piece.id.trim() ||
+      seen.has(piece.id) ||
+      typeof piece.rockTypeId !== 'string' ||
+      !piece.rockTypeId.includes(':') ||
+      !ROCK_PIECE_SHAPES.has(piece.shape as RockPieceShape) ||
+      !Number.isFinite(piece.x) ||
+      !Number.isFinite(piece.y) ||
+      !Number.isFinite(piece.baseY) ||
+      !Number.isFinite(piece.radius) || (piece.radius as number) <= 0 ||
+      !Number.isFinite(piece.height) || (piece.height as number) <= 0 ||
+      !Number.isFinite(piece.rotation) ||
+      !Number.isInteger(piece.seed)
+    ) {
+      throw new Error(`Map '${mapId}' has invalid rock piece at index ${index}.`);
     }
+    seen.add(piece.id);
+    return {
+      id: piece.id,
+      x: piece.x as number,
+      y: piece.y as number,
+      baseY: piece.baseY as number,
+      shape: piece.shape as RockPieceShape,
+      rockTypeId: piece.rockTypeId,
+      radius: piece.radius as number,
+      height: piece.height as number,
+      rotation: piece.rotation as number,
+      seed: piece.seed as number,
+    };
+  });
+}
 
-    // Decode terrain palette
-    if (wireLayer.terrainData && wireLayer.terrainData.length > 0) {
-      const palette = (wireLayer as WireLayer).terrainPalette;
-      if (palette && palette.length > 0) {
-        // New format: numeric indices + palette
-        layer.terrainData = decodeTerrainData(
-          wireLayer.terrainData as (number | null)[][],
-          palette,
-        );
-      } else if (isStringTerrainData(wireLayer.terrainData as RawTerrainData)) {
-        // Old format: string arrays — pass through as-is
-        layer.terrainData = wireLayer.terrainData as (string | null)[][];
-      }
-      // Remove wire-only field
-      delete (layer as unknown as Record<string, unknown>).terrainPalette;
+function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
+  if (!relief) return undefined;
+  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...ground } = relief;
+  const hasRock = rockHeights?.some((height) => height > 0);
+  const hasVeg = rockVegetation?.some((value) => value !== 1);
+  const hasPieces = !!rockPieces && rockPieces.length > 0;
+  if (!hasRock && !hasPieces) return ground;
+  return {
+    ...ground,
+    ...(hasRock
+      ? {
+          rockHeights: encodeRockHeights(rockHeights!),
+          rockTypes: encodeRockTypes(rockTypes!),
+          ...(hasVeg ? { rockVegetation: encodeRockVegetation(rockVegetation!) } : {}),
+        }
+      : {}),
+    ...(hasPieces ? { rockPieces } : {}),
+  };
+}
+
+function decodeRelief(raw: WireRelief | undefined, width: number, height: number, id: string): MapRelief | undefined {
+  if (!raw) return undefined;
+  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...rest } = raw;
+  if (!rockHeights !== !rockTypes) {
+    throw new Error(`Map '${id}' needs rock types with its rock heights, and only then.`);
+  }
+  let relief: MapRelief;
+  if (rockHeights) {
+    const heights = decodeRockHeights(rockHeights, width, height, id);
+    relief = {
+      ...rest,
+      rockHeights: heights,
+      rockTypes: decodeRockTypes(rockTypes!, heights, id),
+      ...(rockVegetation ? { rockVegetation: decodeRockVegetation(rockVegetation, width, height, id) } : {}),
+    };
+  } else {
+    relief = { ...rest };
+  }
+  if (rockPieces && rockPieces.length > 0) {
+    relief.rockPieces = validateRockPieces(rockPieces, id);
+  }
+  validateMapRelief(relief, width, height, id);
+  return relief;
+}
+
+function encodeLayer(layer: Layer): WireLayer {
+  const wire = { ...layer } as unknown as WireLayer;
+  if (Array.isArray(wire.data)) wire.data = encodeLayerData(wire.data);
+  if (wire.terrainData && wire.terrainData.length > 0) {
+    const { palette, encoded } = encodeTerrainData(wire.terrainData as (string | null)[][]);
+    wire.terrainPalette = palette;
+    wire.terrainData = encoded;
+  }
+  return wire;
+}
+
+function decodeLayer(wireLayer: WireLayer): Layer {
+  const layer = { ...wireLayer } as unknown as Layer & { terrainPalette?: string[] };
+  if (wireLayer.data) layer.data = decodeLayerData(wireLayer.data as StoredLayerData);
+  if (wireLayer.terrainData && wireLayer.terrainData.length > 0) {
+    const palette = wireLayer.terrainPalette;
+    if (palette && palette.length > 0) {
+      layer.terrainData = decodeTerrainData(wireLayer.terrainData as (number | null)[][], palette);
+    } else if (isStringTerrainData(wireLayer.terrainData as RawTerrainData)) {
+      layer.terrainData = wireLayer.terrainData as (string | null)[][];
     }
+    delete (layer as unknown as Record<string, unknown>).terrainPalette;
+  }
+  return layer;
+}
 
-    return layer;
+// ─── Public API ───────────────────────────────────────────────────────────────
+
+/** Serialize the editor map to the split `indoor` / `outdoor` `.vmap` wire format. */
+export function serializeMap(map: GameMap): WireMap {
+  const isIndoor = map.format === 'indoor' || map.metadata?.locationType === 'Indoor';
+  const sp = map.spatialPrimitives ?? {};
+
+  if (isIndoor) {
+    const wire: WireIndoorMap = {
+      format: 'indoor',
+      version: map.version,
+      id: map.id,
+      name: map.name,
+      width: map.width,
+      height: map.height,
+      ...(map.folderPath ? { folderPath: map.folderPath } : {}),
+      ...(map.metadata ? { metadata: map.metadata } : {}),
+      anchors: sp.anchors ?? [],
+      triggers: sp.triggers ?? [],
+      locationLinks: map.locationLinks ?? [],
+      entities: map.entities ?? [],
+      ...(map.variations?.length ? { variations: map.variations } : {}),
+      ...(map.baseTilesetId ? { baseTilesetId: map.baseTilesetId } : {}),
+      tilesetRefs: map.tilesetRefs ?? [],
+      ...(map.floors?.length ? { floors: map.floors } : {}),
+      layers: map.layers.map(encodeLayer),
+      ...(sp.collisions?.length ? { collisions: sp.collisions } : {}),
+    };
+    return wire;
+  }
+
+  const groundLayer = map.layers.find((layer) => layer.kind === 'terrain' && layer.groundWeights);
+  const waterLayer = map.layers.find((layer) => layer.kind === 'water' && layer.waterBodies?.length && layer.waterMask);
+  const stamps: StampInstance[] = map.layers.filter((l) => l.kind === 'stamp').flatMap((l) => l.stamps ?? []);
+  const buildings: BuildingInstance[] = map.layers.filter((l) => l.kind === 'building').flatMap((l) => l.buildings ?? []);
+  const objects: MapObjectInstance[] = map.layers
+    .filter((l) => l.kind === 'object')
+    .flatMap((l) => (l.objectInstances ?? []).map((item) => ({ ...item, ...(l.name ? { group: l.name } : {}) })));
+  const layerEntities: EntityInstance[] = map.layers
+    .filter((l) => l.kind === 'entity' && l.visible !== false)
+    .flatMap((l) => (l.entities ?? []).map((entity) => ({ ...entity, ...(l.name ? { group: l.name } : {}) })));
+  const entities = [...(map.entities ?? []), ...layerEntities];
+  const roads = (sp.paths ?? []).map(pathToRoad).filter((road): road is RoadPath => road !== null);
+  const water: WaterData | undefined = waterLayer
+    ? { bodies: waterLayer.waterBodies!, mask: waterLayer.waterMask! }
+    : undefined;
+  const relief = encodeRelief(map.relief);
+  const variations = map.variations?.map((variation) => {
+    const { layerOverrides: _, ...rest } = variation;
+    return rest;
   });
 
-  const elevationCount = layers.filter((layer) => layer.kind === 'elevation').length;
-  if (elevationCount > 1 || (elevationCount === 1 && !raw.relief)) {
-    throw new Error(`Map '${raw.id}' needs one relief block for its Elevation layer.`);
+  const wire: WireOutdoorMap = {
+    format: 'outdoor',
+    version: map.version,
+    id: map.id,
+    name: map.name,
+    width: map.width,
+    height: map.height,
+    ...(map.folderPath ? { folderPath: map.folderPath } : {}),
+    ...(map.metadata ? { metadata: map.metadata } : {}),
+    anchors: sp.anchors ?? [],
+    triggers: sp.triggers ?? [],
+    locationLinks: map.locationLinks ?? [],
+    entities,
+    objects,
+    ...(variations?.length ? { variations } : {}),
+    ...(relief ? { relief } : {}),
+    ...(groundLayer?.groundWeights ? { ground: encodeGroundWeights(groundLayer.groundWeights, map.width, map.height) } : {}),
+    ...(water ? { water } : {}),
+    ...(roads.length ? { roads } : {}),
+    ...(stamps.length ? { stamps } : {}),
+    ...(buildings.length ? { buildings } : {}),
+    ...(sp.areas?.length ? { areas: sp.areas } : {}),
+  };
+  return wire;
+}
+
+/** Deserialize a split `indoor` / `outdoor` `.vmap` JSON object into the editor's working map model. */
+export function deserializeMap(loaded: WireMap): GameMap {
+  if (loaded.format === 'indoor') {
+    const layers = loaded.layers.map(decodeLayer);
+    const map: GameMap = {
+      format: 'indoor',
+      version: loaded.version,
+      id: loaded.id,
+      name: loaded.name,
+      width: loaded.width,
+      height: loaded.height,
+      folderPath: loaded.folderPath,
+      metadata: loaded.metadata,
+      baseTilesetId: loaded.baseTilesetId ?? '',
+      tilesetRefs: loaded.tilesetRefs ?? [],
+      floors: loaded.floors,
+      layers,
+      entities: loaded.entities ?? [],
+      locationLinks: loaded.locationLinks ?? [],
+      variations: loaded.variations,
+      spatialPrimitives: {
+        anchors: loaded.anchors ?? [],
+        triggers: loaded.triggers ?? [],
+        ...(loaded.collisions?.length ? { collisions: loaded.collisions } : {}),
+      },
+    };
+    validateMapFloors(map);
+    return map;
   }
-  let relief: MapRelief | undefined;
-  if (raw.relief) {
-    const { rockHeights, rockTypes, ...rest } = raw.relief;
-    if (!rockHeights !== !rockTypes) throw new Error(`Map '${raw.id}' needs rock types with its rock heights, and only then.`);
-    if (rockHeights) {
-      const heights = decodeRockHeights(rockHeights, raw.width, raw.height, raw.id);
-      relief = { ...rest, rockHeights: heights, rockTypes: decodeRockTypes(rockTypes!, heights, raw.id) };
-    } else relief = rest;
-    validateMapRelief(relief, raw.width, raw.height, raw.id);
-    if (elevationCount === 0) layers.push(createElevationLayer(layers));
+
+  if (loaded.format === 'outdoor') {
+    const relief = decodeRelief(loaded.relief, loaded.width, loaded.height, loaded.id);
+    const layers: Layer[] = [];
+    const tilesetRefs = new Set<string>();
+    const emptyGrid = () => Array.from({ length: loaded.height }, () => new Array<number | null>(loaded.width).fill(null));
+
+    layers.push({
+      id: 'terrain',
+      name: 'Terrain',
+      kind: 'terrain',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      zOrder: 0,
+      data: emptyGrid(),
+      ...(loaded.ground ? { groundWeights: decodeGroundWeights(loaded.ground, loaded.width, loaded.height, loaded.id) } : {}),
+    });
+
+    if (loaded.stamps?.length) {
+      for (const stamp of loaded.stamps) tilesetRefs.add(stamp.tilesetId);
+      layers.push({
+        id: 'stamps',
+        name: 'Stamps',
+        kind: 'stamp',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        zOrder: 1,
+        stamps: loaded.stamps,
+      });
+    }
+
+    if (loaded.water) {
+      layers.push({
+        id: 'water',
+        name: 'Water',
+        kind: 'water',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        zOrder: 2,
+        waterBodies: loaded.water.bodies,
+        waterMask: loaded.water.mask,
+      });
+    }
+
+    if (loaded.objects?.length) {
+      const grouped = new globalThis.Map<string, MapObjectInstance[]>();
+      for (const item of loaded.objects) {
+        const key = item.group ?? 'Objects';
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key)!.push(item);
+      }
+      for (const [name, objectInstances] of grouped) {
+        layers.push({
+          id: name === 'Objects' ? 'objects' : `objects-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          name,
+          kind: 'object',
+          visible: true,
+          locked: false,
+          opacity: 1,
+          zOrder: 3,
+          objectInstances,
+        });
+      }
+    }
+
+    if (loaded.buildings?.length) {
+      layers.push({
+        id: 'buildings',
+        name: 'Buildings',
+        kind: 'building',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        zOrder: 4,
+        buildings: loaded.buildings,
+      });
+    }
+
+    if (relief) layers.push(createElevationLayer(layers));
+
+    const topEntities: EntityInstance[] = [];
+    const groupedEntities = new globalThis.Map<string, EntityInstance[]>();
+    for (const entity of loaded.entities ?? []) {
+      if (entity.group) {
+        if (!groupedEntities.has(entity.group)) groupedEntities.set(entity.group, []);
+        groupedEntities.get(entity.group)!.push(entity);
+      } else {
+        topEntities.push(entity);
+      }
+    }
+    for (const [name, entities] of groupedEntities) {
+      layers.push({
+        id: `entities-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        name,
+        kind: 'entity',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        zOrder: 5,
+        entities,
+      });
+    }
+
+    const refs = [...tilesetRefs];
+    return {
+      format: 'outdoor',
+      version: loaded.version,
+      id: loaded.id,
+      name: loaded.name,
+      width: loaded.width,
+      height: loaded.height,
+      folderPath: loaded.folderPath,
+      metadata: loaded.metadata,
+      baseTilesetId: refs[0] ?? '',
+      tilesetRefs: refs,
+      layers,
+      entities: topEntities,
+      locationLinks: loaded.locationLinks ?? [],
+      variations: loaded.variations,
+      ...(relief ? { relief } : {}),
+      spatialPrimitives: {
+        anchors: loaded.anchors ?? [],
+        triggers: loaded.triggers ?? [],
+        ...(loaded.roads?.length ? { paths: loaded.roads.map(roadToPath) } : {}),
+        ...(loaded.areas?.length ? { areas: loaded.areas } : {}),
+      },
+    };
   }
-  const map = { ...(raw as unknown as GameMap), layers, ...(relief && { relief }) };
-  validateMapFloors(map);
-  return map;
+
+  throw new Error(`Map '${(loaded as { id?: string }).id ?? '?'}' must specify format 'indoor' or 'outdoor'.`);
 }

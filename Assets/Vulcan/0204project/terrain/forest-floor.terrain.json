@@ -11,7 +11,6 @@
     "volume": 0.5
   },
   "tiles": "assets/terrain/ForestFloorTiles.png",
-  "farmable": true,
   "variations": [],
   "scatter": [
     {

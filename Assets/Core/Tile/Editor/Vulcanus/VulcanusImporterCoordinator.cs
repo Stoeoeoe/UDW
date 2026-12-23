@@ -29,19 +29,29 @@ namespace Core.Tile.Editor.Vulcanus
                 if (isMap)
                 {
                     var paths = VulcanusImportHelpers.BuildTilesetIndex(assetPath, projectPath);
-                    var map = VulcanusImportHelpers.LoadDto<MapDto>(assetPath);
+                    var map = MapDtoLoader.Load(assetPath);
                     if (!string.IsNullOrEmpty(map.Metadata?.MusicCue))
                     {
                         var musicSource = MapImporter.MusicCuePath(map.Metadata.MusicCue);
                         if (File.Exists(VulcanusImportHelpers.ToAbsolutePath(musicSource))) dependencies.Add(musicSource);
                     }
-                    foreach (var id in map.TilesetRefs)
-                        if (!string.IsNullOrWhiteSpace(id) && paths.TryGetValue(id, out var path)) dependencies.Add(path);
                     var objectPaths = VulcanusImportHelpers.BuildObjectIndex(assetPath, projectPath);
-                    foreach (var layer in map.Layers)
-                        foreach (var placed in layer.ObjectInstances)
+                    if (map is IndoorMapDto indoor)
+                    {
+                        foreach (var id in indoor.TilesetRefs)
+                            if (!string.IsNullOrWhiteSpace(id) && paths.TryGetValue(id, out var path)) dependencies.Add(path);
+                        foreach (var layer in indoor.Layers)
+                            foreach (var placed in layer.ObjectInstances)
+                                if (objectPaths.TryGetValue(placed.ObjectId, out var path)) dependencies.Add(path);
+                    }
+                    else if (map is OutdoorMapDto outdoor)
+                    {
+                        foreach (var stamp in outdoor.Stamps ?? new List<StampInstanceDto>())
+                            if (!string.IsNullOrWhiteSpace(stamp.TilesetId) && paths.TryGetValue(stamp.TilesetId, out var path)) dependencies.Add(path);
+                        foreach (var placed in outdoor.Objects ?? new List<MapObjectInstanceDto>())
                             if (objectPaths.TryGetValue(placed.ObjectId, out var path)) dependencies.Add(path);
-                    var triggers = map.SpatialPrimitives?.Triggers;
+                    }
+                    var triggers = map.Triggers;
                     if (triggers != null && triggers.Exists(trigger => trigger.Type == "cutscene"))
                     {
                         var sources = CutsceneImporter.FindSources();

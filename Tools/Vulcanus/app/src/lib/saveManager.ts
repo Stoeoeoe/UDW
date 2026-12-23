@@ -302,7 +302,7 @@ export async function saveMapImmediate(map: GameMap): Promise<void> {
       },
     );
     // A map with rock saves its rock's bake for the game beside it, in baked/<map file>/.
-    if (map.relief?.rockHeights?.some((height) => height > 0)) {
+    if (map.relief?.rockHeights?.some((height) => height > 0) || (map.relief?.rockPieces && map.relief.rockPieces.length > 0)) {
       const filename = fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', map.id));
       const stem = filename.slice(0, -resourceRegistry.location.extension.length);
       const { exportRock } = await import('../components/screens/map/bakeRock');
@@ -384,7 +384,7 @@ export function saveTilesetDebounced(tilesetId: string): void {
   tilesetSaveTimers.set(tilesetId, timeoutId);
 }
 
-export async function saveTilesetImmediate(tileset: Tileset): Promise<void> {
+export async function saveTilesetImmediate(tileset: Tileset, throwOnError = false): Promise<void> {
   const saveUnitId = `tileset:${tileset.id}`;
   useSaveStore.getState().markSaving(saveUnitId);
 
@@ -402,6 +402,7 @@ export async function saveTilesetImmediate(tileset: Tileset): Promise<void> {
     useSaveStore
       .getState()
       .markError(saveUnitId, error instanceof Error ? error.message : 'Unknown error');
+    if (throwOnError) throw error;
   }
 }
 

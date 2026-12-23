@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../Schemas/plant.schema.json",
+  "id": "base:young-cypress",
+  "name": "Young Cypress",
+  "seed": 38,
+  "spriteSize": { "width": 12, "height": 27 },
+  "windPixels": 2,
+  "nodes": [
+    {
+      "id": "cypress",
+      "position": {
+        "x": 48,
+        "y": 72
+      },
+      "kind": "mesh",
+      "element": "base:young-cypress-form"
+    },
+    {
+      "id": "assemble",
+      "position": {
+        "x": 304,
+        "y": 72
+      },
+      "kind": "assemble"
+    }
+  ],
+  "edges": [
+    {
+      "from": "cypress",
+      "to": "assemble",
+      "input": "Foliage"
+    }
+  ]
+}

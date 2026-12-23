@@ -61,7 +61,6 @@ export function TerrainEditor({ surfaceId }: { surfaceId?: string }) {
           onArt={(tiles) => edit({ tiles, tileWeights: [] })} onWeights={(tileWeights) => edit({ tileWeights })} />
         <SimpleGrid columns={{ base: 1, lg: 2 }} gap={3}>
           {field('Map terrain IDs (comma-separated)', surface.mapTerrainIds.join(','), (value) => edit({ mapTerrainIds: value.split(',') }))}
-          <Checkbox isChecked={surface.farmable} onChange={(event) => edit({ farmable: event.target.checked })}>Farmable</Checkbox>
         </SimpleGrid>
         <Box>
           <Text fontWeight="bold">Variations</Text>

@@ -22,12 +22,15 @@ import { Panel, PanelGroup } from 'react-resizable-panels';
 import { EditorResizeHandle } from './components/common/EditorWorkspaceShell';
 
 import { ResourceCatalogProvider } from './hooks/ResourceCatalog';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 function App() {
   return (
-    <ResourceCatalogProvider>
-      <Workspace />
-    </ResourceCatalogProvider>
+    <ErrorBoundary label="Vulcanus">
+      <ResourceCatalogProvider>
+        <Workspace />
+      </ResourceCatalogProvider>
+    </ErrorBoundary>
   );
 }
 

@@ -26,6 +26,8 @@ import { LayersPanel } from './LayersPanel';
 import { VariationManager } from './VariationManager';
 import { MetadataDialog } from './MetadataDialog';
 import { FloorSwitcher } from './MapFloorsSection';
+import { OutdoorMapEditor } from './outdoor/OutdoorMapEditor';
+import { isOutdoorMap } from './outdoor/outdoorModes';
 
 const MapRightPanel: React.FC = () => {
   const selectedLinkId = useEditorStore((state) => state.selectedLinkId);
@@ -167,6 +169,25 @@ export const MapEditor: React.FC = () => {
         />
 
         <GuidedMapCreationDialog isOpen={isOpen} onClose={onClose} />
+      </>
+    );
+  }
+
+  if (isOutdoorMap(currentMap)) {
+    return (
+      <>
+        <OutdoorMapEditor />
+        {connectionWizard && (
+          <LocationConnectionWizard
+            key={currentMap.id}
+            initialTriggerId={connectionWizard.triggerId}
+          />
+        )}
+        <MetadataDialog
+          isOpen={isMetadataOpen}
+          onClose={onMetadataClose}
+          initialTab={metadataInitialTab}
+        />
       </>
     );
   }

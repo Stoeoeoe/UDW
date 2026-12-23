@@ -18,6 +18,8 @@ export interface ObjectDefinition {
   furnishing?: ObjectFurnishing;
   /** A local light, such as a lantern's flame, that shows as it gets dark. */
   light?: ObjectLight;
+  /** Maximum whole-pixel tip bend for baked vegetation. */
+  windPixels?: number;
   folderPath?: string;
 }
 

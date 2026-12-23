@@ -112,6 +112,36 @@ namespace Core.World.Editor
             }
         }
 
+        [Test]
+        public void AuthoredTestIslandBakesSceneryFootprints()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vulcan/0204project/maps/test_island.vmap");
+            Assert.That(prefab, Is.Not.Null, "Test Island must import.");
+            var map = Object.Instantiate(prefab, new Vector3(1000, 1000, 0), Quaternion.identity);
+            try
+            {
+                var style = map.GetComponent<TerrainMap>().Style;
+                var imported = map.GetComponent<VulcanusImportedMap>();
+                var island = new MapTerrain(imported, style.terrainPalette.mapTerrain, style.tree.ObjectId);
+                var collision = map.transform.Find("Terrain scenery/3D terrain collision");
+                var boxes = collision.GetComponentsInChildren<BoxCollider>()
+                    .Where(box => box.name.StartsWith("Scenery collision ", StringComparison.Ordinal)).ToArray();
+                var blockedCells = island.SceneryBlockers.Keys.ToArray();
+                Assert.That(island.Placeholders, Is.Empty);
+                Assert.That(blockedCells, Has.Length.EqualTo(25 + 9 + 12));
+                Assert.That(blockedCells.All(imported.NavigationCosts.IsBlocked), Is.True);
+                Assert.That(boxes.Select(box => Vector2Int.FloorToInt(box.center)), Is.EquivalentTo(blockedCells));
+
+                Physics.SyncTransforms();
+                foreach (var blocker in boxes)
+                    Assert.That(blocker.Raycast(new Ray(blocker.bounds.center + Vector3.left, Vector3.right), out _, 1), Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(map);
+            }
+        }
+
         private void AddAnchor(string id, Vector2Int tile, params string[] tags)
         {
             var anchor = new GameObject(id).AddComponent<VulcanusMapAnchor>();

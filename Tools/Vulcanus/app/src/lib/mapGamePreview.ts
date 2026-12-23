@@ -14,7 +14,7 @@ import {
   type PlacedSources,
   UNBAKED_COLOR,
 } from './mapGamePlaced';
-import { getCenteredObjectPlacementOrigin, getObjectInstanceBounds, indexObjects } from './mapObjects';
+import { getCenteredObjectPlacementOrigin, getCenteredObjectPlacementPixelOrigin, getObjectInstanceBounds, indexObjects } from './mapObjects';
 import { surfaceHeight } from './mapGameMesh';
 import { stampSource } from './mapStamps';
 import { exteriorFootprint, placementOrigin } from './buildings/mapPlacement';
@@ -25,6 +25,9 @@ export interface ToolPreviewState {
   activeTool: string;
   selectedLayerId: string | null;
   hoveredTile: { x: number; y: number } | null;
+  hoveredWorldPosition?: { x: number; y: number } | null;
+  entitySnapMode?: 'grid' | 'pixel';
+  hideObjectGhost?: boolean;
   selectedObjectId: string | null;
   paletteBuildingId: string | null;
   activeTilesetId: string | null;
@@ -42,7 +45,7 @@ export interface ToolPreviewState {
 }
 
 const SELECTED = 0xffffff;
-const GHOST_OPACITY = 0.5;
+const GHOST_OPACITY = 0.65;
 const REFUSED = 0xe53e3e;
 const DRAFT = 0xf6ad55;
 
@@ -66,9 +69,21 @@ export function buildToolPreview(
   const hover = state.hoveredTile;
   const objectIndex = indexObjects(sources.objects);
 
-  if (hover && state.activeTool === 'objectPlace' && layer?.kind === 'object' && state.selectedObjectId) {
-    const origin = getCenteredObjectPlacementOrigin(objectIndex, state.selectedObjectId, hover.x, hover.y);
-    const placed = { objectId: state.selectedObjectId, x: origin.x * tileSize, y: origin.y * tileSize };
+  if (!state.hideObjectGhost && hover && state.activeTool === 'objectPlace' && layer?.kind === 'object' && state.selectedObjectId) {
+    const pixelOrigin =
+      state.entitySnapMode === 'pixel' && state.hoveredWorldPosition
+        ? getCenteredObjectPlacementPixelOrigin(
+            objectIndex,
+            state.selectedObjectId,
+            state.hoveredWorldPosition.x,
+            state.hoveredWorldPosition.y,
+            tileSize,
+          )
+        : (() => {
+            const origin = getCenteredObjectPlacementOrigin(objectIndex, state.selectedObjectId, hover.x, hover.y);
+            return { x: origin.x * tileSize, y: origin.y * tileSize };
+          })();
+    const placed = { objectId: state.selectedObjectId, x: pixelOrigin.x, y: pixelOrigin.y };
     const ghost = objectMesh(map, sources, objectIndex, placed);
     if (ghost) group.add(asGhost(ghost));
   }
@@ -163,6 +178,8 @@ function asGhost(mesh: THREE.Mesh) {
   material.transparent = true;
   material.opacity = GHOST_OPACITY;
   material.depthWrite = false;
+  material.depthTest = false;
+  mesh.renderOrder = 50;
   // A ghost is not a placed thing: picking passes through it.
   mesh.userData = { ghost: true };
   return mesh;

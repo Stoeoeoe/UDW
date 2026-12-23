@@ -17,7 +17,6 @@ export type Surface = {
   mapTerrainIds: string[];
   tiles: string;
   tileWeights?: number[];
-  farmable: boolean;
   edgePriority: number;
   footsteps?: Footsteps;
   variations: Variation[];

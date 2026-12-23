@@ -11,6 +11,8 @@ namespace Core.Tile.Water
         public const string OceanShaderName = "UrdewValley/Pixel Ocean";
 
         public Material material;
+        [Tooltip("Whether watering cans can refill from water using this profile.")]
+        public bool isFreshwater;
         public Color deepColor = new Color32(36, 82, 120, 255);
         public Color baseColor = new Color32(43, 111, 150, 255);
         public Color waveColor = new Color32(65, 143, 173, 255);

@@ -3,6 +3,5 @@
   "material": "Cobblestone",
   "mapTerrainIds": [],
   "edgePriority": 7,
-  "tiles": "assets/terrain/CobblestoneTiles.png",
-  "farmable": false
+  "tiles": "assets/terrain/CobblestoneTiles.png"
 }

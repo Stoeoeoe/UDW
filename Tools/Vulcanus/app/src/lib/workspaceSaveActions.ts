@@ -13,7 +13,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import { useAppSettingsStore } from '../store/useAppSettingsStore';
 import { WorkspaceTab } from '../types/workspace';
 import { addMissingDefinitionLayers, ensureNavigationLayer } from '../store/storeHelpers';
-import { deserializeMap } from './mapMigration';
+import { deserializeMap, type WireMap } from './mapMigration';
 import { migrateMapToEncodedData } from './tileRef';
 import { Map as GameMap, Project, Tileset } from '../types/schema';
 import { registerWorkspaceTabSaveOverride, workspaceSaveOverrides } from './workspaceSaveOverrides';
@@ -45,6 +45,8 @@ export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
     tab.document.kind === 'quest' ||
     tab.document.kind === 'object' ||
     tab.document.kind === 'island-element' ||
+    tab.document.kind === 'plant' ||
+    tab.document.kind === 'plant-element' ||
     tab.document.kind === 'island-specification' ||
     tab.document.kind === 'building-kit' ||
     tab.document.kind === 'kit-part' ||
@@ -65,6 +67,10 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
 
   const editor = useEditorStore.getState();
   const document = tab.document;
+  if (document.kind === 'plant' || document.kind === 'plant-element') {
+    await editor.saveIslandConcept(document.kind, document.resourceId);
+    return;
+  }
   if (document.kind === 'island-element') {
     await editor.saveIslandConcept(document.kind, document.elementId);
     return;
@@ -171,6 +177,12 @@ export async function saveAllDirtyWorkspaceUnits(): Promise<void> {
   const dirtySaveUnits = getDirtySaveUnitIds();
 
   for (const saveUnitId of dirtySaveUnits) {
+    const separator = saveUnitId.indexOf(':');
+    const kind = saveUnitId.slice(0, separator);
+    if (kind === 'plant' || kind === 'plant-element') {
+      await editor.saveIslandConcept(kind, saveUnitId.slice(separator + 1));
+      continue;
+    }
     if (saveUnitId.startsWith('island-element:')) {
       await editor.saveIslandConcept('island-element', saveUnitId.slice('island-element:'.length));
       continue;
@@ -300,6 +312,10 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
     useEditorStore.getState().discardIslandConcept(document.kind, document.elementId);
     return;
   }
+  if (document.kind === 'plant' || document.kind === 'plant-element') {
+    useEditorStore.getState().discardIslandConcept(document.kind, document.resourceId);
+    return;
+  }
   if (document.kind === 'island-specification') {
     useEditorStore.getState().discardIslandConcept(document.kind, document.specificationId);
     return;
@@ -394,7 +410,7 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
     const editor = useEditorStore.getState();
     const nextMap = ensureNavigationLayer(
       addMissingDefinitionLayers(
-        deserializeMap(migrateMapToEncodedData(rawMap as GameMap)),
+        deserializeMap(migrateMapToEncodedData(rawMap as GameMap) as unknown as WireMap),
         editor.layerDefinitions,
       ),
     );

@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "plant-element.schema.json",
+  "title": "Plant Element",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9][a-z0-9_.-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 4
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 4
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 4
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ellipsoid",
+            "box",
+            "wedge"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "size",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9][a-z0-9_.-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 4
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 4
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 4
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "leaf"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "size",
+        "kind",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9][a-z0-9_.-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "const": "mesh"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^assets\\/(?:[\\w~ .-]+\\/)*[\\w~ .-]+\\.glb$"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

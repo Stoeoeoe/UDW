@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../Schemas/plant-element.schema.json",
+  "id": "base:scrub-crown",
+  "name": "Scrub Crown",
+  "kind": "ellipsoid",
+  "size": [
+    0.76,
+    0.38,
+    0.31
+  ]
+}

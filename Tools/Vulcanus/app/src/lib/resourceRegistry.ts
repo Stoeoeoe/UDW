@@ -26,6 +26,7 @@ import type { Cutscene } from '../types/cutscene';
 import type { Routine, RoutineEntry, RoutineGoal, RoutinePlace } from '../types/routine';
 import { parseCutscene } from './cutscenes';
 import { buildingMaterialSchema } from './buildings/buildingMaterial';
+import { plantElementSchema, plantSchema, type PlantElement, type Plant } from './plants';
 import {
   islandCandidateResourceSchema, islandElementSchema, islandSpecificationSchema,
   type IslandCandidateResource, type IslandElementDefinition, type IslandSpecification,
@@ -42,6 +43,8 @@ export interface ResourceDocuments {
   'island-specification': IslandSpecification;
   'island-element': IslandElementDefinition;
   'island-candidate': IslandCandidateResource;
+  'plant-element': PlantElement;
+  plant: Plant;
   quest: import('../types/quest').Quest;
   'quest-i18n': import('../types/quest').QuestI18n;
   routine: Routine;
@@ -65,6 +68,8 @@ export type ResourceFolder =
   | 'island-specifications'
   | 'island-elements'
   | 'island-candidates'
+  | 'plant-elements'
+  | 'plants'
   | 'quests'
   | 'routines'
   | 'entities'
@@ -189,13 +194,11 @@ function normalizeVariation(variation: Variation, prefix: string): Variation {
   };
 }
 function normalizeMap(map: GameMap, prefix: string): GameMap {
+  const raw = map as unknown as Record<string, unknown>;
   const spatial = map.spatialPrimitives;
-  return {
+  const base = {
     ...map,
     id: qualifyResourceId(map.id, prefix),
-    baseTilesetId: resourceReference(map.baseTilesetId, prefix),
-    tilesetRefs: map.tilesetRefs?.map((id) => qualifyResourceId(id, prefix)),
-    layers: collection(map.layers, (layer) => normalizeLayer(layer, prefix)),
     entities: collection(map.entities, (entity) => normalizeEntityInstance(entity, prefix)),
     locationLinks: collection(map.locationLinks, (link) => ({
       ...localDefinition(link),
@@ -204,17 +207,6 @@ function normalizeMap(map: GameMap, prefix: string): GameMap {
       targetAnchorId: localReference(link.targetAnchorId),
     })),
     variations: collection(map.variations, (variation) => normalizeVariation(variation, prefix)),
-    spatialPrimitives: spatial && {
-      ...spatial,
-      paths: collection(spatial.paths, localDefinition),
-      areas: collection(spatial.areas, localDefinition),
-      anchors: collection(spatial.anchors, localDefinition),
-      triggers: collection(spatial.triggers, (trigger) => ({
-        ...localDefinition(trigger),
-        cutsceneId: resourceReference(trigger.cutsceneId, prefix),
-      })),
-      collisions: collection(spatial.collisions, localDefinition),
-    },
     metadata: map.metadata && {
       ...map.metadata,
       entryPoints: collection(map.metadata.entryPoints, localDefinition),
@@ -224,6 +216,67 @@ function normalizeMap(map: GameMap, prefix: string): GameMap {
       })),
     },
   };
+  if (raw.format === 'outdoor') {
+    const anchors = raw.anchors as NonNullable<GameMap['spatialPrimitives']>['anchors'];
+    const triggers = raw.triggers as NonNullable<GameMap['spatialPrimitives']>['triggers'];
+    const objects = raw.objects as NonNullable<NonNullable<GameMap['layers'][number]>['objectInstances']>;
+    const stamps = raw.stamps as NonNullable<NonNullable<GameMap['layers'][number]>['stamps']>;
+    const buildings = raw.buildings as NonNullable<NonNullable<GameMap['layers'][number]>['buildings']>;
+    const roads = raw.roads as { id: string; terrainId?: string }[] | undefined;
+    const areas = raw.areas as NonNullable<GameMap['spatialPrimitives']>['areas'];
+    return {
+      ...base,
+      anchors: collection(anchors, localDefinition),
+      triggers: collection(triggers, (trigger) => ({
+        ...localDefinition(trigger),
+        cutsceneId: resourceReference(trigger.cutsceneId, prefix),
+      })),
+      objects: collection(objects, (item) => ({
+        ...localDefinition(item),
+        objectId: qualifyResourceId(item.objectId, prefix),
+      })),
+      stamps: collection(stamps, (stamp) => ({
+        ...localDefinition(stamp),
+        tilesetId: qualifyResourceId(stamp.tilesetId, prefix),
+      })),
+      buildings: collection(buildings, (building) => ({
+        ...localDefinition(building),
+        buildingId: qualifyResourceId(building.buildingId, prefix),
+      })),
+      roads: collection(roads, localDefinition),
+      areas: collection(areas, localDefinition),
+    } as unknown as GameMap;
+  }
+  const topAnchors = raw.anchors as NonNullable<GameMap['spatialPrimitives']>['anchors'];
+  const topTriggers = raw.triggers as NonNullable<GameMap['spatialPrimitives']>['triggers'];
+  const topCollisions = raw.collisions as NonNullable<GameMap['spatialPrimitives']>['collisions'];
+  return {
+    ...base,
+    baseTilesetId: resourceReference(map.baseTilesetId, prefix),
+    tilesetRefs: map.tilesetRefs?.map((id) => qualifyResourceId(id, prefix)),
+    layers: collection(map.layers, (layer) => normalizeLayer(layer, prefix)),
+    ...(topAnchors && { anchors: collection(topAnchors, localDefinition) }),
+    ...(topTriggers && {
+      triggers: collection(topTriggers, (trigger) => ({
+        ...localDefinition(trigger),
+        cutsceneId: resourceReference(trigger.cutsceneId, prefix),
+      })),
+    }),
+    ...(topCollisions && { collisions: collection(topCollisions, localDefinition) }),
+    ...(spatial && {
+      spatialPrimitives: {
+        ...spatial,
+        paths: collection(spatial.paths, localDefinition),
+        areas: collection(spatial.areas, localDefinition),
+        anchors: collection(spatial.anchors, localDefinition),
+        triggers: collection(spatial.triggers, (trigger) => ({
+          ...localDefinition(trigger),
+          cutsceneId: resourceReference(trigger.cutsceneId, prefix),
+        })),
+        collisions: collection(spatial.collisions, localDefinition),
+      },
+    }),
+  } as GameMap;
 }
 function normalizeTileset(tileset: Tileset, prefix: string): Tileset {
   return {
@@ -434,6 +487,22 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     schemaFile: 'island-candidate.schema.json',
     idScope: 'resource',
     normalize: (document) => islandCandidateResourceSchema.parse(document),
+  },
+  'plant-element': {
+    kind: 'plant-element',
+    folder: 'plant-elements',
+    extension: '.plant-element.json',
+    schemaFile: 'plant-element.schema.json',
+    idScope: 'resource',
+    normalize: (document) => plantElementSchema.parse(document),
+  },
+  plant: {
+    kind: 'plant',
+    folder: 'plants',
+    extension: '.plant.json',
+    schemaFile: 'plant.schema.json',
+    idScope: 'resource',
+    normalize: (document) => plantSchema.parse(document),
   },
   object: {
     kind: 'object',

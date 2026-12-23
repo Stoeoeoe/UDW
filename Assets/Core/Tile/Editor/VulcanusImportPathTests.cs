@@ -156,7 +156,7 @@ namespace Core.Tile.Editor
         public void ImportDependenciesUseAuthoredIdsAndIncludeTheProjectBeforeLoadingAssets()
         {
             var tileset = Write("tilesets/arbitrary.vts", "{\"id\":\"base:tiles\"}");
-            Write("maps/map.vmap", "{\"tilesetRefs\":[\"BASE:TILES\",\"base:tiles\",\"missing\"]}");
+            Write("maps/map.vmap", "{\"format\":\"indoor\",\"tilesetRefs\":[\"BASE:TILES\",\"base:tiles\",\"missing\"]}");
             Assert.That(VulcanusImporterCoordinator.GatherDependenciesFromSourceFile(_map),
                 Is.EquivalentTo(new[] { _project, tileset }));
         }

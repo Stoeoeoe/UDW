@@ -13,7 +13,7 @@ import {
 import { castDraft, type Draft } from 'immer';
 import type { EditorStore } from '../useEditorStore';
 import type { EditorSliceCreator } from '../editorSliceCreator';
-import { Anchor, Map as GameMap, LocationLink, type Season } from '../../types/schema';
+import { Anchor, Map as GameMap, LocationLink, Path, type Season } from '../../types/schema';
 import { fileSystem } from '../../lib/fileSystem';
 import { serializeMap } from '../../lib/mapMigration';
 import { DEFAULT_LINK_FACING } from '../../lib/locationLinkUtils';
@@ -380,6 +380,9 @@ export interface LocationLinkSlice {
     updates: Partial<Anchor>,
     skipSave?: boolean,
   ) => void;
+  addRoadPath: (road: Path) => void;
+  updateRoadPath: (roadId: string, updates: Partial<Omit<Path, 'id'>>) => void;
+  removeRoadPath: (roadId: string) => void;
 }
 
 function upsertMapInState(state: { maps: unknown[]; currentMap: unknown }, updatedMap: GameMap) {
@@ -670,5 +673,49 @@ export const createLocationLinkSlice: EditorSliceCreator<LocationLinkSlice> = (s
     if (!skipSave && updatedMap) {
       saveMapDebounced(updatedMap);
     }
+  },
+
+  addRoadPath: (road) => {
+    let updatedMap: GameMap | null = null;
+    set((state) => {
+      const target = state.currentMap;
+      if (!target) return;
+      if (!target.spatialPrimitives) target.spatialPrimitives = {};
+      if (!target.spatialPrimitives.paths) target.spatialPrimitives.paths = [];
+      target.spatialPrimitives.paths.push(road);
+      state.selectedRoadId = road.id;
+      updatedMap = target;
+      upsertMapInState(state, target);
+    });
+    if (updatedMap) saveMapDebounced(updatedMap);
+  },
+
+  updateRoadPath: (roadId, updates) => {
+    let updatedMap: GameMap | null = null;
+    set((state) => {
+      const target = state.currentMap;
+      const paths = target?.spatialPrimitives?.paths;
+      if (!target || !paths) return;
+      const road = paths.find((entry) => entry.id === roadId);
+      if (!road) return;
+      Object.assign(road, updates);
+      updatedMap = target;
+      upsertMapInState(state, target);
+    });
+    if (updatedMap) saveMapDebounced(updatedMap);
+  },
+
+  removeRoadPath: (roadId) => {
+    let updatedMap: GameMap | null = null;
+    set((state) => {
+      const target = state.currentMap;
+      const paths = target?.spatialPrimitives?.paths;
+      if (!target || !paths) return;
+      target.spatialPrimitives!.paths = paths.filter((entry) => entry.id !== roadId);
+      if (state.selectedRoadId === roadId) state.selectedRoadId = null;
+      updatedMap = target;
+      upsertMapInState(state, target);
+    });
+    if (updatedMap) saveMapDebounced(updatedMap);
   },
 });

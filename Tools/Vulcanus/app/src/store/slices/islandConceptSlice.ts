@@ -2,6 +2,7 @@ import type { EditorSliceCreator } from '../editorSliceCreator';
 import { prettifyError, ZodError } from 'zod';
 import { fileSystem } from '../../lib/fileSystem';
 import type { IslandElementDefinition, IslandSpecification } from '../../lib/islandPlanningModel';
+import type { Plant, PlantElement } from '../../lib/plants';
 import {
   normalizeResourceDocument,
   resourceFileKey,
@@ -11,34 +12,43 @@ import {
 import { useSaveStore } from '../../lib/saveManager';
 
 export type IslandConceptKind = 'island-element' | 'island-specification';
-type IslandConcept = ResourceDocuments[IslandConceptKind];
+type ConceptKind = IslandConceptKind | 'plant' | 'plant-element';
+type Concept = ResourceDocuments[ConceptKind];
 type Draft = Record<string, unknown>;
 
 export interface IslandConceptSlice {
   islandElements: IslandElementDefinition[];
   islandSpecifications: IslandSpecification[];
+  plants: Plant[];
+  plantElements: PlantElement[];
   islandConceptDrafts: Record<string, Draft>;
   islandConceptPast: Record<string, Draft[]>;
   islandConceptFuture: Record<string, Draft[]>;
-  addIslandConcept: <K extends IslandConceptKind>(
+  addIslandConcept: <K extends ConceptKind>(
     kind: K,
     draft: ResourceDocuments[K],
   ) => Promise<ResourceDocuments[K]>;
-  updateIslandConceptDraft: (kind: IslandConceptKind, id: string, draft: Draft) => void;
-  saveIslandConcept: (kind: IslandConceptKind, id: string) => Promise<void>;
-  discardIslandConcept: (kind: IslandConceptKind, id: string) => void;
-  undoIslandConcept: (kind: IslandConceptKind, id: string) => void;
-  redoIslandConcept: (kind: IslandConceptKind, id: string) => void;
+  updateIslandConceptDraft: (kind: ConceptKind, id: string, draft: Draft) => void;
+  saveIslandConcept: (kind: ConceptKind, id: string) => Promise<void>;
+  discardIslandConcept: (kind: ConceptKind, id: string) => void;
+  undoIslandConcept: (kind: ConceptKind, id: string) => void;
+  redoIslandConcept: (kind: ConceptKind, id: string) => void;
   resetIslandConcepts: () => void;
 }
 
-const unitId = (kind: IslandConceptKind, id: string) => `${kind}:${id}`;
+const unitId = (kind: ConceptKind, id: string) => `${kind}:${id}`;
 const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
-const resources = (state: IslandConceptSlice, kind: IslandConceptKind): IslandConcept[] =>
-  kind === 'island-element' ? state.islandElements : state.islandSpecifications;
-const write = <K extends IslandConceptKind>(kind: K, resource: ResourceDocuments[K]) =>
+const resources = (state: IslandConceptSlice, kind: ConceptKind): Concept[] => {
+  switch (kind) {
+    case 'island-element': return state.islandElements;
+    case 'island-specification': return state.islandSpecifications;
+    case 'plant': return state.plants;
+    case 'plant-element': return state.plantElements;
+  }
+};
+const write = <K extends ConceptKind>(kind: K, resource: ResourceDocuments[K]) =>
   fileSystem.saveJson(resourceRegistry[kind].folder, resourceFileKey(kind, resource.id), resource);
-function upsert<T extends IslandConcept>(entries: T[], entry: T): T[] {
+function upsert<T extends Concept>(entries: T[], entry: T): T[] {
   return entries.some(({ id }) => id === entry.id)
     ? entries.map((item) => (item.id === entry.id ? entry : item))
     : [...entries, entry];
@@ -47,7 +57,7 @@ function upsert<T extends IslandConcept>(entries: T[], entry: T): T[] {
 export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = (set, get) => {
   const creating = new Set<string>();
   const saving = new Map<string, Promise<void>>();
-  const find = (kind: IslandConceptKind, id: string) =>
+  const find = (kind: ConceptKind, id: string) =>
     resources(get(), kind).find((entry) => entry.id === id);
   const isSaving = (unit: string) => saving.has(`${get().projectPath}:${unit}`);
   function applyDraft(
@@ -67,7 +77,7 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
     if (dirty) useSaveStore.getState().markDirty(unit);
     else useSaveStore.getState().clearUnit(unit);
   }
-  function history(kind: IslandConceptKind, id: string, undo: boolean) {
+  function history(kind: ConceptKind, id: string, undo: boolean) {
     const original = find(kind, id);
     if (!original) return;
     const unit = unitId(kind, id);
@@ -84,13 +94,17 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
       into[unit] = [...(into[unit] ?? []), current].slice(-50);
     });
   }
-  const store = (state: IslandConceptSlice, entry: IslandConcept) => {
-    if ('intent' in entry) state.islandSpecifications = upsert(state.islandSpecifications, entry);
+  const store = (state: IslandConceptSlice, entry: Concept) => {
+    if ('kind' in entry) state.plantElements = upsert(state.plantElements, entry);
+    else if ('intent' in entry) state.islandSpecifications = upsert(state.islandSpecifications, entry);
+    else if ('nodes' in entry) state.plants = upsert(state.plants, entry);
     else state.islandElements = upsert(state.islandElements, entry);
   };
   return {
     islandElements: [],
     islandSpecifications: [],
+    plants: [],
+    plantElements: [],
     islandConceptDrafts: {},
     islandConceptPast: {},
     islandConceptFuture: {},
@@ -110,7 +124,7 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
     },
     updateIslandConceptDraft: (kind, id, draft) => {
       const original = find(kind, id);
-      if (!original) throw new Error(`Unknown island resource ${id}.`);
+      if (!original) throw new Error(`Unknown resource ${id}.`);
       const unit = unitId(kind, id);
       const previous = get().islandConceptDrafts[unit] ?? original;
       if (sameDraft(draft, previous)) return;
@@ -125,7 +139,7 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
     redoIslandConcept: (kind, id) => history(kind, id, false),
     saveIslandConcept: async (kind, id) => {
       const original = find(kind, id);
-      if (!original) throw new Error(`Unknown island resource ${id}.`);
+      if (!original) throw new Error(`Unknown resource ${id}.`);
       const unit = unitId(kind, id);
       const draft = get().islandConceptDrafts[unit];
       if (!draft) return;
@@ -137,8 +151,8 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
       saves.markSaving(unit);
       const task = Promise.resolve().then(async () => {
         try {
-          const entry = normalizeResourceDocument(draft as IslandConcept, kind);
-          if (entry.id !== id) throw new Error('Island resource IDs cannot be changed.');
+          const entry = normalizeResourceDocument(draft as Concept, kind);
+          if (entry.id !== id) throw new Error('Resource IDs cannot be changed.');
           await write(kind, entry);
           if (!isCurrent()) return;
           const latest = get().islandConceptDrafts[unit];
@@ -182,9 +196,15 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
         useSaveStore.getState().clearUnit(unitId('island-element', id));
       for (const { id } of get().islandSpecifications)
         useSaveStore.getState().clearUnit(unitId('island-specification', id));
+      for (const { id } of get().plants)
+        useSaveStore.getState().clearUnit(unitId('plant', id));
+      for (const { id } of get().plantElements)
+        useSaveStore.getState().clearUnit(unitId('plant-element', id));
       set({
         islandElements: [],
         islandSpecifications: [],
+        plants: [],
+        plantElements: [],
         islandConceptDrafts: {},
         islandConceptPast: {},
         islandConceptFuture: {},

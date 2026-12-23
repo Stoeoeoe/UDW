@@ -29,7 +29,7 @@ import {
   Tileset,
 } from '../types/schema';
 import { migrateMapToEncodedData } from './tileRef';
-import { deserializeMap } from './mapMigration';
+import { deserializeMap, type WireMap } from './mapMigration';
 import { assertUniqueResourceIds, resourceIdToFileStem } from './resourceIds';
 
 // Types for Web API fallback
@@ -225,7 +225,7 @@ export class FileSystemManager {
       resourceRegistry.location.folder,
       resourceRegistry.location.extension,
     );
-    return maps.map((map) => deserializeMap(migrateMapToEncodedData(map)));
+    return maps.map((map) => deserializeMap(migrateMapToEncodedData(map) as unknown as WireMap));
   }
 
   /**
@@ -277,6 +277,11 @@ export class FileSystemManager {
   async loadIslandPlanningResources<K extends IslandPlanningResourceKind>(
     kind: K,
   ): Promise<ResourceDocuments[K][]> {
+    const { folder, extension } = resourceRegistry[kind];
+    return this.readDirectory(folder, extension, true);
+  }
+
+  async loadPlantResources<K extends 'plant' | 'plant-element'>(kind: K): Promise<ResourceDocuments[K][]> {
     const { folder, extension } = resourceRegistry[kind];
     return this.readDirectory(folder, extension, true);
   }
@@ -540,9 +545,9 @@ export class FileSystemManager {
     await window.ipcRenderer.invoke('blender:open', { projectPath: this.projectPath, relativePath });
   }
 
-  async selectAsset(kitManifestOnly = false): Promise<string | null> {
+  async selectAsset(mode: boolean | 'glb' = false): Promise<string | null> {
     if (this.isElectron()) {
-      return await window.ipcRenderer.invoke('app:select-asset', kitManifestOnly);
+      return await window.ipcRenderer.invoke('app:select-asset', mode);
     }
     return null; // Browser should use standard <input type="file">
   }

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../Schemas/plant-element.schema.json",
+  "id": "base:scrub-notch",
+  "name": "Scrub Notch",
+  "kind": "wedge",
+  "size": [
+    0.32,
+    0.34,
+    0.5
+  ]
+}
