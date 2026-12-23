@@ -53,6 +53,8 @@ namespace Core.World.Editor
             public float pulseSpeed = 0.6f;
             public string ambientColor = "#ffffff";
             public float ambientStrength;
+            public float bloomIntensity;
+            public float bloomThreshold = 1.0f;
             public string[] timeOfDay = Array.Empty<string>();
             public string[] seasons = Array.Empty<string>();
             public string[] weather = Array.Empty<string>();
@@ -438,7 +440,9 @@ namespace Core.World.Editor
                         if (ov.tintAlpha < 0 || ov.tintAlpha > 1 || ov.vignetteAlpha < 0 || ov.vignetteAlpha > 1
                             || ov.vignetteInner < 0 || ov.vignetteInner > 1 || ov.vignetteOuter <= ov.vignetteInner
                             || ov.pulseStrength < 0 || ov.pulseStrength > 0.5f || ov.pulseSpeed < 0
-                            || ov.ambientStrength < 0 || ov.ambientStrength > 1)
+                            || ov.ambientStrength < 0 || ov.ambientStrength > 1
+                            || ov.bloomIntensity < 0 || ov.bloomIntensity > 3
+                            || ov.bloomThreshold < 0 || ov.bloomThreshold > 2)
                             throw new InvalidOperationException($"Invalid overlay in atmosphere '{raw.id}'.");
                         def.overlay = new AtmosphereOverlay
                         {
@@ -453,6 +457,8 @@ namespace Core.World.Editor
                             pulseSpeed = ov.pulseSpeed,
                             ambientColor = Tint(ov.ambientColor),
                             ambientStrength = ov.ambientStrength,
+                            bloomIntensity = ov.bloomIntensity,
+                            bloomThreshold = ov.bloomThreshold,
                             gate = ParseGate(ov.timeOfDay, ov.seasons, ov.weather, ov.condition, raw.id),
                         };
                     }

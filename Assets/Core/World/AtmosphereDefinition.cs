@@ -122,6 +122,8 @@ namespace Core.World
         [Min(0)] public float pulseSpeed;
         public Color ambientColor;
         [Range(0, 1)] public float ambientStrength;
+        [Range(0, 3)] public float bloomIntensity;
+        [Range(0, 2)] public float bloomThreshold;
         public AtmosphereGate gate;
     }
 

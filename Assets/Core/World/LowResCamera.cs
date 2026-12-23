@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Core.World
@@ -42,6 +43,9 @@ namespace Core.World
             _camera = GetComponent<UnityEngine.Camera>();
             _camera.orthographic = true;
             _camera.allowMSAA = false;
+            _camera.allowHDR = true;
+            var cameraData = _camera.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing = true;
             _camera.cullingMask &= ~ModelSprite.Mask;
             CreateOutput();
         }
@@ -107,7 +111,7 @@ namespace Core.World
                 Destroy(_target);
             }
 
-            _target = new RenderTexture(width, height, 24)
+            _target = new RenderTexture(width, height, 24, RenderTextureFormat.DefaultHDR)
             {
                 name = "Low-res image",
                 filterMode = FilterMode.Point,

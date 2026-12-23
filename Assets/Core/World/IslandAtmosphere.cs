@@ -4,6 +4,8 @@ using Core.Events;
 using Core.Scripting;
 using Core.TimeAndWeather;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Core.World
@@ -166,6 +168,9 @@ namespace Core.World
         }
 
         private GameObject _overlayCanvas;
+        private Volume _bloomVolume;
+        private VolumeProfile _bloomProfile;
+        private Bloom _bloom;
         private Color _weatherDaylight = Color.white;
         private bool _appliedAmbient;
 
@@ -813,9 +818,9 @@ namespace Core.World
                 var flicker = 0.85f + 0.15f * Mathf.Sin(time * fi.PulseSpeed * 3.1f + fi.Phase * 2.3f);
                 var strength = fi.Active * _fade * (0.45f + 0.55f * wave) * flicker;
                 var hc = fi.HaloColor;
-                hc.a = Mathf.Clamp01(fi.BaseAlpha * 0.65f * strength);
+                hc.a = Mathf.Clamp01(fi.BaseAlpha * 0.5f * strength);
                 fi.Halo.color = hc;
-                var cc = fi.CoreColor;
+                var cc = fi.CoreColor * 2.0f;
                 cc.a = Mathf.Clamp01(fi.BaseAlpha * strength);
                 fi.Core.color = cc;
             }
@@ -824,6 +829,8 @@ namespace Core.World
             {
                 var ambient = _weatherDaylight;
                 var hasAmbient = false;
+                var bloomIntensity = 0f;
+                var bloomThreshold = 1f;
                 for (var i = 0; i < _overlays.Count; i++)
                 {
                     var ov = _overlays[i];
@@ -841,6 +848,15 @@ namespace Core.World
                         var mix = Mathf.Clamp01(ov.Settings.ambientStrength * weight);
                         ambient = Color.Lerp(ambient, ov.Settings.ambientColor, mix);
                         hasAmbient = true;
+                    }
+                    if (ov.Settings.bloomIntensity > 0f && visible)
+                    {
+                        var b = ov.Settings.bloomIntensity * weight * pulse;
+                        if (b > bloomIntensity)
+                        {
+                            bloomIntensity = b;
+                            bloomThreshold = ov.Settings.bloomThreshold;
+                        }
                     }
 
                     if (ov.Tint)
@@ -873,16 +889,45 @@ namespace Core.World
                 {
                     RestoreAmbient();
                 }
+                ApplyBloom(bloomIntensity, bloomThreshold);
             }
-            else if (_appliedAmbient)
+            else
             {
-                RestoreAmbient();
+                if (_appliedAmbient) RestoreAmbient();
+                ApplyBloom(0f, 1f);
             }
+        }
+
+        private void ApplyBloom(float intensity, float threshold)
+        {
+            if (intensity <= 0.001f)
+            {
+                if (_bloomVolume) _bloomVolume.enabled = false;
+                return;
+            }
+            if (!_bloomVolume)
+            {
+                var go = new GameObject("Atmosphere bloom", typeof(Volume));
+                go.transform.SetParent(transform, false);
+                _bloomVolume = go.GetComponent<Volume>();
+                _bloomVolume.isGlobal = true;
+                _bloomVolume.priority = 100f;
+                _bloomProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                _bloomProfile.name = "Atmosphere bloom profile";
+                _bloom = _bloomProfile.Add<Bloom>(overrides: true);
+                _bloom.scatter.value = 0.65f;
+                _bloom.highQualityFiltering.value = false;
+                _bloomVolume.profile = _bloomProfile;
+            }
+            _bloomVolume.enabled = true;
+            _bloom.threshold.value = threshold;
+            _bloom.intensity.value = intensity;
         }
 
         private void OnDestroy()
         {
             RestoreAmbient();
+            if (_bloomProfile) Destroy(_bloomProfile);
             if (_lua != null) _lua.StateWritten -= OnStateWritten;
             if (Current == this) Current = null;
             foreach (var obj in _layerObjects) Destroy(obj);
@@ -990,38 +1035,50 @@ namespace Core.World
 
         private Sprite CreateFissureSprite(bool core)
         {
+            if (!core)
+            {
+                const int hw = 32, hh = 20;
+                var hpixels = new Color32[hw * hh];
+                for (var y = 0; y < hh; y++)
+                for (var x = 0; x < hw; x++)
+                {
+                    var nx = (x + 0.5f) / hw * 2f - 1f;
+                    var ny = (y + 0.5f) / hh * 2f - 1f;
+                    var r2 = nx * nx + ny * ny;
+                    var glow = Mathf.Exp(-r2 * 4.2f) * Mathf.Clamp01(1f - r2);
+                    var a = Mathf.RoundToInt(Mathf.Clamp01(glow) * 210f);
+                    hpixels[y * hw + x] = a > 0 ? new Color32(255, 255, 255, (byte)a) : default;
+                }
+                var htex = new Texture2D(hw, hh, TextureFormat.RGBA32, false)
+                {
+                    name = "Atmosphere fissure halo",
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                htex.SetPixels32(hpixels);
+                htex.Apply(false, true);
+                var hsprite = Sprite.Create(htex, new Rect(0, 0, hw, hh), new Vector2(0.5f, 0.5f), LowResCamera.PixelsPerUnit);
+                hsprite.name = "Atmosphere fissure halo";
+                _textures.Add(htex);
+                _sprites.Add(hsprite);
+                return hsprite;
+            }
             const int w = 11, h = 7;
             var pixels = new Color32[w * h];
-            var rows = core
-                ? new[]
-                {
-                    "           ",
-                    "    #      ",
-                    "   ##  #   ",
-                    "  #  ## #  ",
-                    " #   #     ",
-                    "           ",
-                    "           ",
-                }
-                : new[]
-                {
-                    "   ...     ",
-                    "  .###..   ",
-                    " .######.  ",
-                    ".########. ",
-                    ".######..  ",
-                    " ..###..   ",
-                    "   ...     ",
-                };
+            var rows = new[]
+            {
+                "           ",
+                "    #      ",
+                "   ##  #   ",
+                "  #  ## #  ",
+                " #   #     ",
+                "           ",
+                "           ",
+            };
             for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
-            {
-                var ch = rows[h - 1 - y][x];
-                pixels[y * w + x] = ch == '#'
-                    ? new Color32(255, 255, 255, 235)
-                    : ch == '.' ? new Color32(255, 255, 255, 110) : default;
-            }
-            return CreateSprite(core ? "Atmosphere fissure core" : "Atmosphere fissure halo", w, h, new Vector2(0.5f, 0.5f), pixels);
+                pixels[y * w + x] = rows[h - 1 - y][x] == '#' ? new Color32(255, 255, 255, 255) : default;
+            return CreateSprite("Atmosphere fissure core", w, h, new Vector2(0.5f, 0.5f), pixels);
         }
 
         private Texture2D CreateVignetteTexture(float inner, float outer)
