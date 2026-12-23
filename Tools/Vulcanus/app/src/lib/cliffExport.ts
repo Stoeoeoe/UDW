@@ -173,7 +173,9 @@ export async function exportCliffs(map: GameMap, folder: string): Promise<void> 
   if (!relief) return;
   await useTerrainStore.getState().load();
   const { palette, loadError } = useTerrainStore.getState();
-  if (!palette) throw new Error(`The project's terrain palette could not be loaded: ${loadError}`);
+  if (loadError) throw new Error(`The project's terrain palette could not be loaded: ${loadError}`);
+  // A project without a palette has no cliff art.
+  if (!palette) return;
   const last = await lastSquares(folder);
   const defaultRock = defaultCliffType(relief, palette);
   const lines = defaultRock ? joinLines(cliffLines(width, height, relief)) : [];
