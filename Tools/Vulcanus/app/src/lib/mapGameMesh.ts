@@ -5,6 +5,7 @@ import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights'
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
 import { tileLevels } from './reliefCells';
+import { groundLevelAt } from './cliffLine';
 import { rockHeightAt, rockSurface } from './rockMesh';
 
 /**
@@ -170,54 +171,26 @@ interface GroundRun {
   cell: number;
 }
 
-/**
- * A shaped tile's top, as runs along its pixel rows. A pixel at another level than the tile's shows the nearest tile of
- * that level, mirrored across their edge, so the ground runs on up to the cliff line.
- */
+/** A shaped tile's top, as runs of one level along its pixel rows, a cell wide at most. */
 function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[] {
   const { width, height } = map;
-  const { slopes } = map.relief!;
-  const levels = tileLevels(map.relief!, width);
+  const { levelCells } = map.relief!;
   const [tx, ty] = [tile % width, Math.floor(tile / width)];
-  const nearby: { column: number; row: number; level: number }[] = [];
-  for (let row = Math.max(ty - 1, 0); row <= Math.min(ty + 1, height - 1); row++)
-    for (let column = Math.max(tx - 1, 0); column <= Math.min(tx + 1, width - 1); column++)
-      if (slopes[row * width + column] === 0) nearby.push({ column, row, level: Math.max(levels[row * width + column], 0) });
-  const own = { column: tx, row: ty, level: Math.max(levels[tile], 0) };
-  // The tile whose level comes closest to the pixel's, the nearest of those.
-  const sourceOf = (level: number, x: number, north: number) => {
-    if (level === own.level) return own;
-    let [best, bestOff, bestAway] = [own, Infinity, Infinity];
-    for (const other of nearby) {
-      const off = Math.abs(other.level - level);
-      if (off > bestOff) continue;
-      const dx = Math.max(other.column - x, 0, x - other.column - 1);
-      const dy = Math.max(other.row - north, 0, north - other.row - 1);
-      const away = dx * dx + dy * dy;
-      if (off < bestOff || away < bestAway) [best, bestOff, bestAway] = [other, off, away];
-    }
-    return best;
-  };
-  // Where a point of this tile looks in the source tile: mirrored across the edge between them.
-  const mirrored = (at: number, own: number, source: number) =>
-    source === own ? at : 2 * (source > own ? own + 1 : own) - at;
+  const run = CLIFF_PIXELS / CELLS_PER_TILE;
   const runs: GroundRun[] = [];
   for (let py = 0; py < CLIFF_PIXELS; py++) {
-    const north = ty + (py + 0.5) / CLIFF_PIXELS;
-    const sources = Array.from({ length: CLIFF_PIXELS }, (_, px) =>
-      sourceOf(pixels[py * CLIFF_PIXELS + px], tx + (px + 0.5) / CLIFF_PIXELS, north));
+    const row = ty * CELLS_PER_TILE + Math.floor(py / run);
     for (let px = 0; px < CLIFF_PIXELS;) {
-      const source = sources[px];
+      const level = pixels[py * CLIFF_PIXELS + px];
       let end = px + 1;
-      while (end < CLIFF_PIXELS && sources[end] === source) end++;
-      const from = source.row * width + source.column;
-      const h = levels[from] < 0 ? SEA_SURFACE : levels[from];
+      while (end % run !== 0 && pixels[py * CLIFF_PIXELS + end] === level) end++;
+      const column = tx * CELLS_PER_TILE + Math.floor(px / run);
+      const sea = level === 0 && levelCells[(height * CELLS_PER_TILE - 1 - row) * width * CELLS_PER_TILE + column] < 0;
+      const h = sea ? SEA_SURFACE : level;
       const [x0, x1] = [tx + px / CLIFF_PIXELS, tx + end / CLIFF_PIXELS];
       const [y0, y1] = [ty + py / CLIFF_PIXELS, ty + (py + 1) / CLIFF_PIXELS];
-      const at = (x: number, y: number) => [x, y, h, mirrored(x, tx, source.column), mirrored(y, ty, source.row)];
-      const corners = [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
-      const [u, v] = [(corners[0][3] + corners[2][3]) / 2, (corners[0][4] + corners[2][4]) / 2];
-      runs.push({ corners, cell: Math.floor(v * CELLS_PER_TILE) * width * CELLS_PER_TILE + Math.floor(u * CELLS_PER_TILE) });
+      const at = (x: number, y: number) => [x, y, h, x, y];
+      runs.push({ corners: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], cell: row * width * CELLS_PER_TILE + column });
       px = end;
     }
   }
@@ -267,7 +240,9 @@ export function surfaceHeight(map: GameMap, x: number, north: number): number {
   const row = Math.min(Math.max(Math.floor(north), 0), height - 1);
   const tile = row * width + column;
   const levels = tileLevels(relief, width);
-  const ground = levels[tile] < 0 ? SEA_SURFACE : heightAt(levels, relief.slopes, tile, x - column, north - row);
+  const level = relief.slopes[tile] ? heightAt(levels, relief.slopes, tile, x - column, north - row)
+    : groundLevelAt(width, height, relief, x, north);
+  const ground = level < 0 ? SEA_SURFACE : level;
   const rock = rockSurface(map);
   const rockTop = rock ? rockHeightAt(rock, x, north) : NaN;
   return rockTop > ground ? rockTop : ground;

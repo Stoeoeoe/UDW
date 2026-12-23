@@ -16,6 +16,9 @@ import { tileLevels } from './reliefCells';
 const REPAINT_MARGIN = 2;
 const TEXELS_PER_CELL = TEXELS_PER_TILE / CELLS_PER_TILE;
 
+const sameCells = (before: readonly number[], after: readonly number[]) =>
+  before === after || (before.length === after.length && before.every((level, cell) => level === after[cell]));
+
 /** Tiles of the map as [x, y, width, height], from the south-west. */
 export type GroundBlock = [number, number, number, number];
 
@@ -24,6 +27,8 @@ interface Painted {
   map: GameMap;
   palette: GroundPalette;
   levels: number[];
+  /** The relief's level cells, never changed in place. */
+  cells: readonly number[];
   slopes: number[];
   moisture: number[];
   ladders: string;
@@ -72,6 +77,7 @@ export class MapGroundTexture {
       map,
       palette,
       levels: [...levels],
+      cells: map.relief?.levelCells ?? [],
       slopes: [...relief.slopes],
       moisture: [...(relief.moisture ?? [])],
       ladders: JSON.stringify(relief.ladders),
@@ -91,6 +97,7 @@ export class MapGroundTexture {
       width: map.width,
       height: map.height,
       levels: next.levels,
+      levelCells: map.relief?.levelCells,
       slopes: next.slopes,
       ladders: relief.ladders,
       moisture: relief.moisture,
@@ -101,7 +108,7 @@ export class MapGroundTexture {
     };
     const [x, y, wide, high] = block;
     const sameRelief = before && !this.rockChangedBySea(before, next) && before.palette === palette && before.ladders === next.ladders
-      && before.levels.every((level, tile) => level === next.levels[tile] && before.slopes[tile] === next.slopes[tile]);
+      && before.slopes.every((slope, tile) => slope === next.slopes[tile]) && sameCells(before.cells, next.cells);
     if (!sameRelief) this.shore = groundShore(source, palette);
     groundPainter(source, palette, this.shore).paint(this.pixels, x, y, wide, high);
     this.paintWater(next, block, levels);
@@ -158,6 +165,15 @@ export class MapGroundTexture {
       } else if (before.moisture[tile] !== after.moisture[tile]) mark(tile % this.width, Math.floor(tile / this.width));
     const cellsWide = this.width * CELLS_PER_TILE;
     const cellsHigh = this.height * CELLS_PER_TILE;
+    // A cliff line follows its cells, stored from the north.
+    if (before.cells !== after.cells)
+      for (let cell = 0; cell < after.cells.length; cell++)
+        if (before.cells[cell] !== after.cells[cell]) {
+          const tileX = Math.floor((cell % cellsWide) / CELLS_PER_TILE);
+          const tileY = this.height - 1 - Math.floor(cell / cellsWide / CELLS_PER_TILE);
+          if (this.bySea(before, after, tileY * this.width + tileX)) return whole;
+          mark(tileX, tileY);
+        }
     for (let cell = 0; cell < cellsWide * cellsHigh; cell++) {
       const cx = cell % cellsWide;
       const cy = Math.floor(cell / cellsWide);

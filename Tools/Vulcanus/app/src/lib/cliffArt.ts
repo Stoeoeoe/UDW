@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { GroundArt } from './groundPaint';
 import type { MapRelief } from '../types/schema';
-import { CLIFF_PIXELS, cliffLines, type CliffLine, type TileArea } from './cliffLine';
+import { CLIFF_PIXELS, CORNER_CALM, cliffLines, type CliffCorner, type CliffLine, type TileArea } from './cliffLine';
 import { fractalNoise, lattice } from './rockMesh';
-import { tileLevels } from './reliefCells';
+import { CELLS_PER_TILE } from './groundWeights';
 import type { RockType } from './rockTypes';
 
 /**
@@ -28,7 +28,7 @@ const FOLD = 11;
 const STEP = 0.55;
 /** How far from a turn of the line its fold reaches, and how far other folds keep their distance. */
 const CORNER = 6;
-const CALM = 10;
+const CALM = CORNER_CALM * CLIFF_PIXELS;
 /** The way the light comes, on the map. */
 const LIGHT = [-0.82, -0.57];
 /** The tone from which a face is light enough to carry marks, of the eleven from the outline to the lightest. */
@@ -75,7 +75,11 @@ export function paintCliffSquare(
   sy: number,
   rockOf: (line: CliffLine) => CliffRock,
 ): CliffPaint {
-  const lines = cliffLines(width, height, relief, squareTiles(width, height, sx, sy, highest(relief)));
+  return paintLines(cliffLines(width, height, relief, squareTiles(width, height, sx, sy, highest(relief))), sx, sy, rockOf);
+}
+
+/** Paints the screen square from the lines of the tiles that can show in it. */
+function paintLines(lines: readonly CliffLine[], sx: number, sy: number, rockOf: (line: CliffLine) => CliffRock): CliffPaint {
   const canvas = new Canvas(sx * PIXELS - MARGIN, sy * PIXELS - MARGIN);
   const samples = sampleLines(lines, rockOf, canvas);
   for (const sample of samples) paintFace(canvas, sample);
@@ -92,101 +96,71 @@ interface Sample {
   /** The heights above and below, in pixels. */
   top: number;
   below: number;
-  /** Out from the cliff, over the drop, halfway round the turns. */
+  /** Out from the cliff, over the drop. */
   nx: number;
   ny: number;
-  /** Out from the piece itself. */
-  own: number[];
   /** Whether its face is in sight, and whether it lies at an end of the face where the line turns out of sight. */
   seen: boolean;
   closing: boolean;
-  /** The nearest turn of the line: how far along from it (negative before it), and its `CliffPoint.turn`. */
-  corner: { along: number; turn: number } | null;
+  /** The nearest sharp bend of the line, its `along` in pixels. */
+  corner: CliffCorner | null;
   rock: CliffRock;
   /** The rock's eleven tones: the outline, its five shades and the halves between them. */
   colors: number[][];
 }
 
+/** The way the cliff faces at each end of a piece. */
+function facings([a, b]: CliffLine): (readonly [number, number])[] {
+  const [dx, dy] = [b.x - a.x, b.north - a.north];
+  const length = Math.hypot(dx, dy) || 1;
+  const square = [dy / length, -dx / length] as const;
+  return [a.out ?? square, b.out ?? square];
+}
+
 /** A face turned north is out of sight. */
 const inSight = (line: CliffLine) => {
-  const [a, b] = [line[0], line[line.length - 1]];
-  return -(b.x - a.x) / (Math.hypot(b.x - a.x, b.north - a.north) || 1) <= 0.35;
+  const [a, b] = facings(line);
+  return (a[1] + b[1]) / 2 <= 0.35;
 };
 
 /** Points close together along the lines that can reach the canvas, each with the way the cliff faces there. */
 function sampleLines(lines: readonly CliffLine[], rockOf: (line: CliffLine) => CliffRock, canvas: Canvas): Sample[] {
-  const outward = (line: CliffLine, at: number) => {
-    const [dx, dy] = [line[at + 1].x - line[at].x, line[at + 1].north - line[at].north];
-    const length = Math.hypot(dx, dy) || 1;
-    return [dy / length, -dx / length];
-  };
   const key = ({ x, north, top }: CliffLine[number]) => `${x},${north},${top}`;
-  // Where pieces meet they face the way halfway between them, so the face has no gap at the turn. A piece out of sight
-  // does not count towards the way a face in sight goes, so that the face ends clean.
-  const facing = [new Map<string, [number, number]>(), new Map<string, [number, number]>()];
   const hidden = new Set<string>();
-  for (const line of lines) {
-    const seen = inSight(line);
-    if (!seen) for (const point of [line[0], line[line.length - 1]]) hidden.add(key(point));
-    for (let at = 0; at + 1 < line.length; at++) {
-      const [nx, ny] = outward(line, at);
-      for (const point of [line[at], line[at + 1]]) {
-        const sum = facing[Number(seen)].get(key(point)) ?? [0, 0];
-        facing[Number(seen)].set(key(point), [sum[0] + nx, sum[1] + ny]);
-      }
-    }
-  }
+  for (const line of lines) if (!inSight(line)) for (const point of line) hidden.add(key(point));
   const samples: Sample[] = [];
   for (const line of lines) {
+    const [a, b] = line;
+    if (!canvas.reaches(a) && !canvas.reaches(b)) continue;
     const rock = rockOf(line);
     const six = [rock.type.outline, ...rock.type.ramp].map(rgb);
     const colors = Array.from({ length: 11 }, (_, tone) =>
       six[tone >> 1].map((channel, at) => Math.round((channel + six[(tone + 1) >> 1][at]) / 2)));
     const seen = inSight(line);
-    const lengths = line.slice(1).map((b, at) => Math.hypot(b.x - line[at].x, b.north - line[at].north) * CLIFF_PIXELS);
-    const full = lengths.reduce((sum, length) => sum + length, 0);
-    let before = 0;
-    for (let at = 0; at + 1 < line.length; at++) {
-      const [a, b] = [line[at], line[at + 1]];
-      const length = lengths[at];
-      before += length;
-      if (!canvas.reaches(a) && !canvas.reaches(b)) continue;
-      const [na, nb] = [facing[Number(seen)].get(key(a))!, facing[Number(seen)].get(key(b))!];
-      const own = outward(line, at);
-      const steps = Math.ceil(length / 0.45);
-      for (let step = 0; step < steps; step++) {
-        const t = (step + 0.5) / steps;
-        const mix = (from: number, to: number) => from + (to - from) * t;
-        const [nx, ny] = [mix(na[0], nb[0]), mix(na[1], nb[1])];
-        const norm = Math.hypot(nx, ny) || 1;
-        const along = before - length + t * length;
-        let corner: Sample['corner'] = null;
-        let closing = false;
-        for (const [point, from] of [[line[0], along], [line[line.length - 1], along - full]] as const) {
-          if (point.turn && Math.abs(from) < (corner ? Math.abs(corner.along) : CALM)) corner = { along: from, turn: point.turn };
-          closing ||= seen && Math.abs(from) < 1.2 && hidden.has(key(point));
-        }
-        // A piece's middle turns too, beside a ramp or a ladder.
-        for (let k = 1, s = 0; k + 1 < line.length; k++) {
-          s += lengths[k - 1];
-          const turn = line[k].turn;
-          if (turn && Math.abs(along - s) < (corner ? Math.abs(corner.along) : CALM)) corner = { along: along - s, turn };
-        }
-        samples.push({
-          x: mix(a.x, b.x) * CLIFF_PIXELS,
-          north: mix(a.north, b.north) * CLIFF_PIXELS,
-          top: mix(a.top, b.top) * CLIFF_PIXELS,
-          below: mix(a.below, b.below) * CLIFF_PIXELS,
-          nx: nx / norm,
-          ny: ny / norm,
-          own,
-          seen,
-          closing,
-          corner,
-          rock,
-          colors,
-        });
-      }
+    const [na, nb] = facings(line);
+    const length = Math.hypot(b.x - a.x, b.north - a.north) * CLIFF_PIXELS;
+    const steps = Math.ceil(length / 0.45);
+    for (let step = 0; step < steps; step++) {
+      const t = (step + 0.5) / steps;
+      const mix = (from: number, to: number) => from + (to - from) * t;
+      const [nx, ny] = [mix(na[0], nb[0]), mix(na[1], nb[1])];
+      const norm = Math.hypot(nx, ny) || 1;
+      // The bend nearer to this step; between two ends near the same one, the way along to it runs on.
+      const near = t < 0.5 ? a.corner ?? b.corner : b.corner ?? a.corner;
+      const along = near && (near === a.corner ? near.along * CLIFF_PIXELS + t * length : near.along * CLIFF_PIXELS - (1 - t) * length);
+      samples.push({
+        x: mix(a.x, b.x) * CLIFF_PIXELS,
+        north: mix(a.north, b.north) * CLIFF_PIXELS,
+        top: mix(a.top, b.top) * CLIFF_PIXELS,
+        below: mix(a.below, b.below) * CLIFF_PIXELS,
+        nx: nx / norm,
+        ny: ny / norm,
+        seen,
+        closing: seen && ((t * length < 1.2 && hidden.has(key(a))) || ((1 - t) * length < 1.2 && hidden.has(key(b)))),
+        corner: near && Math.abs(along!) < CORNER_CALM * CLIFF_PIXELS ? { ...near, along: along! } : null,
+        rock,
+        colors,
+      });
     }
   }
   return samples;
@@ -228,11 +202,13 @@ function foldAt(x: number, y: number) {
  * The tone of the fold at a turn of the line, in shades: round an outer corner a ridge with its lit and its shaded plane,
  * in an inner corner a recess.
  */
-function cornerTone({ own, corner }: Sample) {
-  const { along, turn } = corner!;
-  // The way the piece on the other side of the turn faces.
-  const angle = Math.asin(clamp(turn, -1, 1)) * (along < 0 ? 1 : -1);
-  const other = [own[0] * Math.cos(angle) - own[1] * Math.sin(angle), own[0] * Math.sin(angle) + own[1] * Math.cos(angle)];
+function cornerTone({ corner }: Sample) {
+  const { along, turn, out } = corner!;
+  // The ways the faces before and after the bend point: half its angle either side of the way at the bend.
+  const half = Math.asin(clamp(turn, -1, 1)) / 2;
+  const sides = [-half, half].map((angle) =>
+    [out[0] * Math.cos(angle) - out[1] * Math.sin(angle), out[0] * Math.sin(angle) + out[1] * Math.cos(angle)]);
+  const [own, other] = along < 0 ? sides : [sides[1], sides[0]];
   const lit = lightOn(own[0], own[1]) >= lightOn(other[0], other[1]) ? 1 : -1;
   const away = Math.abs(along);
   if (turn < 0) return away < 1.2 ? 0.5 : away < 3 ? 1.5 : 2.3 + 0.6 * lit;
@@ -355,7 +331,7 @@ function paintRim(canvas: Canvas, samples: readonly Sample[]) {
     canvas.rim(x, up, tone, sample, Math.round(sample.top) + 0.25);
   for (const sample of samples) {
     if (sample.top - sample.below < 0.5) continue;
-    const [nx, ny] = sample.own;
+    const { nx, ny } = sample;
     const block = [Math.floor(sample.x / 5), Math.floor(sample.north / 5)];
     const broken = random(block[0], block[1], 7201);
     const tone = broken < 0.25 ? 7 : broken < 0.85 ? 8 : 9;
@@ -382,7 +358,7 @@ function paintRim(canvas: Canvas, samples: readonly Sample[]) {
     if (size < (sample.seen ? 0.4 : 0.2)) continue;
     const rx = 1 + random(i, j, 7206) * (size > 0.85 ? 1.2 : 0.6);
     const ry = 0.9 + random(i, j, 7207) * (size > 0.85 ? 0.9 : 0.5);
-    const [nx, ny] = sample.own;
+    const { nx, ny } = sample;
     // Set back from the edge, so it stands up into the higher ground.
     const out = (sample.seen ? -0.9 : 0) - random(i, j, 7208) * 0.8;
     const [cx, cu] = [sample.x + nx * out, sample.north + sample.top + ny * out];
@@ -464,7 +440,7 @@ class Canvas {
         const at = row * SIZE + column;
         const sample = this.lip[at];
         if (!sample) continue;
-        const [nx, ny] = sample.own;
+        const { nx, ny } = sample;
         const tone = lightOn(nx, ny) > 0.3 ? 2 : 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           if (dx * nx + dy * ny > -0.3 || this.lip[at + dy * SIZE + dx]) continue;
@@ -597,25 +573,33 @@ class Canvas {
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
 /**
- * The cliffs' meshes for a map, kept a square at a time: a square is painted again only when the tiles that can show in
+ * The cliffs' meshes for a map, kept a square at a time: a square is painted again only when the lines that can show in
  * it, or its rock's colours, change.
  */
 export class CliffSquares {
-  private readonly squares = new Map<string, { from: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
+  private readonly squares = new Map<string, { from: string; lines: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
 
   update(width: number, height: number, relief: MapRelief, rock: CliffRock): THREE.Mesh[] {
     const top = highest(relief);
     const kept = new Set<string>();
     for (let sy = 0; sy * CLIFF_SQUARE < height + top; sy++)
       for (let sx = 0; sx * CLIFF_SQUARE < width; sx++) {
-        const from = squareSources(width, height, relief, squareTiles(width, height, sx, sy, top), rock.type);
+        const tiles = squareTiles(width, height, sx, sy, top);
+        const from = squareSources(width, height, relief, tiles, rock.type);
         if (from === null) continue;
         const key = `${sx},${sy}`;
         kept.add(key);
-        if (this.squares.get(key)?.from === from) continue;
+        const known = this.squares.get(key);
+        if (known?.from === from) continue;
+        // Cells near a square change more often than its lines do.
+        const lines = cliffLines(width, height, relief, tiles);
+        const drawn = JSON.stringify([lines, rock.type.outline, rock.type.ramp, rock.type.detail]);
+        if (known?.lines === drawn) {
+          known.from = from;
+          continue;
+        }
         this.remove(key);
-        const paint = paintCliffSquare(width, height, relief, sx, sy, () => rock);
-        this.squares.set(key, { from, mesh: squareMesh(paint) });
+        this.squares.set(key, { from, lines: drawn, mesh: squareMesh(paintLines(lines, sx, sy, () => rock)) });
       }
     for (const key of [...this.squares.keys()]) if (!kept.has(key)) this.remove(key);
     return [...this.squares.values()].map(({ mesh }) => mesh);
@@ -637,22 +621,30 @@ export class CliffSquares {
 
 /** Everything a square is painted from, or null where its tiles are all of one height and it stays empty. */
 function squareSources(width: number, height: number, relief: MapRelief, [x0, y0, x1, y1]: TileArea, type: RockType) {
-  // The line beside a tile also follows the tiles two further out.
-  const [left, bottom] = [Math.max(x0 - 2, 0), Math.max(y0 - 2, 0)];
-  const [right, above] = [Math.min(x1 + 2, width), Math.min(y1 + 2, height)];
-  const levels = tileLevels(relief, width);
-  const tiles: number[] = [];
+  // The line beside a tile also follows the cells a few tiles further out.
+  const [left, bottom] = [Math.max(x0 - 4, 0), Math.max(y0 - 4, 0)];
+  const [right, above] = [Math.min(x1 + 4, width), Math.min(y1 + 4, height)];
+  const wide = width * CELLS_PER_TILE;
+  const first = Math.max(relief.levelCells[(height - 1 - bottom) * CELLS_PER_TILE * wide + left * CELLS_PER_TILE], 0);
   let even = true;
+  let [one, two] = [0x811c9dc5, 0x01000193];
+  const add = (value: number) => {
+    one = Math.imul(one ^ value, 0x01000193);
+    two = Math.imul(two ^ value, 0x5bd1e995);
+  };
+  for (let row = (height - above) * CELLS_PER_TILE; row < (height - bottom) * CELLS_PER_TILE; row++)
+    for (let cell = row * wide + left * CELLS_PER_TILE; cell < row * wide + right * CELLS_PER_TILE; cell++) {
+      even &&= Math.max(relief.levelCells[cell], 0) === first;
+      add(relief.levelCells[cell]);
+    }
   for (let row = bottom; row < above; row++)
     for (let column = left; column < right; column++) {
-      const tile = row * width + column;
-      const level = levels[tile];
-      even &&= relief.slopes[tile] === 0 && Math.max(level, 0) === Math.max(levels[bottom * width + left], 0);
-      tiles.push(level, relief.slopes[tile]);
+      even &&= relief.slopes[row * width + column] === 0;
+      add(relief.slopes[row * width + column]);
     }
   if (even) return null;
-  const ladders = relief.ladders.filter(({ x, y }) => x >= left && x < right && y >= bottom - 1 && y < above);
-  return JSON.stringify([width, height, x0, y0, x1, y1, tiles, ladders, type.outline, type.ramp, type.detail]);
+  const ladders = relief.ladders.filter(({ x, y }) => x >= left - 1 && x <= right && y >= bottom - 2 && y <= above);
+  return JSON.stringify([width, height, x0, y0, x1, y1, one, two, ladders, type.outline, type.ramp, type.detail]);
 }
 
 function squareMesh({ pixels, positions, uvs, indices }: CliffPaint) {

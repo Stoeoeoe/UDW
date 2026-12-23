@@ -3,11 +3,11 @@ import { useToast } from '@chakra-ui/react';
 import { Graphics } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
+import { cliffLines } from '../../../lib/cliffLine';
 import { islandSlope } from '../../../lib/islandRelief';
 import {
   eraseElevationAccess,
   placeElevationLadder,
-  mapCliffEdges,
   paintElevation,
   placeElevationRamp,
 } from '../../../lib/mapElevation';
@@ -361,18 +361,29 @@ function drawElevation(
     }
   }
   if (relief.rockHeights) drawRock(graphics, relief, width, height, size);
-  const cliffs = mapCliffEdges(relief, width, height, true);
-  for (const { x, y, east, rise } of cliffs) {
-    const span = size * Math.min(0.5, 0.13 + 0.09 * Math.abs(rise));
-    const faceX = x * size - (east && rise > 0 ? span : 0);
-    const faceY = y * size - (!east && rise < 0 ? span : 0);
-    graphics.rect(faceX, faceY, east ? span : size, east ? size : span);
+  const cliffs = cliffLines(width, height, relief, [0, 0, width, height]);
+  const at = (x: number, north: number): [number, number] => [x * size, (height - north) * size];
+  // A dark strip for the face, on the low side of the line.
+  for (const line of cliffs) {
+    for (let index = 1; index < line.length; index++) {
+      const [a, b] = [line[index - 1], line[index]];
+      const span = Math.min(0.5, 0.13 + 0.09 * (a.top - a.below));
+      const length = Math.hypot(b.x - a.x, b.north - a.north) || 1;
+      const square = [(b.north - a.north) / length, (a.x - b.x) / length] as const;
+      const [ax, an] = a.out ?? square;
+      const [bx, bn] = b.out ?? square;
+      graphics.poly([
+        ...at(a.x, a.north),
+        ...at(b.x, b.north),
+        ...at(b.x + bx * span, b.north + bn * span),
+        ...at(a.x + ax * span, a.north + an * span),
+      ]);
+    }
   }
   graphics.fill({ color: 0x30231c, alpha: 0.82 });
-  for (const { x, y, east } of cliffs) {
-    graphics
-      .moveTo(x * size, y * size)
-      .lineTo((x + Number(!east)) * size, (y + Number(east)) * size);
+  for (const [first, ...rest] of cliffs) {
+    graphics.moveTo(...at(first.x, first.north));
+    for (const point of rest) graphics.lineTo(...at(point.x, point.north));
   }
   graphics.stroke({ color: 0xe5b584, width: 1.5 });
   relief.slopes.forEach((slope, index) => {

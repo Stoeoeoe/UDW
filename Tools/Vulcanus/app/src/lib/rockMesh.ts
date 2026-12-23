@@ -3,6 +3,7 @@ import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
 import { tileLevels } from './reliefCells';
+import { groundLevelAt } from './cliffLine';
 import type { RockType } from './rockTypes';
 import { standRocks, type StandingRocks } from './standingRocks';
 import { useTerrainStore } from '../store/useTerrainStore';
@@ -429,6 +430,9 @@ function layers(height: number, layerHeight: number, ledge: number) {
   return (layer + (within < ledge ? 0 : (within - ledge) / (1 - ledge))) * layerHeight;
 }
 
+/** A point of a tile or on its edge, kept just inside it. */
+const clampInto = (at: number, tile: number) => Math.min(Math.max(at, tile + 1e-3), tile + 1 - 1e-3);
+
 /** The ground's top at a map point in tiles; on an edge between tiles, the higher one's, so rock never dips under a wall. */
 function groundAt(map: GameMap, x: number, north: number) {
   const { width, height, relief } = map;
@@ -441,7 +445,8 @@ function groundAt(map: GameMap, x: number, north: number) {
       if (column < 0 || row < 0 || column >= width || row >= height) continue;
       const tile = row * width + column;
       const value = levels[tile] < 0 ? SEA_TOP
-        : heightAt(levels, relief!.slopes, tile, Math.min(1, x - column), Math.min(1, north - row));
+        : relief!.slopes[tile] ? heightAt(levels, relief!.slopes, tile, Math.min(1, x - column), Math.min(1, north - row))
+          : groundLevelAt(width, height, relief!, clampInto(x, column), clampInto(north, row));
       top = Math.max(top, value);
     }
   return top;

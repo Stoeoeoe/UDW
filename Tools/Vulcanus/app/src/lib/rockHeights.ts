@@ -1,5 +1,6 @@
 import type { MapRelief } from '../types/schema';
 import { tileLevels } from './reliefCells';
+import { groundCellLevel } from './cliffLine';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 
@@ -116,7 +117,10 @@ export function groundTexels(relief: MapRelief, width: number, height: number): 
       if (levels[tile] < 0) continue;
       const x = ((cx % CELLS_PER_TILE) + 0.5) / CELLS_PER_TILE;
       const y = 1 - ((cy % CELLS_PER_TILE) + 0.5) / CELLS_PER_TILE;
-      ground[cy * cellsWide + cx] = heightAt(levels, relief.slopes, tile, x, y) * TEXELS_PER_TILE;
+      // Off the ramps the ground is where the cliff lines put it.
+      const top = relief.slopes[tile] ? heightAt(levels, relief.slopes, tile, x, y)
+        : groundCellLevel(width, height, relief, cx, cellsHigh - 1 - cy);
+      ground[cy * cellsWide + cx] = Math.max(top, 0) * TEXELS_PER_TILE;
     }
   return ground;
 }

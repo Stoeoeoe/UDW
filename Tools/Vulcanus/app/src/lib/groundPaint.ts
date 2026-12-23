@@ -1,3 +1,4 @@
+import { groundCellLevel, groundLevels } from './cliffLine';
 import { CELLS_PER_TILE } from './groundWeights';
 
 /**
@@ -117,6 +118,8 @@ export interface GroundSource {
   width: number;
   height: number;
   levels: readonly number[];
+  /** The levels on their cells (`MapRelief.levelCells`), where cliffs run freely; without them the tiles shape the edges. */
+  levelCells?: number[];
   slopes: readonly number[];
   ladders: readonly { x: number; y: number }[];
   moisture?: readonly number[];
@@ -314,6 +317,10 @@ interface Maps {
    * cliff above it, where outlines keep to the tile edges.
    */
   straight: Uint8Array;
+  /** The level of the drawn ground at each of a tile's pixels (`cliffLine`), or null where the tile is all one. */
+  cliffs?: (tileX: number, tileY: number) => Uint8Array | null;
+  /** The level of the drawn ground at a cell's centre, rows from the south, lifted like `levels`. */
+  cellLevel?: (cx: number, cy: number) => number;
 }
 
 function liftMaps(source: GroundSource): Maps {
@@ -328,7 +335,13 @@ function liftMaps(source: GroundSource): Maps {
           near = slopes[clamp(y0 + dy, 0, height - 1) * width + clamp(x0 + dx, 0, width - 1)] !== 0;
       straight[(y0 + 1) * (width + 1) + x0 + 1] = near ? 1 : 0;
     }
+  const { levelCells } = source;
+  const relief = levelCells && { levelCells, slopes: slopes as number[], ladders: ladders as { x: number; y: number }[] };
   return {
+    ...(relief && {
+      cliffs: (tileX: number, tileY: number) => groundLevels(width, height, relief, tileX, tileY),
+      cellLevel: (cx: number, cy: number) => Math.max(0, groundCellLevel(width, height, relief, cx, cy) + 1),
+    }),
     straight,
     width: source.width,
     height: source.height,
@@ -360,6 +373,20 @@ function texelHeight(maps: Maps, x: number, y: number): number {
       default: throw new Error(`Unknown tile slope ${slope}.`);
     }
   }
+  if (maps.cliffs) {
+    // Cliffs run along their lines; only the coast is shaped from the tiles.
+    const pixels = maps.cliffs(tileX, tileY);
+    const level = pixels ? pixels[(y % TEXELS_PER_TILE) * TEXELS_PER_TILE + (x % TEXELS_PER_TILE)]
+      : Math.max(0, levelAt(maps, tileX, tileY) - 1);
+    return level > 0 ? level + 1 : Math.min(tileHeight(maps, x, y), 1);
+  }
+  return tileHeight(maps, x, y);
+}
+
+/** A texel's height as the tiles shape it, plateau outlines smoothed and wobbled. */
+function tileHeight(maps: Maps, x: number, y: number): number {
+  const tileX = Math.trunc(x / TEXELS_PER_TILE);
+  const tileY = Math.trunc(y / TEXELS_PER_TILE);
   const u = f(f(f(x + 0.5) / TEXELS_PER_TILE) - 0.5);
   const v = f(f(f(y + 0.5) / TEXELS_PER_TILE) - 0.5);
   const x0 = Math.floor(u);
@@ -557,10 +584,26 @@ function sourceTile(maps: Maps, x: number, y: number, level: number): number {
   return best;
 }
 
+/** The cell at a texel drawn at the level, or the nearest one beside it of that level. */
+function cellOfLevel(cells: Cells, cellLevel: (cx: number, cy: number) => number, x: number, y: number, level: number): number {
+  const cx = Math.trunc(x / TEXELS_PER_CELL);
+  const cy = Math.trunc(y / TEXELS_PER_CELL);
+  let [best, away] = [cy * cells.width + cx, Infinity];
+  if (cellLevel(cx, cy) === level) return best;
+  for (let ny = Math.max(cy - 2, 0); ny <= Math.min(cy + 2, cells.height - 1); ny++)
+    for (let nx = Math.max(cx - 2, 0); nx <= Math.min(cx + 2, cells.width - 1); nx++) {
+      const distance = Math.hypot((nx + 0.5) * TEXELS_PER_CELL - x - 0.5, (ny + 0.5) * TEXELS_PER_CELL - y - 0.5);
+      if (distance < away && cellLevel(nx, ny) === level) [best, away] = [ny * cells.width + nx, distance];
+    }
+  return best;
+}
+
 /** `GroundPainter.MaterialAt`: the material at a texel, blends mixed by noise, ground kept to its level. */
 function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: number, weights: Float32Array): number {
   const level = drawnLevel(maps, x, y, height);
-  const source = sourceTile(maps, x, y, level);
+  // On freely drawn cliffs a level may lie where no tile has it, so the cells are asked themselves.
+  const own = maps.cellLevel && cellOfLevel(cells, maps.cellLevel, x, y, level);
+  const source = own === undefined ? sourceTile(maps, x, y, level) : 0;
   const sourceX = source % maps.width;
   const sourceY = Math.trunc(source / maps.width);
   const u = f(f(f(x + 0.5) / TEXELS_PER_CELL) - 0.5);
@@ -573,7 +616,12 @@ function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: numb
   for (let corner = 0; corner < 4; corner++) {
     let cx = clamp(x0 + (corner % 2), 0, cells.width - 1);
     let cy = clamp(y0 + Math.trunc(corner / 2), 0, cells.height - 1);
-    if (levelAt(maps, Math.trunc(cx / CELLS_PER_TILE), Math.trunc(cy / CELLS_PER_TILE)) !== level) {
+    if (own !== undefined) {
+      if (maps.cellLevel!(cx, cy) !== level) {
+        cx = own % cells.width;
+        cy = Math.trunc(own / cells.width);
+      }
+    } else if (levelAt(maps, Math.trunc(cx / CELLS_PER_TILE), Math.trunc(cy / CELLS_PER_TILE)) !== level) {
       cx = clamp(cx, sourceX * CELLS_PER_TILE, sourceX * CELLS_PER_TILE + CELLS_PER_TILE - 1);
       cy = clamp(cy, sourceY * CELLS_PER_TILE, sourceY * CELLS_PER_TILE + CELLS_PER_TILE - 1);
     }
