@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildRockGeometry } from './rockArt';
+import { buildRockGeometry, rockTypeGeometry } from './rockArt';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import { rockSurface } from './rockMesh';
-import { loadTestRockTypes, rockTypesFor } from './rockType.fixture';
+import { loadTestRockTypes, rockTypesFor, TEST_TALL_ROCK_TYPE } from './rockType.fixture';
 import type { Map as GameMap } from '../types/schema';
 
 // Six by six tiles at level 0, with rock four levels high over the middle four by four tiles.
@@ -32,5 +32,26 @@ describe('the rock geometry', () => {
     expect(middle.every((vertex) => vertex.top === 1 && Math.abs(vertex.height - 4) < 0.3)).toBe(true);
     // Halfway down a side, it is rock.
     expect(vertices.some(({ height, top: flag }) => height > 1 && height < 3 && flag === 0)).toBe(true);
+  });
+
+  it('gives each rock type its own share on the same surface, until the surface is freed', () => {
+    const map = plateau();
+    const types = map.relief!.rockTypes!;
+    // The eastern half is another type.
+    for (let cell = 0; cell < types.length; cell++) if (types[cell] && cell % 24 >= 12) types[cell] = TEST_TALL_ROCK_TYPE.id;
+    const rock = rockSurface(map)!;
+    const geometry = buildRockGeometry(rock);
+    const own = rock.types.map((_, index) => rockTypeGeometry(geometry, index));
+    expect(own).toHaveLength(2);
+    const shares = own.map((each) => each.getAttribute('share'));
+    for (let vertex = 0; vertex < geometry.getAttribute('position').count; vertex++) {
+      expect(shares[0].getX(vertex) + shares[1].getX(vertex)).toBeCloseTo(1, 4);
+      expect(shares[1].getY(vertex)).toBeCloseTo(shares[0].getX(vertex), 4);
+    }
+    expect(own.every((each) => each.getAttribute('position') === geometry.getAttribute('position'))).toBe(true);
+    let freed = 0;
+    for (const each of own) each.addEventListener('dispose', () => freed++);
+    geometry.dispose();
+    expect(freed).toBe(2);
   });
 });

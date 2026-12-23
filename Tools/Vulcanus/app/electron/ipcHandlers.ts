@@ -229,15 +229,14 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     const dirPath = path.join(projectPath, subDir);
     try {
       const files = await fs.readdir(dirPath);
-      const results = [];
-      for (const file of files) {
-        if (getResourceDefinition(subDir, file)) {
-          const content = await fs.readFile(path.join(dirPath, file), 'utf-8');
-          results.push(
-            includeFilenames ? { filename: file, data: JSON.parse(content) } : JSON.parse(content),
-          );
-        }
-      }
+      const results = await Promise.all(
+        files
+          .filter((file) => getResourceDefinition(subDir, file))
+          .map(async (file) => {
+            const data = JSON.parse(await fs.readFile(path.join(dirPath, file), 'utf-8'));
+            return includeFilenames ? { filename: file, data } : data;
+          }),
+      );
       return results;
     } catch (e) {
       return [];

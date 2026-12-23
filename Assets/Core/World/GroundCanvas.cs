@@ -14,6 +14,8 @@ namespace Core.World
 
         /// <summary>The painted ground the land and cliff lips show. Its owner destroys it.</summary>
         public Texture2D Texture { get; }
+        /// <summary>Optional per-texel emission mask (R8) when any surface on the palette emits light.</summary>
+        public Texture2D EmissionTexture { get; }
 
         internal WorldMaps Maps { get; }
         internal GroundMaterialMap Materials { get; }
@@ -24,13 +26,37 @@ namespace Core.World
 
         public GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, TerrainPalette palette, int seed,
             MapTerrain island = null, float[] inlandDistances = null)
-            : this(materials, maps,
-                GroundPainter.PaintStamps(
-                    GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
-                        island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater, inlandDistances),
-                    maps.Width * TileSize, island?.Stamps ?? Array.Empty<VulcanusImportedMap.PlacedStamp>()),
-                island)
         {
+            var painted = GroundPainter.PaintPixels(materials, maps, heights, palette, seed,
+                island?.Roads ?? Array.Empty<GroundRoad>(), island?.PondWater, inlandDistances, out var emission);
+            Maps = maps;
+            Materials = materials;
+            _roadTiles = island?.RoadTiles;
+            _freshwater = island == null ? null : new HashSet<Vector2Int>(island.Freshwater);
+            _width = materials.Width * TileSize / GroundMaterialMap.CellsPerTile;
+            _height = materials.Height * TileSize / GroundMaterialMap.CellsPerTile;
+
+            Texture = new Texture2D(_width, _height, TextureFormat.RGBA32, false)
+            {
+                name = "Painted ground",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            Texture.SetPixels32(GroundPainter.PaintStamps(painted, maps.Width * TileSize,
+                island?.Stamps ?? Array.Empty<VulcanusImportedMap.PlacedStamp>()));
+            Texture.Apply(false, false);
+
+            if (emission != null)
+            {
+                EmissionTexture = new Texture2D(_width, _height, TextureFormat.R8, false)
+                {
+                    name = "Painted emission",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+                EmissionTexture.SetPixelData(emission, 0);
+                EmissionTexture.Apply(false, true);
+            }
         }
 
         internal GroundCanvas(GroundMaterialMap materials, WorldMaps maps, TerrainPalette palette, Texture2D painted,

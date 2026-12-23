@@ -1,0 +1,242 @@
+{
+  "id": "base:hades-descent",
+  "bpm": 67.99999546666697,
+  "beatsPerBar": 4,
+  "loopBars": 24,
+  "sampleRate": 48000,
+  "frames": 4065883,
+  "loop": {
+    "startBar": 1,
+    "endBar": 25,
+    "tail": "wrap",
+    "fadeOutSeconds": 0.75,
+    "startTick": 0,
+    "endTick": 46080,
+    "numerator": 4,
+    "denominator": 4
+  },
+  "source": {
+    "file": "../../../../Vulcan/0204project/music/base/hades-descent/source.mid",
+    "sha256": "17138746c26c0bad053fe70e52f10166fe2c66a0d7772f3e5da8ca25c8fd8abe",
+    "ticksPerBeat": 480
+  },
+  "renderer": {
+    "name": "FluidSynth (WebAssembly)",
+    "version": "2.4.6",
+    "gain": 0.22,
+    "reverb": false,
+    "chorus": false,
+    "bankSelect": "mma"
+  },
+  "stems": [
+    {
+      "id": "contrabass-1",
+      "file": "../_stems/contrabass-1--contra-bass--0029e6af7e42.ogg",
+      "tracks": [
+        1
+      ],
+      "instruments": [
+        {
+          "channel": 0,
+          "bank": 0,
+          "program": 43,
+          "preset": "Contra Bass"
+        }
+      ],
+      "soundFontSha256": "dc48cb5c322cab23fce1b18442066be30ccc49a184603c7a3bf7615003ee137d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 4065883,
+      "sha256": "0029e6af7e421da7a6d03fa42e4a1c7250c27482b5548b015a75b98b805f51ec"
+    },
+    {
+      "id": "church-organ-2",
+      "file": "../_stems/church-organ-2--church-organ--15876e10d880.ogg",
+      "tracks": [
+        2
+      ],
+      "instruments": [
+        {
+          "channel": 1,
+          "bank": 0,
+          "program": 19,
+          "preset": "Church Organ"
+        }
+      ],
+      "soundFontSha256": "dc48cb5c322cab23fce1b18442066be30ccc49a184603c7a3bf7615003ee137d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 4065883,
+      "sha256": "15876e10d8805acd2ecc5b262c551713a1225434183a44117756bfe9f77a3797"
+    },
+    {
+      "id": "tremolo-strings-3",
+      "file": "../_stems/tremolo-strings-3--tremolo-strings--99284f7eaf38.ogg",
+      "tracks": [
+        3
+      ],
+      "instruments": [
+        {
+          "channel": 2,
+          "bank": 0,
+          "program": 44,
+          "preset": "Tremolo Strings"
+        }
+      ],
+      "soundFontSha256": "dc48cb5c322cab23fce1b18442066be30ccc49a184603c7a3bf7615003ee137d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 4065883,
+      "sha256": "99284f7eaf387162cbabc21ee8c6b90f1227493d46a1c2edb58314376b59c428"
+    },
+    {
+      "id": "choir-4",
+      "file": "../_stems/choir-4--choir-aahs--f54f4ffeeac7.ogg",
+      "tracks": [
+        4
+      ],
+      "instruments": [
+        {
+          "channel": 3,
+          "bank": 0,
+          "program": 52,
+          "preset": "Choir Aahs"
+        }
+      ],
+      "soundFontSha256": "dc48cb5c322cab23fce1b18442066be30ccc49a184603c7a3bf7615003ee137d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 4065883,
+      "sha256": "f54f4ffeeac79f6b8bcb7197ba8ab2623b2ebc8de39c43615e6c4acd23065323"
+    },
+    {
+      "id": "tubular-bells-5",
+      "file": "../_stems/tubular-bells-5--tubular-bells--ba3c24b8bbb7.ogg",
+      "tracks": [
+        5
+      ],
+      "instruments": [
+        {
+          "channel": 4,
+          "bank": 0,
+          "program": 14,
+          "preset": "Tubular Bells"
+        }
+      ],
+      "soundFontSha256": "dc48cb5c322cab23fce1b18442066be30ccc49a184603c7a3bf7615003ee137d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 4065883,
+      "sha256": "ba3c24b8bbb7d1a1739412041923716f4ae4f39665d48d97f6fd8fe65300b820"
+    },
+    {
+      "id": "timpani-6",
+      "file": "../_stems/timpani-6--timpani--d38b073966d0.ogg",
+      "tracks": [
+        6
+      ],
+      "instruments": [
+        {
+          "channel": 5,
+          "bank": 0,
+          "program": 47,
+          "preset": "Timpani"
+        }
+      ],
+      "soundFontSha256": "dc48cb5c322cab23fce1b18442066be30ccc49a184603c7a3bf7615003ee137d",
+      "sampleRate": 48000,
+      "channels": 2,
+      "frames": 4065883,
+      "sha256": "d38b073966d07656f308f2584217eaa5613284c8660e611c79c324b1814ab672"
+    }
+  ],
+  "presets": [
+    {
+      "id": "full",
+      "gains": [
+        {
+          "stem": "contrabass-1",
+          "gain": 1
+        },
+        {
+          "stem": "church-organ-2",
+          "gain": 1
+        },
+        {
+          "stem": "tremolo-strings-3",
+          "gain": 1
+        },
+        {
+          "stem": "choir-4",
+          "gain": 1
+        },
+        {
+          "stem": "tubular-bells-5",
+          "gain": 1
+        },
+        {
+          "stem": "timpani-6",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "drone",
+      "gains": [
+        {
+          "stem": "contrabass-1",
+          "gain": 0.95
+        },
+        {
+          "stem": "church-organ-2",
+          "gain": 0.55
+        },
+        {
+          "stem": "tremolo-strings-3",
+          "gain": 0
+        },
+        {
+          "stem": "choir-4",
+          "gain": 0
+        },
+        {
+          "stem": "tubular-bells-5",
+          "gain": 0.45
+        },
+        {
+          "stem": "timpani-6",
+          "gain": 0
+        }
+      ]
+    },
+    {
+      "id": "dread",
+      "gains": [
+        {
+          "stem": "contrabass-1",
+          "gain": 1
+        },
+        {
+          "stem": "church-organ-2",
+          "gain": 0.75
+        },
+        {
+          "stem": "tremolo-strings-3",
+          "gain": 0.95
+        },
+        {
+          "stem": "choir-4",
+          "gain": 0.85
+        },
+        {
+          "stem": "tubular-bells-5",
+          "gain": 0.65
+        },
+        {
+          "stem": "timpani-6",
+          "gain": 1
+        }
+      ]
+    }
+  ]
+}

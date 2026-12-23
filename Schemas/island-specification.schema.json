@@ -82,6 +82,26 @@
           "$ref": "island-planning-common.schema.json#/definitions/resourceId",
           "description": "Optional rock type override for this island's cliff walls (defaults to terrain.terrainpalette cliffRockType)."
         },
+        "atmosphereIds": {
+          "type": "array",
+          "description": "Optional ambient atmosphere preset IDs active on this island.",
+          "items": {
+            "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+          }
+        },
+        "oceanProfile": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$",
+          "description": "Optional WaterProfile asset name in Assets/Content/Water for this island's sea (defaults to the terrain style's sea profile)."
+        },
+        "musicCue": {
+          "$ref": "island-planning-common.schema.json#/definitions/resourceId",
+          "description": "Optional namespaced Apollo music cue ID (e.g. base:hades-descent). Requires musicPreset."
+        },
+        "musicPreset": {
+          "$ref": "island-planning-common.schema.json#/definitions/localId",
+          "description": "Optional mix preset ID on the music cue (e.g. full, drone, dread). Requires musicCue."
+        },
         "landforms": {
           "type": "array",
           "items": {

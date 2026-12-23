@@ -791,6 +791,22 @@ export const islandIntentSchema = z
       description: 'Optional rock type override for this island’s cliff walls (defaults to the terrain palette’s cliff rock type).',
       'x-options': 'rock-type',
     }),
+    atmosphereIds: z.array(resourceId).optional().meta({
+      title: 'Atmospheres',
+      description: 'Optional ambient atmosphere preset IDs active on this island.',
+    }),
+    oceanProfile: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/).optional().meta({
+      title: 'Ocean profile',
+      description: 'Optional WaterProfile asset name in Assets/Content/Water for this island’s sea (defaults to the terrain style’s sea profile).',
+    }),
+    musicCue: resourceId.optional().meta({
+      title: 'Music cue',
+      description: 'Optional namespaced Apollo music cue ID (e.g. base:hades-descent). Requires musicPreset.',
+    }),
+    musicPreset: localId.optional().meta({
+      title: 'Music preset',
+      description: 'Optional mix preset ID on the music cue (e.g. full, drone, dread). Requires musicCue.',
+    }),
     landforms: z.array(islandLandformSchema).optional().meta({ 'x-editor': 'graph' }),
     pathStyles: weightedChoices(pathStyle).optional().meta({
       title: 'Trail generation',
@@ -812,7 +828,14 @@ export const islandIntentSchema = z
       'x-item': 'request',
     }),
   })
-  .superRefine(({ geography, generationGraph, landforms, requests }, context) => {
+  .superRefine(({ geography, generationGraph, landforms, requests, musicCue, musicPreset }, context) => {
+    if (Boolean(musicCue) !== Boolean(musicPreset)) {
+      context.addIssue({
+        code: 'custom',
+        path: [musicCue ? 'musicPreset' : 'musicCue'],
+        message: 'musicCue and musicPreset must be specified together.',
+      });
+    }
     const landformIds = new Set<string>();
     landforms?.forEach((landform, i) => {
       const issue = (field: string, message: string) =>

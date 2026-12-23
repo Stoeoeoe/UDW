@@ -286,6 +286,8 @@ export interface MapRelief {
   rockVegetation?: number[];
   /** Optional per-map override for the rock type cliffs are drawn as (falls back to terrain palette's cliffRockType). */
   cliffRockType?: string;
+  /** Optional ambient atmosphere preset IDs active on this map. */
+  atmosphereIds?: string[];
   /** Standalone procedural rock pieces (sea stacks, spires, boulders) baked into rock.* alongside terrain rock. */
   rockPieces?: RockPiece[];
 }
@@ -581,6 +583,8 @@ export interface MapMetadata {
   musicCue?: string;
   musicPreset?: string;
   ambience?: string;
+  swellDirection?: string;
+  oceanProfile?: string;
   world?: WorldMapMetadata;
   entryPoints?: { id: string; position: [number, number] }[];
   exitPoints?: {

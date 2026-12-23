@@ -293,12 +293,15 @@ describe('island rock formations and rock pieces', () => {
       'wilderness-suzanne',
       'huge_stone',
       'single_building',
+      'hades-mausoleum',
+      'hades-charred-tree',
       'game-trail',
       'dirt-track',
       'stone-road',
     ].map((id) => fixture<any>(`island-elements/${id}.island-element.json`));
     const objectIds = new Set([
       'base:tree',
+      'base:charred-tree',
       'base:loose-stone',
       'base:wild-bush',
       'base:giant-stone',
@@ -314,12 +317,17 @@ describe('island rock formations and rock pieces', () => {
       'base:basalt-rock',
     ]);
     const hall = fixture<any>('buildings/atlantean_hall.building.json');
+    const mausoleum = fixture<any>('buildings/hades_mausoleum.building.json');
+    const mausoleumBake = fixture<any>('buildings/baked/hades_mausoleum/exterior.vbake');
     const resources = {
       definitions,
       objectIds,
       entityIds,
-      buildings: [hall],
-      buildingExtents: { [hall.id]: { x: 0, y: 0, width: 8, depth: 6 } },
+      buildings: [hall, mausoleum],
+      buildingExtents: {
+        [hall.id]: { x: 0, y: 0, width: 8, depth: 6 },
+        [mausoleum.id]: mausoleumBake.extent,
+      },
       rockTypeIds,
     };
 
@@ -346,6 +354,19 @@ describe('island rock formations and rock pieces', () => {
       expect(candidate.rockHeights).toBeDefined();
       expect(candidate.rockTypes).toBeDefined();
       expect(candidate.rockVegetation).toBeUndefined();
+      expect(candidate.rockPieces?.length).toBeGreaterThan(0);
+    }
+
+    const hades = islandSpecificationSchema.parse(
+      fixture('island-specifications/hades-island.island-specification.json'),
+    );
+    for (const candidate of generateIslandCandidates(hades, resources, [7, 13, 42, 77, 99])) {
+      const failed = candidate.diagnostics.filter((d) => d.outcome === 'violated');
+      expect(failed, `hades-island seed ${candidate.provenance.seed}`).toEqual([]);
+      expect(candidate.status).toBe('valid');
+      expect(candidate.rockHeights).toBeDefined();
+      expect(candidate.rockTypes).toBeDefined();
+      expect(candidate.rockVegetation).toBeDefined();
       expect(candidate.rockPieces?.length).toBeGreaterThan(0);
     }
   });

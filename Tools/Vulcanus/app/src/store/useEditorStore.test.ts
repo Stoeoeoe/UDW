@@ -314,6 +314,7 @@ describe('useEditorStore', () => {
 
     it('should select the terrain tool when a terrain layer is auto-selected', () => {
       const terrainFirstMap = {
+        format: 'indoor' as const,
         version: 1,
         id: 'terrain-first-map',
         name: 'Terrain First',
@@ -439,6 +440,7 @@ describe('useEditorStore', () => {
 
   describe('selectLayer auto-tool switching', () => {
     const mapWithLayers = {
+      format: 'indoor' as const,
       version: 1,
       id: 'test-map',
       name: 'Test Map',
@@ -523,6 +525,7 @@ describe('useEditorStore', () => {
 
     it('should switch away from fill when selecting an object-sorted layer', () => {
       const objectLayerMap = {
+        format: 'indoor' as const,
         ...mapWithLayers,
         layers: [
           ...mapWithLayers.layers,

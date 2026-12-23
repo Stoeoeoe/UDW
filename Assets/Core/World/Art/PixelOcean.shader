@@ -22,6 +22,7 @@ Shader "World/Ocean"
         _Water4 ("Aegean blue", Color) = (0.04, 0.41, 0.68, 0.67)
         _Water5 ("Deep blue", Color) = (0.04, 0.3, 0.59, 0.88)
         _Water6 ("Open sea", Color) = (0.04, 0.22, 0.5, 1)
+        _SeabedTint ("Seabed depth tint", Color) = (0.52, 0.92, 0.91, 1)
         _DepthBands ("Pixels from land where turquoise, aqua, teal and Aegean blue begin", Vector) = (6, 16, 32, 54)
         _DeepBands ("Where deep blue (x) and open sea (y) begin; pixels the bands wander near the coast (z) and far out (w)", Vector) = (67, 95, 8, 22)
         _ShallowsWidthVariation ("Shallows Width Variation (along the coast)", Range(0, 0.8)) = 0.55
@@ -41,6 +42,12 @@ Shader "World/Ocean"
         _ShelteredSurf ("Surf strength on sheltered shores", Range(0, 1)) = 0.4
         _BreakerIntensity ("Breaker intensity (stronger surf, longer lulls)", Range(0, 1)) = 0
         _TideOffset ("Shoreline shift in pixels (positive moves inland)", Range(-8, 3)) = 0
+
+        [Header(Emission)]
+        _EmissionStrength ("Emission strength (0 = fully daylit)", Range(0, 1)) = 0
+        _EmissionBoost ("Emission HDR boost (for future bloom)", Range(1, 4)) = 1
+        _EmissionThreshold ("Emission luminance threshold", Range(0, 1)) = 0.25
+        _EmissionSoftness ("Emission luminance softness", Range(0.01, 1)) = 0.25
     }
 
     SubShader
@@ -69,6 +76,7 @@ Shader "World/Ocean"
             float4 _DepthBands, _DeepBands, _Caustics, _ShoreWash;
             float _TideOffset, _SurfaceAnimationFps, _ShallowsWidthVariation;
             float _ShelteredSurf, _BreakerIntensity;
+            float _EmissionStrength, _EmissionBoost, _EmissionThreshold, _EmissionSoftness;
             half4 _CausticColor, _GlintColor, _FoamColor, _WetSandColor;
             float _ShoreRange;    // Distances are capped at this many pixels: open water.
             // From the water profile.
@@ -415,12 +423,14 @@ Shader "World/Ocean"
                 half3 color = water.rgb;
                 half alpha = water.a;
 
-                // Sunlight on the shallow sand.
+                // Sunlight on the shallow sand (or molten glow lift when emissive).
+                float causticGlow = 0;
                 if (depth < _Caustics.y)
                 {
                     // Composite the lit filament over the transparent tint. A clear sandbar can
                     // catch bright light even where the surrounding water adds very little color.
                     float light = Caustics(p, surfaceTime, depth) * _CausticColor.a;
+                    causticGlow = light * 0.65;
                     half coverage = alpha + (1 - alpha) * light;
                     if (coverage > 0) color = lerp(color * alpha, _CausticColor.rgb, light) / coverage;
                     alpha = coverage;
@@ -437,10 +447,13 @@ Shader "World/Ocean"
                 float foam = Interactions(floor(input.positionWS.xy * _PixelsPerUnit) + 0.5, interactionTime);
                 color = lerp(color, _FoamColor.rgb, foam);
                 alpha = max(alpha, foam);
+                half lum = dot(color, half3(0.299, 0.587, 0.114));
+                half emission = _EmissionStrength * saturate(smoothstep(_EmissionThreshold, _EmissionThreshold + _EmissionSoftness, lum) + causticGlow);
                 // Shadows are tested from beach height: the shadow test reads whole tile levels, and a beach tile the
                 // rounded shore leaves water in would otherwise shade that water; taller land still casts shadows on it.
-                if (PixelInShadowAt(input.positionWS - float3(0, 0, 1.0 / 16))) color *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color, input.positionWS), alpha);
+                if (PixelInShadowAt(input.positionWS - float3(0, 0, 1.0 / 16)))
+                    color = lerp(color * _PixelShadowTint.rgb, color, emission);
+                return half4(PixelDaylitEmissive(color, input.positionWS, emission, _EmissionBoost), alpha);
             }
             ENDHLSL
         }

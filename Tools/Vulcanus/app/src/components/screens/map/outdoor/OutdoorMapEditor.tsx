@@ -1,19 +1,31 @@
 import React, { useEffect } from 'react';
 import { Box, Button, Flex, HStack, Select, Text, Tooltip } from '@chakra-ui/react';
+import { useShallow } from 'zustand/react/shallow';
 import { FiMaximize2, FiMinimize2, FiEye } from 'react-icons/fi';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import { SEASONS, SEASON_NAMES, type Season } from '../../../../lib/seasons';
 import { MapViewportPixi } from '../MapViewportPixi';
+import { activateOutdoorMode } from './outdoorModes';
 import { OutdoorModeRail } from './OutdoorModeRail';
 import { OutdoorRightPanel } from './OutdoorRightPanel';
+
+const Readout: React.FC<{ mode: string }> = ({ mode }) => {
+  const readout = useEditorStore((state) => state.outdoorStatusReadout);
+  return <>{readout || `Mode: ${mode} · Alt+click picks · [ ] brush size · Space+drag pans · F fits`}</>;
+};
+const Zoom: React.FC = () => <>{useEditorStore((state) => state.outdoorGameZoom)}%</>;
 
 /**
  * Terrain-first shell for outdoor maps ("Landscape Workshop"):
  * compact context header, left mode rail, locked-height full-bleed viewport,
  * single contextual right rail (Tool / Outliner), and live status footer.
  */
-export const OutdoorMapEditor: React.FC = () => {
-  const currentMap = useEditorStore((state) => state.currentMap)!;
+export const OutdoorMapEditor: React.FC = React.memo(() => {
+  // Only what the frame shows, so painting on the map does not draw it again.
+  const currentMap = useEditorStore(useShallow(({ currentMap: map }) => {
+    const { id, name, width, height, variations } = map!;
+    return { id, name, width, height, variations };
+  }));
   const setShowGameView = useEditorStore((state) => state.setShowGameView);
   const xRay = useEditorStore((state) => state.outdoorXRay);
   const setXRay = useEditorStore((state) => state.setOutdoorXRay);
@@ -27,8 +39,6 @@ export const OutdoorMapEditor: React.FC = () => {
   const setPreviewSeason = useEditorStore((state) => state.setPreviewSeason);
   const activeVariationId = useEditorStore((state) => state.activeVariationId);
   const setActiveVariation = useEditorStore((state) => state.setActiveVariation);
-  const readout = useEditorStore((state) => state.outdoorStatusReadout);
-  const zoom = useEditorStore((state) => state.outdoorGameZoom);
   const mode = useEditorStore((state) => state.outdoorMode);
 
   const variations = currentMap.variations ?? [];
@@ -36,6 +46,8 @@ export const OutdoorMapEditor: React.FC = () => {
   // Outdoor maps always edit in the game camera view.
   useEffect(() => {
     setShowGameView(true);
+    // A map opens with nothing to paint by accident.
+    activateOutdoorMode('select');
   }, [currentMap.id, setShowGameView]);
 
   return (
@@ -171,12 +183,12 @@ export const OutdoorMapEditor: React.FC = () => {
         flexShrink={0}
       >
         <Text noOfLines={1}>
-          {readout || `Mode: ${mode} · Alt+click picks · [ ] brush size · Space+drag pans · F fits`}
+          <Readout mode={mode} />
         </Text>
         <Text color="gray.500" flexShrink={0} ml={3}>
-          {zoom}%
+          <Zoom />
         </Text>
       </Flex>
     </Flex>
   );
-};
+});

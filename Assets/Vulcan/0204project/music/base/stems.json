@@ -1,4 +1,13 @@
 {
+  "0029e6af7e421da7a6d03fa42e4a1c7250c27482b5548b015a75b98b805f51ec": {
+    "file": "Assets/Content/Music/base/_stems/contrabass-1--contra-bass--0029e6af7e42.ogg",
+    "uses": [
+      {
+        "cue": "base:hades-descent",
+        "stem": "contrabass-1"
+      }
+    ]
+  },
   "0ac1244fe799ad4c8794320706d1d6aea796123050a383ba48941d66b0438c3c": {
     "file": "Assets/Content/Music/base/_stems/contrabass-8--contra-bass--0ac1244fe799.ogg",
     "uses": [
@@ -32,6 +41,15 @@
       {
         "cue": "base:interior",
         "stem": "celesta-moonlight-6"
+      }
+    ]
+  },
+  "15876e10d8805acd2ecc5b262c551713a1225434183a44117756bfe9f77a3797": {
+    "file": "Assets/Content/Music/base/_stems/church-organ-2--church-organ--15876e10d880.ogg",
+    "uses": [
+      {
+        "cue": "base:hades-descent",
+        "stem": "church-organ-2"
       }
     ]
   },
@@ -134,6 +152,15 @@
       }
     ]
   },
+  "99284f7eaf387162cbabc21ee8c6b90f1227493d46a1c2edb58314376b59c428": {
+    "file": "Assets/Content/Music/base/_stems/tremolo-strings-3--tremolo-strings--99284f7eaf38.ogg",
+    "uses": [
+      {
+        "cue": "base:hades-descent",
+        "stem": "tremolo-strings-3"
+      }
+    ]
+  },
   "9eb259cae6ee6719fcb8fe3683e51e368ee0f9c09e65d4f2bbaa816529474c12": {
     "file": "Assets/Content/Music/base/_stems/slow-strings-7--slow-strings--9eb259cae6ee.ogg",
     "uses": [
@@ -179,12 +206,30 @@
       }
     ]
   },
+  "ba3c24b8bbb7d1a1739412041923716f4ae4f39665d48d97f6fd8fe65300b820": {
+    "file": "Assets/Content/Music/base/_stems/tubular-bells-5--tubular-bells--ba3c24b8bbb7.ogg",
+    "uses": [
+      {
+        "cue": "base:hades-descent",
+        "stem": "tubular-bells-5"
+      }
+    ]
+  },
   "be322007c3d1149395a546878fa72e617d7b70dff17df4b617760a46fa9d048e": {
     "file": "Assets/Content/Music/base/_stems/percussion-9--standard--be322007c3d1.ogg",
     "uses": [
       {
         "cue": "base:interior",
         "stem": "percussion-9"
+      }
+    ]
+  },
+  "d38b073966d07656f308f2584217eaa5613284c8660e611c79c324b1814ab672": {
+    "file": "Assets/Content/Music/base/_stems/timpani-6--timpani--d38b073966d0.ogg",
+    "uses": [
+      {
+        "cue": "base:hades-descent",
+        "stem": "timpani-6"
       }
     ]
   },
@@ -212,6 +257,15 @@
       {
         "cue": "base:diana-shrine",
         "stem": "celesta-moonlight-6"
+      }
+    ]
+  },
+  "f54f4ffeeac79f6b8bcb7197ba8ab2623b2ebc8de39c43615e6c4acd23065323": {
+    "file": "Assets/Content/Music/base/_stems/choir-4--choir-aahs--f54f4ffeeac7.ogg",
+    "uses": [
+      {
+        "cue": "base:hades-descent",
+        "stem": "choir-4"
       }
     ]
   }

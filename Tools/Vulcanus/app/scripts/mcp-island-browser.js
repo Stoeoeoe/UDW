@@ -23,8 +23,12 @@ import { decodeRockHeights, decodeRockTypes, decodeRockVegetation, TEXELS_PER_TI
 import { rockSurface } from '../src/lib/rockMesh';
 import { tileLevels } from '../src/lib/reliefCells';
 import { buildRockPieces } from '../src/lib/rockPieces';
-import { RockBaker } from '../src/components/screens/map/bakeRock';
+import { exportRock, RockBaker } from '../src/components/screens/map/bakeRock';
+import { exportCliffs } from '../src/lib/cliffExport';
+import { serializeMap } from '../src/lib/mapMigration';
+import { mapHasRock } from '../src/lib/mapRockExport';
 import { useTerrainStore } from '../src/store/useTerrainStore';
+import { useEditorStore } from '../src/store/useEditorStore';
 
 fileSystem.loadAsset = async (assetPath) => {
   const resp = await fetch(`/project/${assetPath}`);
@@ -425,6 +429,123 @@ window.mcpRenderIsland = async ({
       rockTypes: candidate.rockTypes?.ids ?? [],
       rockPieceCount: candidate.rockPieces?.length ?? 0,
       diagnostics: candidate.diagnostics.filter((d) => d.outcome !== 'satisfied'),
+    },
+  };
+};
+
+async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+window.mcpBakeIsland = async ({
+  specification,
+  definitions,
+  objects,
+  entityTypes,
+  buildings,
+  buildingExtents,
+  tilesets: tilesetList,
+  palette,
+  project,
+  seed,
+  mapId,
+  mapName,
+  bakeFolder,
+}) => {
+  useTerrainStore.setState({ palette, surfaces: palette.surfaces, rockTypes: palette.rockTypes ?? [] });
+  useEditorStore.setState({ project });
+
+  const parsedSpec = islandSpecificationSchema.parse(specification);
+  const resources = {
+    definitions,
+    objectIds: new Set(objects.map(({ id }) => id)),
+    entityIds: new Set(entityTypes.map(({ id }) => id)),
+    buildings,
+    buildingExtents,
+    rockTypeIds: new Set((palette.rockTypes ?? []).map(({ id }) => id)),
+  };
+  const [candidate] = generateIslandCandidates(parsedSpec, resources, [seed]);
+  const failedDiagnostics = candidate.diagnostics.filter((d) => d.outcome !== 'satisfied');
+  if (candidate.status !== 'valid') {
+    throw new Error(
+      `Island candidate '${parsedSpec.id}' (seed ${seed}) is '${candidate.status}': ${JSON.stringify(failedDiagnostics)}`,
+    );
+  }
+
+  const tilesets = new Map(tilesetList.map((t) => [t.id, t]));
+  const record = { id: mapId, name: mapName, candidate: { ...candidate, curated: true } };
+  const { baseTileset, palette: bakePalette } = selectQuickTestIslandTileset(record, tilesets.values());
+  const bakedMap = bakeIslandMap(record, {
+    id: mapId,
+    name: mapName,
+    tileSize: project.tileSize || 16,
+    baseTileset,
+    palette: bakePalette,
+    tilesets,
+    objects,
+    entityTypes,
+    buildings,
+    buildingExtents,
+  });
+
+  const wireMap = serializeMap(bakedMap);
+  const hasRock = mapHasRock(bakedMap);
+  const bakedFiles = [];
+
+  if (hasRock || bakedMap.relief) {
+    const prevSave = fileSystem.saveProjectFile;
+    const prevDelete = fileSystem.deleteProjectFile;
+    const prevLoadAsset = fileSystem.loadAsset;
+    const prefix = `${bakeFolder}/`;
+    const previousManifests = [`${prefix}rock.vrock`, `${prefix}cliffs.vcliff`];
+
+    fileSystem.saveProjectFile = async (relPath, blob) => {
+      if (!relPath.startsWith(prefix)) {
+        throw new Error(`Unexpected bake output path '${relPath}' outside '${prefix}'.`);
+      }
+      bakedFiles.push({
+        name: relPath.slice(prefix.length),
+        base64: await blobToBase64(blob),
+      });
+    };
+    fileSystem.deleteProjectFile = async () => {};
+    fileSystem.loadAsset = async (assetPath) => {
+      // Stale-piece cleanup runs in Node against the actual output directory.
+      if (previousManifests.includes(assetPath)) throw new Error('Skip existing manifest read during MCP bake.');
+      return prevLoadAsset.call(fileSystem, assetPath);
+    };
+
+    try {
+      if (hasRock) await exportRock(bakedMap, bakeFolder);
+      if (bakedMap.relief) await exportCliffs(bakedMap, bakeFolder);
+    } finally {
+      fileSystem.saveProjectFile = prevSave;
+      fileSystem.deleteProjectFile = prevDelete;
+      fileSystem.loadAsset = prevLoadAsset;
+    }
+  }
+
+  return {
+    wireMap,
+    bakedFiles,
+    summary: {
+      archetypeId: parsedSpec.id,
+      mapId,
+      mapName,
+      seed: candidate.provenance.seed,
+      width: bakedMap.width,
+      height: bakedMap.height,
+      hasRock,
+      rockPieceCount: bakedMap.relief?.rockPieces?.length ?? 0,
+      cliffRockType: bakedMap.relief?.cliffRockType ?? palette.cliffRockType ?? null,
+      atmosphereIds: bakedMap.relief?.atmosphereIds ?? [],
+      diagnostics: failedDiagnostics,
     },
   };
 };

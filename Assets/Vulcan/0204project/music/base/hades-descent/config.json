@@ -1,0 +1,183 @@
+{
+  "cueId": "base:hades-descent",
+  "soundFont": "../../../../../../Tools/Apollo/soundfonts/Jnsgm2.sf2",
+  "sampleRate": 48000,
+  "gain": 0.22,
+  "loop": {
+    "startBar": 1,
+    "endBar": 25,
+    "tail": "wrap",
+    "fadeOutSeconds": 0.75
+  },
+  "ignoreTracks": [],
+  "stems": [
+    {
+      "id": "contrabass-1",
+      "name": "Contrabass",
+      "tracks": [
+        1
+      ],
+      "instruments": [
+        {
+          "channel": 0,
+          "preset": "Contra Bass"
+        }
+      ]
+    },
+    {
+      "id": "church-organ-2",
+      "name": "Church Organ",
+      "tracks": [
+        2
+      ],
+      "instruments": [
+        {
+          "channel": 1,
+          "preset": "Church Organ"
+        }
+      ]
+    },
+    {
+      "id": "tremolo-strings-3",
+      "name": "Tremolo Strings",
+      "tracks": [
+        3
+      ],
+      "instruments": [
+        {
+          "channel": 2,
+          "preset": "Tremolo Strings"
+        }
+      ]
+    },
+    {
+      "id": "choir-4",
+      "name": "Choir",
+      "tracks": [
+        4
+      ],
+      "instruments": [
+        {
+          "channel": 3,
+          "preset": "Choir Aahs"
+        }
+      ]
+    },
+    {
+      "id": "tubular-bells-5",
+      "name": "Tubular Bells",
+      "tracks": [
+        5
+      ],
+      "instruments": [
+        {
+          "channel": 4,
+          "preset": "Tubular Bells"
+        }
+      ]
+    },
+    {
+      "id": "timpani-6",
+      "name": "Timpani",
+      "tracks": [
+        6
+      ],
+      "instruments": [
+        {
+          "channel": 5,
+          "preset": "Timpani"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "full",
+      "gains": [
+        {
+          "stem": "contrabass-1",
+          "gain": 1
+        },
+        {
+          "stem": "church-organ-2",
+          "gain": 1
+        },
+        {
+          "stem": "tremolo-strings-3",
+          "gain": 1
+        },
+        {
+          "stem": "choir-4",
+          "gain": 1
+        },
+        {
+          "stem": "tubular-bells-5",
+          "gain": 1
+        },
+        {
+          "stem": "timpani-6",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "drone",
+      "gains": [
+        {
+          "stem": "contrabass-1",
+          "gain": 0.95
+        },
+        {
+          "stem": "church-organ-2",
+          "gain": 0.55
+        },
+        {
+          "stem": "tremolo-strings-3",
+          "gain": 0
+        },
+        {
+          "stem": "choir-4",
+          "gain": 0
+        },
+        {
+          "stem": "tubular-bells-5",
+          "gain": 0.45
+        },
+        {
+          "stem": "timpani-6",
+          "gain": 0
+        }
+      ]
+    },
+    {
+      "id": "dread",
+      "gains": [
+        {
+          "stem": "contrabass-1",
+          "gain": 1
+        },
+        {
+          "stem": "church-organ-2",
+          "gain": 0.75
+        },
+        {
+          "stem": "tremolo-strings-3",
+          "gain": 0.95
+        },
+        {
+          "stem": "choir-4",
+          "gain": 0.85
+        },
+        {
+          "stem": "tubular-bells-5",
+          "gain": 0.65
+        },
+        {
+          "stem": "timpani-6",
+          "gain": 1
+        }
+      ]
+    }
+  ],
+  "name": "Hades Descent"
+}

@@ -68,6 +68,12 @@ namespace Core.World
             material.SetTexture("_HeightMap", heightMap);
             material.SetTexture("_MaterialMap", materialMap);
             material.SetTexture("_PaintedGround", painted);
+            if (ground.EmissionTexture)
+            {
+                material.SetTexture("_PaintedEmission", ground.EmissionTexture);
+                material.SetFloat("_HasPaintedEmission", 1);
+                _owned.Add(ground.EmissionTexture);
+            }
             material.SetFloat("_TopLevel", heights.TopLevel);
             material.SetFloat("_SeaLevel", seaLevel ?? -1);
 

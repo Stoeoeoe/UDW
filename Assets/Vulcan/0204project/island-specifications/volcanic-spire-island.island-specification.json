@@ -24,6 +24,10 @@
       "dirt": "ash-dirt"
     },
     "cliffRockType": "base:basalt-rock",
+    "atmosphereIds": [
+      "base:volcanic-ash",
+      "base:coastal-gulls"
+    ],
     "landforms": [
       {
         "id": "central-ridge",

@@ -72,6 +72,11 @@ namespace Core.World
         public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
             TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads, byte[] pondBeds = null,
             float[] inlandDistances = null)
+            => PaintPixels(materials, maps, heights, palette, seed, roads, pondBeds, inlandDistances, out _);
+
+        public static Color32[] PaintPixels(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights,
+            TerrainPalette palette, int seed, System.Collections.Generic.IReadOnlyList<GroundRoad> roads, byte[] pondBeds,
+            float[] inlandDistances, out byte[] emission)
         {
             if (maps.Width * GroundMaterialMap.CellsPerTile != materials.Width || maps.Height * GroundMaterialMap.CellsPerTile != materials.Height
                 || heights.Width != maps.Width * TileSize || heights.Height != maps.Height * TileSize)
@@ -104,14 +109,26 @@ namespace Core.World
             var tiles = new Color32[definitions.Length][];
             var patchTiles = new Color32[definitions.Length][];
             var variationTiles = new Color32[definitions.Length][][];
+            var emissionMasks = new Color32[definitions.Length][];
+            var hasEmission = false;
             for (var i = 0; i < definitions.Length; i++)
             {
                 tiles[i] = definitions[i].tiles.GetPixels32();
                 if (definitions[i].patchTiles) patchTiles[i] = definitions[i].patchTiles.GetPixels32();
                 variationTiles[i] = Array.ConvertAll(definitions[i].variations, variation => variation.tiles.GetPixels32());
+                if (definitions[i].emissionMask)
+                {
+                    emissionMasks[i] = definitions[i].emissionMask.GetPixels32();
+                    hasEmission = true;
+                }
+                else if (definitions[i].emission > 0f)
+                {
+                    hasEmission = true;
+                }
             }
 
             var pixels = new Color32[width * height];
+            emission = hasEmission ? new byte[width * height] : null;
             Color32 rim = palette.rimTint;
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
@@ -180,6 +197,18 @@ namespace Core.World
                 var variants = art.width / TileSize;
                 var variant = WeightedVariant(x / TileSize, y / TileSize, own, variants, weights);
                 var colour = sourcePixels[(y % TileSize) * art.width + variant * TileSize + x % TileSize];
+                var emitValue = 0f;
+                if (emission != null)
+                {
+                    var scale = definition.emission > 0f ? definition.emission : (definition.emissionMask ? 1f : 0f);
+                    if (scale > 0f)
+                    {
+                        if (emissionMasks[own] != null && art == definition.tiles)
+                            emitValue = emissionMasks[own][(y % TileSize) * definition.emissionMask.width + variant * TileSize + x % TileSize].r / 255f * scale;
+                        else
+                            emitValue = definition.emission;
+                    }
+                }
                 if (Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1))
                     colour = new Color32((byte)(colour.r * rim.r / 255), (byte)(colour.g * rim.g / 255), (byte)(colour.b * rim.b / 255), 255);
                 if (roadMarks != null && roadMarks.Across[index] <= 1) colour = WearRoad(colour, roadMarks, index, x, y);
@@ -194,6 +223,7 @@ namespace Core.World
                             definitions[trodden].tileWeights) * TileSize + x % TileSize];
                     colour = roadMarks.Bare[index] ? surface : Flatten(colour, surface);
                     colour = Scale(colour, roadMarks.Shade[index]);
+                    if (emission != null && roadMarks.Bare[index]) emitValue = definitions[trodden].emission;
                 }
                 if (roadMarks != null && roadMarks.Damp[index] > 0)
                 {
@@ -244,6 +274,7 @@ namespace Core.World
                     }
                 }
                 pixels[index] = colour;
+                if (emission != null) emission[index] = (byte)Mathf.RoundToInt(Mathf.Clamp01(emitValue) * 255f);
 
                 bool Lower(int nx, int ny) =>
                     priority[material[Mathf.Clamp(ny, 0, height - 1) * width + Mathf.Clamp(nx, 0, width - 1)]] < priority[own];

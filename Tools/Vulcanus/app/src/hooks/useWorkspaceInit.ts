@@ -1,5 +1,6 @@
 import React from 'react';
 import { useEditorStore } from '../store/useEditorStore';
+import { useMapList } from './useMapList';
 import { useMusicStore } from '../store/useMusicStore';
 import { useTerrainStore } from '../store/useTerrainStore';
 import { getDocumentSaveUnitId, useWorkspaceStore } from '../store/useWorkspaceStore';
@@ -36,7 +37,7 @@ export function useWorkspaceInit() {
   const project = useEditorStore((state) => state.project);
   const projectPath = useEditorStore((state) => state.projectPath);
   const resourcesLoaded = useEditorStore((state) => state.resourcesLoaded);
-  const maps = useEditorStore((state) => state.maps);
+  const maps = useMapList();
   const tilesets = useEditorStore((state) => state.tilesets);
   const entityTypes = useEditorStore((state) => state.entityTypes);
   const characters = useEditorStore((state) => state.characters);

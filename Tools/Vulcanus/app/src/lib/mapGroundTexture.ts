@@ -5,7 +5,8 @@ import {
   groundPainter, groundRoads, groundShore, reshapeShore, TEXELS_PER_TILE, type GroundPalette, type GroundRoad, type GroundShore, type GroundSource,
 } from './groundPaint';
 import { WATER_SEA, waterCells } from './mapGameMesh';
-import { rockFootprint, rockSurface } from './rockMesh';
+import type { Content } from './paintCache';
+import { rockFootprint, rockSurface, type RockSurface } from './rockMesh';
 import { getWaterBitmap } from './waterMaskCache';
 import { tileLevels } from './reliefCells';
 
@@ -14,14 +15,9 @@ import { tileLevels } from './reliefCells';
  * bank and the details whose stamp or clearance covers the tile.
  */
 const REPAINT_MARGIN = 2;
+/** How far a rock placed on its own throws its shadow at most, in tiles. */
+const LONGEST_SHADOW = 2.6;
 const TEXELS_PER_CELL = TEXELS_PER_TILE / CELLS_PER_TILE;
-
-const sameCells = (before: ArrayLike<number>, after: ArrayLike<number>) => {
-  if (before === after) return true;
-  if (before.length !== after.length) return false;
-  for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) return false;
-  return true;
-};
 
 /** Tiles each way of a block of ground that is painted on its own. */
 const BLOCK = 4;
@@ -47,13 +43,37 @@ interface Painted {
   slopes: number[];
   moisture: number[];
   ladders: string;
-  weights: Map<string, Uint8Array>;
+  weights: Map<string, readonly number[]>;
   water: Uint8Array;
   /** Every pond's water, a byte per texel, rows from the north. */
   ponds: Uint8Array;
   roads: GroundRoad[];
   /** The texels rock covers on a map with sea, where it changes the beach; else null. */
   rock: Uint8Array | null;
+}
+
+/** A painted ground with what it takes long to measure, as the disk cache keeps it. */
+export interface SavedGround {
+  pixels: Uint8Array;
+  shore: GroundShore | null;
+  coast: Pick<Coast, 'offshore' | 'roundedSea' | 'landDist'> | null;
+}
+
+/** The sea's edge and what it was measured from. */
+interface Coast {
+  water: Uint8Array;
+  ponds: Uint8Array;
+  /** See `cliffsBySea`. */
+  cliffs: string;
+  offshore: Float32Array;
+  roundedSea: Uint8Array;
+  landDist: Float32Array;
+}
+
+/** What a map's ground is painted from, and the same as content for the disk cache's key. */
+export interface GroundLook {
+  painted: Painted;
+  content: Content;
 }
 
 /**
@@ -68,12 +88,24 @@ export class MapGroundTexture {
   private painted: Painted | null = null;
   /** The tiles `sketchCoast` coloured since the last update, and whether each shows sea. */
   private readonly sketched = new Map<number, boolean>();
+  /** The water masks last seen and all of them in one. */
+  private pondMasks: { masks: Uint8Array[]; ponds: Uint8Array } | null = null;
+  /** How far each pond texel is from its bank, for the ponds it was measured from; null without ponds. */
+  private pondDepth: { ponds: Uint8Array; depth: Float32Array | null } | null = null;
+  /** The rock last seen and the texels it covers. */
+  private footprint: { rock: RockSurface; covered: Uint8Array } | null = null;
   /** The coast last measured, kept while the coast and the palette stay the same. */
   private shore: GroundShore | null = null;
+  /** The sea's edge last measured and what it was measured from. */
+  private coast: Coast | null = null;
   /** The blocks still to paint, and how the last update paints one. */
   private readonly waiting = new Set<number>();
   private paintBlock: ((block: GroundBlock) => void) | null = null;
-  private water: { from: [Uint8Array, Uint8Array, string]; field: WaterField } | null = null;
+  /** Set while the ground was restored and `update` has not reported it yet. */
+  private restored = false;
+  private tileSize = 0;
+  /** Whether the ground was painted since it was last saved or restored. */
+  private unsaved = false;
 
   constructor(readonly width: number, readonly height: number) {
     this.pixels = new Uint8Array(width * TEXELS_PER_TILE * height * TEXELS_PER_TILE * 4);
@@ -94,33 +126,23 @@ export class MapGroundTexture {
    */
   update(map: GameMap, palette: GroundPalette, tileSize: number, budget = Infinity): GroundBlock | null {
     if (map.width !== this.width || map.height !== this.height) throw new Error('The ground texture is for another map size.');
-    // A map without painted heights is flat ground at level 0.
-    const flat = new Array<number>(map.width * map.height).fill(0);
-    const relief = map.relief ?? { slopes: flat, ladders: [], moisture: undefined };
-    const levels = map.relief ? tileLevels(map.relief, map.width) : flat;
-    const ground = map.layers.find((layer) => usesGroundWeights(map, layer))?.groundWeights?.materials ?? [];
-    const rock = rockSurface(map);
-    const next: Painted = {
-      map,
-      palette,
-      levels: [...levels],
-      cells: map.relief?.levelCells ?? [],
-      slopes: [...relief.slopes],
-      moisture: [...(relief.moisture ?? [])],
-      ladders: JSON.stringify(relief.ladders),
-      weights: new Map(ground.map(({ terrainId, weights }) => [terrainId, Uint8Array.from(weights)])),
-      water: waterCells(map, tileSize),
-      ponds: this.ponds(map),
-      roads: groundRoads(map.spatialPrimitives?.paths ?? [], map.height),
-      rock: rock && levels.some((level) => level < 0) ? rockFootprint(rock, map.width, map.height) : null,
-    };
-    const marks = this.sketched.size ? 'all' : this.changedTiles(this.painted, next);
+    const { next, relief, ground } = this.read(map, palette, tileSize);
+    this.tileSize = tileSize;
+    const rockByShore = !!this.painted && this.rockChangedBySea(this.painted, next);
+    const marks = this.sketched.size ? 'all' : this.changedTiles(this.painted, next, rockByShore);
     const before = this.painted;
     this.painted = next;
     this.sketched.clear();
+    const restored = this.restored;
+    this.restored = false;
     const blocks = this.blocksOf(marks);
-    if (!blocks.length && !this.waiting.size) return null;
+    if (!blocks.length && !this.waiting.size) {
+      if (!restored) return null;
+      this.texture.needsUpdate = true;
+      return [0, 0, this.width, this.height];
+    }
     for (const block of blocks) this.waiting.add(block);
+    if (blocks.length) this.unsaved = true;
 
     const source: GroundSource = {
       width: map.width,
@@ -136,26 +158,90 @@ export class MapGroundTexture {
       roads: next.roads,
       rock: next.rock,
     };
-    const reliefKept = before && !this.rockChangedBySea(before, next) && before.palette === palette && before.ladders === next.ladders
-      && before.slopes.every((slope, tile) => slope === next.slopes[tile]) && sameCells(before.cells, next.cells);
+    const reliefKept = before && !rockByShore && before.palette === palette && before.ladders === next.ladders
+      && same(before.slopes, next.slopes) && same(before.cells, next.cells);
     // A change to the levels that leaves the coast where it is only needs their heights brought up to date.
     const coastKept = reliefKept || (before?.palette === palette && !!this.shore && marks !== 'all'
-      && !this.rockChangedBySea(before, next) && reshapeShore(this.shore, source, blocks.map((block) => this.tilesIn(block))));
+      && !rockByShore && reshapeShore(this.shore, source, blocks.map((block) => this.tilesIn(block))));
     if (!coastKept) this.shore = groundShore(source, palette);
     const painter = groundPainter(source, palette, this.shore);
-    const water = this.waterField(next, levels);
+    const water = this.waterField(next, next.levels);
     this.paintBlock = (block) => {
       painter.paint(this.pixels, ...block);
-      this.paintPieceShadows(map, block, levels);
-      this.paintWater(next, water, block, levels);
+      this.paintPieceShadows(map, block, next.levels);
+      this.paintWater(next, water, block, next.levels);
     };
     // All that this and earlier, unfinished updates changed, as one block around it.
     const tiles = [...this.waiting].map((block) => this.tilesIn(block));
     this.paint(budget);
+    if (restored) return [0, 0, this.width, this.height];
     const left = Math.min(...tiles.map(([x]) => x));
     const bottom = Math.min(...tiles.map(([, y]) => y));
     return [left, bottom, Math.max(...tiles.map(([x, , wide]) => x + wide)) - left,
       Math.max(...tiles.map(([, y, , high]) => y + high)) - bottom];
+  }
+
+  /** What the map's ground is painted from. */
+  private read(map: GameMap, palette: GroundPalette, tileSize: number) {
+    // A map without painted heights is flat ground at level 0.
+    const flat = new Array<number>(map.width * map.height).fill(0);
+    const relief = map.relief ?? { slopes: flat, ladders: [], moisture: undefined };
+    const levels = map.relief ? [...tileLevels(map.relief, map.width)] : flat;
+    const ground = map.layers.find((layer) => usesGroundWeights(map, layer))?.groundWeights?.materials ?? [];
+    const rock = rockSurface(map);
+    const ponds = this.ponds(map);
+    const sameWater = this.painted?.ponds === ponds && same(this.painted.levels, levels);
+    const next: Painted = {
+      map,
+      palette,
+      levels,
+      cells: map.relief?.levelCells ?? [],
+      slopes: [...relief.slopes],
+      moisture: [...(relief.moisture ?? [])],
+      ladders: JSON.stringify(relief.ladders),
+      weights: new Map(ground.map(({ terrainId, weights }) => [terrainId, weights])),
+      water: sameWater ? this.painted!.water : waterCells(map, tileSize),
+      ponds,
+      roads: groundRoads(map.spatialPrimitives?.paths ?? [], map.height),
+      rock: rock && levels.some((level) => level < 0) ? this.rockTexels(rock) : null,
+    };
+    return { next, relief, ground };
+  }
+
+  /** What a map's ground would be painted from, to look for it in the disk cache. */
+  look(map: GameMap, palette: GroundPalette, tileSize: number): GroundLook {
+    const painted = this.read(map, palette, tileSize).next;
+    return { painted, content: groundContent(painted, tileSize) };
+  }
+
+  /** Takes over a saved ground that was painted from what `look` found; the next `update` paints what differs since. */
+  restore({ painted }: GroundLook, { pixels, shore, coast }: SavedGround) {
+    this.pixels.set(pixels);
+    this.painted = painted;
+    this.shore = shore;
+    this.coast = coast && { ...coast, water: painted.water, ponds: painted.ponds, cliffs: this.cliffsBySea(painted.levels) };
+    this.waiting.clear();
+    this.paintBlock = null;
+    this.sketched.clear();
+    this.restored = true;
+    this.unsaved = false;
+  }
+
+  /** The ground to save and what it was painted from, or null while it is saved already, unfinished or partly a sketch. */
+  toSave(): { content: Content; palette: GroundPalette; saved: SavedGround } | null {
+    if (!this.painted || !this.unsaved || this.sketched.size || this.waiting.size) return null;
+    this.unsaved = false;
+    const { offshore, roundedSea, landDist } = this.coast ?? {};
+    return {
+      content: groundContent(this.painted, this.tileSize),
+      palette: this.painted.palette,
+      saved: {
+        pixels: this.pixels.slice(),
+        // A later change of levels brings the heights up to date in place, and this is written after a while.
+        shore: this.shore && { heights: this.shore.heights.slice(), inland: this.shore.inland },
+        coast: offshore && roundedSea && landDist ? { offshore, roundedSea, landDist } : null,
+      },
+    };
   }
 
   /** Paints waiting blocks for up to `budget` milliseconds, and says whether all are painted. */
@@ -223,14 +309,19 @@ export class MapGroundTexture {
   }
 
   /** The tiles that changed, from the south-west; 'all' where the whole ground follows the change, null for none. */
-  private changedTiles(before: Painted | null, after: Painted): ReadonlySet<number> | 'all' | null {
+  private changedTiles(before: Painted | null, after: Painted, rockByShore: boolean): ReadonlySet<number> | 'all' | null {
     const whole = 'all';
     if (!before || before.palette !== after.palette || before.ladders !== after.ladders
-      || before.moisture.length !== after.moisture.length || this.rockChangedBySea(before, after)
+      || before.moisture.length !== after.moisture.length || rockByShore
       || before.weights.size !== after.weights.size || [...after.weights.keys()].some((id) => !before.weights.has(id)))
       return whole;
     const marks = new Set<number>();
     const mark = (tileX: number, tileY: number) => marks.add(tileY * this.width + tileX);
+    // The tiles under an area in tiles, as far as the map reaches.
+    const markArea = (west: number, south: number, east: number, north: number) => {
+      for (let y = clamp(Math.floor(south), 0, this.height - 1); y <= clamp(Math.floor(north), 0, this.height - 1); y++)
+        for (let x = clamp(Math.floor(west), 0, this.width - 1); x <= clamp(Math.floor(east), 0, this.width - 1); x++) mark(x, y);
+    };
     // A changed coastline moves every texel's distance inland, which shore variations and beach details follow: a tile
     // changed by the sea, whose outline the sea's edge follows, repaints the whole ground.
     for (let tile = 0; tile < this.width * this.height; tile++)
@@ -242,22 +333,18 @@ export class MapGroundTexture {
       } else if (before.moisture[tile] !== after.moisture[tile]) mark(tile % this.width, Math.floor(tile / this.width));
     const cellsWide = this.width * CELLS_PER_TILE;
     const cellsHigh = this.height * CELLS_PER_TILE;
-    // A cliff line follows its cells, stored from the north.
+    const markCell = (cx: number, cy: number) => mark(Math.floor(cx / CELLS_PER_TILE), Math.floor(cy / CELLS_PER_TILE));
+    // Weights and level cells run from the north, water from the south. A cliff line follows its level cells.
     if (before.cells !== after.cells)
-      for (let cell = 0; cell < after.cells.length; cell++)
-        if (before.cells[cell] !== after.cells[cell]) {
-          const tileX = Math.floor((cell % cellsWide) / CELLS_PER_TILE);
-          const tileY = this.height - 1 - Math.floor(cell / cellsWide / CELLS_PER_TILE);
-          mark(tileX, tileY);
-        }
-    for (let cell = 0; cell < cellsWide * cellsHigh; cell++) {
-      const cx = cell % cellsWide;
-      const cy = Math.floor(cell / cellsWide);
-      // Weights run from the north, water from the south.
-      const stored = (cellsHigh - 1 - cy) * cellsWide + cx;
-      let changed = before.water[cell] !== after.water[cell];
-      for (const [id, weights] of after.weights) changed ||= before.weights.get(id)![stored] !== weights[stored];
-      if (changed) mark(Math.floor(cx / CELLS_PER_TILE), Math.floor(cy / CELLS_PER_TILE));
+      for (let stored = 0; stored < after.cells.length; stored++)
+        if (before.cells[stored] !== after.cells[stored]) markCell(stored % cellsWide, cellsHigh - 1 - Math.floor(stored / cellsWide));
+    if (before.water !== after.water) for (let cell = 0; cell < cellsWide * cellsHigh; cell++)
+      if (before.water[cell] !== after.water[cell]) markCell(cell % cellsWide, Math.floor(cell / cellsWide));
+    for (const [id, weights] of after.weights) {
+      const known = before.weights.get(id)!;
+      if (known === weights) continue;
+      for (let stored = 0; stored < weights.length; stored++)
+        if (known[stored] !== weights[stored]) markCell(stored % cellsWide, cellsHigh - 1 - Math.floor(stored / cellsWide));
     }
     // A changed road repaints the tiles it covered and covers, with the reach of its edge and trail patches.
     const roadKey = (road: GroundRoad) => JSON.stringify(road);
@@ -265,17 +352,46 @@ export class MapGroundTexture {
     const now = new Set(after.roads.map(roadKey));
     for (const road of [...before.roads.filter((road) => !now.has(roadKey(road))), ...after.roads.filter((road) => !kept.has(roadKey(road)))]) {
       const reach = (road.width * 1.12) / 2 + 1;
-      for (const [x, y] of road.points) {
-        mark(clamp(Math.floor(x - reach), 0, this.width - 1), clamp(Math.floor(y - reach), 0, this.height - 1));
-        mark(clamp(Math.floor(x + reach), 0, this.width - 1), clamp(Math.floor(y + reach), 0, this.height - 1));
-      }
+      // Along each stretch a tile at a time, as points may lie far apart.
+      road.points.slice(1).forEach(([x1, y1], at) => {
+        const [x0, y0] = road.points[at];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+        for (let step = 0; step <= steps; step++) {
+          const [x, y] = [x0 + ((x1 - x0) * step) / steps, y0 + ((y1 - y0) * step) / steps];
+          markArea(x - reach, y - reach, x + reach, y + reach);
+        }
+      });
     }
+    this.markRockShadows(before, after, markArea);
     const texelsWide = this.width * TEXELS_PER_TILE;
     const texelsHigh = this.height * TEXELS_PER_TILE;
-    for (let texel = 0; texel < after.ponds.length; texel++)
+    if (before.ponds !== after.ponds) for (let texel = 0; texel < after.ponds.length; texel++)
       if (before.ponds[texel] !== after.ponds[texel])
         mark(Math.floor((texel % texelsWide) / TEXELS_PER_TILE), Math.floor((texelsHigh - 1 - Math.floor(texel / texelsWide)) / TEXELS_PER_TILE));
     return marks.size ? marks : null;
+  }
+
+  /** Marks the tiles whose shadows (`paintPieceShadows`) a changed rock had or has. */
+  private markRockShadows(before: Painted, after: Painted, markArea: (west: number, south: number, east: number, north: number) => void) {
+    const [was, now] = [before.map.relief?.rockHeights, after.map.relief?.rockHeights];
+    const cellsWide = this.width * CELLS_PER_TILE;
+    if (was !== now)
+      for (let cell = 0; cell < cellsWide * this.height * CELLS_PER_TILE; cell++) {
+        if ((was?.[cell] ?? 0) === (now?.[cell] ?? 0)) continue;
+        const x = Math.floor((cell % cellsWide) / CELLS_PER_TILE);
+        const y = this.height - 1 - Math.floor(cell / cellsWide / CELLS_PER_TILE);
+        markArea(x - 1, y - 4, x + 5, y + 1);
+      }
+    // A rock placed on its own throws its shadow only over ground of the level it stands on.
+    const placed = ({ map, levels }: Painted) => new Map((map.relief?.rockPieces ?? []).map((piece) =>
+      [JSON.stringify([piece, levels[Math.floor(piece.y) * this.width + Math.floor(piece.x)]]), piece]));
+    const [old, current] = [placed(before), placed(after)];
+    for (const [key, { x, y, radius }] of [...old, ...current]) {
+      if (old.has(key) && current.has(key)) continue;
+      const around = radius * 1.12 + 1;
+      const thrown = radius + LONGEST_SHADOW + 1;
+      markArea(x - around, y - thrown, x + thrown, y + around);
+    }
   }
 
   /** Whether the tile or one beside it is sea, before or after. */
@@ -287,8 +403,14 @@ export class MapGroundTexture {
     return false;
   }
 
+  private rockTexels(rock: RockSurface): Uint8Array {
+    if (this.footprint?.rock !== rock) this.footprint = { rock, covered: rockFootprint(rock, this.width, this.height) };
+    return this.footprint.covered;
+  }
+
   /** Whether the rock changed by the sea, where it changes the beach; rock further inland leaves the beach alone. */
   private rockChangedBySea(before: Painted, after: Painted): boolean {
+    if (before.rock === after.rock) return false;
     const texelsWide = this.width * TEXELS_PER_TILE;
     for (let texel = 0; texel < this.width * this.height * TEXELS_PER_TILE ** 2; texel++) {
       if ((before.rock?.[texel] ?? 0) === (after.rock?.[texel] ?? 0)) continue;
@@ -298,15 +420,23 @@ export class MapGroundTexture {
     return false;
   }
 
-  /** Every water layer's mask in one, copied: a brush stroke edits the layer's bitmap in place. */
+  /**
+   * Every water layer's mask in one: the same array as last time while no mask changed. The masks are copied, as a brush
+   * stroke edits a layer's bitmap in place.
+   */
   private ponds(map: GameMap): Uint8Array {
-    const ponds = new Uint8Array(this.width * TEXELS_PER_TILE * this.height * TEXELS_PER_TILE);
-    for (const layer of map.layers) {
-      if (layer.kind !== 'water' || !layer.waterMask) continue;
+    const texels = this.width * TEXELS_PER_TILE * this.height * TEXELS_PER_TILE;
+    const masks = map.layers.flatMap((layer) => {
+      if (layer.kind !== 'water' || !layer.waterMask) return [];
       const mask = getWaterBitmap(layer.id, layer.waterMask);
-      if (mask.length !== ponds.length) throw new Error(`Water layer '${layer.name}' is not one pixel per texel of the map.`);
-      for (let i = 0; i < mask.length; i++) if (mask[i]) ponds[i] = 1;
-    }
+      if (mask.length !== texels) throw new Error(`Water layer '${layer.name}' is not one pixel per texel of the map.`);
+      return [mask];
+    });
+    const known = this.pondMasks;
+    if (known?.masks.length === masks.length && masks.every((mask, i) => sameBytes(mask, known.masks[i]))) return known.ponds;
+    const ponds = new Uint8Array(texels);
+    for (const mask of masks) for (let i = 0; i < texels; i++) if (mask[i]) ponds[i] = 1;
+    this.pondMasks = { masks: masks.map((mask) => mask.slice()), ponds };
     return ponds;
   }
 
@@ -370,7 +500,7 @@ export class MapGroundTexture {
       }
 
       // Soft directional cast shadow scaled by piece height.
-      const shadowLen = Math.min(2.6, 0.42 + piece.height * 0.46) * TEXELS_PER_TILE;
+      const shadowLen = Math.min(LONGEST_SHADOW, 0.42 + piece.height * 0.46) * TEXELS_PER_TILE;
       const halfW = rPx * 0.94;
       const reach = Math.ceil(shadowLen + halfW + 2);
       const sx0 = Math.max(0, minTx, Math.floor(cx - halfW - 2));
@@ -473,15 +603,9 @@ export class MapGroundTexture {
     }
   }
 
-  /** The water's field, kept while the water and the land along the sea stay the same. */
+  /** The water's field. The sea's part is kept while the water and the land along the sea stay the same. */
   private waterField({ water, ponds }: Painted, levels: readonly number[]): WaterField {
-    // Land above level 0 keeps the coast crisp beside it.
-    let cliffs = '';
-    for (let tile = 0; tile < levels.length; tile++)
-      if (levels[tile] < 0)
-        for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) cliffs += levels[tile + dy * this.width + dx] > 0 ? 1 : 0;
-    const known = this.water;
-    if (known && known.from[2] === cliffs && sameCells(known.from[0], water) && sameCells(known.from[1], ponds)) return known.field;
+    const cliffs = this.cliffsBySea(levels);
     const cellsWide = this.width * CELLS_PER_TILE;
     const texelsWide = this.width * TEXELS_PER_TILE;
     const texelsHigh = this.height * TEXELS_PER_TILE;
@@ -491,8 +615,11 @@ export class MapGroundTexture {
     // Smooths convex corners, concave bays, and 1-tile stair-steps while keeping cliffs and ponds crisp.
     let offshore: Float32Array | null = null;
     let roundedSea: Uint8Array | null = null;
+    let landDist: Float32Array | null = null;
     const hasSea = levels.some((level) => level < 0);
-    if (hasSea) {
+    const kept = this.coast && this.coast.cliffs === cliffs && same(this.coast.water, water) && same(this.coast.ponds, ponds) ? this.coast : null;
+    if (kept) ({ offshore, roundedSea, landDist } = kept);
+    else if (hasSea) {
       const rawLand = new Float32Array(total);
       for (let ty = 0; ty < texelsHigh; ty++) {
         const cy = Math.floor(ty / TEXELS_PER_CELL);
@@ -561,28 +688,23 @@ export class MapGroundTexture {
         offshore[i] = roundedSea[i] ? maxD : 0;
       }
       chamferDistance(offshore, texelsWide, texelsHigh);
-    }
-
-    let landDist: Float32Array | null = null;
-    if (roundedSea) {
       landDist = new Float32Array(total);
       for (let i = 0; i < total; i++) landDist[i] = roundedSea[i] ? 0 : 14;
       chamferDistance(landDist, texelsWide, texelsHigh);
+      this.coast = { water, ponds, cliffs, offshore, roundedSea, landDist };
     }
-    let pondDist: Float32Array | null = null;
-    if (ponds.some((wet) => wet)) {
-      pondDist = new Float32Array(total);
-      for (let ty = 0; ty < texelsHigh; ty++) {
-        const srcRow = (texelsHigh - 1 - ty) * texelsWide;
-        for (let tx = 0; tx < texelsWide; tx++) {
-          pondDist[ty * texelsWide + tx] = ponds[srcRow + tx] ? 48 : 0;
-        }
-      }
-      chamferDistance(pondDist, texelsWide, texelsHigh);
-    }
-    const field = { offshore, roundedSea, landDist, pondDist };
-    this.water = { from: [water, ponds, cliffs], field };
-    return field;
+
+    if (this.pondDepth?.ponds !== ponds) this.pondDepth = { ponds, depth: pondDistances(ponds, texelsWide, texelsHigh) };
+    return { offshore, roundedSea, landDist, pondDist: this.pondDepth.depth };
+  }
+
+  /** Where higher land stands by the sea, which keeps the coast crisp beside it. */
+  private cliffsBySea(levels: readonly number[]): string {
+    let cliffs = '';
+    for (let tile = 0; tile < levels.length; tile++)
+      if (levels[tile] < 0)
+        for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) cliffs += levels[tile + dy * this.width + dx] > 0 ? 1 : 0;
+    return cliffs;
   }
 
   private paintWater({ ponds }: Painted, { offshore, roundedSea, landDist, pondDist }: WaterField,
@@ -591,7 +713,7 @@ export class MapGroundTexture {
     const texelsHigh = this.height * TEXELS_PER_TILE;
 
     // Subtle wet-sand shoreline darkening (and crisp sand fill for sea texels absorbed into smooth bays).
-    if (roundedSea && landDist) {
+    if (offshore && roundedSea && landDist) {
       for (let ty = y * TEXELS_PER_TILE; ty < (y + high) * TEXELS_PER_TILE; ty++) {
         const tileY = Math.floor(ty / TEXELS_PER_TILE);
         for (let tx = x * TEXELS_PER_TILE; tx < (x + wide) * TEXELS_PER_TILE; tx++) {
@@ -735,6 +857,34 @@ export class MapGroundTexture {
   }
 }
 
+/** Each texel's distance to the bank of the pond it lies in, rows from the south, or null without ponds. */
+function pondDistances(ponds: Uint8Array, width: number, height: number): Float32Array | null {
+  if (!ponds.includes(1)) return null;
+  const distances = new Float32Array(width * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) distances[y * width + x] = ponds[(height - 1 - y) * width + x] ? 48 : 0;
+  chamferDistance(distances, width, height);
+  return distances;
+}
+
+/** Whether two byte arrays of the same length hold the same, compared four bytes at a time. */
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  const words = a.byteOffset % 4 || b.byteOffset % 4 ? 0 : a.length >> 2;
+  const [left, right] = [new Uint32Array(a.buffer, a.byteOffset, words), new Uint32Array(b.buffer, b.byteOffset, words)];
+  for (let i = 0; i < words; i++) if (left[i] !== right[i]) return false;
+  for (let i = words * 4; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function groundContent({ map, levels, slopes, moisture, ladders, weights, water, ponds, roads, rock }: Painted, tileSize: number): Content {
+  return [
+    JSON.stringify([map.width, map.height, tileSize, ladders, roads, map.relief?.rockPieces ?? [], [...weights.keys()], !!rock]),
+    ...[levels, map.relief?.levelCells ?? [], slopes, moisture, map.relief?.rockHeights ?? []].map((values) => Float64Array.from(values)),
+    ...[...weights.values()].map((values) => new Uint8Array(values)),
+    water, ponds, ...(rock ? [rock] : []),
+  ];
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -823,6 +973,14 @@ function chamferDistance(dist: Float32Array, width: number, height: number): voi
       dist[i] = d;
     }
   }
+}
+
+/** Whether two lists hold the same numbers. */
+function same(a: ArrayLike<number>, b: ArrayLike<number>) {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /** A game-view colour (linear, as the mesh's vertex colours are) as sRGB bytes for the texture. */

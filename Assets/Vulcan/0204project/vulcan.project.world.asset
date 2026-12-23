@@ -77,6 +77,10 @@ MonoBehaviour:
     mapPrefab: {fileID: -6994219015600429611, guid: f7554e4f2b1ff7848b5074bb31824ae9, type: 3}
     locationData: {fileID: 447913706122126786, guid: f7554e4f2b1ff7848b5074bb31824ae9, type: 3}
     sourceAssetGuid: f7554e4f2b1ff7848b5074bb31824ae9
+  - mapId: base:hades_test
+    mapPrefab: {fileID: 7705018237933315200, guid: 18774ecf4ef63e54785a722bf4311de3, type: 3}
+    locationData: {fileID: 447913706122126786, guid: 18774ecf4ef63e54785a722bf4311de3, type: 3}
+    sourceAssetGuid: 18774ecf4ef63e54785a722bf4311de3
   - mapId: base:indoor
     mapPrefab: {fileID: -8855744147391826209, guid: 066d4a6a73f28c04ab723abbb0be2de3, type: 3}
     locationData: {fileID: 447913706122126786, guid: 066d4a6a73f28c04ab723abbb0be2de3, type: 3}

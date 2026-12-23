@@ -121,7 +121,18 @@ namespace Core.World
                 : throw new InvalidOperationException($"Map ground has no material for terrain '{terrainId}' of map '{map.MapId}'.");
             Materials = new GroundMaterialMap(map.Width, map.Height);
             if (map.GroundWeights.Count > 0)
+            {
                 SetGroundWeights(Materials, Maps, map.GroundWeights, MaterialOf);
+                if (HasSea)
+                {
+                    var seabed = DominantShoreMaterial(Materials, Maps);
+                    const int cells = GroundMaterialMap.CellsPerTile;
+                    for (var y = 0; y < Maps.Height; y++)
+                    for (var x = 0; x < Maps.Width; x++)
+                        if (Maps.Sea[Maps.Index(x, y)])
+                            Materials.FillTiles(new RectInt(x, y, 1, 1), seabed);
+                }
+            }
             else
                 foreach (var cell in map.TerrainCells)
                     if (Maps.LevelAt(cell.x, cell.y) != 0)
@@ -268,6 +279,26 @@ namespace Core.World
 
         /// <summary>How far the sand edge wanders, as a share of the blend between two tiles (below 0.5).</summary>
         private const float SandWobble = 0.3f;
+
+        /// <summary>Picks the most common dry material bordering the sea (level 1), falling back to Sand.</summary>
+        private static GroundMaterial DominantShoreMaterial(GroundMaterialMap materials, WorldMaps maps)
+        {
+            Span<int> counts = stackalloc int[GroundMaterialMap.MaterialCount];
+            var found = false;
+            for (var y = 0; y < maps.Height; y++)
+            for (var x = 0; x < maps.Width; x++)
+            {
+                var idx = maps.Index(x, y);
+                if (maps.Sea[idx] || maps.Levels[idx] != 1) continue;
+                counts[(int)materials.MainAt(x, y)]++;
+                found = true;
+            }
+            if (!found) return GroundMaterial.Sand;
+            var best = 0;
+            for (var i = 1; i < counts.Length; i++)
+                if (counts[i] > counts[best]) best = i;
+            return (GroundMaterial)best;
+        }
 
         /// <summary>Gives each cell above the seabed the one or two materials its terrain weights blend.</summary>
         private static void SetGroundWeights(GroundMaterialMap materials, WorldMaps maps,

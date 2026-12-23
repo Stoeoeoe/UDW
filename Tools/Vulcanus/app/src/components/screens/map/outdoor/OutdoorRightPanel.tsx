@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Box,
   Button,
@@ -20,6 +20,8 @@ import {
 import { AddIcon, DeleteIcon } from '@chakra-ui/icons';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import { useTerrainStore } from '../../../../store/useTerrainStore';
+import { fileSystem } from '../../../../lib/fileSystem';
+import { paintableGround } from '../../../../lib/terrainPalette';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../../../lib/mapElevation';
 import { MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../../../lib/rockHeights';
 import { ROCK_PIECE_DEFAULTS } from '../../../../lib/rockPieces';
@@ -496,8 +498,25 @@ const RockControls: React.FC = () => {
   );
 };
 
+/** The first tile of a ground's art, at its own pixels. */
+const GroundSwatch: React.FC<{ tiles: string }> = ({ tiles }) => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let current = true;
+    void fileSystem.loadAsset(tiles).then(createImageBitmap).then((art) => {
+      if (current) canvas.current?.getContext('2d')?.drawImage(art, 0, 0);
+      art.close();
+    }, (error: unknown) => console.error(`Cannot show the ground art '${tiles}':`, error));
+    return () => {
+      current = false;
+    };
+  }, [tiles]);
+  return <canvas ref={canvas} width={16} height={16} style={{ flexShrink: 0, borderRadius: 2, imageRendering: 'pixelated' }} />;
+};
+
 const GroundControls: React.FC = () => {
-  const terrainTypes = useEditorStore((state) => state.terrainTypes);
+  const palette = useTerrainStore((state) => state.palette);
+  const materials = useMemo(() => paintableGround(palette), [palette]);
   const selectedTerrainId = useEditorStore((state) => state.selectedTerrainId);
   const setSelectedTerrain = useEditorStore((state) => state.setSelectedTerrain);
   const brushSize = useEditorStore((state) => state.brushSize);
@@ -512,11 +531,11 @@ const GroundControls: React.FC = () => {
           Ground material
         </Text>
         <SimpleGrid columns={2} spacing={1.5}>
-          {terrainTypes.map((type) => {
-            const active = selectedTerrainId === type.id;
+          {materials.map(({ id, ids, name, tiles }) => {
+            const active = ids.includes(selectedTerrainId ?? '');
             return (
               <HStack
-                key={type.id}
+                key={id}
                 px={2}
                 py={1.5}
                 rounded="md"
@@ -526,11 +545,11 @@ const GroundControls: React.FC = () => {
                 border="1px solid"
                 borderColor={active ? 'teal.400' : 'editorShellBorder'}
                 _hover={{ bg: active ? 'whiteAlpha.200' : 'whiteAlpha.100' }}
-                onClick={() => setSelectedTerrain(type.id)}
+                onClick={() => setSelectedTerrain(id)}
               >
-                <Circle size="12px" bg={type.color} flexShrink={0} />
+                <GroundSwatch tiles={tiles} />
                 <Text fontSize="xs" noOfLines={1}>
-                  {type.displayName}
+                  {name}
                 </Text>
               </HStack>
             );
@@ -786,7 +805,7 @@ export const OutdoorRightPanel: React.FC = () => {
   const selectedEntityId = useEditorStore((state) => state.selectedEntityId);
   const selectedObjectInstanceId = useEditorStore((state) => state.selectedObjectInstanceId);
   const selectedBuildingInstanceId = useEditorStore((state) => state.selectedBuildingInstanceId);
-  const currentMap = useEditorStore((state) => state.currentMap);
+  const mapSize = useEditorStore(({ currentMap: map }) => map && `${map.width}×${map.height}`);
 
   const hasSelection =
     !!selectedLinkId || !!selectedAnchorId || !!selectedTriggerId || !!selectedEntityId || !!selectedObjectInstanceId;
@@ -828,9 +847,9 @@ export const OutdoorRightPanel: React.FC = () => {
                 </Button>
               ))}
             </SimpleGrid>
-            {currentMap && (
+            {mapSize && (
               <Text fontSize="10px" color="gray.600" pt={2} fontFamily="mono">
-                {currentMap.width}×{currentMap.height} tiles · outdoor format
+                {mapSize} tiles · outdoor format
               </Text>
             )}
           </VStack>

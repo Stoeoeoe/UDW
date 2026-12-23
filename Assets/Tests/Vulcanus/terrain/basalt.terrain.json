@@ -1,0 +1,7 @@
+{
+  "id": "test:basalt",
+  "material": "Basalt",
+  "mapTerrainIds": [],
+  "edgePriority": 12,
+  "tiles": "assets/terrain/RockTiles.png"
+}

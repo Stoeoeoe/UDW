@@ -7,6 +7,8 @@ Shader "World/Sprite"
     Properties
     {
         [PerRendererData] _MainTex ("Sprite sheet", 2D) = "white" {}
+        _Emission ("Emission strength (0 = fully daylit)", Range(0, 1)) = 0
+        _EmissionBoost ("Emission HDR boost (for future bloom)", Range(1, 4)) = 1
     }
 
     SubShader
@@ -26,6 +28,7 @@ Shader "World/Sprite"
             #include "World.hlsl"
 
             TEXTURE2D(_MainTex);
+            float _Emission, _EmissionBoost;
 
             struct Attributes
             {
@@ -59,8 +62,8 @@ Shader "World/Sprite"
                 PixelDitherClip(input.color.a, input.positionCS);
                 color.rgb *= input.color.rgb;
                 if (PixelInShadowAt(input.positionWS))
-                    color.rgb *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color.rgb, input.positionWS), 1);
+                    color.rgb = lerp(color.rgb * _PixelShadowTint.rgb, color.rgb, _Emission);
+                return half4(PixelDaylitEmissive(color.rgb, input.positionWS, _Emission, _EmissionBoost), 1);
             }
             ENDHLSL
         }

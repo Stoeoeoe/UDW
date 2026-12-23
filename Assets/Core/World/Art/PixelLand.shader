@@ -18,10 +18,13 @@ Shader "World/Land"
         [NoScaleOffset] _HeightMap ("Height field (set at runtime)", 2D) = "black" {}
         [NoScaleOffset] _MaterialMap ("Material map (set at runtime)", 2D) = "black" {}
         [NoScaleOffset] _PaintedGround ("Painted ground (set at runtime)", 2D) = "white" {}
+        [NoScaleOffset] _PaintedEmission ("Painted emission (optional)", 2D) = "black" {}
+        _HasPaintedEmission ("Has painted emission", Float) = 0
         _TopLevel ("Highest level (set at runtime)", Float) = 0
         _SeaLevel ("Sea level in levels, or below 0 without a sea (set at runtime)", Float) = -1
         _GrassSwayPixels ("Seagrass tip travel (pixels)", Range(0, 6)) = 3
         _GrassSwayPeriod ("Seagrass sway period (seconds)", Range(1, 12)) = 3.8
+        _SeabedTint ("Seabed depth tint", Color) = (0.52, 0.92, 0.91, 1)
         _LipTint ("Stair nosing tint", Color) = (1.35, 1.35, 1.2, 1)
         _OutlineTint ("Stair riser foot tint", Color) = (0.32, 0.34, 0.5, 1)
     }
@@ -57,9 +60,12 @@ Shader "World/Land"
             TEXTURE2D(_HeightMap);
             TEXTURE2D(_MaterialMap);
             TEXTURE2D(_PaintedGround);
+            TEXTURE2D(_PaintedEmission);
+            float _HasPaintedEmission;
             float _TopLevel;
             float _SeaLevel;
             float _GrassSwayPixels, _GrassSwayPeriod;
+            half4 _SeabedTint;
             half4 _LipTint;
             half4 _OutlineTint;
 
@@ -191,7 +197,7 @@ Shader "World/Land"
                 float shoal = BedNoise(ground / float2(29, 17)) * 0.67
                     + BedNoise(ground / 8.5 + 13) * 0.33;
                 float corrugation = sin(ground.y * 0.92 + ground.x * 0.19 + shoal * 12);
-                half3 bed = sand * lerp(half3(1, 1, 1), half3(0.52, 0.92, 0.91), submerged);
+                half3 bed = sand * lerp(half3(1, 1, 1), _SeabedTint.rgb, submerged);
                 bed *= 1 + submerged * (0.11 * corrugation + 0.24 * (shoal - 0.5));
                 float ledge = shoal + 0.10 * (BedNoise(ground / 3.0) - 0.5);
                 float stone = smoothstep(0.54, 0.61, ledge) * submerged;
@@ -287,8 +293,12 @@ Shader "World/Land"
                 half3 color = TopColor(shown, shownHeight, top ? below : 0);
                 float shadowHeight = shownHeight;
                 float2 shadowGround = shown + 0.5;
-                if (InShadow(shadowGround, shadowHeight)) color *= _PixelShadowTint.rgb;
-                return half4(PixelDaylit(color, input.positionWS), 1);
+                half emission = _HasPaintedEmission > 0.5
+                    ? LOAD_TEXTURE2D(_PaintedEmission, clamp(shown, int2(0, 0), MapTexels() - 1)).r
+                    : 0;
+                if (InShadow(shadowGround, shadowHeight))
+                    color = lerp(color * _PixelShadowTint.rgb, color, emission);
+                return half4(PixelDaylitEmissive(color, input.positionWS, emission, 1), 1);
             }
             ENDHLSL
         }

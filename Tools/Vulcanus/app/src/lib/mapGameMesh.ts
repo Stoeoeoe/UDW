@@ -1,11 +1,10 @@
 import type { Map as GameMap } from '../types/schema';
 import type { TerrainType } from '../types/editor';
-import { CLIFF_PIXELS, cliffLines, groundLevels, type TileArea } from './cliffLine';
+import { CLIFF_PIXELS, cliffLines, groundLevelAt, groundLevels, type TileArea } from './cliffLine';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
 import { tileLevels } from './reliefCells';
-import { groundLevelAt } from './cliffLine';
 import { rockHeightAt, rockSurface } from './rockMesh';
 
 /**
@@ -62,14 +61,14 @@ export function buildMapGameMesh(
   const cellsWide = width * CELLS_PER_TILE;
   const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
   // The tiles whose ground a cliff line cuts or widens.
-  const shaped = new Map<number, GroundRun[]>();
+  const shaped = new Map<number, GroundRuns>();
   if (cliffColor && map.relief)
     for (const tile of tiles) {
       const pixels = groundLevels(width, height, map.relief, tile % width, Math.floor(tile / width));
       if (pixels) shaped.set(tile, groundRuns(map, pixels, tile));
     }
   const topQuads = (tiles.length - shaped.size) * quadsPerTile
-    + [...shaped.values()].reduce((sum, runs) => sum + runs.length, 0);
+    + [...shaped.values()].reduce((sum, runs) => sum + runs.cells.length, 0);
   // Walls go to growable arrays (there are few); tops straight into typed arrays.
   const wallPositions: number[] = [];
   const wallColors: number[] = [];
@@ -125,13 +124,11 @@ export function buildMapGameMesh(
     const ty = Math.floor(tile / width);
     const runs = shaped.get(tile);
     if (runs) {
-      for (const run of runs)
-        for (const [x, north, h, u, v] of run.corners) {
-          positions.set([x, h, -north], vertex * 3);
-          uvs.set([u / width, v / height], vertex * 2);
-          colorValues.set(colors.subarray(run.cell * 3, run.cell * 3 + 3), vertex * 3);
-          vertex++;
-        }
+      positions.set(runs.positions, vertex * 3);
+      uvs.set(runs.uvs, vertex * 2);
+      for (const cell of runs.cells)
+        for (let corner = 0; corner < 4; corner++, vertex++)
+          for (let channel = 0; channel < 3; channel++) colorValues[vertex * 3 + channel] = colors[cell * 3 + channel];
       continue;
     }
     for (let cy = 0; cy <= CELLS_PER_TILE; cy++)
@@ -140,7 +137,9 @@ export function buildMapGameMesh(
       for (let cx = 0; cx < CELLS_PER_TILE; cx++) {
         const cell = (ty * CELLS_PER_TILE + cy) * cellsWide + tx * CELLS_PER_TILE + cx;
         // Corners south-west, south-east, north-east, north-west, wound to face up.
-        for (const [dx, dy] of QUAD_CORNERS) {
+        for (let turn = 0; turn < 4; turn++) {
+          const dx = turn === 1 || turn === 2 ? 1 : 0;
+          const dy = turn >> 1;
           const at = vertex * 3;
           positions[at] = tx + (cx + dx) * step;
           positions[at + 1] = corner[(cy + dy) * side + cx + dx];
@@ -168,22 +167,24 @@ export function buildMapGameMesh(
   return { positions, colors: colorValues, indices, uvs, topIndices: topQuads * 6, groundColors: colors };
 }
 
-const QUAD_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
-
-interface GroundRun {
-  /** South-west, south-east, north-east, north-west: x, north, height, and where on the ground image it looks. */
-  corners: number[][];
-  /** The cell whose flat colour it takes. */
-  cell: number;
+/** A shaped tile's ground, a quad per run: four corners from the south-west anticlockwise. */
+interface GroundRuns {
+  positions: Float32Array;
+  /** Where each corner looks on the ground image. */
+  uvs: Float32Array;
+  /** The cell whose flat colour each run takes. */
+  cells: number[];
 }
 
 /** A shaped tile's top, as runs of one level along its pixel rows, a cell wide at most. */
-function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[] {
+function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRuns {
   const { width, height } = map;
   const { levelCells } = map.relief!;
   const [tx, ty] = [tile % width, Math.floor(tile / width)];
   const run = CLIFF_PIXELS / CELLS_PER_TILE;
-  const runs: GroundRun[] = [];
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const cells: number[] = [];
   for (let py = 0; py < CLIFF_PIXELS; py++) {
     const row = ty * CELLS_PER_TILE + Math.floor(py / run);
     for (let px = 0; px < CLIFF_PIXELS;) {
@@ -195,12 +196,14 @@ function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[]
       const h = sea ? SEA_SURFACE : level;
       const [x0, x1] = [tx + px / CLIFF_PIXELS, tx + end / CLIFF_PIXELS];
       const [y0, y1] = [ty + py / CLIFF_PIXELS, ty + (py + 1) / CLIFF_PIXELS];
-      const at = (x: number, y: number) => [x, y, h, x, y];
-      runs.push({ corners: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], cell: row * width * CELLS_PER_TILE + column });
+      const [u0, u1, v0, v1] = [x0 / width, x1 / width, y0 / height, y1 / height];
+      positions.push(x0, h, -y0, x1, h, -y0, x1, h, -y1, x0, h, -y1);
+      uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      cells.push(row * width * CELLS_PER_TILE + column);
       px = end;
     }
   }
-  return runs;
+  return { positions: new Float32Array(positions), uvs: new Float32Array(uvs), cells };
 }
 
 /** A colour's channel as the renderer takes vertex colours, so it shows as written. */
@@ -215,10 +218,11 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
   const colors = new Float32Array(cells * 3);
   const painted = new Uint8Array(cells);
   const rgb = new Map(terrainTypes.map(({ id, color }) => [id, hexColor(color)]));
-  const paint = (cell: number, color: readonly number[]) => colors.set(color, cell * 3);
-  // Cells are stored from the north-west; the mesh counts rows from the south.
-  const fromSouth = (index: number) =>
-    (cellsHigh - 1 - Math.floor(index / cellsWide)) * cellsWide + (index % cellsWide);
+  const paint = (cell: number, [red, green, blue]: readonly number[]) => {
+    colors[cell * 3] = red;
+    colors[cell * 3 + 1] = green;
+    colors[cell * 3 + 2] = blue;
+  };
 
   const ground = map.layers.find((layer) => usesGroundWeights(map, layer));
   for (const { terrainId, weights } of ground?.groundWeights?.materials ?? []) {
@@ -226,7 +230,8 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
     for (let index = 0; index < weights.length; index++) {
       const weight = weights[index];
       if (weight === 0) continue;
-      const cell = fromSouth(index);
+      // Cells are stored from the north-west; the mesh counts rows from the south.
+      const cell = (cellsHigh - 1 - Math.floor(index / cellsWide)) * cellsWide + (index % cellsWide);
       for (let channel = 0; channel < 3; channel++) colors[cell * 3 + channel] += (color[channel] * weight) / FULL_WEIGHT;
       painted[cell] = 1;
     }

@@ -1,3 +1,4 @@
+import { current, isDraft } from 'immer';
 import type { EditorSliceCreator } from '../editorSliceCreator';
 import { createTileRef } from '../../lib/tileUtils';
 import { sampleRandomTile } from '../../lib/randomUtils';
@@ -171,7 +172,16 @@ export const createTilePaintSlice: EditorSliceCreator<TilePaintSlice> = (set) =>
       const map = state.currentMap!;
       const layer = map.layers.find((entry) => entry.id === layerId)!;
       if (layer.locked || !usesGroundWeights(map, layer)) return;
-      changed = brushGroundWeights(groundWeightsOf(map, layer), map.width, map.height, centre, radius, terrainId, strength);
+      const ground = groundWeightsOf(map, layer);
+      const known = isDraft(ground) ? current(ground) : ground;
+      const brushed = { materials: known.materials.map((entry) => ({ ...entry })) };
+      changed = brushGroundWeights(brushed, map.width, map.height, centre, radius, terrainId, strength);
+      brushed.materials.forEach((entry, at) => {
+        if (known.materials[at]?.weights === entry.weights) return;
+        // Frozen, so the store takes the weights as they are instead of walking through every cell.
+        Object.freeze(entry.weights);
+        ground.materials[at] = entry;
+      });
     });
     return changed;
   },

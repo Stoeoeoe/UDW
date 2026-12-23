@@ -9,8 +9,11 @@ namespace Core.Tile.Water
     {
         public const string ShaderName = "UrdewValley/Pixel Water";
         public const string OceanShaderName = "UrdewValley/Pixel Ocean";
+        public const string WorldOceanShaderName = "World/Ocean";
 
         public Material material;
+        [Tooltip("Optional World/Ocean material for a 3D map's sea colors and shader settings; empty uses the terrain style's ocean material.")]
+        public Material oceanMaterial;
         [Tooltip("Whether watering cans can refill from water using this profile.")]
         public bool isFreshwater;
         public Color deepColor = new Color32(36, 82, 120, 255);
@@ -165,6 +168,8 @@ namespace Core.Tile.Water
             if (!material || !material.shader ||
                 (material.shader.name != ShaderName && material.shader.name != OceanShaderName))
                 throw new InvalidOperationException($"Water profile '{name}' requires a material using '{ShaderName}' or '{OceanShaderName}'.");
+            if (oceanMaterial && (!oceanMaterial.shader || oceanMaterial.shader.name != WorldOceanShaderName))
+                throw new InvalidOperationException($"Water profile '{name}' ocean material must use the '{WorldOceanShaderName}' shader.");
             if (!float.IsFinite(animationFps) || animationFps <= 0 ||
                 !float.IsFinite(waveSpeed) || waveSpeed < 0 ||
                 !float.IsFinite(waveScale) || waveScale <= 0 ||

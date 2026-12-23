@@ -35,8 +35,8 @@ describe('cliff art', () => {
     // The same ground cut off two squares’ width east of the square.
     const west = tileLevels(wide, WIDTH).filter((_, tile) => tile % WIDTH < 32);
     const cut = { ...wide, levelCells: levelCellsOf(west, 32, HEIGHT), slopes: new Array(32 * HEIGHT).fill(0) };
-    expect(column(paint(wide, WIDTH, 5), 20)).toBeGreaterThan(0);
-    expect(paint(cut, 32, 5).pixels).toEqual(paint(wide, WIDTH, 5).pixels);
+    expect(column(paint(wide, WIDTH, 2), 20)).toBeGreaterThan(0);
+    expect(paint(cut, 32, 2).pixels).toEqual(paint(wide, WIDTH, 2).pixels);
   });
 
   it('makes the face a tile taller for each level', () => {
@@ -48,6 +48,19 @@ describe('cliff art', () => {
     expect(average(one)).toBeLessThan(26);
     expect(average(three) - average(one)).toBeGreaterThan(27);
     expect(average(three) - average(one)).toBeLessThan(37);
+  });
+
+  it('paints only what the time allows, and the rest in the next updates', () => {
+    const [limited, whole] = [new CliffSquares(), new CliffSquares()];
+    const all = whole.update(WIDTH, HEIGHT, relief(1), ROCKS).length;
+    expect(all).toBeGreaterThan(2);
+    // No time to speak of still paints one.
+    expect(limited.update(WIDTH, HEIGHT, relief(1), ROCKS, 0).length).toBeLessThan(all);
+    expect(limited.unfinished).toBe(true);
+    expect(limited.update(WIDTH, HEIGHT, relief(1), ROCKS)).toHaveLength(all);
+    expect(limited.unfinished).toBe(false);
+    limited.dispose();
+    whole.dispose();
   });
 
   it('leaves a square alone when the ground changes far from it', () => {
@@ -70,8 +83,9 @@ describe('cliff art', () => {
     const [before, after] = [paint(plain, WIDTH, 0), paint(typed, WIDTH, 0)];
     const red = (x: number) => {
       let count = 0;
-      for (let row = 0; row < 64; row++) {
-        const [r, g, b, a] = after.pixels.slice((row * 64 + x) * 4, (row * 64 + x) * 4 + 4);
+      const size = CLIFF_SQUARE * 16;
+      for (let row = 0; row < size; row++) {
+        const [r, g, b, a] = after.pixels.slice((row * size + x) * 4, (row * size + x) * 4 + 4);
         if (a === 255 && r > 40 && g === 0 && b === 0) count++;
       }
       return count;

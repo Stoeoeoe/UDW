@@ -5,6 +5,8 @@
     "basalt"
   ],
   "edgePriority": 12,
+  "emission": 1.0,
+  "emissionMask": "assets/terrain/BasaltEmissionMask.png",
   "footsteps": {
     "walk": "assets/terrain/grit-steps.wav",
     "run": "assets/terrain/grit-steps.wav",
@@ -29,6 +31,33 @@
       "edgeClearance": 1,
       "clumpSize": 1.5,
       "clumpAmount": 0.4
+    },
+    {
+      "stamps": "assets/terrain/HadesCharredTwigs.png",
+      "perTile": 0.24,
+      "edgeClearance": 1,
+      "clumpSize": 2.2,
+      "clumpAmount": 0.45,
+      "rarity": [
+        { "decoration": "forked_twig", "weight": 35 },
+        { "decoration": "obsidian_shard", "weight": 25 },
+        { "decoration": "burnt_roots", "weight": 25 },
+        { "decoration": "soot_branch", "weight": 15 }
+      ]
+    },
+    {
+      "stamps": "assets/terrain/HadesSpikyGrass.png",
+      "perTile": 0.22,
+      "edgeClearance": 1,
+      "clumpSize": 2.5,
+      "clumpAmount": 0.35,
+      "rarity": [
+        { "decoration": "spiky_crown", "weight": 28 },
+        { "decoration": "leaning_thorns", "weight": 24 },
+        { "decoration": "star_burr", "weight": 18 },
+        { "decoration": "serrated_blades", "weight": 16 },
+        { "decoration": "twin_needles", "weight": 14 }
+      ]
     }
   ],
   "transitions": [

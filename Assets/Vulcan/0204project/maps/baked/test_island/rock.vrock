@@ -2,12 +2,27 @@
   "mapId": "base:test_island",
   "pixelsPerTile": 16,
   "heights": {
-    "x": 0,
-    "z": -44
+    "x": 2,
+    "z": -53
   },
   "pieces": [
     "rock_1",
     "rock_2",
-    "rock_3"
+    "rock_3",
+    "rock_4",
+    "rock_5",
+    "rock_6",
+    "rock_7",
+    "rock_8",
+    "rock_9",
+    "rock_10",
+    "rock_11",
+    "rock_12",
+    "rock_13",
+    "rock_14",
+    "rock_15",
+    "rock_16",
+    "rock_17",
+    "rock_18"
   ]
 }

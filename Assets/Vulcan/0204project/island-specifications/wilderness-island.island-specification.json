@@ -16,6 +16,11 @@
       },
       "sandyLowland": true
     },
+    "atmosphereIds": [
+      "base:temperate-meadow",
+      "base:coastal-gulls",
+      "base:fireflies"
+    ],
     "landforms": [
       {
         "id": "inland-ridge",

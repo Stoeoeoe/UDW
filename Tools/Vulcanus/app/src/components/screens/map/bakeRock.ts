@@ -17,7 +17,7 @@ import { loadGroundPalette } from '../../../lib/groundArt';
 import { POND_COLOR, SEA_COLOR } from '../../../lib/mapGameMesh';
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
 import { MapGroundTexture, srgbBytes } from '../../../lib/mapGroundTexture';
-import { buildRockGeometry, loadRockDetails, ROCK_TEXELS, disposeRockMaterials, rockMaterials, type RockGround, type RockVegetation } from '../../../lib/rockArt';
+import { ROCK_SHADER, buildRockGeometry, loadRockDetails, ROCK_TEXELS, disposeRockMaterials, rockMaterials, rockTypeGeometry, type RockGround, type RockVegetation } from '../../../lib/rockArt';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
@@ -25,7 +25,7 @@ import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, rockSurface, type RockS
 import { growScrub, outlineLeaves, slivers } from '../../../lib/rockScrub';
 import { mountainsOf, shadowReach } from '../../../lib/rockMountains';
 import { cropImage, cutRock, type RockCut } from '../../../lib/rockCut';
-import { buildRockPieces, createRockPieceMaterial, geometryBounds, rasterizePiecesIntoHeights, type BuiltRockPiece } from '../../../lib/rockPieces';
+import { ROCK_PIECE_SHADER, buildRockPieces, createRockPieceMaterial, geometryBounds, rasterizePiecesIntoHeights, type BuiltRockPiece } from '../../../lib/rockPieces';
 import type { RockType } from '../../../lib/rockTypes';
 import { drawWaterline } from '../../../lib/rockWaterline';
 import { plantGrowth } from '../../../lib/standingRocks';
@@ -67,6 +67,17 @@ export interface BakedRock {
   texture: THREE.Texture;
 }
 
+/** A bake's lit image, rows from the top. */
+export function bakedTexture(pixels: Uint8ClampedArray, width: number, height: number): THREE.DataTexture {
+  const texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** What a map's rock is baked from: its painted rock, the ground and plants painted for it, and the rocks placed on their own. */
 export interface RockScene {
   rock: RockSurface | null;
@@ -83,11 +94,26 @@ interface RockPart {
 }
 
 /**
+ * Prepares `renderer` to draw rock without holding up anything else: the graphics card compiles the shaders in the
+ * background, which takes it seconds. `renderer` keeps them until it is disposed.
+ */
+export async function compileRockShaders(renderer: THREE.WebGLRenderer) {
+  const scene = new THREE.Scene();
+  for (const shader of [ROCK_SHADER, ROCK_PIECE_SHADER])
+    scene.add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial(shader)));
+  renderer.compile(scene, new THREE.OrthographicCamera());
+  // Not three's `compileAsync`, which fails when the renderer is disposed meanwhile.
+  const programs = [...renderer.info.programs!] as (THREE.WebGLProgram & { isReady(): boolean })[]; // Missing in three's types.
+  while (!programs.every((program) => program.isReady())) await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+/**
  * Draws rock for its bakes. It keeps its graphics context and the last rock's materials, as preparing those takes
  * longer than drawing a mountain; `dispose` frees them.
  */
 export class RockBaker {
   private renderer: THREE.WebGLRenderer | null = null;
+  private compiled: Promise<void> | null = null;
   private prepared: { rock: RockSurface; ground: RockGround | null; vegetation: RockVegetation | null; materials: THREE.ShaderMaterial[] } | null = null;
   private pieceMaterial: THREE.ShaderMaterial | null = null;
 
@@ -100,12 +126,7 @@ export class RockBaker {
     const { view, color, surface, inked, depth, normal, distances, bounds } = await this.draw(part, scene);
     const lit = gameLit(color, normal, distances, view, rockHeights(scene, shadingBounds(scene, bounds, light)), light, SHADOW_LIFT, false);
     for (let index = 0; index < surface.length; index++) if (!inked[index]) lit[4 * index + 3] = 0;
-    const texture = new THREE.DataTexture(lit, view.width, view.height, THREE.RGBAFormat);
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.generateMipmaps = false;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.needsUpdate = true;
+    const texture = bakedTexture(lit, view.width, view.height);
     return { geometry: mappedGeometry(shownPositions(part.geometry, outlineFaces(view, surface, inked, depth)), view), texture };
   }
 
@@ -113,7 +134,12 @@ export class RockBaker {
     const { rock, ground, vegetation } = scene;
     const types = part.piece ? [part.piece.type] : rock!.types;
     const details = await loadRockDetails(types);
-    this.renderer ??= new THREE.WebGLRenderer({ alpha: true });
+    if (!this.renderer) {
+      this.renderer = new THREE.WebGLRenderer({ alpha: true });
+      this.compiled = compileRockShaders(this.renderer);
+    }
+    await this.compiled;
+    if (!this.renderer) throw new Error('The rock baker was closed while it prepared to draw.');
     // Old materials go only once the new ones are drawn with, so the graphics card keeps the shader they share.
     if (part.piece) {
       const { piece, type } = part.piece;
@@ -163,7 +189,7 @@ function drawRock(renderer: THREE.WebGLRenderer, materials: THREE.ShaderMaterial
   camera.matrixWorldAutoUpdate = false;
 
   const scene = new THREE.Scene();
-  for (const material of materials) scene.add(new THREE.Mesh(rockGeometry, material));
+  materials.forEach((material, index) => scene.add(new THREE.Mesh(piece ? rockGeometry : rockTypeGeometry(rockGeometry, index), material)));
   for (const material of materials) material.uniforms.pass.value = 0;
   renderer.setSize(width, height);
   renderer.render(scene, camera);

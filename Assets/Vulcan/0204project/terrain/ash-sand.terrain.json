@@ -29,6 +29,47 @@
       "edgeClearance": 1,
       "clumpSize": 2.5,
       "clumpAmount": 0.5
+    },
+    {
+      "stamps": "assets/terrain/HadesSpikyGrass.png",
+      "perTile": 0.28,
+      "edgeClearance": 1,
+      "clumpSize": 2.5,
+      "clumpAmount": 0.38,
+      "rarity": [
+        { "decoration": "spiky_crown", "weight": 24 },
+        { "decoration": "leaning_thorns", "weight": 22 },
+        { "decoration": "star_burr", "weight": 18 },
+        { "decoration": "serrated_blades", "weight": 18 },
+        { "decoration": "twin_needles", "weight": 18 }
+      ]
+    },
+    {
+      "stamps": "assets/terrain/HadesBones.png",
+      "perTile": 0.1,
+      "edgeClearance": 1,
+      "clumpSize": 3.5,
+      "clumpAmount": 0.3,
+      "rarity": [
+        { "decoration": "crossed_bones", "weight": 30 },
+        { "decoration": "ribcage", "weight": 22 },
+        { "decoration": "cracked_skull", "weight": 10 },
+        { "decoration": "bone_splinters", "weight": 38 }
+      ]
+    },
+    {
+      "stamps": "assets/terrain/HadesShoreSlag.png",
+      "perTile": 0.55,
+      "beachOnly": true,
+      "edgeClearance": 1,
+      "clumpSize": 2.5,
+      "clumpAmount": 0.55,
+      "rarity": [
+        { "decoration": "ember_slag", "weight": 32 },
+        { "decoration": "driftwood_rib", "weight": 26 },
+        { "decoration": "ash_driftwood", "weight": 24 },
+        { "decoration": "slag_splinters", "weight": 18 }
+      ]
     }
   ],
   "transitions": []

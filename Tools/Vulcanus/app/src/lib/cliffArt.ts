@@ -19,7 +19,7 @@ import type { RockType } from './rockTypes';
  * from the pixel's surroundings on the map, so a square is the same however much else is painted.
  * Each pixel also keeps the way its surface faces, for the game's light (`cliffExport`).
  */
-export const CLIFF_SQUARE = 4;
+export const CLIFF_SQUARE = 8;
 const PIXELS = CLIFF_SQUARE * CLIFF_PIXELS;
 /** Painted around a square and cut off again, for what reaches in from beside it. */
 const MARGIN = 8;
@@ -45,6 +45,8 @@ const MARKED = 4;
 const UPRIGHT = 1;
 const FLAT = 2;
 const SHADE = [140, 92, 51];
+/** The contact shade's colour. */
+const CONTACT = [5, 6, 10];
 
 export interface CliffRock {
   type: RockType;
@@ -630,10 +632,16 @@ class Canvas {
         const tone = row < PIXELS ? this.tones[at] : -1;
         const shade = row < PIXELS ? this.shades[at] : 0;
         const painted = tone >= 0 || shade > 0;
-        if (tone >= 0) pixels.set([...this.colors[at][tone], 255], (row * PIXELS + column) * 4);
-        else if (shade > 0) pixels.set([5, 6, 10, shade], (row * PIXELS + column) * 4);
-        if (painted) normals.set(this.kinds[at] === UPRIGHT ? [this.normals[2 * at], this.normals[2 * at + 1], 0] : [0, 0, 127],
-          (row * PIXELS + column) * 3);
+        if (painted) {
+          const color = tone >= 0 ? this.colors[at][tone] : CONTACT;
+          const to = (row * PIXELS + column) * 4;
+          pixels[to] = color[0];
+          pixels[to + 1] = color[1];
+          pixels[to + 2] = color[2];
+          pixels[to + 3] = tone >= 0 ? 255 : shade;
+          normals.set(this.kinds[at] === UPRIGHT ? [this.normals[2 * at], this.normals[2 * at + 1], 0] : [0, 0, 127],
+            (row * PIXELS + column) * 3);
+        }
         if (kind && painted && this.kinds[at] === kind && this.values[at] === value) continue;
         if (kind) quad(column, from, row, kind, value);
         [from, kind, value] = painted ? [row, this.kinds[at], this.values[at]] : [0, 0, 0];
@@ -665,8 +673,8 @@ export class CliffSquares {
   /** The squares that may have changed and are not yet looked at, the longest waiting first. */
   private readonly waiting = new Map<string, [sx: number, sy: number]>();
 
-  /** Whether squares are still waiting to be painted. */
-  get pending() {
+  /** Whether the last update left squares to paint, so another should follow. */
+  get unfinished() {
     return this.waiting.size > 0;
   }
 
@@ -699,8 +707,10 @@ export class CliffSquares {
     // All the lines at once when everything is painted anyway; else each square works out its own.
     const whole = !known && budget === Infinity ? cliffLines(width, height, relief) : undefined;
     const lookAt = looks(width, height, relief, rocks);
+    let painted = 0;
     for (const [key, [sx, sy]] of dirty) {
-      if (performance.now() - started > budget) break;
+      // One square at least, however little time is left, so that the painting ends.
+      if (painted && performance.now() - started > budget) break;
       dirty.delete(key);
       const own = (whole ?? cliffLines(width, height, relief, squareTiles(width, height, sx, sy, top)))
         .filter((line) => line.some((point) => reaches(point, sx, sy)));
@@ -713,6 +723,7 @@ export class CliffSquares {
       if (this.squares.get(key)?.drawn === drawn) continue;
       this.remove(key);
       this.squares.set(key, { drawn, mesh: squareMesh(paintLines(own, sx, sy, lookAt, !!relief.cliffTypes)) });
+      painted++;
     }
     return [...this.squares.values()].map(({ mesh }) => mesh);
   }

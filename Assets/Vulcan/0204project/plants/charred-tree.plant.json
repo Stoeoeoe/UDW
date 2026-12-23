@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../Schemas/plant.schema.json",
+  "id": "base:charred-tree",
+  "name": "Charred Tree",
+  "seed": 17,
+  "spriteSize": { "width": 16, "height": 28 },
+  "windPixels": 0,
+  "nodes": [
+    {
+      "id": "tree",
+      "position": {
+        "x": 48,
+        "y": 72
+      },
+      "kind": "mesh",
+      "element": "base:charred-tree-form"
+    },
+    {
+      "id": "assemble",
+      "position": {
+        "x": 304,
+        "y": 72
+      },
+      "kind": "assemble"
+    }
+  ],
+  "edges": [
+    {
+      "from": "tree",
+      "to": "assemble",
+      "input": "Foliage"
+    }
+  ]
+}

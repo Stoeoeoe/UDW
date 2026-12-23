@@ -105,6 +105,14 @@
       }
     },
     {
+      "key": "oceanProfile",
+      "label": "Ocean Profile",
+      "type": "string",
+      "required": false,
+      "defaultValue": "",
+      "description": "Optional WaterProfile asset name in Assets/Content/Water (for example IslandSea or Ocean_1). Empty or 'default' uses the terrain style's sea profile."
+    },
+    {
       "key": "musicCue",
       "label": "Music Cue",
       "type": "reference",

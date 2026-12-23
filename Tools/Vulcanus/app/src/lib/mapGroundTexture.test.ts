@@ -4,6 +4,7 @@ import type { Map as GameMap } from '../types/schema';
 import { cellColors } from './mapGameMesh';
 import { MapGroundTexture, srgbBytes } from './mapGroundTexture';
 import { testPalette } from './groundPalette.fixture';
+import { loadTestRockTypes, rockTypesFor } from './rockType.fixture';
 
 const WIDTH = 12;
 const HEIGHT = 8;
@@ -54,5 +55,54 @@ describe('MapGroundTexture', () => {
     ground.sketchCoast(tileLevels(dug.relief!, WIDTH), cellColors(dug, [], 16));
     ground.update(coast(), palette, 16);
     expect(pixels(ground)).toEqual(paintedWhole(coast()));
+  });
+
+  it('takes over a saved ground and paints only what changed since', () => {
+    const painted = new MapGroundTexture(WIDTH, HEIGHT);
+    painted.update(coast(), palette, 16);
+    const { content, saved } = painted.toSave()!;
+    expect(painted.toSave()).toBeNull();
+
+    const ground = new MapGroundTexture(WIDTH, HEIGHT);
+    const look = ground.look(coast(), palette, 16);
+    expect(look.content).toEqual(content);
+    expect(ground.look(coast([[8, 4, 1]]), palette, 16).content).not.toEqual(content);
+    ground.restore(look, structuredClone(saved));
+    // Everything on it is new to the view, though nothing had to be painted.
+    expect(ground.update(coast(), palette, 16)).toEqual([0, 0, WIDTH, HEIGHT]);
+    expect(ground.toSave()).toBeNull();
+    const changed = coast([[8, 4, 1]]);
+    ground.update(changed, palette, 16);
+    expect(pixels(ground)).toEqual(paintedWhole(changed));
+  });
+
+  it('repaints the shadows of rock that grew, moved or went', () => {
+    loadTestRockTypes();
+    const withRock = (height: number, x?: number) => {
+      const map = coast();
+      const rockHeights = new Array<number>(WIDTH * HEIGHT * 16).fill(0);
+      for (const row of [16, 17]) for (const column of [24, 25]) rockHeights[row * WIDTH * 4 + column] = height;
+      const rockPieces = x === undefined ? [] : [{ id: 'piece', shape: 'stack', x, y: 4.5, radius: 1, height: 3, rotation: 0, seed: 1 }];
+      return { ...map, relief: { ...map.relief, rockHeights, rockTypes: rockTypesFor(rockHeights), rockPieces } } as unknown as GameMap;
+    };
+    const ground = new MapGroundTexture(WIDTH, HEIGHT);
+    for (const map of [withRock(0), withRock(40), withRock(40, 5), withRock(40, 8.5), withRock(0)]) {
+      ground.update(map, palette, 16);
+      expect(pixels(ground)).toEqual(paintedWhole(map));
+    }
+    expect(paintedWhole(withRock(0, 5))).not.toEqual(paintedWhole(withRock(0)));
+  });
+
+  it('repaints a road all along between points far apart', () => {
+    // A road of dirt over ground without any terrain.
+    const terrain = 'dirt';
+    const withRoad = () => ({ ...coast(), spatialPrimitives: { paths: [{ id: 'road', width: 1.5,
+      tags: ['island-road', `surface:${terrain}`], points: [[3, 1], [11, 7]] }] } }) as unknown as GameMap;
+    const ground = new MapGroundTexture(WIDTH, HEIGHT);
+    for (const map of [coast(), withRoad(), coast()]) {
+      ground.update(map, palette, 16);
+      expect(pixels(ground)).toEqual(paintedWhole(map));
+    }
+    expect(paintedWhole(withRoad())).not.toEqual(paintedWhole(coast()));
   });
 });

@@ -27,7 +27,7 @@ import { VariationManager } from './VariationManager';
 import { MetadataDialog } from './MetadataDialog';
 import { FloorSwitcher } from './MapFloorsSection';
 import { OutdoorMapEditor } from './outdoor/OutdoorMapEditor';
-import { isOutdoorMap } from './outdoor/outdoorModes';
+import { isOutdoorMap } from '../../../lib/outdoorMap';
 
 const MapRightPanel: React.FC = () => {
   const selectedLinkId = useEditorStore((state) => state.selectedLinkId);

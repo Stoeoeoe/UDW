@@ -133,6 +133,16 @@ export function brushGroundWeights(
     target = { terrainId, weights: new Array<number>(cellsWide * cellsHigh).fill(0) };
     ground.materials.push(target);
   }
+  const copied = new Set<object>();
+  const write = (entry: (typeof ground.materials)[number], index: number, weight: number) => {
+    if (entry.weights[index] === weight) return;
+    if (!copied.has(entry)) {
+      // Spread, as `slice` is many times slower on the store's frozen arrays.
+      entry.weights = [...entry.weights];
+      copied.add(entry);
+    }
+    entry.weights[index] = weight;
+  };
   const changed = new Set<number>();
   const minX = Math.max(0, Math.floor(centre.x - radius));
   const maxX = Math.min(cellsWide - 1, Math.ceil(centre.x + radius));
@@ -148,14 +158,14 @@ export function brushGroundWeights(
       const before = target.weights[index];
       if (added <= 0 || before === FULL_WEIGHT) continue;
       // The heaviest other terrain keeps what the painted one leaves; every further one goes.
-      let other: { weights: number[] } | null = null;
+      let other: (typeof ground.materials)[number] | null = null;
       for (const entry of ground.materials)
         if (entry !== target && entry.weights[index] > 0 && (!other || entry.weights[index] > other.weights[index]))
           other = entry;
       const weight = other ? Math.min(FULL_WEIGHT, before + added) : FULL_WEIGHT;
-      for (const entry of ground.materials) if (entry !== target && entry !== other) entry.weights[index] = 0;
-      target.weights[index] = weight;
-      if (other) other.weights[index] = FULL_WEIGHT - weight;
+      for (const entry of ground.materials) if (entry !== target && entry !== other) write(entry, index, 0);
+      write(target, index, weight);
+      if (other) write(other, index, FULL_WEIGHT - weight);
       changed.add(Math.floor(cy / CELLS_PER_TILE) * width + Math.floor(cx / CELLS_PER_TILE));
     }
   return changed;

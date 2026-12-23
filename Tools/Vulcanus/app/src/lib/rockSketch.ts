@@ -25,6 +25,9 @@ const LIGHT = new THREE.Vector3(-0.5, 0.75, 0.43).normalize();
 /** How squarely a face meets the light where each shade of a rock type's ramp after the darkest starts. */
 const SHADES_FROM = [0.15, 0.45, 0.65, 0.85];
 
+/** The ground of finished reliefs, which stays the same through a stroke. */
+const finishedGrounds = new WeakMap<object, Float32Array>();
+
 /** Sketches the mountains of a map that differ from `finishedMap`, the same map as its rock was last finished. */
 export function sketchRock(map: GameMap, finishedMap: GameMap, rockTypes: readonly RockType[]): RockSketch {
   const { width, height } = map;
@@ -39,13 +42,21 @@ export function sketchRock(map: GameMap, finishedMap: GameMap, rockTypes: readon
   const isRock = (cell: number) => heights[cell] > ground[cell];
   const finishedSurface = rockSurface(finishedMap);
   const mountains = finishedSurface && mountainsOf(finishedSurface);
-  const touched = touchedMountains(relief, ground, finishedMap.relief!, groundTexels(finishedMap.relief!, width, height), mountains, cellsWide);
+  let finishedGround = finishedGrounds.get(finishedMap.relief!);
+  if (!finishedGround) finishedGrounds.set(finishedMap.relief!, finishedGround = groundTexels(finishedMap.relief!, width, height));
+  const touched = touchedMountains(relief, ground, finishedMap.relief!, finishedGround, mountains, cellsWide);
 
-  // Rock slopes between the middles of its cells and comes down to the ground at its edge.
+  // Rock slopes between the middles of its cells and comes down to the ground at its edge. Only the corners of touched
+  // cells are needed.
+  const isTouched = (cx: number, cy: number) =>
+    cx >= 0 && cy >= 0 && cx < cellsWide && cy < cellsHigh && touched.cells[stored(cx, cy)];
+  const besideTouched = (column: number, row: number) => isTouched(column - 1, row - 1) || isTouched(column, row - 1)
+    || isTouched(column - 1, row) || isTouched(column, row);
   const corners = new Float32Array(side * (cellsHigh + 1));
   let quads = 0;
   for (let row = 0; row <= cellsHigh; row++)
     for (let column = 0; column <= cellsWide; column++) {
+      if (!besideTouched(column, row)) continue;
       let [rock, rocks, foot, feet] = [0, 0, 0, 0];
       for (let cy = Math.max(0, row - 1); cy <= Math.min(cellsHigh - 1, row); cy++)
         for (let cx = Math.max(0, column - 1); cx <= Math.min(cellsWide - 1, column); cx++) {

@@ -2,6 +2,118 @@
   "schemaVersion": 2,
   "modules": [
     {
+      "path": "Atmosphere",
+      "methods": [
+        {
+          "name": "ClearOverride",
+          "parameters": [],
+          "returnType": "nil",
+          "returnNullable": false,
+          "writesState": true,
+          "callable": true,
+          "outputs": [],
+          "action": {
+            "id": "atmosphere.clearOverride",
+            "displayName": "Clear atmosphere override",
+            "category": "Atmosphere",
+            "description": "Restore the map's authored atmosphere presets and default wind.",
+            "contexts": [
+              "cutscene"
+            ],
+            "phases": [
+              "completion",
+              "sequence",
+              "setup"
+            ],
+            "execution": "immediate",
+            "preview": {
+              "version": 1,
+              "spatialState": "described",
+              "effects": []
+            }
+          }
+        },
+        {
+          "name": "SetPreset",
+          "parameters": [
+            {
+              "name": "atmosphereId",
+              "type": "string"
+            },
+            {
+              "name": "intensity",
+              "type": "number",
+              "optional": true,
+              "defaultValue": 1.0
+            }
+          ],
+          "returnType": "nil",
+          "returnNullable": false,
+          "writesState": true,
+          "callable": true,
+          "outputs": [],
+          "action": {
+            "id": "atmosphere.setPreset",
+            "displayName": "Set atmosphere preset",
+            "category": "Atmosphere",
+            "description": "Override the active outdoor atmosphere with a preset from the terrain palette and an intensity multiplier (0–3).",
+            "contexts": [
+              "cutscene"
+            ],
+            "phases": [
+              "completion",
+              "sequence",
+              "setup"
+            ],
+            "execution": "immediate",
+            "preview": {
+              "version": 1,
+              "spatialState": "described",
+              "effects": []
+            }
+          }
+        },
+        {
+          "name": "SetWind",
+          "parameters": [
+            {
+              "name": "vx",
+              "type": "number"
+            },
+            {
+              "name": "vy",
+              "type": "number"
+            }
+          ],
+          "returnType": "nil",
+          "returnNullable": false,
+          "writesState": true,
+          "callable": true,
+          "outputs": [],
+          "action": {
+            "id": "atmosphere.setWind",
+            "displayName": "Set atmosphere wind",
+            "category": "Atmosphere",
+            "description": "Override ambient mote and vent drift velocity in tiles per second (each axis in [-5, 5]).",
+            "contexts": [
+              "cutscene"
+            ],
+            "phases": [
+              "completion",
+              "sequence",
+              "setup"
+            ],
+            "execution": "immediate",
+            "preview": {
+              "version": 1,
+              "spatialState": "described",
+              "effects": []
+            }
+          }
+        }
+      ]
+    },
+    {
       "path": "Audio",
       "methods": [
         {
@@ -1943,6 +2055,10 @@
     "musicCue": [
       {
         "id": "base:diana-shrine",
+        "description": "cue"
+      },
+      {
+        "id": "base:hades-descent",
         "description": "cue"
       },
       {

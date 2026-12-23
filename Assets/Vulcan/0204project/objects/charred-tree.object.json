@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:charred-tree",
+  "name": "Charred Tree",
+  "tilesetId": "base:charred-tree-plant-art",
+  "tags": [
+    "nature",
+    "dead-tree"
+  ],
+  "windPixels": 0,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 0
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 1
+    }
+  ]
+}

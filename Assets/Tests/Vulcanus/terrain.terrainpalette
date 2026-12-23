@@ -13,6 +13,10 @@
     "terrain/stone.terrain.json",
     "terrain/forest-floor.terrain.json",
     "terrain/cobblestone.terrain.json",
-    "terrain/rock.terrain.json"
+    "terrain/rock.terrain.json",
+    "terrain/ash-sand.terrain.json",
+    "terrain/ash-dirt.terrain.json",
+    "terrain/scorched-grass.terrain.json",
+    "terrain/basalt.terrain.json"
   ]
 }

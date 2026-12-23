@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Core.Spawning;
+using Core.Tile.Water;
 using Core.World;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -101,6 +102,7 @@ namespace Core.Tile.Vulcanus
         [SerializeField] private TileSlope[] reliefSlopes = Array.Empty<TileSlope>();
         [Tooltip("Ladders, each given by the tile at its foot, south of a straight cliff one level high.")]
         [SerializeField] private Vector2Int[] ladders = Array.Empty<Vector2Int>();
+        [SerializeField] private string[] atmosphereIds = Array.Empty<string>();
 
         [Header("Roads")]
         [Tooltip("The baked island's roads as curves, painted over the ground.")]
@@ -116,6 +118,8 @@ namespace Core.Tile.Vulcanus
 
         [Tooltip("The map's swell travel direction, from its location metadata; zero keeps the water profile's own.")]
         [SerializeField] private Vector2 swellDirection;
+        [Tooltip("Optional ocean WaterProfile override from the map's location metadata; empty keeps the terrain style's sea profile.")]
+        [SerializeField] private WaterProfile oceanProfile;
 
         /// <summary>A Vulcanus object placed on the map, with the map-local position of its bottom centre.</summary>
         [Serializable]
@@ -174,13 +178,15 @@ namespace Core.Tile.Vulcanus
         public IReadOnlyList<float> ReliefMoisture => reliefMoisture;
         public IReadOnlyList<TileSlope> ReliefSlopes => reliefSlopes;
         public IReadOnlyList<Vector2Int> Ladders => ladders;
+        public IReadOnlyList<string> AtmosphereIds => atmosphereIds;
 
-        public void SetRelief(int[] levels, TileSlope[] slopes, Vector2Int[] ladderFeet, float[] moisture = null)
+        public void SetRelief(int[] levels, TileSlope[] slopes, Vector2Int[] ladderFeet, float[] moisture = null, string[] atmospheres = null)
         {
             reliefLevels = levels;
             reliefMoisture = moisture ?? Array.Empty<float>();
             reliefSlopes = slopes;
             ladders = ladderFeet;
+            atmosphereIds = atmospheres ?? Array.Empty<string>();
         }
 
         /// <summary>The objects of the map's object layers, which the map also shows as child objects.</summary>
@@ -226,6 +232,9 @@ namespace Core.Tile.Vulcanus
 
         public Vector2 SwellDirection => swellDirection;
         public void SetSwellDirection(Vector2 direction) => swellDirection = direction;
+
+        public WaterProfile OceanProfile => oceanProfile;
+        public void SetOceanProfile(WaterProfile profile) => oceanProfile = profile;
 
         public Tilemap TerrainTilemap => terrainTilemap;
         public Tilemap FarmlandTilemap => farmlandTilemap;

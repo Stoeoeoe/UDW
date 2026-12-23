@@ -8,21 +8,34 @@ const CHUNK = 8;
 /** The ground and the walls along its lines follow the cells this many tiles around them. */
 const REACH = 1;
 
+/** A number for each water mask, to tell whether a map's masks changed. */
+const maskIds = new WeakMap<object, number>();
+let nextMaskId = 1;
+function maskId(mask: object) {
+  if (!maskIds.has(mask)) maskIds.set(mask, nextMaskId++);
+  return maskIds.get(mask);
+}
+
 /**
  * An outdoor map's terrain mesh (`mapGameMesh`) in parts, so that a change to some ground levels builds only the parts
- * around it again. Any other change builds them all.
+ * around it again. Any other change builds them all, but for painting on a layer of a map whose painted ground is shown:
+ * the flat colours that would follow it are hidden.
  */
 export class MapGameChunks {
   private from: unknown[] = [];
+  private layers: GameMap['layers'] | undefined;
   private levelCells: readonly number[] | undefined;
   private colors: Float32Array = new Float32Array(0);
   private chunks: MapGameMesh[] = [];
 
-  update(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number, cliffColor: string | undefined, waterRevision: number): MapGameMesh[] {
+  update(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number, cliffColor: string | undefined, waterRevision: number,
+    /** Whether the painted ground is shown over the tops. */
+    painted = false): MapGameMesh[] {
     const { width, height, relief } = map;
     const sea = relief ? tileLevels(relief, width).flatMap((level, tile) => (level < 0 ? [tile] : [])).join() : '';
-    const from = [map.id, width, height, map.layers, terrainTypes, tileSize, cliffColor, waterRevision, sea, relief?.slopes, relief?.ladders];
-    const same = from.every((part, at) => part === this.from[at]) && !!this.levelCells && !!relief;
+    const water = map.layers.flatMap((layer) => (layer.kind === 'water' && layer.waterMask ? [maskId(layer.waterMask)] : [])).join();
+    const from = [map.id, width, height, water, terrainTypes, tileSize, cliffColor, waterRevision, sea, relief?.slopes, relief?.ladders];
+    const same = from.every((part, at) => part === this.from[at]) && (painted || map.layers === this.layers) && !!this.levelCells && !!relief;
     if (same && this.levelCells === relief.levelCells) return this.chunks;
 
     const wide = Math.ceil(width / CHUNK);
@@ -38,7 +51,10 @@ export class MapGameChunks {
             near.add(Math.floor(y / CHUNK) * wide + Math.floor(x / CHUNK));
           }
       stale = near;
-    } else this.colors = cellColors(map, terrainTypes, tileSize);
+    } else {
+      this.colors = cellColors(map, terrainTypes, tileSize);
+      this.layers = map.layers;
+    }
 
     const chunks = same ? [...this.chunks] : [];
     for (const chunk of stale) {

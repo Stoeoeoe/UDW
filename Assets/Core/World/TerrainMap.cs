@@ -4,8 +4,10 @@ using System.Linq;
 using Character;
 using Core.Events;
 using Core.Location;
+using Core.Scripting;
 using Core.Tile;
 using Core.Tile.Vulcanus;
+using Core.TimeAndWeather;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VContainer;
@@ -41,6 +43,9 @@ namespace Core.World
         [SerializeField] private MeshCollider physicalTerrain;
 
         [Inject] private CharacterManager _characters;
+        [Inject] private GameClock _clock;
+        [Inject] private WeatherManager _weather;
+        [Inject] private LuaRuntime _lua;
         private readonly Dictionary<GameCharacter, MovementEffects> _movement = new();
         private TerrainGround _ground;
         private GroundCanvas _canvas;
@@ -96,7 +101,11 @@ namespace Core.World
             scenery.CreateTrees(source.Trees, heights, style.tree, style.treeGroundPixel, style.treeProxy, style.hybridMaterial);
             if (source.HasSea)
             {
-                ocean = scenery.CreateSea(heights, style.seaProfile, style.oceanMaterial, map.SwellDirection,
+                var oceanProfile = map.OceanProfile ? map.OceanProfile : style.seaProfile;
+                var oceanMaterial = oceanProfile.oceanMaterial ? oceanProfile.oceanMaterial : style.oceanMaterial;
+                if (oceanMaterial.HasProperty("_SeabedTint"))
+                    land.sharedMaterial.SetColor("_SeabedTint", oceanMaterial.GetColor("_SeabedTint"));
+                ocean = scenery.CreateSea(heights, oceanProfile, oceanMaterial, map.SwellDirection,
                         style.terrainPalette.beachSlope, map.Rock, out oceanDistances)
                     .GetComponent<MeshRenderer>();
                 scenery.CreateShoreCollision(heights);
@@ -196,8 +205,16 @@ namespace Core.World
             GroundSurface.Current = _surface;
             _terrainDefinitions = style.terrainPalette.ByMaterial();
             if (ocean)
-                ocean.gameObject.AddComponent<ShoreSurf>().Configure(_characters, style.oceanMaterial, source.Heights,
+                ocean.gameObject.AddComponent<ShoreSurf>().Configure(_characters, ocean.sharedMaterial, source.Heights,
                     inlandDistances, style.terrainPalette.surfLoop);
+            if (style.shadowMaterial && style.terrainPalette.atmospheres is { Length: > 0 })
+            {
+                var atmosphere = new GameObject("Island atmosphere", typeof(IslandAtmosphere));
+                atmosphere.transform.SetParent(transform, false);
+                atmosphere.GetComponent<IslandAtmosphere>().Configure(pixelCamera, source.Maps, source.Materials,
+                    source.Heights, map.Rock, style.shadowMaterial, Origin, source.HasSea,
+                    style.terrainPalette, map.AtmosphereIds, _clock, _weather, _lua);
+            }
             if (terrainPreview)
             {
                 var preview = new GameObject("Terrain preview", typeof(TerrainPreview));
@@ -217,8 +234,11 @@ namespace Core.World
         private WorldLook ApplyLook(VulcanusImportedMap map, TerrainSource source)
         {
             if (ocean)
-                Scenery.ApplyWater(ocean, style.seaProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection,
+            {
+                var oceanProfile = map.OceanProfile ? map.OceanProfile : style.seaProfile;
+                Scenery.ApplyWater(ocean, oceanProfile, oceanDistances, Scenery.SeaShoreRange, map.SwellDirection,
                     style.terrainPalette.beachSlope);
+            }
             foreach (var pond in ponds) Scenery.ApplyWater(pond, style.seaProfile, pondDistances, Scenery.PondShoreRange);
             var occluders = new OccluderField(source.Maps);
             foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);

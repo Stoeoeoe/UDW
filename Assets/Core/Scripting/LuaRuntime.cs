@@ -40,5 +40,6 @@ namespace Core.Scripting
         internal WeatherLuaApi CreateWeather() => new(_container.Resolve<WeatherManager>(), _container.Resolve<DefinitionCatalog>());
         internal CameraLuaApi CreateCamera() => new(_container.Resolve<CameraManager>());
         internal MusicLuaApi CreateMusic() => Inject(new MusicLuaApi(_container.Resolve<DefinitionCatalog>()));
+        internal AtmosphereLuaApi CreateAtmosphere() => new();
     }
 }

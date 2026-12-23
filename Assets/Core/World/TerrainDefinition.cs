@@ -34,6 +34,12 @@ namespace Core.World
         public TerrainVariation[] variations = Array.Empty<TerrainVariation>();
         public Core.Tile.SurfaceSound footsteps;
         public int edgePriority = -1;
+
+        [Header("Emission")]
+        [Range(0, 1), Tooltip("Self-emission strength (0 = fully daylit, 1 = glows in shadows and night).")]
+        public float emission;
+        [Tooltip("Optional grayscale mask strip laid out like Tiles (same width and 16 px height); multiplies Emission (or uses mask directly if Emission is 0).")]
+        public Texture2D emissionMask;
     }
 
     [Serializable]

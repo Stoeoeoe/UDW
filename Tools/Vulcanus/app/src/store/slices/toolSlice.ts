@@ -9,6 +9,13 @@ import {
   getCornerTerrainsForTile,
 } from '../../lib/terrainUtils';
 
+/** A frozen copy of a relief, which the store takes as it is instead of walking through every cell to freeze it. */
+function frozenRelief(relief: MapRelief): MapRelief {
+  const copy = Object.fromEntries(Object.entries(relief).map(([key, value]) =>
+    [key, Object.freeze(Array.isArray(value) && typeof value[0] !== 'object' ? [...value] : structuredClone(value))]));
+  return Object.freeze(copy) as unknown as MapRelief;
+}
+
 export interface ToolSlice {
   // State
   activeTool: ToolType;
@@ -460,14 +467,10 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
     set((state) => {
       state.waterBrushRadius = Math.max(0, Math.min(64, Math.round(radius)));
     }),
-  setElevationDraft: (relief, shared) => {
-    // Set as a plain value, the store neither copies nor walks it: a large map's draft changes every frame.
-    if (relief && shared) return set({ elevationDraft: new LiveRelief(relief) as unknown as MapRelief });
-    // A copy: the stroke keeps changing its own relief, which the store would freeze.
-    set((state) => {
-      state.elevationDraft = relief && structuredClone(relief);
-    });
-  },
+  setElevationDraft: (relief, shared) =>
+    // Set as a plain value, the store neither copies nor walks it: a large map's draft changes every frame. A shared one
+    // goes on changing with the stroke; any other is copied, as its caller keeps changing it.
+    set({ elevationDraft: relief && (shared ? new LiveRelief(relief) as unknown as MapRelief : frozenRelief(relief)) }),
   bumpWaterPaintRevision: () =>
     set((state) => {
       state.waterPaintRevision += 1;

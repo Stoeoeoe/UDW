@@ -9,7 +9,7 @@ interface ZoomControlsProps {
   onReset: () => void;
 }
 
-export const ZoomControls: React.FC<ZoomControlsProps> = ({
+export const ZoomControls: React.FC<ZoomControlsProps> = React.memo(({
   zoomPercent,
   onZoomIn,
   onZoomOut,
@@ -54,4 +54,4 @@ export const ZoomControls: React.FC<ZoomControlsProps> = ({
       />
     </HStack>
   );
-};
+});
