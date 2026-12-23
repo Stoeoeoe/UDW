@@ -32,6 +32,8 @@ export type Palette = {
   transitions: Transition[];
   /** The kinds of rock, from the files the palette lists; the first is the map's rock until rock can be painted by kind. */
   rockTypes?: RockType[];
+  /** The id of the listed rock type cliffs are drawn as. */
+  cliffRockType?: string;
 };
 const validWeights = (weights?: number[]) => !weights?.length
   || (weights.every((weight) => Number.isInteger(weight) && weight >= 0 && weight <= 100) && weights.some((weight) => weight > 0));

@@ -7,8 +7,10 @@
   "rockTypes": [
     "terrain/limestone.rocktype.json",
     "terrain/red-volcanic.rocktype.json",
-    "terrain/sea-boulder.rocktype.json"
+    "terrain/sea-boulder.rocktype.json",
+    "terrain/earth.rocktype.json"
   ],
+  "cliffRockType": "base:earth",
   "surfaces": [
     "terrain/sand.terrain.json",
     "terrain/dirt.terrain.json",

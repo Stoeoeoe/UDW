@@ -176,6 +176,8 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
         rockReferences = new Map(rockTypes.map((type, i) => [type.id, manifest.rockTypes![i]]));
         if ([...rockReferences.keys()].some((id) => references.has(id)) || rockReferences.size !== rockTypes.length)
           throw new Error('Terrain resource and rock type IDs must be unique.');
+        if (manifest.cliffRockType && !rockReferences.has(manifest.cliffRockType))
+          throw new Error(`The terrain palette draws cliffs as '${manifest.cliffRockType}', which it does not list.`);
         const palette = { ...manifest, surfaces, transitions, rockTypes };
         saved = palette;
         set({ palette, surfaces, rockTypes });

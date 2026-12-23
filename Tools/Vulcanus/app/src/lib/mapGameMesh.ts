@@ -1,5 +1,6 @@
 import type { Map as GameMap } from '../types/schema';
 import type { TerrainType } from '../types/editor';
+import { CLIFF_PIXELS, cliffLines, groundLevels } from './cliffLine';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
@@ -11,6 +12,9 @@ import { rockHeightAt, rockSurface } from './rockMesh';
  * tile) is a top at its tile's height, ramps included, in its terrains' colours blended by weight; sea and drawn
  * water are flat water; where neighbouring tiles' tops do not meet, a wall in the cliff colour joins them. Rock is
  * drawn on its own (`rockArt`).
+ *
+ * With `cliffColor`, the cliffs are drawn (`cliffArt`): the ground ends along their lines (`cliffLine`), and the walls
+ * that stand along those lines, under the art, take that colour.
  */
 export interface MapGameMesh {
   positions: Float32Array;
@@ -30,7 +34,12 @@ const SEA = [0.18, 0.43, 0.6];
 const POND = [0.29, 0.56, 0.72];
 const CLIFF = [0.54, 0.46, 0.38];
 const UNPAINTED = [0.5, 0.5, 0.5];
-export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): MapGameMesh {
+export function buildMapGameMesh(
+  map: GameMap,
+  terrainTypes: readonly TerrainType[],
+  tileSize: number,
+  cliffColor?: string,
+): MapGameMesh {
   const { width, height } = map;
   const levels = map.relief?.levels;
   const slopes = map.relief?.slopes;
@@ -44,7 +53,15 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
   const colors = cellColors(map, terrainTypes, tileSize);
   const cellsWide = width * CELLS_PER_TILE;
   const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
-  const topQuads = width * height * quadsPerTile;
+  // The tiles whose ground a cliff line cuts or widens.
+  const shaped = new Map<number, GroundRun[]>();
+  if (cliffColor && map.relief)
+    for (let tile = 0; tile < width * height; tile++) {
+      const pixels = groundLevels(width, height, map.relief, tile % width, Math.floor(tile / width));
+      if (pixels) shaped.set(tile, groundRuns(map, pixels, tile));
+    }
+  const topQuads = (width * height - shaped.size) * quadsPerTile
+    + [...shaped.values()].reduce((sum, runs) => sum + runs.length, 0);
   // Walls go to growable arrays (there are few); tops straight into typed arrays.
   const wallPositions: number[] = [];
   const wallColors: number[] = [];
@@ -54,6 +71,8 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
       wallColors.push(color[0], color[1], color[2]);
     }
   };
+  // Drawn cliffs replace the walls of everything that stands above the shore.
+  const drawn = (...tops: number[]) => !!cliffColor && Math.max(...tops) > 0;
   for (let tile = 0; tile < width * height; tile++) {
     const tx = tile % width;
     const ty = Math.floor(tile / width);
@@ -61,17 +80,27 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
     if (tx + 1 < width) {
       const east = tile + 1;
       const [a0, a1, b0, b1] = [top(tile, 1, 0), top(tile, 1, 1), top(east, 0, 0), top(east, 0, 1)];
-      if (a0 !== b0 || a1 !== b1)
+      if ((a0 !== b0 || a1 !== b1) && !drawn(a0, a1, b0, b1))
         wall([[tx + 1, ty, a0], [tx + 1, ty + 1, a1], [tx + 1, ty + 1, b1], [tx + 1, ty, b0]], shade(CLIFF, 0.7));
     }
     if (ty + 1 < height) {
       const north = tile + width;
       const [a0, a1, b0, b1] = [top(tile, 0, 1), top(tile, 1, 1), top(north, 0, 0), top(north, 1, 0)];
       // A wall facing south, towards the camera, when the higher ground lies north.
-      if (a0 !== b0 || a1 !== b1)
+      if ((a0 !== b0 || a1 !== b1) && !drawn(a0, a1, b0, b1))
         wall([[tx, ty + 1, a0], [tx + 1, ty + 1, a1], [tx + 1, ty + 1, b1], [tx, ty + 1, b0]],
           shade(CLIFF, b0 + b1 > a0 + a1 ? 0.9 : 0.6));
     }
+  }
+
+  if (cliffColor && map.relief) {
+    const color = hexColor(cliffColor).map(linear);
+    // A hair north of the line, behind the art.
+    for (const line of cliffLines(width, height, map.relief))
+      for (let at = 0; at + 1 < line.length; at++) {
+        const [a, b] = [line[at], line[at + 1]];
+        wall([[a.x, a.north + 0.02, a.below], [b.x, b.north + 0.02, b.below], [b.x, b.north + 0.02, b.top], [a.x, a.north + 0.02, a.top]], color);
+      }
   }
 
   const quads = topQuads + wallPositions.length / 12;
@@ -86,6 +115,17 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
   for (let tile = 0; tile < width * height; tile++) {
     const tx = tile % width;
     const ty = Math.floor(tile / width);
+    const runs = shaped.get(tile);
+    if (runs) {
+      for (const run of runs)
+        for (const [x, north, h, u, v] of run.corners) {
+          positions.set([x, h, -north], vertex * 3);
+          uvs.set([u / width, v / height], vertex * 2);
+          colorValues.set(colors.subarray(run.cell * 3, run.cell * 3 + 3), vertex * 3);
+          vertex++;
+        }
+      continue;
+    }
     for (let cy = 0; cy <= CELLS_PER_TILE; cy++)
       for (let cx = 0; cx <= CELLS_PER_TILE; cx++) corner[cy * side + cx] = top(tile, cx * step, cy * step);
     for (let cy = 0; cy < CELLS_PER_TILE; cy++)
@@ -121,6 +161,69 @@ export function buildMapGameMesh(map: GameMap, terrainTypes: readonly TerrainTyp
 }
 
 const QUAD_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+
+interface GroundRun {
+  /** South-west, south-east, north-east, north-west: x, north, height, and where on the ground image it looks. */
+  corners: number[][];
+  /** The cell whose flat colour it takes. */
+  cell: number;
+}
+
+/**
+ * A shaped tile's top, as runs along its pixel rows. A pixel at another level than the tile's shows the nearest tile of
+ * that level, mirrored across their edge, so the ground runs on up to the cliff line.
+ */
+function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[] {
+  const { width, height } = map;
+  const { levels, slopes } = map.relief!;
+  const [tx, ty] = [tile % width, Math.floor(tile / width)];
+  const nearby: { column: number; row: number; level: number }[] = [];
+  for (let row = Math.max(ty - 1, 0); row <= Math.min(ty + 1, height - 1); row++)
+    for (let column = Math.max(tx - 1, 0); column <= Math.min(tx + 1, width - 1); column++)
+      if (slopes[row * width + column] === 0) nearby.push({ column, row, level: Math.max(levels[row * width + column], 0) });
+  const own = { column: tx, row: ty, level: Math.max(levels[tile], 0) };
+  // The tile whose level comes closest to the pixel's, the nearest of those.
+  const sourceOf = (level: number, x: number, north: number) => {
+    if (level === own.level) return own;
+    let [best, bestOff, bestAway] = [own, Infinity, Infinity];
+    for (const other of nearby) {
+      const off = Math.abs(other.level - level);
+      if (off > bestOff) continue;
+      const dx = Math.max(other.column - x, 0, x - other.column - 1);
+      const dy = Math.max(other.row - north, 0, north - other.row - 1);
+      const away = dx * dx + dy * dy;
+      if (off < bestOff || away < bestAway) [best, bestOff, bestAway] = [other, off, away];
+    }
+    return best;
+  };
+  // Where a point of this tile looks in the source tile: mirrored across the edge between them.
+  const mirrored = (at: number, own: number, source: number) =>
+    source === own ? at : 2 * (source > own ? own + 1 : own) - at;
+  const runs: GroundRun[] = [];
+  for (let py = 0; py < CLIFF_PIXELS; py++) {
+    const north = ty + (py + 0.5) / CLIFF_PIXELS;
+    const sources = Array.from({ length: CLIFF_PIXELS }, (_, px) =>
+      sourceOf(pixels[py * CLIFF_PIXELS + px], tx + (px + 0.5) / CLIFF_PIXELS, north));
+    for (let px = 0; px < CLIFF_PIXELS;) {
+      const source = sources[px];
+      let end = px + 1;
+      while (end < CLIFF_PIXELS && sources[end] === source) end++;
+      const from = source.row * width + source.column;
+      const h = levels[from] < 0 ? SEA_SURFACE : levels[from];
+      const [x0, x1] = [tx + px / CLIFF_PIXELS, tx + end / CLIFF_PIXELS];
+      const [y0, y1] = [ty + py / CLIFF_PIXELS, ty + (py + 1) / CLIFF_PIXELS];
+      const at = (x: number, y: number) => [x, y, h, mirrored(x, tx, source.column), mirrored(y, ty, source.row)];
+      const corners = [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
+      const [u, v] = [(corners[0][3] + corners[2][3]) / 2, (corners[0][4] + corners[2][4]) / 2];
+      runs.push({ corners, cell: Math.floor(v * CELLS_PER_TILE) * width * CELLS_PER_TILE + Math.floor(u * CELLS_PER_TILE) });
+      px = end;
+    }
+  }
+  return runs;
+}
+
+/** A colour's channel as the renderer takes vertex colours, so it shows as written. */
+const linear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
 
 /** Each cell's colour as three channels, row-major from the south-west: its terrains blended by weight, or water. */
 export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): Float32Array {

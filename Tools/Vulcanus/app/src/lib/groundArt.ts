@@ -21,7 +21,7 @@ async function decodePalette(palette: Palette): Promise<GroundPalette> {
   if (typeof beachSlope !== 'number' || !(beachSlope >= 0)) throw new Error('The terrain palette needs a beach slope in texels.');
   const images = new Map<string, Promise<GroundArt>>();
   const art = (path: string) => {
-    if (!images.has(path)) images.set(path, decode(path));
+    if (!images.has(path)) images.set(path, decodeArt(path));
     return images.get(path)!;
   };
   const surfaces = await Promise.all(palette.surfaces.map(async (surface) => ({
@@ -42,7 +42,8 @@ async function decodePalette(palette: Palette): Promise<GroundPalette> {
   return { rimTint, beachSlope, surfaces };
 }
 
-async function decode(path: string): Promise<GroundArt> {
+/** A project PNG's own bytes, rows from the south. */
+export async function decodeArt(path: string): Promise<GroundArt> {
   const bitmap = await createImageBitmap(await fileSystem.loadAsset(path),
     { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const { width, height } = bitmap;

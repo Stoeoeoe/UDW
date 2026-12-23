@@ -6,6 +6,7 @@ import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { EDITOR_CANVAS_HEX } from '../../../lib/editorColors';
 import { buildMapGameMesh, surfaceHeight } from '../../../lib/mapGameMesh';
+import { CliffSquares, type CliffRock } from '../../../lib/cliffArt';
 import { pickGameView } from '../../../lib/mapGamePick';
 import {
   buildPlacedThings,
@@ -29,7 +30,7 @@ import { mountainKeys, pieceKeys } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
 import { RockBaker, type BakedRock } from './bakeRock';
 import { useTerrainStore } from '../../../store/useTerrainStore';
-import { loadGroundPalette } from '../../../lib/groundArt';
+import { decodeArt, loadGroundPalette } from '../../../lib/groundArt';
 import type { GroundPalette } from '../../../lib/groundPaint';
 import { MapGroundTexture, type GroundBlock } from '../../../lib/mapGroundTexture';
 import { ZoomControls } from '../../common/ZoomControls';
@@ -230,11 +231,13 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     [tileSize, tilesets, objects, entityTypes, sprites, season, variationId],
   );
 
+  // The rock the cliffs are drawn as; a palette that names none keeps plain walls.
+  const cliffType = rockTypes?.find(({ id }) => id === terrainPalette?.cliffRockType);
   const mesh = useMemo(
-    () => (terrainMap ? buildMapGameMesh(terrainMap, terrainTypes, tileSize) : null),
+    () => (terrainMap ? buildMapGameMesh(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0]) : null),
     // The revision is read through the water bitmaps the mesh colours its water from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [terrainMap, terrainTypes, tileSize, waterPaintRevision],
+    [terrainMap, terrainTypes, tileSize, cliffType, waterPaintRevision],
   );
 
   useEffect(() => {
@@ -249,6 +252,26 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       setHoveredTile(null);
     };
   }, [setHoveredTile, input]);
+
+  // The cliffs show once their rock's detail sprite is loaded.
+  const [cliffRock, setCliffRock] = useState<CliffRock | null>(null);
+  useEffect(() => {
+    if (!cliffType) return setCliffRock(null);
+    let current = true;
+    decodeArt(cliffType.detail).then(
+      (detail) => current && setCliffRock({ type: cliffType, detail }),
+      (error: unknown) => console.error('The game view cannot load the cliff art:', error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [cliffType]);
+  const cliffs = useMemo(() => new CliffSquares(), []);
+  useEffect(() => () => cliffs.dispose(), [cliffs]);
+  useEffect(() => {
+    const relief = terrainMap?.relief;
+    view.current?.showCliffs(relief && cliffRock ? cliffs.update(terrainMap.width, terrainMap.height, relief, cliffRock) : []);
+  }, [cliffs, terrainMap, cliffRock]);
 
   // Outdoor maps stay in the game camera view; only indoor maps use the flat view.
   useEffect(() => {
@@ -871,6 +894,8 @@ class GameViewRenderer {
   private readonly overlay = new THREE.Group();
   /** The rock shown, a child of the terrain so they pick as ground. */
   private readonly rock = new THREE.Group();
+  /** The drawn cliffs, also a child of the terrain so they pick as ground. */
+  private readonly cliffs = new THREE.Group();
   /** Each part's meshes, by its number in `RockParts`: its baked one, or one per rock type while it is drawn live. */
   private rockMeshes: THREE.Mesh[][] = [];
   private bakedMaterials = new Map<BakedRock, THREE.Material>();
@@ -939,7 +964,7 @@ class GameViewRenderer {
     this.renderer.setClearColor(EDITOR_CANVAS_HEX);
     host.appendChild(canvas);
     this.setCursor();
-    this.terrain.add(this.rock);
+    this.terrain.add(this.rock, this.cliffs);
     this.scene.add(this.terrain, this.placed, this.preview, this.terrainPreview, this.contourGroup, this.roadOverlay, this.pieceHitGroup, this.pieceOverlayGroup, this.overlay);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
@@ -977,6 +1002,13 @@ class GameViewRenderer {
       this.fitted = true;
       this.fit();
     }
+    this.render();
+  }
+
+  /** Replaces the drawn cliffs; the meshes stay the caller's. */
+  showCliffs(meshes: readonly THREE.Mesh[]) {
+    this.cliffs.clear();
+    if (meshes.length) this.cliffs.add(...meshes);
     this.render();
   }
 
