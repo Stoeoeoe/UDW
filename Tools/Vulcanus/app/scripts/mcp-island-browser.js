@@ -20,7 +20,7 @@ import { CliffSquares } from '../src/lib/cliffArt';
 import { defaultCliffType } from '../src/lib/cliffTypes';
 import { buildRockGeometry } from '../src/lib/rockArt';
 import { decodeRockHeights, decodeRockTypes, decodeRockVegetation, TEXELS_PER_TILE } from '../src/lib/rockHeights';
-import { rockSurface } from '../src/lib/rockMesh';
+import { rockSurface } from '../src/lib/rockSurfaces';
 import { tileLevels } from '../src/lib/reliefCells';
 import { buildRockPieces } from '../src/lib/rockPieces';
 import { exportRock, RockBaker } from '../src/components/screens/map/bakeRock';

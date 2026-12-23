@@ -11,7 +11,9 @@
     "pulseStrength": 0.05,
     "pulseSpeed": 0.55,
     "ambientColor": "#3e2228",
-    "ambientStrength": 0.9
+    "ambientStrength": 0.9,
+    "bloomIntensity": 1.15,
+    "bloomThreshold": 0.95
   },
   "motes": [
     {

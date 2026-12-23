@@ -4,6 +4,7 @@
  */
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
+import { noWorkers } from './no-workers.mjs';
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ const named = process.argv.slice(3);
 const maps = named.length ? named : (await readdir(path.join(project, 'maps'))).filter((file) => file.endsWith('.vmap'));
 const bundle = await build({
   entryPoints: ['scripts/export-cliffs-browser.js'],
-  bundle: true,
+  bundle: true, plugins: [noWorkers],
   write: false,
   format: 'iife',
   absWorkingDir: app,

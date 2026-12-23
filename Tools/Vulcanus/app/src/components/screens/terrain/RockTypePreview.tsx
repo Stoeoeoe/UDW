@@ -4,7 +4,7 @@ import { projectGameLight } from '../../../lib/gameLight';
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
 import { createElevationLayer, createFlatRelief } from '../../../lib/mapElevation';
 import { buildRockGeometry } from '../../../lib/rockArt';
-import { rockSurface } from '../../../lib/rockMesh';
+import { rockSurface } from '../../../lib/rockSurfaces';
 import { checkRockType } from '../../../lib/rockTypes';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useTerrainStore } from '../../../store/useTerrainStore';

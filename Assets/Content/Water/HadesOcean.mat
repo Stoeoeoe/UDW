@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _BreakerIntensity: 0.75
-    - _EmissionBoost: 1.5
+    - _EmissionBoost: 2
     - _EmissionSoftness: 0.22
     - _EmissionStrength: 1
     - _EmissionThreshold: 0.1

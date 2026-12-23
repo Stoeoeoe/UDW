@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
-import { ROCK_GRID, rockFootprint, rockHeightAt, rockSurface } from './rockMesh';
+import { ROCK_GRID, rockFootprint, rockHeightAt } from './rockMesh';
+import { rockSurface } from './rockSurfaces';
 import { loadTestRockTypes, rockTypesFor, TEST_TALL_ROCK_TYPE } from './rockType.fixture';
 import type { Map as GameMap } from '../types/schema';
 

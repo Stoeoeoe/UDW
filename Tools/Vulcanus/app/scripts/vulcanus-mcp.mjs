@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import readline from 'node:readline';
 import { build as esbuild } from 'esbuild';
+import { noWorkers } from './no-workers.mjs';
 import { chromium } from '@playwright/test';
 
 const execFileAsync = promisify(execFile);
@@ -254,6 +255,7 @@ async function withRenderBrowser(projectDir, entryPoint, fn) {
     write: false,
     format: 'iife',
     absWorkingDir: APP_DIR,
+    plugins: [noWorkers],
     define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
     alias: { fengari: path.resolve(APP_DIR, 'node_modules/fengari-web/dist/fengari-web.bundle.js') },
     loader: { '.png': 'dataurl', '.svg': 'dataurl', '.css': 'empty' },

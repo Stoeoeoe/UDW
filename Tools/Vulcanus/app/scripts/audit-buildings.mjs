@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
+import { noWorkers } from './no-workers.mjs';
 import { chromium } from '@playwright/test';
 
 const { values } = parseArgs({ options: Object.fromEntries(Object.entries({
@@ -27,7 +28,7 @@ for (const name of await readdir(path.join(root, 'kits'))) {
 const materialPaths = (await readdir(path.join(root, 'materials')))
   .filter((name) => name.endsWith('.material.json')).map((name) => 'materials/' + name);
 const bundle = await build({
-  entryPoints: ['scripts/building-audit-browser.js'], bundle: true, write: false,
+  entryPoints: ['scripts/building-audit-browser.js'], bundle: true, plugins: [noWorkers], write: false,
   format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
   alias: { fengari: path.resolve('node_modules/fengari-web/dist/fengari-web.bundle.js') },
   loader: { '.png': 'dataurl', '.svg': 'dataurl', '.css': 'empty' },

@@ -297,7 +297,7 @@ Shader "World/Land"
                     : 0;
                 if (InShadow(shadowGround, shadowHeight))
                     color = lerp(color * _PixelShadowTint.rgb, color, emission);
-                return half4(PixelDaylitEmissive(color, input.positionWS, emission, 1), 1);
+                return half4(PixelDaylitEmissive(color, input.positionWS, emission, 2.2), 1);
             }
             ENDHLSL
         }
