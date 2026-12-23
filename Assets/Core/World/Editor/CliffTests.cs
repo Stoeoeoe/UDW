@@ -194,6 +194,18 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void SteppingBackFromAWallNeverPushesTheCharacterIntoAnother()
+        {
+            // A slot 0.534 wide, narrower than the character, which touches both walls without being inside either.
+            Block(-1.267f, -5, 1, 10, 4);
+            Block(0.267f, -5, 1, 10, 4);
+            var body = Body(At(0, 0, 0.02f));
+            Assert.That(body.OverlappingObstacles(body.Position), Is.Empty);
+            body.Move(Vector3.zero, 0.02f, followGround: false, out _);
+            Assert.That(body.OverlappingObstacles(body.Position), Is.Empty);
+        }
+
+        [Test]
         public void ACharacterWedgedBetweenACliffEdgeAndAnObstacleStands()
         {
             Block(-5, -5, 10, 10, 0);

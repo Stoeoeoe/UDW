@@ -186,6 +186,7 @@ namespace Core.World
         // Sliding through a tight corner uses up the skin bit by bit. A leaning wall pushes the character aside, not up.
         private void StepBackFromSurfaces()
         {
+            var from = Position;
             CapsuleEnds(Position, out var top, out var bottom);
             foreach (var other in Physics.OverlapCapsule(top, bottom, _capsule.radius - Skin / 2, _mask, QueryTriggerInteraction.Ignore))
                 if (!other.transform.IsChildOf(_root) && TryPushOut(Position, other, out var push))
@@ -195,6 +196,8 @@ namespace Core.World
                         ? (Vector3)(aside * (push.sqrMagnitude / aside.sqrMagnitude))
                         : push;
                 }
+            // In a gap too narrow for the character, away from one wall is into the other.
+            if (Overlaps(Position) && !Overlaps(from)) Position = from;
         }
 
         public float? SurfaceHeightBelow(float distance)
