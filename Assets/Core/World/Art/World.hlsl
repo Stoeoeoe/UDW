@@ -61,6 +61,13 @@ half3 PixelDaylit(half3 color, float3 positionWS)
     return color * min(daylight + PixelLocalLight(positionWS) * darkness, 1);
 }
 
+// Same as PixelDaylit, blending toward unlit self-emission (boost > 1 prepares HDR values for future bloom).
+half3 PixelDaylitEmissive(half3 color, float3 positionWS, half emission, half boost)
+{
+    half3 lit = PixelDaylit(color, positionWS);
+    return lerp(lit, color * max(1, boost), saturate(emission));
+}
+
 half3 PixelGroundShadow(float2 positionWS)
 {
     int2 p = int2(floor((positionWS - _WorldOrigin.xy) * 16));

@@ -30,6 +30,7 @@ namespace Core.Tile.Editor.Vulcanus
             if (!profile)
                 throw new InvalidOperationException($"waterType '{type}' requires a WaterProfile at '{path}'.");
             if (profile.flowMap) context.DependsOnArtifact(AssetDatabase.GetAssetPath(profile.flowMap));
+            if (profile.oceanMaterial) context.DependsOnArtifact(AssetDatabase.GetAssetPath(profile.oceanMaterial));
             profile.Validate();
             return profile;
         }

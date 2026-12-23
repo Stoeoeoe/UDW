@@ -1,0 +1,7 @@
+{
+  "id": "test:ash-sand",
+  "material": "AshSand",
+  "mapTerrainIds": [],
+  "edgePriority": 9,
+  "tiles": "assets/terrain/SandTiles.png"
+}

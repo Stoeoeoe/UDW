@@ -9,7 +9,7 @@
  *
  * Uses pure Node.js built-ins (no extra npm dependencies).
  */
-import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -466,20 +466,21 @@ async function loadTerrainPaletteFromProject(projectDir) {
   const manifestPath = path.join(projectDir, 'terrain.terrainpalette');
   const manifest = await readJson(manifestPath);
   const surfaces = [];
+  const transitions = [];
   for (const ref of manifest.surfaces ?? []) {
-    const surface = await readJson(path.join(projectDir, ref));
+    const { transitions: edges = [], ...surface } = await readJson(path.join(projectDir, ref));
     surfaces.push(surface);
+    for (const edge of edges) transitions.push({ ...edge, from: surface.id });
   }
   const rockTypes = [];
   for (const ref of manifest.rockTypes ?? []) {
     const rockType = await readJson(path.join(projectDir, ref));
     rockTypes.push(rockType);
   }
-  return { ...manifest, surfaces, rockTypes };
+  return { ...manifest, surfaces, transitions, rockTypes };
 }
 
-async function renderIsland(args) {
-  const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
+async function loadIslandInputs(projectDir, archetypeId) {
   const projFiles = await listJsonFiles(projectDir, '.vproj');
   if (projFiles.length !== 1) throw new Error(`Expected one .vproj in ${projectDir}.`);
   const project = await readJson(path.join(projectDir, projFiles[0]));
@@ -488,14 +489,12 @@ async function renderIsland(args) {
     (await listJsonFiles(path.join(projectDir, 'island-specifications'), '.island-specification.json'))
       .map((file) => readJson(path.join(projectDir, 'island-specifications', file))),
   );
-  const spec = specs.find((entry) => entry.id === args.archetypeId);
+  const spec = specs.find((entry) => entry.id === archetypeId);
   if (!spec) {
     throw new Error(
-      `Unknown archetype "${args.archetypeId}". Available: ${specs.map((entry) => entry.id).join(', ')}`,
+      `Unknown archetype "${archetypeId}". Available: ${specs.map((entry) => entry.id).join(', ')}`,
     );
   }
-  const seed = Number.isInteger(args.seed) ? args.seed : 42;
-  const pixelsPerTile = Number.isFinite(args.pixelsPerTile) ? args.pixelsPerTile : 10;
 
   const definitions = await Promise.all(
     (await listJsonFiles(path.join(projectDir, 'island-elements'), '.island-element.json'))
@@ -536,18 +535,28 @@ async function renderIsland(args) {
       .map((file) => readJson(path.join(projectDir, 'tilesets', file))),
   );
   const palette = await loadTerrainPaletteFromProject(projectDir);
+  return {
+    specification: spec,
+    definitions,
+    objects,
+    entityTypes,
+    buildings,
+    buildingExtents,
+    tilesets,
+    palette,
+    project,
+  };
+}
+
+async function renderIsland(args) {
+  const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
+  const inputs = await loadIslandInputs(projectDir, args.archetypeId);
+  const seed = Number.isInteger(args.seed) ? args.seed : 42;
+  const pixelsPerTile = Number.isFinite(args.pixelsPerTile) ? args.pixelsPerTile : 10;
 
   const res = await withRenderBrowser(projectDir, 'scripts/mcp-island-browser.js', (page) =>
     page.evaluate((input) => window.mcpRenderIsland(input), {
-      specification: spec,
-      definitions,
-      objects,
-      entityTypes,
-      buildings,
-      buildingExtents,
-      tilesets,
-      palette,
-      project,
+      ...inputs,
       seed,
       pixelsPerTile,
     }),
@@ -555,7 +564,7 @@ async function renderIsland(args) {
 
   const outDir = path.resolve(args.out || path.join(APP_DIR, 'building-audit-results', 'mcp-islands'));
   await mkdir(outDir, { recursive: true });
-  const slug = `${spec.id.replace(/[^a-zA-Z0-9_-]/g, '_')}-seed-${seed}`;
+  const slug = `${inputs.specification.id.replace(/[^a-zA-Z0-9_-]/g, '_')}-seed-${seed}`;
   const schematic = path.join(outDir, `${slug}-schematic.png`);
   await writeFile(schematic, Buffer.from(res.pngSchematic, 'base64'));
   let outdoor = null;
@@ -570,6 +579,144 @@ async function renderIsland(args) {
     outdoorWidth: res.outdoorWidth,
     outdoorHeight: res.outdoorHeight,
     ...(res.outdoorError ? { outdoorError: res.outdoorError } : {}),
+  };
+}
+
+async function bakeIsland(args) {
+  const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
+  const inputs = await loadIslandInputs(projectDir, args.archetypeId);
+  const seed = args.seed ?? 42;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
+    throw new Error('Seed must be an integer from 0 to 4294967295.');
+  }
+
+  const [specNs, specLocal] = inputs.specification.id.includes(':')
+    ? inputs.specification.id.split(':')
+    : ['base', inputs.specification.id];
+  const prefix = inputs.project.idPrefix || specNs || 'base';
+  const defaultLocal = `${specLocal.replace(/[^a-zA-Z0-9_]+/g, '_')}_seed_${seed}`;
+  const mapId = String(args.mapId || `${prefix}:${defaultLocal}`).trim();
+  if (!/^[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+$/.test(mapId)) {
+    throw new Error(`Invalid mapId "${mapId}". Expected namespaced ID like "base:hades_test".`);
+  }
+  const mapName = String(args.mapName || `${inputs.specification.name} (Seed ${seed})`).trim();
+  if (!mapName) throw new Error('mapName must not be empty.');
+
+  const stem = String(args.stem || mapId.split(':')[1]).trim();
+  if (!/^[a-zA-Z0-9_-]+$/.test(stem)) {
+    throw new Error(`Invalid stem "${stem}". Expected /^[a-zA-Z0-9_-]+$/.`);
+  }
+
+  const outDir = path.resolve(args.out || path.join(projectDir, 'maps'));
+  const mapPath = path.join(outDir, `${stem}.vmap`);
+  const overwrite = args.overwrite ?? true;
+  if (!overwrite && existsSync(mapPath)) {
+    throw new Error(`Map file already exists and overwrite=false: ${mapPath}`);
+  }
+
+  const bakeDir = path.join(outDir, 'baked', stem);
+  const bakeFolder = `maps/baked/${stem}`;
+  const res = await withRenderBrowser(projectDir, 'scripts/mcp-island-browser.js', (page) =>
+    page.evaluate((input) => window.mcpBakeIsland(input), {
+      ...inputs,
+      seed,
+      mapId,
+      mapName,
+      bakeFolder,
+    }),
+  );
+
+  await mkdir(outDir, { recursive: true });
+  const schemaAbs = path.resolve(APP_DIR, '../../../Schemas/map.schema.json');
+  const schemaRel = path.relative(outDir, schemaAbs).replace(/\\/g, '/');
+  const mapDoc = { $schema: schemaRel, ...res.wireMap };
+  await writeFile(mapPath, JSON.stringify(mapDoc, null, 2) + '\n', 'utf8');
+
+  const deletedStaleFiles = [];
+  let rockPieces = [];
+  if (res.summary.hasRock) {
+    const manifestPath = path.join(bakeDir, 'rock.vrock');
+    let previousPieces = [];
+    if (existsSync(manifestPath)) {
+      try {
+        previousPieces = (await readJson(manifestPath)).pieces ?? [];
+      } catch {
+        previousPieces = [];
+      }
+    }
+    await mkdir(bakeDir, { recursive: true });
+    for (const file of res.bakedFiles) {
+      if (!/^[a-zA-Z0-9_.-]+$/.test(file.name)) {
+        throw new Error(`Unexpected baked filename "${file.name}".`);
+      }
+      await writeFile(path.join(bakeDir, file.name), Buffer.from(file.base64, 'base64'));
+    }
+    const manifestFile = res.bakedFiles.find((file) => file.name === 'rock.vrock');
+    if (manifestFile) {
+      rockPieces = JSON.parse(Buffer.from(manifestFile.base64, 'base64').toString('utf8')).pieces ?? [];
+    }
+    for (const oldName of previousPieces) {
+      if (rockPieces.includes(oldName)) continue;
+      for (const stale of [`${oldName}.png`, `${oldName}_normal.png`, `${oldName}.glb`]) {
+        const stalePath = path.join(bakeDir, stale);
+        if (existsSync(stalePath)) {
+          await unlink(stalePath);
+          deletedStaleFiles.push(stale);
+        }
+      }
+    }
+  }
+
+  return {
+    ...res.summary,
+    stem,
+    mapPath,
+    bakeDir: res.summary.hasRock ? bakeDir : null,
+    rockFileCount: res.bakedFiles.length,
+    rockPieces,
+    ...(deletedStaleFiles.length ? { deletedStaleFiles } : {}),
+  };
+}
+
+async function renderMusic(args) {
+  const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
+  const unityRoot = path.resolve(APP_DIR, '../../..');
+  const apolloDist = path.join(unityRoot, 'Tools', 'Apollo', 'dist', 'index.js');
+  if (!existsSync(apolloDist)) {
+    throw new Error(`Apollo is not built at ${apolloDist}. Run "npm run build" in Tools/Apollo.`);
+  }
+  const cueId = String(args.cueId || '').trim();
+  if (!cueId) throw new Error('Expected namespaced "cueId" (e.g. "base:hades-descent").');
+  if (args.midiPath && !args.soundFont) {
+    throw new Error('Importing a new cue requires "soundFont" path.');
+  }
+
+  // Run Apollo in a child process so FluidSynth WASM's stdout noise cannot corrupt MCP JSON-RPC.
+  const payload = JSON.stringify({
+    apolloDist,
+    project: { unityRoot, musicDir: path.join(projectDir, 'music') },
+    cueId,
+    midiPath: args.midiPath ? path.resolve(args.midiPath) : null,
+    soundFont: args.soundFont ? path.resolve(args.soundFont) : null,
+    tracks: Array.isArray(args.tracks) ? args.tracks : undefined,
+  });
+  const cliPath = path.join(APP_DIR, 'scripts', 'apollo-render-cli.mjs');
+  const { stderr } = await execFileAsync(process.execPath, [cliPath], {
+    maxBuffer: 10 * 1024 * 1024,
+    env: { ...process.env, APOLLO_MCP_INPUT: payload },
+  });
+  const line = stderr.split(/\r?\n/).find((l) => l.startsWith('APOLLO_PATHS='));
+  if (!line) throw new Error(`Apollo completed without reporting cue paths.\n${stderr}`);
+  const paths = JSON.parse(line.slice('APOLLO_PATHS='.length));
+  const manifest = await readJson(path.join(paths.unity, 'cue.apollocue'));
+  return {
+    cueId,
+    sourceDir: paths.source,
+    unityDir: paths.unity,
+    bpm: manifest.bpm,
+    loopBars: manifest.loopBars,
+    stems: (manifest.stems ?? []).map((s) => s.id),
+    presets: (manifest.presets ?? []).map((p) => p.id),
   };
 }
 
@@ -684,6 +831,39 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'bake_island',
+    description: 'Generate an island archetype for a seed, bake it into a Unity-ready outdoor .vmap file, and export baked/<stem>/rock.vrock plus its GLB meshes and PNG textures.',
+    inputSchema: {
+      type: 'object',
+      required: ['archetypeId'],
+      properties: {
+        archetypeId: { type: 'string', description: 'Namespaced island archetype ID (e.g. "base:hades-island").' },
+        seed: { type: 'integer', minimum: 0, maximum: 4294967295, description: 'Generation seed (default 42).' },
+        mapId: { type: 'string', description: 'Optional namespaced map ID (e.g. "base:hades_test").' },
+        mapName: { type: 'string', description: 'Optional display name for the baked map.' },
+        stem: { type: 'string', description: 'Optional output filename stem without .vmap (defaults to mapId local part).' },
+        overwrite: { type: 'boolean', description: 'Whether to overwrite an existing .vmap (default true).' },
+        project: { type: 'string', description: 'Optional path to Vulcanus project directory.' },
+        out: { type: 'string', description: 'Optional output directory (defaults to <project>/maps).' },
+      },
+    },
+  },
+  {
+    name: 'render_music',
+    description: 'Import a MIDI + SoundFont (when midiPath is provided) or re-render an existing Apollo cue into Assets/Content/Music/<namespace>/<cue>/cue.apollocue and shared stems.',
+    inputSchema: {
+      type: 'object',
+      required: ['cueId'],
+      properties: {
+        cueId: { type: 'string', description: 'Namespaced cue ID (e.g. "base:hades-descent").' },
+        midiPath: { type: 'string', description: 'Optional MIDI file to import as a new cue.' },
+        soundFont: { type: 'string', description: 'SoundFont (.sf2/.sf3) path required when importing a new cue.' },
+        tracks: { type: 'array', items: { type: 'integer' }, description: 'Optional note-bearing track indices to include on import.' },
+        project: { type: 'string', description: 'Optional path to Vulcanus project directory.' },
+      },
+    },
+  },
 ];
 
 function send(msg) {
@@ -728,6 +908,8 @@ rl.on('line', async (line) => {
       else if (params.name === 'render_cliff') data = await renderCliff(params.arguments ?? {});
       else if (params.name === 'render_plant') data = await renderPlant(params.arguments ?? {});
       else if (params.name === 'render_island') data = await renderIsland(params.arguments ?? {});
+      else if (params.name === 'bake_island') data = await bakeIsland(params.arguments ?? {});
+      else if (params.name === 'render_music') data = await renderMusic(params.arguments ?? {});
       else throw new Error(`Unknown tool: ${params.name}`);
       send({
         jsonrpc: '2.0',

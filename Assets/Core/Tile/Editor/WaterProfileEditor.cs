@@ -53,7 +53,7 @@ namespace Core.Tile.Editor
 
         private static readonly string[] OceanFields =
         {
-            "material", "isFreshwater", "deepColor", "baseColor", "waveColor", "highlightColor", "animationFps",
+            "material", "oceanMaterial", "isFreshwater", "deepColor", "baseColor", "waveColor", "highlightColor", "animationFps",
             "oceanBeachSlopePixels", "oceanWobblePixels", "oceanWobblePeriod", "causticIntensity", "causticScale",
             "depthEnabled", "depthStartPixels", "depthBlendPixels", "depthWobblePixels", "depthWobbleScale",
             "swellEnabled", "swellDirection", "swellWavelength", "swellSpeed", "swellCrestPixels",

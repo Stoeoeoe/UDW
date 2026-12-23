@@ -1,0 +1,25 @@
+{
+  "id": "base:temperate-meadow",
+  "name": "Temperate Meadow",
+  "timeOfDay": ["day", "dusk"],
+  "motes": [
+    {
+      "color": "#faf5cc",
+      "alpha": 0.28,
+      "count": 12,
+      "size": 1,
+      "speed": [0.35, 0.8],
+      "driftY": [-0.2, 0.05]
+    },
+    {
+      "color": "#ebf0b8",
+      "alpha": 0.25,
+      "count": 6,
+      "size": 2,
+      "speed": [0.3, 0.7],
+      "driftY": [-0.18, 0.05]
+    }
+  ],
+  "vents": [],
+  "orbiters": []
+}

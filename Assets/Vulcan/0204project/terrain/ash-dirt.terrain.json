@@ -36,6 +36,46 @@
       "edgeClearance": 1,
       "clumpSize": 2,
       "clumpAmount": 0.45
+    },
+    {
+      "stamps": "assets/terrain/HadesSpikyGrass.png",
+      "perTile": 0.42,
+      "edgeClearance": 1,
+      "clumpSize": 2.8,
+      "clumpAmount": 0.45,
+      "rarity": [
+        { "decoration": "spiky_crown", "weight": 26 },
+        { "decoration": "leaning_thorns", "weight": 24 },
+        { "decoration": "star_burr", "weight": 20 },
+        { "decoration": "serrated_blades", "weight": 16 },
+        { "decoration": "twin_needles", "weight": 14 }
+      ]
+    },
+    {
+      "stamps": "assets/terrain/HadesCharredTwigs.png",
+      "perTile": 0.3,
+      "edgeClearance": 1,
+      "clumpSize": 2.0,
+      "clumpAmount": 0.45,
+      "rarity": [
+        { "decoration": "forked_twig", "weight": 35 },
+        { "decoration": "obsidian_shard", "weight": 15 },
+        { "decoration": "burnt_roots", "weight": 30 },
+        { "decoration": "soot_branch", "weight": 20 }
+      ]
+    },
+    {
+      "stamps": "assets/terrain/HadesBones.png",
+      "perTile": 0.14,
+      "edgeClearance": 1,
+      "clumpSize": 3.0,
+      "clumpAmount": 0.35,
+      "rarity": [
+        { "decoration": "crossed_bones", "weight": 35 },
+        { "decoration": "ribcage", "weight": 18 },
+        { "decoration": "cracked_skull", "weight": 12 },
+        { "decoration": "bone_splinters", "weight": 35 }
+      ]
     }
   ],
   "transitions": [

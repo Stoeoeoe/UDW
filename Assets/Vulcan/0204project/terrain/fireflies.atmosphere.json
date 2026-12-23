@@ -1,0 +1,25 @@
+{
+  "id": "base:fireflies",
+  "name": "Fireflies",
+  "timeOfDay": ["night"],
+  "motes": [
+    {
+      "color": "#e8f582",
+      "alpha": 0.72,
+      "count": 14,
+      "size": 1,
+      "speed": [-0.22, 0.22],
+      "driftY": [-0.15, 0.15]
+    },
+    {
+      "color": "#c9e86b",
+      "alpha": 0.55,
+      "count": 6,
+      "size": 2,
+      "speed": [-0.16, 0.16],
+      "driftY": [-0.12, 0.12]
+    }
+  ],
+  "vents": [],
+  "orbiters": []
+}

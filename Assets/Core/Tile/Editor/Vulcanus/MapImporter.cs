@@ -9,6 +9,7 @@ using Core.Music;
 using Core.Spawning;
 using Core.Spawning.Editor;
 using Core.Tile.Vulcanus;
+using Core.Tile.Water;
 using Core.World;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -150,6 +151,16 @@ namespace Core.Tile.Editor.Vulcanus
 
                 var swellDirection = WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection);
                 mapComponent.SetSwellDirection(swellDirection);
+                var oceanProfileName = dto.Metadata?.OceanProfile;
+                if (!string.IsNullOrEmpty(oceanProfileName) &&
+                    !string.Equals(oceanProfileName, "default", StringComparison.OrdinalIgnoreCase))
+                {
+                    var oceanProfile = WaterTilemapImporter.LoadProfile(oceanProfileName, ctx);
+                    if (oceanProfile.material.shader.name != WaterProfile.OceanShaderName)
+                        throw new InvalidOperationException(
+                            $"Map '{mapId}' oceanProfile '{oceanProfileName}' must use the '{WaterProfile.OceanShaderName}' shader.");
+                    mapComponent.SetOceanProfile(oceanProfile);
+                }
                 WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater, swellDirection);
 
                 var persistentEntities = new List<AuthoredSpawnPlacement>();
@@ -331,6 +342,16 @@ namespace Core.Tile.Editor.Vulcanus
 
                 var swellDirection = WaterTilemapImporter.ParseSwellDirection(dto.Metadata?.SwellDirection);
                 mapComponent.SetSwellDirection(swellDirection);
+                var oceanProfileName = dto.Metadata?.OceanProfile;
+                if (!string.IsNullOrEmpty(oceanProfileName) &&
+                    !string.Equals(oceanProfileName, "default", StringComparison.OrdinalIgnoreCase))
+                {
+                    var oceanProfile = WaterTilemapImporter.LoadProfile(oceanProfileName, ctx);
+                    if (oceanProfile.material.shader.name != WaterProfile.OceanShaderName)
+                        throw new InvalidOperationException(
+                            $"Map '{mapId}' oceanProfile '{oceanProfileName}' must use the '{WaterProfile.OceanShaderName}' shader.");
+                    mapComponent.SetOceanProfile(oceanProfile);
+                }
                 WaterTilemapImporter.ImportAll(ctx, waterSources, tileSize, width, height, shorelineDistancePixels, drawnWater, swellDirection);
 
                 var anchorsById = new Dictionary<string, VulcanusMapAnchor>(StringComparer.Ordinal);
@@ -489,7 +510,7 @@ namespace Core.Tile.Editor.Vulcanus
                     throw new InvalidOperationException($"Map '{mapId}' has a ladder at {foot.x},{foot.y} with no tile above it.");
             if (relief.Moisture != null && (relief.Moisture.Count != cells || relief.Moisture.Exists(value => !(value >= 0 && value <= 1))))
                 throw new InvalidOperationException($"Map '{mapId}' needs one moisture value from 0 to 1 per tile.");
-            map.SetRelief(relief.Levels.ToArray(), slopes, ladders, relief.Moisture?.ToArray());
+            map.SetRelief(relief.Levels.ToArray(), slopes, ladders, relief.Moisture?.ToArray(), relief.AtmosphereIds?.ToArray());
         }
 
         // ── Location data ─────────────────────────────────────────────────────

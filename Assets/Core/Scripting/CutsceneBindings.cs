@@ -24,7 +24,8 @@ namespace Core.Scripting
             VulcanusLuaEngine.Module(() => runtime.CreateAudio()),
             VulcanusLuaEngine.Module(() => runtime.CreateWeather()),
             VulcanusLuaEngine.Module(() => runtime.CreateMusic()),
-            VulcanusLuaEngine.Module(() => runtime.CreateCamera())
+            VulcanusLuaEngine.Module(() => runtime.CreateCamera()),
+            VulcanusLuaEngine.Module(() => runtime.CreateAtmosphere())
         };
 
         public static LuaBindingRegistry BindCurrentMap(CutsceneDefinition definition,

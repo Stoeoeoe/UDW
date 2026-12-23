@@ -24,6 +24,7 @@ namespace Core.World
         [Range(0, 1), Tooltip("Contact AO and subtle scree at cliff feet and raised ledges (0 = off, 1 = strong).")]
         public float cliffGrounding;
         public TerrainTransition[] transitions = Array.Empty<TerrainTransition>();
+        public AtmosphereDefinition[] atmospheres = Array.Empty<AtmosphereDefinition>();
         [Tooltip("A loop for the coast. Empty uses the island's synthesized surf.")]
         public AudioClip surfLoop;
 
@@ -43,6 +44,12 @@ namespace Core.World
                 if (definition.patchTiles && (!definition.patchTiles.isReadable || definition.patchTiles.height != GroundPainter.TileSize
                     || definition.patchTiles.width % GroundPainter.TileSize != 0))
                     throw new InvalidOperationException($"Terrain definition '{definition.name}' needs readable patch tiles, 16 px tall and a multiple of 16 wide.");
+                if (!float.IsFinite(definition.emission) || definition.emission < 0 || definition.emission > 1)
+                    throw new InvalidOperationException($"Terrain definition '{definition.name}' emission must be between 0 and 1.");
+                if (definition.emissionMask && (!definition.emissionMask.isReadable
+                    || definition.emissionMask.height != GroundPainter.TileSize
+                    || definition.emissionMask.width != definition.tiles.width))
+                    throw new InvalidOperationException($"Terrain definition '{definition.name}' emission mask must be readable and match tiles dimensions ({definition.tiles.width}x{GroundPainter.TileSize}).");
                 var variationIds = new System.Collections.Generic.HashSet<string>();
                 foreach (var variation in definition.variations)
                 {

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../Schemas/island-element.schema.json",
+  "id": "base:hades-mausoleum",
+  "name": "Mausoleum of the Unnamed",
+  "tags": [
+    "building",
+    "funerary"
+  ],
+  "placement": {
+    "kind": "building",
+    "building": "base:hades_mausoleum"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "base:coastal-gulls",
+  "name": "Coastal Gulls",
+  "timeOfDay": ["day", "dusk"],
+  "motes": [],
+  "vents": [],
+  "orbiters": [
+    {
+      "color": "#f2f5fa",
+      "alpha": 0.78,
+      "count": 3,
+      "heightOffset": 5.5,
+      "radiusX": [5.5, 10.0],
+      "radiusY": [3.2, 6.0],
+      "angularSpeed": [0.24, 0.38],
+      "flapSpeed": [3.4, 4.8],
+      "requiresSea": true
+    }
+  ]
+}

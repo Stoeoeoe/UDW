@@ -421,6 +421,9 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     ...(provenance.specification.intent.cliffRockType
       ? { cliffRockType: provenance.specification.intent.cliffRockType }
       : {}),
+    ...(provenance.specification.intent.atmosphereIds?.length
+      ? { atmosphereIds: [...provenance.specification.intent.atmosphereIds] }
+      : {}),
     ...(candidate.rockHeights && candidate.rockTypes
       ? (() => {
           const rockHeights = decodeRockHeights(candidate.rockHeights, width, height, id);
@@ -516,6 +519,15 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     metadata: {
       locationType: 'Outdoor',
       description: `Baked from ${record.id}, ${provenance.specification.name}, seed ${provenance.seed}.`,
+      ...(provenance.specification.intent.oceanProfile
+        ? { oceanProfile: provenance.specification.intent.oceanProfile }
+        : {}),
+      ...(provenance.specification.intent.musicCue
+        ? {
+            musicCue: provenance.specification.intent.musicCue,
+            musicPreset: provenance.specification.intent.musicPreset,
+          }
+        : {}),
     },
   };
 }
@@ -542,10 +554,23 @@ function pondLayer(
     // Mask rows run from the top; island y runs north.
     const top = Math.max(0, Math.floor((height - Math.max(...ys)) * pixels));
     const bottom = Math.min(height * pixels - 1, Math.ceil((height - Math.min(...ys)) * pixels));
+    let pondLevel: number | undefined;
     for (let row = top; row <= bottom; row++)
-      for (let column = left; column <= right; column++)
-        if (insideOutline({ x: (column + 0.5) / pixels, y: height - (row + 0.5) / pixels }, outline!))
-          mask[row * width * pixels + column] = body + 1;
+      for (let column = left; column <= right; column++) {
+        if (!insideOutline({ x: (column + 0.5) / pixels, y: height - (row + 0.5) / pixels }, outline!)) continue;
+        if (candidate.elevation && candidate.slopes) {
+          const tx = Math.floor(column / pixels);
+          const ty = height - 1 - Math.floor(row / pixels);
+          const tile = ty * width + tx;
+          const level = candidate.elevation[tile];
+          const slope = candidate.slopes[tile];
+          if (level < 0 || slope !== 0 || (pondLevel !== undefined && level !== pondLevel)) {
+            throw new Error(`Pond '${ponds[body].id}' touches tile (${tx}, ${ty}) off flat land at one level.`);
+          }
+          pondLevel = level;
+        }
+        mask[row * width * pixels + column] = body + 1;
+      }
   });
   const rle: number[] = [];
   for (const value of mask) {

@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: HadesOcean
+  m_Shader: {fileID: 4800000, guid: 8f4e49ad869fe73488a7a0149322e052, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ShoreDistances:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BreakerIntensity: 0.75
+    - _EmissionBoost: 1.5
+    - _EmissionSoftness: 0.22
+    - _EmissionStrength: 1
+    - _EmissionThreshold: 0.1
+    - _ShallowsWidthVariation: 0.6
+    - _ShelteredSurf: 0.45
+    - _SurfaceAnimationFps: 24
+    - _TideOffset: 0
+    - _WaveReachVariation: 0.65
+    m_Colors:
+    - _CausticColor: {r: 0.92, g: 0.36, b: 0.14, a: 0.38}
+    - _Caustics: {r: 0.8, g: 76, b: 14, a: 0.58}
+    - _CrestBreakup: {r: 9, g: 0.12, b: 0.2, a: 0}
+    - _DeepBands: {r: 70, g: 92, b: 10, a: 24}
+    - _DepthBands: {r: 9, g: 22, b: 39, a: 57}
+    - _FoamColor: {r: 0.34, g: 0.22, b: 0.22, a: 0.88}
+    - _FoamLineColor: {r: 0.44, g: 0.26, b: 0.24, a: 0.92}
+    - _GlintColor: {r: 1, g: 0.52, b: 0.24, a: 1}
+    - _Glitter: {r: 0.22, g: 0.1, b: 7, a: 0}
+    - _Ripples: {r: 0.35, g: 1, b: 0.25, a: 6}
+    - _RockColor: {r: 0.18, g: 0.1, b: 0.1, a: 0.7}
+    - _SeaWaves: {r: 30, g: 4, b: 0.55, a: 16}
+    - _Seabed: {r: 0.35, g: 12, b: 0.2, a: 24}
+    - _SeagrassColor: {r: 0.12, g: 0.04, b: 0.05, a: 0.45}
+    - _ShallowColor1: {r: 0.44, g: 0.12, b: 0.09, a: 0.75}
+    - _ShallowColor2: {r: 0.33, g: 0.06, b: 0.07, a: 0.92}
+    - _ShallowColor3: {r: 0.23, g: 0.04, b: 0.06, a: 1}
+    - _ShoreBands: {r: 4, g: 9, b: 15, a: 22}
+    - _ShoreGrain: {r: 3, g: 1.5, b: 0, a: 0}
+    - _ShoreWash: {r: 6, g: 7.5, b: 22, a: 0.65}
+    - _TroughShade: {r: 0.62, g: 0.48, b: 0.5, a: 1}
+    - _SeabedTint: {r: 0.36, g: 0.14, b: 0.14, a: 1}
+    - _Water0: {r: 0.38, g: 0.12, b: 0.1, a: 0.42}
+    - _Water1: {r: 0.46, g: 0.1, b: 0.08, a: 0.62}
+    - _Water2: {r: 0.42, g: 0.07, b: 0.07, a: 0.78}
+    - _Water3: {r: 0.33, g: 0.05, b: 0.06, a: 0.88}
+    - _Water4: {r: 0.23, g: 0.03, b: 0.05, a: 0.94}
+    - _Water5: {r: 0.15, g: 0.02, b: 0.04, a: 0.98}
+    - _Water6: {r: 0.09, g: 0.015, b: 0.03, a: 1}
+    - _Wavelets: {r: 0.5, g: 2.4, b: 1, a: 5}
+    - _WetSandColor: {r: 0.22, g: 0.12, b: 0.12, a: 0.48}
+    - _WindWaves: {r: 19, g: 2.8, b: 6, a: 12}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

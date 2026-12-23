@@ -14,6 +14,13 @@
     "terrain/basalt.rocktype.json"
   ],
   "cliffRockType": "base:earth",
+  "atmospheres": [
+    "terrain/volcanic-ash.atmosphere.json",
+    "terrain/temperate-meadow.atmosphere.json",
+    "terrain/coastal-gulls.atmosphere.json",
+    "terrain/fireflies.atmosphere.json",
+    "terrain/hades-embers.atmosphere.json"
+  ],
   "surfaces": [
     "terrain/sand.terrain.json",
     "terrain/dirt.terrain.json",

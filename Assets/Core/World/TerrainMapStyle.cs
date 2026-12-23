@@ -44,8 +44,10 @@ namespace Core.World
                 || !spriteMaterial || airShadows == null || airShadows.Length == 0 || !shadowMaterial || !hybridMaterial || !tree)
                 throw new InvalidOperationException($"Terrain style '{name}' needs its palette, materials, cliffs, ladder, tree and air shadows.");
             effects.Validate();
-            if (map.ReliefLevels.Any(level => level < 0) && (!seaProfile || !oceanMaterial))
-                throw new InvalidOperationException($"Terrain style '{name}' needs a sea profile and ocean material for the sea of map '{map.MapId}'.");
+            var oceanProfile = map.OceanProfile ? map.OceanProfile : seaProfile;
+            var effectiveOceanMaterial = oceanProfile && oceanProfile.oceanMaterial ? oceanProfile.oceanMaterial : oceanMaterial;
+            if (map.ReliefLevels.Any(level => level < 0) && (!oceanProfile || !effectiveOceanMaterial))
+                throw new InvalidOperationException($"Terrain style '{name}' needs a sea profile (or map oceanProfile) and ocean material for the sea of map '{map.MapId}'.");
             if (map.DrawnWater.Count > 0 && (!seaProfile || !pondMaterial))
                 throw new InvalidOperationException($"Terrain style '{name}' needs a sea profile and pond material for the ponds of map '{map.MapId}'.");
         }

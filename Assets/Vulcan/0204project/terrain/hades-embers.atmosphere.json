@@ -1,0 +1,113 @@
+{
+  "id": "base:hades-embers",
+  "name": "Hades Embers",
+  "overlay": {
+    "tint": "#1a0a16",
+    "tintAlpha": 0.06,
+    "vignetteColor": "#090205",
+    "vignetteAlpha": 0.48,
+    "vignetteInner": 0.46,
+    "vignetteOuter": 0.98,
+    "pulseStrength": 0.05,
+    "pulseSpeed": 0.55,
+    "ambientColor": "#3e2228",
+    "ambientStrength": 0.9
+  },
+  "motes": [
+    {
+      "color": "#ff6a2b",
+      "alpha": 0.88,
+      "count": 28,
+      "size": 1,
+      "speed": [0.7, 1.6],
+      "driftY": [0.25, 0.7]
+    },
+    {
+      "color": "#e84824",
+      "alpha": 0.78,
+      "count": 12,
+      "size": 2,
+      "speed": [0.55, 1.2],
+      "driftY": [0.18, 0.55]
+    },
+    {
+      "color": "#6e5c60",
+      "alpha": 0.54,
+      "count": 52,
+      "size": 2,
+      "speed": [0.9, 2.1],
+      "driftY": [-0.55, -0.15]
+    },
+    {
+      "color": "#4f4246",
+      "alpha": 0.42,
+      "count": 40,
+      "size": 1,
+      "speed": [0.5, 1.4],
+      "driftY": [-0.3, 0.15]
+    }
+  ],
+  "vents": [
+    {
+      "materials": ["Basalt", "AshDirt"],
+      "maxCount": 12,
+      "spacing": 2.8,
+      "color": "#593e3c",
+      "alpha": 0.48,
+      "riseSpeed": [0.65, 1.1],
+      "driftX": [0.22, 0.46],
+      "lifetime": [3.2, 4.8],
+      "scale": [1.1, 1.85],
+      "puffsPerVent": 4
+    }
+  ],
+  "fog": [
+    {
+      "color": "#3d2224",
+      "alpha": 0.14,
+      "count": 6,
+      "heightOffset": 2.4,
+      "scale": [2.4, 3.8],
+      "speed": [0.16, 0.34],
+      "driftY": [-0.06, 0.06]
+    },
+    {
+      "color": "#261419",
+      "alpha": 0.1,
+      "count": 4,
+      "heightOffset": 4.2,
+      "scale": [3.0, 4.4],
+      "speed": [0.1, 0.22],
+      "driftY": [-0.04, 0.04]
+    }
+  ],
+  "fissures": [
+    {
+      "materials": ["Basalt", "AshDirt"],
+      "preferCliffBase": true,
+      "maxCount": 32,
+      "spacing": 2.2,
+      "color": "#e63b17",
+      "coreColor": "#ffb84d",
+      "alpha": 0.92,
+      "pulseSpeed": [0.9, 1.9],
+      "scale": [1.0, 1.65],
+      "lightColor": "#ff6e24",
+      "lightRadius": 4.2,
+      "lightHeight": 0.45
+    }
+  ],
+  "orbiters": [
+    {
+      "color": "#120c10",
+      "alpha": 0.88,
+      "count": 5,
+      "heightOffset": 6.0,
+      "radiusX": [6.5, 12.5],
+      "radiusY": [3.5, 6.5],
+      "angularSpeed": [0.16, 0.28],
+      "flapSpeed": [2.4, 3.6],
+      "requiresSea": false
+    }
+  ]
+}
