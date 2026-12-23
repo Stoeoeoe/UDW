@@ -61,6 +61,21 @@ describe('map elevation', () => {
     }
   });
 
+  it('leaves painted water alone whether it raises or lowers', () => {
+    const relief = createFlatRelief(4, 2);
+    // A pond over the second tile from the west in the southern row; the cells run from the south-west.
+    const water = new Uint8Array(16 * 8);
+    for (let row = 0; row < 4; row++) water.fill(2, row * 16 + 4, row * 16 + 8);
+    const paint = (level: number) =>
+      paintElevation(relief, 4, 2, { x: 0.5, north: 0.5 }, { x: 3.5, north: 0.5 }, 0, level, water);
+    expect(paint(2)).toBe(true);
+    expect(tileLevels(relief, 4).slice(0, 4)).toEqual([2, 0, 2, 2]);
+    // An earlier cliff through the pond stays as it is.
+    relief.levelCells = relief.levelCells.map(() => 1);
+    paint(0);
+    expect(tileLevels(relief, 4).slice(0, 4)).toEqual([0, 1, 0, 0]);
+  });
+
   it('paints a continuous terrace edge without turning the island shore into land', () => {
     const relief = createFlatRelief(6, 3);
     relief.levelCells = levelCellsOf([0, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 6, 3);

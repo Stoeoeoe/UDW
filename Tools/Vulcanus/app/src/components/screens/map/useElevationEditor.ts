@@ -5,6 +5,7 @@ import type { Viewport } from 'pixi-viewport';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { cliffLines } from '../../../lib/cliffLine';
 import { islandSlope } from '../../../lib/islandRelief';
+import { waterCells } from '../../../lib/mapGameMesh';
 import {
   eraseElevationAccess,
   placeElevationLadder,
@@ -168,7 +169,8 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
         case 'elevationBrush': {
           const level = state.elevationLevel;
           const inTiles = ({ x, y }: Point) => ({ x: x / tileSize, north: height - y / tileSize });
-          startStroke((target, from, to) => paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level));
+          const water = waterCells(current, tileSize);
+          startStroke((target, from, to) => paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level, water));
           break;
         }
         case 'elevationVegetation': {

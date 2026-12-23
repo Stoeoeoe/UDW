@@ -118,7 +118,8 @@ export function accessTiles(relief: Pick<MapRelief, 'slopes' | 'ladders'>, width
 
 /**
  * Sets the level of every ground cell within the round brush's reach of the way from `from` to `to`, `radius` tiles
- * round the tile it stands on, so at least one tile wide. It leaves the sea and the tiles of ramps and ladders.
+ * round the tile it stands on, so at least one tile wide. It leaves the sea, the tiles of ramps and ladders, and the
+ * cells `water` marks as under painted water (`waterCells`, row-major from the south-west).
  */
 export function paintElevation(
   relief: MapRelief,
@@ -128,6 +129,7 @@ export function paintElevation(
   to: BrushPoint,
   radius: number,
   level: number,
+  water?: Uint8Array,
 ) {
   const [cellsWide, cellsHigh] = [width * CELLS_PER_TILE, height * CELLS_PER_TILE];
   const reach = (radius + 0.5) * CELLS_PER_TILE;
@@ -143,7 +145,7 @@ export function paintElevation(
     for (let column = Math.max(Math.floor(Math.min(ax, bx) - reach), 0); column <= Math.min(Math.max(ax, bx) + reach, cellsWide - 1); column++) {
       const cell = row * cellsWide + column;
       const own = relief.levelCells[cell];
-      if (own < 0 || own === level) continue;
+      if (own < 0 || own === level || water?.[(cellsHigh - 1 - row) * cellsWide + column]) continue;
       const along = squared ? Math.min(Math.max(((column + 0.5 - ax) * dx + (row + 0.5 - ay) * dy) / squared, 0), 1) : 0;
       if (Math.hypot(column + 0.5 - ax - along * dx, row + 0.5 - ay - along * dy) > reach) continue;
       if (kept.has(north * width + Math.floor(column / CELLS_PER_TILE))) continue;
