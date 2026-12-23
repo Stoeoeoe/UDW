@@ -23,7 +23,8 @@ import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { projectGameLight, type GameLight } from '../../../lib/gameLight';
 import { buildRockGeometry, loadRockDetails, disposeRockMaterials, rockMaterials, rockTypeGeometry, type RockGround, type RockVegetation } from '../../../lib/rockArt';
 import { buildRockPieceGeometry, buildRockPieces, createRockPieceMaterial, ROCK_PIECE_DEFAULTS, type BuiltRockPiece } from '../../../lib/rockPieces';
-import { ROCK_GRID, rockSurface, SEA_TOP, type RockSurface } from '../../../lib/rockMesh';
+import { ROCK_GRID, SEA_TOP, type RockSurface } from '../../../lib/rockMesh';
+import { prepareRockSurface, rockSurface } from '../../../lib/rockSurfaces';
 import type { RockType } from '../../../lib/rockTypes';
 import { isRockBrush, TEXELS_PER_TILE } from '../../../lib/rockHeights';
 import { mountainKeys, mountainShapes, pieceKeys, pieceShape, type RockShape } from '../../../lib/rockMountains';
@@ -135,8 +136,15 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const [rockShadersReady, setRockShadersReady] = useState(false);
   useEffect(() => {
     if (sketching && (elevationDraft || !rockShadersReady)) return;
-    const timer = setTimeout(() => setSettledMap(latestMap), sketching ? ROCK_SETTLE_DELAY : 0);
-    return () => clearTimeout(timer);
+    let current = true;
+    const rested = new Promise((resolve) => setTimeout(resolve, sketching ? ROCK_SETTLE_DELAY : 0));
+    // The rock is built in the background meanwhile, as that takes long enough to notice.
+    const built = sketching && latestMap && prepareRockSurface(latestMap)
+      .catch((error: unknown) => console.error('The game view cannot build the rock:', error));
+    void Promise.all([rested, built]).then(() => current && setSettledMap(latestMap));
+    return () => {
+      current = false;
+    };
   }, [latestMap, sketching, elevationDraft, rockShadersReady]);
   const sketch = useMemo(
     () => (sketching && latestMap?.relief?.rockHeights && settledMap && rockTypes ? sketchRock(latestMap, settledMap, rockTypes) : null),

@@ -4,7 +4,8 @@ import { CLIFF_PIXELS, cliffLines, groundLevels } from './cliffLine';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
-import { rockHeightAt, rockSurface } from './rockMesh';
+import { rockHeightAt } from './rockMesh';
+import { rockSurface } from './rockSurfaces';
 
 /**
  * An outdoor map's terrain as one coloured mesh for the game view, in tiles: x east, y up (height, one level per tile),

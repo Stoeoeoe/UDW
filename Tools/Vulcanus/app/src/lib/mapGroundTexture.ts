@@ -6,7 +6,8 @@ import {
 } from './groundPaint';
 import { WATER_SEA, waterCells } from './mapGameMesh';
 import type { Content } from './paintCache';
-import { rockFootprint, rockSurface, type RockSurface } from './rockMesh';
+import { rockFootprint, type RockSurface } from './rockMesh';
+import { rockSurface } from './rockSurfaces';
 import { getWaterBitmap } from './waterMaskCache';
 
 /**

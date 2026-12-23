@@ -3,7 +3,7 @@ import type { Map as GameMap } from '../types/schema';
 import { useTerrainStore } from '../store/useTerrainStore';
 import { testMap } from './buildings/mapPlacement.fixture';
 import { createFlatRelief } from './mapElevation';
-import { rockSurface } from './rockMesh';
+import { rockSurface } from './rockSurfaces';
 import { mountainsOf } from './rockMountains';
 import { TEST_ROCK_TYPE } from './rockType.fixture';
 import { sketchRock } from './rockSketch';

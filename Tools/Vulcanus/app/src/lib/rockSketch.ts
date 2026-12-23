@@ -3,7 +3,8 @@ import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { SEA_SURFACE, surfaceHeight } from './mapGameMesh';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
-import { ROCK_GRID, rockHeightAt, rockSurface } from './rockMesh';
+import { ROCK_GRID, rockHeightAt } from './rockMesh';
+import { rockSurface } from './rockSurfaces';
 import { mountainsOf, touchedMountains, type Mountains } from './rockMountains';
 import type { RockType } from './rockTypes';
 

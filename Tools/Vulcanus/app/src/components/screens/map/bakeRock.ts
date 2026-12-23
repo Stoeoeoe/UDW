@@ -21,7 +21,8 @@ import { ROCK_SHADER, buildRockGeometry, loadRockDetails, ROCK_TEXELS, disposeRo
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
-import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, rockSurface, type RockSurface } from '../../../lib/rockMesh';
+import { fractalNoise, lattice, ROCK_GRID, rockHeightAt, type RockSurface } from '../../../lib/rockMesh';
+import { rockSurface } from '../../../lib/rockSurfaces';
 import { growScrub, outlineLeaves, slivers } from '../../../lib/rockScrub';
 import { mountainsOf, shadowReach } from '../../../lib/rockMountains';
 import { cropImage, cutRock, type RockCut } from '../../../lib/rockCut';

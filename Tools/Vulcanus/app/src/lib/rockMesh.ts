@@ -1,10 +1,9 @@
-import type { Map as GameMap, MapRelief } from '../types/schema';
+import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
 import type { RockType } from './rockTypes';
 import { standRocks, type StandingRocks } from './standingRocks';
-import { useTerrainStore } from '../store/useTerrainStore';
 
 /** Rock surface points per tile each way. */
 export const ROCK_GRID = 8;
@@ -60,38 +59,6 @@ export interface RockSurface {
   layered: Float32Array;
 }
 
-const surfaces = new WeakMap<object, { listed: RockType[]; surface: RockSurface | null }>();
-/** The surface last built and what it was built from. */
-let latestSurface: { map: GameMap; relief: MapRelief; listed: RockType[]; surface: RockSurface | null } | null = null;
-
-/**
- * The map's rock surface, or null when it has none; built once per relief and list of rock types, and the same one while
- * a new relief changes only what the surface does not follow, such as the rocks placed on their own. The types come
- * from the terrain palette, so a map with rock needs the palette loaded.
- */
-export function rockSurface(map: GameMap): RockSurface | null {
-  const relief = map.relief;
-  if (!relief?.rockHeights) return null;
-  const listed = useTerrainStore.getState().palette?.rockTypes;
-  if (!listed) throw new Error(`Map '${map.id}' has rock, but the terrain palette is not loaded.`);
-  let built = surfaces.get(relief);
-  if (built?.listed !== listed) {
-    const known = latestSurface?.listed === listed && sameRock(latestSurface, map);
-    if (!known) latestSurface = { map, relief, listed, surface: buildRockSurface(map, listed) };
-    surfaces.set(relief, built = { listed, surface: latestSurface!.surface });
-  }
-  return built.surface;
-}
-
-/** Whether `buildRockSurface` makes the same of the map with that relief and of `next`. */
-function sameRock({ map, relief }: { map: GameMap; relief: MapRelief }, next: GameMap) {
-  if (map.id !== next.id || map.width !== next.width || map.height !== next.height) return false;
-  return (['rockHeights', 'rockTypes', 'levels', 'slopes'] as const).every((part) => {
-    const [before, after] = [relief[part]!, next.relief![part]!];
-    return before === after || (before.length === after.length && before.every((value, index) => value === after[index]));
-  });
-}
-
 /** The rock's height at a map point in tiles from the south-west, between the grid's points; NaN where no rock is. */
 export function rockHeightAt(surface: RockSurface, x: number, north: number): number {
   const u = Math.min(Math.max(x * ROCK_GRID, 0), surface.columns - 1.001);
@@ -121,7 +88,11 @@ export function rockFootprint(surface: RockSurface, width: number, height: numbe
   return covered;
 }
 
-function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null {
+/** The parts of a map its rock is built from. */
+export type RockMap = Pick<GameMap, 'id' | 'width' | 'height' | 'relief'>;
+
+/** Builds the rock surface `rockSurface` keeps, from the map's painted rock and the rock types the terrain palette lists. */
+export function buildRockSurface(map: RockMap, listed: RockType[]): RockSurface | null {
   const { width, height } = map;
   const relief = map.relief!;
   const rockHeights = relief.rockHeights!;
@@ -468,7 +439,7 @@ function layers(height: number, layerHeight: number, ledge: number) {
 }
 
 /** The ground's top at a map point in tiles; on an edge between tiles, the higher one's, so rock never dips under a wall. */
-function groundAt(map: GameMap, x: number, north: number) {
+function groundAt(map: RockMap, x: number, north: number) {
   const { width, height, relief } = map;
   const levels = relief!.levels;
   const columns = Number.isInteger(x) ? [x - 1, x] : [Math.floor(x)];
