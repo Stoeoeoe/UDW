@@ -37,6 +37,7 @@ import { ZoomControls } from '../../common/ZoomControls';
 import { getWaterBitmap } from '../../../lib/waterMaskCache';
 import { isRoadPath, isOutdoorMap } from './outdoor/outdoorModes';
 import { computeOutdoorWalkability } from './outdoor/walkability';
+import { tileLevels } from '../../../lib/reliefCells';
 import type { Map as GameMap, Path, RockPiece } from '../../../types/schema';
 import type { MapToolInput } from './useMapTools';
 import type { EditorState } from '../../../types/editor';
@@ -330,7 +331,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   }, [map, groundPalette, tileSize, waterPaintRevision, sketching]);
   useEffect(() => {
     if (!sketching || !terrainMap?.relief || !mesh || !ground.current) return;
-    if (ground.current.sketchCoast(terrainMap.relief.levels, mesh.groundColors)) view.current?.showGround(ground.current.texture);
+    if (ground.current.sketchCoast(tileLevels(terrainMap.relief, terrainMap.width), mesh.groundColors)) view.current?.showGround(ground.current.texture);
   }, [sketching, terrainMap, mesh]);
   useEffect(() => () => ground.current?.dispose(), []);
 
@@ -449,7 +450,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       const north = latestMap.height - hover.y / tileSize;
       const tx = Math.floor(hover.x / tileSize);
       const ty = Math.floor(hover.y / tileSize);
-      const level = latestMap.relief?.levels[(latestMap.height - 1 - ty) * latestMap.width + tx] ?? 0;
+      const level = latestMap.relief ? tileLevels(latestMap.relief, latestMap.width)[(latestMap.height - 1 - ty) * latestMap.width + tx] ?? 0 : 0;
       const baseY = level < 0 ? SEA_TOP - ROCK_PIECE_DEFAULTS[rockPieceShape].sink : level;
       const rockTypeId = mountainRockType ?? rockTypes?.[0]?.id ?? 'base:limestone';
       ghost = {
@@ -685,7 +686,7 @@ function describePoint(
 ) {
   const x = Math.floor(hover.x / tileSize);
   const y = Math.floor(hover.y / tileSize);
-  const level = map.relief?.levels[(map.height - 1 - y) * map.width + x] ?? 0;
+  const level = map.relief ? tileLevels(map.relief, map.width)[(map.height - 1 - y) * map.width + x] ?? 0 : 0;
   const parts = [`Tile ${x}, ${y}`, level < 0 ? `Depth ${-level}` : `Level ${level}`];
   const cellSize = tileSize / CELLS_PER_TILE;
   const cell = Math.floor(hover.y / cellSize) * map.width * CELLS_PER_TILE + Math.floor(hover.x / cellSize);
@@ -709,9 +710,9 @@ function describePoint(
 
 /** 1-level terrace contour segments along edges where adjacent tiles differ in ground height. */
 function buildContourSegments(map: GameMap): THREE.Vector3[] {
-  const levels = map.relief?.levels;
-  if (!levels) return [];
+  if (!map.relief) return [];
   const { width, height } = map;
+  const levels = tileLevels(map.relief, width);
   const segments: THREE.Vector3[] = [];
   const lift = OVERLAY_LIFT + 0.015;
   for (let north = 0; north < height; north++) {
@@ -1484,7 +1485,7 @@ class GameViewRenderer {
   private fit() {
     const { clientWidth: width, clientHeight: height } = this.host;
     if (!this.map || width === 0 || height === 0) return;
-    const top = Math.max(0, ...(this.map.relief?.levels ?? [0]));
+    const top = this.map.relief ? Math.max(0, ...tileLevels(this.map.relief, this.map.width)) : 0;
     const screenHeight = this.map.height + top;
     const step = this.tileSize / 4;
     const fits = Math.min(width / this.map.width, height / screenHeight);
@@ -1575,7 +1576,7 @@ class GameViewRenderer {
           const rockType = this.map.relief?.rockTypes?.[cell];
           if (rockType) state.setMountainRockType(rockType);
         } else if (state.activeTool === 'elevationBrush') {
-          const level = this.map.relief?.levels[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
+          const level = this.map.relief ? tileLevels(this.map.relief, this.map.width)[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0 : 0;
           state.setElevationLevel(Math.max(0, level));
         } else if (state.activeTool === 'terrain') {
           const ground = this.map.layers.find((layer) => usesGroundWeights(this.map!, layer));
@@ -1747,7 +1748,7 @@ class GameViewRenderer {
         const y = Number((this.map.height - hit.y / this.tileSize).toFixed(2));
         const tx = Math.floor(hit.x / this.tileSize);
         const ty = Math.floor(hit.y / this.tileSize);
-        const level = relief.levels[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
+        const level = tileLevels(relief, this.map.width)[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
         const baseY = level < 0 ? SEA_TOP - ROCK_PIECE_DEFAULTS[state.rockPieceShape].sink : level;
         const rockTypeId = state.mountainRockType ?? useTerrainStore.getState().palette?.rockTypes?.[0]?.id ?? 'base:limestone';
         const newPiece: RockPiece = {
@@ -1824,7 +1825,7 @@ class GameViewRenderer {
           piece.y = ny;
           const tx = Math.max(0, Math.min(this.map.width - 1, Math.floor(nx)));
           const ty = Math.max(0, Math.min(this.map.height - 1, this.map.height - 1 - Math.floor(ny)));
-          const level = draft.levels[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
+          const level = tileLevels(draft, this.map.width)[(this.map.height - 1 - ty) * this.map.width + tx] ?? 0;
           piece.baseY = level < 0 ? SEA_TOP - ROCK_PIECE_DEFAULTS[piece.shape].sink : level;
           this.draggingPiece.moved = true;
           state.setElevationDraft(draft);

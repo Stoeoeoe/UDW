@@ -195,7 +195,7 @@ namespace Core.Tile.Editor
             var map = new GameObject("Relief").AddComponent<VulcanusImportedMap>();
             _views.Add(map.gameObject);
             MapImporter.ImportRelief(map, JsonConvert.DeserializeObject<MapReliefDto>(@"{
-                'levels':[-1,0,0,0, 0,0,0,0, 1,0,1,1, 1,1,1,1],
+                'levelCells':{'cellsPerTile':4, 'rle':[1,68,0,4,1,12,0,4,1,12,0,4,1,12,0,4,1,8,0,64,-1,4,0,12,-1,4,0,12,-1,4,0,12,-1,4,0,12]},
                 'slopes':[0,0,0,0, 0,1,0,0, 0,2,0,0, 0,0,0,0],
                 'ladders':[{'x':3,'y':1}]
             }"), "test:map", 4, 4);
@@ -313,17 +313,16 @@ namespace Core.Tile.Editor
                 string.Join("\n", messages));
         }
 
-        [TestCase("levels", "relief levels and slopes for all 16 tiles")]
+        [TestCase("levels", "relief level cells for all 16 tiles")]
         [TestCase("slope", "unknown relief slope 5 at tile 2,0")]
         [TestCase("ladder", "ladder at 0,3 with no tile above it")]
         public void InvalidReliefFailsAtTheImportBoundary(string defect, string expected)
         {
-            var relief = JObject.Parse("{'levels':[],'slopes':[],'ladders':[]}");
-            relief["levels"] = new JArray(Enumerable.Repeat(0, 16));
+            var relief = JObject.Parse("{'levelCells':{'cellsPerTile':4,'rle':[0,256]},'slopes':[],'ladders':[]}");
             relief["slopes"] = new JArray(Enumerable.Repeat(0, 16));
             switch (defect)
             {
-                case "levels": relief["levels"] = new JArray(Enumerable.Repeat(0, 15)); break;
+                case "levels": relief["levelCells"]["rle"] = new JArray(0, 240); break;
                 case "slope": relief["slopes"][2] = 5; break;
                 case "ladder": relief["ladders"] = JArray.Parse("[{'x':0,'y':3}]"); break;
             }

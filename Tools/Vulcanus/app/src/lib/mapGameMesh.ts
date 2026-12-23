@@ -4,6 +4,7 @@ import { CLIFF_PIXELS, cliffLines, groundLevels } from './cliffLine';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
+import { tileLevels } from './reliefCells';
 import { rockHeightAt, rockSurface } from './rockMesh';
 
 /**
@@ -41,7 +42,7 @@ export function buildMapGameMesh(
   cliffColor?: string,
 ): MapGameMesh {
   const { width, height } = map;
-  const levels = map.relief?.levels;
+  const levels = map.relief && tileLevels(map.relief, width);
   const slopes = map.relief?.slopes;
   // The height of a tile's top at a point in it, from its south-west corner, in tiles; water at its surface.
   const top = (tile: number, x: number, y: number) => {
@@ -175,7 +176,8 @@ interface GroundRun {
  */
 function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[] {
   const { width, height } = map;
-  const { levels, slopes } = map.relief!;
+  const { slopes } = map.relief!;
+  const levels = tileLevels(map.relief!, width);
   const [tx, ty] = [tile % width, Math.floor(tile / width)];
   const nearby: { column: number; row: number; level: number }[] = [];
   for (let row = Math.max(ty - 1, 0); row <= Math.min(ty + 1, height - 1); row++)
@@ -264,8 +266,8 @@ export function surfaceHeight(map: GameMap, x: number, north: number): number {
   const column = Math.min(Math.max(Math.floor(x), 0), width - 1);
   const row = Math.min(Math.max(Math.floor(north), 0), height - 1);
   const tile = row * width + column;
-  const ground =
-    relief.levels[tile] < 0 ? SEA_SURFACE : heightAt(relief.levels, relief.slopes, tile, x - column, north - row);
+  const levels = tileLevels(relief, width);
+  const ground = levels[tile] < 0 ? SEA_SURFACE : heightAt(levels, relief.slopes, tile, x - column, north - row);
   const rock = rockSurface(map);
   const rockTop = rock ? rockHeightAt(rock, x, north) : NaN;
   return rockTop > ground ? rockTop : ground;
@@ -283,7 +285,7 @@ export function waterCells(map: GameMap, tileSize: number): Uint8Array {
   const cellsHigh = height * CELLS_PER_TILE;
   const cells = cellsWide * cellsHigh;
   const water = new Uint8Array(cells);
-  const levels = map.relief?.levels;
+  const levels = map.relief && tileLevels(map.relief, width);
   if (levels)
     for (let cell = 0; cell < cells; cell++) {
       const tile = Math.floor(Math.floor(cell / cellsWide) / CELLS_PER_TILE) * width

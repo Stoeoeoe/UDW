@@ -44,6 +44,7 @@ import { ToolType } from '../../types/editor';
 import { LayerKind } from '../../types/schema';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
 import { isRockBrush, MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../lib/rockHeights';
+import { tileLevels } from '../../lib/reliefCells';
 import { Toolbar, ToolItem } from '../common/Toolbar';
 
 /** Tools shown per layer kind */
@@ -337,7 +338,7 @@ function HoveredElevation() {
     if (!map?.relief || !tile || tile.x < 0 || tile.x >= map.width || tile.y < 0 || tile.y >= map.height) {
       return undefined;
     }
-    return map.relief.levels[(map.height - 1 - tile.y) * map.width + tile.x];
+    return tileLevels(map.relief, map.width)[(map.height - 1 - tile.y) * map.width + tile.x];
   });
   return (
     <Text fontSize="xs" color="gray.400" minW="20">

@@ -2,6 +2,7 @@ import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
+import { tileLevels } from './reliefCells';
 import type { RockType } from './rockTypes';
 import { standRocks, type StandingRocks } from './standingRocks';
 import { useTerrainStore } from '../store/useTerrainStore';
@@ -126,7 +127,7 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
       if (above > 0) any = true;
       excess[index] = Math.max(0, above) / TEXELS_PER_TILE;
       tops[index] = above > 0 ? rockHeights[stored] / TEXELS_PER_TILE
-        : relief.levels[tile] < 0 ? SEA_TOP : ground[stored] / TEXELS_PER_TILE;
+        : tileLevels(relief, width)[tile] < 0 ? SEA_TOP : ground[stored] / TEXELS_PER_TILE;
     }
   if (!any) return null;
   // Each type's share of each cell, row-major from the south like the tops, spread so types blend where they meet.
@@ -222,7 +223,7 @@ function buildRockSurface(map: GameMap, listed: RockType[]): RockSurface | null 
       }
       const tile = Math.min(Math.floor(row / ROCK_GRID), height - 1) * width + Math.min(Math.floor(column / ROCK_GRID), width - 1);
       // Over the sea there is no ground to show.
-      broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= layerHeight && relief.levels[tile] >= 0);
+      broadTop[index] = Number(slope <= STEEP && between(excess, column, row) >= layerHeight && tileLevels(relief, width)[tile] >= 0);
       // Crags mostly on the faces, shallower where the rock is thin, so its rim breaks up too but gentle tops stay calm.
       const ragged = layered * broken
         + (0.25 + 0.75 * layered) * Math.min(1, reach[index] * 2) * crags * cragNoise[index];
@@ -431,7 +432,7 @@ function layers(height: number, layerHeight: number, ledge: number) {
 /** The ground's top at a map point in tiles; on an edge between tiles, the higher one's, so rock never dips under a wall. */
 function groundAt(map: GameMap, x: number, north: number) {
   const { width, height, relief } = map;
-  const levels = relief!.levels;
+  const levels = tileLevels(relief!, width);
   const columns = Number.isInteger(x) ? [x - 1, x] : [Math.floor(x)];
   const rows = Number.isInteger(north) ? [north - 1, north] : [Math.floor(north)];
   let top = -Infinity;

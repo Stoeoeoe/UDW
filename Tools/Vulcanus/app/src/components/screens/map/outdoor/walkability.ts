@@ -3,13 +3,14 @@ import type { Building } from '../../../../types/building';
 import { footprintCells } from '../../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE } from '../../../../lib/groundWeights';
 import { TEXELS_PER_TILE } from '../../../../lib/rockHeights';
+import { cutTiles, tileLevels } from '../../../../lib/reliefCells';
 import { decodeWaterMask } from '../../../../lib/waterMask';
 
-export type WalkabilityKind = 'walkable' | 'ramp' | 'ladder' | 'sea' | 'water' | 'rock' | 'building';
+export type WalkabilityKind = 'walkable' | 'ramp' | 'ladder' | 'cliff' | 'sea' | 'water' | 'rock' | 'building';
 
 /**
  * Classifies every tile of an outdoor map in row-major top-down order (`y * width + x`)
- * using the same terrain rules Unity enforces: sea levels, ramps, ladders, rock heights,
+ * using the terrain rules: sea levels, cliffs that run through a tile, ramps, ladders, rock heights,
  * drawn water covering over half a tile, and placed building footprints.
  */
 export function computeOutdoorWalkability(
@@ -65,13 +66,15 @@ export function computeOutdoorWalkability(
 
   const cellsWide = width * CELLS_PER_TILE;
   const rockHeights = relief?.rockHeights;
+  const levels = relief && tileLevels(relief, width);
+  const cut = relief && cutTiles(relief, width);
 
   for (let y = 0; y < height; y++) {
     const north = height - 1 - y;
     for (let x = 0; x < width; x++) {
       const idx = y * width + x;
       const reliefIdx = north * width + x;
-      const level = relief?.levels[reliefIdx] ?? 0;
+      const level = levels?.[reliefIdx] ?? 0;
 
       if (level < 0) {
         result[idx] = 'sea';
@@ -83,6 +86,10 @@ export function computeOutdoorWalkability(
       }
       if (waterBlocked[idx]) {
         result[idx] = 'water';
+        continue;
+      }
+      if (cut?.[reliefIdx]) {
+        result[idx] = 'cliff';
         continue;
       }
       if (rockHeights) {

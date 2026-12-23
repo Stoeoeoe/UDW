@@ -1,3 +1,4 @@
+import { levelCellsOf } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import { deserializeMap, serializeMap } from './mapMigration';
 import { brushRockHeights, brushRockVegetation, groundTexels, levelRockHeights, smoothRockHeights, storeRockHeights } from './rockHeights';
@@ -77,7 +78,7 @@ describe('rock heights', () => {
   it('grows from the ground, full across the hard core and fading to none at the edge', () => {
     // Two tiles, the west at level 0 and the east at level 1: 8 by 4 cells.
     const relief = { ...createFlatRelief(2, 1), rockHeights: new Array(32).fill(0), rockTypes: new Array<string>(32).fill('') };
-    relief.levels[1] = 1;
+    relief.levelCells = levelCellsOf([0, 1], 2, 1);
     const ground = groundTexels(relief, 2, 1);
     expect([ground[0], ground[4]]).toEqual([0, 16]);
     const exact = Float32Array.from(relief.rockHeights);
@@ -104,7 +105,7 @@ describe('rock heights', () => {
 
   it('lowers rock and takes it away once it reaches the ground', () => {
     const relief = { ...createFlatRelief(1, 1), rockHeights: new Array(16).fill(0), rockTypes: new Array<string>(16).fill('') };
-    relief.levels[0] = 1;
+    relief.levelCells = levelCellsOf([1], 1, 1);
     relief.rockHeights[5] = 20;
     relief.rockTypes[5] = 'test:rock';
     const ground = groundTexels(relief, 1, 1);

@@ -1,3 +1,4 @@
+import { levelCellsOf } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import { buildMapGameMesh, SEA_SURFACE } from './mapGameMesh';
 import { testMap } from './buildings/mapPlacement.fixture';
@@ -21,7 +22,7 @@ function threeTiles() {
     groundWeights: { materials: [{ terrainId: 'sand', weights: sand }, { terrainId: 'grass', weights: grass }] },
   };
   const map = { ...testMap('test:row', [ground]), width: 3, height: 1 };
-  map.relief = { levels: [-1, 0, 1], slopes: [0, 0, 0], ladders: [] };
+  map.relief = { levelCells: levelCellsOf([-1, 0, 1], 3, 1), slopes: [0, 0, 0], ladders: [] };
   return map;
 }
 

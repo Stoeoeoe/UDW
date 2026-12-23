@@ -1,3 +1,4 @@
+import { levelCellsOf } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import { cliffLines, groundLevels, type CliffLine } from './cliffLine';
 import type { MapRelief } from '../types/schema';
@@ -6,7 +7,7 @@ const SIZE = 10;
 /** A square map whose level at each tile `level` gives, rows from the south. */
 function reliefOf(level: (x: number, y: number) => number): MapRelief {
   const levels = Array.from({ length: SIZE * SIZE }, (_, tile) => level(tile % SIZE, Math.floor(tile / SIZE)));
-  return { levels, slopes: levels.map(() => 0), ladders: [] };
+  return { levelCells: levelCellsOf(levels, SIZE, SIZE), slopes: levels.map(() => 0), ladders: [] };
 }
 const lines = (relief: MapRelief) => cliffLines(SIZE, SIZE, relief);
 const points = (all: CliffLine[]) => all.flat();

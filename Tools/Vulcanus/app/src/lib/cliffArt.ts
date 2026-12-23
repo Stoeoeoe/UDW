@@ -3,6 +3,7 @@ import type { GroundArt } from './groundPaint';
 import type { MapRelief } from '../types/schema';
 import { CLIFF_PIXELS, cliffLines, type CliffLine, type TileArea } from './cliffLine';
 import { fractalNoise, lattice } from './rockMesh';
+import { tileLevels } from './reliefCells';
 import type { RockType } from './rockTypes';
 
 /**
@@ -63,7 +64,7 @@ function squareTiles(width: number, height: number, sx: number, sy: number, top:
   ];
 }
 
-const highest = (relief: MapRelief) => relief.levels.reduce((top, level) => Math.max(top, level), 0) + 1;
+const highest = (relief: MapRelief) => relief.levelCells.reduce((top, level) => Math.max(top, level), 0) + 1;
 
 /** Paints the screen square `sx, sy` (in squares from the south-west); `typeOf` gives each line its rock. */
 export function paintCliffSquare(
@@ -639,13 +640,14 @@ function squareSources(width: number, height: number, relief: MapRelief, [x0, y0
   // The line beside a tile also follows the tiles two further out.
   const [left, bottom] = [Math.max(x0 - 2, 0), Math.max(y0 - 2, 0)];
   const [right, above] = [Math.min(x1 + 2, width), Math.min(y1 + 2, height)];
+  const levels = tileLevels(relief, width);
   const tiles: number[] = [];
   let even = true;
   for (let row = bottom; row < above; row++)
     for (let column = left; column < right; column++) {
       const tile = row * width + column;
-      const level = relief.levels[tile];
-      even &&= relief.slopes[tile] === 0 && Math.max(level, 0) === Math.max(relief.levels[bottom * width + left], 0);
+      const level = levels[tile];
+      even &&= relief.slopes[tile] === 0 && Math.max(level, 0) === Math.max(levels[bottom * width + left], 0);
       tiles.push(level, relief.slopes[tile]);
     }
   if (even) return null;

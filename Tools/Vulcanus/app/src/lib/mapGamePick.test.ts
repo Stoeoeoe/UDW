@@ -1,3 +1,4 @@
+import { levelCellsOf } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildMapGameMesh, surfaceHeight } from './mapGameMesh';
@@ -7,7 +8,7 @@ import { testMap } from './buildings/mapPlacement.fixture';
 // One column of four tiles from the south: sea, a level-0 tile, a level-2 tile, then a level-0 tile behind it.
 function column() {
   const map = { ...testMap('test:column', []), width: 1, height: 4 };
-  map.relief = { levels: [-1, 0, 2, 0], slopes: [0, 0, 0, 0], ladders: [] };
+  map.relief = { levelCells: levelCellsOf([-1, 0, 2, 0], 1, 4), slopes: [0, 0, 0, 0], ladders: [] };
   return map;
 }
 

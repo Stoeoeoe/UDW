@@ -1,6 +1,8 @@
 import type { Layer, MapCollision, MapRelief } from '../types/schema';
 import { heightAt, isCliffEdge, isCliffShore, islandSlope } from './islandRelief';
 import { bresenhamLine, circularBrush } from './algorithms';
+import { CELLS_PER_TILE } from './groundWeights';
+import { tileCells, tileLevels } from './reliefCells';
 
 type Cell = { x: number; y: number };
 export type RampDirection = 'north' | 'east' | 'west';
@@ -24,7 +26,7 @@ export function createElevationLayer(layers: readonly Layer[]): Layer {
 
 export function createFlatRelief(width: number, height: number): MapRelief {
   return {
-    levels: Array(width * height).fill(0),
+    levelCells: Array(width * height * CELLS_PER_TILE ** 2).fill(0),
     slopes: Array(width * height).fill(0),
     ladders: [],
   };
@@ -33,20 +35,20 @@ export function createFlatRelief(width: number, height: number): MapRelief {
 export function validateMapRelief(relief: MapRelief, width: number, height: number, mapId: string) {
   const count = width * height;
   if (
-    !Array.isArray(relief.levels) ||
-    relief.levels.length !== count ||
+    !Array.isArray(relief.levelCells) ||
+    relief.levelCells.length !== count * CELLS_PER_TILE ** 2 ||
     !Array.isArray(relief.slopes) ||
     relief.slopes.length !== count ||
     !Array.isArray(relief.ladders)
   ) {
-    throw new Error(`Map '${mapId}' needs a level and slope for each tile and a ladder list.`);
+    throw new Error(`Map '${mapId}' needs ground levels on every cell, a slope for each tile and a ladder list.`);
   }
   if (relief.moisture !== undefined && (!Array.isArray(relief.moisture) || relief.moisture.length !== count
     || relief.moisture.some((value) => !(value >= 0 && value <= 1)))) {
     throw new Error(`Map '${mapId}' needs one moisture value from 0 to 1 per tile.`);
   }
   if (
-    relief.levels.some((level) => !Number.isSafeInteger(level)) ||
+    relief.levelCells.some((level) => !Number.isSafeInteger(level)) ||
     relief.slopes.some(
       (slope) => !Number.isInteger(slope) || slope < 0 || slope > islandSlope.risesWest,
     ) ||
@@ -83,11 +85,11 @@ function clearRamp(relief: MapRelief, width: number, cell: number) {
 }
 
 export function ladderFits(relief: MapRelief, width: number, { x, y }: Cell) {
-  if (x <= 0 || x >= width - 1 || (y + 2) * width + x >= relief.levels.length) return false;
+  const levels = tileLevels(relief, width);
+  if (x <= 0 || x >= width - 1 || (y + 2) * width + x >= levels.length) return false;
   const foot = y * width + x;
-  const level = relief.levels[foot];
-  const flatAt = (cell: number, at: number) =>
-    relief.levels[cell] === at && relief.slopes[cell] === islandSlope.flat;
+  const level = levels[foot];
+  const flatAt = (cell: number, at: number) => levels[cell] === at && relief.slopes[cell] === islandSlope.flat;
   return (
     level >= 0 &&
     [foot - 1, foot, foot + 1].every((cell) => flatAt(cell, level)) &&
@@ -106,19 +108,46 @@ export function paintElevation(
   radius: number,
   level: number,
 ) {
+  const levels = tileLevels(relief, width);
+  const cells = relief.levelCells.slice();
   let changed = false;
   for (const point of bresenhamLine(from.x, from.y, to.x, to.y)) {
     for (const { x, y } of circularBrush(point.x, point.y, radius + 1)) {
       if (x < 0 || x >= width || y < 0 || y >= height) continue;
       const cell = y * width + x;
-      if (relief.levels[cell] < 0 || relief.levels[cell] === level) continue;
+      const own = tileCells(width, height, cell);
+      if (levels[cell] < 0 || own.every((at) => cells[at] === level)) continue;
       clearRamp(relief, width, cell);
-      relief.levels[cell] = level;
+      for (const at of own) cells[at] = level;
       changed = true;
     }
   }
+  if (changed) relief.levelCells = cells;
   if (changed) relief.ladders = relief.ladders.filter((foot) => ladderFits(relief, width, foot));
   return changed;
+}
+
+/** Gives all of each tile's cells one level: a ramp or a ladder stands on whole tiles. */
+function evenTiles(relief: MapRelief, width: number, tiles: readonly (readonly [tile: number, level: number])[]) {
+  const height = relief.levelCells.length / (width * CELLS_PER_TILE ** 2);
+  const cells = relief.levelCells.slice();
+  for (const [tile, level] of tiles) for (const at of tileCells(width, height, tile)) cells[at] = level;
+  relief.levelCells = cells;
+}
+
+/** Adds a ladder where it fits. */
+export function placeElevationLadder(relief: MapRelief, width: number, foot: Cell) {
+  if (!ladderFits(relief, width, foot)) return false;
+  relief.ladders = [...relief.ladders, foot];
+  const levels = tileLevels(relief, width);
+  evenTiles(relief, width, ladderTiles(width, foot).map((tile) => [tile, levels[tile]]));
+  return true;
+}
+
+/** The tiles a ladder needs as they are: its foot's row, the row above and the tile behind the ladder's top. */
+function ladderTiles(width: number, { x, y }: Cell) {
+  const foot = y * width + x;
+  return [foot - 1, foot, foot + 1, foot + width - 1, foot + width, foot + width + 1, foot + 2 * width];
 }
 
 export function placeElevationRamp(
@@ -132,29 +161,31 @@ export function placeElevationRamp(
   if (dx && (x - dx < 0 || x - dx >= width || x + dx < 0 || x + dx >= width)) return false;
   const cell = y * width + x;
   const north = direction === 'north';
-  const level = relief.levels[cell];
+  const levels = tileLevels(relief, width);
+  const level = levels[cell];
   const low = north ? cell - width : cell - dx;
   const high = north ? cell + 2 * width : cell + dx;
   const upper = cell + width;
   if (
     level < 0 ||
     relief.slopes[cell] !== islandSlope.flat ||
-    relief.levels[low] !== level ||
+    levels[low] !== level ||
     relief.slopes[low] !== islandSlope.flat ||
-    relief.levels[high] !== level + 1 ||
+    levels[high] !== level + 1 ||
     relief.slopes[high] !== islandSlope.flat ||
     (north &&
       (relief.slopes[upper] !== islandSlope.flat ||
-        ![level, level + 1].includes(relief.levels[upper])))
+        ![level, level + 1].includes(levels[upper])))
   )
     return false;
   if (north) {
     relief.slopes[cell] = islandSlope.risesNorthLower;
     relief.slopes[upper] = islandSlope.risesNorthUpper;
-    relief.levels[upper] = level;
   } else {
     relief.slopes[cell] = direction === 'east' ? islandSlope.risesEast : islandSlope.risesWest;
   }
+  evenTiles(relief, width, north ? [[low, level], [cell, level], [upper, level], [high, level + 1]]
+    : [[low, level], [cell, level], [high, level + 1]]);
   relief.ladders = relief.ladders.filter((ladder) => ladderFits(relief, width, ladder));
   return true;
 }
@@ -175,7 +206,8 @@ export function mapCliffEdges(
   height: number,
   showLadderCliffs = false,
 ) {
-  const { levels, slopes, ladders } = relief;
+  const { slopes, ladders } = relief;
+  const levels = tileLevels(relief, width);
   const surface = {
     width,
     elevation: levels,

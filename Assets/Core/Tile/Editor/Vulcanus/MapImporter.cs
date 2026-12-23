@@ -472,8 +472,9 @@ namespace Core.Tile.Editor.Vulcanus
         internal static void ImportRelief(VulcanusImportedMap map, MapReliefDto relief, string mapId, int width, int height)
         {
             var cells = width * height;
-            if (relief.Levels == null || relief.Levels.Count != cells || relief.Slopes == null || relief.Slopes.Count != cells)
-                throw new InvalidOperationException($"Map '{mapId}' needs relief levels and slopes for all {cells} tiles.");
+            if (relief.Slopes == null || relief.Slopes.Count != cells)
+                throw new InvalidOperationException($"Map '{mapId}' needs relief slopes for all {cells} tiles.");
+            var levels = TileLevels(relief.LevelCells, mapId, width, height);
             var slopes = new TileSlope[cells];
             for (var i = 0; i < cells; i++)
             {
@@ -489,7 +490,32 @@ namespace Core.Tile.Editor.Vulcanus
                     throw new InvalidOperationException($"Map '{mapId}' has a ladder at {foot.x},{foot.y} with no tile above it.");
             if (relief.Moisture != null && (relief.Moisture.Count != cells || relief.Moisture.Exists(value => !(value >= 0 && value <= 1))))
                 throw new InvalidOperationException($"Map '{mapId}' needs one moisture value from 0 to 1 per tile.");
-            map.SetRelief(relief.Levels.ToArray(), slopes, ladders, relief.Moisture?.ToArray());
+            map.SetRelief(levels, slopes, ladders, relief.Moisture?.ToArray());
+        }
+
+        /// <summary>Each tile's level, from the south-west: the one most of its cells have, the lower on a tie.</summary>
+        private static int[] TileLevels(LevelCellsDto levelCells, string mapId, int width, int height)
+        {
+            const int perTile = 4;
+            var cellsWide = width * perTile;
+            var cells = new int[cellsWide * height * perTile];
+            var filled = 0;
+            var rle = levelCells?.CellsPerTile == perTile ? levelCells.Rle : null;
+            for (var i = 0; rle != null && i + 1 < rle.Count; i += 2)
+                for (var run = 0; run < rle[i + 1] && filled <= cells.Length; run++, filled++)
+                    if (filled < cells.Length) cells[filled] = rle[i];
+            if (filled != cells.Length)
+                throw new InvalidOperationException($"Map '{mapId}' needs relief level cells for all {width * height} tiles at {perTile}x{perTile} per tile.");
+            var levels = new int[width * height];
+            var own = new int[perTile * perTile];
+            for (var tile = 0; tile < levels.Length; tile++)
+            {
+                var column = tile % width * perTile;
+                var row = (height - 1 - tile / width) * perTile;
+                for (var at = 0; at < own.Length; at++) own[at] = cells[(row + at / perTile) * cellsWide + column + at % perTile];
+                levels[tile] = own.GroupBy(level => level).OrderByDescending(group => group.Count()).ThenBy(group => group.Key).First().Key;
+            }
+            return levels;
         }
 
         // ── Location data ─────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { levelCellsOf, tileLevels } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import { CLIFF_SQUARE, CliffSquares, paintCliffSquare, type CliffRock } from './cliffArt';
 import { TEST_ROCK_TYPE } from './rockType.fixture';
@@ -10,7 +11,7 @@ const ROCK: CliffRock = { type: TEST_ROCK_TYPE, detail: { width: 4, height: 4, r
 function relief(top: number): MapRelief {
   const levels = Array.from({ length: WIDTH * HEIGHT }, (_, tile) =>
     Math.floor(tile / WIDTH) >= 8 + Math.floor((tile % WIDTH) / 9) ? top : 0);
-  return { levels, slopes: levels.map(() => 0), ladders: [] };
+  return { levelCells: levelCellsOf(levels, WIDTH, HEIGHT), slopes: levels.map(() => 0), ladders: [] };
 }
 const paint = (of: MapRelief, width: number, sx: number) =>
   paintCliffSquare(width, HEIGHT, of, sx, 0, () => ROCK);
@@ -27,7 +28,8 @@ describe('cliff art', () => {
   it('paints a square the same whether the map ends beside it or goes on', () => {
     const wide = relief(1);
     // The same ground cut off two squares’ width to the east.
-    const cut = { ...wide, levels: wide.levels.filter((_, tile) => tile % WIDTH < 32), slopes: new Array(32 * HEIGHT).fill(0) };
+    const west = tileLevels(wide, WIDTH).filter((_, tile) => tile % WIDTH < 32);
+    const cut = { ...wide, levelCells: levelCellsOf(west, 32, HEIGHT), slopes: new Array(32 * HEIGHT).fill(0) };
     expect(paint(cut, 32, 0).pixels).toEqual(paint(wide, WIDTH, 0).pixels);
   });
 
@@ -46,9 +48,9 @@ describe('cliff art', () => {
     const squares = new CliffSquares();
     const before = relief(1);
     const [first] = squares.update(WIDTH, HEIGHT, before, ROCK);
-    const levels = [...before.levels];
+    const levels = [...tileLevels(before, WIDTH)];
     levels[20 * WIDTH + 40] = 0;
-    const [again] = squares.update(WIDTH, HEIGHT, { ...before, levels }, ROCK);
+    const [again] = squares.update(WIDTH, HEIGHT, { ...before, levelCells: levelCellsOf(levels, WIDTH, HEIGHT) }, ROCK);
     expect(again).toBe(first);
     squares.dispose();
   });

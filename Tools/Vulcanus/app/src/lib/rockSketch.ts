@@ -3,6 +3,7 @@ import type { Map as GameMap } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { SEA_SURFACE, surfaceHeight } from './mapGameMesh';
 import { groundTexels, TEXELS_PER_TILE } from './rockHeights';
+import { tileLevels } from './reliefCells';
 import { ROCK_GRID, rockHeightAt, rockSurface } from './rockMesh';
 import { mountainsOf, touchedMountains, type Mountains } from './rockMountains';
 import type { RockType } from './rockTypes';
@@ -55,7 +56,7 @@ export function sketchRock(map: GameMap, finishedMap: GameMap, rockTypes: readon
             continue;
           }
           const tile = Math.floor(cy / CELLS_PER_TILE) * width + Math.floor(cx / CELLS_PER_TILE);
-          foot += relief.levels[tile] < 0 ? SEA_SURFACE : ground[cell] / TEXELS_PER_TILE;
+          foot += tileLevels(relief, width)[tile] < 0 ? SEA_SURFACE : ground[cell] / TEXELS_PER_TILE;
           feet++;
         }
       corners[row * side + column] = feet ? foot / feet : rock / rocks;

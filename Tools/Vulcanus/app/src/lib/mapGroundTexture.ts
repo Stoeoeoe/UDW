@@ -7,6 +7,7 @@ import {
 import { WATER_SEA, waterCells } from './mapGameMesh';
 import { rockFootprint, rockSurface } from './rockMesh';
 import { getWaterBitmap } from './waterMaskCache';
+import { tileLevels } from './reliefCells';
 
 /**
  * Tiles repainted around a changed tile: sand rounding, outline smoothing and blends reach this far, and so do a pond's
@@ -63,13 +64,14 @@ export class MapGroundTexture {
     if (map.width !== this.width || map.height !== this.height) throw new Error('The ground texture is for another map size.');
     // A map without painted heights is flat ground at level 0.
     const flat = new Array<number>(map.width * map.height).fill(0);
-    const relief = map.relief ?? { levels: flat, slopes: flat, ladders: [] };
+    const relief = map.relief ?? { slopes: flat, ladders: [], moisture: undefined };
+    const levels = map.relief ? tileLevels(map.relief, map.width) : flat;
     const ground = map.layers.find((layer) => usesGroundWeights(map, layer))?.groundWeights?.materials ?? [];
     const rock = rockSurface(map);
     const next: Painted = {
       map,
       palette,
-      levels: [...relief.levels],
+      levels: [...levels],
       slopes: [...relief.slopes],
       moisture: [...(relief.moisture ?? [])],
       ladders: JSON.stringify(relief.ladders),
@@ -77,7 +79,7 @@ export class MapGroundTexture {
       water: waterCells(map, tileSize),
       ponds: this.ponds(map),
       roads: groundRoads(map.spatialPrimitives?.paths ?? [], map.height),
-      rock: rock && relief.levels.some((level) => level < 0) ? rockFootprint(rock, map.width, map.height) : null,
+      rock: rock && levels.some((level) => level < 0) ? rockFootprint(rock, map.width, map.height) : null,
     };
     const block: GroundBlock | null = this.sketched.size ? [0, 0, this.width, this.height] : this.changedBlock(this.painted, next);
     const before = this.painted;
@@ -102,7 +104,7 @@ export class MapGroundTexture {
       && before.levels.every((level, tile) => level === next.levels[tile] && before.slopes[tile] === next.slopes[tile]);
     if (!sameRelief) this.shore = groundShore(source, palette);
     groundPainter(source, palette, this.shore).paint(this.pixels, x, y, wide, high);
-    this.paintWater(next, block, relief.levels);
+    this.paintWater(next, block, levels);
     this.texture.needsUpdate = true;
     return block;
   }

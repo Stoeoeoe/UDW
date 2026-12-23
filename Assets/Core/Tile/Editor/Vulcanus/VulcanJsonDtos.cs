@@ -225,13 +225,20 @@ namespace Core.Tile.Editor.Vulcanus
     internal class MapReliefDto
     {
         [JsonProperty("moisture")] public List<float> Moisture { get; set; }
-        [JsonProperty("levels")] public List<int> Levels { get; set; }
+        [JsonProperty("levelCells")] public LevelCellsDto LevelCells { get; set; }
         [JsonProperty("slopes")] public List<int> Slopes { get; set; }
         [JsonProperty("ladders")] public List<ReliefTileDto> Ladders { get; set; }
         /// <summary>Present when the map has rock, which comes to Unity as its bake (<c>baked/&lt;map&gt;/rock.vrock</c>).</summary>
         [JsonProperty("rockHeights")] public JToken RockHeights { get; set; }
         /// <summary>Present when the map has standalone rock pieces baked into <c>rock.vrock</c>.</summary>
         [JsonProperty("rockPieces")] public JToken RockPieces { get; set; }
+    }
+
+    /// <summary>Ground levels at 4x4 cells per tile, row-major from the north-west, as [level, run, ...] runs.</summary>
+    internal class LevelCellsDto
+    {
+        [JsonProperty("cellsPerTile")] public int CellsPerTile { get; set; }
+        [JsonProperty("rle")] public List<int> Rle { get; set; } = new();
     }
 
     internal class ReliefTileDto

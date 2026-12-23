@@ -1,3 +1,4 @@
+import { levelCellsOf } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildTerrainMarks, ladderPreview, rampPreview } from './mapGameMarks';
@@ -6,7 +7,7 @@ import { testMap } from './buildings/mapPlacement.fixture';
 // Three tiles wide and four deep: the south two rows at level 0, the north two at level 1.
 function step() {
   const map = { ...testMap('test:step', []), width: 3, height: 4 };
-  map.relief = { levels: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], slopes: new Array(12).fill(0), ladders: [] };
+  map.relief = { levelCells: levelCellsOf([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], 3, 4), slopes: new Array(12).fill(0), ladders: [] };
   return map;
 }
 

@@ -39,6 +39,7 @@ import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
 import { stampSource, stampTiles, type StampSource } from '../../../lib/mapStamps';
 import { CELLS_PER_TILE, FULL_WEIGHT } from '../../../lib/groundWeights';
 import { isRockBrush } from '../../../lib/rockHeights';
+import { tileLevels } from '../../../lib/reliefCells';
 import {
   footprintCollisionCells,
   placementOrigin,
@@ -1461,7 +1462,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
           x >= width ||
           y < 0 ||
           y >= height ||
-          relief.levels[(height - 1 - y) * width + x] < 0
+          tileLevels(relief, width)[(height - 1 - y) * width + x] < 0
         )
           continue;
         hoverGraphics.rect(x * tileSize, y * tileSize, tileSize, tileSize);

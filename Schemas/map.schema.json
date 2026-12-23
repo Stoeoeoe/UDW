@@ -535,19 +535,24 @@
     },
     "MapRelief": {
       "type": "object",
-      "description": "Ground shape edited by the Elevation layer and populated by island baking. Levels and slopes hold one entry per tile at y * width + x, where y = 0 is the southern row (the reverse of layer rows). One level is one tile of cliff.",
-      "required": ["levels", "slopes", "ladders"],
+      "description": "Ground shape edited by the Elevation layer and populated by island baking. Slopes hold one entry per tile at y * width + x, where y = 0 is the southern row (the reverse of layer rows); ground levels are stored per cell. One level is one tile of cliff.",
+      "required": ["levelCells", "slopes", "ladders"],
       "additionalProperties": false,
       "properties": {
         "moisture": {
           "type": "array",
-          "description": "Island bake moisture per tile, in the same order as levels.",
+          "description": "Island bake moisture per tile, in the same order as slopes.",
           "items": { "type": "number", "minimum": 0, "maximum": 1 }
         },
-        "levels": {
-          "type": "array",
-          "description": "Ground level per tile; negative values are water depth.",
-          "items": { "type": "integer" }
+        "levelCells": {
+          "type": "object",
+          "description": "Ground level per cell, at 4x4 cells per tile, row-major from the north-west like the ground weights and rock heights, as [level, run, level, run, ...] runs; negative is water depth. A tile's level is the one most of its cells have, the lower one on a tie; a cliff runs through a tile whose cells differ.",
+          "required": ["cellsPerTile", "rle"],
+          "additionalProperties": false,
+          "properties": {
+            "cellsPerTile": { "const": 4 },
+            "rle": { "type": "array", "items": { "type": "integer" } }
+          }
         },
         "slopes": {
           "type": "array",

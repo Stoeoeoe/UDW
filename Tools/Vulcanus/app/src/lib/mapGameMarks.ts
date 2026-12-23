@@ -4,6 +4,7 @@ import { circularBrush } from './algorithms';
 import { ladderFits, placeElevationRamp, type RampDirection } from './mapElevation';
 import { surfaceHeight } from './mapGameMesh';
 import { isRockBrush } from './rockHeights';
+import { tileLevels } from './reliefCells';
 
 const LIFT = 0.03;
 
@@ -71,7 +72,7 @@ function tilePoints(map: GameMap, points: readonly Point[], tileSize: number): P
 
 /** The ladder's rails and rungs on the wall north of its foot tile, from the foot's level one level up. */
 function ladderSegments(relief: MapRelief, width: number, foot: { x: number; y: number }, segments: THREE.Vector3[]) {
-  const base = relief.levels[foot.y * width + foot.x];
+  const base = tileLevels(relief, width)[foot.y * width + foot.x];
   const z = -(foot.y + 1) + LIFT;
   const [left, right] = [foot.x + 0.25, foot.x + 0.75];
   segments.push(new THREE.Vector3(left, base, z), new THREE.Vector3(left, base + 1, z));
@@ -149,7 +150,7 @@ export function levelBrushReach(map: GameMap, tile: { x: number; y: number }, ra
   const positions: number[] = [];
   const northOf = height - 1 - tile.y;
   for (const { x, y } of circularBrush(tile.x, northOf, radius + 1)) {
-    if (x < 0 || x >= width || y < 0 || y >= height || !relief || relief.levels[y * width + x] < 0) continue;
+    if (x < 0 || x >= width || y < 0 || y >= height || !relief || tileLevels(relief, width)[y * width + x] < 0) continue;
     const corners = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([cx, cn]) => {
       // Corners just inside the tile, so a ramp's slope or a wall's foot doesn't pull them off its top.
       const [px, north] = [cx + (cx === x ? 1e-3 : -1e-3), cn + (cn === y ? 1e-3 : -1e-3)];

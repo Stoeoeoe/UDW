@@ -106,7 +106,7 @@ describe('mapMigration', () => {
       baseTilesetId: 'base:village',
       tilesetRefs: ['base:village'],
       relief: {
-        levels: new Array(64).fill(-1),
+        levelCells: new Array(64 * 16).fill(-1),
         slopes: new Array(64).fill(0),
         ladders: [],
         rockPieces: [

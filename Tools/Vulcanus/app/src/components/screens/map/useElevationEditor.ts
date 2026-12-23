@@ -6,12 +6,13 @@ import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { islandSlope } from '../../../lib/islandRelief';
 import {
   eraseElevationAccess,
-  ladderFits,
+  placeElevationLadder,
   mapCliffEdges,
   paintElevation,
   placeElevationRamp,
 } from '../../../lib/mapElevation';
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
+import { tileLevels } from '../../../lib/reliefCells';
 import {
   brushRockHeights,
   brushRockVegetation,
@@ -287,8 +288,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           break;
         case 'elevationLadder':
           if (next.ladders.some((foot) => foot.x === cell.x && foot.y === cell.y)) break;
-          if (ladderFits(next, width, cell)) {
-            next.ladders.push(cell);
+          if (placeElevationLadder(next, width, cell)) {
             state.commitElevation(current.id, selected.id, relief, next);
           } else {
             toast({
@@ -345,7 +345,7 @@ function drawElevation(
 ) {
   if (editing) {
     const palette = [0x89ac6a, 0xe2c45d, 0xf69c54, 0xec7777, 0xbda4eb];
-    relief.levels.forEach((level, index) => {
+    tileLevels(relief, width).forEach((level, index) => {
       const x = (index % width) * size;
       const y = (height - 1 - Math.floor(index / width)) * size;
       const color = level < 0 ? 0x59a5ed : palette[level % palette.length];

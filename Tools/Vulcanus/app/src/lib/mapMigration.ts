@@ -41,6 +41,7 @@ import {
   type WireRockTypes,
   type WireRockVegetation,
 } from './rockHeights';
+import { decodeLevelCells, encodeLevelCells, type WireLevelCells } from './reliefCells';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
 
@@ -155,7 +156,8 @@ type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
   groundWeights?: WireGroundWeights;
 };
 
-type WireRelief = Omit<MapRelief, 'rockHeights' | 'rockTypes' | 'rockVegetation'> & {
+type WireRelief = Omit<MapRelief, 'levelCells' | 'rockHeights' | 'rockTypes' | 'rockVegetation'> & {
+  levelCells: WireLevelCells;
   rockHeights?: WireRockHeights;
   rockTypes?: WireRockTypes;
   rockVegetation?: WireRockVegetation;
@@ -251,7 +253,8 @@ function validateRockPieces(pieces: unknown, mapId: string): RockPiece[] {
 
 function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
   if (!relief) return undefined;
-  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...ground } = relief;
+  const { levelCells, rockHeights, rockTypes, rockVegetation, rockPieces, ...rest } = relief;
+  const ground = { ...rest, levelCells: encodeLevelCells(levelCells) };
   const hasRock = rockHeights?.some((height) => height > 0);
   const hasVeg = rockVegetation?.some((value) => value !== 1);
   const hasPieces = !!rockPieces && rockPieces.length > 0;
@@ -271,10 +274,11 @@ function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
 
 function decodeRelief(raw: WireRelief | undefined, width: number, height: number, id: string): MapRelief | undefined {
   if (!raw) return undefined;
-  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...rest } = raw;
+  const { levelCells, rockHeights, rockTypes, rockVegetation, rockPieces, ...stored } = raw;
   if (!rockHeights !== !rockTypes) {
     throw new Error(`Map '${id}' needs rock types with its rock heights, and only then.`);
   }
+  const rest = { ...stored, levelCells: decodeLevelCells(levelCells, width, height, id) };
   let relief: MapRelief;
   if (rockHeights) {
     const heights = decodeRockHeights(rockHeights, width, height, id);

@@ -10,7 +10,7 @@ function ridge(id = 'test:ridge'): GameMap {
   const map = { ...testMap(id, []), width: 8, height: 4 };
   map.layers = [createElevationLayer([])];
   map.relief = { ...createFlatRelief(8, 4), rockHeights: new Array(8 * 4 * 16).fill(0) };
-  map.relief.levels.fill(1);
+  map.relief.levelCells = map.relief.levelCells.map(() => 1);
   for (let row = 0; row < 16; row++)
     for (let column = 0; column < 32; column++) map.relief.rockHeights![row * 32 + column] = Math.round(column * 4 * 1.2);
   map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
@@ -67,7 +67,7 @@ describe('the ragged rock surface', () => {
     const map = { ...testMap('test:sea-rock', []), width: 8, height: 8 };
     map.layers = [createElevationLayer([])];
     map.relief = { ...createFlatRelief(8, 8), rockHeights: new Array(8 * 8 * 16).fill(0) };
-    map.relief.levels.fill(-1);
+    map.relief.levelCells = map.relief.levelCells.map(() => -1);
     for (let row = 12; row < 20; row++) for (let column = 12; column < 20; column++) map.relief.rockHeights![row * 32 + column] = 48;
     map.relief.rockTypes = rockTypesFor(map.relief.rockHeights!);
     const rock = rockSurface(map)!;

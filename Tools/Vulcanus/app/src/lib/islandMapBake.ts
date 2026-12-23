@@ -29,6 +29,7 @@ import { roadConnectionKey } from './islandTrailEndpoints';
 import { islandSiteScenery, isIslandSceneryObject } from './islandSiteScenery';
 import { groundWeightsFromTerrain } from './groundWeights';
 import { decodeRockHeights, decodeRockTypes, decodeRockVegetation } from './rockHeights';
+import { levelCellsOf } from './reliefCells';
 
 const islandBakeSurfaces = {
   sea: { label: 'Open water', suggested: ['sea', 'water', 'lakewater'] },
@@ -402,7 +403,7 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
   }
 
   const relief = elevation && {
-    levels: [...elevation],
+    levelCells: levelCellsOf(elevation, width, height),
     moisture: islandGroundMoisture(width, height, candidate.provenance.seed),
     slopes: [...candidate.slopes!],
     ladders: candidate.ladders!.map(({ x, y }) => ({ x, y })),

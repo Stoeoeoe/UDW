@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { levelCellsOf } from './reliefCells';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Building } from '../types/building';
@@ -307,7 +308,7 @@ describe('baking a curated Wilderness Island', () => {
     // Outdoor maps drop legacy baked cliff collision rectangles; runtime terrain owns cliff collision.
     expect(roundTrip.spatialPrimitives!.collisions).toBeUndefined();
     expect(roundTrip.relief).toMatchObject({
-      levels: candidate.elevation,
+      levelCells: levelCellsOf(candidate.elevation!, candidate.width, candidate.height),
       slopes: candidate.slopes,
       ladders: candidate.ladders,
     });

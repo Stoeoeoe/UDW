@@ -20,6 +20,7 @@ import { CliffSquares } from '../src/lib/cliffArt';
 import { buildRockGeometry } from '../src/lib/rockArt';
 import { decodeRockHeights, decodeRockTypes, decodeRockVegetation, TEXELS_PER_TILE } from '../src/lib/rockHeights';
 import { rockSurface } from '../src/lib/rockMesh';
+import { tileLevels } from '../src/lib/reliefCells';
 import { buildRockPieces } from '../src/lib/rockPieces';
 import { RockBaker } from '../src/components/screens/map/bakeRock';
 import { useTerrainStore } from '../src/store/useTerrainStore';
@@ -309,7 +310,7 @@ async function renderOutdoor(map, palette, project, terrainTypes, pixelsPerTile 
       disposables.push(bakedPiece.geometry, bakedPiece.texture, mat);
     }
 
-    const topLevel = Math.max(0, ...(map.relief?.levels ?? [0]));
+    const topLevel = Math.max(0, ...(map.relief ? tileLevels(map.relief, map.width) : [0]));
     const screenHeight = map.height + topLevel + 4;
     const widthPx = Math.round(map.width * pixelsPerTile);
     const heightPx = Math.round(screenHeight * pixelsPerTile);

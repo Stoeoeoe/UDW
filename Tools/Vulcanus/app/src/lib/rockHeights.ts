@@ -1,4 +1,5 @@
 import type { MapRelief } from '../types/schema';
+import { tileLevels } from './reliefCells';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 
@@ -108,13 +109,14 @@ export function groundTexels(relief: MapRelief, width: number, height: number): 
   const cellsWide = width * CELLS_PER_TILE;
   const cellsHigh = height * CELLS_PER_TILE;
   const ground = new Float32Array(cellsWide * cellsHigh);
+  const levels = tileLevels(relief, width);
   for (let cy = 0; cy < cellsHigh; cy++)
     for (let cx = 0; cx < cellsWide; cx++) {
       const tile = (height - 1 - Math.floor(cy / CELLS_PER_TILE)) * width + Math.floor(cx / CELLS_PER_TILE);
-      if (relief.levels[tile] < 0) continue;
+      if (levels[tile] < 0) continue;
       const x = ((cx % CELLS_PER_TILE) + 0.5) / CELLS_PER_TILE;
       const y = 1 - ((cy % CELLS_PER_TILE) + 0.5) / CELLS_PER_TILE;
-      ground[cy * cellsWide + cx] = heightAt(relief.levels, relief.slopes, tile, x, y) * TEXELS_PER_TILE;
+      ground[cy * cellsWide + cx] = heightAt(levels, relief.slopes, tile, x, y) * TEXELS_PER_TILE;
     }
   return ground;
 }

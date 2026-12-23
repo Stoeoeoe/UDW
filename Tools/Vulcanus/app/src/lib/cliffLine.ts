@@ -1,12 +1,12 @@
 import type { MapRelief } from '../types/schema';
 import { heightAt } from './islandRelief';
-import { lattice, SEA_TOP } from './rockMesh';
+import { tileLevels } from './reliefCells';
+import { SEA_TOP } from './rockMesh';
 
 /**
  * Where the cliffs of a map run, and so where its ground ends: the one source of that for drawing, and later for the
  * export and collision. Flat ground of different levels meets in a line through the middles of the tile edges between
- * them, so it runs straight and diagonally, wandering a little but not where it turns. Beside ramps and ladders it
- * follows the tile edges.
+ * them, so it runs straight and diagonally. Beside ramps and ladders it follows the tile edges.
  * Everything here depends only on the tiles near a place.
  */
 export interface CliffPoint {
@@ -31,13 +31,12 @@ export type TileArea = readonly [x0: number, y0: number, x1: number, y1: number]
 
 /** Pixels of ground to a tile. */
 export const CLIFF_PIXELS = 16;
-/** How far a point of the line wanders from its place at most, each way, in tiles. */
-const WANDER = 1.75 / CLIFF_PIXELS;
 
 interface Ground {
   width: number;
   height: number;
   relief: MapRelief;
+  levels: readonly number[];
   ladderTiles: ReadonlySet<number>;
 }
 
@@ -45,14 +44,14 @@ type Point = [number, number];
 
 function groundOf(width: number, height: number, relief: MapRelief): Ground {
   const ladderTiles = new Set(relief.ladders.flatMap(({ x, y }) => [y * width + x, (y + 1) * width + x]));
-  return { width, height, relief, ladderTiles };
+  return { width, height, relief, levels: tileLevels(relief, width), ladderTiles };
 }
 
 /** The tile at a column and row; beyond the map's edge the ground goes on as it is there. */
 const tileAt = ({ width, height }: Ground, column: number, row: number) =>
   Math.min(Math.max(row, 0), height - 1) * width + Math.min(Math.max(column, 0), width - 1);
 
-const levelOf = ({ relief }: Ground, tile: number) => Math.max(relief.levels[tile], 0);
+const levelOf = ({ levels }: Ground, tile: number) => Math.max(levels[tile], 0);
 
 /** Ramps and ladders keep the cliffs beside them on the tile edges. */
 const isStraight = ({ relief, ladderTiles }: Ground, tile: number) => relief.slopes[tile] !== 0 || ladderTiles.has(tile);
@@ -63,23 +62,10 @@ const CORNERS: readonly Point[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 const cornerTiles = (ground: Ground, i: number, j: number) => CORNERS.map(([dx, dy]) => tileAt(ground, i + dx, j + dy));
 
-const isStraightCell = (ground: Ground, i: number, j: number) =>
-  cornerTiles(ground, i, j).some((tile) => isStraight(ground, tile));
-
 const sidePoint = (i: number, j: number, side: number): Point => {
   const [[ax, ay], [bx, by]] = [CORNERS[side], CORNERS[(side + 1) % 4]];
   return [i + 0.5 + (ax + bx) / 2, j + 0.5 + (ay + by) / 2];
 };
-
-/** A point of the line where it is drawn. It depends only on where it is, so lines that share it still meet. */
-function wandered(ground: Ground, [x, north]: Point): Point {
-  if (turnAt(ground, [x, north]) !== 0) return [x, north];
-  for (let i = Math.ceil(x - 1.5); i <= Math.floor(x - 0.5); i++)
-    for (let j = Math.ceil(north - 1.5); j <= Math.floor(north - 0.5); j++)
-      if (isStraightCell(ground, i, j)) return [x, north];
-  const offset = (seed: number) => lattice(Math.round(x * 4), Math.round(north * 4), seed) * WANDER;
-  return [x + offset(7001), north + offset(7002)];
-}
 
 /** The segments of a cell's line round the corners that are high: from a side to a side, high ground on the left. */
 function cellSegments(high: readonly boolean[]): [number, number][] {
@@ -157,7 +143,7 @@ export function cliffLines(width: number, height: number, relief: MapRelief, are
               point: sidePoint(i, j, side),
               owned: levelOf(ground, upper) === level,
               ramp: relief.slopes[a] !== 0 || relief.slopes[b] !== 0,
-              below: relief.levels[lower] < 0 ? SEA_TOP : relief.levels[lower],
+              below: ground.levels[lower] < 0 ? SEA_TOP : ground.levels[lower],
             };
           });
           if (straight) {
@@ -181,9 +167,9 @@ export function cliffLines(width: number, height: number, relief: MapRelief, are
           const [from, to] = ends;
           const middle: Point = [(from.point[0] + to.point[0]) / 2, (from.point[1] + to.point[1]) / 2];
           lines.push([
-            onMap(wandered(ground, from.point), level, from.below, turnAt(ground, from.point)),
-            onMap(wandered(ground, middle), level, (from.below + to.below) / 2),
-            onMap(wandered(ground, to.point), level, to.below, turnAt(ground, to.point)),
+            onMap(from.point, level, from.below, turnAt(ground, from.point)),
+            onMap(middle, level, (from.below + to.below) / 2),
+            onMap(to.point, level, to.below, turnAt(ground, to.point)),
           ]);
         }
       }
@@ -200,8 +186,8 @@ const RAMP_EDGES = [
 ] as const;
 
 /** Where a ramp's top and the ground beside it do not meet: a wall along the tile edge, sloping with the ramp. */
-function rampSides({ width, height, relief }: Ground, [x0, y0, x1, y1]: TileArea): CliffLine[] {
-  const { levels, slopes } = relief;
+function rampSides({ width, height, relief, levels }: Ground, [x0, y0, x1, y1]: TileArea): CliffLine[] {
+  const { slopes } = relief;
   const lines: CliffLine[] = [];
   const top = (tile: number, x: number, y: number) => (levels[tile] < 0 ? SEA_TOP : heightAt(levels, slopes, tile, x, y));
   for (let row = Math.max(y0, 0); row < Math.min(y1, height); row++)
@@ -249,7 +235,7 @@ export function groundLevels(width: number, height: number, relief: MapRelief, c
       const levels = tiles.map((corner) => levelOf(ground, corner));
       const straight = tiles.some((corner) => isStraight(ground, corner));
       for (const level of new Set(levels.filter((value) => value > 0))) {
-        for (const region of highRegions(ground, i, j, levels.map((value) => value >= level), straight))
+        for (const region of highRegions(i, j, levels.map((value) => value >= level), straight))
           fill(pixels, region.map(([x, north]) => [(x - column) * CLIFF_PIXELS, (north - row) * CLIFF_PIXELS]), level);
       }
     }
@@ -257,7 +243,7 @@ export function groundLevels(width: number, height: number, relief: MapRelief, c
 }
 
 /** The parts of a cell on the high side of its line, as polygons. */
-function highRegions(ground: Ground, i: number, j: number, high: readonly boolean[], straight: boolean): Point[][] {
+function highRegions(i: number, j: number, high: readonly boolean[], straight: boolean): Point[][] {
   const corner = (k: number): Point => [i + 0.5 + CORNERS[k][0], j + 0.5 + CORNERS[k][1]];
   if (straight)
     return high.flatMap((isHigh, k) => {
@@ -267,7 +253,7 @@ function highRegions(ground: Ground, i: number, j: number, high: readonly boolea
     });
   const cut = (from: number, to: number) => {
     const [a, b] = [sidePoint(i, j, from), sidePoint(i, j, to)];
-    return [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Point, b].map((point) => wandered(ground, point));
+    return [a, b];
   };
   const segments = cellSegments(high);
   if (segments.length === 2) return segments.map(([from, to]) => [...cut(from, to), corner(from)]);
