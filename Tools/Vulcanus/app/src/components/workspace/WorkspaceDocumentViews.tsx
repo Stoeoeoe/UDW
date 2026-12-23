@@ -40,7 +40,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import { WorkspaceTab } from '../../types/workspace';
 import { KitPartEditor } from '../screens/building/KitPartEditor';
-import { isOutdoorMap } from '../screens/map/outdoor/outdoorModes';
+import { isOutdoorMap } from '../../lib/outdoorMap';
 
 /** Memoized: the open editor re-renders for its own state, not for every App render. */
 export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocument({

@@ -40,8 +40,11 @@ export const MapViewportPixi: React.FC = () => {
 
   // The map is drawn on demand, at most once per frame, instead of by Pixi's ticker every frame.
   const renderQueuedRef = useRef(false);
+  // The game view covers the flat view, which then neither builds nor draws.
+  const coveredRef = useRef(false);
+  coveredRef.current = showGameView;
   const requestRender = useCallback(() => {
-    if (renderQueuedRef.current) return;
+    if (renderQueuedRef.current || coveredRef.current) return;
     renderQueuedRef.current = true;
     requestAnimationFrame(() => {
       renderQueuedRef.current = false;
@@ -316,7 +319,7 @@ export const MapViewportPixi: React.FC = () => {
 
   // Subscribe to store changes for rendering
   useEffect(() => {
-    if (!isReady) return;
+    if (!isReady || showGameView) return;
 
     // Initial render
     renderWater();
@@ -539,6 +542,7 @@ export const MapViewportPixi: React.FC = () => {
     return unsubscribe;
   }, [
     isReady,
+    showGameView,
     renderWater,
     renderWaterFlow,
     renderTiles,
@@ -689,7 +693,8 @@ export const MapViewportPixi: React.FC = () => {
         }
       }
 
-      // Tool shortcuts
+      // Tool shortcuts, unless the outdoor mode rail already took the key.
+      if (e.defaultPrevented) return;
       const state = useEditorStore.getState();
       if (state.shownMap?.layers.find((layer) => layer.id === state.selectedLayerId)?.kind === 'elevation') {
         if (e.key.toLowerCase() === 'b') state.setActiveTool('elevationBrush');

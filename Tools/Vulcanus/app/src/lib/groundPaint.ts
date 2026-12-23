@@ -152,18 +152,60 @@ function hash(x: number, y: number, seed = 0): number {
 
 /** `GroundPainter.Noise`: value noise about `size` texels across, with half as much again at half the size. */
 function noise(x: number, y: number, size: number, salt: number): number {
-  const octave = (spacing: number) => {
-    const u = f(x / spacing);
-    const v = f(y / spacing);
-    const x0 = Math.floor(u);
-    const y0 = Math.floor(v);
-    const fx = smooth(f(u - x0));
-    const fy = smooth(f(v - y0));
-    const s = (Math.imul(salt, 7919) + Math.trunc(spacing)) | 0;
-    return lerp(lerp(hash((x0 + s) | 0, y0), hash((x0 + 1 + s) | 0, y0), fx),
-      lerp(hash((x0 + s) | 0, y0 + 1), hash((x0 + 1 + s) | 0, y0 + 1), fx), fy);
-  };
-  return f(f(f(octave(size) * 2) + octave(f(size / 2))) / 3);
+  return f(f(f(octave(x, y, size, salt) * 2) + octave(x, y, f(size / 2), salt)) / 3);
+}
+
+function octave(x: number, y: number, spacing: number, salt: number): number {
+  const u = f(x / spacing);
+  const v = f(y / spacing);
+  const x0 = Math.floor(u);
+  const y0 = Math.floor(v);
+  const fx = smooth(f(u - x0));
+  const fy = smooth(f(v - y0));
+  const s = (Math.imul(salt, 7919) + Math.trunc(spacing)) | 0;
+  return lerp(lerp(hash((x0 + s) | 0, y0), hash((x0 + 1 + s) | 0, y0), fx),
+    lerp(hash((x0 + s) | 0, y0 + 1), hash((x0 + 1 + s) | 0, y0 + 1), fx), fy);
+}
+
+/** Texels of the world from `left, bottom`, rows from the south. */
+interface TexelArea { left: number; bottom: number; width: number; height: number }
+
+/** `noise` at every texel of an area, rows from the south. */
+function noiseField(area: TexelArea, size: number, salt: number): Float32Array {
+  const broad = octaveField(area, size, salt);
+  const fine = octaveField(area, f(size / 2), salt);
+  for (let i = 0; i < broad.length; i++) broad[i] = f(f(f(broad[i] * 2) + fine[i]) / 3);
+  return broad;
+}
+
+/** `octave` at every texel of an area, hashing each point of its grid once. */
+function octaveField({ left, bottom, width, height }: TexelArea, spacing: number, salt: number): Float32Array {
+  const s = (Math.imul(salt, 7919) + Math.trunc(spacing)) | 0;
+  const [firstX, firstY] = [Math.floor(f(left / spacing)), Math.floor(f(bottom / spacing))];
+  const columns = Math.floor(f((left + width - 1) / spacing)) - firstX + 2;
+  const rows = Math.floor(f((bottom + height - 1) / spacing)) - firstY + 2;
+  const grid = new Float32Array(columns * rows);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < columns; i++) grid[j * columns + i] = hash((firstX + i + s) | 0, firstY + j);
+  const gridX = new Int32Array(width);
+  const acrossX = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    const u = f((left + x) / spacing);
+    gridX[x] = Math.floor(u) - firstX;
+    acrossX[x] = smooth(f(u - Math.floor(u)));
+  }
+  const field = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const v = f((bottom + y) / spacing);
+    const row = (Math.floor(v) - firstY) * columns;
+    const fy = smooth(f(v - Math.floor(v)));
+    for (let x = 0; x < width; x++) {
+      const at = row + gridX[x];
+      const fx = acrossX[x];
+      field[y * width + x] = lerp(lerp(grid[at], grid[at + 1], fx), lerp(grid[at + columns], grid[at + columns + 1], fx), fy);
+    }
+  }
+  return field;
 }
 
 const NOISE_DECILES = [0, 0.29, 0.356, 0.409, 0.456, 0.501, 0.546, 0.593, 0.645, 0.712, 1].map(f);
@@ -440,16 +482,24 @@ function mainAt(cells: Cells, tileX: number, tileY: number): number {
   return main;
 }
 
-/** `MapTerrain.SetGroundWeights` then `RoundSandEdges`. */
-function groundCells(source: GroundSource, maps: Maps, materialOf: (terrainId: string) => number): Cells {
+/** The columns and rows of tiles from `left, bottom` up to, but not with, `right, top`. */
+interface TileArea { left: number; bottom: number; right: number; top: number }
+
+const growArea = ({ left, bottom, right, top }: TileArea, by: number, maps: Maps): TileArea => ({
+  left: Math.max(left - by, 0), bottom: Math.max(bottom - by, 0),
+  right: Math.min(right + by, maps.width), top: Math.min(top + by, maps.height),
+});
+
+/** `MapTerrain.SetGroundWeights` then `RoundSandEdges`, for the cells of an area; the cells elsewhere stay empty. */
+function groundCells(maps: Maps, used: GroundSource['weights'], usedMaterials: readonly number[], area: TileArea): Cells {
   const width = maps.width * CELLS_PER_TILE;
   const height = maps.height * CELLS_PER_TILE;
   const cells: Cells = { width, height, main: new Uint8Array(width * height), blend: new Uint8Array(width * height),
     weight: new Uint8Array(width * height) };
-  const used = source.weights.filter(({ weights }) => Array.prototype.some.call(weights, (weight: number) => weight > 0));
-  const usedMaterials = used.map(({ terrainId }) => materialOf(terrainId));
-  for (let cy = 0; cy < height; cy++)
-    for (let cx = 0; cx < width; cx++) {
+  // Rounding a tile's sand looks at the tiles around it.
+  const around = growArea(area, 1, maps);
+  for (let cy = around.bottom * CELLS_PER_TILE; cy < around.top * CELLS_PER_TILE; cy++)
+    for (let cx = around.left * CELLS_PER_TILE; cx < around.right * CELLS_PER_TILE; cx++) {
       if (levelAt(maps, Math.trunc(cx / CELLS_PER_TILE), Math.trunc(cy / CELLS_PER_TILE)) === 0) continue;
       // The weights' rows run from the north.
       const stored = (height - 1 - cy) * width + cx;
@@ -464,16 +514,17 @@ function groundCells(source: GroundSource, maps: Maps, materialOf: (terrainId: s
       if (second < 0) setCell(cells, cx, cy, usedMaterials[first]);
       else setCell(cells, cx, cy, usedMaterials[first], usedMaterials[second], used[second].weights[stored]);
     }
-  roundSandEdges(cells, maps);
+  roundSandEdges(cells, maps, area, around);
   return cells;
 }
 
 const SAND_WOBBLE = f(0.3);
 
-function roundSandEdges(cells: Cells, maps: Maps) {
+function roundSandEdges(cells: Cells, maps: Maps, area: TileArea, around: TileArea) {
   const { width, height } = maps;
   const tiles = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) tiles[y * width + x] = mainAt(cells, x, y);
+  for (let y = around.bottom; y < around.top; y++)
+    for (let x = around.left; x < around.right; x++) tiles[y * width + x] = mainAt(cells, x, y);
   const tileAt = (x: number, y: number) => tiles[clamp(y, 0, height - 1) * width + clamp(x, 0, width - 1)];
   const sandNoise = (x: number, y: number) => {
     const u = f(x / 3);
@@ -485,8 +536,8 @@ function roundSandEdges(cells: Cells, maps: Maps) {
     return lerp(lerp(hash(x0, y0), hash(x0 + 1, y0), fx), lerp(hash(x0, y0 + 1), hash(x0 + 1, y0 + 1), fx), fy);
   };
 
-  for (let cy = 0; cy < cells.height; cy++)
-    for (let cx = 0; cx < cells.width; cx++) {
+  for (let cy = area.bottom * CELLS_PER_TILE; cy < area.top * CELLS_PER_TILE; cy++)
+    for (let cx = area.left * CELLS_PER_TILE; cx < area.right * CELLS_PER_TILE; cx++) {
       const u = f(f(f(cx + 0.5) / CELLS_PER_TILE) - 0.5);
       const v = f(f(f(cy + 0.5) / CELLS_PER_TILE) - 0.5);
       const x0 = Math.floor(u);
@@ -568,18 +619,18 @@ function sourceTile(maps: Maps, x: number, y: number, level: number): number {
   return best;
 }
 
-/** `GroundPainter.MaterialAt`: the material at a texel, blends mixed by noise, ground kept to its level. */
-function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: number, weights: Float32Array, organicEdge = false): number {
+/**
+ * `GroundPainter.MaterialAt`: the material at a texel, blends mixed by noise, ground kept to its level; `edgeX, edgeY`
+ * moves where it looks, in cells.
+ */
+function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: number, weights: Float32Array,
+  edgeX = 0, edgeY = 0): number {
   const level = drawnLevel(maps, x, y, height);
   const source = sourceTile(maps, x, y, level);
   const sourceX = source % maps.width;
   const sourceY = Math.trunc(source / maps.width);
-  let u = f(f(f(x + 0.5) / TEXELS_PER_CELL) - 0.5);
-  let v = f(f(f(y + 0.5) / TEXELS_PER_CELL) - 0.5);
-  if (organicEdge) {
-    u = f(u + f(f(noise(x, y, 14, (GROUND_SEED + 1511) | 0) - f(0.5)) * f(1.7)));
-    v = f(v + f(f(noise(x, y, 14, (GROUND_SEED + 1723) | 0) - f(0.5)) * f(1.7)));
-  }
+  const u = f(f(f(f(x + 0.5) / TEXELS_PER_CELL) - 0.5) + edgeX);
+  const v = f(f(f(f(y + 0.5) / TEXELS_PER_CELL) - 0.5) + edgeY);
   const x0 = Math.floor(u);
   const y0 = Math.floor(v);
   const fx = f(u - x0);
@@ -606,6 +657,45 @@ function materialAt(cells: Cells, maps: Maps, x: number, y: number, height: numb
   if (next < 0) return heaviest;
   const mix = hash(x + 7919, y + 7919) < f(0.35) ? hash(x + 3571, y - 3571) : hash(x >> 1, y >> 1);
   return f(weights[next] / f(weights[heaviest] + weights[next])) > mix ? next : heaviest;
+}
+
+/**
+ * For each tile the texels from `left, bottom` to `right, top` lie in, its material where it and the tiles around it
+ * are level ground of that one material, so every texel has it; else -1.
+ */
+function plainTiles(cells: Cells, maps: Maps, left: number, bottom: number, right: number, top: number): Int16Array {
+  const { width, height, levels, slopes } = maps;
+  const pure = new Int16Array(width * height).fill(-1);
+  const plain = new Int16Array(width * height).fill(-1);
+  const area = { left: Math.floor(left / TEXELS_PER_TILE), bottom: Math.floor(bottom / TEXELS_PER_TILE),
+    right: Math.ceil(right / TEXELS_PER_TILE), top: Math.ceil(top / TEXELS_PER_TILE) };
+  const around = growArea(area, 1, maps);
+  for (let y = around.bottom; y < around.top; y++)
+    for (let x = around.left; x < around.right; x++) {
+      const first = y * CELLS_PER_TILE * cells.width + x * CELLS_PER_TILE;
+      let same = slopes[y * width + x] === 0;
+      for (let cy = 0; cy < CELLS_PER_TILE && same; cy++)
+        for (let cx = 0; cx < CELLS_PER_TILE && same; cx++) {
+          const cell = first + cy * cells.width + cx;
+          same = cells.weight[cell] === 0 && cells.main[cell] === cells.main[first];
+        }
+      if (same) pure[y * width + x] = cells.main[first];
+    }
+  for (let y = area.bottom; y < area.top; y++)
+    for (let x = area.left; x < area.right; x++) {
+      const tile = y * width + x;
+      let same = pure[tile] >= 0;
+      for (let ny = Math.max(y - 1, 0); ny <= Math.min(y + 1, height - 1) && same; ny++)
+        for (let nx = Math.max(x - 1, 0); nx <= Math.min(x + 1, width - 1) && same; nx++)
+          same = pure[ny * width + nx] === pure[tile] && levels[ny * width + nx] === levels[tile];
+      if (same) plain[tile] = pure[tile];
+    }
+  return plain;
+}
+
+function isUsed(weights: ArrayLike<number>): boolean {
+  for (let i = 0; i < weights.length; i++) if (weights[i] > 0) return true;
+  return false;
 }
 
 /** Texels of wet mud along a pond's waterline, at its narrowest and as much again where it widens. */
@@ -904,7 +994,8 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
   });
   const terrainMaterials = new Map<string, number>();
   byMaterial.forEach((surface, material) => surface?.mapTerrainIds.forEach((id) => terrainMaterials.set(id, material)));
-  const cells = groundCells(source, maps, (terrainId) => {
+  const used = source.weights.filter(({ weights }) => isUsed(weights));
+  const usedMaterials = used.map(({ terrainId }) => {
     const material = terrainMaterials.get(terrainId);
     if (material === undefined) throw new Error(`No terrain surface lists map terrain '${terrainId}'.`);
     return material;
@@ -958,15 +1049,26 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
       const top = Math.min(y1 + margin, texelsHigh);
       const spanX = right - left;
       const spanY = top - bottom;
+      // A texel's material comes from its own cell or, by an outline, from one of a tile beside it.
+      const cells = groundCells(maps, used, usedMaterials, growArea({
+        left: Math.floor(left / TEXELS_PER_TILE), bottom: Math.floor(bottom / TEXELS_PER_TILE),
+        right: Math.ceil(right / TEXELS_PER_TILE), top: Math.ceil(top / TEXELS_PER_TILE),
+      }, 1, maps));
+      const plain = plainTiles(cells, maps, left, bottom, right, top);
       const heights = new Float32Array(spanX * spanY);
       const materials = new Uint8Array(spanX * spanY);
       const spanBeds = beds ? new Uint8Array(spanX * spanY) : null;
       const organicEdge = (palette.macroContrast ?? 0) > 0;
+      const spanArea = { left, bottom, width: spanX, height: spanY };
+      const edgesX = organicEdge ? noiseField(spanArea, 14, (GROUND_SEED + 1511) | 0) : null;
+      const edgesY = organicEdge ? noiseField(spanArea, 14, (GROUND_SEED + 1723) | 0) : null;
       for (let y = bottom; y < top; y++)
         for (let x = left; x < right; x++) {
           const at = (y - bottom) * spanX + x - left;
           heights[at] = worldHeights ? worldHeights[y * texelsWide + x] : texelHeight(maps, x, y);
-          materials[at] = materialAt(cells, maps, x, y, heights[at], weights, organicEdge);
+          const only = plain[Math.trunc(y / TEXELS_PER_TILE) * maps.width + Math.trunc(x / TEXELS_PER_TILE)];
+          materials[at] = only >= 0 ? only : materialAt(cells, maps, x, y, heights[at], weights,
+            edgesX ? f(f(edgesX[at] - f(0.5)) * f(1.7)) : 0, edgesY ? f(f(edgesY[at] - f(0.5)) * f(1.7)) : 0);
           if (spanBeds && beds![y * texelsWide + x]) spanBeds[at] = 1;
         }
       const materialOf = (x: number, y: number) =>
@@ -991,9 +1093,17 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
         paintBanks(spanBeds, marks!, span);
       }
 
+      // The noise over the block; a variation's once a texel needs it.
+      const blockArea = { left: x0, bottom: y0, width: x1 - x0, height: y1 - y0 };
+      const macroBroad = organicEdge ? noiseField(blockArea, 10 * TEXELS_PER_TILE, (GROUND_SEED + 701) | 0) : null;
+      const macroFine = organicEdge ? noiseField(blockArea, 4 * TEXELS_PER_TILE, (GROUND_SEED + 919) | 0) : null;
+      const moistureNoise = organicEdge && source.moisture?.length ? noiseField(blockArea, 14, (GROUND_SEED + 1301) | 0) : null;
+      const variationNoise = byMaterial.map((surface) =>
+        surface?.variations.map((): { patches: Float32Array; grain: Float32Array } | null => null));
       for (let y = y0; y < y1; y++)
         for (let x = x0; x < x1; x++) {
           const own = materialOf(x, y);
+          const inBlock = (y - y0) * blockArea.width + x - x0;
           const surface = byMaterial[own]!;
           let art = surface.art;
           let tileWeights = surface.tileWeights;
@@ -1016,7 +1126,7 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
                   const m01 = f(source.moisture[y1 * maps.width + x0]);
                   const m11 = f(source.moisture[y1 * maps.width + x1]);
                   moistureValue = lerp(lerp(m00, m10, tx), lerp(m01, m11, tx), ty);
-                  moistureValue = f(moistureValue + f(f(noise(x, y, 14, (GROUND_SEED + 1301) | 0) - f(0.5)) * f(0.1)));
+                  moistureValue = f(moistureValue + f(f(moistureNoise![inBlock] - f(0.5)) * f(0.1)));
                 } else {
                   moistureValue = f(source.moisture[Math.trunc(y / TEXELS_PER_TILE) * maps.width + Math.trunc(x / TEXELS_PER_TILE)]);
                 }
@@ -1032,9 +1142,12 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
               let sample: number;
               if ((palette.macroContrast ?? 0) > 0) {
                 // Smooth pixel-resolution patch edges without chunky 2×2 blocks or harsh speckle bleed.
-                sample = noise(x, y, f(variation.patchSize * TEXELS_PER_TILE),
-                  (GROUND_SEED + own * 101 + v * 31) | 0);
-                sample = f(sample + f(f(noise(x, y, 6, (GROUND_SEED + own * 197 + v * 53) | 0) - f(0.5)) * f(0.18)));
+                const { patches, grain } = variationNoise[own]![v] ??= {
+                  patches: noiseField(blockArea, f(variation.patchSize * TEXELS_PER_TILE), (GROUND_SEED + own * 101 + v * 31) | 0),
+                  grain: noiseField(blockArea, 6, (GROUND_SEED + own * 197 + v * 53) | 0),
+                };
+                sample = patches[inBlock];
+                sample = f(sample + f(f(grain[inBlock] - f(0.5)) * f(0.18)));
                 sample = f(sample + f(f(hash(x + own * 13 + v * 29, y + v * 17) - f(0.5)) * f(0.06)));
               } else {
                 sample = noise(x >> 1, y >> 1, f(f(variation.patchSize * TEXELS_PER_TILE) / 2),
@@ -1084,8 +1197,7 @@ export function groundPainter(source: GroundSource, palette: GroundPalette,
           }
           const macroContrast = palette.macroContrast ?? 0;
           if (macroContrast > 0) {
-            const macro = f(f(f(0.65) * noise(x, y, 10 * TEXELS_PER_TILE, (GROUND_SEED + 701) | 0))
-              + f(f(0.35) * noise(x, y, 4 * TEXELS_PER_TILE, (GROUND_SEED + 919) | 0)));
+            const macro = f(f(f(0.65) * macroBroad![inBlock]) + f(f(0.35) * macroFine![inBlock]));
             const delta = f(f(f(macro - f(0.5)) * 2) * f(macroContrast));
             const warm = f(1 + delta);
             const cool = f(1 + f(delta * f(0.7)));

@@ -21,21 +21,24 @@ import { waterBodyColor, waterBodyValue } from '../../../lib/waterBodies';
 import { placementRefusal } from '../../../lib/buildings/mapPlacement';
 import { CELLS_PER_TILE, usesGroundWeights } from '../../../lib/groundWeights';
 import { projectGameLight, type GameLight } from '../../../lib/gameLight';
-import { buildRockGeometry, loadRockDetails, disposeRockMaterials, rockMaterials, type RockGround, type RockVegetation } from '../../../lib/rockArt';
+import { buildRockGeometry, loadRockDetails, disposeRockMaterials, rockMaterials, rockTypeGeometry, type RockGround, type RockVegetation } from '../../../lib/rockArt';
 import { buildRockPieceGeometry, buildRockPieces, createRockPieceMaterial, ROCK_PIECE_DEFAULTS, type BuiltRockPiece } from '../../../lib/rockPieces';
 import { ROCK_GRID, rockSurface, SEA_TOP, type RockSurface } from '../../../lib/rockMesh';
 import type { RockType } from '../../../lib/rockTypes';
 import { isRockBrush, TEXELS_PER_TILE } from '../../../lib/rockHeights';
 import { mountainKeys, pieceKeys } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
-import { RockBaker, type BakedRock } from './bakeRock';
+import { compileRockShaders, RockBaker, type BakedRock } from './bakeRock';
+import { readSavedRock, saveGround, saveRock, takeSavedGround } from './savedPaint';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { decodeArt, loadGroundPalette } from '../../../lib/groundArt';
 import type { GroundPalette } from '../../../lib/groundPaint';
 import { MapGroundTexture, type GroundBlock } from '../../../lib/mapGroundTexture';
 import { ZoomControls } from '../../common/ZoomControls';
 import { getWaterBitmap } from '../../../lib/waterMaskCache';
-import { isRoadPath, isOutdoorMap } from './outdoor/outdoorModes';
+import { isOutdoorMap } from '../../../lib/outdoorMap';
+import { paintableGround, type GroundMaterial } from '../../../lib/terrainPalette';
+import { isRoadPath, newRoadSurface } from './outdoor/outdoorModes';
 import { computeOutdoorWalkability } from './outdoor/walkability';
 import type { Map as GameMap, Path, RockPiece } from '../../../types/schema';
 import type { MapToolInput } from './useMapTools';
@@ -126,11 +129,14 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const map = sketching ? settledMap : latestMap;
   // The rock brushes leave the terrain under the rock alone.
   const terrainMap = shapingRock ? map : latestMap;
+  // Whether the graphics card is ready to draw rock; preparing it takes seconds after the view opens. A changed mountain
+  // stays a sketch until then.
+  const [rockShadersReady, setRockShadersReady] = useState(false);
   useEffect(() => {
-    if (sketching && elevationDraft) return;
+    if (sketching && (elevationDraft || !rockShadersReady)) return;
     const timer = setTimeout(() => setSettledMap(latestMap), sketching ? ROCK_SETTLE_DELAY : 0);
     return () => clearTimeout(timer);
-  }, [latestMap, sketching, elevationDraft]);
+  }, [latestMap, sketching, elevationDraft, rockShadersReady]);
   const sketch = useMemo(
     () => (sketching && latestMap?.relief?.rockHeights && settledMap && rockTypes ? sketchRock(latestMap, settledMap, rockTypes) : null),
     [sketching, latestMap, settledMap, rockTypes],
@@ -234,21 +240,27 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // The rock the cliffs are drawn as: per-map override, falling back to the terrain palette.
   const effectiveCliffRockType = terrainMap?.relief?.cliffRockType ?? terrainPalette?.cliffRockType;
   const cliffType = rockTypes?.find(({ id }) => id === effectiveCliffRockType);
+  // Once the tops show the painted ground, the mesh's flat colours do not matter and ground painting leaves it alone.
+  const groundArt = useRef(false);
+  const waterKey = terrainMap?.layers.filter(({ kind }) => kind === 'water').map(({ waterMask }) => maskId(waterMask)).join();
+  const lastMesh = useRef<ReturnType<typeof buildMapGameMesh> | null>(null);
   const mesh = useMemo(
-    () => (terrainMap ? buildMapGameMesh(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0]) : null),
+    () => (lastMesh.current = terrainMap ? buildMapGameMesh(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0], lastMesh.current) : null),
     // The revision is read through the water bitmaps the mesh colours its water from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [terrainMap, terrainTypes, tileSize, cliffType, waterPaintRevision],
+    [terrainMap?.id, terrainMap?.width, terrainMap?.height, terrainMap?.relief, waterKey, groundArt.current ? null : terrainMap, terrainTypes, tileSize, cliffType, waterPaintRevision],
   );
 
   useEffect(() => {
     if (!host.current) return;
     const renderer = new GameViewRenderer(host.current, setHover, input);
     view.current = renderer;
+    void renderer.rockShaders.then(() => view.current === renderer && setRockShadersReady(true));
     input.pointerToWorld.current = renderer.worldAt;
     return () => {
       input.pointerToWorld.current = null;
       view.current = null;
+      setRockShadersReady(false);
       renderer.dispose();
       setHoveredTile(null);
     };
@@ -268,11 +280,20 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     };
   }, [cliffType]);
   const cliffs = useMemo(() => new CliffSquares(), []);
+  const stroking = !!elevationDraft;
   useEffect(() => () => cliffs.dispose(), [cliffs]);
   useEffect(() => {
     const relief = terrainMap?.relief;
-    view.current?.showCliffs(relief && cliffRock ? cliffs.update(terrainMap.width, terrainMap.height, relief, cliffRock) : []);
-  }, [cliffs, terrainMap, cliffRock]);
+    if (!relief || !cliffRock) return view.current?.showCliffs([]);
+    let frame = 0;
+    // While a stroke is held a square is painted each frame, the rest a moment later.
+    const paint = () => {
+      view.current?.showCliffs(cliffs.update(terrainMap.width, terrainMap.height, relief, cliffRock, stroking ? 1 : Infinity));
+      if (cliffs.unfinished) frame = requestAnimationFrame(paint);
+    };
+    paint();
+    return () => cancelAnimationFrame(frame);
+  }, [cliffs, terrainMap?.relief, terrainMap?.width, terrainMap?.height, cliffRock, stroking]);
 
   // Outdoor maps stay in the game camera view; only indoor maps use the flat view.
   useEffect(() => {
@@ -291,12 +312,17 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     if (!terrainPalette) void useTerrainStore.getState().load();
   }, [terrainPalette]);
   const [groundPalette, setGroundPalette] = useState<GroundPalette | null>(null);
+  const [groundFailed, setGroundFailed] = useState(false);
   useEffect(() => {
     if (!terrainPalette) return;
     let current = true;
+    setGroundFailed(false);
     loadGroundPalette(terrainPalette).then(
       (loaded) => current && setGroundPalette(loaded),
-      (error: unknown) => console.error('The game view cannot load the terrain art:', error),
+      (error: unknown) => {
+        console.error('The game view cannot load the terrain art:', error);
+        if (current) setGroundFailed(true);
+      },
     );
     return () => {
       current = false;
@@ -305,35 +331,82 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const ground = useRef<MapGroundTexture | null>(null);
   // The painted ground as the rock's broad tops show it: a new value whenever it was painted again.
   const [rockGround, setRockGround] = useState<RockGround | null>(null);
+  // The rock takes over newly painted ground once painting has rested, as every change bakes the rock beside it again.
+  const rockGroundTimer = useRef<ReturnType<typeof setTimeout>>();
+  const rockGroundStale = useRef(false);
+  const groundSaveTimer = useRef<ReturnType<typeof setTimeout>>();
+  // The map whose saved ground was looked for on disk, and the map whose ground was then painted.
+  const [lookedUpMap, setLookedUpMap] = useState<string | null>(null);
+  const [paintedMap, setPaintedMap] = useState<string | null>(null);
+  const mapId = map?.id;
   useEffect(() => {
-    if (!map || !groundPalette || sketching) return;
+    if (!map || !groundPalette) return;
     if (ground.current?.width !== map.width || ground.current.height !== map.height) {
       ground.current?.dispose();
       ground.current = new MapGroundTexture(map.width, map.height);
     }
+    view.current?.showGround(null);
+    groundArt.current = false;
+    clearTimeout(rockGroundTimer.current);
+    clearTimeout(groundSaveTimer.current);
+    setPaintedMap(null);
+    let current = true;
+    takeSavedGround(ground.current, map, groundPalette, tileSize, () => current)
+      .catch((error: unknown) => console.error('The game view cannot read the saved ground:', error))
+      .finally(() => current && setLookedUpMap(map.id));
+    return () => {
+      current = false;
+      setLookedUpMap(null);
+    };
+    // Only for a map newly shown: what changes on it later is painted over the ground there is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapId, map?.width, map?.height, groundPalette, tileSize]);
+  useEffect(() => {
+    if (!map || !groundPalette || !ground.current || sketching || lookedUpMap !== map.id) return;
     try {
       const { texture } = ground.current;
       const painted = ground.current.update(map, groundPalette, tileSize);
       if (painted) {
+        const shownGround = ground.current;
+        clearTimeout(groundSaveTimer.current);
+        groundSaveTimer.current = setTimeout(() => {
+          saveGround(shownGround, map.id).catch((error: unknown) => console.error('The game view cannot save the ground:', error));
+        }, GROUND_SAVE_DELAY);
         // The rock shows the ground on its broad tops and at its foot, so ground painted elsewhere leaves its bake alone.
         const surface = rockSurface(map);
         const shown = !!surface && rockNear(surface, painted);
-        setRockGround((known) => known?.texture === texture && !shown ? known : { texture, width: map.width, height: map.height });
+        clearTimeout(rockGroundTimer.current);
+        rockGroundStale.current ||= shown;
+        const show = () => {
+          const stale = rockGroundStale.current;
+          rockGroundStale.current = false;
+          setRockGround((known) => known?.texture === texture && !stale ? known : { texture, width: map.width, height: map.height });
+        };
+        if (groundArt.current) rockGroundTimer.current = setTimeout(show, ROCK_BAKE_DELAY);
+        else show();
       }
       view.current?.showGround(texture);
+      groundArt.current = true;
     } catch (error) {
       console.error('The game view cannot paint the ground:', error);
       view.current?.showGround(null);
+      groundArt.current = false;
+      clearTimeout(rockGroundTimer.current);
       setRockGround(null);
     }
+    setPaintedMap(map.id);
     // The revision is read through the water bitmaps the ground's water comes from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, groundPalette, tileSize, waterPaintRevision, sketching]);
+  }, [map, groundPalette, tileSize, waterPaintRevision, sketching, lookedUpMap]);
   useEffect(() => {
     if (!sketching || !terrainMap?.relief || !mesh || !ground.current) return;
     if (ground.current.sketchCoast(terrainMap.relief.levels, mesh.groundColors)) view.current?.showGround(ground.current.texture);
   }, [sketching, terrainMap, mesh]);
-  useEffect(() => () => ground.current?.dispose(), []);
+  useEffect(() => () => {
+    clearTimeout(rockGroundTimer.current);
+    clearTimeout(groundSaveTimer.current);
+    ground.current?.dispose();
+  }, []);
 
   // The rock: each mountain drawn live once it changed, then baked when nothing has changed for a moment and no stroke is
   // held. A mountain keeps its bake as long as nothing it is made from changes.
@@ -392,34 +465,55 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
       height: latestMap.height,
     });
   }, [rock, latestMap, activeTool, elevationDraft]);
+  // The map whose saved bakes were looked for on disk. Until then its rock is not drawn live.
+  const [rockLookedUpMap, setRockLookedUpMap] = useState<string | null>(null);
+  const rockReady = !!mapId && (paintedMap === mapId || groundFailed);
   useEffect(() => {
-    if (!rock || elevationDraft || sketching) return;
+    if (!rock || !rockReady || elevationDraft || sketching) return;
     let current = true;
+    const show = (bakes: readonly (readonly [string, BakedRock])[]) => {
+      const kept = [...latestBaked.current].filter(([key]) => rock.keys.includes(key));
+      latestBaked.current = new Map([...kept, ...bakes]);
+      setBaked(latestBaked.current);
+    };
+    const missing = () => rock.keys.flatMap((key, part) => (key && !latestBaked.current.has(key) ? [part] : []));
+    const showSaved = async () => {
+      const saved = await Promise.all(missing().map(async (part) =>
+        [rock.keys[part], await readSavedRock(rock.keys[part], rock.typesOf(part))] as const));
+      const found = saved.flatMap(([key, bake]) => (bake ? [[key, bake] as const] : []));
+      if (!current) found.forEach(([, bake]) => disposeBakedRock(bake));
+      else if (found.length) show(found);
+    };
     const bakeChanged = async () => {
-      for (let part = 1; part < rock.keys.length; part++) {
-        if (latestBaked.current.has(rock.keys[part])) continue;
+      for (const part of missing()) {
         const result = await baker.bake(rock.part(part), rock, light);
         if (!current) return disposeBakedRock(result);
-        const kept = [...latestBaked.current].filter(([key]) => rock.keys.includes(key));
-        latestBaked.current = new Map([...kept, [rock.keys[part], result]]);
-        setBaked(latestBaked.current);
+        show([[rock.keys[part], result]]);
+        saveRock(rock.keys[part], rock.typesOf(part), result)
+          .catch((error: unknown) => console.error('The game view cannot save the rock:', error));
         // Lets the editor draw and take input between two bakes.
         await new Promise((resolve) => setTimeout(resolve));
         if (!current) return;
       }
     };
-    const timer = setTimeout(() => {
-      bakeChanged().catch((error: unknown) => console.error('The game view cannot finish the rock:', error));
-    }, ROCK_BAKE_DELAY);
+    let timer: ReturnType<typeof setTimeout>;
+    showSaved().catch((error: unknown) => console.error('The game view cannot read the saved rock:', error)).finally(() => {
+      if (!current) return;
+      setRockLookedUpMap(mapId);
+      if (!rockShadersReady) return;
+      timer = setTimeout(() => {
+        bakeChanged().catch((error: unknown) => console.error('The game view cannot finish the rock:', error));
+      }, ROCK_BAKE_DELAY);
+    });
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [rock, elevationDraft, sketching, light, baker]);
+  }, [rock, rockReady, rockShadersReady, mapId, elevationDraft, sketching, light, baker]);
   useEffect(() => {
-    const details = rock && rockDetails?.sprites === detailSprites(rock.types) ? rockDetails.textures : null;
+    const details = rock && rockShadersReady && rockLookedUpMap === mapId && rockDetails?.sprites === detailSprites(rock.types) ? rockDetails.textures : null;
     view.current?.showRock(rock, details, baked, light);
-  }, [rock, rockDetails, baked, light]);
+  }, [rock, rockShadersReady, rockLookedUpMap, mapId, rockDetails, baked, light]);
   // The bakes no longer shown.
   useEffect(() => () => {
     for (const [key, bake] of baked) if (latestBaked.current.get(key) !== bake) disposeBakedRock(bake);
@@ -500,9 +594,10 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     [bakes],
   );
 
+  const placedMap = useMapBesidesTerrain(map);
   useEffect(() => {
-    if (!map) return;
-    const placed = map.layers
+    if (!placedMap) return;
+    const placed = placedMap.layers
       .filter((layer) => layer.kind === 'building' && layer.visible !== false)
       .flatMap((layer) => layer.buildings ?? [])
       .flatMap((instance) => {
@@ -512,14 +607,14 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     requestBakes(placed.map(({ building }) => building));
     // A building whose bake is still loading shows once it has loaded.
     const unbaked = placed.filter(({ building }) => bakes.get(building.id) === null).map(({ building }) => building);
-    const group = buildPlacedThings(map, sources, unbaked);
-    group.add(buildTerrainMarks(map, tileSize));
+    const group = buildPlacedThings(placedMap, sources, unbaked);
+    group.add(buildTerrainMarks(placedMap, tileSize));
     for (const { instance, building } of placed) {
       const baked = bakes.get(building.id);
-      if (baked) group.add(placeBakedExterior(map, baked, building, instance));
+      if (baked) group.add(placeBakedExterior(placedMap, baked, building, instance));
     }
     view.current?.setPlaced(group, keptGeometries);
-  }, [map, sources, buildings, bakes, keptGeometries, requestBakes, tileSize]);
+  }, [placedMap, sources, buildings, bakes, keptGeometries, requestBakes, tileSize]);
 
   const hoveredTile = hover ? { x: Math.floor(hover.x / tileSize), y: Math.floor(hover.y / tileSize) } : null;
   const hoveredX = hoveredTile?.x;
@@ -617,7 +712,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     view.current?.setRoadOverlay({ roads, selectedRoadId, mapHeight: terrainMap.height, heightAt });
   }, [terrainMap, outdoorMode, mapPaths, selectedRoadId, heightAt]);
 
-  const readout = terrainMap && hover ? describePoint(terrainMap, hover, tileSize, terrainTypes) : '';
+  const readout = terrainMap && hover ? describePoint(terrainMap, hover, tileSize, paintableGround(terrainPalette)) : '';
   useEffect(() => {
     setOutdoorStatusReadout(readout);
     return () => setOutdoorStatusReadout('');
@@ -628,18 +723,52 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     return () => view.current?.setOnZoomChange(null);
   }, [setOutdoorGameZoom]);
 
+  const zoomIn = useCallback(() => view.current?.zoomBy(1), []);
+  const zoomOut = useCallback(() => view.current?.zoomBy(-1), []);
+  const zoomToFit = useCallback(() => view.current?.fitView(), []);
+
   return (
     <Box position="absolute" inset={0}>
       <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />
       <ZoomControls
         zoomPercent={outdoorGameZoom}
-        onZoomIn={() => view.current?.zoomBy(1)}
-        onZoomOut={() => view.current?.zoomBy(-1)}
-        onReset={() => view.current?.fitView()}
+        onZoomIn={zoomIn}
+        onZoomOut={zoomOut}
+        onReset={zoomToFit}
       />
     </Box>
   );
 };
+
+/**
+ * The same map as last time while only its terrain layers change. Placed things do not depend on those, so painting the
+ * ground does not draw them all again.
+ */
+function useMapBesidesTerrain(map: GameMap | null): GameMap | null {
+  const kept = useRef(map);
+  if (!sameBesidesTerrain(kept.current, map)) kept.current = map;
+  return kept.current;
+}
+
+function sameBesidesTerrain(a: GameMap | null, b: GameMap | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.layers.length !== b.layers.length) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof GameMap>;
+  for (const key of keys) if (key !== 'layers' && a[key] !== b[key]) return false;
+  return a.layers.every((layer, at) => {
+    const other = b.layers[at];
+    return layer === other || (layer.kind === 'terrain' && other.kind === 'terrain');
+  });
+}
+
+/** A number for each water mask, to tell whether a map's masks changed. */
+const maskIds = new WeakMap<object, number>();
+let nextMaskId = 1;
+function maskId(mask: object | undefined) {
+  if (!mask) return 0;
+  if (!maskIds.has(mask)) maskIds.set(mask, nextMaskId++);
+  return maskIds.get(mask);
+}
 
 const OVERLAY_LIFT = 0.02;
 
@@ -682,7 +811,7 @@ function describePoint(
   map: GameMap,
   hover: WorldPoint,
   tileSize: number,
-  terrainTypes: readonly { id: string; displayName: string }[],
+  materials: readonly GroundMaterial[],
 ) {
   const x = Math.floor(hover.x / tileSize);
   const y = Math.floor(hover.y / tileSize);
@@ -702,7 +831,7 @@ function describePoint(
       if (weights[cell] > (heaviest?.weight ?? 0)) heaviest = { terrainId, weight: weights[cell] };
     if (heaviest) {
       const { terrainId } = heaviest;
-      parts.push(terrainTypes.find(({ id }) => id === terrainId)?.displayName ?? terrainId);
+      parts.push(materials.find(({ ids }) => ids.includes(terrainId))?.name ?? terrainId);
     }
   }
   return parts.join(' · ');
@@ -859,6 +988,11 @@ class RockParts {
     return { geometry: piece.geometry, piece };
   }
 
+  /** The rock types a part is drawn from. */
+  typesOf(number: number): readonly RockType[] {
+    return number <= this.mountains ? this.surface!.types : [this.pieces[number - this.mountains - 1].type];
+  }
+
   /** The geometry of one mountain, or of all the painted rock. */
   painted(mountain: number | 'all') {
     const geometry = this.geometries.get(mountain) ?? buildRockGeometry(this.surface!, mountain === 'all' ? undefined : mountain);
@@ -877,6 +1011,8 @@ class RockParts {
 const ROCK_SETTLE_DELAY = 800;
 /** How long the rock waits after its last change before it bakes, in milliseconds. */
 const ROCK_BAKE_DELAY = 300;
+/** How long the ground waits after its last change before it is saved to disk, in milliseconds. */
+const GROUND_SAVE_DELAY = 5000;
 
 function disposeBakedRock({ geometry, texture }: BakedRock) {
   geometry.dispose();
@@ -886,6 +1022,8 @@ function disposeBakedRock({ geometry, texture }: BakedRock) {
 /** The three.js side of the game view: one terrain mesh, its rock, the overlay lines, the game camera, panning and zooming. */
 class GameViewRenderer {
   private readonly renderer = new THREE.WebGLRenderer({ antialias: false });
+  /** Settles once rock can be drawn without holding up the view. */
+  readonly rockShaders = compileRockShaders(this.renderer);
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera();
   /** Tops and walls in flat colours; the tops show the painted ground once it is given (`showGround`). */
@@ -983,17 +1121,26 @@ class GameViewRenderer {
     window.addEventListener('keyup', this.onKeyUp);
   }
 
+  private shownMesh: ReturnType<typeof buildMapGameMesh> | null = null;
+
   show(mesh: ReturnType<typeof buildMapGameMesh>, map: GameMap, tileSize: number) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(mesh.colors, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(mesh.uvs, 2));
-    geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
-    geometry.addGroup(0, mesh.topIndices, 0);
-    geometry.addGroup(mesh.topIndices, mesh.indices.length - mesh.topIndices, 1);
-    this.terrain.geometry.dispose();
-    this.terrain.geometry = geometry;
-    if (this.waterBodyOverlayMesh) this.waterBodyOverlayMesh.geometry = geometry;
+    if (this.shownMesh !== mesh) {
+      this.shownMesh = mesh;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(mesh.colors, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(mesh.uvs, 2));
+      geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
+      geometry.addGroup(0, mesh.topIndices, 0);
+      geometry.addGroup(mesh.topIndices, mesh.indices.length - mesh.topIndices, 1);
+      // Around the whole map with its cliffs and shore, so the renderer need not go through every corner to find it.
+      const top = Math.max(1, ...new Set(map.relief?.levels));
+      const middle = new THREE.Vector3(map.width / 2, top / 2, -map.height / 2);
+      geometry.boundingSphere = new THREE.Sphere(middle, Math.hypot(map.width, map.height, top + 2) / 2 + 1);
+      this.terrain.geometry.dispose();
+      this.terrain.geometry = geometry;
+      if (this.waterBodyOverlayMesh) this.waterBodyOverlayMesh.geometry = geometry;
+    }
     // Depth runs along north and down; keep the whole map between the camera's near and far planes.
     this.depthOffset = map.height + 40;
     const opened = this.map?.id !== map.id;
@@ -1067,7 +1214,8 @@ class GameViewRenderer {
       if (!bake) {
         if (!details) return [];
         const { geometry, piece } = rock!.part(number);
-        return (piece ? [livePieceMaterial(rock!, piece, details)] : liveMaterials(rock!, details)).map((material) => new THREE.Mesh(geometry, material));
+        if (piece) return [new THREE.Mesh(geometry, livePieceMaterial(rock!, piece, details))];
+        return liveMaterials(rock!, details).map((material, index) => new THREE.Mesh(rockTypeGeometry(geometry, index), material));
       }
       const material = this.bakedMaterials.get(bake) ?? new THREE.MeshBasicMaterial({ map: bake.texture, alphaTest: 0.5,
         side: THREE.DoubleSide,
@@ -1083,11 +1231,13 @@ class GameViewRenderer {
       this.livePieces = livePieces;
     }
     this.placeRock();
-    this.render();
     // Only once the new rock is drawn: the graphics card drops a shader nothing uses and takes long to prepare it again.
     // For the same reason the last live materials are kept while every mountain is baked.
-    for (const material of retired) material.dispose();
-    disposeRockMaterials(retiredLive);
+    this.afterDraw.push(() => {
+      for (const material of retired) material.dispose();
+      disposeRockMaterials(retiredLive);
+    });
+    this.render();
   }
 
   /** Renders a translucent ghost mesh while placing and a teal ring around the selected rock piece. */
@@ -1420,6 +1570,8 @@ class GameViewRenderer {
   }
 
   dispose() {
+    cancelAnimationFrame(this.frame);
+    for (const free of this.afterDraw.splice(0)) free();
     this.resize.disconnect();
     disposePlaced(this.terrainPreview, new Set());
     disposePlaced(this.placed, this.keptGeometries);
@@ -1494,10 +1646,27 @@ class GameViewRenderer {
     this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
   }
 
+  private frame = 0;
+  /** The size and pixel ratio the canvas was last sized for. */
+  private drawnSize = '';
+  /** What to free once the next frame no longer shows it. */
+  private afterDraw: (() => void)[] = [];
+
+  /** Draws the view on the next frame, once however much changed. */
   private render() {
+    this.picked = null;
+    this.frame ||= requestAnimationFrame(() => {
+      this.frame = 0;
+      this.draw();
+    });
+  }
+
+  private draw() {
     const { clientWidth: width, clientHeight: height } = this.host;
     if (width === 0 || height === 0) return;
-    this.renderer.setSize(width, height, false);
+    const size = `${width}x${height}@${window.devicePixelRatio}`;
+    if (size !== this.drawnSize) this.renderer.setSize(width, height, false);
+    this.drawnSize = size;
     const halfWidth = width / (2 * this.pixelsPerTile);
     const halfHeight = height / (2 * this.pixelsPerTile);
     Object.assign(this.camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
@@ -1516,6 +1685,7 @@ class GameViewRenderer {
       });
     }
     this.renderer.render(this.scene, this.camera);
+    for (const free of this.afterDraw.splice(0)) free();
   }
 
   /** The screen point under a pointer, in tiles: across, and up the screen. */
@@ -1536,8 +1706,11 @@ class GameViewRenderer {
     if (!map) return null;
     const screen = this.screenPoint(clientX, clientY);
     if (this.strokeHeight === null) {
-      const picksPlaced = this.pressing && PICKING_TOOLS.has(useEditorStore.getState().activeTool);
-      return pickGameView(this.terrain, screen, map, this.tileSize, picksPlaced ? this.placed : undefined);
+      if (this.pressing && PICKING_TOOLS.has(useEditorStore.getState().activeTool))
+        return pickGameView(this.terrain, screen, map, this.tileSize, this.placed);
+      if (this.picked?.x !== clientX || this.picked.y !== clientY)
+        this.picked = { x: clientX, y: clientY, point: pickGameView(this.terrain, screen, map, this.tileSize) };
+      return this.picked.point;
     }
     const north = screen.y - this.strokeHeight;
     if (screen.x < 0 || screen.x >= map.width || north < 0 || north >= map.height) return null;
@@ -1547,6 +1720,9 @@ class GameViewRenderer {
   private pick(clientX: number, clientY: number) {
     return this.worldAt(clientX, clientY);
   }
+
+  /** The ground last picked and the pointer position it is for, until the view changes. */
+  private picked: { x: number; y: number; point: WorldPoint | null } | null = null;
 
   private setCursor() {
     this.renderer.domElement.style.cursor = this.drag ? 'grabbing' : this.spaceHeld ? 'grab' : 'crosshair';
@@ -1671,7 +1847,7 @@ class GameViewRenderer {
         if (existing) {
           state.updateRoadPath(existing.id, { points: [...existing.points, point] });
         } else {
-          const surface = state.terrainTypes[0]?.id ?? 'dirt';
+          const surface = newRoadSurface();
           state.addRoadPath({
             id: `road-${Date.now()}`,
             name: 'New Road',
@@ -1794,6 +1970,7 @@ class GameViewRenderer {
       this.focus.y += (event.clientY - this.drag.y) / this.pixelsPerTile;
       this.drag = { x: event.clientX, y: event.clientY };
       this.render();
+      return;
     } else if (this.draggingRoadHandle && this.map) {
       const hit = this.worldAt(event.clientX, event.clientY);
       if (hit) {

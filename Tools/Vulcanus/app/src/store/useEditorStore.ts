@@ -788,30 +788,16 @@ useEditorStore.subscribe(
 // Auto-save subscription
 // ============================================================================
 
-let lastSavedMapJson: string | null = null;
-
 useEditorStore.subscribe(
   (state) => state.currentMap,
   (currentMap, prevMap) => {
-    if (!currentMap) {
-      lastSavedMapJson = null;
-      return;
-    }
-
-    const currentJson = JSON.stringify(currentMap);
-    if (currentMap.id !== prevMap?.id) {
-      lastSavedMapJson = currentJson;
-      return;
-    }
-
-    if (currentJson !== lastSavedMapJson) {
-      lastSavedMapJson = currentJson;
-      saveMapDebounced(currentMap);
-      useEditorStore.setState((state) => {
-        const idx = state.maps.findIndex((m) => m.id === currentMap.id);
-        if (idx !== -1) state.maps[idx] = castDraft(currentMap);
-      });
-    }
+    // Edits keep the map's id; another id is another map being opened.
+    if (!currentMap || currentMap.id !== prevMap?.id) return;
+    saveMapDebounced(currentMap);
+    useEditorStore.setState((state) => {
+      const idx = state.maps.findIndex((m) => m.id === currentMap.id);
+      if (idx !== -1) state.maps[idx] = castDraft(currentMap);
+    });
   },
   { fireImmediately: false },
 );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMapGameMesh, SEA_SURFACE } from './mapGameMesh';
 import { testMap } from './buildings/mapPlacement.fixture';
-import type { Layer } from '../types/schema';
+import type { Layer, Map as GameMap } from '../types/schema';
 
 // Three tiles in a row: sea, sand at level 0, then grass one level up, half blended with sand in its first cell.
 function threeTiles() {
@@ -56,5 +56,17 @@ describe('the game view mesh', () => {
     // A wall stands where the sand meets the grass a level up, at x = 2, from level 0 to 1.
     const walls = Array.from({ length: vertices - tops }, (_, i) => vertex(tops + i));
     expect(walls.filter(([x]) => x === 2).map(([, h]) => h).sort()).toEqual([0, 0, 1, 1]);
+  });
+});
+
+describe('a mesh built from the previous one', () => {
+  it('is the same as one built from nothing', () => {
+    const [width, height] = [12, 10];
+    const levels = Array.from({ length: width * height }, (_, tile) => (tile % width > 5 ? 1 : 0));
+    const mapWith = (changed: number[]) => ({ id: 'test:cliff', width, height, layers: [],
+      relief: { levels: levels.map((level, tile) => (changed.includes(tile) ? 2 : level)), slopes: levels.map(() => 0), ladders: [] } }) as unknown as GameMap;
+    const previous = buildMapGameMesh(mapWith([]), [], 16, '#445566');
+    const next = mapWith([5 * width + 6, 5 * width + 7]);
+    expect(buildMapGameMesh(next, [], 16, '#445566', previous)).toEqual(buildMapGameMesh(next, [], 16, '#445566'));
   });
 });

@@ -80,12 +80,18 @@ export function rockSurface(map: GameMap): RockSurface | null {
 export function rockHeightAt(surface: RockSurface, x: number, north: number): number {
   const u = Math.min(Math.max(x * ROCK_GRID, 0), surface.columns - 1.001);
   const v = Math.min(Math.max(north * ROCK_GRID, 0), surface.rows - 1.001);
-  const [column, row] = [Math.floor(u), Math.floor(v)];
-  const corners = [row * surface.columns + column, row * surface.columns + column + 1,
-    (row + 1) * surface.columns + column, (row + 1) * surface.columns + column + 1];
-  if (!corners.some((corner) => surface.rock[corner])) return NaN;
-  const [a, b, c, d] = corners.map((corner) => surface.heights[corner]);
-  const [fu, fv] = [u - column, v - row];
+  const column = Math.floor(u);
+  const row = Math.floor(v);
+  const { rock, heights } = surface;
+  const south = row * surface.columns + column;
+  const above = south + surface.columns;
+  if (!rock[south] && !rock[south + 1] && !rock[above] && !rock[above + 1]) return NaN;
+  const a = heights[south];
+  const b = heights[south + 1];
+  const c = heights[above];
+  const d = heights[above + 1];
+  const fu = u - column;
+  const fv = v - row;
   return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
 }
 

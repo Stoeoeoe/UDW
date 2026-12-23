@@ -9,6 +9,13 @@ import {
   getCornerTerrainsForTile,
 } from '../../lib/terrainUtils';
 
+/** A frozen copy of a relief, which the store takes as it is instead of walking through every cell to freeze it. */
+function frozenRelief(relief: MapRelief): MapRelief {
+  const copy = Object.fromEntries(Object.entries(relief).map(([key, value]) =>
+    [key, Object.freeze(Array.isArray(value) && typeof value[0] !== 'object' ? [...value] : structuredClone(value))]));
+  return Object.freeze(copy) as unknown as MapRelief;
+}
+
 export interface ToolSlice {
   // State
   activeTool: ToolType;
@@ -444,11 +451,8 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
     set((state) => {
       state.waterBrushRadius = Math.max(0, Math.min(64, Math.round(radius)));
     }),
-  setElevationDraft: (relief) =>
-    set((state) => {
-      // A copy: the stroke keeps changing its own relief, which the store would freeze.
-      state.elevationDraft = relief && structuredClone(relief);
-    }),
+  // A copy: the stroke keeps changing its own relief.
+  setElevationDraft: (relief) => set({ elevationDraft: relief && frozenRelief(relief) }),
   bumpWaterPaintRevision: () =>
     set((state) => {
       state.waterPaintRevision += 1;

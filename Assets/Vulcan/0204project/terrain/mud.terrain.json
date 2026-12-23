@@ -1,7 +1,9 @@
 {
   "id": "base:mud",
   "material": "Mud",
-  "mapTerrainIds": [],
+  "mapTerrainIds": [
+    "mud"
+  ],
   "edgePriority": 2,
   "footsteps": {
     "walk": "assets/terrain/grit-steps.wav",

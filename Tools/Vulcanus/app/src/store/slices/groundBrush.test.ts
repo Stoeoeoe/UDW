@@ -41,6 +41,18 @@ describe('soft ground brush on the current map', () => {
     expect(mainTerrainAt(ground, 32, 0, 0)).toBe('test:grass');
   });
 
+  it('keeps the weights of terrains a dab does not change', () => {
+    const { brushGround } = useEditorStore.getState();
+    brushGround('ground', { x: 10, y: 10 }, 6, 'test:sand', 1);
+    brushGround('ground', { x: 100, y: 100 }, 6, 'test:dirt', 1);
+    const [grass, sand, dirt] = layer().groundWeights!.materials.map(({ weights }) => weights);
+    brushGround('ground', { x: 100, y: 60 }, 6, 'test:dirt', 1);
+    const after = layer().groundWeights!.materials.map(({ weights }) => weights);
+    expect(after[0]).not.toBe(grass);
+    expect(after[1]).toBe(sand);
+    expect(after[2]).not.toBe(dirt);
+  });
+
   it('leaves a locked layer alone', () => {
     useEditorStore.setState((state) => {
       state.currentMap!.layers[0].locked = true;

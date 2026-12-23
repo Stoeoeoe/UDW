@@ -1,7 +1,9 @@
 {
   "id": "base:gravel",
   "material": "Gravel",
-  "mapTerrainIds": [],
+  "mapTerrainIds": [
+    "gravel"
+  ],
   "edgePriority": 3,
   "footsteps": {
     "walk": "assets/terrain/grit-steps.wav",

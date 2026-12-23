@@ -1,4 +1,4 @@
-import type { Map as GameMap } from '../types/schema';
+import type { Map as GameMap, MapRelief } from '../types/schema';
 import type { TerrainType } from '../types/editor';
 import { CLIFF_PIXELS, cliffLines, groundLevels } from './cliffLine';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
@@ -14,7 +14,8 @@ import { rockHeightAt, rockSurface } from './rockMesh';
  * drawn on its own (`rockArt`).
  *
  * With `cliffColor`, the cliffs are drawn (`cliffArt`): the ground ends along their lines (`cliffLine`), and the walls
- * that stand along those lines, under the art, take that colour.
+ * that stand along those lines, under the art, take that colour. The ground beside cliffs is taken from the `previous`
+ * mesh where its tiles have not changed.
  */
 export interface MapGameMesh {
   positions: Float32Array;
@@ -26,6 +27,8 @@ export interface MapGameMesh {
   topIndices: number;
   /** Each cell's ground colour (see `cellColors`), for rock tops that show the ground. */
   groundColors: Float32Array;
+  /** The tiles a cliff line cuts or widens and the relief they come from, for the next mesh to take over. */
+  shaped: { width: number; height: number; relief: MapRelief; tiles: Map<number, GroundRuns> } | null;
 }
 
 /** The sea's surface, a texel under level 0 as in the game. */
@@ -39,6 +42,7 @@ export function buildMapGameMesh(
   terrainTypes: readonly TerrainType[],
   tileSize: number,
   cliffColor?: string,
+  previous?: MapGameMesh | null,
 ): MapGameMesh {
   const { width, height } = map;
   const levels = map.relief?.levels;
@@ -54,14 +58,22 @@ export function buildMapGameMesh(
   const cellsWide = width * CELLS_PER_TILE;
   const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
   // The tiles whose ground a cliff line cuts or widens.
-  const shaped = new Map<number, GroundRun[]>();
-  if (cliffColor && map.relief)
+  const shaped = new Map<number, GroundRuns>();
+  if (cliffColor && map.relief) {
+    const known = previous?.shaped;
+    const kept = known && known.width === width && known.height === height ? unchangedTiles(known.relief, map.relief, width, height) : null;
     for (let tile = 0; tile < width * height; tile++) {
+      if (kept?.[tile]) {
+        const runs = known!.tiles.get(tile);
+        if (runs) shaped.set(tile, runs);
+        continue;
+      }
       const pixels = groundLevels(width, height, map.relief, tile % width, Math.floor(tile / width));
       if (pixels) shaped.set(tile, groundRuns(map, pixels, tile));
     }
+  }
   const topQuads = (width * height - shaped.size) * quadsPerTile
-    + [...shaped.values()].reduce((sum, runs) => sum + runs.length, 0);
+    + [...shaped.values()].reduce((sum, runs) => sum + runs.cells.length, 0);
   // Walls go to growable arrays (there are few); tops straight into typed arrays.
   const wallPositions: number[] = [];
   const wallColors: number[] = [];
@@ -117,13 +129,11 @@ export function buildMapGameMesh(
     const ty = Math.floor(tile / width);
     const runs = shaped.get(tile);
     if (runs) {
-      for (const run of runs)
-        for (const [x, north, h, u, v] of run.corners) {
-          positions.set([x, h, -north], vertex * 3);
-          uvs.set([u / width, v / height], vertex * 2);
-          colorValues.set(colors.subarray(run.cell * 3, run.cell * 3 + 3), vertex * 3);
-          vertex++;
-        }
+      positions.set(runs.positions, vertex * 3);
+      uvs.set(runs.uvs, vertex * 2);
+      for (const cell of runs.cells)
+        for (let corner = 0; corner < 4; corner++, vertex++)
+          for (let channel = 0; channel < 3; channel++) colorValues[vertex * 3 + channel] = colors[cell * 3 + channel];
       continue;
     }
     for (let cy = 0; cy <= CELLS_PER_TILE; cy++)
@@ -132,7 +142,9 @@ export function buildMapGameMesh(
       for (let cx = 0; cx < CELLS_PER_TILE; cx++) {
         const cell = (ty * CELLS_PER_TILE + cy) * cellsWide + tx * CELLS_PER_TILE + cx;
         // Corners south-west, south-east, north-east, north-west, wound to face up.
-        for (const [dx, dy] of QUAD_CORNERS) {
+        for (let turn = 0; turn < 4; turn++) {
+          const dx = turn === 1 || turn === 2 ? 1 : 0;
+          const dy = turn >> 1;
           const at = vertex * 3;
           positions[at] = tx + (cx + dx) * step;
           positions[at + 1] = corner[(cy + dy) * side + cx + dx];
@@ -157,23 +169,38 @@ export function buildMapGameMesh(
     indices[at + 4] = first + 2;
     indices[at + 5] = first + 3;
   }
-  return { positions, colors: colorValues, indices, uvs, topIndices: topQuads * 6, groundColors: colors };
+  return { positions, colors: colorValues, indices, uvs, topIndices: topQuads * 6, groundColors: colors,
+    shaped: cliffColor && map.relief ? { width, height, relief: map.relief, tiles: shaped } : null };
 }
 
-const QUAD_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+/** A shaped tile's ground, a quad per run: four corners from the south-west anticlockwise. */
+interface GroundRuns {
+  positions: Float32Array;
+  /** Where each corner looks on the ground image. */
+  uvs: Float32Array;
+  /** The cell whose flat colour each run takes. */
+  cells: number[];
+}
 
-interface GroundRun {
-  /** South-west, south-east, north-east, north-west: x, north, height, and where on the ground image it looks. */
-  corners: number[][];
-  /** The cell whose flat colour it takes. */
-  cell: number;
+/** 1 for each tile whose ground is shaped the same in both reliefs: lines follow the tiles up to two away. */
+function unchangedTiles(before: MapRelief, after: MapRelief, width: number, height: number): Uint8Array {
+  const kept = new Uint8Array(width * height).fill(1);
+  if (before === after) return kept;
+  if (JSON.stringify(before.ladders) !== JSON.stringify(after.ladders)) return kept.fill(0);
+  for (let tile = 0; tile < width * height; tile++) {
+    if (before.levels[tile] === after.levels[tile] && before.slopes[tile] === after.slopes[tile]) continue;
+    const [tx, ty] = [tile % width, Math.floor(tile / width)];
+    for (let y = Math.max(ty - 2, 0); y <= Math.min(ty + 2, height - 1); y++)
+      kept.fill(0, y * width + Math.max(tx - 2, 0), y * width + Math.min(tx + 2, width - 1) + 1);
+  }
+  return kept;
 }
 
 /**
  * A shaped tile's top, as runs along its pixel rows. A pixel at another level than the tile's shows the nearest tile of
  * that level, mirrored across their edge, so the ground runs on up to the cliff line.
  */
-function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[] {
+function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRuns {
   const { width, height } = map;
   const { levels, slopes } = map.relief!;
   const [tx, ty] = [tile % width, Math.floor(tile / width)];
@@ -199,7 +226,9 @@ function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[]
   // Where a point of this tile looks in the source tile: mirrored across the edge between them.
   const mirrored = (at: number, own: number, source: number) =>
     source === own ? at : 2 * (source > own ? own + 1 : own) - at;
-  const runs: GroundRun[] = [];
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const cells: number[] = [];
   for (let py = 0; py < CLIFF_PIXELS; py++) {
     const north = ty + (py + 0.5) / CLIFF_PIXELS;
     const sources = Array.from({ length: CLIFF_PIXELS }, (_, px) =>
@@ -212,14 +241,15 @@ function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRun[]
       const h = levels[from] < 0 ? SEA_SURFACE : levels[from];
       const [x0, x1] = [tx + px / CLIFF_PIXELS, tx + end / CLIFF_PIXELS];
       const [y0, y1] = [ty + py / CLIFF_PIXELS, ty + (py + 1) / CLIFF_PIXELS];
-      const at = (x: number, y: number) => [x, y, h, mirrored(x, tx, source.column), mirrored(y, ty, source.row)];
-      const corners = [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
-      const [u, v] = [(corners[0][3] + corners[2][3]) / 2, (corners[0][4] + corners[2][4]) / 2];
-      runs.push({ corners, cell: Math.floor(v * CELLS_PER_TILE) * width * CELLS_PER_TILE + Math.floor(u * CELLS_PER_TILE) });
+      const [u0, u1] = [mirrored(x0, tx, source.column), mirrored(x1, tx, source.column)];
+      const [v0, v1] = [mirrored(y0, ty, source.row), mirrored(y1, ty, source.row)];
+      positions.push(x0, h, -y0, x1, h, -y0, x1, h, -y1, x0, h, -y1);
+      uvs.push(u0 / width, v0 / height, u1 / width, v0 / height, u1 / width, v1 / height, u0 / width, v1 / height);
+      cells.push(Math.floor(((v0 + v1) / 2) * CELLS_PER_TILE) * width * CELLS_PER_TILE + Math.floor(((u0 + u1) / 2) * CELLS_PER_TILE));
       px = end;
     }
   }
-  return runs;
+  return { positions: new Float32Array(positions), uvs: new Float32Array(uvs), cells };
 }
 
 /** A colour's channel as the renderer takes vertex colours, so it shows as written. */
@@ -234,10 +264,11 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
   const colors = new Float32Array(cells * 3);
   const painted = new Uint8Array(cells);
   const rgb = new Map(terrainTypes.map(({ id, color }) => [id, hexColor(color)]));
-  const paint = (cell: number, color: readonly number[]) => colors.set(color, cell * 3);
-  // Cells are stored from the north-west; the mesh counts rows from the south.
-  const fromSouth = (index: number) =>
-    (cellsHigh - 1 - Math.floor(index / cellsWide)) * cellsWide + (index % cellsWide);
+  const paint = (cell: number, [red, green, blue]: readonly number[]) => {
+    colors[cell * 3] = red;
+    colors[cell * 3 + 1] = green;
+    colors[cell * 3 + 2] = blue;
+  };
 
   const ground = map.layers.find((layer) => usesGroundWeights(map, layer));
   for (const { terrainId, weights } of ground?.groundWeights?.materials ?? []) {
@@ -245,7 +276,8 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
     for (let index = 0; index < weights.length; index++) {
       const weight = weights[index];
       if (weight === 0) continue;
-      const cell = fromSouth(index);
+      // Cells are stored from the north-west; the mesh counts rows from the south.
+      const cell = (cellsHigh - 1 - Math.floor(index / cellsWide)) * cellsWide + (index % cellsWide);
       for (let channel = 0; channel < 3; channel++) colors[cell * 3 + channel] += (color[channel] * weight) / FULL_WEIGHT;
       painted[cell] = 1;
     }

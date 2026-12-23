@@ -245,52 +245,8 @@ export function buildRockPieces(pieces: readonly RockPiece[] | undefined, listed
   });
 }
 
-/**
- * Pixel-art shader material for standalone rock pieces, matching `rockArt.ts`'s exact look:
- * - Calm cap (`tone = 0.84`) + crisp 1px rim lip (`tone = 0.98`) + smooth vertical face gradient
- * - Directional light is NOT double-baked into albedo; pass-2 smooth normals let `gameLit` shade consistently
- * - Ported `stainAt`, `lichenAt`, and `droppingAt` organic noise helpers from `rockArt.ts`
- * - Exact `pass` contract so pieces share `drawWaterline`, silhouette outline, and `SunkenRock.shader`
- */
-export function createRockPieceMaterial(
-  type: RockType,
-  typeIndex: number,
-  detail: THREE.Texture,
-  light: GameLight | null,
-  seed: number,
-  baseY: number,
-  mapSize: { width: number; height: number } | null,
-  groundMap: THREE.Texture | null,
-): THREE.ShaderMaterial {
-  const ramp = type.ramp.map((hex) => new THREE.Color(hex));
-  const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
-  const away = new THREE.Color(light?.awayTint ?? '#ffffff');
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      pass: { value: 0 },
-      ramp: { value: ramp },
-      plantRamp: { value: plantRamp },
-      hasGround: { value: groundMap ? 1 : 0 },
-      detail: { value: detail },
-      detailSize: { value: (detail.image as ImageBitmap).width },
-      layerHeight: { value: Math.max(0.45, type.layerHeight) },
-      stains: { value: type.stains },
-      stainColor: { value: new THREE.Color(type.stainColor) },
-      lichen: { value: type.lichen },
-      lichenColor: { value: new THREE.Color(type.lichenColor) },
-      droppings: { value: type.droppings },
-      droppingSize: { value: type.droppingSize },
-      droppingColor: { value: new THREE.Color(type.droppingColor) },
-      droppingOpacity: { value: type.droppingOpacity },
-      seed: { value: seed },
-      baseY: { value: baseY },
-      away: { value: away },
-      shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
-      lit: { value: light ? 1 : 0 },
-      groundMap: { value: groundMap },
-      mapSize: { value: new THREE.Vector2(mapSize?.width ?? 1, mapSize?.height ?? 1) },
-      typeId: { value: (typeIndex + 1) / 255 },
-    },
+/** What every rock placed on its own draws with. */
+export const ROCK_PIECE_SHADER = {
     side: THREE.DoubleSide,
     vertexShader: `
       attribute vec3 localPos;
@@ -526,6 +482,55 @@ export function createRockPieceMaterial(
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
+};
+
+/**
+ * Pixel-art shader material for standalone rock pieces, matching `rockArt.ts`'s exact look:
+ * - Calm cap (`tone = 0.84`) + crisp 1px rim lip (`tone = 0.98`) + smooth vertical face gradient
+ * - Directional light is NOT double-baked into albedo; pass-2 smooth normals let `gameLit` shade consistently
+ * - Ported `stainAt`, `lichenAt`, and `droppingAt` organic noise helpers from `rockArt.ts`
+ * - Exact `pass` contract so pieces share `drawWaterline`, silhouette outline, and `SunkenRock.shader`
+ */
+export function createRockPieceMaterial(
+  type: RockType,
+  typeIndex: number,
+  detail: THREE.Texture,
+  light: GameLight | null,
+  seed: number,
+  baseY: number,
+  mapSize: { width: number; height: number } | null,
+  groundMap: THREE.Texture | null,
+): THREE.ShaderMaterial {
+  const ramp = type.ramp.map((hex) => new THREE.Color(hex));
+  const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
+  const away = new THREE.Color(light?.awayTint ?? '#ffffff');
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      pass: { value: 0 },
+      ramp: { value: ramp },
+      plantRamp: { value: plantRamp },
+      hasGround: { value: groundMap ? 1 : 0 },
+      detail: { value: detail },
+      detailSize: { value: (detail.image as ImageBitmap).width },
+      layerHeight: { value: Math.max(0.45, type.layerHeight) },
+      stains: { value: type.stains },
+      stainColor: { value: new THREE.Color(type.stainColor) },
+      lichen: { value: type.lichen },
+      lichenColor: { value: new THREE.Color(type.lichenColor) },
+      droppings: { value: type.droppings },
+      droppingSize: { value: type.droppingSize },
+      droppingColor: { value: new THREE.Color(type.droppingColor) },
+      droppingOpacity: { value: type.droppingOpacity },
+      seed: { value: seed },
+      baseY: { value: baseY },
+      away: { value: away },
+      shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
+      lit: { value: light ? 1 : 0 },
+      groundMap: { value: groundMap },
+      mapSize: { value: new THREE.Vector2(mapSize?.width ?? 1, mapSize?.height ?? 1) },
+      typeId: { value: (typeIndex + 1) / 255 },
+    },
+    ...ROCK_PIECE_SHADER,
   });
 }
 

@@ -1,19 +1,15 @@
-import type { Layer, Map as GameMap, Path } from '../../../../types/schema';
+import type { Layer, Path } from '../../../../types/schema';
 import { createEmptyWaterMask } from '../../../../lib/waterMask';
 import { createWaterBody, getWaterTypeOptions } from '../../../../lib/waterBodies';
 import { createElevationLayer, createFlatRelief } from '../../../../lib/mapElevation';
 import { DEFAULT_TILE_SIZE } from '../../../../config/constants';
+import { paintableGround } from '../../../../lib/terrainPalette';
 import { useEditorStore } from '../../../../store/useEditorStore';
+import { useTerrainStore } from '../../../../store/useTerrainStore';
 import type { ToolSlice } from '../../../../store/slices/toolSlice';
 
 export type OutdoorMode = ToolSlice['outdoorMode'];
 export type OutdoorPlaceTab = ToolSlice['outdoorPlaceTab'];
-
-export function isOutdoorMap(map: GameMap | null | undefined): boolean {
-  if (!map) return false;
-  if (map.format) return map.format === 'outdoor';
-  return map.metadata?.locationType !== 'Indoor';
-}
 
 export function isRoadPath(path: Path): boolean {
   return path.tags.includes('island-road') && path.tags.some((tag) => tag.startsWith('surface:'));
@@ -21,6 +17,12 @@ export function isRoadPath(path: Path): boolean {
 
 export function roadSurfaceId(path: Path): string {
   return path.tags.find((tag) => tag.startsWith('surface:'))?.slice('surface:'.length) ?? 'dirt';
+}
+
+/** What a new road is made of: dirt, or the palette's first ground where it has none. */
+export function newRoadSurface(): string {
+  const materials = paintableGround(useTerrainStore.getState().palette);
+  return materials.find(({ id }) => id === 'dirt')?.id ?? materials[0]?.id ?? 'dirt';
 }
 
 export function setRoadSurfaceTags(
@@ -105,10 +107,10 @@ export function activateOutdoorMode(mode: OutdoorMode): void {
         ?? map.layers.find((layer) => layer.kind === 'terrain');
       if (ground) state.selectLayer(ground.id);
       state.setDrawMode('point');
+      const materials = paintableGround(useTerrainStore.getState().palette);
+      if (materials.length > 0 && !materials.some(({ ids }) => ids.includes(state.selectedTerrainId ?? '')))
+        state.setSelectedTerrain(materials[0].id);
       state.setActiveTool('terrain');
-      if (!state.selectedTerrainId && state.terrainTypes.length > 0) {
-        state.setSelectedTerrain(state.terrainTypes[0].id);
-      }
       break;
     }
     case 'water': {

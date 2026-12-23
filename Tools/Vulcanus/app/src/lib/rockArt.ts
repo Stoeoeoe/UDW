@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameLight } from './gameLight';
 import { fileSystem } from './fileSystem';
+import { digest } from './paintCache';
 import { ROCK_GRID, SEA_TOP, THIN, type RockSurface } from './rockMesh';
 import { mountainBox, mountainsOf } from './rockMountains';
 import type { RockType } from './rockTypes';
@@ -13,8 +14,8 @@ const LIFT = 2e-3;
 /**
  * The rock as triangles (x east, y up, z south), two per grid square wherever a corner is rock. Each vertex carries
  * what the art needs: `top`, 1 on a broad gentle top over land, which shows
- * the ground painted under it instead of rock; and for each of the rock's types (`type0`, `type1`, ...) its share,
- * the shares of the types before it, and how far its layers are shifted. `above` is
+ * the ground painted under it instead of rock. `rockTypeGeometry` adds a type's `share`: its share, the shares of the
+ * types before it, and how far its layers are shifted. `above` is
  * how far it stands over the ground, `stands`
  * 1 where a standing rock raises it. With `mountain`, only that one of the surface's mountains (`mountainsOf`).
  */
@@ -84,9 +85,20 @@ export function buildRockGeometry(rock: RockSurface, mountain?: number) {
   geometry.setAttribute('above', new THREE.BufferAttribute(above, 1));
   geometry.setAttribute('stands', new THREE.BufferAttribute(stands, 1));
   geometry.setAttribute('top', new THREE.BufferAttribute(tops, 1));
-  typed.forEach((values, t) => geometry.setAttribute(`type${t}`, new THREE.BufferAttribute(values, 3)));
+  const byType = typed.map((values) => {
+    const own = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
+    return own.setAttribute('share', new THREE.BufferAttribute(values, 3));
+  });
+  typeGeometries.set(geometry, byType);
+  geometry.addEventListener('dispose', () => byType.forEach((own) => own.dispose()));
   return geometry;
 }
+
+const typeGeometries = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>();
+
+/** The geometry to draw a rock type's material on: `geometry` of `buildRockGeometry` with the share of the type at `index`. */
+export const rockTypeGeometry = (geometry: THREE.BufferGeometry, index: number) => typeGeometries.get(geometry)![index];
 
 /** Each detail sprite, loaded once, as a repeating texture whose rows count up from its bottom. */
 const details = new Map<string, Promise<THREE.Texture>>();
@@ -96,15 +108,20 @@ export function loadRockDetails(types: readonly RockType[]): Promise<THREE.Textu
   return Promise.all(types.map(loadRockDetail));
 }
 
+/** A text that differs whenever a loaded detail sprite's file did. */
+export const rockDetailContent = (detail: THREE.Texture) => detail.userData.content as string;
+
 /** The rock type's detail sprite (see `RockType.detail`). */
 function loadRockDetail(type: RockType): Promise<THREE.Texture> {
   let loaded = details.get(type.detail);
   if (!loaded) {
     loaded = fileSystem.loadAsset(type.detail)
-      .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
-      .then((bitmap) => {
+      .then(async (blob) => {
+        const bitmap = await createImageBitmap(blob, { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+        const content = await digest([new Uint8Array(await blob.arrayBuffer())]);
         if (bitmap.width !== bitmap.height) throw new Error(`Rock detail '${type.detail}' needs to be square.`);
         const texture = new THREE.Texture(bitmap);
+        texture.userData.content = content;
         texture.flipY = false;
         texture.magFilter = THREE.NearestFilter;
         texture.minFilter = THREE.NearestFilter;
@@ -190,64 +207,15 @@ function makeVegetationTexture(veg: RockVegetation): THREE.DataTexture {
   return texture;
 }
 
-function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index: number, last: boolean, detail: THREE.Texture, light: GameLight | null,
-  ground: RockGround | null, vegetationMap: THREE.DataTexture | null, vegetationSize: { width: number; height: number } | null) {
-  const ramp = type.ramp.map((hex) => new THREE.Color(hex));
-  const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
-  const away = new THREE.Color(light?.awayTint ?? '#ffffff');
-  // All kinds in one image, one below the other, so the shader looks them up in one loop: it takes the graphics card many
-  // seconds to compile a copy of the lookup for each.
-  const kinds = [rocks.rocks, rocks.rubble, rocks.fill];
-  const wide = Math.max(...kinds.map(({ columns }) => columns)) * ROCK_VALUES;
-  const packed = new Float32Array(wide * kinds.reduce((rows, kind) => rows + kind.rows, 0));
-  const firstRows: number[] = [];
-  let packedRows = 0;
-  for (const { data, columns, rows } of kinds) {
-    firstRows.push(packedRows);
-    for (let row = 0; row < rows; row++)
-      packed.set(data.subarray(row * columns * ROCK_VALUES, (row + 1) * columns * ROCK_VALUES), (packedRows + row) * wide);
-    packedRows += rows;
-  }
-  const places = new THREE.DataTexture(packed, wide / 4, packedRows, THREE.RGBAFormat, THREE.FloatType);
-  places.needsUpdate = true;
-  const sizeOf = ({ width, height }: StandingRocks) => new THREE.Vector2(width, height).multiplyScalar(ROCK_TEXELS);
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      pass: { value: 0 },
-      ramp: { value: ramp },
-      plants: { value: type.plants },
-      plantSize: { value: type.plantSize },
-      plantTrail: { value: type.plantTrail },
-      plantGathering: { value: type.plantGathering },
-      plantRamp: { value: plantRamp },
-      droppings: { value: type.droppings },
-      droppingSize: { value: type.droppingSize },
-      droppingOpacity: { value: type.droppingOpacity },
-      stains: { value: type.stains },
-      lichen: { value: type.lichen },
-      lichenColor: { value: new THREE.Color(type.lichenColor) },
-      stainColor: { value: new THREE.Color(type.stainColor) },
-      droppingColor: { value: new THREE.Color(type.droppingColor) },
-      detail: { value: detail },
-      detailSize: { value: (detail.image as ImageBitmap).width },
-      layerHeight: { value: type.layerHeight },
-      blockSize: { value: sizeOf(rocks.rocks) },
-      places: { value: places },
-      cells: { value: kinds.map(({ columns, rows, firstRow }, kind) => new THREE.Vector4(columns, rows, firstRow, firstRows[kind])) },
-      sizes: { value: kinds.map(sizeOf) },
-      away: { value: away },
-      shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
-      lit: { value: light ? 1 : 0 },
-      groundTops: { value: ground ? 1 : 0 },
-      groundMap: { value: ground?.texture ?? null },
-      hasVegetation: { value: vegetationMap ? 1 : 0 },
-      vegetationMap: { value: vegetationMap },
-      mapSize: { value: new THREE.Vector2(ground?.width ?? vegetationSize?.width ?? 1, ground?.height ?? vegetationSize?.height ?? 1) },
-    },
+/**
+ * What `rockMaterial` draws with. All rock types share it, whatever differs between them being uniforms, as it takes the
+ * graphics card seconds to compile (see `compileRockShaders`).
+ */
+export const ROCK_SHADER = {
     side: THREE.DoubleSide,
     vertexShader: `
       attribute float top;
-      attribute vec3 type${index};
+      attribute vec3 share;
       varying vec3 vPosition;
       varying float vTop;
       varying float vShare;
@@ -263,12 +231,16 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         vPosition = position;
         vNormal = normal;
         vTop = top;
-        vShare = type${index}.x;
-        vBefore = type${index}.y;
+        vShare = share.x;
+        vBefore = share.y;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
       uniform float pass;
+      // The type's place in the order plus one, over 255, and whether it is the first and the last.
+      uniform float typeId;
+      uniform bool first;
+      uniform bool last;
       uniform vec3 ramp[5];
       uniform float plants;
       uniform float plantSize;
@@ -518,7 +490,7 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         clumps = min(clumps, 0.9999);
         // This type's texels: the clumps within its share, after the types before it. The first and last types take
         // the ends, so no texel falls between them.
-        if (${index === 0 ? 'false' : 'clumps < vBefore'} || ${last ? 'false' : 'clumps >= vBefore + vShare'}) discard;
+        if ((!first && clumps < vBefore) || (!last && clumps >= vBefore + vShare)) discard;
         float tone = 0.875;
         // Broad tops stay plain, or show the ground, up to where the rock itself falls away.
         bool plain = vTop > 0.5 && normal.y > 0.6 && level > 0.5;
@@ -674,7 +646,7 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           return;
         }
         if (pass > 0.5 && pass < 1.5) {
-          gl_FragColor = vec4(${(index + 1).toFixed(1)} / 255.0, trim, vPosition.y < ${SEA_TOP} ? 0.5 : vAbove < 0.35 ? 1.0 : vAbove < 0.9 ? 0.75 : 0.0, 1.0);
+          gl_FragColor = vec4(typeId, trim, vPosition.y < ${SEA_TOP} ? 0.5 : vAbove < 0.35 ? 1.0 : vAbove < 0.9 ? 0.75 : 0.0, 1.0);
           return;
         }
         vec3 color;
@@ -735,6 +707,66 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
+};
+
+function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index: number, last: boolean, detail: THREE.Texture, light: GameLight | null,
+  ground: RockGround | null, vegetationMap: THREE.DataTexture | null, vegetationSize: { width: number; height: number } | null) {
+  const ramp = type.ramp.map((hex) => new THREE.Color(hex));
+  const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
+  const away = new THREE.Color(light?.awayTint ?? '#ffffff');
+  // All kinds in one image, one below the other, so the shader looks them up in one loop: it takes the graphics card many
+  // seconds to compile a copy of the lookup for each.
+  const kinds = [rocks.rocks, rocks.rubble, rocks.fill];
+  const wide = Math.max(...kinds.map(({ columns }) => columns)) * ROCK_VALUES;
+  const packed = new Float32Array(wide * kinds.reduce((rows, kind) => rows + kind.rows, 0));
+  const firstRows: number[] = [];
+  let packedRows = 0;
+  for (const { data, columns, rows } of kinds) {
+    firstRows.push(packedRows);
+    for (let row = 0; row < rows; row++)
+      packed.set(data.subarray(row * columns * ROCK_VALUES, (row + 1) * columns * ROCK_VALUES), (packedRows + row) * wide);
+    packedRows += rows;
+  }
+  const places = new THREE.DataTexture(packed, wide / 4, packedRows, THREE.RGBAFormat, THREE.FloatType);
+  places.needsUpdate = true;
+  const sizeOf = ({ width, height }: StandingRocks) => new THREE.Vector2(width, height).multiplyScalar(ROCK_TEXELS);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      pass: { value: 0 },
+      typeId: { value: (index + 1) / 255 },
+      first: { value: index === 0 },
+      last: { value: last },
+      ramp: { value: ramp },
+      plants: { value: type.plants },
+      plantSize: { value: type.plantSize },
+      plantTrail: { value: type.plantTrail },
+      plantGathering: { value: type.plantGathering },
+      plantRamp: { value: plantRamp },
+      droppings: { value: type.droppings },
+      droppingSize: { value: type.droppingSize },
+      droppingOpacity: { value: type.droppingOpacity },
+      stains: { value: type.stains },
+      lichen: { value: type.lichen },
+      lichenColor: { value: new THREE.Color(type.lichenColor) },
+      stainColor: { value: new THREE.Color(type.stainColor) },
+      droppingColor: { value: new THREE.Color(type.droppingColor) },
+      detail: { value: detail },
+      detailSize: { value: (detail.image as ImageBitmap).width },
+      layerHeight: { value: type.layerHeight },
+      blockSize: { value: sizeOf(rocks.rocks) },
+      places: { value: places },
+      cells: { value: kinds.map(({ columns, rows, firstRow }, kind) => new THREE.Vector4(columns, rows, firstRow, firstRows[kind])) },
+      sizes: { value: kinds.map(sizeOf) },
+      away: { value: away },
+      shadeLight: { value: new THREE.Vector3(-(light?.shadeEast ?? 0), 1, light?.shadeNorth ?? 0).normalize() },
+      lit: { value: light ? 1 : 0 },
+      groundTops: { value: ground ? 1 : 0 },
+      groundMap: { value: ground?.texture ?? null },
+      hasVegetation: { value: vegetationMap ? 1 : 0 },
+      vegetationMap: { value: vegetationMap },
+      mapSize: { value: new THREE.Vector2(ground?.width ?? vegetationSize?.width ?? 1, ground?.height ?? vegetationSize?.height ?? 1) },
+    },
+    ...ROCK_SHADER,
   });
   material.addEventListener('dispose', () => {
     places.dispose();

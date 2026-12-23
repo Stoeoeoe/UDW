@@ -1,7 +1,9 @@
 {
   "id": "base:forest-floor",
   "material": "ForestFloor",
-  "mapTerrainIds": [],
+  "mapTerrainIds": [
+    "forest-floor"
+  ],
   "edgePriority": 5,
   "footsteps": {
     "walk": "assets/terrain/grass-steps.wav",

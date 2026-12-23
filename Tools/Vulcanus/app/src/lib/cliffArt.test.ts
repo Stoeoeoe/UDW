@@ -12,8 +12,9 @@ function relief(top: number): MapRelief {
     Math.floor(tile / WIDTH) >= 8 + Math.floor((tile % WIDTH) / 9) ? top : 0);
   return { levels, slopes: levels.map(() => 0), ladders: [] };
 }
+/** The square the line's face stands in, whose foot is at row 8. */
 const paint = (of: MapRelief, width: number, sx: number) =>
-  paintCliffSquare(width, HEIGHT, of, sx, 0, () => ROCK);
+  paintCliffSquare(width, HEIGHT, of, sx, Math.floor(8 / CLIFF_SQUARE), () => ROCK);
 
 /** How many pixels of a column the face and rim cover. */
 function column({ pixels }: { pixels: Uint8Array }, x: number) {
@@ -26,7 +27,7 @@ function column({ pixels }: { pixels: Uint8Array }, x: number) {
 describe('cliff art', () => {
   it('paints a square the same whether the map ends beside it or goes on', () => {
     const wide = relief(1);
-    // The same ground cut off two squares’ width to the east.
+    // The same ground cut off to the east.
     const cut = { ...wide, levels: wide.levels.filter((_, tile) => tile % WIDTH < 32), slopes: new Array(32 * HEIGHT).fill(0) };
     expect(paint(cut, 32, 0).pixels).toEqual(paint(wide, WIDTH, 0).pixels);
   });
@@ -40,6 +41,18 @@ describe('cliff art', () => {
     expect(average(one)).toBeLessThan(26);
     expect(average(three) - average(one)).toBeGreaterThan(27);
     expect(average(three) - average(one)).toBeLessThan(37);
+  });
+
+  it('paints no more squares at once than allowed, and the rest in the next updates', () => {
+    const [limited, whole] = [new CliffSquares(), new CliffSquares()];
+    const all = whole.update(WIDTH, HEIGHT, relief(1), ROCK).length;
+    expect(all).toBeGreaterThan(2);
+    expect(limited.update(WIDTH, HEIGHT, relief(1), ROCK, 1)).toHaveLength(1);
+    expect(limited.unfinished).toBe(true);
+    expect(limited.update(WIDTH, HEIGHT, relief(1), ROCK)).toHaveLength(all);
+    expect(limited.unfinished).toBe(false);
+    limited.dispose();
+    whole.dispose();
   });
 
   it('leaves a square alone when the ground changes far from it', () => {

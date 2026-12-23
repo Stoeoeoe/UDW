@@ -35,6 +35,22 @@ export type Palette = {
   /** The id of the listed rock type cliffs are drawn as. */
   cliffRockType?: string;
 };
+/** A ground the map can be painted with. */
+export type GroundMaterial = {
+  /** The map terrain id painting writes: the surface's first. */
+  id: string;
+  /** Every map terrain id that shows as this ground. */
+  ids: readonly string[];
+  name: string;
+  tiles: string;
+};
+
+/** The palette's surfaces that have a map terrain id, in the palette's order. */
+export function paintableGround(palette: Palette | null): GroundMaterial[] {
+  return (palette?.surfaces ?? []).filter(({ mapTerrainIds }) => mapTerrainIds.length > 0).map(({ material, mapTerrainIds, tiles }) =>
+    ({ id: mapTerrainIds[0], ids: mapTerrainIds, name: material.replace(/([a-z])([A-Z])/g, '$1 $2'), tiles }));
+}
+
 const validWeights = (weights?: number[]) => !weights?.length
   || (weights.every((weight) => Number.isInteger(weight) && weight >= 0 && weight <= 100) && weights.some((weight) => weight > 0));
 

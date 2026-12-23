@@ -18,6 +18,7 @@ import {
 } from '../types/schema';
 import { ToolType } from '../types/editor';
 import { saveProjectDebounced } from '../lib/saveManager';
+import { isOutdoorMap } from '../lib/outdoorMap';
 import { encodeTileRef } from '../lib/tileRef';
 
 // ============================================================================
@@ -288,13 +289,15 @@ export function syncToolStateForSelectedLayer(
   );
   if (!layer) return;
 
+  // An outdoor map's tool goes with its mode in the mode rail (`activateOutdoorMode`), not with the layer.
+  const outdoor = isOutdoorMap(state.currentMap);
   const effectiveKind = getEffectiveToolLayerKind(layer);
   const validTools = VALID_TOOLS_BY_KIND[effectiveKind] ?? ['stamp'];
-  if (options.forceDefault || !validTools.includes(state.activeTool)) {
+  if (!outdoor && (options.forceDefault || !validTools.includes(state.activeTool))) {
     state.activeTool = DEFAULT_TOOL_BY_KIND[effectiveKind] ?? 'stamp';
   }
 
-  if (effectiveKind === 'terrain' && !state.selectedTerrainId && state.terrainTypes.length > 0) {
+  if (!outdoor && effectiveKind === 'terrain' && !state.selectedTerrainId && state.terrainTypes.length > 0) {
     state.selectedTerrainId = state.terrainTypes[0].id;
   }
 

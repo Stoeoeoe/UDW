@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Box,
   Button,
@@ -16,8 +16,11 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { AddIcon, DeleteIcon } from '@chakra-ui/icons';
+import type { Path } from '../../../../types/schema';
 import { useEditorStore } from '../../../../store/useEditorStore';
-import { isRoadPath, roadSurfaceId, setRoadSurfaceTags } from './outdoorModes';
+import { paintableGround } from '../../../../lib/terrainPalette';
+import { useTerrainStore } from '../../../../store/useTerrainStore';
+import { isRoadPath, newRoadSurface, roadSurfaceId, setRoadSurfaceTags } from './outdoorModes';
 
 export const OutdoorRoadPanel: React.FC = () => {
   const currentMap = useEditorStore((state) => state.currentMap);
@@ -26,20 +29,21 @@ export const OutdoorRoadPanel: React.FC = () => {
   const addRoadPath = useEditorStore((state) => state.addRoadPath);
   const updateRoadPath = useEditorStore((state) => state.updateRoadPath);
   const removeRoadPath = useEditorStore((state) => state.removeRoadPath);
-  const terrainTypes = useEditorStore((state) => state.terrainTypes);
+  const palette = useTerrainStore((state) => state.palette);
+  const materials = useMemo(() => paintableGround(palette), [palette]);
+  const materialOf = (road: Path) => materials.find(({ ids }) => ids.includes(roadSurfaceId(road)));
 
   const roads = (currentMap?.spatialPrimitives?.paths ?? []).filter(isRoadPath);
   const selected = roads.find((entry) => entry.id === selectedRoadId) ?? null;
 
   const createRoad = () => {
-    const surface = terrainTypes[0]?.id ?? 'dirt';
     addRoadPath({
       id: `road-${Date.now()}`,
       name: `Road ${roads.length + 1}`,
       points: [],
       closed: false,
       width: 1.5,
-      tags: ['island-road', `surface:${surface}`],
+      tags: ['island-road', `surface:${newRoadSurface()}`],
     });
   };
 
@@ -80,7 +84,7 @@ export const OutdoorRoadPanel: React.FC = () => {
                     {road.name || road.id}
                   </Text>
                   <Text fontSize="10px" color="gray.500">
-                    {roadSurfaceId(road)} · {road.width ?? 1}t · {road.points.length} pts
+                    {materialOf(road)?.name ?? roadSurfaceId(road)} · {road.width ?? 1}t · {road.points.length} pts
                   </Text>
                 </Box>
                 <IconButton
@@ -121,16 +125,16 @@ export const OutdoorRoadPanel: React.FC = () => {
             <Select
               size="xs"
               bg="gray.800"
-              value={roadSurfaceId(selected)}
+              value={materialOf(selected)?.id ?? roadSurfaceId(selected)}
               onChange={(event) =>
                 updateRoadPath(selected.id, {
                   tags: setRoadSurfaceTags(selected, event.target.value),
                 })
               }
             >
-              {terrainTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.displayName}
+              {materials.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
                 </option>
               ))}
             </Select>

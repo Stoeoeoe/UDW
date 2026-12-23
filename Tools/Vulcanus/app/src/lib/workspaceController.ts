@@ -6,6 +6,7 @@ import {
   WorkspaceDocument,
   WorkspaceTab,
 } from '../types/workspace';
+import { isOutdoorMap } from './outdoorMap';
 import { DEFAULT_TOOL_BY_KIND } from '../store/storeHelpers';
 
 export function createDefaultLocationSession(
@@ -124,10 +125,13 @@ export function applyTabSession(tab: WorkspaceTab | null): void {
     nextEditor.setActiveVariation(session.activeVariationId);
     if (session.selectedLayerId) nextEditor.selectLayer(session.selectedLayerId);
     nextEditor.setActiveTileset(session.activeTilesetId);
-    nextEditor.setSelectedTerrain(session.selectedTerrainId);
     nextEditor.setSelectedTile(session.selectedTileIndex);
     nextEditor.setSelectedTiles(session.selectedTileIndices);
-    nextEditor.setActiveTool(session.activeTool);
+    // An outdoor map's tool goes with its mode in the mode rail.
+    if (!isOutdoorMap(nextEditor.currentMap)) {
+      nextEditor.setSelectedTerrain(session.selectedTerrainId);
+      nextEditor.setActiveTool(session.activeTool);
+    }
     nextEditor.setDrawMode(session.drawMode);
     nextEditor.setBrushSize(session.brushSize);
     nextEditor.setCamera(session.camera);

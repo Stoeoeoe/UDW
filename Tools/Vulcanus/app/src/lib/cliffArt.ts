@@ -15,7 +15,7 @@ import type { RockType } from './rockTypes';
  * painted pixel also knows where in the world it is, so rock and placed things sort against it. Every choice is made
  * from the pixel's surroundings on the map, so a square is the same however much else is painted.
  */
-export const CLIFF_SQUARE = 16;
+export const CLIFF_SQUARE = 8;
 const PIXELS = CLIFF_SQUARE * CLIFF_PIXELS;
 /** Painted around a square and cut off again, for what reaches in from beside it. */
 const MARGIN = 8;
@@ -37,6 +37,8 @@ const MARKED = 4;
 const UPRIGHT = 1;
 const FLAT = 2;
 const SHADE = [140, 92, 51];
+/** The contact shade's colour. */
+const CONTACT = [5, 6, 10];
 
 export interface CliffRock {
   type: RockType;
@@ -584,8 +586,14 @@ class Canvas {
         const tone = row < PIXELS ? this.tones[at] : -1;
         const shade = row < PIXELS ? this.shades[at] : 0;
         const painted = tone >= 0 || shade > 0;
-        if (tone >= 0) pixels.set([...this.colors[at][tone], 255], (row * PIXELS + column) * 4);
-        else if (shade > 0) pixels.set([5, 6, 10, shade], (row * PIXELS + column) * 4);
+        if (painted) {
+          const color = tone >= 0 ? this.colors[at][tone] : CONTACT;
+          const to = (row * PIXELS + column) * 4;
+          pixels[to] = color[0];
+          pixels[to + 1] = color[1];
+          pixels[to + 2] = color[2];
+          pixels[to + 3] = tone >= 0 ? 255 : shade;
+        }
         if (kind && painted && this.kinds[at] === kind && this.values[at] === value) continue;
         if (kind) quad(column, from, row, kind, value);
         [from, kind, value] = painted ? [row, this.kinds[at], this.values[at]] : [0, 0, 0];
@@ -606,9 +614,18 @@ const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2
  */
 export class CliffSquares {
   private readonly squares = new Map<string, { from: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
+  /** The squares that still show what they were painted from before, the longest waiting first. */
+  private readonly waiting = new Set<string>();
 
-  update(width: number, height: number, relief: MapRelief, rock: CliffRock): THREE.Mesh[] {
+  /** Whether the last update left squares to paint, so another should follow. */
+  get unfinished() {
+    return this.waiting.size > 0;
+  }
+
+  /** Paints the squares that changed, at most `limit` of them, and returns every square's mesh. */
+  update(width: number, height: number, relief: MapRelief, rock: CliffRock, limit = Infinity): THREE.Mesh[] {
     const top = highest(relief);
+    const changed = new Map<string, () => void>();
     const kept = new Set<string>();
     for (let sy = 0; sy * CLIFF_SQUARE < height + top; sy++)
       for (let sx = 0; sx * CLIFF_SQUARE < width; sx++) {
@@ -617,11 +634,19 @@ export class CliffSquares {
         const key = `${sx},${sy}`;
         kept.add(key);
         if (this.squares.get(key)?.from === from) continue;
-        this.remove(key);
-        const paint = paintCliffSquare(width, height, relief, sx, sy, () => rock);
-        this.squares.set(key, { from, mesh: squareMesh(paint) });
+        changed.set(key, () => {
+          this.remove(key);
+          const paint = paintCliffSquare(width, height, relief, sx, sy, () => rock);
+          this.squares.set(key, { from, mesh: squareMesh(paint) });
+        });
       }
     for (const key of [...this.squares.keys()]) if (!kept.has(key)) this.remove(key);
+    for (const key of [...this.waiting]) if (!changed.has(key)) this.waiting.delete(key);
+    for (const key of changed.keys()) this.waiting.add(key);
+    for (const key of [...this.waiting].slice(0, limit)) {
+      changed.get(key)!();
+      this.waiting.delete(key);
+    }
     return [...this.squares.values()].map(({ mesh }) => mesh);
   }
 
