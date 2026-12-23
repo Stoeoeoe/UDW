@@ -33,8 +33,11 @@ export async function digest(content: Content): Promise<string> {
   return [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** The source of the code that paints ground and rock; `paintCache.test.ts` checks that none is missing. */
-export const PAINT_SOURCES = import.meta.glob<string>([
+/**
+ * The source of the code that paints ground and rock; `paintCache.test.ts` checks that none is missing. Asked for only
+ * when a key is made: the bundles the MCP server builds with esbuild import `digest` and know no glob.
+ */
+export const paintSources = () => import.meta.glob<string>([
   './rock*.ts', './ground*.ts', './standingRocks.ts', './mapGameMesh.ts', './mapGroundTexture.ts', './cliffLine.ts', './reliefCells.ts', './mapElevation.ts',
   './islandRelief.ts', './islandGeography.ts', './gridPathSearch.ts', './algorithms.ts', './gameLight.ts', './waterMask.ts', './waterMaskCache.ts', './buildings/exteriorBake.ts',
   '../components/screens/map/bakeRock.ts', '../components/screens/building/ArchitecturePreview.tsx',
@@ -45,7 +48,7 @@ let code: Promise<string> | undefined;
 
 /** The key of an entry made from `content` by today's painting code. */
 export async function paintKey(content: Content): Promise<string> {
-  code ??= Promise.all(Object.values(PAINT_SOURCES).map((load) => load())).then(digest);
+  code ??= Promise.all(Object.values(paintSources()).map((load) => load())).then(digest);
   return digest([await code, ...content]);
 }
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { digest, PAINT_SOURCES } from './paintCache';
+import { digest, paintSources } from './paintCache';
 
 // Modules the painting code imports that do not decide what is painted: loading, editor state and the building editor.
 const BESIDE = /\/(store|types|config)\/|\/lib\/(fileSystem|paintCache)\.ts$|\/lib\/buildings\/(?!exteriorBake)|\/components\/(?!screens\/map\/bakeRock|screens\/building\/ArchitecturePreview)/;
@@ -22,7 +22,7 @@ function importedBy(file: string, found = new Set<string>()): Set<string> {
 
 describe('paint cache', () => {
   it('knows all the code that paints ground and rock', () => {
-    const known = new Set(Object.keys(PAINT_SOURCES).map((source) => path.resolve(__dirname, source)));
+    const known = new Set(Object.keys(paintSources()).map((source) => path.resolve(__dirname, source)));
     const painting = [path.resolve(__dirname, 'mapGroundTexture.ts'), path.resolve(__dirname, '../components/screens/map/bakeRock.ts')]
       .flatMap((file) => [...importedBy(file)]);
     expect(painting.length).toBeGreaterThan(10);

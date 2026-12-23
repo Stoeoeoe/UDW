@@ -268,14 +268,14 @@ async function withRenderBrowser(projectDir, entryPoint, fn) {
     const page = await browser.newPage();
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
-      if (url.origin !== 'http://mcp.local') return route.abort();
+      if (url.origin !== 'https://mcp.local') return route.abort();
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>MCP Render</title>' });
       const file = path.resolve(projectDir, '.' + decodeURIComponent(url.pathname.slice('/project'.length)));
       if (!url.pathname.startsWith('/project/') || !file.startsWith(projectDir + path.sep)) return route.abort();
       try { await route.fulfill({ body: await readFile(file) }); }
       catch { await route.fulfill({ status: 404, body: 'Missing asset' }); }
     });
-    await page.goto('http://mcp.local/');
+    await page.goto('https://mcp.local/');
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     return await fn(page);
   } finally {
