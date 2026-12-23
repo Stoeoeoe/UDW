@@ -1,0 +1,7 @@
+{
+  "id": "test:scorched-grass",
+  "material": "ScorchedGrass",
+  "mapTerrainIds": [],
+  "edgePriority": 11,
+  "tiles": "assets/terrain/GrassTiles.png"
+}

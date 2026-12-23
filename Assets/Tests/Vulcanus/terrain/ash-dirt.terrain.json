@@ -1,0 +1,7 @@
+{
+  "id": "test:ash-dirt",
+  "material": "AshDirt",
+  "mapTerrainIds": [],
+  "edgePriority": 10,
+  "tiles": "assets/terrain/DirtTiles.png"
+}
