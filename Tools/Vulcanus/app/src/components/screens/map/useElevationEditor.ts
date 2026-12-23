@@ -36,6 +36,8 @@ type Stroke = {
   /** Paints the stroke from one place of the pointer to the next, returning whether anything changed. */
   paint: (relief: MapRelief, from: Point, to: Point) => boolean;
   changed: boolean;
+  /** The frame that will show what the level brush painted since the last one. */
+  frame?: number;
   /** A rock brush's work while it is held: it acts on its own each frame, not as the pointer moves. */
   growth?: Growth;
 };
@@ -83,8 +85,8 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
   );
 
   const cancel = useCallback(() => {
-    const growth = stroke.current?.growth;
-    if (growth) cancelAnimationFrame(growth.frame);
+    const frame = stroke.current?.growth?.frame ?? stroke.current?.frame;
+    if (frame) cancelAnimationFrame(frame);
     stroke.current = null;
     setPreview(null);
   }, [setPreview]);
@@ -154,11 +156,12 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       const cell = toCell(world, width, height);
       if (!cell || !relief || !selected.visible || selected.locked) return true;
 
-      const next = structuredClone(relief);
+      // The level brush replaces the level cells and leaves the rest of the relief as it is, so it needs no copy.
+      const next = state.activeTool === 'elevationBrush' ? { ...relief } : structuredClone(relief);
       const startStroke = (paint: Stroke['paint']) => {
         const changed = paint(next, world, world);
         stroke.current = { mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: world, paint, changed };
-        if (changed) setPreview(next);
+        if (changed) setPreview(next, true);
       };
       const radius = state.elevationRadius;
       switch (state.activeTool) {
@@ -323,7 +326,11 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       }
       if (draft.paint(draft.relief, draft.last, world)) {
         draft.changed = true;
-        setPreview({ ...draft.relief });
+        // Drawn once a frame, however often the pointer reports.
+        draft.frame ??= requestAnimationFrame(() => {
+          draft.frame = undefined;
+          setPreview(draft.relief, true);
+        });
       }
       draft.last = world;
       return true;

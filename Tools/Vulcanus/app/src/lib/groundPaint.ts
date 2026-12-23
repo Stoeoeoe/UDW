@@ -914,6 +914,26 @@ export function groundShore(source: GroundSource, palette: GroundPalette): Groun
   return { heights, inland: shoreDistances(heights, texelsWide, texelsHigh, INLAND_RANGE, true, source.rock) };
 }
 
+/**
+ * Brings a coast's heights up to date in blocks of tiles ([x, y, width, height]) whose levels changed. False where the
+ * change moves the coast itself, which then has to be measured again.
+ */
+export function reshapeShore(shore: GroundShore, source: GroundSource,
+  blocks: readonly (readonly [number, number, number, number])[]): boolean {
+  const maps = liftMaps(source);
+  const texelsWide = maps.width * TEXELS_PER_TILE;
+  for (const [tileX, tileY, wide, high] of blocks)
+    for (let y = tileY * TEXELS_PER_TILE; y < (tileY + high) * TEXELS_PER_TILE; y++)
+      for (let x = tileX * TEXELS_PER_TILE; x < (tileX + wide) * TEXELS_PER_TILE; x++) {
+        const height = texelHeight(maps, x, y);
+        const at = y * texelsWide + x;
+        // Below 1 the coast holds the beach's rise, which stays while the coast does.
+        if (height < 1 !== shore.heights[at] < 1) return false;
+        if (height >= 1) shore.heights[at] = height;
+      }
+  return true;
+}
+
 /** A painter for one map and palette, painting the whole ground or a block of tiles of it. */
 export interface GroundPainter {
   /** Paints the tiles from (x, y) up and right, `width` by `height` tiles, into `pixels` (RGBA, rows from the south). */

@@ -13,8 +13,9 @@ function relief(top: number): MapRelief {
     Math.floor(tile / WIDTH) >= 8 + Math.floor((tile % WIDTH) / 9) ? top : 0);
   return { levelCells: levelCellsOf(levels, WIDTH, HEIGHT), slopes: levels.map(() => 0), ladders: [] };
 }
+/** The square `sx` of those that show the line, from eight tiles up the screen. */
 const paint = (of: MapRelief, width: number, sx: number) =>
-  paintCliffSquare(width, HEIGHT, of, sx, 0, () => ROCK);
+  paintCliffSquare(width, HEIGHT, of, sx, 8 / CLIFF_SQUARE, () => ROCK);
 
 /** How many pixels of a column the face and rim cover. */
 function column({ pixels }: { pixels: Uint8Array }, x: number) {
@@ -27,16 +28,17 @@ function column({ pixels }: { pixels: Uint8Array }, x: number) {
 describe('cliff art', () => {
   it('paints a square the same whether the map ends beside it or goes on', () => {
     const wide = relief(1);
-    // The same ground cut off two squares’ width to the east.
+    // The same ground cut off two squares’ width east of the square.
     const west = tileLevels(wide, WIDTH).filter((_, tile) => tile % WIDTH < 32);
     const cut = { ...wide, levelCells: levelCellsOf(west, 32, HEIGHT), slopes: new Array(32 * HEIGHT).fill(0) };
-    expect(paint(cut, 32, 0).pixels).toEqual(paint(wide, WIDTH, 0).pixels);
+    expect(column(paint(wide, WIDTH, 5), 20)).toBeGreaterThan(0);
+    expect(paint(cut, 32, 5).pixels).toEqual(paint(wide, WIDTH, 5).pixels);
   });
 
   it('makes the face a tile taller for each level', () => {
     const one = paint(relief(1), WIDTH, 0);
     const three = paint(relief(3), WIDTH, 0);
-    const columns = [20, 50, 80, 110];
+    const columns = [10, 24, 40, 54];
     const average = (of: typeof one) => columns.reduce((sum, x) => sum + column(of, x), 0) / columns.length;
     expect(average(one)).toBeGreaterThan(14);
     expect(average(one)).toBeLessThan(26);

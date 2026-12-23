@@ -86,6 +86,18 @@ function mostFrequent(values: readonly number[]): number {
   return best;
 }
 
+/** The tiles, from the south-west, with a cell that differs between two level cell arrays of one map. */
+export function changedTiles(before: readonly number[], after: readonly number[], width: number): number[] {
+  const cellsWide = width * CELLS_PER_TILE;
+  const height = after.length / (cellsWide * CELLS_PER_TILE);
+  const found = new Set<number>();
+  if (before !== after)
+    for (let cell = 0; cell < after.length; cell++)
+      if (before[cell] !== after[cell])
+        found.add((height - 1 - Math.floor(cell / cellsWide / CELLS_PER_TILE)) * width + Math.floor((cell % cellsWide) / CELLS_PER_TILE));
+  return [...found];
+}
+
 /** Each tile's level, from the south-west: the one most of its cells have. */
 export const tileLevels = (relief: Pick<MapRelief, 'levelCells'>, width: number): readonly number[] =>
   tilesOf(relief, width).levels;

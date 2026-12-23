@@ -117,4 +117,17 @@ describe('cliff lines', () => {
     // Rows from the south: the outer corner is rounded off, the inner one stands.
     expect([corner[0], corner[15 * 16 + 15]]).toEqual([0, 1]);
   });
+
+  it('keeps up with a change just as if worked out anew', () => {
+    const relief = cellsOf((x, north) => Number(disc(x, north, 3)));
+    const whole = () => [...Array.from({ length: SIZE * SIZE }, (_, tile) =>
+      groundLevels(SIZE, SIZE, relief, tile % SIZE, Math.floor(tile / SIZE))), lines(relief)];
+    whole();
+    relief.levelCells = cellsOf((x, north) => (disc(x, north, 1.3) ? 2 : Number(disc(x, north, 3) || disc(x - 3, north, 2)))).levelCells;
+    const followed = whole();
+    // Other ramps and ladders, though none, make it start over.
+    relief.slopes = [...relief.slopes];
+    relief.levelCells = [...relief.levelCells];
+    expect(followed).toEqual(whole());
+  });
 });

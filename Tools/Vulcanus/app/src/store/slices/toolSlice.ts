@@ -142,7 +142,8 @@ export interface ToolSlice {
   setRockPieceRotation: (rotation: number) => void;
   setRockPieceSeed: (seed: number) => void;
   setSelectedRockPieceId: (id: string | null) => void;
-  setElevationDraft: (relief: MapRelief | null) => void;
+  /** `shared`: the draft as it is, from a stroke that only ever replaces its arrays; else the store takes a copy. */
+  setElevationDraft: (relief: MapRelief | null, shared?: boolean) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
   setHoveredWorldPosition: (pos: { x: number; y: number } | null) => void;
@@ -159,6 +160,13 @@ export interface ToolSlice {
   setTimePreviewEnabled: (enabled: boolean) => void;
   setTimeOfDay: (time: number) => void;
   resetSelectedTiles: () => void;
+}
+
+/** A copy of a relief that is not a plain object, so the store does not walk and freeze its arrays. */
+class LiveRelief {
+  constructor(relief: MapRelief) {
+    Object.assign(this, relief);
+  }
 }
 
 export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
@@ -444,11 +452,14 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
     set((state) => {
       state.waterBrushRadius = Math.max(0, Math.min(64, Math.round(radius)));
     }),
-  setElevationDraft: (relief) =>
+  setElevationDraft: (relief, shared) => {
+    // Set as a plain value, the store neither copies nor walks it: a large map's draft changes every frame.
+    if (relief && shared) return set({ elevationDraft: new LiveRelief(relief) as unknown as MapRelief });
+    // A copy: the stroke keeps changing its own relief, which the store would freeze.
     set((state) => {
-      // A copy: the stroke keeps changing its own relief, which the store would freeze.
       state.elevationDraft = relief && structuredClone(relief);
-    }),
+    });
+  },
   bumpWaterPaintRevision: () =>
     set((state) => {
       state.waterPaintRevision += 1;

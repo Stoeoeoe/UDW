@@ -3,7 +3,7 @@ import type { GroundArt } from './groundPaint';
 import type { MapRelief } from '../types/schema';
 import { CLIFF_PIXELS, CORNER_CALM, cliffLines, type CliffCorner, type CliffLine, type TileArea } from './cliffLine';
 import { fractalNoise, lattice } from './rockMesh';
-import { CELLS_PER_TILE } from './groundWeights';
+import { changedTiles } from './reliefCells';
 import type { RockType } from './rockTypes';
 
 /**
@@ -16,11 +16,13 @@ import type { RockType } from './rockTypes';
  * painted pixel also knows where in the world it is, so rock and placed things sort against it. Every choice is made
  * from the pixel's surroundings on the map, so a square is the same however much else is painted.
  */
-export const CLIFF_SQUARE = 16;
+export const CLIFF_SQUARE = 4;
 const PIXELS = CLIFF_SQUARE * CLIFF_PIXELS;
 /** Painted around a square and cut off again, for what reaches in from beside it. */
 const MARGIN = 8;
 const SIZE = PIXELS + 2 * MARGIN;
+/** How far from a point of a line its face, lip and shade can fall, in pixels. */
+const REACH = CLIFF_PIXELS;
 /** How far the face reaches out sideways at its foot, which shows a face that runs north and south. */
 const LEAN = 6;
 /** About how wide a fold is. */
@@ -64,7 +66,14 @@ function squareTiles(width: number, height: number, sx: number, sy: number, top:
   ];
 }
 
-const highest = (relief: MapRelief) => relief.levelCells.reduce((top, level) => Math.max(top, level), 0) + 1;
+const tops = new WeakMap<readonly number[], number>();
+
+/** One more than the highest level of the ground; kept, as every paint of the squares asks. */
+function highest({ levelCells }: MapRelief): number {
+  let top = tops.get(levelCells);
+  if (top === undefined) tops.set(levelCells, (top = levelCells.reduce((most, level) => Math.max(most, level), 0) + 1));
+  return top;
+}
 
 /** Paints the screen square `sx, sy` (in squares from the south-west); `typeOf` gives each line its rock. */
 export function paintCliffSquare(
@@ -82,7 +91,8 @@ export function paintCliffSquare(
 function paintLines(lines: readonly CliffLine[], sx: number, sy: number, rockOf: (line: CliffLine) => CliffRock): CliffPaint {
   const canvas = new Canvas(sx * PIXELS - MARGIN, sy * PIXELS - MARGIN);
   const samples = sampleLines(lines, rockOf, canvas);
-  for (const sample of samples) paintFace(canvas, sample);
+  // The front first, so that what stands behind is found covered and costs nothing.
+  for (const sample of [...samples].sort((a, b) => a.north - b.north)) if (canvas.beside(sample.x)) paintFace(canvas, sample);
   canvas.smooth();
   canvas.chip();
   canvas.shade();
@@ -397,8 +407,12 @@ class Canvas {
   /** Whether the art of a point of a line can fall on the canvas. */
   reaches({ x, north, top, below }: CliffLine[number]) {
     const [px, pn] = [x * CLIFF_PIXELS - this.left, north * CLIFF_PIXELS - this.bottom];
-    return px > -2 * CLIFF_PIXELS && px < SIZE + 2 * CLIFF_PIXELS
-      && pn + top * CLIFF_PIXELS > -2 * CLIFF_PIXELS && pn + below * CLIFF_PIXELS < SIZE + 2 * CLIFF_PIXELS;
+    return px > -REACH && px < SIZE + REACH && pn + top * CLIFF_PIXELS > -REACH && pn + below * CLIFF_PIXELS < SIZE + REACH;
+  }
+
+  /** Whether the face of a point this far east, in pixels, can fall on the canvas. */
+  beside(x: number) {
+    return x - this.left > -REACH && x - this.left < SIZE + REACH;
   }
 
   /** Whether `paint` would leave this pixel as it is. */
@@ -572,40 +586,77 @@ class Canvas {
 
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
+/** Whether the art of a point of a line can fall in a screen square or its margin. */
+function reaches({ x, north, top, below }: CliffLine[number], sx: number, sy: number) {
+  const [px, pn] = [x * CLIFF_PIXELS - (sx * PIXELS - MARGIN), north * CLIFF_PIXELS - (sy * PIXELS - MARGIN)];
+  return px > -REACH && px < SIZE + REACH && pn + top * CLIFF_PIXELS > -REACH && pn + below * CLIFF_PIXELS < SIZE + REACH;
+}
+
 /**
  * The cliffs' meshes for a map, kept a square at a time: a square is painted again only when the lines that can show in
  * it, or its rock's colours, change.
  */
 export class CliffSquares {
-  private readonly squares = new Map<string, { from: string; lines: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
+  private readonly squares = new Map<string, { drawn: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
+  /** The relief and the rest that the squares not listed as waiting are painted from. */
+  private from?: { relief: MapRelief; rest: string };
+  /** The squares that may have changed and are not yet looked at, the longest waiting first. */
+  private readonly waiting = new Map<string, [sx: number, sy: number]>();
 
-  update(width: number, height: number, relief: MapRelief, rock: CliffRock): THREE.Mesh[] {
+  /** Whether squares are still waiting to be painted. */
+  get pending() {
+    return this.waiting.size > 0;
+  }
+
+  /** Brings the squares up to date, or as many as `budget` milliseconds allow: the others keep their art till later. */
+  update(width: number, height: number, relief: MapRelief, rock: CliffRock, budget = Infinity): THREE.Mesh[] {
+    const started = performance.now();
     const top = highest(relief);
-    const kept = new Set<string>();
-    for (let sy = 0; sy * CLIFF_SQUARE < height + top; sy++)
-      for (let sx = 0; sx * CLIFF_SQUARE < width; sx++) {
-        const tiles = squareTiles(width, height, sx, sy, top);
-        const from = squareSources(width, height, relief, tiles, rock.type);
-        if (from === null) continue;
-        const key = `${sx},${sy}`;
-        kept.add(key);
-        const known = this.squares.get(key);
-        if (known?.from === from) continue;
-        // Cells near a square change more often than its lines do.
-        const lines = cliffLines(width, height, relief, tiles);
-        const drawn = JSON.stringify([lines, rock.type.outline, rock.type.ramp, rock.type.detail]);
-        if (known?.lines === drawn) {
-          known.from = from;
-          continue;
-        }
-        this.remove(key);
-        this.squares.set(key, { from, lines: drawn, mesh: squareMesh(paintLines(lines, sx, sy, () => rock)) });
+    const style = JSON.stringify([rock.type.outline, rock.type.ramp, rock.type.detail]);
+    const rest = JSON.stringify([width, height, top, style]);
+    const known = this.from?.rest === rest && this.from.relief.slopes === relief.slopes && this.from.relief.ladders === relief.ladders
+      ? this.from.relief : undefined;
+    const dirty = this.waiting;
+    if (!known) dirty.clear();
+    const add = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let sy = Math.max(Math.floor(y0 / CLIFF_SQUARE), 0); sy * CLIFF_SQUARE < Math.min(y1 + 1, height + top); sy++)
+        for (let sx = Math.max(Math.floor(x0 / CLIFF_SQUARE), 0); sx * CLIFF_SQUARE < Math.min(x1 + 1, width); sx++)
+          dirty.set(`${sx},${sy}`, [sx, sy]);
+    };
+    if (!known) add(0, 0, width, height + top);
+    else
+      // A line follows the cells a few tiles around it, and its face stands up the screen from it.
+      for (const tile of changedTiles(known.levelCells, relief.levelCells, width)) {
+        const [x, y] = [tile % width, Math.floor(tile / width)];
+        add(x - 2, y - 2, x + 2, y + 2 + top);
       }
-    for (const key of [...this.squares.keys()]) if (!kept.has(key)) this.remove(key);
+    this.from = { relief: { ...relief }, rest };
+    // Squares a lower map no longer reaches.
+    if (!known) for (const key of [...this.squares.keys()]) if (!dirty.has(key)) this.remove(key);
+
+    // All the lines at once when everything is painted anyway; else each square works out its own.
+    const whole = !known && budget === Infinity ? cliffLines(width, height, relief) : undefined;
+    for (const [key, [sx, sy]] of dirty) {
+      if (performance.now() - started > budget) break;
+      dirty.delete(key);
+      const own = (whole ?? cliffLines(width, height, relief, squareTiles(width, height, sx, sy, top)))
+        .filter((line) => line.some((point) => reaches(point, sx, sy)));
+      if (!own.length) {
+        this.remove(key);
+        continue;
+      }
+      // Cells near a square change more often than its lines do.
+      const drawn = JSON.stringify([own, style]);
+      if (this.squares.get(key)?.drawn === drawn) continue;
+      this.remove(key);
+      this.squares.set(key, { drawn, mesh: squareMesh(paintLines(own, sx, sy, () => rock)) });
+    }
     return [...this.squares.values()].map(({ mesh }) => mesh);
   }
 
   dispose() {
+    this.from = undefined;
+    this.waiting.clear();
     for (const key of [...this.squares.keys()]) this.remove(key);
   }
 
@@ -617,34 +668,6 @@ export class CliffSquares {
     square.mesh.material.dispose();
     this.squares.delete(key);
   }
-}
-
-/** Everything a square is painted from, or null where its tiles are all of one height and it stays empty. */
-function squareSources(width: number, height: number, relief: MapRelief, [x0, y0, x1, y1]: TileArea, type: RockType) {
-  // The line beside a tile also follows the cells a few tiles further out.
-  const [left, bottom] = [Math.max(x0 - 4, 0), Math.max(y0 - 4, 0)];
-  const [right, above] = [Math.min(x1 + 4, width), Math.min(y1 + 4, height)];
-  const wide = width * CELLS_PER_TILE;
-  const first = Math.max(relief.levelCells[(height - 1 - bottom) * CELLS_PER_TILE * wide + left * CELLS_PER_TILE], 0);
-  let even = true;
-  let [one, two] = [0x811c9dc5, 0x01000193];
-  const add = (value: number) => {
-    one = Math.imul(one ^ value, 0x01000193);
-    two = Math.imul(two ^ value, 0x5bd1e995);
-  };
-  for (let row = (height - above) * CELLS_PER_TILE; row < (height - bottom) * CELLS_PER_TILE; row++)
-    for (let cell = row * wide + left * CELLS_PER_TILE; cell < row * wide + right * CELLS_PER_TILE; cell++) {
-      even &&= Math.max(relief.levelCells[cell], 0) === first;
-      add(relief.levelCells[cell]);
-    }
-  for (let row = bottom; row < above; row++)
-    for (let column = left; column < right; column++) {
-      even &&= relief.slopes[row * width + column] === 0;
-      add(relief.slopes[row * width + column]);
-    }
-  if (even) return null;
-  const ladders = relief.ladders.filter(({ x, y }) => x >= left - 1 && x <= right && y >= bottom - 2 && y <= above);
-  return JSON.stringify([width, height, x0, y0, x1, y1, one, two, ladders, type.outline, type.ramp, type.detail]);
 }
 
 function squareMesh({ pixels, positions, uvs, indices }: CliffPaint) {

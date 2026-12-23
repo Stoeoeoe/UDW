@@ -1,6 +1,6 @@
 import type { Map as GameMap } from '../types/schema';
 import type { TerrainType } from '../types/editor';
-import { CLIFF_PIXELS, cliffLines, groundLevels } from './cliffLine';
+import { CLIFF_PIXELS, cliffLines, groundLevels, type TileArea } from './cliffLine';
 import { CELLS_PER_TILE, FULL_WEIGHT, usesGroundWeights } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { getWaterBitmap } from './waterMaskCache';
@@ -41,8 +41,15 @@ export function buildMapGameMesh(
   terrainTypes: readonly TerrainType[],
   tileSize: number,
   cliffColor?: string,
+  /** The part of the map the mesh is of, and its cells' colours where they are known. */
+  area: TileArea = [0, 0, map.width, map.height],
+  colors = cellColors(map, terrainTypes, tileSize),
 ): MapGameMesh {
   const { width, height } = map;
+  const [x0, y0] = [area[0], area[1]];
+  const [x1, y1] = [Math.min(area[2], width), Math.min(area[3], height)];
+  const tiles: number[] = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) tiles.push(y * width + x);
   const levels = map.relief && tileLevels(map.relief, width);
   const slopes = map.relief?.slopes;
   // The height of a tile's top at a point in it, from its south-west corner, in tiles; water at its surface.
@@ -52,17 +59,16 @@ export function buildMapGameMesh(
     return slopes[tile] ? heightAt(levels, slopes, tile, x, y) : levels[tile];
   };
 
-  const colors = cellColors(map, terrainTypes, tileSize);
   const cellsWide = width * CELLS_PER_TILE;
   const quadsPerTile = CELLS_PER_TILE * CELLS_PER_TILE;
   // The tiles whose ground a cliff line cuts or widens.
   const shaped = new Map<number, GroundRun[]>();
   if (cliffColor && map.relief)
-    for (let tile = 0; tile < width * height; tile++) {
+    for (const tile of tiles) {
       const pixels = groundLevels(width, height, map.relief, tile % width, Math.floor(tile / width));
       if (pixels) shaped.set(tile, groundRuns(map, pixels, tile));
     }
-  const topQuads = (width * height - shaped.size) * quadsPerTile
+  const topQuads = (tiles.length - shaped.size) * quadsPerTile
     + [...shaped.values()].reduce((sum, runs) => sum + runs.length, 0);
   // Walls go to growable arrays (there are few); tops straight into typed arrays.
   const wallPositions: number[] = [];
@@ -75,7 +81,7 @@ export function buildMapGameMesh(
   };
   // Drawn cliffs replace the walls of everything that stands above the shore.
   const drawn = (...tops: number[]) => !!cliffColor && Math.max(...tops) > 0;
-  for (let tile = 0; tile < width * height; tile++) {
+  for (const tile of tiles) {
     const tx = tile % width;
     const ty = Math.floor(tile / width);
     // Walls to the east and north neighbours where the tops do not meet along the shared edge.
@@ -98,7 +104,7 @@ export function buildMapGameMesh(
   if (cliffColor && map.relief) {
     const color = hexColor(cliffColor).map(linear);
     // A hair north of the line, behind the art.
-    for (const line of cliffLines(width, height, map.relief))
+    for (const line of cliffLines(width, height, map.relief, [x0, y0, x1, y1]))
       for (let at = 0; at + 1 < line.length; at++) {
         const [a, b] = [line[at], line[at + 1]];
         wall([[a.x, a.north + 0.02, a.below], [b.x, b.north + 0.02, b.below], [b.x, b.north + 0.02, b.top], [a.x, a.north + 0.02, a.top]], color);
@@ -114,7 +120,7 @@ export function buildMapGameMesh(
   const side = CELLS_PER_TILE + 1;
   const corner = new Float32Array(side * side);
   let vertex = 0;
-  for (let tile = 0; tile < width * height; tile++) {
+  for (const tile of tiles) {
     const tx = tile % width;
     const ty = Math.floor(tile / width);
     const runs = shaped.get(tile);
@@ -233,7 +239,9 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
 }
 
 /** The height of the surface the game view draws at a map point given in tiles from the south-west, in tiles. */
-export function surfaceHeight(map: GameMap, x: number, north: number): number {
+export function surfaceHeight(map: GameMap, x: number, north: number,
+  /** The map whose rock stands on the ground: the finished one, while levels are being drawn. */
+  rockMap = map): number {
   const { relief, width, height } = map;
   if (!relief) return 0;
   const column = Math.min(Math.max(Math.floor(x), 0), width - 1);
@@ -243,7 +251,7 @@ export function surfaceHeight(map: GameMap, x: number, north: number): number {
   const level = relief.slopes[tile] ? heightAt(levels, relief.slopes, tile, x - column, north - row)
     : groundLevelAt(width, height, relief, x, north);
   const ground = level < 0 ? SEA_SURFACE : level;
-  const rock = rockSurface(map);
+  const rock = rockSurface(rockMap);
   const rockTop = rock ? rockHeightAt(rock, x, north) : NaN;
   return rockTop > ground ? rockTop : ground;
 }

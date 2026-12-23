@@ -2,7 +2,7 @@ import type { MapRelief } from '../types/schema';
 import { CELLS_PER_TILE } from './groundWeights';
 import { heightAt } from './islandRelief';
 import { accessTiles } from './mapElevation';
-import { tileLevels } from './reliefCells';
+import { changedTiles, tileLevels } from './reliefCells';
 import { SEA_TOP } from './rockMesh';
 
 /**
@@ -65,13 +65,18 @@ interface Ground {
   kept: Uint8Array;
   /** Each level's blurred cells, rows from the south, made when first asked for. */
   fields: Map<number, Uint8Array>;
+  /** The level of each cell asked for so far, by `groundCellLevel`, rows from the south; `UNKNOWN` for the others. */
+  cells: Int16Array;
   /** The pixel levels of the tiles asked for so far. */
   pixels: Map<number, Uint8Array | null>;
 }
 
 type Point = [number, number];
 
+const UNKNOWN = -32768;
 const grounds = new WeakMap<readonly number[], Ground>();
+/** The ground made last: while a brush draws, the next one differs from it in a few tiles only. */
+let latest: Ground | undefined;
 
 function groundOf(width: number, height: number, relief: MapRelief): Ground {
   let ground = grounds.get(relief.levelCells);
@@ -79,9 +84,43 @@ function groundOf(width: number, height: number, relief: MapRelief): Ground {
   const kept = new Uint8Array(width * height);
   for (const tile of accessTiles(relief, width)) kept[tile] = 1;
   // A copy of the fields, so a relief that gets another ramp or ladder list is told apart.
-  ground = { width, height, relief: { ...relief }, levels: tileLevels(relief, width), kept, pixels: new Map(), fields: new Map() };
+  ground = { width, height, relief: { ...relief }, levels: tileLevels(relief, width), kept, pixels: new Map(), fields: new Map(),
+    cells: new Int16Array(width * height * CELLS_PER_TILE ** 2).fill(UNKNOWN) };
+  if (latest?.width === width && latest.height === height && latest.relief.slopes === relief.slopes
+    && latest.relief.ladders === relief.ladders) takeOver(ground, latest);
   grounds.set(relief.levelCells, ground);
-  return ground;
+  return (latest = ground);
+}
+
+/** Takes what was worked out for ground that differs only in some tiles, but for what lies around those. */
+function takeOver(ground: Ground, known: Ground) {
+  const { width, height } = ground;
+  const changed = changedTiles(known.relief.levelCells, ground.relief.levelCells, width);
+  ground.pixels = new Map(known.pixels);
+  ground.cells = known.cells.slice();
+  for (const [level, field] of known.fields) ground.fields.set(level, field.slice());
+  const [wide, high] = [width * CELLS_PER_TILE, height * CELLS_PER_TILE];
+  for (const tile of changed) {
+    const [column, row] = [tile % width, Math.floor(tile / width)];
+    for (let y = Math.max(row - 1, 0); y <= Math.min(row + 1, height - 1); y++)
+      for (let x = Math.max(column - 1, 0); x <= Math.min(column + 1, width - 1); x++) ground.pixels.delete(y * width + x);
+    // A cell's level and blurred value follow the cells right beside it.
+    for (let y = Math.max(row * CELLS_PER_TILE - 1, 0); y <= Math.min((row + 1) * CELLS_PER_TILE, high - 1); y++)
+      for (let x = Math.max(column * CELLS_PER_TILE - 1, 0); x <= Math.min((column + 1) * CELLS_PER_TILE, wide - 1); x++)
+        ground.cells[y * wide + x] = UNKNOWN;
+    for (const [level, field] of ground.fields)
+      for (let y = Math.max(row * CELLS_PER_TILE - 1, 0); y <= Math.min((row + 1) * CELLS_PER_TILE, high - 1); y++)
+        for (let x = Math.max(column * CELLS_PER_TILE - 1, 0); x <= Math.min((column + 1) * CELLS_PER_TILE, wide - 1); x++)
+          field[y * wide + x] = blurredAt(ground, level, x, y);
+  }
+}
+
+function blurredAt(ground: Ground, level: number, column: number, row: number): number {
+  if (ground.kept[tileOfCell(ground, column, row)]) return cellAt(ground, column, row) >= level ? 16 : 0;
+  let sum = 0;
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) sum += Number(cellAt(ground, column + dx, row + dy) >= level) * (2 - Math.abs(dx)) * (2 - Math.abs(dy));
+  return sum;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -495,6 +534,13 @@ export function groundLevelAt(width: number, height: number, relief: MapRelief, 
 /** The level of the drawn ground at a cell's centre, the cell by its column and its row from the south. */
 export function groundCellLevel(width: number, height: number, relief: MapRelief, column: number, row: number): number {
   const ground = groundOf(width, height, relief);
+  const at = row * width * CELLS_PER_TILE + column;
+  let level = ground.cells[at];
+  if (level === UNKNOWN) level = ground.cells[at] = cellLevel(ground, column, row);
+  return level;
+}
+
+function cellLevel(ground: Ground, column: number, row: number): number {
   const own = cellAt(ground, column, row);
   let [low, high] = [Math.max(own, 0), Math.max(own, 0)];
   for (let dy = -1; dy <= 1; dy++)
