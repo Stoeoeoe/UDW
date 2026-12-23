@@ -130,15 +130,20 @@ export class RockBaker {
     return { geometry: mappedGeometry(shownPositions(part.geometry, outlineFaces(view, surface, inked, depth)), view), texture };
   }
 
-  async draw(part: RockPart, scene: RockScene) {
-    const { rock, ground, vegetation } = scene;
-    const types = part.piece ? [part.piece.type] : rock!.types;
-    const details = await loadRockDetails(types);
+  /** Gets ready to draw ahead of the first bake, which otherwise waits for the shaders. */
+  prepare(): Promise<void> {
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({ alpha: true });
       this.compiled = compileRockShaders(this.renderer);
     }
-    await this.compiled;
+    return this.compiled!;
+  }
+
+  async draw(part: RockPart, scene: RockScene) {
+    const { rock, ground, vegetation } = scene;
+    const types = part.piece ? [part.piece.type] : rock!.types;
+    const details = await loadRockDetails(types);
+    await this.prepare();
     if (!this.renderer) throw new Error('The rock baker was closed while it prepared to draw.');
     // Old materials go only once the new ones are drawn with, so the graphics card keeps the shader they share.
     if (part.piece) {
