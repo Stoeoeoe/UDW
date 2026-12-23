@@ -21,6 +21,8 @@ export interface CliffPoint {
    * the higher ground and negative in an inner one. Absent where it runs on.
    */
   turn?: number;
+  /** Set on the sloping side walls of a ramp (`rampSides`). */
+  ramp?: boolean;
 }
 
 /** A short piece of cliff. The higher ground is on the left of the way along it, the drop on the right. */
@@ -220,7 +222,7 @@ function rampSides({ width, height, relief }: Ground, [x0, y0, x1, y1]: TileArea
         if (points.every(({ own, other }) => own === other)) continue;
         const otherHigher = points[0].other + points[1].other > points[0].own + points[1].own;
         const line = points.map(({ x: px, north, own, other }) =>
-          ({ x: px, north, top: Math.max(own, other), below: Math.min(own, other) }));
+          ({ x: px, north, top: Math.max(own, other), below: Math.min(own, other), ramp: true }));
         lines.push(otherHigher ? line : line.reverse());
       }
     }

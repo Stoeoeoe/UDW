@@ -228,6 +228,8 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("levels")] public List<int> Levels { get; set; }
         [JsonProperty("slopes")] public List<int> Slopes { get; set; }
         [JsonProperty("ladders")] public List<ReliefTileDto> Ladders { get; set; }
+        /// <summary>Optional per-map override for the rock type cliffs are drawn as.</summary>
+        [JsonProperty("cliffRockType")] public string CliffRockType { get; set; }
         /// <summary>Present when the map has rock, which comes to Unity as its bake (<c>baked/&lt;map&gt;/rock.vrock</c>).</summary>
         [JsonProperty("rockHeights")] public JToken RockHeights { get; set; }
         /// <summary>Present when the map has standalone rock pieces baked into <c>rock.vrock</c>.</summary>

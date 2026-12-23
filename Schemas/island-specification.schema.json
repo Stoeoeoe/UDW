@@ -66,6 +66,22 @@
           "required": ["climate", "relief", "shoreRise", "minimumPlateau", "beachWidth", "sandyLowland"],
           "additionalProperties": false
         },
+        "surfacePalette": {
+          "type": "object",
+          "description": "Optional map terrain ID overrides from terrain.terrainpalette for this island archetype.",
+          "properties": {
+            "sand": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+            "grass": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+            "dry-grass": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+            "rock": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+            "dirt": { "$ref": "island-planning-common.schema.json#/definitions/localId" }
+          },
+          "additionalProperties": false
+        },
+        "cliffRockType": {
+          "$ref": "island-planning-common.schema.json#/definitions/resourceId",
+          "description": "Optional rock type override for this island's cliff walls (defaults to terrain.terrainpalette cliffRockType)."
+        },
         "landforms": {
           "type": "array",
           "items": {

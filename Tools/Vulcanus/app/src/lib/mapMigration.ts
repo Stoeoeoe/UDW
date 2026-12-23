@@ -251,13 +251,14 @@ function validateRockPieces(pieces: unknown, mapId: string): RockPiece[] {
 
 function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
   if (!relief) return undefined;
-  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...ground } = relief;
+  const { rockHeights, rockTypes, rockVegetation, rockPieces, cliffRockType, ...ground } = relief;
   const hasRock = rockHeights?.some((height) => height > 0);
   const hasVeg = rockVegetation?.some((value) => value !== 1);
   const hasPieces = !!rockPieces && rockPieces.length > 0;
-  if (!hasRock && !hasPieces) return ground;
+  const base = cliffRockType ? { ...ground, cliffRockType } : ground;
+  if (!hasRock && !hasPieces) return base;
   return {
-    ...ground,
+    ...base,
     ...(hasRock
       ? {
           rockHeights: encodeRockHeights(rockHeights!),

@@ -244,7 +244,8 @@ function renderSchematic(candidate, rockTypePalette, scale = 8) {
 async function renderOutdoor(map, palette, project, terrainTypes, pixelsPerTile = 12) {
   const tileSize = project.tileSize || 16;
   const light = projectGameLight(project);
-  const cliffType = palette.rockTypes?.find(({ id }) => id === palette.cliffRockType);
+  const effectiveCliffRockType = map.relief?.cliffRockType ?? palette.cliffRockType;
+  const cliffType = palette.rockTypes?.find(({ id }) => id === effectiveCliffRockType);
   const meshData = buildMapGameMesh(map, terrainTypes, tileSize, cliffType?.ramp[0]);
   const groundPalette = await loadGroundPalette(palette);
   const groundTex = new MapGroundTexture(map.width, map.height);

@@ -161,10 +161,12 @@ export const generateGeography: GeographyAdapter = ({
         const cell = index(point);
         const reshaping = (terrain[cell] === 0) !== water;
         if (routing === 'shortest') return 1 + (reshaping ? 8 : 0);
+        const broadWeight = routing === 'winding' ? 5 : 3;
+        const detailWeight = routing === 'winding' ? 1.3 : 1;
         return (
           (walking.has(cell) && !water ? 1 : 2) +
-          broad(point) * 3 +
-          detail(point) +
+          broad(point) * broadWeight +
+          detail(point) * detailWeight +
           (reshaping ? 8 : 0)
         );
       },

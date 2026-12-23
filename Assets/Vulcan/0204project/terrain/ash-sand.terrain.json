@@ -1,0 +1,35 @@
+{
+  "id": "base:ash-sand",
+  "material": "AshSand",
+  "mapTerrainIds": [
+    "ash-sand"
+  ],
+  "edgePriority": 9,
+  "footsteps": {
+    "walk": "assets/terrain/grit-steps.wav",
+    "run": "assets/terrain/grit-steps.wav",
+    "minPitch": 0.75,
+    "maxPitch": 1.15,
+    "volume": 0.28
+  },
+  "tiles": "assets/terrain/AshSandTiles.png",
+  "variations": [
+    {
+      "id": "base:ash-sand-wet",
+      "tiles": "assets/terrain/AshSandWetTiles.png",
+      "rule": "shore < 1.3",
+      "patchSize": 2.5,
+      "coverage": 0.72
+    }
+  ],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/VolcanicPebbles.png",
+      "perTile": 0.65,
+      "edgeClearance": 1,
+      "clumpSize": 2.5,
+      "clumpAmount": 0.5
+    }
+  ],
+  "transitions": []
+}

@@ -1,0 +1,48 @@
+{
+  "id": "base:ash-dirt",
+  "material": "AshDirt",
+  "mapTerrainIds": [
+    "ash-dirt"
+  ],
+  "edgePriority": 10,
+  "footsteps": {
+    "walk": "assets/terrain/grit-steps.wav",
+    "run": "assets/terrain/grit-steps.wav",
+    "minPitch": 0.78,
+    "maxPitch": 1.15,
+    "volume": 0.28
+  },
+  "tiles": "assets/terrain/AshDirtTiles.png",
+  "variations": [
+    {
+      "id": "base:ash-dirt-pumice",
+      "tiles": "assets/terrain/AshDirtPumiceTiles.png",
+      "rule": "random",
+      "patchSize": 4,
+      "coverage": 0.45
+    },
+    {
+      "id": "base:ash-dirt-cinder",
+      "tiles": "assets/terrain/AshDirtCinderTiles.png",
+      "rule": "moisture > 0.6",
+      "patchSize": 3.5,
+      "coverage": 0.55
+    }
+  ],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/VolcanicPebbles.png",
+      "perTile": 1.35,
+      "edgeClearance": 1,
+      "clumpSize": 2,
+      "clumpAmount": 0.45
+    }
+  ],
+  "transitions": [
+    {
+      "into": "base:ash-sand",
+      "width": 2.5,
+      "roughness": 1
+    }
+  ]
+}

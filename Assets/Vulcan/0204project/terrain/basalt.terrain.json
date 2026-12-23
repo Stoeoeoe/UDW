@@ -1,0 +1,41 @@
+{
+  "id": "base:basalt",
+  "material": "Basalt",
+  "mapTerrainIds": [
+    "basalt"
+  ],
+  "edgePriority": 12,
+  "footsteps": {
+    "walk": "assets/terrain/grit-steps.wav",
+    "run": "assets/terrain/grit-steps.wav",
+    "minPitch": 0.85,
+    "maxPitch": 1.2,
+    "volume": 0.3
+  },
+  "tiles": "assets/terrain/BasaltTiles.png",
+  "variations": [
+    {
+      "id": "base:basalt-smooth",
+      "tiles": "assets/terrain/BasaltSmoothTiles.png",
+      "rule": "random",
+      "patchSize": 3,
+      "coverage": 0.42
+    }
+  ],
+  "scatter": [
+    {
+      "stamps": "assets/terrain/VolcanicPebbles.png",
+      "perTile": 0.55,
+      "edgeClearance": 1,
+      "clumpSize": 1.5,
+      "clumpAmount": 0.4
+    }
+  ],
+  "transitions": [
+    {
+      "into": "base:ash-dirt",
+      "width": 1.5,
+      "roughness": 1
+    }
+  ]
+}

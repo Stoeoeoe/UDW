@@ -16,7 +16,12 @@ export function loadGroundPalette(palette: Palette): Promise<GroundPalette> {
 const palettes = new WeakMap<Palette, Promise<GroundPalette>>();
 
 async function decodePalette(palette: Palette): Promise<GroundPalette> {
-  const { rimTint, beachSlope } = palette as Palette & { rimTint?: string; beachSlope?: number };
+  const { rimTint, beachSlope, macroContrast, cliffGrounding } = palette as Palette & {
+    rimTint?: string;
+    beachSlope?: number;
+    macroContrast?: number;
+    cliffGrounding?: number;
+  };
   if (!rimTint || !/^#[0-9a-fA-F]{6}$/.test(rimTint)) throw new Error('The terrain palette needs a rim tint as #rrggbb.');
   if (typeof beachSlope !== 'number' || !(beachSlope >= 0)) throw new Error('The terrain palette needs a beach slope in texels.');
   const images = new Map<string, Promise<GroundArt>>();
@@ -39,7 +44,13 @@ async function decodePalette(palette: Palette): Promise<GroundPalette> {
     }))),
     scatter: await Promise.all(surface.scatter.map(async (scatter) => ({ ...scatter, art: await art(scatter.stamps) }))),
   })));
-  return { rimTint, beachSlope, surfaces };
+  return {
+    rimTint,
+    beachSlope,
+    ...(typeof macroContrast === 'number' && macroContrast > 0 ? { macroContrast } : {}),
+    ...(typeof cliffGrounding === 'number' && cliffGrounding > 0 ? { cliffGrounding } : {}),
+    surfaces,
+  };
 }
 
 /** A project PNG's own bytes, rows from the south. */

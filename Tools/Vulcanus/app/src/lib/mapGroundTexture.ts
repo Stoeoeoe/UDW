@@ -102,6 +102,7 @@ export class MapGroundTexture {
       && before.levels.every((level, tile) => level === next.levels[tile] && before.slopes[tile] === next.slopes[tile]);
     if (!sameRelief) this.shore = groundShore(source, palette);
     groundPainter(source, palette, this.shore).paint(this.pixels, x, y, wide, high);
+    this.paintPieceShadows(map, block);
     this.paintWater(next, block, relief.levels);
     this.texture.needsUpdate = true;
     return block;
@@ -219,6 +220,170 @@ export class MapGroundTexture {
       for (let i = 0; i < mask.length; i++) if (mask[i]) ponds[i] = 1;
     }
     return ponds;
+  }
+
+  /**
+   * Soft contact AO and directional cast shadows matching the cliff light (top-left -> down-right) under standalone
+   * land rock pieces and painted rock masses. Uses a per-texel minimum multiplier so overlapping shadows never stack black.
+   */
+  private paintPieceShadows(map: GameMap, [x, y, wide, high]: GroundBlock) {
+    const pieces = map.relief?.rockPieces;
+    const rockHeights = map.relief?.rockHeights;
+    if (!pieces?.length && !rockHeights?.length) return;
+    const levels = map.relief!.levels;
+    const texelsWide = this.width * TEXELS_PER_TILE;
+    const texelsHigh = this.height * TEXELS_PER_TILE;
+    const minTx = x * TEXELS_PER_TILE;
+    const maxTx = (x + wide) * TEXELS_PER_TILE - 1;
+    const minTy = y * TEXELS_PER_TILE;
+    const maxTy = (y + high) * TEXELS_PER_TILE - 1;
+    const blockW = maxTx - minTx + 1;
+    const blockH = maxTy - minTy + 1;
+    const shadeBuf = new Float32Array(blockW * blockH).fill(1);
+    const apply = (tx: number, ty: number, factor: number) => {
+      if (tx < minTx || tx > maxTx || ty < minTy || ty > maxTy || factor >= 1) return;
+      const idx = (ty - minTy) * blockW + (tx - minTx);
+      if (factor < shadeBuf[idx]) shadeBuf[idx] = factor;
+    };
+
+    // Light comes from top-left; shadows stretch down-right in (east, north) space.
+    const dirX = 0.82;
+    const dirY = -0.44;
+    const perpX = -dirY;
+    const perpY = dirX;
+    const dirLen = Math.hypot(dirX, dirY);
+    const ux = dirX / dirLen;
+    const uy = dirY / dirLen;
+    const px = perpX / dirLen;
+    const py = perpY / dirLen;
+
+    for (const piece of pieces ?? []) {
+      const tileX = Math.floor(piece.x);
+      const tileY = Math.floor(piece.y);
+      if (tileX < 0 || tileY < 0 || tileX >= this.width || tileY >= this.height) continue;
+      const baseLevel = levels[tileY * this.width + tileX] ?? -1;
+      if (baseLevel < 0) continue;
+
+      const cx = piece.x * TEXELS_PER_TILE;
+      const cy = (piece.y - 0.08) * TEXELS_PER_TILE;
+      const rPx = piece.radius * TEXELS_PER_TILE;
+      const rx = rPx * 1.12;
+      const ry = rPx * 0.78;
+      // Tight contact AO directly under the boulder.
+      const aoX0 = Math.max(0, minTx, Math.floor(cx - rx));
+      const aoX1 = Math.min(texelsWide - 1, maxTx, Math.ceil(cx + rx));
+      const aoY0 = Math.max(0, minTy, Math.floor(cy - ry));
+      const aoY1 = Math.min(texelsHigh - 1, maxTy, Math.ceil(cy + ry));
+      for (let ty = aoY0; ty <= aoY1; ty++) {
+        for (let tx = aoX0; tx <= aoX1; tx++) {
+          if (levels[Math.floor(ty / TEXELS_PER_TILE) * this.width + Math.floor(tx / TEXELS_PER_TILE)] !== baseLevel) continue;
+          const d = Math.hypot((tx + 0.5 - cx) / rx, (ty + 0.5 - cy) / ry);
+          if (d < 1) apply(tx, ty, d < 0.74 ? 0.46 : 0.68);
+        }
+      }
+
+      // Soft directional cast shadow scaled by piece height.
+      const shadowLen = Math.min(2.6, 0.42 + piece.height * 0.46) * TEXELS_PER_TILE;
+      const halfW = rPx * 0.94;
+      const reach = Math.ceil(shadowLen + halfW + 2);
+      const sx0 = Math.max(0, minTx, Math.floor(cx - halfW - 2));
+      const sx1 = Math.min(texelsWide - 1, maxTx, Math.ceil(cx + reach));
+      const sy0 = Math.max(0, minTy, Math.floor(cy - reach));
+      const sy1 = Math.min(texelsHigh - 1, maxTy, Math.ceil(cy + halfW + 2));
+      for (let ty = sy0; ty <= sy1; ty++) {
+        for (let tx = sx0; tx <= sx1; tx++) {
+          if (levels[Math.floor(ty / TEXELS_PER_TILE) * this.width + Math.floor(tx / TEXELS_PER_TILE)] !== baseLevel) continue;
+          const ox = tx + 0.5 - cx;
+          const oy = ty + 0.5 - cy;
+          const along = ox * ux + oy * uy;
+          if (along < 0 || along > shadowLen) continue;
+          const t = along / shadowLen;
+          const across = Math.abs(ox * px + oy * py);
+          const localHalfW = halfW * (1 - 0.35 * t);
+          if (across >= localHalfW) continue;
+          const edgeFade = Math.min(1, (localHalfW - across) / Math.max(1.5, localHalfW * 0.35));
+          const lenFade = 1 - t * 0.65;
+          apply(tx, ty, 1 - 0.44 * edgeFade * lenFade);
+        }
+      }
+    }
+
+    // Soft cast shadows from painted rock masses (`rockHeights` is 4×4 cells/tile, north-west row-major, in texels).
+    const cellsWide = this.width * CELLS_PER_TILE;
+    const cellsHigh = this.height * CELLS_PER_TILE;
+    if (rockHeights?.length === cellsWide * cellsHigh) {
+      const sampleRock = (wx: number, wy: number) => {
+        const fx = wx * CELLS_PER_TILE - 0.5;
+        const fy = (this.height - wy) * CELLS_PER_TILE - 0.5;
+        const cx = Math.round(fx);
+        const cy = Math.round(fy);
+        if (cx < 0 || cy < 0 || cx >= cellsWide || cy >= cellsHigh) return 0;
+        return rockHeights[cy * cellsWide + cx];
+      };
+      // Only test tiles within 4 tiles of any tile containing rock.
+      const rockNear = new Uint8Array(this.width * this.height);
+      const maxReach = 4.0;
+      for (let cy = 0; cy < cellsHigh; cy++) {
+        const tileY = this.height - 1 - Math.floor(cy / CELLS_PER_TILE);
+        for (let cx = 0; cx < cellsWide; cx++) {
+          if (rockHeights[cy * cellsWide + cx] <= 0) continue;
+          const tileX = Math.floor(cx / CELLS_PER_TILE);
+          for (let dy = -4; dy <= 1; dy++) {
+            const ny = tileY + dy;
+            if (ny < 0 || ny >= this.height) continue;
+            for (let dx = -1; dx <= 5; dx++) {
+              const nx = tileX + dx;
+              if (nx < 0 || nx >= this.width) continue;
+              rockNear[ny * this.width + nx] = 1;
+            }
+          }
+        }
+      }
+      const stepTiles = 0.25;
+      const steps = Math.ceil(maxReach / stepTiles);
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        const tileY = Math.floor(ty / TEXELS_PER_TILE);
+        const wy = (ty + 0.5) / TEXELS_PER_TILE;
+        for (let tx = minTx; tx <= maxTx; tx++) {
+          const tileX = Math.floor(tx / TEXELS_PER_TILE);
+          const tile = tileY * this.width + tileX;
+          if (!rockNear[tile]) continue;
+          const baseLevel = levels[tile];
+          if (baseLevel < 0) continue;
+          const wx = (tx + 0.5) / TEXELS_PER_TILE;
+          if (sampleRock(wx, wy) > 0) continue;
+          const groundTexels = baseLevel * TEXELS_PER_TILE;
+          let maxShadow = 0;
+          for (let s = 1; s <= steps; s++) {
+            const dist = s * stepTiles;
+            const sx = wx - ux * dist;
+            const sy = wy - uy * dist;
+            const rockH = sampleRock(sx, sy);
+            if (rockH <= groundTexels) continue;
+            const excess = (rockH - groundTexels) / TEXELS_PER_TILE;
+            // Sun elevation slope: cast clearly onto the terrace without streaking too far.
+            const shadowHeight = excess - dist * 1.25;
+            if (shadowHeight > 0) {
+              const penumbra = Math.min(1, shadowHeight / 0.65);
+              const strength = 0.4 * penumbra * (1 - dist / (maxReach + 0.8));
+              if (strength > maxShadow) maxShadow = strength;
+            }
+          }
+          if (maxShadow > 0.01) apply(tx, ty, 1 - maxShadow);
+        }
+      }
+    }
+
+    for (let ty = minTy; ty <= maxTy; ty++) {
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        const shade = shadeBuf[(ty - minTy) * blockW + (tx - minTx)];
+        if (shade >= 0.999) continue;
+        const p = (ty * texelsWide + tx) * 4;
+        this.pixels[p] = Math.round(this.pixels[p] * shade);
+        this.pixels[p + 1] = Math.round(this.pixels[p + 1] * shade);
+        this.pixels[p + 2] = Math.round(this.pixels[p + 2] * shade);
+      }
+    }
   }
 
   private paintWater({ water, ponds }: Painted, [x, y, wide, high]: GroundBlock, levels: readonly number[]) {

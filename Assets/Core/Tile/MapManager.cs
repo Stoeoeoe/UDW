@@ -631,10 +631,10 @@ namespace Core.Tile
                 var material = _groundCanvas.TileMaterial(new Vector2Int(x, y));
                 var terrainType = material switch
                 {
-                    GroundMaterial.Grass or GroundMaterial.ForestFloor => TerrainType.Grass,
-                    GroundMaterial.Sand => TerrainType.Sand,
-                    GroundMaterial.Dirt or GroundMaterial.Mud => TerrainType.Dirt,
-                    GroundMaterial.Stone or GroundMaterial.Rock => TerrainType.Stone,
+                    GroundMaterial.Grass or GroundMaterial.ForestFloor or GroundMaterial.ScorchedGrass => TerrainType.Grass,
+                    GroundMaterial.Sand or GroundMaterial.AshSand => TerrainType.Sand,
+                    GroundMaterial.Dirt or GroundMaterial.Mud or GroundMaterial.AshDirt => TerrainType.Dirt,
+                    GroundMaterial.Stone or GroundMaterial.Rock or GroundMaterial.Basalt => TerrainType.Stone,
                     GroundMaterial.Gravel => TerrainType.Gravel,
                     GroundMaterial.Cobblestone => TerrainType.Cobblestone,
                     var ground => throw new InvalidOperationException($"Ground material {ground} has no terrain type."),

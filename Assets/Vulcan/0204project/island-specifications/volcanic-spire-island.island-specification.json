@@ -6,7 +6,7 @@
     "width": 64,
     "height": 64,
     "geography": {
-      "climate": "dry",
+      "climate": "temperate",
       "relief": 4,
       "shoreRise": 1.2,
       "minimumPlateau": 64,
@@ -16,6 +16,14 @@
       },
       "sandyLowland": false
     },
+    "surfacePalette": {
+      "sand": "ash-sand",
+      "grass": "scorched-grass",
+      "dry-grass": "ash-dirt",
+      "rock": "basalt",
+      "dirt": "ash-dirt"
+    },
+    "cliffRockType": "base:basalt-rock",
     "landforms": [
       {
         "id": "central-ridge",
@@ -67,10 +75,10 @@
           "min": 25,
           "max": 40
         },
-        "rockTypeId": "base:limestone",
-        "height": 2,
-        "steepness": 1.3,
-        "vegetation": "lush"
+        "rockTypeId": "base:basalt-rock",
+        "height": 2.8,
+        "steepness": 1.5,
+        "vegetation": "bare"
       },
       {
         "id": "sea-spires",
@@ -109,7 +117,7 @@
         "enabled": true,
         "zone": "sea",
         "shape": "stack",
-        "rockTypeId": "base:sea-boulder",
+        "rockTypeId": "base:basalt-rock",
         "count": {
           "min": 3,
           "max": 5
@@ -220,7 +228,7 @@
           "distribution": {
             "kind": "site"
           },
-          "preferredGround": "dry-grass"
+          "preferredGround": "grass"
         },
         "constraints": [
           {
@@ -343,7 +351,7 @@
             "kind": "clustered",
             "radius": 6
           },
-          "preferredGround": "dry-grass"
+          "preferredGround": "grass"
         }
       },
       {

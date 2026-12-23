@@ -96,9 +96,10 @@ interface Sample {
   ny: number;
   /** Out from the piece itself. */
   own: number[];
-  /** Whether its face is in sight, and whether it lies at an end of the face where the line turns out of sight. */
+  /** Whether its face is in sight, whether it lies at an end where the line turns out of sight, and whether it borders a ramp. */
   seen: boolean;
   closing: boolean;
+  ramp: boolean;
   /** The nearest turn of the line: how far along from it (negative before it), and its `CliffPoint.turn`. */
   corner: { along: number; turn: number } | null;
   rock: CliffRock;
@@ -181,6 +182,7 @@ function sampleLines(lines: readonly CliffLine[], rockOf: (line: CliffLine) => C
           own,
           seen,
           closing,
+          ramp: !!(a.ramp && b.ramp),
           corner,
           rock,
           colors,
@@ -274,10 +276,11 @@ function paintFace(canvas: Canvas, sample: Sample) {
   const ledge = high && fractalNoise(x / 14, north / 14, 7130, 1) > -0.45
     ? drop * 0.5 + fractalNoise(x / 11, north / 11, 7131, 1) * 6
     : Infinity;
-  // The foot is as uneven as the folds: proud rock reaches a little out over the ground.
-  const foot = drop + Math.max(0, Math.min(drop / 6, Math.min(top0.gap * 0.8, 2.5) - 0.6));
+  // The foot is as uneven as the folds: proud rock reaches a little out over the ground. Ramp walls stay flush to the slope.
+  const foot = sample.ramp ? drop : drop + Math.max(0, Math.min(drop / 6, Math.min(top0.gap * 0.8, 2.5) - 0.6));
+  const leanOut = sample.ramp ? 4 : LEAN;
   for (let t = STEP / 2; t < foot; t += STEP) {
-    const out = LEAN * Math.min(1, t / CLIFF_PIXELS);
+    const out = leanOut * Math.min(1, t / CLIFF_PIXELS);
     const across = Math.floor(x + nx * out);
     const up = Math.floor(north + top - t);
     // Nothing to work out for a pixel that rock in front, or higher on this face, already covers.
@@ -289,7 +292,7 @@ function paintFace(canvas: Canvas, sample: Sample) {
       (x + tx * by - fold.siteX) * tx + (north + ty * by - fold.siteY) * ty;
     // Each block sits a little to one side of the one above, which makes the folds' outlines jagged.
     const rough = blockAt(whole.idX, whole.idY, asideIn(whole, shift), t, high);
-    const moved = shift + (turned ? 0 : Math.round((random(rough.which, rough.over, 7124) - 0.5) * 4));
+    const moved = shift + (turned || sample.ramp ? 0 : Math.round((random(rough.which, rough.over, 7124) - 0.5) * 4));
     const fold = moved === shift ? whole : foldAt(x + tx * moved, north + ty * moved);
     const { idX, idY } = fold;
     const aside = asideIn(fold, moved);
@@ -338,7 +341,8 @@ function paintFace(canvas: Canvas, sample: Sample) {
     // Each fold takes the detail sprite at its own offset, so it does not repeat in a grid.
     const patch = Math.floor(random(idX, idY, 7117) * rock.detail.width * rock.detail.height);
     // What reaches past the foot lies on the ground there, and so does what would stand below it by the rounding.
-    if (t > drop || up < Math.round(north) + Math.round(below)) canvas.paint(across, up, value, colors, FLAT, Math.round(below) + 0.25, north, t, below, rock.detail, patch);
+    // Ramp walls stay upright so flat quads never clip jaggedly through the sloped ground.
+    if (!sample.ramp && (t > drop || up < Math.round(north) + Math.round(below))) canvas.paint(across, up, value, colors, FLAT, Math.round(below) + 0.25, north, t, below, rock.detail, patch);
     else canvas.paint(across, up, value, colors, UPRIGHT, Math.round(north), north, t, below, rock.detail, patch);
   }
 }
@@ -357,15 +361,16 @@ function paintRim(canvas: Canvas, samples: readonly Sample[]) {
     const [nx, ny] = sample.own;
     const block = [Math.floor(sample.x / 5), Math.floor(sample.north / 5)];
     const broken = random(block[0], block[1], 7201);
-    const tone = broken < 0.25 ? 7 : broken < 0.85 ? 8 : 9;
+    const tone = broken < 0.2 ? 8 : broken < 0.75 ? 9 : 10;
     const at = (out: number) => [Math.floor(sample.x + nx * out), Math.floor(sample.north + sample.top + ny * out - 0.5)] as const;
     lip(sample, ...at(0), tone);
     // Wider here and there, and along the top of a face out of sight, where the lip is all there is to see.
     if (!sample.seen) {
       // Out of sight of the face, its crumbled edge hangs further over the drop.
-      lip(sample, ...at(1), 5);
-      if (broken > 0.55) lip(sample, ...at(2), 3);
-    } else if (broken > 0.55) lip(sample, ...at(-1), tone - 1);
+      lip(sample, ...at(1), 6);
+      if (broken > 0.55) lip(sample, ...at(2), 4);
+    } else if (!sample.ramp && broken > 0.55) lip(sample, ...at(-1), tone - 1);
+    if (sample.ramp) continue;
     // Each patch of the map keeps the point of the line nearest its own spot, and may set a stone there.
     for (let j = Math.floor(sample.north / CELL) - 1; j <= Math.floor(sample.north / CELL) + 1; j++)
       for (let i = Math.floor(sample.x / CELL) - 1; i <= Math.floor(sample.x / CELL) + 1; i++) {
@@ -390,7 +395,7 @@ function paintRim(canvas: Canvas, samples: readonly Sample[]) {
       for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
         const [dx, du] = [(x + 0.5 - cx) / rx, (up + 0.5 - cu) / ry];
         if (dx * dx + du * du > 1) continue;
-        body.push([x, up, du > 0 && dx < 0.3 ? (random(i, j, 7209) < 0.3 ? 9 : 8) : du < -0.3 || dx > 0.55 ? 6 : 7]);
+        body.push([x, up, du > 0 && dx < 0.3 ? (random(i, j, 7209) < 0.3 ? 10 : 9) : du < -0.3 || dx > 0.55 ? 7 : 8]);
       }
     // Its shadow first, so the stone lies over it.
     for (const [x, up] of body) lip(sample, x, up - 1, 5);
@@ -464,7 +469,7 @@ class Canvas {
         const sample = this.lip[at];
         if (!sample) continue;
         const [nx, ny] = sample.own;
-        const tone = lightOn(nx, ny) > 0.3 ? 2 : 0;
+        const tone = lightOn(nx, ny) > 0.55 ? 1 : 0;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           if (dx * nx + dy * ny > -0.3 || this.lip[at + dy * SIZE + dx]) continue;
           this.paint(this.left + column + dx, this.bottom + row + dy, tone, sample.colors, FLAT,

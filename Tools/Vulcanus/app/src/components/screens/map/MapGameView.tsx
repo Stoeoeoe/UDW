@@ -231,8 +231,9 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     [tileSize, tilesets, objects, entityTypes, sprites, season, variationId],
   );
 
-  // The rock the cliffs are drawn as; a palette that names none keeps plain walls.
-  const cliffType = rockTypes?.find(({ id }) => id === terrainPalette?.cliffRockType);
+  // The rock the cliffs are drawn as: per-map override, falling back to the terrain palette.
+  const effectiveCliffRockType = terrainMap?.relief?.cliffRockType ?? terrainPalette?.cliffRockType;
+  const cliffType = rockTypes?.find(({ id }) => id === effectiveCliffRockType);
   const mesh = useMemo(
     () => (terrainMap ? buildMapGameMesh(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0]) : null),
     // The revision is read through the water bitmaps the mesh colours its water from.

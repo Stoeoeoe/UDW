@@ -82,9 +82,10 @@ namespace Core.World
 
             var material = new byte[width * height];
             var materialWeights = new float[GroundMaterialMap.MaterialCount];
+            var organicEdge = palette.macroContrast > 0f;
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
-                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y, materialWeights);
+                material[y * width + x] = (byte)MaterialAt(materials, maps, heights, x, y, materialWeights, organicEdge, seed);
             var roadMarks = roads.Count > 0 || pondBeds != null ? new RoadMarks(width * height) : null;
             foreach (var road in roads) PaintRoad(road, material, roadMarks, maps, heights);
             if (pondBeds != null)
@@ -127,11 +128,49 @@ namespace Core.World
                 for (int v = 0; v < definition.variations.Length; v++)
                 {
                     var variation = definition.variations[v];
-                    var moisture = maps.Moisture.Count == 0 ? float.NaN : maps.Moisture[maps.Index(x / TileSize, y / TileSize)];
+                    var moisture = float.NaN;
+                    if (maps.Moisture.Count > 0)
+                    {
+                        if (palette.macroContrast > 0f)
+                        {
+                            var mx = Mathf.Clamp((x + 0.5f) / TileSize - 0.5f, 0f, maps.Width - 1f);
+                            var my = Mathf.Clamp((y + 0.5f) / TileSize - 0.5f, 0f, maps.Height - 1f);
+                            var x0 = Mathf.FloorToInt(mx);
+                            var y0 = Mathf.FloorToInt(my);
+                            var x1 = Mathf.Min(x0 + 1, maps.Width - 1);
+                            var y1 = Mathf.Min(y0 + 1, maps.Height - 1);
+                            var tx = mx - x0;
+                            var ty = my - y0;
+                            var m00 = maps.Moisture[maps.Index(x0, y0)];
+                            var m10 = maps.Moisture[maps.Index(x1, y0)];
+                            var m01 = maps.Moisture[maps.Index(x0, y1)];
+                            var m11 = maps.Moisture[maps.Index(x1, y1)];
+                            moisture = Mathf.Lerp(Mathf.Lerp(m00, m10, tx), Mathf.Lerp(m01, m11, tx), ty);
+                            moisture += (Noise(x, y, 14f, seed + 1301) - 0.5f) * 0.1f;
+                        }
+                        else
+                        {
+                            moisture = maps.Moisture[maps.Index(x / TileSize, y / TileSize)];
+                        }
+                    }
                     if (!variation.Applies(heights.Heights[index], inlandDistances == null ? float.NaN : inlandDistances[index] / TileSize, moisture))
                         continue;
-                    if (variation.coverage < 1 && Noise(x >> 1, y >> 1, variation.patchSize * TileSize / 2, seed + own * 101 + v * 31)
-                        <= Threshold(variation.coverage)) continue;
+                    if (variation.coverage < 1)
+                    {
+                        float sample;
+                        if (palette.macroContrast > 0f)
+                        {
+                            // Smooth pixel-resolution patch edges without chunky 2x2 blocks or harsh speckle bleed.
+                            sample = Noise(x, y, variation.patchSize * TileSize, seed + own * 101 + v * 31);
+                            sample += (Noise(x, y, 6f, seed + own * 197 + v * 53) - 0.5f) * 0.18f;
+                            sample += (Hash(x + own * 13 + v * 29, y + v * 17) - 0.5f) * 0.06f;
+                        }
+                        else
+                        {
+                            sample = Noise(x >> 1, y >> 1, variation.patchSize * TileSize / 2, seed + own * 101 + v * 31);
+                        }
+                        if (sample <= Threshold(variation.coverage)) continue;
+                    }
                     if (variation.coverage == 0) continue;
                     art = variation.tiles;
                     sourcePixels = variationTiles[own][v];
@@ -162,6 +201,48 @@ namespace Core.World
                     var dampened = new Color32((byte)(colour.r * 0.68f), (byte)(colour.g * 0.8f), (byte)(colour.b * 0.74f), colour.a);
                     colour = Color32.Lerp(colour, dampened, roadMarks.Damp[index] / 0.38f);
                 }
+                if (palette.macroContrast > 0f)
+                {
+                    var macro = 0.65f * Noise(x, y, 10 * TileSize, seed + 701) + 0.35f * Noise(x, y, 4 * TileSize, seed + 919);
+                    var delta = (macro - 0.5f) * 2f * palette.macroContrast;
+                    var warm = 1f + delta;
+                    var cool = 1f + delta * 0.7f;
+                    colour = new Color32(
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(colour.r * warm), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(colour.g * warm), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(colour.b * cool), 0, 255),
+                        colour.a);
+                }
+                if (palette.cliffGrounding > 0f)
+                {
+                    var ownHeight = heights.Heights[index];
+                    if (ownHeight >= Scenery.SeaLevel)
+                    {
+                        var nearest = 99;
+                        for (var d = 1; d <= 5; d++)
+                        {
+                            if ((y + d < height && heights.Heights[(y + d) * width + x] > ownHeight + 0.15f)
+                                || (d <= 3 && x - d >= 0 && heights.Heights[y * width + (x - d)] > ownHeight + 0.15f)
+                                || (d <= 3 && x + d < width && heights.Heights[y * width + (x + d)] > ownHeight + 0.15f)
+                                || (d <= 2 && y - d >= 0 && heights.Heights[(y - d) * width + x] > ownHeight + 0.15f))
+                            {
+                                nearest = d;
+                                break;
+                            }
+                        }
+                        if (nearest <= 5)
+                        {
+                            var k = (1f - (nearest - 1f) / 5f) * palette.cliffGrounding;
+                            var ao = 1f - 0.28f * k * k;
+                            if (nearest <= 4 && Hash(x + 17, y + 31) > 0.74f) ao *= 0.84f;
+                            colour = new Color32(
+                                (byte)Mathf.Clamp(Mathf.RoundToInt(colour.r * ao), 0, 255),
+                                (byte)Mathf.Clamp(Mathf.RoundToInt(colour.g * ao), 0, 255),
+                                (byte)Mathf.Clamp(Mathf.RoundToInt(colour.b * ao), 0, 255),
+                                colour.a);
+                        }
+                    }
+                }
                 pixels[index] = colour;
 
                 bool Lower(int nx, int ny) =>
@@ -176,7 +257,8 @@ namespace Core.World
                     if (detail.beachOnly && inlandDistances == null) continue;
                     var salt = seed + (int)definition.material * 211 + i * 31;
                     Scatter(definition.material, detail, material, pixels, width, height,
-                        detail.beachOnly ? new System.Random(salt) : random, salt, heights, inlandDistances);
+                        detail.beachOnly ? new System.Random(salt) : random, salt, heights, inlandDistances,
+                        palette.cliffGrounding, roadMarks);
                 }
 
             // Island land uses the opaque ground texture's alpha for exposed grass. Use the painted material
@@ -221,12 +303,17 @@ namespace Core.World
         /// </summary>
         /// <param name="weights">Scratch space, one weight per material.</param>
         private static GroundMaterial MaterialAt(GroundMaterialMap materials, WorldMaps maps, TerrainHeightField heights, int x, int y,
-            float[] weights)
+            float[] weights, bool organicEdge = false, int seed = 0)
         {
             var level = DrawnLevel(maps, heights, x, y);
             var source = SourceTile(maps, x, y, level);
             const int cells = GroundMaterialMap.CellsPerTile;
             float u = (x + 0.5f) / TexelsPerCell - 0.5f, v = (y + 0.5f) / TexelsPerCell - 0.5f;
+            if (organicEdge)
+            {
+                u += (Noise(x, y, 14f, seed + 1511) - 0.5f) * 1.7f;
+                v += (Noise(x, y, 14f, seed + 1723) - 0.5f) * 1.7f;
+            }
             int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
             float fx = u - x0, fy = v - y0;
             Array.Clear(weights, 0, weights.Length);
@@ -567,7 +654,8 @@ namespace Core.World
         /// A stamp stands on the texel by its bottom middle.
         /// </summary>
         private static void Scatter(GroundMaterial material, TerrainScatter scatter, byte[] materials, Color32[] pixels,
-            int width, int height, System.Random random, int salt, TerrainHeightField heights, float[] inlandDistances)
+            int width, int height, System.Random random, int salt, TerrainHeightField heights, float[] inlandDistances,
+            float cliffGrounding = 0f, RoadMarks roadMarks = null)
         {
             var stamps = scatter.stamps.GetPixels32();
             var size = scatter.stamps.height;
@@ -577,6 +665,8 @@ namespace Core.World
             if (rarity != null)
                 foreach (var entry in rarity) totalWeight += entry.weight;
             var tries = Mathf.RoundToInt(scatter.perTile * width * height / (TileSize * TileSize));
+            bool Higher(int nx, int ny, float ownH) =>
+                nx >= 0 && nx < width && ny >= 0 && ny < height && heights.Heights[ny * width + nx] > ownH + 0.15f;
             for (var t = 0; t < tries; t++)
             {
                 int x = random.Next(width), y = random.Next(height);
@@ -587,7 +677,29 @@ namespace Core.World
                     float level = heights.Heights[center];
                     if (inlandDistances[center] > 2 * TileSize || level > 1 || level < Scenery.SeaLevel - 0.5f) continue;
                 }
-                if (scatter.clumpSize > 0 && Noise(x, y, scatter.clumpSize * TileSize, salt) <= Threshold(scatter.clumpAmount)) continue;
+                if (scatter.clumpSize > 0)
+                {
+                    var clumpCut = scatter.clumpAmount;
+                    if (!scatter.beachOnly && cliffGrounding > 0f)
+                    {
+                        int cx = Mathf.Clamp(x, 0, width - 1), cy = Mathf.Clamp(y + size / 2, 0, height - 1);
+                        int ownAt = cy * width + cx;
+                        float ownH = heights.Heights[ownAt];
+                        var nearEdge = roadMarks != null && roadMarks.Damp[ownAt] > 0;
+                        if (!nearEdge && ownH >= Scenery.SeaLevel)
+                        {
+                            for (var step = 4; step <= 16 && !nearEdge; step += 4)
+                            {
+                                var back = Math.Min(step, 8);
+                                if (Higher(cx, cy + step, ownH) || Higher(cx + step, cy, ownH)
+                                    || Higher(cx - step, cy, ownH) || Higher(cx, cy - back, ownH))
+                                    nearEdge = true;
+                            }
+                        }
+                        clumpCut = nearEdge ? Mathf.Max(0.05f, clumpCut - 0.25f) : Mathf.Min(0.95f, clumpCut + 0.14f);
+                    }
+                    if (Noise(x, y, scatter.clumpSize * TileSize, salt) <= Threshold(clumpCut)) continue;
+                }
                 int left = x - size / 2, clearance = scatter.edgeClearance;
                 if (!Covered(left - clearance, y - clearance, left + size + clearance, y + size + clearance)) continue;
                 int stamp = roll;
