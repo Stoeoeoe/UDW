@@ -3,6 +3,11 @@
   "pixelsPerTile": 16,
   "heights": {
     "x": 0,
-    "z": -36
-  }
+    "z": -44
+  },
+  "pieces": [
+    "rock_1",
+    "rock_2",
+    "rock_3"
+  ]
 }
