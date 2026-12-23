@@ -4,6 +4,7 @@
 
 TEXTURE2D(_PixelShadowMap);    // baked terrain shadows on tile tops, 16 texels per tile
 TEXTURE2D(_PixelLevelMap);     // per tile: level on the low side (r) and TileSlope (g), or 255 in g for sea
+TEXTURE2D(_PixelHeightMap);    // the ground's height in levels, 16 texels per tile
 TEXTURE2D(_PixelOccluderMap);  // proxy bottom (r) and top (g) height, 16 texels per tile
 float4 _PixelShadowMarch;      // xy: shadow reach per level, z: highest point, w: march step in levels
 float4 _PixelSunDirection;     // direction towards the light that shades faces; shadows follow _PixelShadowMarch
@@ -76,7 +77,7 @@ half3 PixelGroundShadow(float2 positionWS)
 bool PixelBlocked(float2 ground, float height)
 {
     float2 map = ground - _WorldOrigin.xy;
-    if (LOAD_TEXTURE2D(_PixelLevelMap, int2(floor(map))).r * 255 > height + 0.001) return true;
+    if (LOAD_TEXTURE2D(_PixelHeightMap, int2(floor(map * 16))).r > height + 0.001) return true;
     float2 occluder = LOAD_TEXTURE2D(_PixelOccluderMap, int2(floor(map * 16))).rg;
     return height > occluder.x && height < occluder.y;
 }
@@ -89,7 +90,7 @@ bool PixelFacesShadowLight(float3 normalWS)
     return dot(normalWS, float3(-_PixelShadowMarch.xy, -1)) > 0;
 }
 
-// Whether a point anywhere above the terrain is shadowed: marches towards the sun over the level map and the occluder
+// Whether a point anywhere above the terrain is shadowed: marches towards the sun over the height field and the occluder
 // field until the ray rises above everything. Used for upright sprites, whose texels stand at different heights.
 bool PixelInShadowAt(float3 positionWS, float2 reach, float step)
 {

@@ -53,13 +53,49 @@ namespace Core.World
         public IReadOnlyList<float> Moisture { get; }
 
         /// <summary>Routes use the terrain's step rules and avoid occupied tiles such as trees, houses and water.</summary>
-        internal NavigationCostGrid CreateNavigationGrid(IEnumerable<Vector2Int> blockedTiles)
+        /// <param name="cutTiles">Tiles a cliff line runs through: routes avoid them, except on the way up a ramp or ladder.</param>
+        internal NavigationCostGrid CreateNavigationGrid(IEnumerable<Vector2Int> blockedTiles,
+            IEnumerable<Vector2Int> cutTiles = null)
         {
             var costs = new byte[Width * Height];
             Array.Fill(costs, (byte)NavigationCostGrid.DefaultCost);
             var blocked = new bool[costs.Length];
             foreach (var tile in blockedTiles) blocked[Index(tile.x, tile.y)] = true;
-            return new NavigationCostGrid(Width, Height, costs, blocked, CanStep);
+            var cliffs = new HashSet<Vector2Int>(cutTiles ?? Array.Empty<Vector2Int>());
+            cliffs.ExceptWith(WaysUp());
+            foreach (var tile in cliffs) blocked[Index(tile.x, tile.y)] = true;
+            // A loaded map's routes ask only about steps, so the step rule keeps off cliffs too, corners included.
+            return new NavigationCostGrid(Width, Height, costs, blocked, (from, to) =>
+                !cliffs.Contains(to)
+                && (from.x == to.x || from.y == to.y
+                    || !cliffs.Contains(new Vector2Int(to.x, from.y)) && !cliffs.Contains(new Vector2Int(from.x, to.y)))
+                && CanStep(from, to));
+        }
+
+        // Ladders with the tile above, and ramps with the tile they are entered or left by.
+        private IEnumerable<Vector2Int> WaysUp()
+        {
+            foreach (var ladder in Ladders)
+            {
+                yield return ladder;
+                yield return ladder + Vector2Int.up;
+            }
+
+            for (var y = 0; y < Height; y++)
+            for (var x = 0; x < Width; x++)
+            {
+                var slope = SlopeAt(x, y);
+                if (slope == TileSlope.Flat) continue;
+                var tile = new Vector2Int(x, y);
+                yield return tile;
+                if (slope == TileSlope.RisesNorthLower) yield return tile + Vector2Int.down;
+                else if (slope == TileSlope.RisesNorthUpper) yield return tile + Vector2Int.up;
+                else
+                {
+                    yield return tile + Vector2Int.left;
+                    yield return tile + Vector2Int.right;
+                }
+            }
         }
 
         public WorldMaps(int width, int height, IReadOnlyList<float> moisture = null)

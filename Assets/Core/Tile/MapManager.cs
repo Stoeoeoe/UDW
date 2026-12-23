@@ -206,10 +206,10 @@ namespace Core.Tile
                 .ToList();
         }
 
-        /// <summary>Checks solid obstacles and crops, excluding sensors and the character performing the action.</summary>
+        /// <summary>Checks cliffs, solid obstacles and crops, excluding sensors and the character performing the action.</summary>
         public bool IsTileOccupied(TileData tileData, GameCharacter actingCharacter = null)
         {
-            if (tileData == null) return true;
+            if (tileData == null || tileData.IsCliffCut) return true;
 
             // A character's sensor can reach neighbouring cells without occupying them.
             var filter = new ContactFilter2D { useTriggers = false };
@@ -643,7 +643,8 @@ namespace Core.Tile
                     throw new InvalidOperationException($"Generated cell ({x}, {y}) requires configured terrain data for {terrainType}.");
                 var coords = new Vector2Int(x, y);
                 var tile = new TileData(null, x, y, terrainData, GetWorldPositionFromTileCoordinates(coords),
-                    isFarmable: false, isFreshwater: _groundCanvas.IsFreshwater(coords));
+                    isFarmable: false, isFreshwater: _groundCanvas.IsFreshwater(coords),
+                    isCliffCut: _currentMap && _currentMap.Cliffs && _currentMap.Cliffs.Cuts(coords));
                 _tileDataCache.Add(coords, tile);
             }
         }

@@ -4,21 +4,35 @@ namespace Core.World
 {
     /// <summary>
     /// Bakes the shadows cast onto tile tops into a 2D map with one texel per world texel (16 per tile). A texel is
-    /// shadowed when the ray towards the sun passes below a higher tile's top or through a proxy in the occluder field.
+    /// shadowed when the ray towards the sun passes below higher ground in the height field, so a shadow follows the line
+    /// a cliff runs along, or through a proxy in the occluder field.
     /// </summary>
     public static class TerrainShadowBaker
     {
         /// <param name="shadowPerLevel">How far, in tiles on XY, a shadow reaches per level of height.</param>
-        public static Texture2D Bake(WorldMaps maps, OccluderField occluders, Vector2 shadowPerLevel)
+        public static Texture2D Bake(TerrainHeightField heights, OccluderField occluders, Vector2 shadowPerLevel)
         {
-            const int texelsPerTile = LowResCamera.PixelsPerUnit;
-            var width = maps.Width * texelsPerTile;
-            var height = maps.Height * texelsPerTile;
+            var texture = new Texture2D(heights.Width, heights.Height, TextureFormat.R8, false, true)
+            {
+                name = "Terrain shadows",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixelData(Trace(heights, occluders, shadowPerLevel), 0);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        /// <summary>255 for each shadowed texel of the height field, 0 for each lit one.</summary>
+        internal static byte[] Trace(TerrainHeightField heights, OccluderField occluders, Vector2 shadowPerLevel)
+        {
+            const int texelsPerTile = TerrainHeightField.TexelsPerTile;
+            var width = heights.Width;
+            var height = heights.Height;
+            var ground = heights.Heights;
             var shadows = new byte[width * height];
 
-            float highest = 0;
-            foreach (var level in maps.Levels) highest = Mathf.Max(highest, level);
-            highest = Mathf.Max(highest, occluders.Highest);
+            var highest = Mathf.Max(heights.TopLevel, occluders.Highest);
             var reach = Mathf.Max(Mathf.Abs(shadowPerLevel.x), Mathf.Abs(shadowPerLevel.y));
 
             if (reach > 0)
@@ -30,16 +44,15 @@ namespace Core.World
                 {
                     var x = (tx + 0.5f) / texelsPerTile;
                     var y = (ty + 0.5f) / texelsPerTile;
-                    var own = maps.LevelAt(tx / texelsPerTile, ty / texelsPerTile);
+                    var own = ground[ty * width + tx];
                     for (var rise = step; rise < highest - own; rise += step)
                     {
                         var rx = x - shadowPerLevel.x * rise;
                         var ry = y - shadowPerLevel.y * rise;
-                        var qx = Mathf.FloorToInt(rx);
-                        var qy = Mathf.FloorToInt(ry);
-                        if (qx < 0 || qy < 0 || qx >= maps.Width || qy >= maps.Height) break;
-                        if (maps.LevelAt(qx, qy) <= own + rise
-                            && !occluders.Blocks(Mathf.FloorToInt(rx * texelsPerTile), Mathf.FloorToInt(ry * texelsPerTile), own + rise))
+                        var qx = Mathf.FloorToInt(rx * texelsPerTile);
+                        var qy = Mathf.FloorToInt(ry * texelsPerTile);
+                        if (qx < 0 || qy < 0 || qx >= width || qy >= height) break;
+                        if (ground[qy * width + qx] <= own + rise && !occluders.Blocks(qx, qy, own + rise))
                             continue;
                         shadows[ty * width + tx] = 255;
                         break;
@@ -47,15 +60,7 @@ namespace Core.World
                 }
             }
 
-            var texture = new Texture2D(width, height, TextureFormat.R8, false, true)
-            {
-                name = "Terrain shadows",
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-            texture.SetPixelData(shadows, 0);
-            texture.Apply(false, true);
-            return texture;
+            return shadows;
         }
     }
 }

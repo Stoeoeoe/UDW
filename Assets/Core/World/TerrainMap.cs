@@ -118,7 +118,8 @@ namespace Core.World
                 blocked.AddRange(map.Rock.BlockedTiles());
             }
             scenery.CreateEnclosure(WalkableArea.Find(maps, blocked), blocked);
-            var navigation = maps.CreateNavigationGrid(blocked);
+            var navigation = maps.CreateNavigationGrid(blocked,
+                map.Cliffs && terrain != null ? map.Cliffs.CutTiles : null);
             navigation.BakeTerrainSteps();
             map.SetNavigationCostGrid(navigation);
             if (source.Spawn is { } position)
@@ -217,7 +218,7 @@ namespace Core.World
             foreach (var standing in source.Buildings)
                 occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
             if (source.Terrain != null && map.Rock) occluders.AddRock(map.Rock);
-            return new WorldLook(source.Maps, occluders, shadowPerLevel, shadePerLevel, awayTint, shadowTint, Origin);
+            return new WorldLook(source.Maps, source.Heights, occluders, shadowPerLevel, shadePerLevel, awayTint, shadowTint, Origin);
         }
 
         private void OnEnable() => this.Subscribe<CharacterLocationEvent>();
@@ -295,7 +296,7 @@ namespace Core.World
                         throw new InvalidOperationException($"Building '{placed.instanceId}' on map '{map.MapId}' stands outside the map.");
                     var level = maps.LevelAt(tile.x, tile.y);
                     if (Level == int.MinValue) Level = level;
-                    if (level != Level || maps.SlopeAt(tile.x, tile.y) != TileSlope.Flat)
+                    if (level != Level || maps.SlopeAt(tile.x, tile.y) != TileSlope.Flat || map.Cliffs && map.Cliffs.Cuts(tile))
                         throw new InvalidOperationException(
                             $"Map '{map.MapId}' must have level ground under building '{placed.instanceId}' ({building.BuildingId}) at {tile}.");
                 }

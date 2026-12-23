@@ -37,6 +37,11 @@ namespace Core.World
 
         public IReadOnlyList<Line> Lines => lines;
 
+        private HashSet<Vector2Int> _cut;
+
+        /// <summary>Whether a line runs through the tile.</summary>
+        public bool Cuts(Vector2Int tile) => (_cut ??= new HashSet<Vector2Int>(cutTiles)).Contains(tile);
+
         /// <summary>The level at a pixel of the cut tile at <paramref name="index"/> of <see cref="CutTiles"/>.</summary>
         public int LevelAt(int index, int x, int y) => cutLevels[(index * TexelsPerTile + y) * TexelsPerTile + x];
 
@@ -46,6 +51,7 @@ namespace Core.World
                 throw new ArgumentException("Each cut tile needs a level per pixel.", nameof(levels));
             mapId = id;
             cutTiles = tiles;
+            _cut = null;
             cutLevels = levels;
             lines = cliffLines;
         }
