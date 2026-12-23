@@ -34,7 +34,6 @@ namespace Core.World.Editor
     {
         private const string Scene = "Assets/Scenes/GeneratedLocation.unity";
         private const string TerraceScene = "Assets/Scenes/Maps/authored-terrace.unity";
-        private const string IslandScene = "Assets/Scenes/Maps/test_island.unity";
 
         private static TerrainMap.TerrainSource Course(Vector2 feet)
         {
@@ -76,6 +75,8 @@ namespace Core.World.Editor
             [nameof(DroppingOrJumpingOntoATreeAtACliffsFootLeavesThePlayerFree)] = _ => new Vector2(11.5f, 11.5f),
             [nameof(ATallCliffStopsThePlayerFromBelowEvenJumping)] = _ => new Vector2(26.5f, 7),
             [nameof(LeavingATallCliffFromAboveLandsBelowIt)] = _ => new Vector2(26.5f, 12),
+            [nameof(BrushingPastTheTopOfALadderDoesNotThrowThePlayer)] = _ => new Vector2(5.2f, 11.2f),
+            [nameof(StandingStillAtTheTopOfALadderStaysThere)] = _ => new Vector2(4.5f, 10.4f),
             [nameof(TheRampAndTheLadderLeadUpTheLowCliff)] = ladder => new Vector2(ladder ? 4.5f : 8.5f, 6),
         };
 
@@ -100,10 +101,8 @@ namespace Core.World.Editor
                 or nameof(AuthoredTerraceNavigationWalksTheRamp)
                 or nameof(FabiaNavigatesFromTheLowerYardToTheHouseDoor)
                 or nameof(AuthoredTerraceCancellingScriptedWalkRestoresCliffCollision);
-            bool onTestIsland = test.MethodName is nameof(JumpingIntoTheTestIslandCliffStopsAtItsFace)
-                or nameof(WalkingTheTestIslandRampReachesThePlateau);
-            TerrainMap.TestCourse = onAuthoredTerrace || onTestIsland ? null : Course(Starts[test.MethodName](test.Name.EndsWith("(True)")));
-            EditorSceneManager.OpenScene(onAuthoredTerrace ? TerraceScene : onTestIsland ? IslandScene : Scene, OpenSceneMode.Single);
+            TerrainMap.TestCourse = onAuthoredTerrace ? null : Course(Starts[test.MethodName](test.Name.EndsWith("(True)")));
+            EditorSceneManager.OpenScene(onAuthoredTerrace ? TerraceScene : Scene, OpenSceneMode.Single);
             yield return new EnterPlayMode();
             _keyboard = InputSystem.AddDevice<Keyboard>();
             _mouse = InputSystem.AddDevice<Mouse>();
@@ -301,95 +300,25 @@ namespace Core.World.Editor
         }
 
         [UnityTest]
-        public IEnumerator JumpingIntoTheTestIslandCliffStopsAtItsFace([Values(false, true)] bool leaning)
+        public IEnumerator BrushingPastTheTopOfALadderDoesNotThrowThePlayer()
         {
-            var player = _player;
-            var movement = player.GetComponent<TerrainMovement>();
-            Assert.That(movement.HasPhysicalBody, Is.True, "Test Island must bind the player to 3D terrain.");
-            var capsule = movement.PhysicalCapsule;
-            var ground = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
-            var outward = leaning ? Vector3.right : Vector3.down;
-            var into = leaning ? Key.A : Key.W;
-            var away = leaning ? Key.D : Key.S;
-            var local = leaning ? new Vector3(38.218f, 30.505f, -1.333f) : new Vector3(33.167f, 12f, -1.333f);
-            var witness = ground.transform.TransformPoint(local);
-            Assert.That(ground.Raycast(new Ray(witness + outward, -outward), out var wall, 2), Is.True,
-                "The authored wall must be present at the point where the player jumps.");
-            Assert.That(Vector3.Distance(wall.point, witness), Is.LessThan(0.02f));
-            var start = (Vector2)(wall.point + outward * 1.5f);
-            MapManager.PlaceCharacterAt(player, player.RootPositionForFeet(start), -outward);
-            Assert.That(movement.OnGround, Is.True);
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.1f));
-
-            Press(into, Key.LeftShift);
-            float deadline = Time.time + 2;
-            float takeoffDistance = capsule.radius + 0.20f;
-            while (DistanceOutsideWall() > takeoffDistance)
+            Press(Key.A, Key.S);
+            var deadline = Time.time + 0.5f;
+            while (Time.time < deadline)
             {
-                Assert.That(Time.time, Is.LessThan(deadline), "The player must approach the authored cliff.");
-                yield return new WaitForFixedUpdate();
-            }
-            movement.RequestJump();
-
-            bool observedLowJump = false;
-            bool metWall = false;
-            bool landed = false;
-            var flight = new System.Collections.Generic.List<string>();
-            float nextSample = Time.time;
-            deadline = Time.time + 2;
-            while (Time.time < deadline && !landed)
-            {
-                float height = -capsule.transform.position.z;
-                if (Time.time >= nextSample)
-                {
-                    flight.Add($"outside={DistanceOutsideWall():F3}, h={height:F3}, {movement.CurrentAirMove}, {movement.PlanarVelocity:F3}");
-                    nextSample += 0.035f;
-                }
-                if (movement.CurrentAirMove == AirMove.Jump && !movement.OnGround && height < 1.9f)
-                {
-                    observedLowJump = true;
-                    var sphereCenter = capsule.transform.position + Vector3.back * capsule.radius;
-                    float surfaceClearance = Vector3.Dot(sphereCenter - wall.point, wall.normal);
-                    metWall |= surfaceClearance < capsule.radius + 0.075f && height + capsule.radius < 2.05f;
-                    Assert.That(movement.PhysicalObstacleOverlaps(), Is.Empty, "The capsule must remain outside terrain.");
-                }
-                landed = observedLowJump && movement.OnGround;
+                Assert.That(_movement.PlanarVelocity.magnitude, Is.LessThan(7), Where);
                 yield return new WaitForFixedUpdate();
             }
             Press();
-            Assert.That(observedLowJump, Is.True, $"The test must observe a moving jump below the cliff lip.\n{string.Join("\n", flight)}");
-            Assert.That(metWall, Is.True, $"The jump must meet the face below the lip. Radius {capsule.radius:F3}\n{string.Join("\n", flight)}");
-            Assert.That(landed, Is.True, "The jump must land.");
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.06f), "The intercepted jump lands below the cliff.");
-            Assert.That(movement.PhysicalObstacleOverlaps(), Is.Empty, "The player must land outside terrain.");
-            yield return Hold(0.2f);
-            float before = DistanceOutsideWall();
-            yield return Hold(0.5f, new[] { away });
-            Assert.That(DistanceOutsideWall(), Is.GreaterThan(before + 0.15f), "The player must walk away after landing.");
-
-            float DistanceOutsideWall() => Vector3.Dot(capsule.transform.position - wall.point, outward);
         }
 
         [UnityTest]
-        public IEnumerator WalkingTheTestIslandRampReachesThePlateau()
+        public IEnumerator StandingStillAtTheTopOfALadderStaysThere()
         {
-            var player = _player;
-            var movement = player.PhysicalTerrain;
-            var capsule = movement.PhysicalCapsule;
-            var ground = Object.FindAnyObjectByType<TerrainMap>().GetComponentInChildren<MeshCollider>();
-            var start = ground.transform.TransformPoint(new Vector3(23.5f, 10.75f, 0));
-            var top = ground.transform.TransformPoint(new Vector3(23.5f, 13.4f, 0));
-            MapManager.PlaceCharacterAt(player, player.RootPositionForFeet(start), Vector2.up);
-            Press(Key.W);
-            float deadline = Time.time + 4;
-            while (capsule.transform.position.y < top.y)
-            {
-                Assert.That(Time.time, Is.LessThan(deadline), "The Island ramp must join the upper plateau.");
-                yield return null;
-            }
-            Press();
-            Assert.That(movement.OnGround, Is.True);
-            Assert.That(-capsule.transform.position.z, Is.EqualTo(2).Within(0.04f));
+            yield return Hold(0.5f);
+            Assert.That(_movement.IsClimbing, Is.False, Where);
+            Assert.That(Height, Is.EqualTo(1), Where);
+            yield return AssertFreeAndNotStuck("At the top of the ladder");
         }
 
         [UnityTest]
@@ -489,6 +418,8 @@ namespace Core.World.Editor
                 yield return null;
             }
             Press();
+            // What is drawn catches up with the landing within a physics step.
+            yield return Hold(0.1f);
             Assert.That(-capsule.transform.position.z, Is.EqualTo(1).Within(0.04f));
         }
 

@@ -86,6 +86,101 @@ namespace Core.World.Editor
             Assert.That(-body.Position.z, Is.EqualTo(2).Within(0.02f));
         }
 
+        /// <summary>A capsule 0.57 wide and 1.5 tall standing or hanging with its feet at the point.</summary>
+        private TerrainBody3D Body(Vector3 feet)
+        {
+            var actor = new GameObject("Cliff test character");
+            _created.Add(actor);
+            actor.transform.position = feet;
+            var shape = new GameObject("Capsule", typeof(CapsuleCollider));
+            shape.transform.SetParent(actor.transform, false);
+            var capsule = shape.GetComponent<CapsuleCollider>();
+            capsule.direction = 2;
+            capsule.radius = 0.285f;
+            capsule.height = 1.5f;
+            capsule.center = new Vector3(0, 0, -0.75f);
+            var body = new TerrainBody3D(actor.transform, capsule, Vector2.zero, 1 << LayerMask.NameToLayer("Obstacles"));
+            body.PlaceOnLadder(feet);
+            return body;
+        }
+
+        /// <summary>A solid block, far from anything the open scene holds, from its south-west corner up to a height.</summary>
+        private void Block(float x, float y, float width, float depth, float height)
+        {
+            var block = new GameObject("Block", typeof(BoxCollider)) { layer = LayerMask.NameToLayer("Obstacles") };
+            _created.Add(block);
+            block.transform.position = new Vector3(Far + x + width / 2, Far + y + depth / 2, 2 - (height + 2) / 2);
+            block.transform.localScale = new Vector3(width, depth, height + 2);
+            Physics.SyncTransforms();
+        }
+
+        private const float Far = 2000;
+
+        private static Vector3 At(float x, float y, float height) => new(Far + x, Far + y, -height);
+
+        private static void Fall(TerrainBody3D body)
+        {
+            for (var i = 0; i < 60; i++) body.Move(Vector3.forward * 0.05f, 0.02f, followGround: false, out _);
+        }
+
+        [Test]
+        public void ACharacterTouchingAWallInMidAirStillFalls()
+        {
+            Block(-5, -5, 10, 10, 0);
+            Block(1, -5, 1, 10, 4);
+            var body = Body(At(1 - 0.27f, 0, 2));
+            Fall(body);
+            Assert.That(body.IsGrounded, Is.True);
+            Assert.That(-body.Position.z, Is.EqualTo(0).Within(0.02f));
+        }
+
+        [Test]
+        public void ACharacterHangingOverACliffEdgeSlidesOffIt()
+        {
+            Block(-5, -5, 10, 10, 0);
+            Block(-5, 0, 10, 5, 1);
+            var body = Body(At(0, -0.1f, 1.02f));
+            Fall(body);
+            Assert.That(body.IsGrounded, Is.True);
+            Assert.That(-body.Position.z, Is.EqualTo(0).Within(0.02f));
+        }
+
+        [Test]
+        public void ACharacterSlidingAlongALeaningWallStaysOnTheGround()
+        {
+            Block(-5, -5, 10, 10, 0);
+            var wall = new GameObject("Leaning wall", typeof(BoxCollider)) { layer = LayerMask.NameToLayer("Obstacles") };
+            _created.Add(wall);
+            wall.transform.position = At(1.5f, 0, 0.5f);
+            wall.transform.rotation = Quaternion.Euler(0, -20, 0);
+            wall.transform.localScale = new Vector3(1, 10, 4);
+            Physics.SyncTransforms();
+            Assert.That(Physics.Raycast(At(0, 0, 0.1f), Vector3.right, out var foot, 3), Is.True);
+            Assert.That(foot.normal.z, Is.LessThan(-0.1f), "The wall must lean away from the character, its foot sticking out.");
+
+            var body = Body(At(0, -3, 0.02f));
+            body.PlaceOnGround(new Vector2(Far, Far - 3), 0);
+            for (var i = 0; i < 60; i++)
+            {
+                body.Move(new Vector3(0.06f, 0.06f, 0), 0.02f, followGround: body.IsGrounded, out _);
+                Assert.That(body.IsGrounded, Is.True, $"Step {i}");
+                Assert.That(-body.Position.z, Is.EqualTo(0).Within(0.03f), $"Step {i}");
+            }
+            Assert.That(body.Position.y - Far, Is.GreaterThan(-1), "The character must slide along the wall.");
+        }
+
+        [Test]
+        public void ACharacterWedgedBetweenACliffEdgeAndAnObstacleStands()
+        {
+            Block(-5, -5, 10, 10, 0);
+            Block(-5, 0, 10, 5, 1);
+            Block(-5, -1.4f, 10, 1, 4);
+            var body = Body(At(0, -0.1f, 1.1f));
+            Fall(body);
+            Assert.That(-body.Position.z, Is.GreaterThan(0.5f), "The gap is narrower than the character.");
+            Assert.That(body.IsGrounded, Is.True);
+        }
+
         [Test]
         public void AStraightCliffIsOneOutlineAlongItsEdgeWithTheHighGroundOnTheLeft()
         {

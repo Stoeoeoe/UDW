@@ -10,6 +10,7 @@ namespace Core.World
         private const float Probe = 0.08f;
         private const float MinGroundDot = 0.5f; // Authored ramps reach 45 degrees.
         private const int SlideIterations = 5;
+        private const float SlideOffStep = 0.05f;
         private readonly Transform _root;
         private readonly CapsuleCollider _capsule;
         private readonly Vector2 _feetOffset;
@@ -103,6 +104,7 @@ namespace Core.World
             RestorePhysicsPosition();
             _previousPosition = Position;
             var start = Position;
+            StepBackFromSurfaces();
             velocityAfterWall = (Vector2)displacement / deltaTime;
             if (followGround)
                 displacement.z = -(GroundNormal.x * displacement.x + GroundNormal.y * displacement.y) / GroundNormal.z;
@@ -120,7 +122,8 @@ namespace Core.World
                     break;
                 }
 
-                float travel = Mathf.Clamp(hit.distance - Skin, 0, distance);
+                // Stop a skin's width from the surface itself, however slanted the way to it.
+                float travel = Mathf.Clamp(hit.distance - Skin / -Vector3.Dot(direction, hit.normal), 0, distance);
                 Position += direction * travel;
                 remaining -= direction * travel;
                 var normal = hit.normal;
@@ -140,9 +143,34 @@ namespace Core.World
                 remaining = Vector3.ProjectOnPlane(remaining, normal);
             }
 
-            if (followGround || displacement.z >= 0) ProbeGround(followGround || displacement.z > 0);
+            // Sliding off a lip moves the character without giving it speed.
+            var moved = Position - start;
+            if (followGround || displacement.z >= 0)
+            {
+                ProbeGround(followGround || displacement.z > 0);
+                if (!IsGrounded && !CanFall())
+                {
+                    // Wedged, as between a cliff's face and a tree: stands there, so the character can jump out.
+                    IsGrounded = true;
+                    GroundNormal = Vector3.back;
+                }
+            }
             ApplyPosition(Position);
-            return (Vector2)(Position - start) / deltaTime;
+            return (Vector2)moved / deltaTime;
+        }
+
+        // Sliding through a tight corner uses up the skin bit by bit. A leaning wall pushes the character aside, not up.
+        private void StepBackFromSurfaces()
+        {
+            CapsuleEnds(Position, out var top, out var bottom);
+            foreach (var other in Physics.OverlapCapsule(top, bottom, _capsule.radius - Skin / 2, _mask, QueryTriggerInteraction.Ignore))
+                if (!other.transform.IsChildOf(_root) && TryPushOut(Position, other, out var push))
+                {
+                    var aside = (Vector2)push;
+                    Position += Mathf.Abs(push.z) < MinGroundDot * push.magnitude
+                        ? (Vector3)(aside * (push.sqrMagnitude / aside.sqrMagnitude))
+                        : push;
+                }
         }
 
         public float? SurfaceHeightBelow(float distance)
@@ -157,24 +185,56 @@ namespace Core.World
         private void ProbeGround(bool snap)
         {
             if (!Cast(Position, Vector3.forward, Probe + Skin, out var hit) ||
-                Vector3.Dot(hit.normal, Vector3.back) < MinGroundDot) return;
+                Vector3.Dot(hit.normal, Vector3.back) < MinGroundDot)
+            {
+                // At the foot of a leaning wall the capsule's side meets the wall before its bottom meets the ground.
+                if (!RayDownTheMiddle(out var ground) || Vector3.Dot(ground.normal, Vector3.back) < MinGroundDot ||
+                    ground.distance - _capsule.radius > (snap ? Probe : Skin * 2)) return;
+                IsGrounded = true;
+                GroundNormal = ground.normal;
+                return;
+            }
             if (hit.distance > Skin * 2 && !snap) return;
-            // The capsule's round bottom still touches a cliff lip while its middle hangs over the drop. It stands only
-            // with ground under its feet, else it slides off the lip.
-            if (!HasGroundUnderFeet()) return;
+            // The capsule's round bottom still touches a cliff lip while its middle hangs over the drop. It slides off the
+            // lip, or stands on it where something leaves no room to fall.
+            if (!RayDownTheMiddle(out _) && SlideOff(hit.point)) return;
             if (snap) Position += Vector3.forward * Mathf.Max(0, hit.distance - Skin);
             IsGrounded = true;
             GroundNormal = hit.normal;
         }
 
-        // A ray down the capsule's middle. It reaches below the feet as far as a 45-degree ramp lies under the middle
-        // of a capsule resting on it, plus the probe.
-        private bool HasGroundUnderFeet()
+        private bool SlideOff(Vector3 lip)
+        {
+            var away = ((Vector2)(Position - lip)).normalized;
+            if (away == Vector2.zero || Cast(Position, away, SlideOffStep + Skin, out _)) return false;
+            Position += (Vector3)away * SlideOffStep;
+            return true;
+        }
+
+        private bool CanFall()
+        {
+            var feet = Position;
+            var remaining = Vector3.forward * Probe;
+            for (int i = 0; i < SlideIterations && remaining.sqrMagnitude > 0.00000001f; i++)
+            {
+                float distance = remaining.magnitude;
+                var direction = remaining / distance;
+                if (!Cast(feet, direction, distance + Skin, out var hit)) return true;
+                float travel = Mathf.Clamp(hit.distance - Skin / -Vector3.Dot(direction, hit.normal), 0, distance);
+                feet += direction * travel;
+                remaining = Vector3.ProjectOnPlane(remaining - direction * travel, hit.normal);
+            }
+            return feet.z - Position.z > Probe * 0.1f;
+        }
+
+        // It reaches below the feet as far as a 45-degree ramp lies under the middle of a capsule resting on it, plus the
+        // probe.
+        private bool RayDownTheMiddle(out RaycastHit hit)
         {
             var origin = Position + Vector3.back * _capsule.radius;
             var hits = Physics.RaycastAll(origin, Vector3.forward, _capsule.radius * 1.5f + Probe, _mask,
                 QueryTriggerInteraction.Ignore);
-            return Closest(hits, Vector3.forward, out _);
+            return Closest(hits, Vector3.forward, out hit);
         }
 
         private bool Cast(Vector3 feet, Vector3 direction, float distance, out RaycastHit hit)
@@ -182,7 +242,22 @@ namespace Core.World
             CapsuleEnds(feet, out var top, out var bottom);
             var hits = Physics.CapsuleCastAll(top, bottom, _capsule.radius - Skin, direction, distance, _mask,
                 QueryTriggerInteraction.Ignore);
+            // A sweep that starts touching a surface reports it as blocking every way. Only the way into it is blocked.
+            for (int i = 0; i < hits.Length; i++)
+                if (hits[i].distance == 0 && !hits[i].collider.transform.IsChildOf(_root))
+                {
+                    hits[i].normal = TryPushOut(feet, hits[i].collider, out var push) ? push.normalized : direction;
+                    hits[i].point = bottom - hits[i].normal * _capsule.radius;
+                }
             return Closest(hits, direction, out hit);
+        }
+
+        private bool TryPushOut(Vector3 feet, Collider other, out Vector3 push)
+        {
+            var touches = Physics.ComputePenetration(_capsule, feet, Quaternion.identity, other, other.transform.position,
+                other.transform.rotation, out var direction, out var distance);
+            push = direction * distance;
+            return touches;
         }
 
         private void CapsuleEnds(Vector3 feet, out Vector3 top, out Vector3 bottom)

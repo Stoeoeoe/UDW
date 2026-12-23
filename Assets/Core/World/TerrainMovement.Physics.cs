@@ -11,6 +11,9 @@ namespace Core.World
         private const float CharacterHeight = 1.5f;
         private const float GroundClearance = 0.035f;
         private const float LadderExitDistance = 0.25f;
+
+        /// <summary>Tiles below its last footing at which a character drops, so brushing a cliff's rim is no fall.</summary>
+        private const float DropDepth = 0.1f;
         private TerrainBody3D _physicalBody;
         private CapsuleCollider _physicalCapsule;
         private MeshCollider _physicalTerrain;
@@ -21,6 +24,7 @@ namespace Core.World
         private float _verticalSpeed;
         private float _gravity;
         private float _lastSupportedAt;
+        private float _lastSupportedHeight;
         private float _ladderProgress;
         private float _ladderInput;
         private bool _cinematicPassThrough;
@@ -208,6 +212,7 @@ namespace Core.World
             _verticalSpeed = 0;
             _gravity = JumpGravity(JumpApex, JumpDuration);
             _lastSupportedAt = Time.fixedTime;
+            _lastSupportedHeight = -_physicalBody.Position.z;
             CurrentAirMove = null;
             if (!UsesFlatGround) UpdatePhysicalPose(_physicalBody.Position);
         }
@@ -245,7 +250,7 @@ namespace Core.World
                 _ladderInput = Mathf.Abs(target.y) > Mathf.Abs(target.x) ? target.y : 0;
                 return Vector2.up * _ladderInput;
             }
-            if (!_physicalBody.IsGrounded || _jumping) return target;
+            if (target == Vector2.zero || !_physicalBody.IsGrounded || _jumping) return target;
             return target * SlopeSpeedScale(_physicalBody.Position, target.normalized);
         }
 
@@ -274,6 +279,7 @@ namespace Core.World
             {
                 _verticalSpeed = 0;
                 _lastSupportedAt = Time.fixedTime;
+                _lastSupportedHeight = -_physicalBody.Position.z;
                 if (_jumping) EndPhysicalJump();
                 if (CurrentAirMove is { } move)
                 {
@@ -282,7 +288,9 @@ namespace Core.World
                 }
             }
             else if (CurrentAirMove == null)
-                TakeOff(AirMove.Drop);
+            {
+                if (_lastSupportedHeight + _physicalBody.Position.z > DropDepth) TakeOff(AirMove.Drop);
+            }
             else if (_jumping && (velocityAfterWall - velocity).sqrMagnitude > 0.0001f)
                 _character.Controller.SetOwnedMovementInput(this, velocityAfterWall, velocityAfterWall.magnitude, immediateAcceleration: true);
             return actual;
@@ -305,7 +313,6 @@ namespace Core.World
 
         private Vector2 MoveOnPhysicalLadder(Vector2Int ladder, float dt)
         {
-            var start = _physicalBody.Position;
             var origin = MapManager.TileVisualOffset;
             float edge = ladder.y + 1 + origin.y;
             float clearance = _physicalCapsule.radius + GroundClearance;
@@ -322,6 +329,7 @@ namespace Core.World
             {
                 _physicalBody.PlaceOnGround(new Vector2(x, y), height);
                 _lastSupportedAt = Time.fixedTime;
+                _lastSupportedHeight = -_physicalBody.Position.z;
                 _verticalSpeed = 0;
                 _ladder = null;
                 _character.Orientation.Unlock(this);
@@ -330,7 +338,8 @@ namespace Core.World
             else
                 _physicalBody.PlaceOnLadder(new Vector3(x, y, -height));
 
-            return (Vector2)(_physicalBody.Position - start) / dt;
+            // The snap onto the rail is no speed to leave the ladder with.
+            return Vector2.up * _ladderInput;
         }
 
         private Vector3 ApplyInterpolatedVisualPosition()
@@ -344,7 +353,7 @@ namespace Core.World
 
         private void UpdatePhysicalPose(Vector3 visual)
         {
-            bool inAir = !_physicalBody.IsGrounded && _ladder == null;
+            bool inAir = CurrentAirMove != null;
             float? shadowHeight = inAir ? _physicalBody.SurfaceHeightBelow(_heights.TopLevel + JumpApex + CharacterHeight) : null;
             Upright.SetResolvedPose(-visual.z, inAir, shadowHeight);
         }

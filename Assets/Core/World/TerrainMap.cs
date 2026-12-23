@@ -117,7 +117,8 @@ namespace Core.World
                 blocked.AddRange(standing.Blocked);
                 scenery.CreateBuilding(standing.Placed, standing.Level, standing.Blocked);
             }
-            if (map.Rock)
+            // A test course has no terrain, and none of the map's rock either.
+            if (terrain != null && map.Rock)
             {
                 scenery.CreateRock(map.Rock);
                 scenery.CreateRockCollision(map.Rock);
@@ -223,7 +224,7 @@ namespace Core.World
             foreach (var tree in source.Trees) occluders.AddTree(tree + new Vector2(0.5f, 0.5f), style.treeProxy);
             foreach (var standing in source.Buildings)
                 occluders.AddBuilding(standing.Placed.building, standing.Placed.origin, standing.Level);
-            if (map.Rock) occluders.AddRock(map.Rock);
+            if (source.Terrain != null && map.Rock) occluders.AddRock(map.Rock);
             return new WorldLook(source.Maps, occluders, shadowPerLevel, shadePerLevel, awayTint, shadowTint, Origin);
         }
 
