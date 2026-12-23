@@ -130,6 +130,52 @@ export function paintCliffSquare(
     looks(width, height, relief, rocks), !!relief.cliffTypes);
 }
 
+/** A screen square's cliffs as they are to be painted; `from` says all that the art depends on. */
+export interface SquareSource {
+  from: string;
+  paint: () => CliffPaint;
+}
+
+/** The square last painted at each place of the screen, so that saving takes what the view has painted. */
+const lastPainted = new Map<string, { from: string; paint: CliffPaint }>();
+
+const detailHashes = new WeakMap<GroundArt, number>();
+
+/** FNV-1a of a detail sprite, as each load of the rocks decodes it again. */
+function detailHash(detail: GroundArt): number {
+  let hash = detailHashes.get(detail);
+  if (hash === undefined) {
+    hash = 0x811c9dc5;
+    for (const byte of detail.rgba) hash = Math.imul(hash ^ byte, 0x01000193);
+    detailHashes.set(detail, (hash >>>= 0));
+  }
+  return hash;
+}
+
+/**
+ * The screen squares of a map's cliffs, null where no line reaches one. Each square works out its own lines, whoever
+ * asks, so that what it is painted from reads the same.
+ */
+export function cliffSquareSources(width: number, height: number, relief: MapRelief,
+  rocks: CliffRocks): (sx: number, sy: number) => SquareSource | null {
+  const top = highest(relief);
+  const style = JSON.stringify([...rocks].map(([id, { type, detail }]) => [id, type.outline, type.ramp, detailHash(detail)]));
+  const lookAt = looks(width, height, relief, rocks);
+  const mixed = !!relief.cliffTypes;
+  return (sx, sy) => {
+    const area = squareTiles(width, height, sx, sy, top);
+    const own = cliffLines(width, height, relief, area).filter((line) => line.some((point) => reaches(point, sx, sy)));
+    if (!own.length) return null;
+    const from = JSON.stringify([width, height, mixed, own, style, typesIn(width, height, relief, area)]);
+    return { from, paint: () => {
+      const place = `${width}x${height}:${sx},${sy}`;
+      let known = lastPainted.get(place);
+      if (known?.from !== from) lastPainted.set(place, (known = { from, paint: paintLines(own, sx, sy, lookAt, mixed) }));
+      return known.paint;
+    } };
+  };
+}
+
 /** Paints the screen square from the lines of the tiles that can show in it. */
 function paintLines(lines: readonly CliffLine[], sx: number, sy: number, lookAt: LookAt, mixed: boolean): CliffPaint {
   const canvas = new Canvas(sx * PIXELS - MARGIN, sy * PIXELS - MARGIN);
@@ -682,7 +728,7 @@ export class CliffSquares {
   update(width: number, height: number, relief: MapRelief, rocks: CliffRocks, budget = Infinity): THREE.Mesh[] {
     const started = performance.now();
     const top = highest(relief);
-    const style = JSON.stringify([...rocks].map(([id, { type }]) => [id, type.outline, type.ramp, type.detail]));
+    const style = JSON.stringify([...rocks].map(([id, { type, detail }]) => [id, type.outline, type.ramp, detailHash(detail)]));
     const rest = JSON.stringify([width, height, top, style]);
     const known = this.from?.rest === rest && this.from.relief.slopes === relief.slopes && this.from.relief.ladders === relief.ladders
       ? this.from.relief : undefined;
@@ -704,25 +750,21 @@ export class CliffSquares {
     // Squares a lower map no longer reaches.
     if (!known) for (const key of [...this.squares.keys()]) if (!dirty.has(key)) this.remove(key);
 
-    // All the lines at once when everything is painted anyway; else each square works out its own.
-    const whole = !known && budget === Infinity ? cliffLines(width, height, relief) : undefined;
-    const lookAt = looks(width, height, relief, rocks);
+    const sourceOf = cliffSquareSources(width, height, relief, rocks);
     let painted = 0;
     for (const [key, [sx, sy]] of dirty) {
       // One square at least, however little time is left, so that the painting ends.
       if (painted && performance.now() - started > budget) break;
       dirty.delete(key);
-      const own = (whole ?? cliffLines(width, height, relief, squareTiles(width, height, sx, sy, top)))
-        .filter((line) => line.some((point) => reaches(point, sx, sy)));
-      if (!own.length) {
+      const source = sourceOf(sx, sy);
+      if (!source) {
         this.remove(key);
         continue;
       }
       // Cells near a square change more often than its lines do.
-      const drawn = JSON.stringify([own, style, typesIn(width, height, relief, squareTiles(width, height, sx, sy, top))]);
-      if (this.squares.get(key)?.drawn === drawn) continue;
+      if (this.squares.get(key)?.drawn === source.from) continue;
       this.remove(key);
-      this.squares.set(key, { drawn, mesh: squareMesh(paintLines(own, sx, sy, lookAt, !!relief.cliffTypes)) });
+      this.squares.set(key, { drawn: source.from, mesh: squareMesh(source.paint()) });
       painted++;
     }
     return [...this.squares.values()].map(({ mesh }) => mesh);

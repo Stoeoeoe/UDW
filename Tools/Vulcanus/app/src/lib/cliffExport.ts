@@ -3,7 +3,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { useTerrainStore } from '../store/useTerrainStore';
 import type { Map as GameMap, MapRelief } from '../types/schema';
-import { CLIFF_SQUARE, paintCliffSquare, type CliffRocks } from './cliffArt';
+import { CLIFF_SQUARE, cliffSquareSources, type CliffRocks, type SquareSource } from './cliffArt';
 import { CLIFF_PIXELS, cliffLines, groundLevels, type CliffLine, type CliffPoint } from './cliffLine';
 import { defaultCliffType } from './cliffTypes';
 import { fileSystem } from './fileSystem';
@@ -122,37 +122,46 @@ function hashOf(...arrays: ArrayBufferView[]): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+/** The paint squares an export square is put together from, with their places in it. */
+function paintedIn(width: number, x: number, y: number, sourceOf: (sx: number, sy: number) => SquareSource | null) {
+  const parts: { i: number; j: number; source: SquareSource }[] = [];
+  for (let j = 0; j < PAINTED; j++)
+    for (let i = 0; i < PAINTED; i++) {
+      const [sx, sy] = [x * PAINTED + i, y * PAINTED + j];
+      const source = sx * CLIFF_SQUARE < width ? sourceOf(sx, sy) : null;
+      if (source) parts.push({ i, j, source });
+    }
+  return parts;
+}
+
 /** The art of the screen square `x, y`, counted in squares from the south-west; null where no cliff shows in it. */
 export function exportSquare(width: number, height: number, relief: MapRelief, x: number, y: number,
-  rocks: CliffRocks): CliffSquare | null {
+  rocks: CliffRocks, parts = paintedIn(width, x, y, cliffSquareSources(width, height, relief, rocks))): CliffSquare | null {
   const color = new Uint8ClampedArray(PIXELS * PIXELS * 4);
   const normal = new Uint8ClampedArray(PIXELS * PIXELS * 4);
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  for (let j = 0; j < PAINTED; j++)
-    for (let i = 0; i < PAINTED; i++) {
-      const [sx, sy] = [x * PAINTED + i, y * PAINTED + j];
-      if (sx * CLIFF_SQUARE >= width) continue;
-      const paint = paintCliffSquare(width, height, relief, sx, sy, rocks);
-      if (!paint.indices.length) continue;
-      const first = positions.length / 3;
-      for (const value of paint.positions) positions.push(value);
-      for (let at = 0; at < paint.uvs.length; at += 2)
-        uvs.push((i + paint.uvs[at]) / PAINTED, 1 - (j + paint.uvs[at + 1]) / PAINTED);
-      for (const index of paint.indices) indices.push(first + index);
-      for (let row = 0; row < PAINT_PIXELS; row++) {
-        const top = PIXELS - 1 - (j * PAINT_PIXELS + row);
-        for (let column = 0; column < PAINT_PIXELS; column++) {
-          const from = row * PAINT_PIXELS + column;
-          if (!paint.pixels[4 * from + 3]) continue;
-          const to = 4 * (top * PIXELS + i * PAINT_PIXELS + column);
-          color.set(paint.pixels.subarray(4 * from, 4 * from + 4), to);
-          for (let axis = 0; axis < 3; axis++) normal[to + axis] = paint.normals[3 * from + axis] + 128;
-          normal[to + 3] = 255;
-        }
+  for (const { i, j, source } of parts) {
+    const paint = source.paint();
+    if (!paint.indices.length) continue;
+    const first = positions.length / 3;
+    for (const value of paint.positions) positions.push(value);
+    for (let at = 0; at < paint.uvs.length; at += 2)
+      uvs.push((i + paint.uvs[at]) / PAINTED, 1 - (j + paint.uvs[at + 1]) / PAINTED);
+    for (const index of paint.indices) indices.push(first + index);
+    for (let row = 0; row < PAINT_PIXELS; row++) {
+      const top = PIXELS - 1 - (j * PAINT_PIXELS + row);
+      for (let column = 0; column < PAINT_PIXELS; column++) {
+        const from = row * PAINT_PIXELS + column;
+        if (!paint.pixels[4 * from + 3]) continue;
+        const to = 4 * (top * PIXELS + i * PAINT_PIXELS + column);
+        color.set(paint.pixels.subarray(4 * from, 4 * from + 4), to);
+        for (let axis = 0; axis < 3; axis++) normal[to + axis] = paint.normals[3 * from + axis] + 128;
+        normal[to + 3] = 255;
       }
     }
+  }
   if (!indices.length) return null;
   const art = { positions: new Float32Array(positions), uvs: new Float32Array(uvs), indices: new Uint32Array(indices) };
   return { name: `cliff_${x}_${y}`, hash: hashOf(color, normal, art.positions, art.uvs), color, normal, ...art };
@@ -163,6 +172,9 @@ export function exportSquares(width: number, height: number, relief: MapRelief):
   const top = relief.levelCells.reduce((most, level) => Math.max(most, level), 0);
   return [Math.ceil(width / CLIFF_EXPORT_TILES), Math.ceil((height + top + 1) / CLIFF_EXPORT_TILES)];
 }
+
+/** What each square's files were last put together from, and their hash, by folder and name. */
+const written = new Map<string, { from: string; hash: string }>();
 
 /**
  * Writes the map's cliffs into `<folder>/`, leaving squares that have not changed. A map without cliffs, or whose palette
@@ -183,18 +195,34 @@ export async function exportCliffs(map: GameMap, folder: string): Promise<void> 
   if (lines.length) {
     const rocks = await loadCliffRocks(palette.rockTypes ?? [], defaultRock!);
     const [across, up] = exportSquares(width, height, relief);
+    const sourceOf = cliffSquareSources(width, height, relief, rocks);
     for (let y = 0; y < up; y++)
       for (let x = 0; x < across; x++) {
-        const square = exportSquare(width, height, relief, x, y, rocks);
+        // The editor goes on between the squares.
+        await new Promise((resolve) => setTimeout(resolve));
+        const parts = paintedIn(width, x, y, sourceOf);
+        // A square that would come out as this session last wrote it is not put together again.
+        const place = `${folder}/cliff_${x}_${y}`;
+        const from = parts.map(({ i, j, source }) => `${i},${j}${source.from}`).join();
+        const known = written.get(place);
+        if (known?.from === from && last.get(`cliff_${x}_${y}`) === known.hash) {
+          squares.push({ name: `cliff_${x}_${y}`, hash: known.hash });
+          continue;
+        }
+        const square = exportSquare(width, height, relief, x, y, rocks, parts);
         if (!square) continue;
         const { name, hash } = square;
         squares.push({ name, hash });
-        if (last.get(name) === hash) continue;
+        if (last.get(name) === hash) {
+          written.set(place, { from, hash });
+          continue;
+        }
         await Promise.all([
           png(square.color).then((image) => fileSystem.saveProjectFile(`${folder}/${name}.png`, image)),
           png(square.normal).then((image) => fileSystem.saveProjectFile(`${folder}/${name}_normal.png`, image)),
           glb(square).then((mesh) => fileSystem.saveProjectFile(`${folder}/${name}.glb`, mesh)),
         ]);
+        written.set(place, { from, hash });
       }
     const manifest: CliffManifest = { mapId: map.id, pixelsPerTile: CLIFF_PIXELS, squareTiles: CLIFF_EXPORT_TILES,
       ground: cutGround(width, height, relief), lines, squares };
