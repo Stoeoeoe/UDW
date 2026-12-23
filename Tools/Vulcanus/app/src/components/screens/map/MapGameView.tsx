@@ -551,7 +551,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         editingElevation: layer?.kind === 'elevation' && layer.visible !== false && !layer.locked,
         elevationRadius: state.elevationRadius,
         elevationRampDirection: state.elevationRampDirection,
-        hoveredPoint: isRockBrush(state.activeTool) ? state.hoveredWorldPosition : null,
+        hoveredPoint: isRockBrush(state.activeTool) || state.activeTool === 'elevationBrush' ? state.hoveredWorldPosition : null,
         mountainRadius: state.mountainRadius,
         mountainHardness: state.mountainHardness,
         waterCursor: state.waterCursor,

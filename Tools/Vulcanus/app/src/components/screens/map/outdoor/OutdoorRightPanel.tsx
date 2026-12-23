@@ -114,7 +114,7 @@ const TerraceControls: React.FC = () => {
             min={0}
             max={16}
             step={1}
-            display={`${radius} t`}
+            display={`${radius * 2 + 1} t`}
             onChange={setRadius}
           />
         </>

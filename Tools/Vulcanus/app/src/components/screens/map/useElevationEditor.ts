@@ -12,7 +12,6 @@ import {
   placeElevationRamp,
 } from '../../../lib/mapElevation';
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
-import { tileLevels } from '../../../lib/reliefCells';
 import {
   brushRockHeights,
   brushRockVegetation,
@@ -32,8 +31,9 @@ type Stroke = {
   layerId: string;
   previous: MapRelief;
   relief: MapRelief;
+  /** The pointer's last place, in the flat view's world pixels. */
   last: Point;
-  /** Paints the stroke from one tile to the next, returning whether anything changed. */
+  /** Paints the stroke from one place of the pointer to the next, returning whether anything changed. */
   paint: (relief: MapRelief, from: Point, to: Point) => boolean;
   changed: boolean;
   /** A rock brush's work while it is held: it acts on its own each frame, not as the pointer moves. */
@@ -156,15 +156,16 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
 
       const next = structuredClone(relief);
       const startStroke = (paint: Stroke['paint']) => {
-        const changed = paint(next, cell, cell);
-        stroke.current = { mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: cell, paint, changed };
+        const changed = paint(next, world, world);
+        stroke.current = { mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: world, paint, changed };
         if (changed) setPreview(next);
       };
       const radius = state.elevationRadius;
       switch (state.activeTool) {
         case 'elevationBrush': {
           const level = state.elevationLevel;
-          startStroke((target, from, to) => paintElevation(target, width, height, from, to, radius, level));
+          const inTiles = ({ x, y }: Point) => ({ x: x / tileSize, north: height - y / tileSize });
+          startStroke((target, from, to) => paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level));
           break;
         }
         case 'elevationVegetation': {
@@ -198,7 +199,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
             frame: 0,
           };
           const draft: Stroke = {
-            mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: cell,
+            mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: world,
             paint: () => false, changed, growth,
           };
           stroke.current = draft;
@@ -238,7 +239,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
             frame: 0,
           };
           const draft: Stroke = {
-            mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: cell,
+            mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: world,
             paint: () => false, changed: false, growth,
           };
           stroke.current = draft;
@@ -320,16 +321,14 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
         draft.growth.world = world;
         return true;
       }
-      const cell = toCell(world, current.width, current.height);
-      if (!cell || (cell.x === draft.last.x && cell.y === draft.last.y)) return true;
-      if (draft.paint(draft.relief, draft.last, cell)) {
+      if (draft.paint(draft.relief, draft.last, world)) {
         draft.changed = true;
         setPreview({ ...draft.relief });
       }
-      draft.last = cell;
+      draft.last = world;
       return true;
     },
-    [toCell, setPreview],
+    [setPreview],
   );
 
   return { begin, move, end };
@@ -345,12 +344,21 @@ function drawElevation(
 ) {
   if (editing) {
     const palette = [0x89ac6a, 0xe2c45d, 0xf69c54, 0xec7777, 0xbda4eb];
-    tileLevels(relief, width).forEach((level, index) => {
-      const x = (index % width) * size;
-      const y = (height - 1 - Math.floor(index / width)) * size;
-      const color = level < 0 ? 0x59a5ed : palette[level % palette.length];
-      graphics.rect(x, y, size, size).fill({ color, alpha: level === 0 ? 0.14 : 0.45 });
-    });
+    const cellsWide = width * CELLS_PER_TILE;
+    const cell = size / CELLS_PER_TILE;
+    const cells = relief.levelCells;
+    // Runs of one level along a row of cells are one rectangle, and each level is filled at once.
+    const runs = new Map<number, [number, number, number][]>();
+    for (let start = 0, at = 1; at <= cells.length; at++) {
+      if (at % cellsWide !== 0 && cells[at] === cells[start]) continue;
+      if (!runs.has(cells[start])) runs.set(cells[start], []);
+      runs.get(cells[start])!.push([start % cellsWide, Math.floor(start / cellsWide), at - start]);
+      start = at;
+    }
+    for (const [level, rows] of runs) {
+      for (const [x, y, length] of rows) graphics.rect(x * cell, y * cell, length * cell, cell);
+      graphics.fill({ color: level < 0 ? 0x59a5ed : palette[level % palette.length], alpha: level === 0 ? 0.14 : 0.45 });
+    }
   }
   if (relief.rockHeights) drawRock(graphics, relief, width, height, size);
   const cliffs = mapCliffEdges(relief, width, height, true);

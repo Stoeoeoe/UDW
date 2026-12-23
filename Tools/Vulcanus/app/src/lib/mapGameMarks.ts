@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Map as GameMap, MapRelief } from '../types/schema';
-import { circularBrush } from './algorithms';
 import { ladderFits, placeElevationRamp, type RampDirection } from './mapElevation';
 import { surfaceHeight } from './mapGameMesh';
 import { isRockBrush } from './rockHeights';
@@ -143,27 +142,6 @@ export function surfaceCircle(map: GameMap, pixel: { x: number; y: number }, rad
   return new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color }));
 }
 
-/** The tiles the level brush reaches round a tile (row from the north), shaded on their tops; water is left out. */
-export function levelBrushReach(map: GameMap, tile: { x: number; y: number }, radius: number,
-  heightAt: HeightAt = (x, north) => surfaceHeight(map, x, north)) {
-  const { width, height, relief } = map;
-  const positions: number[] = [];
-  const northOf = height - 1 - tile.y;
-  for (const { x, y } of circularBrush(tile.x, northOf, radius + 1)) {
-    if (x < 0 || x >= width || y < 0 || y >= height || !relief || tileLevels(relief, width)[y * width + x] < 0) continue;
-    const corners = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([cx, cn]) => {
-      // Corners just inside the tile, so a ramp's slope or a wall's foot doesn't pull them off its top.
-      const [px, north] = [cx + (cx === x ? 1e-3 : -1e-3), cn + (cn === y ? 1e-3 : -1e-3)];
-      return new THREE.Vector3(px, heightAt(px, north) + LIFT, -north);
-    });
-    for (const index of [0, 1, 2, 0, 2, 3]) positions.push(...corners[index].toArray());
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false });
-  return new THREE.Mesh(geometry, material);
-}
-
 /**
  * The ramp the ramp tool would place with its foot on the tile (row from the north): an arrow up its slope, on the
  * relief as it would be, white where it fits and red where it does not.
@@ -204,7 +182,7 @@ export interface TerrainToolState {
   hoveredTile: { x: number; y: number } | null;
   elevationRadius: number;
   elevationRampDirection: RampDirection;
-  /** The map pixel under the cursor, for the Mountain brush. */
+  /** The map pixel under the cursor, for the level and rock brushes. */
   hoveredPoint: { x: number; y: number } | null;
   mountainRadius: number;
   mountainHardness: number;
@@ -228,11 +206,12 @@ export function buildTerrainToolPreview(map: GameMap, state: TerrainToolState, t
   const group = new THREE.Group();
   const tile = state.hoveredTile;
   if (state.editingElevation && tile && map.relief) {
-    if (state.activeTool === 'elevationBrush') group.add(levelBrushReach(map, tile, state.elevationRadius, heightAt));
     if (state.activeTool === 'elevationRamp') group.add(rampPreview(map, tile, state.elevationRampDirection));
     if (state.activeTool === 'elevationLadder') group.add(ladderPreview(map, tile));
   }
   const point = state.hoveredPoint;
+  if (state.editingElevation && point && state.activeTool === 'elevationBrush')
+    group.add(surfaceCircle(map, point, (state.elevationRadius + 0.5) * tileSize, tileSize, FITS_COLOR, heightAt));
   if (state.editingElevation && point && isRockBrush(state.activeTool)) {
     group.add(surfaceCircle(map, point, state.mountainRadius * tileSize, tileSize, FITS_COLOR, heightAt));
     if (state.mountainHardness > 0)

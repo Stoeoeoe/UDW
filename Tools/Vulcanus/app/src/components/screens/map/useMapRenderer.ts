@@ -39,7 +39,6 @@ import { buildingGhost, buildingLayerView } from './mapBuildingFootprints';
 import { stampSource, stampTiles, type StampSource } from '../../../lib/mapStamps';
 import { CELLS_PER_TILE, FULL_WEIGHT } from '../../../lib/groundWeights';
 import { isRockBrush } from '../../../lib/rockHeights';
-import { tileLevels } from '../../../lib/reliefCells';
 import {
   footprintCollisionCells,
   placementOrigin,
@@ -1449,25 +1448,10 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       hoverGraphics.stroke({ width: 1, color: 0xffffff, alpha: 0.7 });
       return;
     }
-    if (
-      activeTool === 'elevationBrush' &&
-      currentMap?.relief &&
-      selectedLayer?.kind === 'elevation'
-    ) {
-      if (!hoveredTile || !selectedLayer.visible || selectedLayer.locked) return;
-      const { width, height, relief } = currentMap;
-      for (const { x, y } of circularBrush(hoveredTile.x, hoveredTile.y, elevationRadius + 1)) {
-        if (
-          x < 0 ||
-          x >= width ||
-          y < 0 ||
-          y >= height ||
-          tileLevels(relief, width)[(height - 1 - y) * width + x] < 0
-        )
-          continue;
-        hoverGraphics.rect(x * tileSize, y * tileSize, tileSize, tileSize);
-      }
-      hoverGraphics.fill({ color: 0xffffff, alpha: 0.22 });
+    if (activeTool === 'elevationBrush' && selectedLayer?.kind === 'elevation') {
+      if (!hoveredWorldPosition || !selectedLayer.visible || selectedLayer.locked) return;
+      hoverGraphics.circle(hoveredWorldPosition.x, hoveredWorldPosition.y, (elevationRadius + 0.5) * tileSize);
+      hoverGraphics.stroke({ width: 1, color: 0xffffff, alpha: 0.7 });
       return;
     }
     const isObjectLayer = selectedLayer?.kind === 'object';

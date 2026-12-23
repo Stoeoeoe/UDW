@@ -1,6 +1,5 @@
 import type { Layer, MapCollision, MapRelief } from '../types/schema';
 import { heightAt, isCliffEdge, isCliffShore, islandSlope } from './islandRelief';
-import { bresenhamLine, circularBrush } from './algorithms';
 import { CELLS_PER_TILE } from './groundWeights';
 import { tileCells, tileLevels } from './reliefCells';
 
@@ -99,32 +98,61 @@ export function ladderFits(relief: MapRelief, width: number, { x, y }: Cell) {
   );
 }
 
+/** A point on the map, in tiles from its south-west corner. */
+export interface BrushPoint {
+  x: number;
+  north: number;
+}
+
+/** The tiles the ramps and ladders stand on and need as they are. */
+export function accessTiles(relief: Pick<MapRelief, 'slopes' | 'ladders'>, width: number): Set<number> {
+  const tiles = new Set(relief.ladders.flatMap((foot) => ladderTiles(width, foot)));
+  relief.slopes.forEach((slope, tile) => {
+    if (slope === islandSlope.risesNorthLower || slope === islandSlope.risesNorthUpper) {
+      const lower = slope === islandSlope.risesNorthLower ? tile : tile - width;
+      for (const step of [-1, 0, 1, 2]) tiles.add(lower + step * width);
+    } else if (slope !== islandSlope.flat) for (const step of [-1, 0, 1]) tiles.add(tile + step);
+  });
+  return tiles;
+}
+
+/**
+ * Sets the level of every ground cell within the round brush's reach of the way from `from` to `to`, `radius` tiles
+ * round the tile it stands on, so at least one tile wide. It leaves the sea and the tiles of ramps and ladders.
+ */
 export function paintElevation(
   relief: MapRelief,
   width: number,
   height: number,
-  from: Cell,
-  to: Cell,
+  from: BrushPoint,
+  to: BrushPoint,
   radius: number,
   level: number,
 ) {
-  const levels = tileLevels(relief, width);
-  const cells = relief.levelCells.slice();
-  let changed = false;
-  for (const point of bresenhamLine(from.x, from.y, to.x, to.y)) {
-    for (const { x, y } of circularBrush(point.x, point.y, radius + 1)) {
-      if (x < 0 || x >= width || y < 0 || y >= height) continue;
-      const cell = y * width + x;
-      const own = tileCells(width, height, cell);
-      if (levels[cell] < 0 || own.every((at) => cells[at] === level)) continue;
-      clearRamp(relief, width, cell);
-      for (const at of own) cells[at] = level;
-      changed = true;
+  const [cellsWide, cellsHigh] = [width * CELLS_PER_TILE, height * CELLS_PER_TILE];
+  const reach = (radius + 0.5) * CELLS_PER_TILE;
+  // In cells from the north-west, as they are stored.
+  const inCells = ({ x, north }: BrushPoint) => [x * CELLS_PER_TILE, (height - north) * CELLS_PER_TILE];
+  const [[ax, ay], [bx, by]] = [inCells(from), inCells(to)];
+  const [dx, dy] = [bx - ax, by - ay];
+  const squared = dx * dx + dy * dy;
+  const kept = accessTiles(relief, width);
+  let cells: number[] | undefined;
+  for (let row = Math.max(Math.floor(Math.min(ay, by) - reach), 0); row <= Math.min(Math.max(ay, by) + reach, cellsHigh - 1); row++) {
+    const north = height - 1 - Math.floor(row / CELLS_PER_TILE);
+    for (let column = Math.max(Math.floor(Math.min(ax, bx) - reach), 0); column <= Math.min(Math.max(ax, bx) + reach, cellsWide - 1); column++) {
+      const cell = row * cellsWide + column;
+      const own = relief.levelCells[cell];
+      if (own < 0 || own === level) continue;
+      const along = squared ? Math.min(Math.max(((column + 0.5 - ax) * dx + (row + 0.5 - ay) * dy) / squared, 0), 1) : 0;
+      if (Math.hypot(column + 0.5 - ax - along * dx, row + 0.5 - ay - along * dy) > reach) continue;
+      if (kept.has(north * width + Math.floor(column / CELLS_PER_TILE))) continue;
+      cells ??= relief.levelCells.slice();
+      cells[cell] = level;
     }
   }
-  if (changed) relief.levelCells = cells;
-  if (changed) relief.ladders = relief.ladders.filter((foot) => ladderFits(relief, width, foot));
-  return changed;
+  if (cells) relief.levelCells = cells;
+  return !!cells;
 }
 
 /** Gives all of each tile's cells one level: a ramp or a ladder stands on whole tiles. */

@@ -363,7 +363,7 @@ export const MapViewportPixi: React.FC = () => {
         state.elevationRadius !== prevState.elevationRadius ||
         state.mountainRadius !== prevState.mountainRadius ||
         state.mountainHardness !== prevState.mountainHardness ||
-        (isRockBrush(state.activeTool) && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
+        ((isRockBrush(state.activeTool) || state.activeTool === 'elevationBrush') && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
         state.selectedWaterBodyId !== prevState.selectedWaterBodyId
       ) {
         renderHover();

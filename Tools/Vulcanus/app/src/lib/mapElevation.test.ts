@@ -1,8 +1,9 @@
-import { levelCellsOf, tileLevels } from './reliefCells';
+import { levelCellsOf, tileCells, tileLevels } from './reliefCells';
 import { describe, expect, it } from 'vitest';
 import { islandSlope } from './islandRelief';
 import { redoEditorChange, undoEditorChange, useEditorStore } from '../store/useEditorStore';
 import {
+  accessTiles,
   createElevationLayer,
   createFlatRelief,
   eraseElevationAccess,
@@ -46,7 +47,7 @@ describe('map elevation', () => {
       useEditorStore.temporal.getState().clear();
       const previous = useEditorStore.getState().currentMap!.relief!;
       const next = structuredClone(previous);
-      paintElevation(next, 6, 4, { x: 1, y: 2 }, { x: 4, y: 2 }, 0, 1);
+      paintElevation(next, 6, 4, { x: 1.5, north: 2.5 }, { x: 4.5, north: 2.5 }, 0, 1);
       useEditorStore.getState().commitElevation(map.id, layer.id, previous, next);
       expect(useEditorStore.getState().currentMap!.relief).toEqual(next);
       undoEditorChange();
@@ -63,7 +64,7 @@ describe('map elevation', () => {
   it('paints a continuous terrace edge without turning the island shore into land', () => {
     const relief = createFlatRelief(6, 3);
     relief.levelCells = levelCellsOf([0, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 6, 3);
-    expect(paintElevation(relief, 6, 3, { x: 0, y: 1 }, { x: 5, y: 1 }, 0, 1)).toBe(true);
+    expect(paintElevation(relief, 6, 3, { x: 0.5, north: 1.5 }, { x: 5.5, north: 1.5 }, 0, 1)).toBe(true);
     expect(tileLevels(relief, 6).slice(6, 12)).toEqual([1, -2, 1, 1, 1, 1]);
     expect(tileLevels(relief, 6).slice(12)).toEqual([0, 0, 0, 0, 0, 0]);
   });
@@ -87,7 +88,7 @@ describe('map elevation', () => {
     expect(collisions().some(({ id }) => id === 'cliff-n-7')).toBe(true);
   });
 
-  it('requires a straight, one-level cliff for a ladder and removes one when the landing is repainted', () => {
+  it('requires a straight, one-level cliff for a ladder and keeps it and its ground under the brush', () => {
     const width = 5;
     const height = 4;
     const relief = createFlatRelief(width, height);
@@ -106,8 +107,14 @@ describe('map elevation', () => {
       east: false,
       rise: 1,
     });
-    paintElevation(relief, width, height, { x: 2, y: 3 }, { x: 2, y: 3 }, 0, 2);
-    expect(relief.ladders).toEqual([]);
+    const before = relief.levelCells;
+    // A stroke across the whole map, wide enough to cover everything, changes only what the ladder does not stand on.
+    expect(paintElevation(relief, width, height, { x: 0, north: 2 }, { x: 5, north: 2 }, 3, 2)).toBe(true);
+    expect(relief.ladders).toEqual([foot]);
+    expect(ladderFits(relief, width, foot)).toBe(true);
+    for (const tile of accessTiles(relief, width))
+      for (const cell of tileCells(width, height, tile)) expect(relief.levelCells[cell]).toBe(before[cell]);
+    expect(tileLevels(relief, width)[0]).toBe(2);
   });
 
   it('shades a shore cliff from the sea surface and takes its direction from the high side', () => {
@@ -117,5 +124,20 @@ describe('map elevation', () => {
       { id: 'cliff-e-0', x: 1, y: 0, east: true, rise: 2 },
       { id: 'cliff-e-1', x: 2, y: 0, east: true, rise: -2 },
     ]);
+  });
+
+  it('draws a round stroke without gaps, at least a tile wide, and never into the sea', () => {
+    const [width, height] = [12, 8];
+    const relief = createFlatRelief(width, height);
+    relief.levelCells = levelCellsOf(Array.from({ length: width * height }, (_, tile) => (tile % width < 2 ? -1 : 0)), width, height);
+    // One step from end to end, at a slant, starting in the sea.
+    expect(paintElevation(relief, width, height, { x: 0, north: 1.3 }, { x: 10, north: 6.1 }, 0, 1)).toBe(true);
+    const cellsWide = width * 4;
+    const raised = (column: number) => Array.from({ length: height * 4 }, (_, row) => relief.levelCells[row * cellsWide + column])
+      .filter((level) => level === 1).length;
+    for (let column = 8; column < 40; column++) expect(raised(column)).toBeGreaterThanOrEqual(4);
+    expect([0, 3, 7].map(raised)).toEqual([0, 0, 0]);
+    expect(relief.levelCells.filter((level) => level === -1)).toHaveLength(2 * 8 * 16);
+    expect(paintElevation(relief, width, height, { x: 4, north: 3.22 }, { x: 4, north: 3.22 }, 0, 1)).toBe(false);
   });
 });
