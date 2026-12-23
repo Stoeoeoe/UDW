@@ -29,6 +29,8 @@ export interface ToolSlice {
   mountainRadius: number;
   mountainStrength: number;
   mountainHardness: number;
+  /** What the vegetation brush's left button paints: 0 bare, 1 the plants the rock grows by itself, 2 lush. */
+  rockVegetationValue: 0 | 1 | 2;
   /** The level the Set level brush brings rock to. */
   mountainLevel: number;
   /** The rock type id the rock brushes raise; null for the terrain palette's first. */
@@ -131,6 +133,7 @@ export interface ToolSlice {
   setMountainRadius: (radius: number) => void;
   setMountainStrength: (strength: number) => void;
   setMountainHardness: (hardness: number) => void;
+  setRockVegetationValue: (value: 0 | 1 | 2) => void;
   setMountainRockType: (id: string) => void;
   setMountainLevel: (level: number) => void;
   setRockPieceShape: (shape: RockPieceShape) => void;
@@ -173,6 +176,7 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   mountainRadius: 3,
   mountainStrength: 0.25,
   mountainHardness: 0.3,
+  rockVegetationValue: 2,
   mountainLevel: 4,
   mountainRockType: null,
   rockPieceShape: 'stack',
@@ -258,6 +262,10 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setMountainHardness: (hardness) =>
     set((state) => {
       state.mountainHardness = Math.min(0.9, Math.max(0, hardness));
+    }),
+  setRockVegetationValue: (value) =>
+    set((state) => {
+      state.rockVegetationValue = value;
     }),
   setMountainRockType: (id) =>
     set((state) => {

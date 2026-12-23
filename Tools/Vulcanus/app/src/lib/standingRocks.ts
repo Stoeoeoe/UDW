@@ -31,7 +31,7 @@ const RUBBLE_HEIGHT = 1;
 const RUBBLE_REACH = 0.4;
 const RUBBLE_SHARE = 0.8;
 /** Plants grow fully on mountains at least the second height over the ground, in tiles, and thin out down to the first. */
-const PLANTS_FULL = [1.5, 3];
+const PLANTS_FULL = [0.75, 3];
 /** How large the places of the rocks that fill where the main ones leave the mountain bare are, beside the main ones'. */
 const FILL_SIZE = 0.75;
 

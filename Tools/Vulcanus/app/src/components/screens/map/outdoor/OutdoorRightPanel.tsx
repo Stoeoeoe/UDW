@@ -155,6 +155,8 @@ const RockControls: React.FC = () => {
   const setRadius = useEditorStore((state) => state.setMountainRadius);
   const setStrength = useEditorStore((state) => state.setMountainStrength);
   const setHardness = useEditorStore((state) => state.setMountainHardness);
+  const vegetation = useEditorStore((state) => state.rockVegetationValue);
+  const setVegetation = useEditorStore((state) => state.setRockVegetationValue);
   const setLevel = useEditorStore((state) => state.setMountainLevel);
   const rockTypes = useTerrainStore((state) => state.palette?.rockTypes);
   const rockType = useEditorStore((state) => state.mountainRockType) ?? rockTypes?.[0]?.id;
@@ -481,15 +483,18 @@ const RockControls: React.FC = () => {
 
       <Text fontSize="10px" color="gray.500" fontStyle="italic">
         {activeTool === 'elevationVegetation'
-          ? 'Left adds lush vegetation · Right removes vegetation · [ ] resizes brush.'
+          ? 'Left paints the chosen kind · Right clears · Natural brings back the rock’s own plants · [ ] resizes brush.'
           : 'Left raises · Right lowers · Alt+click picks type · [ ] resizes brush.'}
       </Text>
       {activeTool === 'elevationVegetation' && (
-        <HStack spacing={3} fontSize="10px" color="gray.400">
-          <HStack spacing={1}><Circle size="8px" bg="green.400" /><Text>Lush</Text></HStack>
-          <HStack spacing={1}><Circle size="8px" bg="red.400" /><Text>Cleared</Text></HStack>
-          <HStack spacing={1}><Circle size="8px" bg="gray.500" /><Text>Natural</Text></HStack>
-        </HStack>
+        <ButtonGroup size="xs" isAttached variant="outline">
+          {([[2, 'Lush', 'green.400'], [1, 'Natural', 'gray.500'], [0, 'Bare', 'red.400']] as const).map(([value, label, color]) => (
+            <Button key={value} isActive={vegetation === value} onClick={() => setVegetation(value)}
+              leftIcon={<Circle size="8px" bg={color} />}>
+              {label}
+            </Button>
+          ))}
+        </ButtonGroup>
       )}
         </>
       )}

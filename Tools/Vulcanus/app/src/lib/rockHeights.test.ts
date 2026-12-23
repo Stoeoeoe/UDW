@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deserializeMap, serializeMap } from './mapMigration';
-import { brushRockHeights, groundTexels, levelRockHeights, smoothRockHeights, storeRockHeights } from './rockHeights';
+import { brushRockHeights, brushRockVegetation, groundTexels, levelRockHeights, smoothRockHeights, storeRockHeights } from './rockHeights';
 import { createElevationLayer, createFlatRelief } from './mapElevation';
 import { testMap } from './buildings/mapPlacement.fixture';
 import type { Map as GameMap } from '../types/schema';
@@ -33,6 +33,18 @@ describe('rock heights', () => {
     map.relief!.rockHeights!.fill(0);
     expect(serializeMap(map).relief).not.toHaveProperty('rockHeights');
     expect(serializeMap(map).relief).not.toHaveProperty('rockTypes');
+  });
+
+  it('keeps painted plants, and nothing of them once natural growth is painted back', () => {
+    const map = rocky();
+    const relief = map.relief!;
+    relief.rockVegetation = new Array<number>(32).fill(1);
+    const paint = (value: 0 | 1 | 2) => brushRockVegetation(relief.rockVegetation!, relief.rockHeights!, groundTexels(relief, 2, 1), 8,
+      { centre: { x: 4.5, y: 0.5 }, radius: 1, hardness: 0 }, value);
+    expect(paint(0)).toBe(true);
+    expect(deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).relief!.rockVegetation).toEqual(relief.rockVegetation);
+    expect(paint(1)).toBe(true);
+    expect(serializeMap(map).relief).not.toHaveProperty('rockVegetation');
   });
 
   it.each([

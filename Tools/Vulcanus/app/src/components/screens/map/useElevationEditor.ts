@@ -176,7 +176,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           const veg = next.rockVegetation ?? (next.rockVegetation = new Array<number>(cells).fill(1));
           const ground = groundTexels(next, width, height);
           const heights = next.rockHeights;
-          const value: 0 | 2 = secondary ? 0 : 2;
+          const value = secondary ? 0 : state.rockVegetationValue;
           const paintVeg = (worldPos: Point) => {
             const { mountainRadius, mountainHardness } = useEditorStore.getState();
             const cellSize = tileSize / CELLS_PER_TILE;
