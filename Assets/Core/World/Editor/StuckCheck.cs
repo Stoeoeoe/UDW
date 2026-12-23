@@ -16,7 +16,8 @@ namespace Core.World.Editor
     /// <summary>
     /// Finds the places on a map where the player gets stuck. From the spawn point it walks and running-jumps the real
     /// player movement in eight directions from every place it reaches, and reports where the player hangs without
-    /// standing, ends up inside a collider, cannot get back from, or falls while walking on level ground.
+    /// standing, ends up inside a collider, cannot get back from, falls while walking on level ground,
+    /// or keeps switching between walking and standing while pushing one way.
     /// </summary>
     internal static class StuckCheck
     {
@@ -28,9 +29,16 @@ namespace Core.World.Editor
         /// <summary>A walked-off edge lower than this, in tiles, is no edge.</summary>
         private const float LowestEdge = 0.3f;
 
+        /// <summary>Below this speed for this many steps the player is shown standing, and walking again after as many
+        /// faster ones, as in the movement ability.</summary>
+        private const float StandingSpeed = 0.5f;
+        private const int StandingSteps = 5;
+
+        private const int FlickerSteps = 40;
+
         private const int WalkSteps = 12, JumpHoldSteps = 28, SettleSteps = 100, EscapeSteps = 20;
 
-        internal enum Trouble { Hanging, Inside, NoWayBack, FalseFall }
+        internal enum Trouble { Hanging, Inside, NoWayBack, FalseFall, Flicker }
 
         internal readonly struct Finding
         {
@@ -168,6 +176,8 @@ namespace Core.World.Editor
                 PlaceOf(_body.Position, _body.GroundNormal);
                 var next = 0;
                 for (; next < _result.Places.Count && clock.Elapsed.TotalSeconds < _maxSeconds; next++)
+                {
+                    foreach (var direction in Directions) FindFlicker(_result.Places[next], normals[next], direction);
                     foreach (var direction in Directions)
                     foreach (var jump in new[] { false, true })
                     {
@@ -184,6 +194,7 @@ namespace Core.World.Editor
                         else if (!_body.IsGrounded) Report(Trouble.Hanging, start, direction, jump, null);
                         else cameFrom[PlaceOf(_body.Position, _body.GroundNormal)].Add(next);
                     }
+                }
 
                 _result.Finished = next == _result.Places.Count;
                 if (_result.Finished) FindNoWayBack(cameFrom, normals, feet => PlaceOf(feet, Vector3.back));
@@ -217,6 +228,34 @@ namespace Core.World.Editor
                     var place = placeOf(_body.Position);
                     return place < back.Length && back[place];
                 }
+            }
+
+            /// <summary>Pushes one way for a while, and reports a player that keeps stopping and starting, or shakes.</summary>
+            private void FindFlicker(Vector3 start, Vector3 normal, Vector2 direction)
+            {
+                Restore(start, normal);
+                int changes = 0, turns = 0, slow = 0;
+                bool? walked = null;
+                var before = Vector2.zero;
+                for (var i = 0; i < FlickerSteps; i++)
+                {
+                    var from = (Vector2)_body.Position;
+                    Step(direction, _walk);
+                    if (i < 6) continue;
+                    if (i == 6 && Vector2.Distance(_controller.CurrentVelocity, direction.normalized * _walk) < 0.01f) return;
+                    slow = _controller.CurrentVelocity.magnitude < StandingSpeed
+                        ? Mathf.Min(slow + 1, 2 * StandingSteps) : Mathf.Max(slow - 1, 0);
+                    var walks = slow < StandingSteps;
+                    if (walked != null && walks != walked) changes++;
+                    walked = walks;
+                    var moved = (Vector2)_body.Position - from;
+                    // Shakes well under a pixel do not show.
+                    if (Vector2.Dot(moved, before) < -0.0001f) turns++;
+                    before = moved;
+                }
+                if (changes >= 3 || turns >= 3)
+                    _result.Findings.Add(new Finding(Trouble.Flicker, _body.Position, start, direction, false, true,
+                        $"{changes} stops and starts, {turns} turns"));
             }
 
             /// <summary>Walks a little way, or takes a running jump, then lets go and waits until the player stands.</summary>

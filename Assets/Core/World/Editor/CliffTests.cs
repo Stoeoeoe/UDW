@@ -170,6 +170,30 @@ namespace Core.World.Editor
         }
 
         [Test]
+        public void ACharacterPushingIntoACornerComesToRest()
+        {
+            Block(-5, -5, 10, 10, 0);
+            foreach (var angle in new[] { 20f, -50f })
+            {
+                var wall = new GameObject("Wall", typeof(BoxCollider)) { layer = LayerMask.NameToLayer("Obstacles") };
+                _created.Add(wall);
+                wall.transform.rotation = Quaternion.Euler(0, 0, angle);
+                wall.transform.position = At(0, 1, 1) + wall.transform.up * 0.5f;
+                wall.transform.localScale = new Vector3(8, 1, 4);
+            }
+
+            Physics.SyncTransforms();
+            var body = Body(At(0, -1, 0.02f));
+            body.PlaceOnGround(new Vector2(Far, Far - 1), 0);
+            for (var i = 0; i < 60; i++)
+            {
+                var before = body.Position;
+                body.Move(new Vector3(0.05f, 0.05f, 0), 0.02f, followGround: body.IsGrounded, out _);
+                if (i >= 40) Assert.That(Vector2.Distance(before, body.Position), Is.LessThan(0.01f), $"Step {i}");
+            }
+        }
+
+        [Test]
         public void ACharacterWedgedBetweenACliffEdgeAndAnObstacleStands()
         {
             Block(-5, -5, 10, 10, 0);

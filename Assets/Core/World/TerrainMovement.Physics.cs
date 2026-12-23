@@ -25,6 +25,7 @@ namespace Core.World
         private float _gravity;
         private float _lastSupportedAt;
         private float _lastSupportedHeight;
+        private bool _jumpsAtWall;
         private float _ladderProgress;
         private float _ladderInput;
         private bool _cinematicPassThrough;
@@ -222,7 +223,9 @@ namespace Core.World
             if (_jumping || _ladder != null || _character.Controller.IsMovementOwned ||
                 (!_physicalBody.IsGrounded && Time.fixedTime - _lastSupportedAt > CoyoteTime)) return false;
 
-            var velocity = PlanarVelocity;
+            // Pressed against a wall the character stands still; it jumps the way it pushes, to get over a low cliff's lip.
+            _jumpsAtWall = PlanarVelocity.magnitude < MinJumpSpeed;
+            var velocity = _jumpsAtWall ? _character.Controller.InputVelocity : PlanarVelocity;
             var hop = velocity.magnitude < MinJumpSpeed;
             var apex = hop ? HopHeight : JumpApex;
             var duration = hop ? HopDuration : JumpDuration;
@@ -291,7 +294,7 @@ namespace Core.World
             {
                 if (_lastSupportedHeight + _physicalBody.Position.z > DropDepth) TakeOff(AirMove.Drop);
             }
-            else if (_jumping && (velocityAfterWall - velocity).sqrMagnitude > 0.0001f)
+            else if (_jumping && !(_jumpsAtWall && _verticalSpeed > 0) && (velocityAfterWall - velocity).sqrMagnitude > 0.0001f)
                 _character.Controller.SetOwnedMovementInput(this, velocityAfterWall, velocityAfterWall.magnitude, immediateAcceleration: true);
             return actual;
         }

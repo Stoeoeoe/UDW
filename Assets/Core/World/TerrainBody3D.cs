@@ -71,6 +71,12 @@ namespace Core.World
             return false;
         }
 
+        private bool Overlaps(Vector3 feet)
+        {
+            CapsuleEnds(feet, out var top, out var bottom);
+            return Physics.CheckCapsule(top, bottom, _capsule.radius - 2 * Skin, _mask, QueryTriggerInteraction.Ignore);
+        }
+
         internal Collider[] OverlappingObstacles(Vector3 feet)
         {
             CapsuleEnds(feet, out var top, out var bottom);
@@ -103,8 +109,8 @@ namespace Core.World
         {
             RestorePhysicsPosition();
             _previousPosition = Position;
-            var start = Position;
             StepBackFromSurfaces();
+            var start = Position;
             velocityAfterWall = (Vector2)displacement / deltaTime;
             if (followGround)
                 displacement.z = -(GroundNormal.x * displacement.x + GroundNormal.y * displacement.y) / GroundNormal.z;
@@ -112,6 +118,7 @@ namespace Core.World
             GroundNormal = Vector3.zero;
             HitCeiling = false;
             var remaining = displacement;
+            var lastWall = Vector3.zero;
             for (int i = 0; i < SlideIterations && remaining.sqrMagnitude > 0.00000001f; i++)
             {
                 float distance = remaining.magnitude;
@@ -141,6 +148,23 @@ namespace Core.World
                     if (groundDot > 0 && (followGround || displacement.z < 0)) normal = wall;
                 }
                 remaining = Vector3.ProjectOnPlane(remaining, normal);
+                if (Mathf.Abs(groundDot) < MinGroundDot)
+                {
+                    // Between two walls only the seam they meet in is free; bouncing between them would shake the character.
+                    if (Vector3.Dot(remaining, lastWall) < 0)
+                        remaining = Vector3.Project(remaining, Vector3.Cross(lastWall, normal));
+                    lastWall = normal;
+                }
+                // Nor does sliding ever lead a walk back.
+                if (followGround && Vector2.Dot(remaining, displacement) < 0) remaining = new Vector3(0, 0, remaining.z);
+            }
+
+            // Pushed between two walls, the character could squeeze through a gap too narrow for it. It only falls or rises
+            // there.
+            if (Overlaps(Position) && !Overlaps(start))
+            {
+                Position = new Vector3(start.x, start.y, Position.z);
+                if (Overlaps(Position)) Position = start;
             }
 
             // Sliding off a lip moves the character without giving it speed.

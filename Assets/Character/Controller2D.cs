@@ -27,6 +27,9 @@ namespace Character
 
         public Vector2 CurrentVelocity => MoveOnTerrain == null ? _rb.linearVelocity : _terrainVelocity;
 
+        /// <summary>The velocity the input asks for, whether or not the actor can move that way.</summary>
+        internal Vector2 InputVelocity => _movementInput.normalized * _maxSpeed;
+
         /// <summary>
         /// Last non-zero movement direction. Used by Orientation2D and tile queries.
         /// </summary>

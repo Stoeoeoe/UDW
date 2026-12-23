@@ -75,6 +75,7 @@ namespace Core.World.Editor
             [nameof(DroppingOrJumpingOntoATreeAtACliffsFootLeavesThePlayerFree)] = _ => new Vector2(11.5f, 11.5f),
             [nameof(ATallCliffStopsThePlayerFromBelowEvenJumping)] = _ => new Vector2(26.5f, 7),
             [nameof(LeavingATallCliffFromAboveLandsBelowIt)] = _ => new Vector2(26.5f, 12),
+            [nameof(JumpingWhilePressedAgainstACliffClimbsOnlyALowOne)] = tall => new Vector2(tall ? 26.5f : 6.5f, 8.5f),
             [nameof(BrushingPastTheTopOfALadderDoesNotThrowThePlayer)] = _ => new Vector2(5.2f, 11.2f),
             [nameof(StandingStillAtTheTopOfALadderStaysThere)] = _ => new Vector2(4.5f, 10.4f),
             [nameof(TheRampAndTheLadderLeadUpTheLowCliff)] = ladder => new Vector2(ladder ? 4.5f : 8.5f, 6),
@@ -297,6 +298,14 @@ namespace Core.World.Editor
             Press();
             Assert.That(Height, Is.EqualTo(1), ladder ? "Up the ladder." : "Up the ramp.");
             yield return AssertFreeAndNotStuck("On top of the low cliff");
+        }
+
+        [UnityTest]
+        public IEnumerator JumpingWhilePressedAgainstACliffClimbsOnlyALowOne([Values(false, true)] bool tall)
+        {
+            yield return Hold(1.6f, new[] { Key.W }, jumpAfter: 1f);
+            Assert.That(Height, Is.EqualTo(tall ? 0 : 1), Where);
+            yield return AssertFreeAndNotStuck("After jumping at the cliff");
         }
 
         [UnityTest]

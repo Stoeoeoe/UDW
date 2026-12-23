@@ -11,7 +11,7 @@ namespace Core.World
         /// <summary>A jump with the character's momentum.</summary>
         Jump,
 
-        /// <summary>A hop in place, standing still or with nothing to jump onto.</summary>
+        /// <summary>A hop in place, standing still.</summary>
         Hop,
 
         /// <summary>A drop down a cliff edge it walked off.</summary>
@@ -37,10 +37,10 @@ namespace Core.World
         /// the character's speed it keeps while flying.</summary>
         private const float JumpDuration = 0.55f, JumpApex = 1.5f, JumpMomentum = 1f;
 
-        /// <summary>Below this speed, in tiles per second, a jump is a hop in place.</summary>
+        /// <summary>Below this speed, in tiles per second, a jump without a pressed direction is a hop in place.</summary>
         private const float MinJumpSpeed = 0.5f;
 
-        /// <summary>A hop in place when there is nothing to jump onto: height in tiles and seconds.</summary>
+        /// <summary>A hop in place: height in tiles and seconds.</summary>
         private const float HopHeight = 1f, HopDuration = 0.45f;
 
         /// <summary>Jump buffer: seconds a jump requested too early, still in the air, is kept until it can happen.</summary>

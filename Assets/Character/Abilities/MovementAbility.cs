@@ -22,13 +22,15 @@ namespace Character.Abilities
         float _strideDistance;
         Vector2 _lastPosition;
         bool _wasMoving;
-        int _blockedFrames;
+        float _blockedFor;
+        Vector2 _lastInput;
 
         /// <summary>Below this speed, in tiles per second, a character pressing a direction counts as blocked.</summary>
-        const float BlockedSpeed = 0.2f;
+        const float BlockedSpeed = 0.5f;
 
-        /// <summary>Frames a character must stay blocked before it stands, so starting to walk never flickers.</summary>
-        const int BlockedFramesToStand = 2;
+        /// <summary>Seconds a character must be blocked before it stands, and free before it walks on, so neither starting to
+        /// walk nor pushing into a corner flickers.</summary>
+        const float BlockedTimeToStand = 0.1f;
 
         public override void Tick()
         {
@@ -56,9 +58,11 @@ namespace Character.Abilities
             bool moving = input.sqrMagnitude > 0.01f;
             // Pushing against a wall is not moving: the character stands facing it instead of walking in place.
             bool climbing = terrain && terrain.IsClimbing;
-            _blockedFrames = moving && !climbing && Controller.CurrentVelocity.sqrMagnitude < BlockedSpeed * BlockedSpeed
-                ? _blockedFrames + 1 : 0;
-            if (_blockedFrames >= BlockedFramesToStand) moving = false;
+            bool blocked = Controller.CurrentVelocity.sqrMagnitude < BlockedSpeed * BlockedSpeed;
+            _blockedFor = !moving || climbing || input != _lastInput ? 0
+                : Mathf.Clamp(_blockedFor + (blocked ? Time.deltaTime : -Time.deltaTime), 0, 2 * BlockedTimeToStand);
+            _lastInput = input;
+            if (_blockedFor >= BlockedTimeToStand) moving = false;
             var state = !moving ? MovementState.Idle
                       : run     ? MovementState.Running
                                 : MovementState.Walking;
