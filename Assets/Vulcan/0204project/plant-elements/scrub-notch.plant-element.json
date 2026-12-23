@@ -2,10 +2,10 @@
   "$schema": "../../../../Schemas/plant-element.schema.json",
   "id": "base:scrub-notch",
   "name": "Scrub Notch",
-  "kind": "box",
+  "kind": "wedge",
   "size": [
-    0.18,
-    0.25,
+    0.32,
+    0.34,
     0.5
   ]
 }

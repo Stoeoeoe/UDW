@@ -99,9 +99,6 @@ export interface MapSlice {
   addMap: (map: GameMap) => void;
   deleteMap: (mapId: string) => Promise<void>;
   updateMapFolderPath: (mapId: string, folderPath: string) => Promise<void>;
-  addRoadPath: (road: Path) => void;
-  updateRoadPath: (roadId: string, updates: Partial<Omit<Path, 'id'>>) => void;
-  removeRoadPath: (roadId: string) => void;
 }
 
 export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
@@ -383,6 +380,9 @@ export interface LocationLinkSlice {
     updates: Partial<Anchor>,
     skipSave?: boolean,
   ) => void;
+  addRoadPath: (road: Path) => void;
+  updateRoadPath: (roadId: string, updates: Partial<Omit<Path, 'id'>>) => void;
+  removeRoadPath: (roadId: string) => void;
 }
 
 function upsertMapInState(state: { maps: unknown[]; currentMap: unknown }, updatedMap: GameMap) {

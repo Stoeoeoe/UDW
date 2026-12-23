@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import {
   Handle,
   Position,
   ReactFlowProvider,
-  useNodesInitialized,
-  useReactFlow,
-  useStore,
   type Connection,
   type Edge,
   type Node,
@@ -18,7 +15,7 @@ import '@xyflow/react/dist/style.css';
 import '../../common/graph/GraphEditor.css';
 import './IslandGraphPins.css';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
-import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { FitGraphOnOpen, GraphCanvas } from '../../common/graph/GraphCanvas';
 import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
 import { useGraphEditor } from '../../common/graph/useGraphEditor';
 import { runEditorHistoryCommand } from '../../../store/useEditorStore';
@@ -76,22 +73,6 @@ function StageNode({ data, selected }: NodeProps<GraphNode>) {
 
 const nodeTypes = { 'island-stage': StageNode };
 
-export function FitIslandCanvas() {
-  const width = useStore((state) => state.width);
-  const height = useStore((state) => state.height);
-  const initialized = useNodesInitialized();
-  const { fitView } = useReactFlow();
-  const fitted = useRef(false);
-  useEffect(() => {
-    if (fitted.current || !initialized || width <= 1 || height <= 1) return;
-    const frame = requestAnimationFrame(() => {
-      fitted.current = true;
-      void fitView({ padding: 0.12 });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [fitView, height, initialized, width]);
-  return null;
-}
 
 const viewNodes = (graph: IslandGenerationGraph): GraphNode[] =>
   graph.nodes.map((node) => ({
@@ -300,7 +281,7 @@ function GenerationWorkspace({
         deleteKeyCode={null}
         edgesReconnectable={false}
       >
-        <FitIslandCanvas />
+        <FitGraphOnOpen />
       </GraphCanvas>
       <input
         ref={upload}

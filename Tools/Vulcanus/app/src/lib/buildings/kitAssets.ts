@@ -41,3 +41,11 @@ export async function chooseMaterialTexture(projectPath: string): Promise<string
   if (!/\.(png|aseprite|ase)$/i.test(selected)) throw new Error('Choose a PNG or Aseprite texture.');
   return projectRelative(projectPath, selected, 'the texture');
 }
+
+export async function chooseProjectMesh(projectPath: string): Promise<string | null> {
+  const selected = await fileSystem.selectAsset('glb');
+  if (!selected) return null;
+  const path = projectRelative(projectPath, selected, 'the mesh');
+  if (!/^assets\/.*\.glb$/i.test(path)) throw new Error('Choose a GLB inside the project’s assets folder.');
+  return path;
+}

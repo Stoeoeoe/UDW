@@ -2,7 +2,6 @@ import React, { useEffect, useMemo } from 'react';
 import {
   Box,
   Button,
-  Checkbox,
   Flex,
   FormControl,
   HStack,
@@ -155,15 +154,9 @@ export const WaterBottomPanel: React.FC = () => {
                 ))}
               </Select>
             </FormControl>
-            <Checkbox
-              size="sm"
-              isChecked={selectedBody.isFreshwater}
-              onChange={(e) =>
-                updateWaterBody(layer.id, selectedBody.id, { isFreshwater: e.target.checked })
-              }
-            >
-              Freshwater (refills watering cans)
-            </Checkbox>
+            <Text fontSize="10px" color="gray.500" fontStyle="italic">
+              Freshwater refills come from the selected water profile.
+            </Text>
             <FormControl>
               <FieldLabel>Bank Profile</FieldLabel>
               <Input

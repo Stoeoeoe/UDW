@@ -8,6 +8,7 @@ import { BuildingKitEditor } from '../screens/building/BuildingKitEditor';
 import { MaterialEditor } from '../screens/building/MaterialEditor';
 import React from 'react';
 import { EditorDocumentFrame } from '../common/EditorDocumentFrame';
+import { ErrorBoundary } from '../common/ErrorBoundary';
 import { documentPresentation, documentTitle } from './documentPresentation';
 import {
   getEditorResourceDocumentId,
@@ -91,7 +92,9 @@ function WorkspaceDocumentFrame({ tab }: { tab: WorkspaceTab }) {
         ) : undefined
       }
     >
-      <WorkspaceDocumentContent tab={tab} />
+      <ErrorBoundary key={tab.id} label={title || tab.document.kind}>
+        <WorkspaceDocumentContent tab={tab} />
+      </ErrorBoundary>
     </EditorDocumentFrame>
   );
 }

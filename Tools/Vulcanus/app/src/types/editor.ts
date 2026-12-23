@@ -188,6 +188,8 @@ export type ToolType =
   | 'elevationFlatten' // Evens rock out to the height the stroke starts at
   | 'elevationSetLevel' // Brings rock to a chosen level, adding it where there is none
   | 'elevationSmooth' // Softens rock's bumps and steps
+  | 'elevationVegetation' // Paints rock vegetation: left adds lush plants/scrub, right clears
+  | 'elevationPiece' // Places and edits standalone procedural rock pieces (sea stacks, spires, boulders)
   | 'elevationRamp'
   | 'elevationLadder'
   | 'elevationErase';

@@ -41,7 +41,8 @@
           "type": "string",
           "enum": [
             "ellipsoid",
-            "box"
+            "box",
+            "wedge"
           ]
         }
       },

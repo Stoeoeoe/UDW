@@ -49,6 +49,7 @@ namespace Core.Tile.Editor.Vulcanus
             List<WaterBodyDto> bodies, WaterMaskDto mask, string layerName, int mapWidth, int mapHeight, int tileSize)
         {
             ValidateBodies(bodies, layerName);
+            var freshwaterByBody = bodies.Select(body => WaterTilemapImporter.LoadProfile(body.WaterType, context).isFreshwater).ToArray();
             var mapPixelWidth = mapWidth * tileSize;
             var values = Decode(mask, mapPixelWidth, mapHeight * tileSize, bodies.Count, layerName);
 
@@ -91,11 +92,11 @@ namespace Core.Tile.Editor.Vulcanus
                         }
                         cellPatterns[body - 1].Add(cell, index);
                     }
-                    if (total * 2 > tileSize * tileSize) blocking.Add((cell, bodies[dominant - 1].IsFreshwater));
+                    if (total * 2 > tileSize * tileSize) blocking.Add((cell, freshwaterByBody[dominant - 1]));
                 }
 
-            var sprites = BuildSprites(context, layer.Name, patterns, tileSize);
-            AddGameplayTiles(context, tilemap, layer.Name, blocking);
+            var sprites = BuildSprites(context, layerName, patterns, tileSize);
+            AddGameplayTiles(context, tilemap, layerName, blocking);
 
             var result = new List<DrawnWaterBody>();
             var drawnMask = new DrawnMask { Values = values, Width = mapPixelWidth, Height = mapHeight * tileSize, TileSize = tileSize };
@@ -109,7 +110,7 @@ namespace Core.Tile.Editor.Vulcanus
                     Value = (byte)(i + 1),
                     Mask = drawnMask,
                     Cells = cellPatterns[i].ToDictionary(pair => pair.Key, pair => sprites[pair.Value]),
-                    Strokes = ConvertStrokes(bodies[i], mapHeight * tileSize, tileSize, layer.Name)
+                    Strokes = ConvertStrokes(bodies[i], mapHeight * tileSize, tileSize, layerName)
                 });
             }
             return result;

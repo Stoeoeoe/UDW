@@ -433,6 +433,8 @@ export function canCreateResourceKind(
   | 'quest'
   | 'object'
   | 'island-element'
+  | 'plant'
+  | 'plant-element'
   | 'building-kit'
   | 'material'
   | 'building'
@@ -450,6 +452,8 @@ export function canCreateResourceKind(
     kind === 'quest' ||
     kind === 'object' ||
     kind === 'island-element' ||
+    kind === 'plant' ||
+    kind === 'plant-element' ||
     kind === 'building-kit' ||
     kind === 'material' ||
     kind === 'building' ||

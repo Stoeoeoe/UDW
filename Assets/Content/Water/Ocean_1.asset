@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Ocean_1
   m_EditorClassIdentifier: Assembly-CSharp::Core.Tile.Water.WaterProfile
   material: {fileID: 2100000, guid: 7e6732f61dab2dd4db9bb36b745493a2, type: 2}
+  isFreshwater: 0
   deepColor: {r: 0.08, g: 0.22, b: 0.32, a: 1}
   baseColor: {r: 0.16, g: 0.38, b: 0.47, a: 1}
   waveColor: {r: 0.27, g: 0.48, b: 0.56, a: 1}

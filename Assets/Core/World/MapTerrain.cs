@@ -62,7 +62,7 @@ namespace Core.World
         public IReadOnlyList<Vector2Int> Trees { get; }
 
         /// <summary>Objects drawn at their exact ground points in map coordinates.</summary>
-        public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)> Decorations { get; }
+        public IReadOnlyList<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light, Core.TimeAndWeather.CanopyWindSprite Wind)> Decorations { get; }
 
         /// <summary>Authored scenery collision cells, with obstacle heights above the ground.</summary>
         public IReadOnlyDictionary<Vector2Int, float> SceneryBlockers { get; }
@@ -161,7 +161,7 @@ namespace Core.World
 
             // An object stands on the tile whose drawn bottom edge lies nearest its bottom centre.
             var trees = new List<Vector2Int>();
-            var decorations = new List<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light)>();
+            var decorations = new List<(Sprite Sprite, Vector2 GroundPoint, PixelLight Light, Core.TimeAndWeather.CanopyWindSprite Wind)>();
             var blockers = new Dictionary<Vector2Int, float>();
             foreach (var placed in map.PlacedObjects)
             {
@@ -199,7 +199,8 @@ namespace Core.World
                         blockers[cell] = Mathf.Max(blockers.GetValueOrDefault(cell), height);
                     }
                 }
-                decorations.Add((renderer.sprite, groundPoint, placed.asset.Prefab.GetComponentInChildren<PixelLight>(true)));
+                decorations.Add((renderer.sprite, groundPoint, placed.asset.Prefab.GetComponentInChildren<PixelLight>(true),
+                    placed.asset.Prefab.GetComponent<Core.TimeAndWeather.CanopyWindSprite>()));
             }
             Trees = trees;
             Decorations = decorations;

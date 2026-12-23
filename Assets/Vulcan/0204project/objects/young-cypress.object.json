@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:young-cypress",
+  "name": "Young Cypress",
+  "tilesetId": "base:young-cypress-plant-art",
+  "tags": [
+    "nature",
+    "cypress"
+  ],
+  "windPixels": 2,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 0
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 1
+    }
+  ]
+}

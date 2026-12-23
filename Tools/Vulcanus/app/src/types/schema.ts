@@ -235,6 +235,28 @@ export interface MapFloor {
   name: string;
 }
 
+export type RockPieceShape = 'stack' | 'spire' | 'boulder';
+
+export interface RockPiece {
+  id: string;
+  /** Position in tiles from the south-west corner of the map. */
+  x: number;
+  y: number;
+  /** Base elevation in tiles (world Y). */
+  baseY: number;
+  shape: RockPieceShape;
+  /** Rock type id from terrain palette (e.g. 'base:limestone'). */
+  rockTypeId: string;
+  /** Approximate base radius in tiles. */
+  radius: number;
+  /** Height above baseY in tiles. */
+  height: number;
+  /** Rotation around the vertical axis, in radians. */
+  rotation: number;
+  /** Deterministic shape seed (integer). */
+  seed: number;
+}
+
 /**
  * Ground shape for the 3D world, one entry per tile at y * width + x with y = 0 the southern row
  * (the reverse of layer rows). One level is one tile of cliff.
@@ -251,6 +273,13 @@ export interface MapRelief {
   rockHeights?: number[];
   /** Each cell's rock type id, in the same order; '' where the rock height is 0. With `rockHeights`, always. */
   rockTypes?: string[];
+  /**
+   * Optional per-cell rock vegetation override at 4×4 cells per tile (row-major from north-west):
+   * 0 = cleared (no scrub/plants), 1 = natural (default), 2 = lush (forced vegetation).
+   */
+  rockVegetation?: number[];
+  /** Standalone procedural rock pieces (sea stacks, spires, boulders) baked into rock.* alongside terrain rock. */
+  rockPieces?: RockPiece[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -75,6 +75,12 @@
         }
       }
     },
+    "windPixels": {
+      "description": "Maximum whole-pixel tip bend for baked vegetation.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
     "furnishing": {
       "type": "object",
       "description": "How an interior bake stands the object in a room.",

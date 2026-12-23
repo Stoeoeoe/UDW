@@ -7,7 +7,13 @@ export const TEXELS_PER_TILE = 16;
 /** The highest rock may stand, in texels from level 0: 32 levels. */
 export const MAX_ROCK_HEIGHT = 32 * TEXELS_PER_TILE;
 
-const ROCK_BRUSHES: ReadonlySet<string> = new Set(['elevationMountain', 'elevationFlatten', 'elevationSetLevel', 'elevationSmooth']);
+const ROCK_BRUSHES: ReadonlySet<string> = new Set([
+  'elevationMountain',
+  'elevationFlatten',
+  'elevationSetLevel',
+  'elevationSmooth',
+  'elevationVegetation',
+]);
 
 /** Whether the tool is one of the brushes that shape rock while they are held. */
 export function isRockBrush(tool: string): boolean {
@@ -111,6 +117,65 @@ export function groundTexels(relief: MapRelief, width: number, height: number): 
       ground[cy * cellsWide + cx] = heightAt(relief.levels, relief.slopes, tile, x, y) * TEXELS_PER_TILE;
     }
   return ground;
+}
+
+/** Stored form of a relief's rock vegetation mask: 0 cleared, 1 natural, 2 lush as [value, run, ...] runs. */
+export interface WireRockVegetation {
+  cellsPerTile: number;
+  rle: number[];
+}
+
+export function encodeRockVegetation(values: readonly number[]): WireRockVegetation {
+  const rle: number[] = [];
+  for (const value of values) {
+    if (rle.length > 0 && rle[rle.length - 2] === value) rle[rle.length - 1]++;
+    else rle.push(value, 1);
+  }
+  return { cellsPerTile: CELLS_PER_TILE, rle };
+}
+
+export function decodeRockVegetation(wire: WireRockVegetation, width: number, height: number, mapId: string): number[] {
+  if (wire.cellsPerTile !== CELLS_PER_TILE)
+    throw new Error(`Map '${mapId}' has rock vegetation at ${wire.cellsPerTile} cells per tile, not ${CELLS_PER_TILE}.`);
+  const values: number[] = [];
+  for (let i = 0; i < wire.rle.length; i += 2) {
+    const value = wire.rle[i];
+    if (value !== 0 && value !== 1 && value !== 2)
+      throw new Error(`Map '${mapId}' has invalid rock vegetation value ${value}; expected 0, 1, or 2.`);
+    for (let run = 0; run < wire.rle[i + 1]; run++) values.push(value);
+  }
+  const cellCount = width * height * CELLS_PER_TILE ** 2;
+  if (values.length !== cellCount)
+    throw new Error(`Map '${mapId}' has ${values.length} rock vegetation cells, not ${cellCount}.`);
+  return values;
+}
+
+/** Paints `value` (0 cleared, 1 natural, 2 lush) onto every cell inside `brush`. Returns whether any cell changed. */
+export function brushRockVegetation(
+  values: number[],
+  _rockHeights: readonly number[],
+  _ground: Float32Array,
+  cellsWide: number,
+  brush: RockBrush,
+  value: 0 | 1 | 2,
+): boolean {
+  const cellsHigh = values.length / cellsWide;
+  const minX = Math.max(0, Math.floor(brush.centre.x - brush.radius));
+  const maxX = Math.min(cellsWide - 1, Math.floor(brush.centre.x + brush.radius));
+  const minY = Math.max(0, Math.floor(brush.centre.y - brush.radius));
+  const maxY = Math.min(cellsHigh - 1, Math.floor(brush.centre.y + brush.radius));
+  let changed = false;
+  for (let cy = minY; cy <= maxY; cy++) {
+    for (let cx = minX; cx <= maxX; cx++) {
+      if (Math.hypot(cx + 0.5 - brush.centre.x, cy + 0.5 - brush.centre.y) > brush.radius) continue;
+      const index = cy * cellsWide + cx;
+      if (values[index] !== value) {
+        values[index] = value;
+        changed = true;
+      }
+    }
+  }
+  return changed;
 }
 
 /** Where a rock brush works: its middle in cells from the north-west, its radius in cells, and the share of it at full reach (0 to below 1). */

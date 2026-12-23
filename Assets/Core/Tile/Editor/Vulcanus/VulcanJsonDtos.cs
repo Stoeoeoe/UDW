@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -229,6 +230,8 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("ladders")] public List<ReliefTileDto> Ladders { get; set; }
         /// <summary>Present when the map has rock, which comes to Unity as its bake (<c>baked/&lt;map&gt;/rock.vrock</c>).</summary>
         [JsonProperty("rockHeights")] public JToken RockHeights { get; set; }
+        /// <summary>Present when the map has standalone rock pieces baked into <c>rock.vrock</c>.</summary>
+        [JsonProperty("rockPieces")] public JToken RockPieces { get; set; }
     }
 
     internal class ReliefTileDto
@@ -433,6 +436,7 @@ namespace Core.Tile.Editor.Vulcanus
         [JsonProperty("tilesetId")] public string TilesetId { get; set; }
         [JsonProperty("tiles")] public List<ObjectTileDto> Tiles { get; set; } = new();
         [JsonProperty("light")] public ObjectLightDto Light { get; set; }
+        [JsonProperty("windPixels")] public int WindPixels { get; set; }
     }
 
     /// <summary>The object's light: the flame in pixels from its top-left, a #rrggbb colour and a radius in tiles.</summary>

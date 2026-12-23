@@ -2,7 +2,7 @@ import type { EditorSliceCreator } from '../editorSliceCreator';
 import { ToolType, EditorMode, EditorState } from '../../types/editor';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../lib/mapElevation';
 import { MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../lib/rockHeights';
-import type { MapRelief } from '../../types/schema';
+import type { MapRelief, RockPieceShape } from '../../types/schema';
 import {
   buildTerrainGridFromLayer,
   findBestMatchingTileWithFallback,
@@ -33,6 +33,13 @@ export interface ToolSlice {
   mountainLevel: number;
   /** The rock type id the rock brushes raise; null for the terrain palette's first. */
   mountainRockType: string | null;
+  /** Standalone rock piece placement & selection settings. */
+  rockPieceShape: RockPieceShape;
+  rockPieceRadius: number;
+  rockPieceHeight: number;
+  rockPieceRotation: number;
+  rockPieceSeed: number;
+  selectedRockPieceId: string | null;
   /** The current map's relief as the level brush stroke being drawn leaves it; null outside a stroke. */
   elevationDraft: MapRelief | null;
   hoveredTile: { x: number; y: number } | null;
@@ -126,6 +133,12 @@ export interface ToolSlice {
   setMountainHardness: (hardness: number) => void;
   setMountainRockType: (id: string) => void;
   setMountainLevel: (level: number) => void;
+  setRockPieceShape: (shape: RockPieceShape) => void;
+  setRockPieceRadius: (radius: number) => void;
+  setRockPieceHeight: (height: number) => void;
+  setRockPieceRotation: (rotation: number) => void;
+  setRockPieceSeed: (seed: number) => void;
+  setSelectedRockPieceId: (id: string | null) => void;
   setElevationDraft: (relief: MapRelief | null) => void;
   setMode: (mode: EditorMode) => void;
   setHoveredTile: (pos: { x: number; y: number } | null) => void;
@@ -162,13 +175,19 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   mountainHardness: 0.3,
   mountainLevel: 4,
   mountainRockType: null,
+  rockPieceShape: 'stack',
+  rockPieceRadius: 1.2,
+  rockPieceHeight: 4,
+  rockPieceRotation: 0,
+  rockPieceSeed: 1,
+  selectedRockPieceId: null,
   elevationDraft: null,
   hoveredTile: null,
   hoveredWorldPosition: null,
   drawPreview: { isDrawing: false, start: null, end: null },
   polygonPreviewPoints: null,
   tilesetToolMode: 'select',
-  entitySnapMode: 'grid',
+  entitySnapMode: 'pixel',
   showCollisionOverlay: false,
   showTilesetCollisionOverlay: false,
   showTilesetSortPivotOverlay: false,
@@ -247,6 +266,30 @@ export const createToolSlice: EditorSliceCreator<ToolSlice> = (set) => ({
   setMountainLevel: (level) =>
     set((state) => {
       state.mountainLevel = Math.min(MAX_ROCK_HEIGHT / TEXELS_PER_TILE, Math.max(0, level));
+    }),
+  setRockPieceShape: (shape) =>
+    set((state) => {
+      state.rockPieceShape = shape;
+    }),
+  setRockPieceRadius: (radius) =>
+    set((state) => {
+      state.rockPieceRadius = Math.min(6, Math.max(0.3, radius));
+    }),
+  setRockPieceHeight: (height) =>
+    set((state) => {
+      state.rockPieceHeight = Math.min(12, Math.max(0.5, height));
+    }),
+  setRockPieceRotation: (rotation) =>
+    set((state) => {
+      state.rockPieceRotation = rotation;
+    }),
+  setRockPieceSeed: (seed) =>
+    set((state) => {
+      state.rockPieceSeed = Math.max(0, Math.floor(seed));
+    }),
+  setSelectedRockPieceId: (id) =>
+    set((state) => {
+      state.selectedRockPieceId = id;
     }),
 
   setEntitySnapMode: (mode) =>

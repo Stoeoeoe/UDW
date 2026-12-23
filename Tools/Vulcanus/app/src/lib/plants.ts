@@ -3,16 +3,22 @@ import { z } from 'zod';
 const resourceId = z.string().regex(/^[a-z0-9][a-z0-9_-]*:[a-z0-9][a-z0-9_.-]*$/);
 const resource = { $schema: z.string().optional(), id: resourceId, name: z.string().trim().min(1) };
 const size = z.number().min(0.02).max(4);
-const vector = z.tuple([z.number().min(-4).max(4), z.number().min(-4).max(4), z.number().min(-4).max(4)]);
-const shape = { size: z.tuple([size, size, size]) };
+// The production TS config disables strictNullChecks; Zod still requires all three coordinates.
+const axes = (coordinate: z.ZodNumber) =>
+  z.tuple([coordinate, coordinate, coordinate]) as unknown as z.ZodType<[number, number, number]>;
+const vector = axes(z.number().min(-4).max(4));
+const shape = { size: axes(size) };
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 
 export const plantElementSchema = z.discriminatedUnion('kind', [
-  z.object({ ...resource, ...shape, kind: z.enum(['ellipsoid', 'box']) }),
+  z.object({ ...resource, ...shape, kind: z.enum(['ellipsoid', 'box', 'wedge']) }),
   z.object({ ...resource, ...shape, kind: z.literal('leaf'), color }),
   z.object({ ...resource, kind: z.literal('mesh'), path: z.string().regex(/^assets\/(?:[\w~ .-]+\/)*[\w~ .-]+\.glb$/i).refine(path => !path.split('/').includes('..')) }),
 ]);
 export type PlantElement = z.infer<typeof plantElementSchema>;
+export type PlantVolumeElement = Extract<PlantElement, { kind: 'ellipsoid' | 'box' | 'wedge' }>;
+export const isPlantVolume = (element: PlantElement): element is PlantVolumeElement =>
+  element.kind === 'ellipsoid' || element.kind === 'box' || element.kind === 'wedge';
 
 const base = { id: z.string().min(1), position: z.object({ x: z.number(), y: z.number() }) };
 const node = z.discriminatedUnion('kind', [
@@ -39,6 +45,8 @@ const wire = z.object({ from: z.string(), to: z.string(), input: z.string() });
 export type PlantWire = z.infer<typeof wire>;
 export const plantSchema = z.object({
   ...resource, seed: z.number().int().min(0).max(2147483647),
+  spriteSize: z.object({ width: z.number().int().min(4), height: z.number().int().min(4) }).optional(),
+  windPixels: z.number().int().min(0).max(2).optional(),
   nodes: z.array(node).max(40), edges: z.array(wire).max(80),
 }).superRefine((plant, context) => {
   const nodes = new Map(plant.nodes.map(item => [item.id, item]));

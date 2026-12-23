@@ -1,27 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, Button, Flex, FormControl, FormLabel, HStack, Input, NumberInput, NumberInputField, Select, Text, VStack } from '@chakra-ui/react';
+import { Box, Button, Checkbox, Flex, FormControl, FormLabel, HStack, Input, NumberInput, NumberInputField, Select, Text, VStack } from '@chakra-ui/react';
 import { Handle, Position, ReactFlowProvider, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import { TbDice5 } from 'react-icons/tb';
 import { useEditorStore, runEditorHistoryCommand } from '../../../store/useEditorStore';
 import {
-  canConnectPlant, newPlantNode, plantNodes, plantElementSchema, plantSchema,
+  canConnectPlant, isPlantVolume, newPlantNode, plantNodes, plantElementSchema, plantSchema,
   type Plant, type PlantElement, type PlantNode, type PlantWire,
 } from '../../../lib/plants';
 import { buildPlant } from '../../../lib/plantGeometry';
+import { chooseProjectMesh } from '../../../lib/buildings/kitAssets';
 import { projectGameLight } from '../../../lib/gameLight';
-import { DetailPanel } from '../../common/DetailPanel';
 import { EditorWorkspaceShell } from '../../common/EditorWorkspaceShell';
+import { CompactInput } from '../../common/Fields';
 import { InspectorShell } from '../../common/InspectorShell';
-import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { ToolbarToggleButton } from '../../common/Toolbar';
+import { FitGraphOnOpen, GraphCanvas } from '../../common/graph/GraphCanvas';
 import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
 import { useGraphEditor } from '../../common/graph/useGraphEditor';
 import { mountOrbitView } from '../building/ArchitecturePreview';
-import { plantScene, renderPlant } from './plantRender';
+import { plantPixelBounds, plantScene, renderPlant, showPlantCutter } from './plantRender';
 import { bakePlant } from './bakePlant';
 
 type EditorNode = Node<{ kind: PlantNode['kind']; element?: string }, 'plant'>;
 const wireKey = ({ to, input }: PlantWire) => `${to}/${input}`;
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+const MAX_SEED = 2147483647;
 
 function PlantNodeView({ data, selected }: NodeProps<EditorNode>) {
   const { title, inputs, output } = plantNodes[data.kind];
@@ -48,7 +52,7 @@ function PlantNodeView({ data, selected }: NodeProps<EditorNode>) {
 const nodeTypes = { plant: PlantNodeView };
 
 function PlantGraph({ plant, onChange, selected, select }: {
-  plant: Plant; onChange: (plant: Plant) => void; selected?: string; select: (id?: string) => void;
+  plant: Plant; onChange: (plant: Plant) => void; selected: string | null; select: (id: string | null) => void;
 }) {
   const nodes: EditorNode[] = plant.nodes.map(node => ({
     id: node.id, type: 'plant', position: node.position,
@@ -112,7 +116,7 @@ function PlantGraph({ plant, onChange, selected, select }: {
       select(node.id);
       editor.setPicker(undefined);
     }}>
-      <GraphCanvas<EditorNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} editor={editor} fitView
+      <GraphCanvas<EditorNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} editor={editor} minZoom={0.15}
         deleteKeyCode={null} edgesReconnectable={false}
         isValidConnection={({ source, target, targetHandle }) =>
           !!targetHandle && canConnectPlant(plant, { from: source, to: target, input: targetHandle })}
@@ -121,13 +125,15 @@ function PlantGraph({ plant, onChange, selected, select }: {
           const wire = { from: source, to: target, input: targetHandle };
           if (canConnectPlant(plant, wire)) onChange(connect(plant, wire));
         }}
-      />
+      >
+        <FitGraphOnOpen />
+      </GraphCanvas>
     </GraphEditorShell>
   );
 }
 
-function Amount({ label, value, onChange, min, max, step = 0.05 }: {
-  label: string; value: number; onChange: (value: number) => void; min: number; max: number; step?: number;
+function Amount({ label, value, onChange, min, max = Infinity, step = 0.05 }: {
+  label: string; value: number; onChange: (value: number) => void; min: number; max?: number; step?: number;
 }) {
   return (
     <FormControl>
@@ -136,7 +142,7 @@ function Amount({ label, value, onChange, min, max, step = 0.05 }: {
         onChange={(_, number) => {
           if (Number.isFinite(number) && number >= min && number <= max) onChange(number);
         }}>
-        <NumberInputField />
+        <NumberInputField aria-label={label} />
       </NumberInput>
     </FormControl>
   );
@@ -163,8 +169,7 @@ function NodeFields({ node, elements, change }: {
   node: PlantNode; elements: PlantElement[]; change: (node: PlantNode) => void;
 }) {
   if (node.kind === 'volume' || node.kind === 'mesh') {
-    const compatible = elements.filter(element =>
-      (element.kind === 'box' || element.kind === 'ellipsoid') === (node.kind === 'volume'));
+    const compatible = elements.filter(element => isPlantVolume(element) === (node.kind === 'volume'));
     return (
       <>
         <FormControl>
@@ -202,14 +207,16 @@ export function PlantEditor({ id }: { id: string }) {
   const elements = useEditorStore(state => state.plantElements);
   const project = useEditorStore(state => state.project);
   const projectPath = useEditorStore(state => state.projectPath);
-  const [selection, select] = useState<string>();
+  const [selection, select] = useState<string | null>(null);
   const selected = plant?.nodes.find(node => node.id === selection);
   const orbit = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState<Plant>();
+  const [artSize, setArtSize] = useState<{ width: number; height: number }>();
   const [previewError, setPreviewError] = useState('');
   const [baking, setBaking] = useState(false);
   const [bakeResult, setBakeResult] = useState('');
+  const [seedEdit, setSeedEdit] = useState<{ plantId: string; builtSeed: number; text: string }>();
   const update = (next: Plant) => useEditorStore.getState().updateIslandConceptDraft('plant', id, next);
 
   useEffect(() => {
@@ -218,15 +225,21 @@ export function PlantEditor({ id }: { id: string }) {
     const canvas = preview.current;
     let cancelled = false;
     let release: (() => void) | undefined;
+    setRendered(undefined);
     setPreviewError('');
     canvas.width = canvas.height = 0;
     void buildPlant(plant, elements).then(result => {
       if (cancelled) { result.dispose(); return; }
       release = result.dispose;
-      const scene = plantScene(result.model, projectGameLight(project));
-      renderPlant(canvas, scene, result.model, project!.tileSize);
+      const tileSize = project!.tileSize;
+      const frame = plantScene(result.model, projectGameLight(project), tileSize, plant.spriteSize);
+      const { scene } = frame;
+      renderPlant(canvas, frame, tileSize);
+      setArtSize(plantPixelBounds(canvas));
+      const releaseCutter = showPlantCutter(scene, plant, elements, selection, result.model.scale.x);
+      release = () => { releaseCutter?.(); result.dispose(); };
       const view = mountOrbitView(host, scene, 'Plant 3D orbit');
-      release = () => { view.dispose(); result.dispose(); };
+      release = () => { view.dispose(); releaseCutter?.(); result.dispose(); };
       setRendered(plant);
     }).catch(error => {
       if (!cancelled) {
@@ -235,17 +248,38 @@ export function PlantEditor({ id }: { id: string }) {
       }
     });
     return () => { cancelled = true; release?.(); };
-  }, [plant, elements, project]);
+  }, [plant, elements, project, selection]);
 
   if (!plant) return <Text p={4}>Plant unavailable.</Text>;
+  const tileSize = project!.tileSize;
+  const art = rendered === plant ? artSize : undefined;
+  const spriteSize = plant.spriteSize;
+  const rows = Math.ceil((spriteSize?.height ?? art?.height ?? 0) / tileSize);
+  const overSize = art && (art.width > (spriteSize?.width ?? tileSize) || (spriteSize && art.height > spriteSize.height));
+  const resize = (axis: 'width' | 'height', value: number) => {
+    if (spriteSize && Number.isInteger(value)) update({ ...plant, spriteSize: { ...spriteSize, [axis]: value } });
+  };
+  const seedText = seedEdit?.plantId === id && seedEdit.builtSeed === plant.seed ? seedEdit.text : String(plant.seed);
+  const seed = Number(seedText);
+  const validSeed = seedText !== '' && Number.isInteger(seed) && seed >= 0 && seed <= MAX_SEED;
+  const seedPending = !validSeed || seed !== plant.seed;
+  const buildSeed = (next: number) => {
+    setSeedEdit(undefined);
+    setBakeResult('');
+    if (next !== plant.seed) update({ ...plant, seed: next });
+  };
   async function bake() {
     if (!plant || !preview.current || !projectPath || baking || rendered !== plant) return;
     setBaking(true);
     setBakeResult('');
     try {
       plantSchema.parse(plant);
+      const pixels = document.createElement('canvas');
+      pixels.width = preview.current.width;
+      pixels.height = preview.current.height;
+      pixels.getContext('2d')!.drawImage(preview.current, 0, 0);
       await useEditorStore.getState().saveIslandConcept('plant', id);
-      await bakePlant(plant, preview.current, projectPath);
+      await bakePlant(plant, pixels, projectPath);
       setBakeResult(`Baked map object ${id}.`);
     } catch (error) {
       setBakeResult(message(error));
@@ -258,18 +292,43 @@ export function PlantEditor({ id }: { id: string }) {
       content={<ReactFlowProvider><PlantGraph plant={plant} onChange={update} selected={selection} select={select} /></ReactFlowProvider>}
       rightPanel={
         <InspectorShell title={selected ? plantNodes[selected.kind].title : 'Plant'}>
-          <Amount label="Seed" min={0} max={2147483647} step={1} value={plant.seed}
-            onChange={seed => { if (Number.isInteger(seed)) update({ ...plant, seed }); }} />
+          <Flex as="form" align="end" gap={1} onSubmit={event => {
+            event.preventDefault();
+            if (validSeed) buildSeed(seed);
+          }}>
+            <FormControl>
+              <FormLabel htmlFor="plant-seed">Seed</FormLabel>
+              <CompactInput id="plant-seed" type="number" min={0} max={MAX_SEED} step={1} value={seedText}
+                onChange={event => setSeedEdit({ plantId: id, builtSeed: plant.seed, text: event.target.value })} />
+            </FormControl>
+            <Button size="sm" type="submit" isDisabled={!validSeed}>Build</Button>
+            <ToolbarToggleButton type="button" label="Try next seed" icon={<TbDice5 />} isDisabled={baking}
+              onClick={() => buildSeed((plant.seed + 1) % (MAX_SEED + 1))} />
+          </Flex>
+          <Checkbox isChecked={!!spriteSize} onChange={event => update({ ...plant, spriteSize: event.target.checked ? {
+            width: Math.min(tileSize, Math.max(4, art?.width ?? tileSize)),
+            height: Math.max(4, art?.height ?? tileSize),
+          } : undefined })}>Set sprite size</Checkbox>
+          {spriteSize && <HStack>
+            <Amount label="Sprite width (px)" min={4} max={tileSize} step={1} value={spriteSize.width} onChange={value => resize('width', value)} />
+            <Amount label="Sprite height (px)" min={4} step={1} value={spriteSize.height} onChange={value => resize('height', value)} />
+          </HStack>}
+          <Amount label="Wind at tip (px)" min={0} max={2} step={1} value={plant.windPixels ?? 0}
+            onChange={windPixels => { if (Number.isInteger(windPixels)) update({ ...plant, windPixels }); }} />
           {selected && <NodeFields node={selected} elements={elements}
             change={node => update({ ...plant, nodes: plant.nodes.map(entry => entry.id === node.id ? node : entry) })} />}
           <Text fontSize="sm">3D Orbit</Text>
           <Box ref={orbit} h="180px" bg="editorCanvasBg" />
           <Text fontSize="sm">Game Camera</Text>
+          {!!rows && <Text fontSize="xs" color="editorMutedText">
+            {art && `${art.width} × ${art.height} px artwork · `}1 × {rows} tiles baked
+          </Text>}
           <Flex bg="editorCanvasBg" minH="96px" align="center" justify="center">
             <Box as="canvas" ref={preview} aria-label="Plant game camera" sx={{ imageRendering: 'pixelated', zoom: 3 }} />
           </Flex>
           {previewError && <Text role="alert" fontSize="sm">{previewError}</Text>}
-          <Button size="sm" isLoading={baking} isDisabled={rendered !== plant || !!previewError} onClick={() => void bake()}>
+          {overSize && <Text role="alert" fontSize="sm">The artwork exceeds the sprite frame.</Text>}
+          <Button size="sm" isLoading={baking} isDisabled={seedPending || rendered !== plant || !!previewError || !!overSize} onClick={() => void bake()}>
             Bake Object
           </Button>
           {bakeResult && <Text role="status" fontSize="sm">{bakeResult}</Text>}
@@ -283,10 +342,11 @@ export function PlantElementEditor({ id }: { id: string }) {
   const saved = useEditorStore(state => state.plantElements.find(entry => entry.id === id));
   const draft = useEditorStore(state => state.islandConceptDrafts[`plant-element:${id}`]) as PlantElement | undefined;
   const element = draft ?? saved;
+  const projectPath = useEditorStore(state => state.projectPath);
+  const [assetError, setAssetError] = useState('');
   if (!element) return <Text p={4}>Plant element unavailable.</Text>;
   const change = (entry: PlantElement) => useEditorStore.getState().updateIslandConceptDraft('plant-element', id, entry);
   return (
-    <DetailPanel>
       <VStack align="stretch">
         <FormControl><FormLabel>Name</FormLabel><Input value={element.name} onChange={event => change({ ...element, name: event.target.value })} /></FormControl>
         <FormControl><FormLabel>Shape</FormLabel>
@@ -299,19 +359,32 @@ export function PlantElementEditor({ id }: { id: string }) {
           }}>
             <option value="ellipsoid">Ellipsoid volume</option>
             <option value="box">Box volume</option>
+            <option value="wedge">Wedge volume</option>
             <option value="leaf">Leaf cluster</option>
             <option value="mesh">GLB mesh</option>
           </Select>
         </FormControl>
         {element.kind === 'mesh'
           ? <FormControl isInvalid={!plantElementSchema.safeParse(element).success}><FormLabel>Project GLB path</FormLabel>
-              <Input value={element.path} placeholder="assets/leaf-cluster.glb" onChange={event => change({ ...element, path: event.target.value })} />
+              <HStack>
+                <Input value={element.path} placeholder="assets/leaf-cluster.glb" onChange={event => {
+                  setAssetError('');
+                  change({ ...element, path: event.target.value });
+                }} />
+                {projectPath && <Button onClick={() => {
+                  setAssetError('');
+                  void chooseProjectMesh(projectPath).then(path => {
+                    if (path && useEditorStore.getState().projectPath === projectPath)
+                      change(plantElementSchema.parse({ ...element, path }));
+                  }).catch(error => setAssetError(message(error)));
+                }}>Choose GLB</Button>}
+              </HStack>
+              {assetError && <Text role="alert">{assetError}</Text>}
             </FormControl>
           : <Dimensions value={element.size} onChange={size => change({ ...element, size })} />}
         {element.kind === 'leaf' && <FormControl><FormLabel>Foliage</FormLabel>
           <Input type="color" value={element.color} onChange={event => change({ ...element, color: event.target.value })} />
         </FormControl>}
       </VStack>
-    </DetailPanel>
   );
 }

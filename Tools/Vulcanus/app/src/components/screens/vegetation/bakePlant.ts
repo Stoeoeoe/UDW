@@ -14,9 +14,9 @@ export async function bakePlant(plant: Plant, canvas: HTMLCanvasElement, project
     if (useEditorStore.getState().projectPath !== projectPath) throw new Error('The project changed during the bake.');
   };
   assertProject();
-  const sheet = cropPlant(canvas, tileSize);
+  const sheet = cropPlant(canvas, tileSize, plant.spriteSize);
   const stem = resourceIdToFileStem(plant.id, editor.project!.idPrefix);
-  const spriteSheet = `assets/plants/${stem}.png`;
+  const spriteSheet = `assets/plants/${stem}_plant_tiles.png`;
   const tilesetId = `${plant.id}-plant-art`;
   const existing = editor.objects.find(object => object.id === plant.id);
   const existingTileset = editor.tilesets.get(tilesetId);
@@ -36,7 +36,7 @@ export async function bakePlant(plant: Plant, canvas: HTMLCanvasElement, project
   };
   const object: ObjectDefinition = {
     ...existing, formatVersion: 1, id: plant.id, name: existing?.name ?? plant.name,
-    tilesetId, tags: existing?.tags ?? ['nature'],
+    tilesetId, tags: existing?.tags ?? ['nature'], windPixels: plant.windPixels || undefined,
     tiles: Array.from({ length: rows }, (_, y) => ({ x: 0, y, tileIndex: y })),
   };
   const png = await new Promise<Blob>((resolve, reject) =>
@@ -44,7 +44,7 @@ export async function bakePlant(plant: Plant, canvas: HTMLCanvasElement, project
   assertProject();
   await fileSystem.saveProjectFile(spriteSheet, png);
   assertProject();
-  if (existingTileset) await editor.updateTileset(tilesetId, tileset);
+  if (existingTileset) await editor.updateTileset(tilesetId, tileset, true);
   else await editor.addTileset(tileset);
   assertProject();
   await editor.loadSprite(spriteSheet, png);

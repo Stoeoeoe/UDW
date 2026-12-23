@@ -95,4 +95,46 @@ describe('mapMigration', () => {
     expect(roundTripped.layers[0].objectInstances).toEqual(map.layers[0].objectInstances);
     expect(roundTripped.spatialPrimitives?.anchors).toEqual(map.spatialPrimitives!.anchors);
   });
+
+  it('round-trips outdoor rockPieces even without rockHeights and validates malformed entries', () => {
+    const map: Map = {
+      version: 1,
+      id: 'base:stacks',
+      name: 'Stacks',
+      width: 8,
+      height: 8,
+      baseTilesetId: 'base:village',
+      tilesetRefs: ['base:village'],
+      relief: {
+        levels: new Array(64).fill(-1),
+        slopes: new Array(64).fill(0),
+        ladders: [],
+        rockPieces: [
+          {
+            id: 'piece-1',
+            x: 3.5,
+            y: 4.25,
+            baseY: -0.5,
+            shape: 'stack',
+            rockTypeId: 'base:sea-boulder',
+            radius: 1.2,
+            height: 4.5,
+            rotation: 0.75,
+            seed: 42,
+          },
+        ],
+      },
+      layers: [],
+      entities: [],
+    };
+
+    const serialized = serializeMap(map);
+    const roundTripped = deserializeMap(serialized);
+    expect(roundTripped.relief?.rockHeights).toBeUndefined();
+    expect(roundTripped.relief?.rockPieces).toEqual(map.relief?.rockPieces);
+
+    const bad = structuredClone(serialized) as any;
+    bad.relief.rockPieces[0].radius = -1;
+    expect(() => deserializeMap(bad)).toThrow(/invalid rock piece/i);
+  });
 });

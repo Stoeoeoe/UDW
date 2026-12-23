@@ -22,6 +22,8 @@ import {
   OutdoorMap,
   Path,
   RoadPath,
+  RockPiece,
+  RockPieceShape,
   StampInstance,
   WaterData,
 } from '../types/schema';
@@ -29,7 +31,15 @@ import { createElevationLayer, validateMapRelief } from './mapElevation';
 import { validateMapFloors } from './mapFloors';
 import { decodeGroundWeights, encodeGroundWeights, type WireGroundWeights } from './groundWeights';
 import {
-  decodeRockHeights, decodeRockTypes, encodeRockHeights, encodeRockTypes, type WireRockHeights, type WireRockTypes,
+  decodeRockHeights,
+  decodeRockTypes,
+  decodeRockVegetation,
+  encodeRockHeights,
+  encodeRockTypes,
+  encodeRockVegetation,
+  type WireRockHeights,
+  type WireRockTypes,
+  type WireRockVegetation,
 } from './rockHeights';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
@@ -145,9 +155,10 @@ type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
   groundWeights?: WireGroundWeights;
 };
 
-type WireRelief = Omit<MapRelief, 'rockHeights' | 'rockTypes'> & {
+type WireRelief = Omit<MapRelief, 'rockHeights' | 'rockTypes' | 'rockVegetation'> & {
   rockHeights?: WireRockHeights;
   rockTypes?: WireRockTypes;
+  rockVegetation?: WireRockVegetation;
 };
 
 export type WireIndoorMap = Omit<IndoorMap, 'layers'> & { layers: WireLayer[] };
@@ -197,26 +208,87 @@ function roadToPath(road: RoadPath): Path {
   };
 }
 
+const ROCK_PIECE_SHAPES = new Set<RockPieceShape>(['stack', 'spire', 'boulder']);
+
+function validateRockPieces(pieces: unknown, mapId: string): RockPiece[] {
+  if (!Array.isArray(pieces)) throw new Error(`Map '${mapId}' has invalid rockPieces; expected an array.`);
+  const seen = new Set<string>();
+  return pieces.map((raw, index) => {
+    const piece = raw as Partial<RockPiece> | null;
+    if (
+      !piece ||
+      typeof piece.id !== 'string' ||
+      !piece.id.trim() ||
+      seen.has(piece.id) ||
+      typeof piece.rockTypeId !== 'string' ||
+      !piece.rockTypeId.includes(':') ||
+      !ROCK_PIECE_SHAPES.has(piece.shape as RockPieceShape) ||
+      !Number.isFinite(piece.x) ||
+      !Number.isFinite(piece.y) ||
+      !Number.isFinite(piece.baseY) ||
+      !Number.isFinite(piece.radius) || (piece.radius as number) <= 0 ||
+      !Number.isFinite(piece.height) || (piece.height as number) <= 0 ||
+      !Number.isFinite(piece.rotation) ||
+      !Number.isInteger(piece.seed)
+    ) {
+      throw new Error(`Map '${mapId}' has invalid rock piece at index ${index}.`);
+    }
+    seen.add(piece.id);
+    return {
+      id: piece.id,
+      x: piece.x as number,
+      y: piece.y as number,
+      baseY: piece.baseY as number,
+      shape: piece.shape as RockPieceShape,
+      rockTypeId: piece.rockTypeId,
+      radius: piece.radius as number,
+      height: piece.height as number,
+      rotation: piece.rotation as number,
+      seed: piece.seed as number,
+    };
+  });
+}
+
 function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
   if (!relief) return undefined;
-  const { rockHeights, rockTypes, ...ground } = relief;
-  return rockHeights?.some((height) => height > 0)
-    ? { ...ground, rockHeights: encodeRockHeights(rockHeights), rockTypes: encodeRockTypes(rockTypes!) }
-    : ground;
+  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...ground } = relief;
+  const hasRock = rockHeights?.some((height) => height > 0);
+  const hasVeg = rockVegetation?.some((value) => value !== 1);
+  const hasPieces = !!rockPieces && rockPieces.length > 0;
+  if (!hasRock && !hasPieces) return ground;
+  return {
+    ...ground,
+    ...(hasRock
+      ? {
+          rockHeights: encodeRockHeights(rockHeights!),
+          rockTypes: encodeRockTypes(rockTypes!),
+          ...(hasVeg ? { rockVegetation: encodeRockVegetation(rockVegetation!) } : {}),
+        }
+      : {}),
+    ...(hasPieces ? { rockPieces } : {}),
+  };
 }
 
 function decodeRelief(raw: WireRelief | undefined, width: number, height: number, id: string): MapRelief | undefined {
   if (!raw) return undefined;
-  const { rockHeights, rockTypes, ...rest } = raw;
+  const { rockHeights, rockTypes, rockVegetation, rockPieces, ...rest } = raw;
   if (!rockHeights !== !rockTypes) {
     throw new Error(`Map '${id}' needs rock types with its rock heights, and only then.`);
   }
   let relief: MapRelief;
   if (rockHeights) {
     const heights = decodeRockHeights(rockHeights, width, height, id);
-    relief = { ...rest, rockHeights: heights, rockTypes: decodeRockTypes(rockTypes!, heights, id) };
+    relief = {
+      ...rest,
+      rockHeights: heights,
+      rockTypes: decodeRockTypes(rockTypes!, heights, id),
+      ...(rockVegetation ? { rockVegetation: decodeRockVegetation(rockVegetation, width, height, id) } : {}),
+    };
   } else {
-    relief = rest;
+    relief = { ...rest };
+  }
+  if (rockPieces && rockPieces.length > 0) {
+    relief.rockPieces = validateRockPieces(rockPieces, id);
   }
   validateMapRelief(relief, width, height, id);
   return relief;

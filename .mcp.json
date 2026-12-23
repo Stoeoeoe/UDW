@@ -10,7 +10,7 @@
       "type": "stdio",
       "command": "node",
       "args": [
-        "C:/GameDev/UrdewValley/Tools/Vulcanus/app/scripts/vulcanus-mcp.mjs"
+        "./Tools/Vulcanus/app/scripts/vulcanus-mcp.mjs"
       ],
       "env": {}
     }

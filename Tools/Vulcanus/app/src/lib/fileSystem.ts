@@ -531,9 +531,9 @@ export class FileSystemManager {
     await window.ipcRenderer.invoke('blender:open', { projectPath: this.projectPath, relativePath });
   }
 
-  async selectAsset(kitManifestOnly = false): Promise<string | null> {
+  async selectAsset(mode: boolean | 'glb' = false): Promise<string | null> {
     if (this.isElectron()) {
-      return await window.ipcRenderer.invoke('app:select-asset', kitManifestOnly);
+      return await window.ipcRenderer.invoke('app:select-asset', mode);
     }
     return null; // Browser should use standard <input type="file">
   }

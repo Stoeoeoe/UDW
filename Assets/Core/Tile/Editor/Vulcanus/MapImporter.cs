@@ -178,7 +178,8 @@ namespace Core.Tile.Editor.Vulcanus
                 if (dto.Relief != null) ImportRelief(mapComponent, dto.Relief, mapId, width, height);
                 else mapComponent.SetRelief(new int[width * height], new TileSlope[width * height], Array.Empty<Vector2Int>());
 
-                if (dto.Relief?.RockHeights != null) mapComponent.SetRock(LoadRock(ctx, mapId));
+                if (dto.Relief?.RockHeights != null || (dto.Relief?.RockPieces != null && dto.Relief.RockPieces.HasValues))
+                    mapComponent.SetRock(LoadRock(ctx, mapId));
 
                 var stylePath = AssetDatabase.GetAssetPath(terrainStyle);
                 foreach (var dependency in AssetDatabase.GetDependencies(stylePath))

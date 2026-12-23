@@ -38,14 +38,13 @@ import {
   roadStyles,
 } from '../../../lib/islandTrailEndpoints';
 import { runEditorHistoryCommand } from '../../../store/useEditorStore';
-import { GraphCanvas } from '../../common/graph/GraphCanvas';
+import { FitGraphOnOpen, GraphCanvas } from '../../common/graph/GraphCanvas';
 import { GraphEditorShell } from '../../common/graph/GraphEditorShell';
 import { GraphDeleteButton } from '../../common/graph/GraphEditorToolbar';
 import { GraphNodeFrame } from '../../common/graph/GraphNodeFrame';
 import { useGraphEditor } from '../../common/graph/useGraphEditor';
 import { FieldLabel } from '../../common/Typography';
 import { islandFeatureTitle } from './IslandCompositionCanvas';
-import { FitIslandCanvas } from './IslandGenerationCanvas';
 
 type ViewNode = Node<{ title: string; source: string; color?: string }, 'road-anchor'>;
 const segmentNodeId = (id: string) => `segment:${id}`;
@@ -611,7 +610,7 @@ function RoadNetworkWorkspace({
           else editor.setSelectedEdges(new Set([roadConnectionKey(link)]));
         }}
       >
-        <FitIslandCanvas />
+        <FitGraphOnOpen />
       </GraphCanvas>
     </GraphEditorShell>
   );

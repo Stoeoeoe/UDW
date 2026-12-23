@@ -601,7 +601,7 @@ namespace Core.Tile.Editor
         // Two lakes side by side on a 2x2 tile map: A is pixels x 4..15 and B x 16..27, both y 2..21 (top-down).
         private static JObject TwoLakes(bool aFreshwater = true) => DrawnLayer(
             DrawnMask(32, (x, y) => y is >= 2 and <= 21 ? (x is >= 4 and <= 15 ? 1 : x is >= 16 and <= 27 ? 2 : 0) : 0),
-            DrawnBody("a", aFreshwater), DrawnBody("b"));
+            DrawnBody("a", aFreshwater, aFreshwater ? "Lake_1" : "Ocean_1"), DrawnBody("b", false, "Ocean_1"));
 
         [Test]
         public void DrawnWaterBodiesImportAsSeparateBodiesWithPixelAccurateShoresAndCellGameplay()

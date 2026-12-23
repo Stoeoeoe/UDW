@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Box, Button, Flex, Input, Select, SimpleGrid, Stack, Tab, TabList, TabPanel, TabPanels, Tabs, Text } from '@chakra-ui/react';
+import { Box, Button, Checkbox, Flex, Input, Select, SimpleGrid, Stack, Tab, TabList, TabPanel, TabPanels, Tabs, Text } from '@chakra-ui/react';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import type { Footsteps, Palette, Scatter, Surface, Transition, Variation } from '../../../lib/terrainPalette';
 import { TerrainAudio, TerrainStrip } from './TerrainAssets';

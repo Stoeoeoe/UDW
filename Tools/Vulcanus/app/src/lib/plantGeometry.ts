@@ -2,17 +2,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fileSystem } from './fileSystem';
 import { randomStream } from './islandGeography';
-import { plantSchema, type Plant, type PlantElement } from './plants';
+import { isPlantVolume, plantSchema, type Plant, type PlantElement, type PlantVolumeElement } from './plants';
 
 type Volume = { bounds: THREE.Box3; contains: (point: THREE.Vector3) => boolean };
 
 export function plantVolume(
-  element: Extract<PlantElement, { kind: 'ellipsoid' | 'box' }>,
+  element: PlantVolumeElement,
   center: [number, number, number],
 ): Volume {
   const midpoint = new THREE.Vector3(...center);
   const radius = new THREE.Vector3(...element.size).multiplyScalar(0.5);
   const bounds = new THREE.Box3(midpoint.clone().sub(radius), midpoint.clone().add(radius));
+  if (element.kind === 'wedge') {
+    return {
+      bounds,
+      contains: point => bounds.containsPoint(point) &&
+        Math.abs(point.x - midpoint.x) <= (point.y - bounds.min.y) * radius.x / element.size[1],
+    };
+  }
   return {
     bounds,
     contains: element.kind === 'box'
@@ -70,7 +77,7 @@ export async function buildPlant(source: Plant, elements: readonly PlantElement[
     switch (node.kind) {
       case 'volume': {
         const entry = element(node.element);
-        if (entry.kind !== 'box' && entry.kind !== 'ellipsoid') throw new Error(`${entry.name} is not a solid volume.`);
+        if (!isPlantVolume(entry)) throw new Error(`${entry.name} is not a solid volume.`);
         return plantVolume(entry, node.center);
       }
       case 'difference': {

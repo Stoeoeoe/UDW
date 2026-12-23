@@ -136,13 +136,47 @@ export interface RockGround {
  * draw the painted ground as if it ran on behind the rock, for the rock's foot, to 4 to draw where plants are, in red, or
  * to 5 to draw the colours without them.
  */
+export interface RockVegetation {
+  /** Per-cell override at 4×4 cells per tile, row-major from north-west: 0 cleared, 1 natural, 2 lush. */
+  values: readonly number[];
+  width: number;
+  height: number;
+}
+
 export function rockMaterials(rock: RockSurface, details: readonly THREE.Texture[], light: GameLight | null,
-  ground: RockGround | null) {
-  return rock.types.map((type, t) => rockMaterial(type, rock.rocks[t], t, t === rock.types.length - 1, details[t], light, ground));
+  ground: RockGround | null, vegetation: RockVegetation | null = null) {
+  const vegTex = vegetation ? makeVegetationTexture(vegetation) : null;
+  const vegSize = vegetation ? { width: vegetation.width, height: vegetation.height } : null;
+  return rock.types.map((type, t) => rockMaterial(type, rock.rocks[t], t, t === rock.types.length - 1, details[t], light, ground, vegTex, vegSize));
+}
+
+function makeVegetationTexture(veg: RockVegetation): THREE.DataTexture {
+  const cellsWide = veg.width * 4;
+  const cellsHigh = veg.height * 4;
+  const rgba = new Uint8Array(cellsWide * cellsHigh * 4);
+  for (let cy = 0; cy < cellsHigh; cy++) {
+    // Texture row 0 is south so UV (x / width, north / height) aligns directly.
+    const srcRow = (cellsHigh - 1 - cy) * cellsWide;
+    const dstRow = cy * cellsWide;
+    for (let cx = 0; cx < cellsWide; cx++) {
+      const v = veg.values[srcRow + cx] ?? 1;
+      const byte = v === 0 ? 0 : v === 2 ? 255 : 128;
+      const at = (dstRow + cx) * 4;
+      rgba[at] = byte;
+      rgba[at + 1] = byte;
+      rgba[at + 2] = byte;
+      rgba[at + 3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(rgba, cellsWide, cellsHigh, THREE.RGBAFormat);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index: number, last: boolean, detail: THREE.Texture, light: GameLight | null,
-  ground: RockGround | null) {
+  ground: RockGround | null, vegetationMap: THREE.DataTexture | null, vegetationSize: { width: number; height: number } | null) {
   const ramp = type.ramp.map((hex) => new THREE.Color(hex));
   const plantRamp = type.plantRamp.map((hex) => new THREE.Color(hex));
   const away = new THREE.Color(light?.awayTint ?? '#ffffff');
@@ -191,7 +225,9 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       lit: { value: light ? 1 : 0 },
       groundTops: { value: ground ? 1 : 0 },
       groundMap: { value: ground?.texture ?? null },
-      mapSize: { value: new THREE.Vector2(ground?.width ?? 1, ground?.height ?? 1) },
+      hasVegetation: { value: vegetationMap ? 1 : 0 },
+      vegetationMap: { value: vegetationMap },
+      mapSize: { value: new THREE.Vector2(ground?.width ?? vegetationSize?.width ?? 1, ground?.height ?? vegetationSize?.height ?? 1) },
     },
     side: THREE.DoubleSide,
     vertexShader: `
@@ -240,6 +276,8 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
       uniform float lit;
       uniform float groundTops;
       uniform sampler2D groundMap;
+      uniform float hasVegetation;
+      uniform sampler2D vegetationMap;
       uniform vec2 mapSize;
       uniform vec2 blockSize;
       varying vec3 vPosition;
@@ -586,6 +624,11 @@ function rockMaterial(type: RockType, rocks: RockSurface['rocks'][number], index
           crust = lichenAt(rock.xy, halfWidth, across, below);
           float lush = hash(blockMiddle(cap, vec2(56.0, 44.0), 127.0).xy) < 0.45 ? 1.0 + 1.5 * plantGathering : 1.0 - 0.95 * plantGathering;
           lush *= rockGrowth;
+          if (hasVegetation > 0.5) {
+            float veg = texture2D(vegetationMap, vec2(vPosition.x, vAbove - vPosition.z) / mapSize).r;
+            if (veg < 0.25) lush = 0.0;
+            else if (veg > 0.75) lush = max(lush, 3.0);
+          }
           float inside = plantsAt(rock.xy, halfWidth, lush, across, below);
           if (pass > 4.5) inside = 0.0;
           if (inside > 0.0) {

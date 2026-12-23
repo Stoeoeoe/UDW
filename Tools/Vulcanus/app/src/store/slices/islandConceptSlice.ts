@@ -95,10 +95,10 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
     });
   }
   const store = (state: IslandConceptSlice, entry: Concept) => {
-    if ('intent' in entry) state.islandSpecifications = upsert(state.islandSpecifications, entry);
-    else if ('placement' in entry) state.islandElements = upsert(state.islandElements, entry);
+    if ('kind' in entry) state.plantElements = upsert(state.plantElements, entry);
+    else if ('intent' in entry) state.islandSpecifications = upsert(state.islandSpecifications, entry);
     else if ('nodes' in entry) state.plants = upsert(state.plants, entry);
-    else state.plantElements = upsert(state.plantElements, entry);
+    else state.islandElements = upsert(state.islandElements, entry);
   };
   return {
     islandElements: [],

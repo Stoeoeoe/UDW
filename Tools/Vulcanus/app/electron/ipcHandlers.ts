@@ -289,13 +289,16 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     return data; // Electron will serialize this as a Buffer/Uint8Array
   });
 
-  ipcMain.handle('app:select-asset', async (_event, kitManifestOnly?: boolean) => {
+  ipcMain.handle('app:select-asset', async (_event, mode?: boolean | 'glb') => {
     if (!win) return null;
+    const asset = mode === 'glb'
+      ? { title: 'Select GLB Mesh', name: 'GLB meshes', extensions: ['glb'] }
+      : mode
+        ? { title: 'Select Building Kit', name: 'Building kit manifests', extensions: ['json'] }
+        : { title: 'Select Sprite Asset', name: 'Sprites', extensions: ['png', 'jpg', 'jpeg', 'ase', 'aseprite'] };
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: kitManifestOnly ? 'Select Building Kit' : 'Select Sprite Asset',
-      filters: kitManifestOnly
-        ? [{ name: 'Building kit manifests', extensions: ['json'] }]
-        : [{ name: 'Sprites', extensions: ['png', 'jpg', 'jpeg', 'ase', 'aseprite'] }],
+      title: asset.title,
+      filters: [{ name: asset.name, extensions: asset.extensions }],
       properties: ['openFile'],
     });
 

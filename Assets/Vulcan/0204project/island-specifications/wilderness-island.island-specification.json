@@ -3,8 +3,8 @@
   "id": "base:wilderness-island",
   "name": "Wilderness Island",
   "intent": {
-    "width": 48,
-    "height": 36,
+    "width": 60,
+    "height": 60,
     "geography": {
       "climate": "temperate",
       "relief": 2,
@@ -14,7 +14,7 @@
         "min": 2,
         "max": 6
       },
-      "sandyLowland": false
+      "sandyLowland": true
     },
     "landforms": [
       {
@@ -31,7 +31,7 @@
           "min": 45,
           "max": 65
         },
-        "height": 2,
+        "height": 1,
         "steepness": 1.4
       }
     ],
@@ -51,8 +51,8 @@
     ],
     "featurePositions": {
       "huge_stone": {
-        "x": 236.39015216227017,
-        "y": 442.6301358571641
+        "x": 255.0683866955339,
+        "y": 576.4908166788873
       },
       "forage": {
         "x": 308.52300242130747,
@@ -63,8 +63,24 @@
         "y": 415.52654258763
       },
       "single_building": {
-        "x": 742.438463736978,
-        "y": 372.15069923043467
+        "x": 631.666432679904,
+        "y": 385.4399928145166
+      },
+      "suzanne": {
+        "x": 263.53916774454314,
+        "y": 166.65220683342037
+      },
+      "pond": {
+        "x": -76.26945767749348,
+        "y": 194.66955863331594
+      },
+      "bushes": {
+        "x": 202.83490551143606,
+        "y": 417.3564690665274
+      },
+      "landing": {
+        "x": -15.565195444386418,
+        "y": -1.5565195444386433
       }
     },
     "requests": [
@@ -275,14 +291,17 @@
       {
         "id": "trees",
         "definition": "base:wilderness-pine",
+        "tags": [
+          "cypress"
+        ],
         "count": {
           "allowed": {
-            "min": 12,
-            "max": 22
+            "min": 4,
+            "max": 8
           },
           "desired": {
-            "min": 18,
-            "max": 22
+            "min": 4,
+            "max": 8
           }
         },
         "placement": {
@@ -298,7 +317,7 @@
             "id": "pine-spacing",
             "kind": "separation",
             "target": {
-              "tag": "tree"
+              "tag": "cypress"
             },
             "bounds": {
               "allowed": {
@@ -375,8 +394,8 @@
         "definition": "base:single_building",
         "count": {
           "allowed": {
-            "min": 1,
-            "max": 1
+            "min": 0,
+            "max": 0
           }
         },
         "placement": {

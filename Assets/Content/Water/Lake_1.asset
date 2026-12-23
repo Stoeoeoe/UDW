@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Lake_1
   m_EditorClassIdentifier: Assembly-CSharp::Core.Tile.Water.WaterProfile
   material: {fileID: 2100000, guid: 8a8d7f18ef894b2ab376bcc659cbd40c, type: 2}
+  isFreshwater: 1
   deepColor: {r: 0.11764706, g: 0.22745098, b: 0.2901961, a: 1}
   baseColor: {r: 0.17254902, g: 0.3019608, b: 0.34901962, a: 1}
   waveColor: {r: 0.21960784, g: 0.36078432, b: 0.40784314, a: 1}

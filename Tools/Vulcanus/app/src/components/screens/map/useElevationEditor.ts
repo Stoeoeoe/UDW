@@ -14,6 +14,7 @@ import {
 import { CELLS_PER_TILE } from '../../../lib/groundWeights';
 import {
   brushRockHeights,
+  brushRockVegetation,
   groundTexels,
   levelRockHeights,
   smoothRockHeights,
@@ -147,7 +148,7 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       const current = state.currentMap;
       const selected = current?.layers.find((item) => item.id === state.selectedLayerId);
       if (!current || selected?.kind !== 'elevation') return false;
-      if (secondary && state.activeTool !== 'elevationMountain') return false;
+      if (secondary && state.activeTool !== 'elevationMountain' && state.activeTool !== 'elevationVegetation') return false;
       const { width, height, relief } = current;
       const cell = toCell(world, width, height);
       if (!cell || !relief || !selected.visible || selected.locked) return true;
@@ -163,6 +164,53 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
         case 'elevationBrush': {
           const level = state.elevationLevel;
           startStroke((target, from, to) => paintElevation(target, width, height, from, to, radius, level));
+          break;
+        }
+        case 'elevationVegetation': {
+          if (!next.rockHeights) {
+            toast({ title: 'Paint some rock first before adding or removing vegetation.', status: 'info', duration: 2200 });
+            break;
+          }
+          const cells = width * height * CELLS_PER_TILE ** 2;
+          const cellsWide = width * CELLS_PER_TILE;
+          const veg = next.rockVegetation ?? (next.rockVegetation = new Array<number>(cells).fill(1));
+          const ground = groundTexels(next, width, height);
+          const heights = next.rockHeights;
+          const value: 0 | 2 = secondary ? 0 : 2;
+          const paintVeg = (worldPos: Point) => {
+            const { mountainRadius, mountainHardness } = useEditorStore.getState();
+            const cellSize = tileSize / CELLS_PER_TILE;
+            const brush = {
+              centre: { x: worldPos.x / cellSize, y: worldPos.y / cellSize },
+              radius: mountainRadius * CELLS_PER_TILE,
+              hardness: mountainHardness,
+            };
+            return brushRockVegetation(veg, heights, ground, cellsWide, brush, value);
+          };
+          const changed = paintVeg(world);
+          const growth: Growth = {
+            world,
+            exact: new Float32Array(0),
+            ground,
+            lower: secondary,
+            time: performance.now(),
+            frame: 0,
+          };
+          const draft: Stroke = {
+            mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: cell,
+            paint: () => false, changed, growth,
+          };
+          stroke.current = draft;
+          if (changed) setPreview(next);
+          const tick = () => {
+            if (stroke.current !== draft) return;
+            if (paintVeg(growth.world)) {
+              draft.changed = true;
+              setPreview(next);
+            }
+            growth.frame = requestAnimationFrame(tick);
+          };
+          growth.frame = requestAnimationFrame(tick);
           break;
         }
         case 'elevationMountain':

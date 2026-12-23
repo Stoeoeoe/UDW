@@ -20,6 +20,22 @@
       "minimum": 0,
       "maximum": 2147483647
     },
+    "spriteSize": {
+      "description": "Native-pixel frame the plant is scaled to fit before baking. The bake rounds its height up to whole map tiles.",
+      "type": "object",
+      "required": ["width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 4 },
+        "height": { "type": "integer", "minimum": 4 }
+      }
+    },
+    "windPixels": {
+      "description": "Maximum whole-pixel tip bend in a gust. Omit or use zero for still plants.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
     "nodes": {
       "maxItems": 40,
       "type": "array",

@@ -22,6 +22,8 @@ namespace Core.Tile.Editor.Vulcanus
         public static void ImportObject(AssetImportContext ctx)
         {
             var dto = VulcanusSchema.Read<ObjectDto>(ctx);
+            if (dto.WindPixels > 0 && dto.Tiles.Count == 0)
+                throw new InvalidOperationException($"Wind on '{dto.Id}' requires artwork.");
             var projectAssetPath = VulcanusImportHelpers.FindProjectAssetPath(ctx.assetPath);
             if (!VulcanusImportHelpers.BuildTilesetIndex(ctx.assetPath, projectAssetPath).TryGetValue(dto.TilesetId, out var tilesetPath))
                 throw new InvalidOperationException($"Object '{dto.Id}' references missing tileset '{dto.TilesetId}'.");
@@ -53,7 +55,14 @@ namespace Core.Tile.Editor.Vulcanus
                     if (tiles.Any(t => tileset.TryGetTile(t.tileIndex, out var tile) && tile.SeasonSprite(season)))
                         seasonSprites[(int)season] = BakeSprite(ctx, tiles, tileset, tile => tile.SeasonSprite(season) ?? tile.sprite,
                             minX, maxY, widthTiles, heightTiles, $"{dto.Name}_{season}");
-                if (seasonSprites.Any(seasonSprite => seasonSprite))
+                if (dto.WindPixels > 0)
+                {
+                    if (seasonSprites.Any(seasonSprite => seasonSprite))
+                        throw new InvalidOperationException($"'{dto.Id}' cannot use both seasonal sprites and wind poses.");
+                    prefab.AddComponent<CanopyWindSprite>().Configure(prefab.GetComponent<SpriteRenderer>(),
+                        BakeWindPoses(ctx, sprite, dto.WindPixels));
+                }
+                else if (seasonSprites.Any(seasonSprite => seasonSprite))
                     prefab.AddComponent<SeasonalSprite>().Configure(prefab.GetComponent<SpriteRenderer>(), seasonSprites);
                 if (dto.Light != null)
                     AddLight(prefab, dto.Light, minX, maxY, widthTiles, tileset.TileSize);
@@ -77,6 +86,46 @@ namespace Core.Tile.Editor.Vulcanus
             child.transform.SetParent(prefab.transform, false);
             child.transform.localPosition = new Vector3(light.X / tileSize - minX - widthTiles * 0.5f, 0, 0);
             child.GetComponent<PixelLight>().Configure(color, light.Radius, maxY + 1 - light.Y / tileSize);
+        }
+
+        private static Sprite[] BakeWindPoses(AssetImportContext ctx, Sprite still, int tipPixels)
+        {
+            var source = still.texture.GetPixels32();
+            var width = still.texture.width;
+            var height = still.texture.height;
+            var lastVisible = Array.FindLastIndex(source, pixel => pixel.a != 0);
+            if (lastVisible < 0)
+                throw new InvalidOperationException($"Wind requires visible pixels in '{still.name}'.");
+
+            var top = lastVisible / width;
+            var pinned = Mathf.Min((int)still.pixelsPerUnit / 2, top / 3);
+            var poseWidth = width + tipPixels * 2;
+            var stride = poseWidth * tipPixels;
+            var atlas = new Texture2D(stride, height, TextureFormat.RGBA32, false)
+                { filterMode = FilterMode.Point, name = still.name + "Wind" };
+            var pixels = new Color32[stride * height];
+            var poses = new Sprite[tipPixels + 1];
+            poses[0] = still;
+            for (var bend = 1; bend <= tipPixels; bend++)
+                for (var y = 0; y <= top; y++)
+                {
+                    // Leave the foot and contact shadow in place. The upper crown bends farther than the lower branches.
+                    var fraction = Mathf.Max(0, y - pinned) / (float)Mathf.Max(1, top - pinned);
+                    var offset = Mathf.FloorToInt(bend * fraction * fraction + 0.5f);
+                    Array.Copy(source, y * width, pixels, y * stride + (bend - 1) * poseWidth + tipPixels + offset, width);
+                }
+            atlas.SetPixels32(pixels);
+            atlas.Apply();
+            ctx.AddObjectToAsset(atlas.name, atlas);
+            for (var bend = 1; bend <= tipPixels; bend++)
+            {
+                var rect = new Rect((bend - 1) * poseWidth, 0, poseWidth, height);
+                var pose = Sprite.Create(atlas, rect, new Vector2(0.5f, 0), still.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+                pose.name = $"{still.name}Wind{bend}";
+                ctx.AddObjectToAsset(pose.name, pose);
+                poses[bend] = pose;
+            }
+            return poses;
         }
 
         // Copies the sprites that pick chooses for the object's tiles into one texture, with the pivot at the

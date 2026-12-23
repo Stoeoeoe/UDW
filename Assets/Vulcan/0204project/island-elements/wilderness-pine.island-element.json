@@ -1,8 +1,9 @@
 {
+  "$schema": "../../../../Schemas/island-element.schema.json",
   "id": "base:wilderness-pine",
   "name": "Wild pine",
   "tags": [
-    "tree"
+    "pine"
   ],
   "placement": {
     "kind": "population",
@@ -13,6 +14,5 @@
       "kind": "object",
       "id": "base:tree"
     }
-  },
-  "$schema": "../../../../Schemas/island-element.schema.json"
+  }
 }

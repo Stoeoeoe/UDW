@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   ButtonGroup,
-  Checkbox,
   Circle,
   Flex,
   HStack,
@@ -23,6 +22,8 @@ import { useEditorStore } from '../../../../store/useEditorStore';
 import { useTerrainStore } from '../../../../store/useTerrainStore';
 import { MAX_ELEVATION_LEVEL, type RampDirection } from '../../../../lib/mapElevation';
 import { MAX_ROCK_HEIGHT, TEXELS_PER_TILE } from '../../../../lib/rockHeights';
+import { ROCK_PIECE_DEFAULTS } from '../../../../lib/rockPieces';
+import type { RockPiece, RockPieceShape } from '../../../../types/schema';
 import {
   createWaterBody,
   getWaterTypeOptions,
@@ -158,24 +159,250 @@ const RockControls: React.FC = () => {
   const rockTypes = useTerrainStore((state) => state.palette?.rockTypes);
   const rockType = useEditorStore((state) => state.mountainRockType) ?? rockTypes?.[0]?.id;
   const setRockType = useEditorStore((state) => state.setMountainRockType);
+  const currentMap = useEditorStore((state) => state.currentMap);
+  const commitElevation = useEditorStore((state) => state.commitElevation);
+  const rockPieceShape = useEditorStore((state) => state.rockPieceShape);
+  const rockPieceRadius = useEditorStore((state) => state.rockPieceRadius);
+  const rockPieceHeight = useEditorStore((state) => state.rockPieceHeight);
+  const rockPieceRotation = useEditorStore((state) => state.rockPieceRotation);
+  const rockPieceSeed = useEditorStore((state) => state.rockPieceSeed);
+  const selectedRockPieceId = useEditorStore((state) => state.selectedRockPieceId);
+  const setRockPieceShape = useEditorStore((state) => state.setRockPieceShape);
+  const setRockPieceRadius = useEditorStore((state) => state.setRockPieceRadius);
+  const setRockPieceHeight = useEditorStore((state) => state.setRockPieceHeight);
+  const setRockPieceRotation = useEditorStore((state) => state.setRockPieceRotation);
+  const setRockPieceSeed = useEditorStore((state) => state.setRockPieceSeed);
+  const setSelectedRockPieceId = useEditorStore((state) => state.setSelectedRockPieceId);
+
+  const elevationLayer = currentMap?.layers.find((entry) => entry.kind === 'elevation');
+  const pieces = currentMap?.relief?.rockPieces ?? [];
+  const selectedPiece = activeTool === 'elevationPiece' ? pieces.find((p) => p.id === selectedRockPieceId) ?? null : null;
+
+  const updateSelectedPiece = (patch: Partial<RockPiece>) => {
+    if (!currentMap?.relief || !elevationLayer || !selectedPiece) return;
+    const next = structuredClone(currentMap.relief);
+    next.rockPieces = (next.rockPieces ?? []).map((entry) =>
+      entry.id === selectedPiece.id ? { ...entry, ...patch } : entry,
+    );
+    commitElevation(currentMap.id, elevationLayer.id, currentMap.relief, next);
+  };
+
+  const deleteSelectedPiece = () => {
+    if (!currentMap?.relief || !elevationLayer || !selectedPiece) return;
+    const next = structuredClone(currentMap.relief);
+    next.rockPieces = (next.rockPieces ?? []).filter((entry) => entry.id !== selectedPiece.id);
+    commitElevation(currentMap.id, elevationLayer.id, currentMap.relief, next);
+    setSelectedRockPieceId(null);
+  };
+
+  const activePieceShape: RockPieceShape = selectedPiece?.shape ?? rockPieceShape;
+  const activePieceType = selectedPiece?.rockTypeId ?? rockType;
+  const activePieceRadius = selectedPiece?.radius ?? rockPieceRadius;
+  const activePieceHeight = selectedPiece?.height ?? rockPieceHeight;
+  const activePieceRotation = selectedPiece?.rotation ?? rockPieceRotation;
+  const activePieceSeed = selectedPiece?.seed ?? rockPieceSeed;
 
   return (
     <VStack align="stretch" spacing={3}>
-      <ButtonGroup size="xs" isAttached w="full">
-        <Button flex={1} isActive={activeTool === 'elevationMountain'} onClick={() => setActiveTool('elevationMountain')}>
+      <SimpleGrid columns={3} spacing={1}>
+        <Button size="xs" isActive={activeTool === 'elevationMountain'} onClick={() => setActiveTool('elevationMountain')}>
           Raise
         </Button>
-        <Button flex={1} isActive={activeTool === 'elevationFlatten'} onClick={() => setActiveTool('elevationFlatten')}>
+        <Button size="xs" isActive={activeTool === 'elevationFlatten'} onClick={() => setActiveTool('elevationFlatten')}>
           Flatten
         </Button>
-        <Button flex={1} isActive={activeTool === 'elevationSetLevel'} onClick={() => setActiveTool('elevationSetLevel')}>
+        <Button size="xs" isActive={activeTool === 'elevationSetLevel'} onClick={() => setActiveTool('elevationSetLevel')}>
           Set
         </Button>
-        <Button flex={1} isActive={activeTool === 'elevationSmooth'} onClick={() => setActiveTool('elevationSmooth')}>
+        <Button size="xs" isActive={activeTool === 'elevationSmooth'} onClick={() => setActiveTool('elevationSmooth')}>
           Smooth
         </Button>
-      </ButtonGroup>
+        <Button
+          size="xs"
+          isActive={activeTool === 'elevationVegetation'}
+          colorScheme={activeTool === 'elevationVegetation' ? 'green' : undefined}
+          onClick={() => setActiveTool('elevationVegetation')}
+        >
+          Veg
+        </Button>
+        <Button
+          size="xs"
+          isActive={activeTool === 'elevationPiece'}
+          colorScheme={activeTool === 'elevationPiece' ? 'teal' : undefined}
+          onClick={() => setActiveTool('elevationPiece')}
+        >
+          Piece
+        </Button>
+      </SimpleGrid>
 
+      {activeTool === 'elevationPiece' ? (
+        <VStack align="stretch" spacing={3}>
+          {selectedPiece && (
+            <HStack justify="space-between" bg="whiteAlpha.100" px={2} py={1.5} rounded="md">
+              <Text fontSize="10px" fontWeight="bold" color="teal.300" textTransform="uppercase">
+                Selected piece
+              </Text>
+              <HStack spacing={1}>
+                <Button size="xs" variant="ghost" onClick={() => setSelectedRockPieceId(null)}>
+                  Done
+                </Button>
+                <IconButton
+                  aria-label="Delete rock piece"
+                  icon={<DeleteIcon />}
+                  size="xs"
+                  variant="ghost"
+                  colorScheme="red"
+                  onClick={deleteSelectedPiece}
+                />
+              </HStack>
+            </HStack>
+          )}
+
+          <Box>
+            <Text fontSize="10px" color="gray.400" mb={1} textTransform="uppercase" fontWeight="bold">
+              Shape
+            </Text>
+            <ButtonGroup size="xs" isAttached w="full">
+              {(['stack', 'spire', 'boulder'] as const).map((shape) => (
+                <Button
+                  key={shape}
+                  flex={1}
+                  isActive={activePieceShape === shape}
+                  textTransform="capitalize"
+                  onClick={() => {
+                    if (selectedPiece) {
+                      updateSelectedPiece({ shape });
+                    } else {
+                      setRockPieceShape(shape);
+                      setRockPieceRadius(ROCK_PIECE_DEFAULTS[shape].radius);
+                      setRockPieceHeight(ROCK_PIECE_DEFAULTS[shape].height);
+                    }
+                  }}
+                >
+                  {shape}
+                </Button>
+              ))}
+            </ButtonGroup>
+          </Box>
+
+          {rockTypes && rockTypes.length > 0 && (
+            <Box>
+              <Text fontSize="10px" color="gray.400" mb={1.5} textTransform="uppercase" fontWeight="bold">
+                Rock type
+              </Text>
+              <SimpleGrid columns={2} spacing={1.5}>
+                {rockTypes.map((type) => {
+                  const active = type.id === activePieceType;
+                  const gradient = `linear-gradient(135deg, ${type.ramp[type.ramp.length - 1]}, ${type.ramp[0]})`;
+                  return (
+                    <Button
+                      key={type.id}
+                      h="auto"
+                      p={1.5}
+                      variant="ghost"
+                      flexDirection="column"
+                      alignItems="stretch"
+                      gap={1}
+                      border="1px solid"
+                      borderColor={active ? 'teal.400' : 'editorShellBorder'}
+                      bg={active ? 'whiteAlpha.200' : 'gray.800'}
+                      onClick={() => {
+                        if (selectedPiece) updateSelectedPiece({ rockTypeId: type.id });
+                        else setRockType(type.id);
+                      }}
+                    >
+                      <Box h="16px" w="full" rounded="sm" bg={gradient} border="1px solid" borderColor={type.outline} />
+                      <Text fontSize="10px" noOfLines={1} textAlign="center">
+                        {type.name}
+                      </Text>
+                    </Button>
+                  );
+                })}
+              </SimpleGrid>
+            </Box>
+          )}
+
+          <BrushSlider
+            label="Radius"
+            value={activePieceRadius}
+            min={0.3}
+            max={6}
+            step={0.05}
+            display={`${activePieceRadius.toFixed(2)} t`}
+            onChange={(value) => {
+              if (selectedPiece) updateSelectedPiece({ radius: value });
+              else setRockPieceRadius(value);
+            }}
+          />
+          <BrushSlider
+            label="Height"
+            value={activePieceHeight}
+            min={0.5}
+            max={12}
+            step={0.1}
+            display={`${activePieceHeight.toFixed(1)} t`}
+            onChange={(value) => {
+              if (selectedPiece) updateSelectedPiece({ height: value });
+              else setRockPieceHeight(value);
+            }}
+          />
+          <BrushSlider
+            label="Rotation"
+            value={Math.round((activePieceRotation * 180) / Math.PI)}
+            min={0}
+            max={360}
+            step={5}
+            display={`${Math.round((activePieceRotation * 180) / Math.PI)}°`}
+            onChange={(deg) => {
+              const rad = (deg * Math.PI) / 180;
+              if (selectedPiece) updateSelectedPiece({ rotation: rad });
+              else setRockPieceRotation(rad);
+            }}
+          />
+
+          <HStack justify="space-between">
+            <Text fontSize="10px" color="gray.400" textTransform="uppercase" fontWeight="bold">
+              Seed
+            </Text>
+            <HStack spacing={1}>
+              <Input
+                size="xs"
+                w="72px"
+                bg="gray.800"
+                type="number"
+                value={activePieceSeed}
+                onChange={(e) => {
+                  const seed = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                  if (selectedPiece) updateSelectedPiece({ seed });
+                  else setRockPieceSeed(seed);
+                }}
+              />
+              <Button
+                size="xs"
+                onClick={() => {
+                  const seed = Math.floor(Math.random() * 10000);
+                  if (selectedPiece) updateSelectedPiece({ seed });
+                  else setRockPieceSeed(seed);
+                }}
+              >
+                Roll
+              </Button>
+            </HStack>
+          </HStack>
+
+          <Text fontSize="10px" color="gray.500" fontStyle="italic">
+            {selectedPiece
+              ? 'Drag to move · Right-click deletes · Click empty area when done.'
+              : 'Click ocean or land to place · Click an existing piece to edit · Right-click deletes.'}
+          </Text>
+          {pieces.length > 0 && (
+            <Text fontSize="10px" color="gray.400">
+              {pieces.length} {pieces.length === 1 ? 'piece' : 'pieces'} on map
+            </Text>
+          )}
+        </VStack>
+      ) : (
+        <>
       {(activeTool === 'elevationMountain' || activeTool === 'elevationSetLevel') && rockTypes && rockTypes.length > 0 && (
         <Box>
           <Text fontSize="10px" color="gray.400" mb={1.5} textTransform="uppercase" fontWeight="bold">
@@ -231,15 +458,17 @@ const RockControls: React.FC = () => {
         display={`${radius.toFixed(1)} t`}
         onChange={setRadius}
       />
-      <BrushSlider
-        label="Strength"
-        value={strength}
-        min={0.05}
-        max={1}
-        step={0.05}
-        display={`${Math.round(strength * 100)}%`}
-        onChange={setStrength}
-      />
+      {activeTool !== 'elevationVegetation' && (
+        <BrushSlider
+          label="Strength"
+          value={strength}
+          min={0.05}
+          max={1}
+          step={0.05}
+          display={`${Math.round(strength * 100)}%`}
+          onChange={setStrength}
+        />
+      )}
       <BrushSlider
         label="Hardness"
         value={hardness}
@@ -251,8 +480,19 @@ const RockControls: React.FC = () => {
       />
 
       <Text fontSize="10px" color="gray.500" fontStyle="italic">
-        Left raises · Right lowers · Alt+click picks type · [ ] resizes brush.
+        {activeTool === 'elevationVegetation'
+          ? 'Left adds lush vegetation · Right removes vegetation · [ ] resizes brush.'
+          : 'Left raises · Right lowers · Alt+click picks type · [ ] resizes brush.'}
       </Text>
+      {activeTool === 'elevationVegetation' && (
+        <HStack spacing={3} fontSize="10px" color="gray.400">
+          <HStack spacing={1}><Circle size="8px" bg="green.400" /><Text>Lush</Text></HStack>
+          <HStack spacing={1}><Circle size="8px" bg="red.400" /><Text>Cleared</Text></HStack>
+          <HStack spacing={1}><Circle size="8px" bg="gray.500" /><Text>Natural</Text></HStack>
+        </HStack>
+      )}
+        </>
+      )}
     </VStack>
   );
 };
@@ -473,13 +713,9 @@ const WaterControls: React.FC = () => {
               </option>
             ))}
           </Select>
-          <Checkbox
-            size="sm"
-            isChecked={selected.isFreshwater}
-            onChange={(event) => updateWaterBody(layer.id, selected.id, { isFreshwater: event.target.checked })}
-          >
-            Freshwater
-          </Checkbox>
+          <Text fontSize="10px" color="gray.500" fontStyle="italic">
+            Freshwater refills come from the selected water profile.
+          </Text>
           <Input
             size="xs"
             bg="gray.800"

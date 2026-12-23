@@ -5,6 +5,7 @@
  *   - inspect_kit_assets: summarize kits, materials, geometry, sprites, profiles, modules
  *   - validate_project: validate materials, kits, manifests, and buildings against project rules
  *   - render_building: render a building via scripts/audit-buildings.mjs and return PNG/report paths
+ *   - render_plant: render a plant's game-camera sprite at native resolution and integer zoom
  *
  * Uses pure Node.js built-ins (no extra npm dependencies).
  */
@@ -427,7 +428,57 @@ async function renderBuilding(args) {
   };
 }
 
+async function renderPlant(args) {
+  const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
+  const projectFiles = await listJsonFiles(projectDir, '.vproj');
+  if (projectFiles.length !== 1) throw new Error(`Expected one .vproj in ${projectDir}.`);
+  const project = await readJson(path.join(projectDir, projectFiles[0]));
+  const plantsDir = path.join(projectDir, 'plants');
+  const plants = await Promise.all((await listJsonFiles(plantsDir, '.plant.json'))
+    .map(file => readJson(path.join(plantsDir, file))));
+  const plant = plants.find(entry => entry.id === args.plantId);
+  if (!plant) throw new Error(`Unknown plant "${args.plantId}". Available: ${plants.map(entry => entry.id).join(', ')}`);
+  const seed = args.seed ?? plant.seed;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 2147483647) throw new Error('Seed must be an integer from 0 to 2147483647.');
+  const bend = args.bend ?? 0;
+  const windPixels = plant.windPixels ?? 0;
+  if (!Number.isInteger(bend) || bend < 0 || bend > windPixels)
+    throw new Error(`Bend must be a whole-pixel pose from 0 to ${windPixels} for ${plant.id}.`);
+  const scale = args.scale ?? 8;
+  if (!Number.isInteger(scale) || scale < 1 || scale > 16) throw new Error('Scale must be an integer from 1 to 16.');
+  const elementsDir = path.join(projectDir, 'plant-elements');
+  const elements = await Promise.all((await listJsonFiles(elementsDir, '.plant-element.json'))
+    .map(file => readJson(path.join(elementsDir, file))));
+  const res = await withRenderBrowser(projectDir, 'scripts/mcp-plant-browser.js', page =>
+    page.evaluate(input => window.mcpRenderPlant(input), { plant: { ...plant, seed }, elements, project, scale, bend }));
+  const outDir = path.resolve(args.out || path.join(APP_DIR, 'building-audit-results', 'mcp-plants'));
+  await mkdir(outDir, { recursive: true });
+  const stem = `${plant.id.replace(/[^a-zA-Z0-9_-]/g, '_')}-${seed}${bend ? `-bend-${bend}` : ''}`;
+  const image = path.join(outDir, `${stem}.png`);
+  const preview = path.join(outDir, `${stem}-${scale}x.png`);
+  await writeFile(image, Buffer.from(res.png, 'base64'));
+  await writeFile(preview, Buffer.from(res.preview, 'base64'));
+  return { plantId: plant.id, seed, bend, image, preview, width: res.width, height: res.height,
+    artWidth: res.artWidth, artHeight: res.artHeight, spriteSize: plant.spriteSize, scale };
+}
+
 const TOOLS = [
+  {
+    name: 'render_plant',
+    description: 'Render an authored Vulcanus plant through the game camera. Returns a transparent sprite PNG and an integer-zoom preview.',
+    inputSchema: {
+      type: 'object',
+      required: ['plantId'],
+      properties: {
+        plantId: { type: 'string', description: 'Namespaced plant ID, for example base:coastal-scrub.' },
+        seed: { type: 'integer', minimum: 0, maximum: 2147483647, description: 'Override the authored seed for this render.' },
+        bend: { type: 'integer', minimum: 0, maximum: 2, description: 'Optional whole-pixel gust pose up to the plant’s authored wind strength.' },
+        scale: { type: 'integer', minimum: 1, maximum: 16, description: 'Integer preview zoom (default 8).' },
+        project: { type: 'string', description: 'Optional Vulcanus project directory.' },
+        out: { type: 'string', description: 'Optional PNG output directory.' },
+      },
+    },
+  },
   {
     name: 'inspect_kit_assets',
     description: 'Inspect kits, materials (categories, tilePixels, borderPixels), geometry bounds, sprites, profiles, and modules in a Vulcanus project.',
@@ -549,6 +600,7 @@ rl.on('line', async (line) => {
       else if (params.name === 'render_kit_part') data = await renderKitPart(params.arguments ?? {});
       else if (params.name === 'render_feature') data = await renderFeature(params.arguments ?? {});
       else if (params.name === 'render_cliff') data = await renderCliff(params.arguments ?? {});
+      else if (params.name === 'render_plant') data = await renderPlant(params.arguments ?? {});
       else throw new Error(`Unknown tool: ${params.name}`);
       send({
         jsonrpc: '2.0',

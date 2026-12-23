@@ -49,6 +49,15 @@ namespace Core.TimeAndWeather
         [Min(0f), Tooltip("0 = continuous simulation. Otherwise sample wind this many times per second.")]
         public float stepsPerSecond = 0f;
 
+        /// <summary>A whole-pixel canopy gust travelling across the island. Sampled on held frames so leaves stay on the art grid.</summary>
+        public static int CanopyBend(Vector2 position, float seconds, int tipPixels)
+        {
+            var heldTime = Mathf.Floor(seconds * 8f) / 8f;
+            var front = (0.85f * heldTime - position.x - 0.25f * position.y) * (2f * Mathf.PI / 9f);
+            var gust = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.92f, Mathf.Sin(front)));
+            return Mathf.RoundToInt(gust * tipPixels);
+        }
+
         private void OnEnable() => Publish();
         private void OnValidate() => Publish();
         private void Update() => Publish();

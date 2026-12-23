@@ -16,9 +16,10 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { FiHome, FiBox, FiUser, FiMapPin, FiZap, FiLink } from 'react-icons/fi';
+import { FiHome, FiUser, FiMapPin, FiZap, FiLink } from 'react-icons/fi';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import { placementRefusal } from '../../../../lib/buildings/mapPlacement';
+import { ObjectThumbnail } from '../../../common/ObjectThumbnail';
 import { activateOutdoorPlaceTab, type OutdoorPlaceTab } from './outdoorModes';
 
 const TABS: Array<{ id: OutdoorPlaceTab; label: string }> = [
@@ -59,6 +60,8 @@ export const OutdoorPlaceCatalog: React.FC = () => {
   const setScatterSkipRock = useEditorStore((state) => state.setOutdoorScatterSkipRock);
   const scatterSkipWater = useEditorStore((state) => state.outdoorScatterSkipWater);
   const setScatterSkipWater = useEditorStore((state) => state.setOutdoorScatterSkipWater);
+  const entitySnapMode = useEditorStore((state) => state.entitySnapMode);
+  const setEntitySnapMode = useEditorStore((state) => state.setEntitySnapMode);
   const [query, setQuery] = useState('');
 
   const match = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase());
@@ -166,6 +169,34 @@ export const OutdoorPlaceCatalog: React.FC = () => {
             </Button>
           </ButtonGroup>
 
+          <HStack justify="space-between" fontSize="10px" color="gray.400">
+            <Text textTransform="uppercase" fontWeight="bold">
+              Placement
+            </Text>
+            <ButtonGroup size="xs" isAttached variant="outline">
+              <Button
+                px={2}
+                fontSize="10px"
+                bg={entitySnapMode === 'pixel' ? 'teal.600' : 'transparent'}
+                color={entitySnapMode === 'pixel' ? 'white' : 'gray.400'}
+                borderColor="editorShellBorder"
+                onClick={() => setEntitySnapMode('pixel')}
+              >
+                Free
+              </Button>
+              <Button
+                px={2}
+                fontSize="10px"
+                bg={entitySnapMode === 'grid' ? 'teal.600' : 'transparent'}
+                color={entitySnapMode === 'grid' ? 'white' : 'gray.400'}
+                borderColor="editorShellBorder"
+                onClick={() => setEntitySnapMode('grid')}
+              >
+                Grid
+              </Button>
+            </ButtonGroup>
+          </HStack>
+
           {scatterEnabled && activeTool === 'objectPlace' && (
             <VStack align="stretch" spacing={2} p={2} rounded="md" bg="gray.800" border="1px solid" borderColor="editorShellBorder">
               <Box>
@@ -242,7 +273,7 @@ export const OutdoorPlaceCatalog: React.FC = () => {
                       setActiveTool('objectPlace');
                     }}
                   >
-                    <Icon as={FiBox} boxSize={4} />
+                    <ObjectThumbnail object={obj} scale={1.1} />
                     <Text fontSize="10px" noOfLines={1}>
                       {obj.name}
                     </Text>
@@ -266,6 +297,33 @@ export const OutdoorPlaceCatalog: React.FC = () => {
               Delete
             </Button>
           </ButtonGroup>
+          <HStack justify="space-between" fontSize="10px" color="gray.400">
+            <Text textTransform="uppercase" fontWeight="bold">
+              Placement
+            </Text>
+            <ButtonGroup size="xs" isAttached variant="outline">
+              <Button
+                px={2}
+                fontSize="10px"
+                bg={entitySnapMode === 'pixel' ? 'teal.600' : 'transparent'}
+                color={entitySnapMode === 'pixel' ? 'white' : 'gray.400'}
+                borderColor="editorShellBorder"
+                onClick={() => setEntitySnapMode('pixel')}
+              >
+                Free
+              </Button>
+              <Button
+                px={2}
+                fontSize="10px"
+                bg={entitySnapMode === 'grid' ? 'teal.600' : 'transparent'}
+                color={entitySnapMode === 'grid' ? 'white' : 'gray.400'}
+                borderColor="editorShellBorder"
+                onClick={() => setEntitySnapMode('grid')}
+              >
+                Grid
+              </Button>
+            </ButtonGroup>
+          </HStack>
           <SimpleGrid columns={2} spacing={2}>
             {entityTypes
               .filter((entry) => match(`${entry.displayName} ${entry.id}`))
@@ -336,7 +394,7 @@ export const OutdoorPlaceCatalog: React.FC = () => {
               </Flex>
             ))}
           <Text fontSize="10px" color="gray.500" fontStyle="italic">
-            Switch to Top-Down to pick a multi-tile rectangle from the tileset palette.
+            Select a tileset above, then click the map to place a stamp.
           </Text>
         </VStack>
       )}

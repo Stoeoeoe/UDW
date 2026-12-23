@@ -1,7 +1,6 @@
-import React from 'react';
-import { Box, Button, ButtonGroup, Flex, HStack, Select, Text, Tooltip } from '@chakra-ui/react';
+import React, { useEffect } from 'react';
+import { Box, Button, Flex, HStack, Select, Text, Tooltip } from '@chakra-ui/react';
 import { FiMaximize2, FiMinimize2, FiEye } from 'react-icons/fi';
-import { FaMountain } from 'react-icons/fa';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import { SEASONS, SEASON_NAMES, type Season } from '../../../../lib/seasons';
 import { MapViewportPixi } from '../MapViewportPixi';
@@ -15,7 +14,6 @@ import { OutdoorRightPanel } from './OutdoorRightPanel';
  */
 export const OutdoorMapEditor: React.FC = () => {
   const currentMap = useEditorStore((state) => state.currentMap)!;
-  const showGameView = useEditorStore((state) => state.showGameView);
   const setShowGameView = useEditorStore((state) => state.setShowGameView);
   const xRay = useEditorStore((state) => state.outdoorXRay);
   const setXRay = useEditorStore((state) => state.setOutdoorXRay);
@@ -34,6 +32,11 @@ export const OutdoorMapEditor: React.FC = () => {
   const mode = useEditorStore((state) => state.outdoorMode);
 
   const variations = currentMap.variations ?? [];
+
+  // Outdoor maps always edit in the game camera view.
+  useEffect(() => {
+    setShowGameView(true);
+  }, [currentMap.id, setShowGameView]);
 
   return (
     <Flex direction="column" h="full" w="full" overflow="hidden" bg="editorAppBg">
@@ -94,26 +97,6 @@ export const OutdoorMapEditor: React.FC = () => {
         <Box flex={1} />
 
         <HStack spacing={2}>
-          <ButtonGroup size="xs" isAttached variant="outline">
-            <Button
-              leftIcon={<FaMountain />}
-              bg={showGameView ? 'teal.600' : 'transparent'}
-              color={showGameView ? 'white' : 'gray.400'}
-              borderColor="editorShellBorder"
-              onClick={() => setShowGameView(true)}
-            >
-              Game Cam
-            </Button>
-            <Button
-              bg={!showGameView ? 'teal.600' : 'transparent'}
-              color={!showGameView ? 'white' : 'gray.400'}
-              borderColor="editorShellBorder"
-              onClick={() => setShowGameView(false)}
-            >
-              Top-Down
-            </Button>
-          </ButtonGroup>
-
           <Tooltip label="Make rock and buildings translucent to inspect ground behind them" fontSize="xs">
             <Button
               size="xs"
@@ -191,7 +174,7 @@ export const OutdoorMapEditor: React.FC = () => {
           {readout || `Mode: ${mode} · Alt+click picks · [ ] brush size · Space+drag pans · F fits`}
         </Text>
         <Text color="gray.500" flexShrink={0} ml={3}>
-          {showGameView ? `${zoom}%` : 'Top-Down'}
+          {zoom}%
         </Text>
       </Flex>
     </Flex>

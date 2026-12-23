@@ -43,7 +43,7 @@ export interface TilesetSlice {
     } | null,
   ) => void;
   addTileset: (tileset: Tileset) => Promise<void>;
-  updateTileset: (id: string, updates: Partial<Tileset>) => Promise<void>;
+  updateTileset: (id: string, updates: Partial<Tileset>, saveImmediately?: boolean) => Promise<void>;
   deleteTileset: (id: string) => Promise<void>;
   updateTileDefinition: (tilesetId: string, index: number, definition: TileDefinition) => void;
   setTilesNavigationCost: (
@@ -163,7 +163,7 @@ export const createTilesetSlice: EditorSliceCreator<TilesetSlice> = (set, get) =
     }
   },
 
-  updateTileset: async (id, updates) => {
+  updateTileset: async (id, updates, saveImmediately = false) => {
     let updatedTileset: Tileset | undefined;
 
     set((state) => {
@@ -182,7 +182,8 @@ export const createTilesetSlice: EditorSliceCreator<TilesetSlice> = (set, get) =
     });
 
     if (updatedTileset) {
-      saveTilesetDebounced(updatedTileset.id);
+      if (saveImmediately) await saveTilesetImmediate(updatedTileset, true);
+      else saveTilesetDebounced(updatedTileset.id);
       if ('spriteSheet' in updates && updatedTileset.spriteSheet) {
         try {
           const blob = await fileSystem.loadAsset(updatedTileset.spriteSheet);
