@@ -28,7 +28,6 @@ namespace Core.World
         [SerializeField] private Color shadowTint;
         [SerializeField] private Transform sceneryRoot;
         [SerializeField] private MeshRenderer land;
-        [SerializeField] private MeshRenderer cliffs;
         [SerializeField] private float[] aprons;
         [SerializeField] private Sprite footprint;
         [SerializeField] private MeshRenderer ocean;
@@ -85,11 +84,10 @@ namespace Core.World
             var landObject = scenery.CreateLand(heights, source.Materials, canvas, style.landMaterial,
                 source.HasSea ? Scenery.SeaLevel : null);
             land = landObject.GetComponent<MeshRenderer>();
+            if (map.Cliffs && terrain != null) scenery.CreateCliffs(map.Cliffs);
             // Every drop between dry levels is a cliff; the lowest land meets the seabed below it without one.
             var lowestLand = Enumerable.Range(0, maps.Levels.Length).Where(i => !maps.Sea[i]).Min(i => maps.Levels[i]);
-            var curves = scenery.CreateCliffs(landObject, heights, style.cliff, style.cliffMaterial, style.cliffShadowMaterial,
-                lowestLand + 1);
-            cliffs = sceneryRoot.Find("Cliffs").GetComponent<MeshRenderer>();
+            var curves = CliffOutlines.Trace(heights, maps, lowestLand + 1);
             aprons = CliffMeshBuilder.Aprons(curves, heights, style.cliff);
             footprint = scenery.CreateFootprintSprite();
             scenery.CreateLadders(heights, style.ladderSprite, style.spriteMaterial);
@@ -189,7 +187,6 @@ namespace Core.World
             var properties = new MaterialPropertyBlock();
             properties.SetTexture(PaintedGround, _canvas.Texture);
             land.SetPropertyBlock(properties);
-            cliffs.SetPropertyBlock(properties, 0);
             map.GroundCanvas = _canvas;
             _ground = new TerrainGround(source.Heights, source.Maps.Ladders, aprons);
             _surface = new GroundSurface(source.Heights, style.spriteMaterial, Origin, pixelCamera);
@@ -334,7 +331,7 @@ namespace Core.World
                 Trees = Terrain.Trees;
                 if (Terrain.Landing is { } landing) Spawn = landing + new Vector2(0.5f, 1);
                 Buildings = map.PlacedBuildings.Select(placed => new StandingBuilding(map, Maps, placed)).ToArray();
-                Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed);
+                Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed, map.Cliffs);
                 if (HasSea)
                     Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange, map.Rock), style.terrainPalette.beachSlope, 1);
             }

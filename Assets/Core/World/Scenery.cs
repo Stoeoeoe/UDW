@@ -46,7 +46,7 @@ namespace Core.World
 
         /// <summary>
         /// The land, drawn by the land shader from a height field on one flat quad covering the land's screen area: the
-        /// painted ground (<see cref="GroundCanvas"/>), and behind the cliff meshes (<see cref="CreateCliffs"/>) the ground
+        /// painted ground (<see cref="GroundCanvas"/>), and behind the painted cliffs (<see cref="CreateCliffs"/>) the ground
         /// in front of each face, filling any gap. The scenery takes over the ground's texture and destroys it.
         /// </summary>
         /// <returns>The land object.</returns>
@@ -85,39 +85,13 @@ namespace Core.World
             return Create("Land", mesh, material);
         }
 
-        /// <summary>
-        /// Cliffs as meshes along the terrain's smoothed outlines (<see cref="CliffOutlines"/>, <see cref="CliffMeshBuilder"/>).
-        /// The lips along their tops show the land's painted ground.
-        /// </summary>
-        /// <param name="lowestLevel">The lowest level whose drops become cliffs.</param>
-        /// <returns>The traced outlines used by the island's physical cliff bake.</returns>
-        public List<CliffCurve> CreateCliffs(GameObject land, TerrainHeightField heights, CliffDefinition definition,
-            Material cliffMaterial, Material shadowMaterial, int lowestLevel)
+        /// <summary>The painted cliffs, as Vulcanus baked them.</summary>
+        public void CreateCliffs(BakedCliffs cliffs)
         {
-            if (!definition.side || !Mathf.IsPowerOfTwo(definition.side.height) ||
-                definition.side.width % (16 * definition.side.height) != 0)
-                throw new ArgumentException("Cliff wall rock needs 16 equal groups of power-of-two square blocks.", nameof(definition));
-            const int growthBlock = TerrainHeightField.TexelsPerTile;
-            if (definition.growth && (definition.growth.height != growthBlock || definition.growth.width % growthBlock != 0))
-                throw new ArgumentException("Cliff growth needs a row of 16 x 16 blocks.", nameof(definition));
-            var landMaterial = land.GetComponent<MeshRenderer>().sharedMaterial;
-
-            var curves = CliffOutlines.Trace(heights, _maps, lowestLevel);
-            var mesh = CliffMeshBuilder.Build(curves, heights, definition);
-            var material = new Material(cliffMaterial);
-            material.SetTexture("_Side", definition.side);
-            material.SetFloat("_HasGrowth", definition.growth ? 1 : 0);
-            if (definition.growth) material.SetTexture("_Growth", definition.growth);
-            material.SetTexture("_PaintedGround", landMaterial.GetTexture("_PaintedGround"));
-            material.SetColor("_LipTint", definition.lipTint);
-            var outlines = new Material(shadowMaterial);
-            outlines.SetColor("_OutlineTint", definition.outlineTint);
-            _owned.Add(mesh);
-            _owned.Add(material);
-            _owned.Add(outlines);
-            var cliffs = Create("Cliffs", mesh, material);
-            cliffs.GetComponent<MeshRenderer>().sharedMaterials = new[] { material, outlines };
-            return curves;
+            var shown = UnityEngine.Object.Instantiate(cliffs.gameObject, _parent, false);
+            shown.name = "Cliffs";
+            // Baked from the authored level 0, they rise with the ground they stand on.
+            shown.transform.position = (Vector3)Origin + Vector3.back * MapTerrain.GroundRise;
         }
 
         /// <summary>Height of the sea's surface, in levels: one texel below the lowest land, so a beach meets the water.</summary>

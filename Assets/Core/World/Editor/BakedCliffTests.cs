@@ -47,5 +47,21 @@ namespace Core.World.Editor
             Assert.That(line.ramp, Is.False);
             Assert.That(line.points, Is.EqualTo(new[] { new Vector4(1.5f, 1, 2, 1), new Vector4(1.5f, 2, 2, Scenery.SeaLevel) }));
         }
+
+        [Test]
+        public void CutTileStandsAtItsPixelsLevelsOnBothSidesOfTheLine()
+        {
+            var maps = new WorldMaps(3, 3);
+            for (var i = 0; i < maps.Levels.Length; i++) maps.Levels[i] = i % 3 == 0 ? 2 : 1;
+
+            var heights = new TerrainHeightField(maps, 1, Import());
+
+            Assert.That(heights.GroundHeight(new Vector2(1.25f, 1.5f)), Is.EqualTo(2));
+            Assert.That(heights.GroundHeight(new Vector2(1.75f, 1.5f)), Is.EqualTo(1));
+            // Tiles no line cuts stand at their own level, up to their borders.
+            Assert.That(heights.GroundHeight(new Vector2(0.97f, 0.03f)), Is.EqualTo(2));
+            Assert.That(heights.GroundHeight(new Vector2(1.03f, 0.03f)), Is.EqualTo(1));
+            Assert.That(heights.TopLevel, Is.EqualTo(2));
+        }
     }
 }

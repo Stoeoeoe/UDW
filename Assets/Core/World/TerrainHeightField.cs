@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Core.World
@@ -10,6 +11,9 @@ namespace Core.World
     /// into diagonals, plus a slight wobble so edges look drawn. A tile's centre keeps its level, so gameplay can keep
     /// reading one level per tile. Ramps keep their exact slope, and next to ramps and ladders outlines keep to the tile
     /// edges.
+    /// <para>A map with baked cliffs (<see cref="BakedCliffs"/>) follows their lines instead: ground above the lowest land
+    /// stands as each tile, or as each pixel of a tile a line cuts, and only the lowest land's shore is smoothed. Vulcanus
+    /// draws the same (<c>texelHeight</c> in <c>groundPaint.ts</c>).</para>
     /// </summary>
     public sealed class TerrainHeightField : IGroundHeight
     {
@@ -26,13 +30,32 @@ namespace Core.World
         public int TopLevel { get; }
         public float[] Heights { get; }
 
-        public TerrainHeightField(WorldMaps maps, int seed)
+        /// <summary>Whether the ground ends along baked cliff lines rather than outlines smoothed from the tiles.</summary>
+        public bool FollowsCliffLines => _cliffs;
+
+        private readonly WorldMaps _maps;
+        private readonly BakedCliffs _cliffs;
+        /// <summary>Each cut tile's index among <see cref="BakedCliffs.CutTiles"/>.</summary>
+        private readonly Dictionary<Vector2Int, int> _cut = new();
+
+        /// <param name="cliffs">The map's baked cliffs; none for a map without any.</param>
+        public TerrainHeightField(WorldMaps maps, int seed, BakedCliffs cliffs = null)
         {
             Width = maps.Width * TexelsPerTile;
             Height = maps.Height * TexelsPerTile;
             Heights = new float[Width * Height];
             foreach (var level in maps.Levels) TopLevel = Mathf.Max(TopLevel, level);
             var top = TopLevel;
+            _maps = maps;
+            _cliffs = cliffs;
+            if (cliffs)
+                for (var i = 0; i < cliffs.CutTiles.Count; i++)
+                {
+                    var tile = cliffs.CutTiles[i];
+                    if (tile.x < 0 || tile.y < 0 || tile.x >= maps.Width || tile.y >= maps.Height)
+                        throw new ArgumentException($"The cliffs cut tile {tile}, off the map.", nameof(cliffs));
+                    _cut.Add(tile, i);
+                }
 
             for (var y = 0; y < Height; y++)
             for (var x = 0; x < Width; x++)
@@ -45,6 +68,20 @@ namespace Core.World
                     continue;
                 }
 
+                // Above the lowest land, ground ends on its tiles or along a cliff's line; below, the shore is smoothed.
+                var limit = top;
+                if (cliffs)
+                {
+                    var level = LevelAt(tileX, tileY, x % TexelsPerTile, y % TexelsPerTile);
+                    if (level > 1)
+                    {
+                        Heights[y * Width + x] = level;
+                        TopLevel = Mathf.Max(TopLevel, level);
+                        continue;
+                    }
+                    limit = 1;
+                }
+
                 // Blend between the four tile centres around the texel.
                 var u = (x + 0.5f) / TexelsPerTile - 0.5f;
                 var v = (y + 0.5f) / TexelsPerTile - 0.5f;
@@ -54,13 +91,13 @@ namespace Core.World
                 // straight, the ground it leads onto meets it flush, and a ladder leans on a straight face.
                 if (NearRamp(x0, y0) || NearLadder(x0, y0))
                 {
-                    Heights[y * Width + x] = maps.LevelAt(tileX, tileY);
+                    Heights[y * Width + x] = Mathf.Min(maps.LevelAt(tileX, tileY), limit);
                     continue;
                 }
 
                 var wobble = (Noise(x, y, seed) - 0.5f) * 2 * Wobble;
                 var height = 0;
-                for (var level = 1; level <= top; level++)
+                for (var level = 1; level <= limit; level++)
                 {
                     var blend = Mathf.Lerp(
                         Mathf.Lerp(Reaches(x0, y0, level), Reaches(x0 + 1, y0, level), fx),
@@ -98,6 +135,18 @@ namespace Core.World
                 return false;
             }
         }
+
+        /// <summary>The level the cliffs' lines give a ground cell (<see cref="GroundMaterialMap.CellsPerTile"/>).</summary>
+        internal int CellLevel(int cellX, int cellY)
+        {
+            const int cells = GroundMaterialMap.CellsPerTile, pixels = TexelsPerTile / cells;
+            return LevelAt(cellX / cells, cellY / cells, cellX % cells * pixels + pixels / 2, cellY % cells * pixels + pixels / 2);
+        }
+
+        private int LevelAt(int tileX, int tileY, int pixelX, int pixelY) =>
+            _cut.TryGetValue(new Vector2Int(tileX, tileY), out var index)
+                ? _cliffs.LevelAt(index, pixelX, pixelY)
+                : _maps.LevelAt(tileX, tileY);
 
         /// <summary>
         /// Raises the seabed near the shore into a shelf that slopes down from <paramref name="top"/>, the beach's height,

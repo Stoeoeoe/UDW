@@ -306,7 +306,9 @@ namespace Core.World
             float[] weights, bool organicEdge = false, int seed = 0)
         {
             var level = DrawnLevel(maps, heights, x, y);
-            var source = SourceTile(maps, x, y, level);
+            // Along cliff lines a level may lie where no tile has it, so the cells are asked themselves.
+            var own = heights.FollowsCliffLines ? CellOfLevel(materials, heights, x, y, level) : default(Vector2Int?);
+            var source = own == null ? SourceTile(maps, x, y, level) : default;
             const int cells = GroundMaterialMap.CellsPerTile;
             float u = (x + 0.5f) / TexelsPerCell - 0.5f, v = (y + 0.5f) / TexelsPerCell - 0.5f;
             if (organicEdge)
@@ -320,7 +322,11 @@ namespace Core.World
             for (var corner = 0; corner < 4; corner++)
             {
                 int cx = Mathf.Clamp(x0 + corner % 2, 0, materials.Width - 1), cy = Mathf.Clamp(y0 + corner / 2, 0, materials.Height - 1);
-                if (maps.LevelAt(cx / cells, cy / cells) != level)
+                if (own is { } cell)
+                {
+                    if (heights.CellLevel(cx, cy) != level) (cx, cy) = (cell.x, cell.y);
+                }
+                else if (maps.LevelAt(cx / cells, cy / cells) != level)
                 {
                     cx = Mathf.Clamp(cx, source.x * cells, source.x * cells + cells - 1);
                     cy = Mathf.Clamp(cy, source.y * cells, source.y * cells + cells - 1);
@@ -645,6 +651,26 @@ namespace Core.World
 
             if (best.x < 0)
                 throw new InvalidOperationException($"Texel {x},{y} is drawn at level {level}, but no tile around it reaches that level.");
+            return best;
+        }
+
+        /// <summary>The cell at a texel drawn at the level, or the nearest one beside it of that level.</summary>
+        private static Vector2Int CellOfLevel(GroundMaterialMap materials, TerrainHeightField heights, int x, int y, int level)
+        {
+            int cx = x / TexelsPerCell, cy = y / TexelsPerCell;
+            var best = new Vector2Int(cx, cy);
+            if (heights.CellLevel(cx, cy) == level) return best;
+            var away = float.MaxValue;
+            for (var ny = Mathf.Max(cy - 2, 0); ny <= Mathf.Min(cy + 2, materials.Height - 1); ny++)
+            for (var nx = Mathf.Max(cx - 2, 0); nx <= Mathf.Min(cx + 2, materials.Width - 1); nx++)
+            {
+                var distance = new Vector2((nx + 0.5f) * TexelsPerCell - x - 0.5f, (ny + 0.5f) * TexelsPerCell - y - 0.5f)
+                    .sqrMagnitude;
+                if (distance >= away || heights.CellLevel(nx, ny) != level) continue;
+                away = distance;
+                best = new Vector2Int(nx, ny);
+            }
+
             return best;
         }
 

@@ -15,8 +15,6 @@ namespace Core.World
         public TerrainPalette terrainPalette;
         public Material landMaterial;
         public CliffDefinition cliff;
-        public Material cliffMaterial;
-        public Material cliffShadowMaterial;
         public Sprite ladderSprite;
 
         [Header("Sprites")]
@@ -40,7 +38,7 @@ namespace Core.World
         {
             if (!map.HasRelief || map.TileSize != LowResCamera.PixelsPerUnit)
                 throw new InvalidOperationException($"Terrain map '{map.MapId}' needs relief and {LowResCamera.PixelsPerUnit}-pixel tiles.");
-            if (!terrainPalette || !landMaterial || !cliff || !cliffMaterial || !cliffShadowMaterial || !ladderSprite
+            if (!terrainPalette || !landMaterial || !cliff || !ladderSprite
                 || !spriteMaterial || airShadows == null || airShadows.Length == 0 || !shadowMaterial || !hybridMaterial || !tree)
                 throw new InvalidOperationException($"Terrain style '{name}' needs its palette, materials, cliffs, ladder, tree and air shadows.");
             effects.Validate();

@@ -6,9 +6,9 @@
 // writes its depth.
 //
 // Tops take their colour from the painted ground (GroundPainter), which holds every material, variant and border. The
-// cliffs are meshes (CliffMeshBuilder) drawn in front of the land; where the height field would show a south face, the
-// land fills it with the ground in front of it, set back in depth behind any wall nearby, so a gap between the mesh and
-// the height field never shows stray rock. North ramps on paved ground (gravel or cobblestone) are drawn as stone steps:
+// cliffs are painted meshes (CliffBakeImporter) drawn in front of the land; where the height field would show a south
+// face, the land fills it with the ground in front of it, set back in depth behind any wall nearby, so a gap between the
+// painted face and the height field never shows stray rock. North ramps on paved ground (gravel or cobblestone) are drawn as stone steps:
 // a dark riser with a shadow line at its foot, a light nosing, then the tread. Under the sea the ground becomes seabed.
 // Everything is traced for cast shadow through the height field and the occluders.
 Shader "World/Land"
@@ -274,8 +274,7 @@ Shader "World/Land"
                 float3 positionWS = top
                     ? float3(_WorldOrigin.xy + (ground + 0.5) / 16, -height / 16)
                     : float3(_WorldOrigin.xy + float2(ground.x + 0.5, ground.y) / 16, -(height - below + 0.5) / 16);
-                // A face only fills gaps behind the cliff meshes: it sits six texels deeper, behind any wall near it, as cliff
-                // outlines stray up to four texels from the height field.
+                // A face only fills gaps behind the painted cliffs: it sits six texels deeper, behind any wall near it.
                 if (!top) positionWS.y += 6.0 / 16;
                 float4 clip = TransformWorldToHClip(positionWS);
                 depth = clip.z / clip.w;
