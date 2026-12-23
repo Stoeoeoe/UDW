@@ -46,6 +46,9 @@ namespace Core.World
             Heights = new float[Width * Height];
             foreach (var level in maps.Levels) TopLevel = Mathf.Max(TopLevel, level);
             var top = TopLevel;
+            var shore = 1;
+            for (var i = 0; i < maps.Levels.Length; i++)
+                if (!maps.Sea[i]) shore = Mathf.Min(shore, maps.Levels[i]);
             _maps = maps;
             _cliffs = cliffs;
             if (cliffs)
@@ -73,13 +76,13 @@ namespace Core.World
                 if (cliffs)
                 {
                     var level = LevelAt(tileX, tileY, x % TexelsPerTile, y % TexelsPerTile);
-                    if (level > 1)
+                    if (level > shore)
                     {
                         Heights[y * Width + x] = level;
                         TopLevel = Mathf.Max(TopLevel, level);
                         continue;
                     }
-                    limit = 1;
+                    limit = shore;
                 }
 
                 // Blend between the four tile centres around the texel.

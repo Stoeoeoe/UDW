@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -18,23 +18,6 @@ namespace Core.World.Editor
         {
             foreach (var created in _created) Object.DestroyImmediate(created);
             _created.Clear();
-        }
-
-        /// <summary>A plateau one level up over the rows from <paramref name="fromRow"/> north, across the whole map.</summary>
-        private static WorldMaps Terrace(int width, int height, int fromRow)
-        {
-            var maps = new WorldMaps(width, height);
-            for (var y = fromRow; y < height; y++)
-            for (var x = 0; x < width; x++)
-                maps.Levels[maps.Index(x, y)] = 1;
-            return maps;
-        }
-
-        private CliffDefinition Definition()
-        {
-            var definition = ScriptableObject.CreateInstance<CliffDefinition>();
-            _created.Add(definition);
-            return definition;
         }
 
         [Test]
@@ -217,292 +200,204 @@ namespace Core.World.Editor
             Assert.That(body.IsGrounded, Is.True);
         }
 
-        [Test]
-        public void AStraightCliffIsOneOutlineAlongItsEdgeWithTheHighGroundOnTheLeft()
+        /// <summary>
+        /// Cliffs made up in code on a map of this size: every tile cut, each pixel at the level given at its centre.
+        /// The caller destroys their object.
+        /// </summary>
+        internal static BakedCliffs Cliffs(int width, int height, Func<Vector2, int> levelAt, params BakedCliffs.Line[] lines)
         {
-            var maps = Terrace(6, 4, 2);
-            var heights = new TerrainHeightField(maps, 1);
+            const int texels = TerrainHeightField.TexelsPerTile;
+            var tiles = new Vector2Int[width * height];
+            var levels = new byte[tiles.Length * texels * texels];
+            for (var i = 0; i < tiles.Length; i++)
+            {
+                tiles[i] = new Vector2Int(i % width, i / width);
+                for (var y = 0; y < texels; y++)
+                for (var x = 0; x < texels; x++)
+                    levels[(i * texels + y) * texels + x] =
+                        (byte)levelAt(tiles[i] + new Vector2(x + 0.5f, y + 0.5f) * Texel);
+            }
 
-            var curves = CliffOutlines.Trace(heights, maps, 1);
+            var cliffs = new GameObject("Test cliffs") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<BakedCliffs>();
+            cliffs.Configure("test:cliffs", tiles, levels, lines);
+            return cliffs;
+        }
 
-            Assert.That(curves, Has.Count.EqualTo(1));
-            var curve = curves[0];
-            Assert.That(curve.Level, Is.EqualTo(1));
-            Assert.That(curve.Closed, Is.False, "It runs from map edge to map edge.");
-            Assert.That(curve.Points.All(point => Mathf.Abs(point.y - 32) <= 2), Is.True, "Along the plateau's south edge.");
-            Assert.That(curve.Points[^1].x, Is.GreaterThan(curve.Points[0].x), "Eastwards, with the plateau to the north on the left.");
+        /// <summary>A line through the corners (east, north, level above, level below), with a point every quarter tile.</summary>
+        internal static BakedCliffs.Line Line(params Vector4[] corners)
+        {
+            var points = new List<Vector4>();
+            for (var i = 0; i + 1 < corners.Length; i++)
+            {
+                var steps = Mathf.CeilToInt(Vector2.Distance(corners[i], corners[i + 1]) / 0.25f);
+                for (var step = 0; step < steps; step++)
+                    points.Add(Vector4.Lerp(corners[i], corners[i + 1], (float)step / steps));
+            }
+
+            points.Add(corners[^1]);
+            return new BakedCliffs.Line { points = points.ToArray() };
+        }
+
+        /// <summary>A circle of radius <paramref name="radius"/> around (4, 4), one level high.</summary>
+        private static BakedCliffs.Line Circle(float radius, bool highInside)
+        {
+            const int segments = 72;
+            var points = new Vector4[segments + 1];
+            for (var i = 0; i <= segments; i++)
+            {
+                // Counterclockwise keeps the inside on the left, clockwise the outside.
+                var angle = (highInside ? 1 : -1) * (i % segments) * 2 * Mathf.PI / segments;
+                points[i] = new Vector4(4 + radius * Mathf.Cos(angle), 4 + radius * Mathf.Sin(angle), 2, 1);
+            }
+
+            return new BakedCliffs.Line { points = points };
+        }
+
+        /// <summary>Builds the collision of an 8 by 8 map, far from anything the open scene holds.</summary>
+        private void Ground(WorldMaps maps, Func<Vector2, int> levelAt, params BakedCliffs.Line[] lines)
+        {
+            var cliffs = Cliffs(maps.Width, maps.Height, levelAt, lines);
+            _created.Add(cliffs.gameObject);
+            var mesh = CliffCollision.Build(new TerrainHeightField(maps, 1, cliffs), maps, cliffs.Lines);
+            _created.Add(mesh);
+            var ground = new GameObject("Test ground", typeof(MeshCollider)) { layer = LayerMask.NameToLayer("Obstacles") };
+            _created.Add(ground);
+            ground.transform.position = new Vector3(Far, Far, 0);
+            ground.GetComponent<MeshCollider>().sharedMesh = mesh;
+            Physics.SyncTransforms();
+        }
+
+        private void Ground(Func<Vector2, int> levelAt, params BakedCliffs.Line[] lines) =>
+            Ground(new WorldMaps(8, 8), levelAt, lines);
+
+        private TerrainBody3D Standing(float x, float y, float height)
+        {
+            var body = Body(At(x, y, height + 0.02f));
+            body.PlaceOnGround(new Vector2(Far + x, Far + y), height);
+            return body;
+        }
+
+        /// <summary>One physics step of walking; returns how far the character got.</summary>
+        private static float Step(TerrainBody3D body, Vector2 velocity)
+        {
+            var before = (Vector2)body.Position;
+            body.Move(velocity * 0.02f, 0.02f, followGround: body.IsGrounded, out _);
+            return Vector2.Distance(before, body.Position);
+        }
+
+        private static Vector2 Local(TerrainBody3D body) => (Vector2)body.Position - new Vector2(Far, Far);
+
+        private static float GroundAt(float x, float y)
+        {
+            Assert.That(Physics.Raycast(At(x, y, 10), Vector3.forward, out var hit, 20,
+                1 << LayerMask.NameToLayer("Obstacles")), Is.True);
+            return -hit.point.z;
+        }
+
+        /// <summary>Level 2 north-west of the line y = x + 1, level 1 south-east of it.</summary>
+        private void DiagonalCliff() =>
+            Ground(point => point.y > point.x + 1 ? 2 : 1, Line(new Vector4(0, 1, 2, 1), new Vector4(7, 8, 2, 1)));
+
+        [Test]
+        public void TheGroundAndTheWallEndOnTheLine()
+        {
+            DiagonalCliff();
+            foreach (var x in new[] { 1.3f, 2.71f, 4.05f })
+            {
+                Assert.That(GroundAt(x, x + 1.02f), Is.EqualTo(2).Within(0.001f));
+                Assert.That(GroundAt(x, x + 0.98f), Is.EqualTo(1).Within(0.001f));
+                Assert.That(Physics.Raycast(At(x, x, 1.5f), Vector3.up, out var wall, 3), Is.True);
+                Assert.That(wall.point.y - Far, Is.EqualTo(x + 1).Within(0.001f));
+            }
         }
 
         [Test]
-        public void ARaisedBlockIsAClosedOutlineWithRoundedCorners()
+        public void WalkingIntoADiagonalCliffSlidesAlongItWithoutStopping()
+        {
+            DiagonalCliff();
+            var body = Standing(3, 1.5f, 1);
+            for (var i = 0; i < 45; i++)
+            {
+                var moved = Step(body, Vector2.up * 5);
+                Assert.That(moved, Is.GreaterThan(0.05f), $"Step {i} at {Local(body)}");
+                Assert.That(body.IsGrounded, Is.True, $"Step {i}");
+                Assert.That((Local(body).x + 1 - Local(body).y) / Mathf.Sqrt(2), Is.GreaterThan(0.26f), $"Step {i}");
+            }
+        }
+
+        [Test]
+        public void SlidingAlongAHollowCurveDoesNotSnag()
+        {
+            // A round hollow: level 1 inside, level 2 around it.
+            Ground(point => Vector2.Distance(point, new Vector2(4, 4)) > 3 ? 2 : 1, Circle(3, highInside: false));
+            var body = Standing(4, 1.5f, 1);
+            for (var i = 0; i < 80 && Local(body).y < 2.6f; i++)
+                Assert.That(Step(body, Vector2.right * 5), Is.GreaterThan(0.04f), $"Step {i} at {Local(body)}");
+            Assert.That(Local(body).y, Is.GreaterThanOrEqualTo(2.6f));
+            Assert.That(Vector2.Distance(Local(body), new Vector2(4, 4)), Is.LessThan(2.74f));
+        }
+
+        [Test]
+        public void SlidingAroundARoundCliffDoesNotSnag()
+        {
+            Ground(point => Vector2.Distance(point, new Vector2(4, 4)) < 2 ? 2 : 1, Circle(2, highInside: true));
+            var body = Standing(5, 1, 1);
+            for (var i = 0; i < 80 && Local(body).y < 4; i++)
+                Assert.That(Step(body, Vector2.up * 5), Is.GreaterThan(0.03f), $"Step {i} at {Local(body)}");
+            Assert.That(Local(body).y, Is.GreaterThanOrEqualTo(4));
+        }
+
+        [Test]
+        public void ATwoLevelCliffStopsTheCharacterEvenInTheAir()
+        {
+            Ground(point => point.y > 4 ? 3 : 1, Line(new Vector4(0, 4, 3, 1), new Vector4(8, 4, 3, 1)));
+            var body = Standing(4, 3, 1);
+            for (var i = 0; i < 10; i++) body.Move(new Vector3(0, 0.1f, -0.15f), 0.02f, followGround: false, out _);
+            for (var i = 0; i < 10; i++) body.Move(new Vector3(0, 0.1f, 0), 0.02f, followGround: false, out _);
+            Assert.That(-body.Position.z, Is.InRange(2.4f, 2.6f));
+            Assert.That(Local(body).y, Is.LessThan(4 - 0.26f));
+        }
+
+        [Test]
+        public void GroundOnACutTileAwayFromTheLineDoesNotBlock([Values(1, 2)] int level)
+        {
+            DiagonalCliff();
+            // Parallel to the line, 0.42 tiles from it, through tiles the line runs through.
+            var side = level == 1 ? -0.6f : 0.6f;
+            var body = Standing(2, 3 + side, level);
+            var direction = new Vector2(1, 1).normalized;
+            for (var i = 0; i < 30; i++)
+            {
+                Assert.That(Step(body, direction * 5), Is.EqualTo(0.1f).Within(0.001f), $"Step {i} at {Local(body)}");
+                Assert.That(-body.Position.z, Is.EqualTo(level).Within(0.02f), $"Step {i}");
+            }
+        }
+
+        [Test]
+        public void ARampsMouthIsOpenAndItsSidesAreWalls()
         {
             var maps = new WorldMaps(8, 8);
-            for (var y = 2; y < 6; y++)
-            for (var x = 2; x < 6; x++)
-                maps.Levels[maps.Index(x, y)] = 1;
-            var heights = new TerrainHeightField(maps, 1);
+            for (var i = 0; i < maps.Levels.Length; i++) maps.Levels[i] = i / maps.Width >= 4 ? 2 : 1;
+            maps.AddNorthRamp(3, 2);
+            Ground(maps, point => point.y > 4 ? 2 : 1,
+                Line(new Vector4(0, 4, 2, 1), new Vector4(3, 4, 2, 1)),
+                Line(new Vector4(3, 4, 2, 1), new Vector4(3, 2, 1, 1)),
+                Line(new Vector4(4, 2, 1, 1), new Vector4(4, 4, 2, 1)),
+                Line(new Vector4(4, 4, 2, 1), new Vector4(8, 4, 2, 1)));
 
-            var curves = CliffOutlines.Trace(heights, maps, 1);
+            var up = Standing(3.5f, 1, 1);
+            for (var i = 0; i < 40; i++) Step(up, Vector2.up * 5);
+            Assert.That(Local(up).y, Is.GreaterThan(4.5f), "The ramp's mouth is open.");
+            Assert.That(-up.Position.z, Is.EqualTo(2).Within(0.02f));
 
-            Assert.That(curves, Has.Count.EqualTo(1));
-            Assert.That(curves[0].Closed, Is.True);
-            // The block spans texels 32 to 96 each way; its rounded corners keep the outline off the corner points.
-            foreach (var corner in new[] { new Vector2(32, 32), new Vector2(96, 32), new Vector2(32, 96), new Vector2(96, 96) })
-                Assert.That(curves[0].Points.Min(point => Vector2.Distance(point, corner)), Is.GreaterThan(1));
+            var beside = Standing(2, 3.5f, 1);
+            for (var i = 0; i < 20; i++) Step(beside, Vector2.right * 5);
+            Assert.That(Local(beside).x, Is.LessThan(3 - 0.26f), "The ramp's side is a wall.");
+
+            var off = Standing(3.5f, 3.5f, 1.75f);
+            for (var i = 0; i < 20; i++) off.Move(new Vector3(-0.08f, 0, 0.08f), 0.02f, followGround: false, out _);
+            Assert.That(Local(off).x, Is.LessThan(3), "The ramp's side is no wall from above.");
+            Assert.That(-off.Position.z, Is.EqualTo(1).Within(0.02f));
         }
-
-        [Test]
-        public void AWallTapersBesideARampAndNoneCrossesItsSurface()
-        {
-            // A terrace from row 3, reached by a north ramp over rows 1 and 2 of column 2, which cuts into it.
-            var maps = Terrace(5, 5, 3);
-            for (var x = 0; x < 5; x++)
-                if (x != 2) maps.Levels[maps.Index(x, 2)] = maps.Levels[maps.Index(x, 1)] = 1;
-            maps.AddNorthRamp(2, 1);
-            var heights = new TerrainHeightField(maps, 1);
-
-            var curves = CliffOutlines.Trace(heights, maps, 1);
-            var mesh = CliffMeshBuilder.Build(curves, heights, Definition());
-            _created.Add(mesh);
-
-            var points = curves.SelectMany(curve => curve.Points).ToArray();
-            // Inside the ramp, away from its sides, no outline runs.
-            Assert.That(points.Any(point => point.x > 2 * 16 + 4 && point.x < 3 * 16 - 4 && point.y > 16 + 4 && point.y < 3 * 16 - 4),
-                Is.False);
-            // Beside it, its side walls stand lower than a full level somewhere: they taper with the ramp.
-            var uvs = new List<Vector3>();
-            mesh.GetUVs(0, uvs);
-            Assert.That(uvs.Any(uv => uv.z == 0 && uv.y > 0 && uv.y < 16), Is.True, "A wall foot tapers beside the ramp.");
-            AssertWallJoins(mesh, uvs);
-        }
-
-        [Test]
-        public void EveryCompatibleRockAndGrowthVariantJoins()
-        {
-            var definition = AssetDatabase.LoadAssetAtPath<CliffDefinition>("Assets/Core/World/Art/RockCliff.asset");
-            CheckAtlas(definition.side, rock: true);
-            CheckAtlas(definition.growth, rock: false);
-
-            void CheckAtlas(Texture2D asset, bool rock)
-            {
-                string path = AssetDatabase.GetAssetPath(asset);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed), path);
-                var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                _created.Add(source);
-                Assert.That(source.LoadImage(System.IO.File.ReadAllBytes(path)), Is.True, path);
-                Assert.That((asset.width, asset.height), Is.EqualTo((source.width, source.height)), path);
-                int size = source.height;
-                Assert.That(Mathf.IsPowerOfTwo(size) && source.width % size == 0, Is.True, path);
-                if (!rock) Assert.That(size, Is.EqualTo(TerrainHeightField.TexelsPerTile), path);
-                var pixels = source.GetPixels32();
-                Color32 Pixel(int block, int x, int y) => pixels[y * source.width + block * size + x];
-
-                // The shader picks one profile per shared edge. Every tile with that profile must match, for
-                // every choice of its other edges and interior, including the endpoints at four-block junctions.
-                int blocks = source.width / size;
-                int groupSize = blocks;
-                if (rock)
-                {
-                    Assert.That(blocks % 16, Is.Zero, path);
-                    groupSize = blocks / 16;
-                    Assert.That(Enumerable.Range(0, size).Any(y => !Pixel(0, 0, y).Equals(Pixel(groupSize, 0, y))),
-                        Is.True, "The two west edge profiles must differ.");
-                    Assert.That(Enumerable.Range(0, size).Any(x => !Pixel(0, x, 0).Equals(Pixel(4 * groupSize, x, 0))),
-                        Is.True, "The two south edge profiles must differ.");
-                }
-
-                for (var a = 0; a < blocks; a++)
-                for (var b = 0; b < blocks; b++)
-                {
-                    int groupA = a / groupSize, groupB = b / groupSize;
-                    bool horizontal = ((groupA >> 1) & 1) == (groupB & 1);
-                    bool vertical = rock && ((groupA >> 3) & 1) == ((groupB >> 2) & 1);
-                    for (var texel = 0; texel < size; texel++)
-                    {
-                        if (horizontal && !Pixel(a, size - 1, texel).Equals(Pixel(b, 0, texel)))
-                            Assert.Fail($"{path}: horizontal join {a} → {b}, row {texel}");
-                        if (vertical && !Pixel(a, texel, size - 1).Equals(Pixel(b, texel, 0)))
-                            Assert.Fail($"{path}: vertical join {a} → {b}, column {texel}");
-                    }
-                }
-            }
-        }
-
-        [Test]
-        public void AllLocalHeightCombinationsShareWallVerticesAndSamples()
-        {
-            // The four tiles at a contour junction can each be below, on, or above a level. Use 2×2 patches
-            // for each height so the traced curves include runs, rounded corners, and stacked walls.
-            var definition = Definition();
-            int joins = 0;
-            for (var arrangement = 0; arrangement < 81; arrangement++)
-            {
-                var maps = new WorldMaps(8, 8);
-                int levels = arrangement;
-                for (var quadrant = 0; quadrant < 4; quadrant++, levels /= 3)
-                {
-                    int left = 2 + quadrant % 2 * 2, bottom = 2 + quadrant / 2 * 2;
-                    for (var y = bottom; y < bottom + 2; y++)
-                    for (var x = left; x < left + 2; x++)
-                        maps.Levels[maps.Index(x, y)] = levels % 3;
-                }
-
-                var heights = new TerrainHeightField(maps, 1);
-                foreach (var curve in CliffOutlines.Trace(heights, maps, 1))
-                {
-                    var mesh = CliffMeshBuilder.Build(new[] { curve }, heights, definition);
-                    _created.Add(mesh);
-                    var uvs = new List<Vector3>();
-                    mesh.GetUVs(0, uvs);
-                    joins += AssertWallJoins(mesh, uvs);
-                }
-            }
-
-            Assert.That(joins, Is.GreaterThan(0));
-        }
-
-        [Test]
-        public void StackedSouthWallsMeetWithGrowthOnlyAtTheExposedTop()
-        {
-            var maps = Terrace(6, 4, 2);
-            for (var y = 2; y < maps.Height; y++)
-            for (var x = 0; x < maps.Width; x++)
-                maps.Levels[maps.Index(x, y)] = 2;
-            var heights = new TerrainHeightField(maps, 1);
-            var curves = CliffOutlines.Trace(heights, maps, 1);
-            var mesh = CliffMeshBuilder.Build(curves, heights, Definition());
-            _created.Add(mesh);
-
-            var vertices = mesh.vertices;
-            var samples = new List<Vector2>();
-            mesh.GetUVs(1, samples);
-            var uvs = new List<Vector3>();
-            mesh.GetUVs(0, uvs);
-            var lowerTops = new HashSet<Vector3>();
-            var upperFeet = new HashSet<Vector3>();
-            var triangles = mesh.GetTriangles(0);
-            for (var i = 0; i < triangles.Length; i += 6)
-            {
-                int first = triangles[i];
-                if (uvs[first].z != 0) continue;
-                if (vertices[first + 1].z > -1.5f)
-                {
-                    lowerTops.Add(vertices[first + 1]);
-                    lowerTops.Add(vertices[first + 2]);
-                    Assert.That(samples[first + 1].x, Is.Zero);
-                    Assert.That(samples[first + 2].x, Is.Zero);
-                }
-                else
-                {
-                    upperFeet.Add(vertices[first]);
-                    upperFeet.Add(vertices[first + 3]);
-                    Assert.That(samples[first + 1].x, Is.GreaterThan(0));
-                    Assert.That(samples[first + 2].x, Is.GreaterThan(0));
-                }
-            }
-
-            Assert.That(lowerTops, Is.Not.Empty);
-            Assert.That(upperFeet, Is.EquivalentTo(lowerTops));
-        }
-
-        private static int AssertWallJoins(Mesh mesh, List<Vector3> uvs)
-        {
-            var vertices = mesh.vertices;
-            var styles = new List<Vector2>();
-            mesh.GetUVs(1, styles);
-            var triangles = mesh.GetTriangles(0);
-            var ends = new Dictionary<Vector2, (Vector3 Top, Vector3 Foot, Vector3 FootUv, Vector2 Style)>();
-            int joins = 0;
-            for (var i = 0; i < triangles.Length; i += 6)
-            {
-                int first = triangles[i];
-                if (uvs[first].z != 0) continue;
-                CheckEnd(first + 1, first);
-                CheckEnd(first + 2, first + 3);
-            }
-
-            return joins;
-
-            void CheckEnd(int top, int foot)
-            {
-                Vector2 corner = vertices[top];
-                var current = (vertices[top], vertices[foot], uvs[foot], styles[top]);
-                Assert.That(styles[foot], Is.EqualTo(styles[top]));
-                if (ends.TryGetValue(corner, out var previous))
-                {
-                    Assert.That(current, Is.EqualTo(previous), $"Wall join at {corner}");
-                    joins++;
-                }
-                else ends.Add(corner, current);
-            }
-        }
-
-        [Test]
-        public void WallsShowFacingSouthAndLeanOutFacingEastOrWestButNotFacingNorth()
-        {
-            // A raised block: walls face every way.
-            var maps = new WorldMaps(8, 8);
-            for (var y = 2; y < 6; y++)
-            for (var x = 2; x < 6; x++)
-                maps.Levels[maps.Index(x, y)] = 1;
-            var heights = new TerrainHeightField(maps, 1);
-            var definition = Definition();
-            var curves = CliffOutlines.Trace(heights, maps, 1);
-
-            var mesh = CliffMeshBuilder.Build(curves, heights, definition);
-            _created.Add(mesh);
-
-            var normals = mesh.normals;
-            var uvs = new List<Vector3>();
-            mesh.GetUVs(0, uvs);
-            var walls = Enumerable.Range(0, normals.Length).Where(i => !Mathf.Approximately(uvs[i].z, 1)).Select(i => normals[i]).ToArray();
-            Assert.That(walls.Any(normal => normal.y < -0.9f), Is.True, "Walls facing south.");
-            Assert.That(walls.Any(normal => normal.x > 0.5f) && walls.Any(normal => normal.x < -0.5f), Is.True, "Walls facing east and west.");
-            Assert.That(walls.Any(normal => normal.y > 0.5f && Mathf.Abs(normal.x) < 0.5f), Is.False, "No walls facing north.");
-
-        }
-
-        [Test]
-        public void AWallFacingEastStandsOutByTheLeanAtItsFoot()
-        {
-            // A plateau over the west half: its east edge runs straight north at x = 4.
-            var maps = new WorldMaps(8, 4);
-            for (var y = 0; y < 4; y++)
-            for (var x = 0; x < 4; x++)
-                maps.Levels[maps.Index(x, y)] = 1;
-            var heights = new TerrainHeightField(maps, 1);
-            var definition = Definition();
-            var curve = CliffOutlines.Trace(heights, maps, 1).Single();
-
-            var feet = CliffMeshBuilder.ResolveWall(curve, heights, definition);
-
-            // The edge wobbles a little, so the foot stands out by the lean, eastwards.
-            for (var i = 0; i < feet.Length; i++)
-            {
-                var lean = feet[i].Foot - feet[i].Lip;
-                Assert.That(lean.magnitude, Is.EqualTo(definition.leanTexels * Texel).Within(0.01f));
-                Assert.That(lean.x, Is.GreaterThan(0.9f * lean.magnitude));
-            }
-        }
-
-        [Test]
-        public void TheGroundUnderALeaningWallCountsAsTheCliffTopForMovement()
-        {
-            var maps = new WorldMaps(8, 4);
-            for (var y = 0; y < 4; y++)
-            for (var x = 0; x < 4; x++)
-                maps.Levels[maps.Index(x, y)] = 1;
-            var heights = new TerrainHeightField(maps, 1);
-            var definition = Definition();
-
-            var aprons = CliffMeshBuilder.Aprons(CliffOutlines.Trace(heights, maps, 1), heights, definition);
-            var ground = new TerrainGround(heights, maps.Ladders, aprons);
-
-            // The plateau's east edge is at x = 4; its wall leans six texels out onto the lower ground.
-            Assert.That(ground.GroundHeight(new Vector2(4 + 3 * Texel, 2)), Is.EqualTo(1), "Under the wall.");
-            Assert.That(ground.GroundHeight(new Vector2(4 + 9 * Texel, 2)), Is.EqualTo(0), "Past its foot.");
-        }
-
     }
 }

@@ -261,7 +261,7 @@ namespace Core.World
             {
                 var root = new GameObject($"Ladder {foot.x},{foot.y}");
                 root.transform.SetParent(_parent, false);
-                // A little in front of its face, so it shows in front of a cliff mesh's wall too (CliffMeshBuilder).
+                // A little in front of its face, so it shows in front of the painted cliff too.
                 root.transform.position = Origin + new Vector2(foot.x + 0.5f, foot.y + 1 - 0.07f);
                 var visual = new GameObject("Visual", typeof(SpriteRenderer), typeof(UprightSprite));
                 visual.transform.SetParent(root.transform, false);

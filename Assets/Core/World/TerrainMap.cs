@@ -28,7 +28,6 @@ namespace Core.World
         [SerializeField] private Color shadowTint;
         [SerializeField] private Transform sceneryRoot;
         [SerializeField] private MeshRenderer land;
-        [SerializeField] private float[] aprons;
         [SerializeField] private Sprite footprint;
         [SerializeField] private MeshRenderer ocean;
         [SerializeField] private Texture2D oceanDistances;
@@ -85,10 +84,6 @@ namespace Core.World
                 source.HasSea ? Scenery.SeaLevel : null);
             land = landObject.GetComponent<MeshRenderer>();
             if (map.Cliffs && terrain != null) scenery.CreateCliffs(map.Cliffs);
-            // Every drop between dry levels is a cliff; the lowest land meets the seabed below it without one.
-            var lowestLand = Enumerable.Range(0, maps.Levels.Length).Where(i => !maps.Sea[i]).Min(i => maps.Levels[i]);
-            var curves = CliffOutlines.Trace(heights, maps, lowestLand + 1);
-            aprons = CliffMeshBuilder.Aprons(curves, heights, style.cliff);
             footprint = scenery.CreateFootprintSprite();
             scenery.CreateLadders(heights, style.ladderSprite, style.spriteMaterial);
             scenery.CreateTrees(source.Trees, heights, style.tree, style.treeGroundPixel, style.treeProxy, style.hybridMaterial);
@@ -136,7 +131,7 @@ namespace Core.World
             collision.transform.SetParent(sceneryRoot, false);
             collision.transform.localPosition = Origin;
             physicalTerrain = collision.GetComponent<MeshCollider>();
-            physicalTerrain.sharedMesh = CliffCollision.Build(heights, maps, curves, style.cliff);
+            physicalTerrain.sharedMesh = CliffCollision.Build(heights, maps, source.CliffLines);
             foreach (var standing in source.Buildings)
                 TerrainCollision.CreateBuilding(collision.transform, standing);
             scenery.CreateBlockers(collision.transform, heights, source.Trees, terrain?.Water ?? Array.Empty<Vector2Int>());
@@ -188,7 +183,7 @@ namespace Core.World
             properties.SetTexture(PaintedGround, _canvas.Texture);
             land.SetPropertyBlock(properties);
             map.GroundCanvas = _canvas;
-            _ground = new TerrainGround(source.Heights, source.Maps.Ladders, aprons);
+            _ground = new TerrainGround(source.Heights, source.Maps.Ladders);
             _surface = new GroundSurface(source.Heights, style.spriteMaterial, Origin, pixelCamera);
             GroundSurface.Current = _surface;
             _terrainDefinitions = style.terrainPalette.ByMaterial();
@@ -314,6 +309,9 @@ namespace Core.World
             public WorldMaps Maps { get; }
             public GroundMaterialMap Materials { get; }
             public TerrainHeightField Heights { get; }
+
+            /// <summary>The lines the cliffs stand on; none on a map without cliffs.</summary>
+            public IReadOnlyList<BakedCliffs.Line> CliffLines { get; } = Array.Empty<BakedCliffs.Line>();
             public IReadOnlyList<Vector2Int> Trees { get; } = Array.Empty<Vector2Int>();
 
             /// <summary>The map's terrain; none on a test course built from its maps alone.</summary>
@@ -332,18 +330,21 @@ namespace Core.World
                 if (Terrain.Landing is { } landing) Spawn = landing + new Vector2(0.5f, 1);
                 Buildings = map.PlacedBuildings.Select(placed => new StandingBuilding(map, Maps, placed)).ToArray();
                 Heights = new TerrainHeightField(Maps, TerrainMapStyle.Seed, map.Cliffs);
+                if (map.Cliffs) CliffLines = map.Cliffs.Lines;
                 if (HasSea)
                     Heights.RaiseShelf(ShoreDistances.Measure(Heights, Scenery.SeaShoreRange, map.Rock), style.terrainPalette.beachSlope, 1);
             }
 
 #if UNITY_EDITOR
-            internal TerrainSource(WorldMaps maps, GroundMaterialMap materials, IReadOnlyList<Vector2Int> trees, Vector2 spawn)
+            internal TerrainSource(WorldMaps maps, GroundMaterialMap materials, IReadOnlyList<Vector2Int> trees, Vector2 spawn,
+                BakedCliffs cliffs = null)
             {
                 Maps = maps;
                 Materials = materials;
                 Trees = trees;
                 Spawn = spawn;
-                Heights = new TerrainHeightField(maps, TerrainMapStyle.Seed);
+                Heights = new TerrainHeightField(maps, TerrainMapStyle.Seed, cliffs);
+                if (cliffs) CliffLines = cliffs.Lines;
             }
 #endif
         }
