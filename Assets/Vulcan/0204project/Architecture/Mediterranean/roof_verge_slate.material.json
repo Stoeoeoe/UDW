@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:roof_verge_slate",
+  "name": "Roof verge slate",
+  "category": "roof",
+  "texture": "Architecture/Mediterranean/roof_verge_slate.aseprite",
+  "tilePixels": [
+    16,
+    32
+  ]
+}

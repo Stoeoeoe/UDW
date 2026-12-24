@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:plaster_interior",
+  "name": "Plaster interior",
+  "category": "wall",
+  "texture": "Architecture/Mediterranean/plaster_interior.aseprite",
+  "tilePixels": [
+    64,
+    32
+  ]
+}

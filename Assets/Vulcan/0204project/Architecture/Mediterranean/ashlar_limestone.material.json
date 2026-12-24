@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:ashlar_limestone",
+  "name": "Ashlar limestone",
+  "category": "wall",
+  "texture": "Architecture/Mediterranean/ashlar_limestone.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

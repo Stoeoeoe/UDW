@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:marble_white",
+  "name": "Marble white",
+  "category": "wall",
+  "texture": "Architecture/Shared materials/marble_white.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

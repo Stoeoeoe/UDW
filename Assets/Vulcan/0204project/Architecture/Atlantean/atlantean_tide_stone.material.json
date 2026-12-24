@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:tide_stone",
+  "name": "Tide stone",
+  "category": "structure",
+  "texture": "Architecture/Atlantean/atlantean_tide_stone.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

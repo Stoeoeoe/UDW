@@ -7,7 +7,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_sea_limestone.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_sea_limestone.material.json"
     },
     {
       "id": "atlantean:stone_blocks",
@@ -15,7 +15,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_stone_blocks.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_stone_blocks.material.json"
     },
     {
       "id": "atlantean:dressed_stone",
@@ -23,7 +23,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_dressed_stone.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_dressed_stone.material.json"
     },
     {
       "id": "atlantean:sea_paving",
@@ -31,7 +31,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_sea_paving.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_sea_paving.material.json"
     },
     {
       "id": "atlantean:teal_shingles",
@@ -39,7 +39,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_teal_shingles.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_teal_shingles.material.json"
     },
     {
       "id": "atlantean:deep_teal_shingles",
@@ -47,7 +47,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_deep_teal_shingles.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_deep_teal_shingles.material.json"
     },
     {
       "id": "atlantean:bronze_trim",
@@ -55,7 +55,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_bronze_trim.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_bronze_trim.material.json"
     },
     {
       "id": "atlantean:patinated_beam",
@@ -63,7 +63,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_patinated_beam.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_patinated_beam.material.json"
     },
     {
       "id": "atlantean:wave_band",
@@ -71,7 +71,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_wave_band.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_wave_band.material.json"
     },
     {
       "id": "atlantean:teal_cloth",
@@ -79,7 +79,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_teal_cloth.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_teal_cloth.material.json"
     },
     {
       "id": "atlantean:crystal",
@@ -87,7 +87,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_crystal.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_crystal.material.json"
     },
     {
       "id": "atlantean:coral_stone",
@@ -95,7 +95,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_coral_stone.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_coral_stone.material.json"
     },
     {
       "id": "atlantean:bronze_ridge",
@@ -103,7 +103,7 @@
       "filter": "nearest",
       "wrap": "repeat",
       "pixelsPerTile": 16,
-      "nativeDefinition": "materials/atlantean_bronze_ridge.material.json"
+      "nativeDefinition": "Architecture/Atlantean/atlantean_bronze_ridge.material.json"
     }
   ]
 }

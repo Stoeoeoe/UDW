@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:wattle",
+  "name": "Wattle",
+  "category": "wall",
+  "texture": "Architecture/Gaulish/wattle.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

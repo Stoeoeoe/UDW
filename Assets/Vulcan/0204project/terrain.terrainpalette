@@ -7,33 +7,33 @@
   "macroContrast": 0.07,
   "cliffGrounding": 0.72,
   "rockTypes": [
-    "terrain/limestone.rocktype.json",
-    "terrain/red-volcanic.rocktype.json",
-    "terrain/sea-boulder.rocktype.json",
-    "terrain/earth.rocktype.json",
-    "terrain/basalt.rocktype.json"
+    "Ground/limestone.rocktype.json",
+    "Islands/Volcanic Spire/red-volcanic.rocktype.json",
+    "Ground/sea-boulder.rocktype.json",
+    "Ground/earth.rocktype.json",
+    "Ground/basalt.rocktype.json"
   ],
   "cliffRockType": "base:earth",
   "atmospheres": [
-    "terrain/volcanic-ash.atmosphere.json",
-    "terrain/temperate-meadow.atmosphere.json",
-    "terrain/coastal-gulls.atmosphere.json",
-    "terrain/fireflies.atmosphere.json",
-    "terrain/hades-embers.atmosphere.json"
+    "Islands/Volcanic Spire/volcanic-ash.atmosphere.json",
+    "Ground/temperate-meadow.atmosphere.json",
+    "Ground/coastal-gulls.atmosphere.json",
+    "Ground/fireflies.atmosphere.json",
+    "Islands/Hades/hades-embers.atmosphere.json"
   ],
   "surfaces": [
-    "terrain/sand.terrain.json",
-    "terrain/dirt.terrain.json",
-    "terrain/mud.terrain.json",
-    "terrain/gravel.terrain.json",
-    "terrain/stone.terrain.json",
-    "terrain/forest-floor.terrain.json",
-    "terrain/grass.terrain.json",
-    "terrain/cobblestone.terrain.json",
-    "terrain/rock.terrain.json",
-    "terrain/ash-sand.terrain.json",
-    "terrain/ash-dirt.terrain.json",
-    "terrain/scorched-grass.terrain.json",
-    "terrain/basalt.terrain.json"
+    "Ground/sand.terrain.json",
+    "Ground/dirt.terrain.json",
+    "Ground/mud.terrain.json",
+    "Ground/gravel.terrain.json",
+    "Ground/stone.terrain.json",
+    "Ground/forest-floor.terrain.json",
+    "Ground/grass.terrain.json",
+    "Ground/cobblestone.terrain.json",
+    "Ground/rock.terrain.json",
+    "Ground/ash-sand.terrain.json",
+    "Ground/ash-dirt.terrain.json",
+    "Ground/scorched-grass.terrain.json",
+    "Ground/basalt.terrain.json"
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "id": "hades:cap",
+  "name": "Hades \u00b7 Cap",
+  "category": "roof",
+  "texture": "Architecture/Hades/hades_cap.png",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

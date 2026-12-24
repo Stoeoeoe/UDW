@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:timber",
+  "name": "Timber",
+  "category": "structure",
+  "texture": "Architecture/Shared materials/timber.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

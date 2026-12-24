@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:bronze_trim",
+  "name": "Aged Minoan bronze",
+  "category": "structure",
+  "texture": "Architecture/Minoan/minoan_bronze_trim.png",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

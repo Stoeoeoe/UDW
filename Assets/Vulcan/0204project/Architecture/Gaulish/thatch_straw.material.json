@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:thatch_straw",
+  "name": "Thatch straw",
+  "category": "roof",
+  "texture": "Architecture/Gaulish/thatch_straw.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "roofWear": "fiber",
+  "ridgeCap": "base:thatch_ridge",
+  "ridge": "saddle",
+  "edges": "rolled",
+  "fallLine": true
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:ashlar_grey",
+  "name": "Ashlar grey",
+  "category": "wall",
+  "texture": "Architecture/Shared materials/ashlar_grey.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

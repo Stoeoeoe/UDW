@@ -6,7 +6,7 @@ the bottom joint, and gaps in both at random places.
 
     python floors.py <path to Aseprite.exe> [floor ...]
 
-writes materials/<floor>.aseprite for the named floors, or for all of them.
+rewrites <floor>.aseprite, wherever it lies in the project, for the named floors, or for all of them.
 """
 import random
 import subprocess
@@ -119,12 +119,13 @@ def paint(seed, unit, sizes, tones, joint, light, crack):
 
 def main():
     aseprite, names = sys.argv[1], sys.argv[2:] or list(FLOORS)
-    materials = Path(__file__).resolve().parent.parent
+    project = Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory() as temp:
         for name in names:
             png = Path(temp) / f'{name}.png'
             paint(**FLOORS[name]).save(png)
-            subprocess.run([aseprite, '-b', str(png), '--save-as', str(materials / f'{name}.aseprite')], check=True,
+            target = next(project.rglob(f'{name}.aseprite'))
+            subprocess.run([aseprite, '-b', str(png), '--save-as', str(target)], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

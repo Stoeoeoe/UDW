@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:thatch_eave",
+  "name": "Thatch eave",
+  "category": "roof",
+  "texture": "Architecture/Shared materials/thatch_eave.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

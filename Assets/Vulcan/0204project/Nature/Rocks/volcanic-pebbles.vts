@@ -1,0 +1,91 @@
+{
+  "$schema": "../../../../../Schemas/tileset.schema.json",
+  "version": 1,
+  "id": "base:volcanic-pebbles",
+  "name": "Volcanic Pebbles",
+  "spriteSheet": "assets/VolcanicPebblesObjects.png",
+  "columns": 16,
+  "tileCount": 16,
+  "tiles": {
+    "0": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "1": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "2": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "3": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "4": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "5": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "6": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "7": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "8": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "9": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "10": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "11": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "12": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "13": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "14": {
+      "collision": {
+        "type": "full"
+      }
+    },
+    "15": {
+      "collision": {
+        "type": "full"
+      }
+    }
+  }
+}

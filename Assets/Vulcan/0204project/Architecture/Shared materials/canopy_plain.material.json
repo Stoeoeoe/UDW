@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:canopy_plain",
+  "name": "Canopy plain",
+  "category": "roof",
+  "texture": "Architecture/Shared materials/canopy_plain.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

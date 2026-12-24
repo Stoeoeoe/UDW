@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "hades:styx",
+  "name": "Hades \u00b7 Styx",
+  "category": "roof",
+  "texture": "Architecture/Hades/hades_styx.png",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "ridgeCap": "hades:cap"
+}

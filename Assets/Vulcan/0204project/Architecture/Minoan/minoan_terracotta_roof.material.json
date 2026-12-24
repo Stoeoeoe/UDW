@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:terracotta_roof",
+  "name": "Terracotta roof",
+  "category": "roof",
+  "texture": "Architecture/Minoan/minoan_terracotta_roof.png",
+  "tilePixels": [
+    48,
+    48
+  ],
+  "roofWear": "tile",
+  "ridgeCap": "minoan:terracotta_ridge"
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:cyclopean_base",
+  "name": "Cyclopean base",
+  "category": "structure",
+  "texture": "Architecture/Minoan/minoan_cyclopean_base.png",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1
+}

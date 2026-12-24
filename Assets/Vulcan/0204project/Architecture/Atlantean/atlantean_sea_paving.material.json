@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:sea_paving",
+  "name": "Sea paving",
+  "category": "floor",
+  "texture": "Architecture/Atlantean/atlantean_sea_paving.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

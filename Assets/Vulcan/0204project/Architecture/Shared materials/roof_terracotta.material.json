@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:roof_terracotta",
+  "name": "Roof terracotta",
+  "category": "roof",
+  "texture": "Architecture/Shared materials/roof_terracotta.aseprite",
+  "tilePixels": [
+    64,
+    64
+  ],
+  "verticalCourses": true,
+  "ridgeCap": "base:timber"
+}

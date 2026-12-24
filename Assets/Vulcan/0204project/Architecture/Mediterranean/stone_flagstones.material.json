@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:stone_flagstones",
+  "name": "Stone flagstones",
+  "category": "floor",
+  "texture": "Architecture/Mediterranean/stone_flagstones.aseprite",
+  "tilePixels": [
+    96,
+    96
+  ]
+}

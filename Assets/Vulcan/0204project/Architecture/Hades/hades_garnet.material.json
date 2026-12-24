@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "hades:garnet",
+  "name": "Hades \u00b7 Garnet",
+  "category": "roof",
+  "texture": "Architecture/Hades/hades_garnet.png",
+  "tilePixels": [
+    48,
+    48
+  ],
+  "ridgeCap": "hades:cap"
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:red_ochre_plaster",
+  "name": "Red ochre plaster",
+  "category": "wall",
+  "texture": "Architecture/Minoan/minoan_red_ochre_plaster.png",
+  "tilePixels": [
+    64,
+    64
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:bronze_ridge",
+  "name": "Bronze ridge",
+  "category": "roof",
+  "texture": "Architecture/Atlantean/atlantean_bronze_ridge.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

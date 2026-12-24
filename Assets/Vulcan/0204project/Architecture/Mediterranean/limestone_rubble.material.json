@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:limestone_rubble",
+  "name": "Limestone rubble",
+  "category": "wall",
+  "texture": "Architecture/Mediterranean/limestone_rubble.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ]
+}

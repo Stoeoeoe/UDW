@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:spiral_frieze",
+  "name": "Minoan spiral frieze",
+  "category": "ornament",
+  "texture": "Architecture/Minoan/minoan_spiral_frieze.png",
+  "tilePixels": [
+    32,
+    8
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}

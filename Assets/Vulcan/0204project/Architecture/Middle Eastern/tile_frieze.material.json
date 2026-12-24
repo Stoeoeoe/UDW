@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "base:tile_frieze",
+  "name": "Tile frieze",
+  "category": "ornament",
+  "texture": "Architecture/Middle Eastern/tile_frieze.aseprite",
+  "tilePixels": [
+    32,
+    16
+  ]
+}

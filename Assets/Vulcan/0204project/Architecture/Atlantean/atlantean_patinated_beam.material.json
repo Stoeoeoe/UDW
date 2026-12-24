@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/material.schema.json",
+  "formatVersion": 1,
+  "id": "atlantean:patinated_beam",
+  "name": "Patinated beam",
+  "category": "structure",
+  "texture": "Architecture/Atlantean/atlantean_patinated_beam.aseprite",
+  "tilePixels": [
+    32,
+    32
+  ],
+  "borderPixels": 1,
+  "inkedBorder": true
+}
