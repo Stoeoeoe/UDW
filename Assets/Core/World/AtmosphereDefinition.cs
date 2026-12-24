@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Core.World
 {
     /// <summary>
-    /// Reusable, moddable ambient atmosphere definition imported from <c>terrain/*.atmosphere.json</c>.
+    /// Reusable, moddable ambient atmosphere definition imported from <c>*.atmosphere.json</c>.
     /// Combines generic emitter layers (camera-wrapped motes, surface-anchored vents, orbiting creatures,
     /// drifting fog sheets, pulsing ground fissures, and optional mood tint/vignette overlay)
     /// with optional time/season/weather gates and read-only Lua condition expressions.

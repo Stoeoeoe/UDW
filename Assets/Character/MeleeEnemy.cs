@@ -30,6 +30,7 @@ namespace Character
         private bool _spawnCaptured;
         private bool _returning;
         private bool _provoked;
+        private bool _hitPending;
 
         internal GameCharacter Character => _character;
         internal bool IsWindingUp { get; private set; }
@@ -37,6 +38,13 @@ namespace Character
         internal bool IsReturning => _returning;
         internal bool IsProvoked => _provoked;
         internal bool IsStaggered => Time.time < _staggerUntil;
+        internal bool ConsumeHitReaction()
+        {
+            var pending = _hitPending;
+            _hitPending = false;
+            return pending;
+        }
+        internal void PlayHitReaction() => _character.Animator.PlayNamedAction("Hurt");
         internal void ClearProvocation() => _provoked = false;
 
         internal void CaptureSpawn()
@@ -176,8 +184,12 @@ namespace Character
                 _agent.End();
                 _agent.enabled = false;
             }
-            else _agent.Restart();
-            _character.Animator.PlayNamedAction(defeated ? "Death" : "Hurt", holds: defeated);
+            else
+            {
+                _hitPending = true;
+                _agent.Restart();
+            }
+            if (defeated) _character.Animator.PlayNamedAction("Death", holds: true);
             return true;
         }
 

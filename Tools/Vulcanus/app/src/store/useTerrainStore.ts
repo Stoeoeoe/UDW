@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { fileSystem } from '../lib/fileSystem';
+import type { ResourceFolder } from '../lib/resourceRegistry';
 import { cancelPendingSaveUnit, scheduleSaveUnit, useSaveStore } from '../lib/saveManager';
 import { prepareTerrainPalette, terrainPaletteFilename, type Palette, type Surface, type Transition } from '../lib/terrainPalette';
 import { registerWorkspaceTabSaveOverride } from '../lib/workspaceSaveOverrides';
@@ -10,6 +11,20 @@ type SurfaceFile = Surface & { transitions: Omit<Transition, 'from'>[] };
 type History = { past: Palette[]; future: Palette[] };
 /** A terrain resource's save unit: the palette's settings without an id, else a surface's or rock type's. */
 export const terrainSaveUnit = (surfaceId?: string) => surfaceId ? `terrain:${surfaceId}` : 'terrain';
+
+/** A surface the palette lists: its project-relative path, in any folder. */
+const SURFACE_REFERENCE = /^(?:[^\\/:.][^\\/:]*\/)*[a-z0-9_-]+\.terrain\.json$/;
+
+/** The folder and filename of a path the palette lists. */
+const split = (reference: string) => {
+  const slash = reference.lastIndexOf('/');
+  return [reference.slice(0, Math.max(0, slash)), reference.slice(slash + 1)] as const;
+};
+const readReference = (reference: string) => fileSystem.readJson(...split(reference));
+const saveReference = (reference: string, data: unknown) => {
+  const [folder, name] = split(reference);
+  return fileSystem.saveJson(folder as ResourceFolder, name, data);
+};
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isRockType = (palette: Palette, id?: string) => !!id && !!palette.rockTypes?.some((type) => type.id === id);
 
@@ -109,8 +124,8 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
           const rockReference = id && rockReferences.get(id);
           if (rockReference) {
             checkRockType(data, rockReference);
-            await fileSystem.saveJson('terrain', rockReference.slice('terrain/'.length), data);
-          } else if (id) await fileSystem.saveJson('terrain', references.get(id)!.slice('terrain/'.length), data);
+            await saveReference(rockReference, data);
+          } else if (id) await saveReference(references.get(id)!, data);
           else await writeManifest(data);
           if (opened !== session) return;
           const current = get().palette!;
@@ -157,9 +172,9 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
           throw new Error('The terrain palette needs terrain resource references.');
         if (opened !== session) return;
         const entries = await Promise.all(manifest.surfaces.map(async (reference) => {
-          if (!/^terrain\/[a-z0-9_-]+\.terrain\.json$/.test(reference))
+          if (!SURFACE_REFERENCE.test(reference))
             throw new Error(`Invalid terrain resource reference '${reference}'.`);
-          const surface = await fileSystem.readJson('terrain', reference.slice('terrain/'.length)) as SurfaceFile | null;
+          const surface = await readReference(reference) as SurfaceFile | null;
           if (!surface?.id) throw new Error(`Could not read terrain resource '${reference}'.`);
           return { reference, surface };
         }));
@@ -170,7 +185,7 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
         const transitions = entries.flatMap(({ surface }) => surface.transitions.map((edge) => ({ ...edge, from: surface.id })));
         const rockTypes = await Promise.all((manifest.rockTypes ?? []).map(async (reference) => {
           if (!ROCK_TYPE_REFERENCE.test(reference)) throw new Error(`Invalid rock type reference '${reference}'.`);
-          return checkRockType(await fileSystem.readJson('terrain', reference.slice('terrain/'.length)), reference);
+          return checkRockType(await readReference(reference), reference);
         }));
         if (opened !== session) return;
         rockReferences = new Map(rockTypes.map((type, i) => [type.id, manifest.rockTypes![i]]));
@@ -224,14 +239,17 @@ export const useTerrainStore = create<TerrainState>((set, get) => {
       const from = palette.rockTypes?.find((type) => type.id === fromId);
       if (!from) throw new Error(`Unknown rock type '${fromId}'.`);
       const namespace = from.id.slice(0, from.id.indexOf(':'));
+      // A copy lies beside the rock type it is made from.
+      const source = rockReferences.get(from.id)!;
+      const beside = (name: string) => `${source.slice(0, source.lastIndexOf('/') + 1)}${name}.rocktype.json`;
       const taken = (name: string) => rockReferences.has(`${namespace}:${name}`) || references.has(`${namespace}:${name}`)
-        || [...rockReferences.values()].includes(`terrain/${name}.rocktype.json`);
+        || [...rockReferences.values()].includes(beside(name));
       let name = 'new-rock';
       for (let n = 2; taken(name); n++) name = `new-rock-${n}`;
       const type: RockType = { ...from, id: `${namespace}:${name}`, name: 'New rock type' };
-      const reference = `terrain/${name}.rocktype.json`;
+      const reference = beside(name);
       writing = (async () => {
-        await fileSystem.saveJson('terrain', reference.slice('terrain/'.length), type);
+        await saveReference(reference, type);
         rockReferences.set(type.id, reference);
         try {
           await writeManifest(resourceData(saved!));

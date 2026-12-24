@@ -22,7 +22,7 @@ test("makes the kit's props objects and furnishes a room with them by the kit's 
   await cp(path.join(source, 'assets/kits/mediterranean'), path.join(project, 'assets/kits/mediterranean'), {
     recursive: true,
   });
-  await cp(path.join(source, 'materials'), path.join(project, 'materials'), { recursive: true });
+  await cp(path.join(source, 'Architecture'), path.join(project, 'Architecture'), { recursive: true });
   const manifest = JSON.parse(await readFile(path.join(project, 'assets/kits/mediterranean/manifest.json'), 'utf8'));
   const kitProps = manifest.sprites.filter(({ placement, category }: { placement: string; category: string }) =>
     placement === 'billboard' && (category === 'furniture' || category === 'clutter'));

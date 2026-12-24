@@ -343,7 +343,7 @@ jumping. Regular tilemap scenes use their baked collision grid.
 ### Authored terrace
 
 Open **Terrain** in the Vulcanus project explorer and choose a surface such as **Sand** or **Grass**. Each surface
-has its own document, history and `terrain/*.terrain.json` source. **Terrain Palette** holds the default transition
+has its own document, history and `*.terrain.json` source. **Terrain Palette** holds the default transition
 settings and coast audio. Unity imports `terrain.terrainpalette` and its referenced surfaces for the island and
 authored terrace. Use the shared Save and Save All commands to write changes.
 The Terrain editor shows each tile or stamp with its relative frequency. Importing art or audio copies it into the

@@ -1,5 +1,6 @@
 import { useEditorStore } from '../store/useEditorStore';
 import { useResourceInfoStore } from '../store/useResourceInfoStore';
+import { useMusicStore } from '../store/useMusicStore';
 import { useTerrainStore } from '../store/useTerrainStore';
 import type { EditorResourceTypeId } from '../types/editorResource';
 import { isInFolder, folderName, joinFolder, parentFolder } from './contentFolders';
@@ -22,7 +23,7 @@ export const hasOwnFile = (type: EditorResourceTypeId) => Boolean(editorResource
 export function folderOf(key: string): string {
   const { type, id } = splitResourceKey(key);
   if (type === 'terrain') return parentFolder(useTerrainStore.getState().sourcePath(id));
-  if (type === 'music') return 'music';
+  if (type === 'music') return parentFolder(useMusicStore.getState().cues.find((cue) => cue.id === id)?.folder ?? '');
   return useResourceInfoStore.getState().folders[key] ?? '';
 }
 

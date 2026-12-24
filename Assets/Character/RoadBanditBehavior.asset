@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: RoadBanditBehavior Blackboard
   m_EditorClassIdentifier: Unity.Behavior.Authoring::Unity.Behavior.BehaviorBlackboardAuthoringAsset
   AssetID:
-    m_Value0: 0
-    m_Value1: 0
+    m_Value0: 15288635288465995489
+    m_Value1: 1852931599722796456
   m_Variables:
   - rid: 9190691804293890152
   m_VersionTimestamp: 639337104097883315
@@ -55,7 +55,10 @@ MonoBehaviour:
   - rid: 9190691804293890163
   - rid: 9190691804293890164
   - rid: 9190691804293890165
-  m_VersionTimestamp: 639337104104323247
+  - rid: 9190691804293890217
+  - rid: 9190691804293890218
+  - rid: 9190691804293890270
+  m_VersionTimestamp: 639337277311822424
   m_SerializedVersion: 3
   m_DebugInfo: {fileID: 5146531235435686682}
   m_RuntimeGraph: {fileID: 8956676084469565645}
@@ -129,6 +132,33 @@ MonoBehaviour:
       Tooltip: 
     NamedChildren: []
     IsPlaceholder: 0
+  - Name: React to Sword Hit
+    Story: 
+    RuntimeTypeString: Character.ReactToSwordHit, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 4921688752678151058
+      m_Value1: 16249064287455919020
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: Return to Spawn
+    Story: 
+    RuntimeTypeString: Character.ReturnMeleeEnemyToSpawn, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 8520872900592677812
+      m_Value1: 15723009582486254978
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
+  - Name: Try In Order
+    Story: 
+    RuntimeTypeString: Unity.Behavior.SelectorComposite, Unity.Behavior, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+    RuntimeTypeID:
+      m_Value0: 11477120919463386923
+      m_Value1: 7730102824742023565
+    Variables: []
+    NamedChildren: []
+    IsPlaceholder: 0
   m_Blackboards: []
   m_MainBlackboardAuthoringAsset: {fileID: -529588624533614640}
   m_CommandBuffer:
@@ -171,11 +201,11 @@ MonoBehaviour:
         m_NodeModel:
           rid: 9190691804293890153
         m_Connections:
-        - rid: 9190691804293890166
+        - rid: 9190691804293890271
     - rid: 9190691804293890161
       type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
       data:
-        Position: {x: 0, y: 110}
+        Position: {x: 0, y: 300}
         ID:
           m_Value0: 4444079036339830218
           m_Value1: 8367861274156718526
@@ -192,7 +222,7 @@ MonoBehaviour:
     - rid: 9190691804293890162
       type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
       data:
-        Position: {x: 0, y: 220}
+        Position: {x: 0, y: 450}
         ID:
           m_Value0: 18348314748412830581
           m_Value1: 10828634569265853721
@@ -209,7 +239,7 @@ MonoBehaviour:
     - rid: 9190691804293890163
       type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
       data:
-        Position: {x: 0, y: 330}
+        Position: {x: 0, y: 600}
         ID:
           m_Value0: 13472238485155694527
           m_Value1: 12167998007834460538
@@ -227,7 +257,7 @@ MonoBehaviour:
     - rid: 9190691804293890164
       type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
       data:
-        Position: {x: 0, y: 440}
+        Position: {x: 0, y: 750}
         ID:
           m_Value0: 6335488257906930216
           m_Value1: 13941037745941167288
@@ -244,7 +274,7 @@ MonoBehaviour:
     - rid: 9190691804293890165
       type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
       data:
-        Position: {x: 0, y: 550}
+        Position: {x: 0, y: 900}
         ID:
           m_Value0: 13361216769766447451
           m_Value1: 16940702355995987722
@@ -268,7 +298,7 @@ MonoBehaviour:
         m_NodeModel:
           rid: 9190691804293890161
         m_Connections:
-        - rid: 9190691804293890154
+        - rid: 9190691804293890272
     - rid: 9190691804293890167
       type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
       data:
@@ -394,6 +424,117 @@ MonoBehaviour:
           m_Value1: 0
         Name: 
         m_Value: 0.8
+    - rid: 9190691804293890217
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: -350, y: 300}
+        ID:
+          m_Value0: 17420047701491496920
+          m_Value1: 4854672204831367615
+        Parents: []
+        PortModels:
+        - rid: 9190691804293890219
+        - rid: 9190691804293890220
+        NodeType:
+          m_SerializableType: Character.ReactToSwordHit, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 4921688752678151058
+          m_Value1: 16249064287455919020
+        m_FieldValues: []
+    - rid: 9190691804293890218
+      type: {class: ActionNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 350, y: 300}
+        ID:
+          m_Value0: 15427907252061021481
+          m_Value1: 4251403362400447286
+        Parents: []
+        PortModels:
+        - rid: 9190691804293890221
+        - rid: 9190691804293890222
+        NodeType:
+          m_SerializableType: Character.ReturnMeleeEnemyToSpawn, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 8520872900592677812
+          m_Value1: 15723009582486254978
+        m_FieldValues: []
+    - rid: 9190691804293890219
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 9190691804293890217
+        m_Connections:
+        - rid: 9190691804293890272
+    - rid: 9190691804293890220
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 9190691804293890217
+        m_Connections: []
+    - rid: 9190691804293890221
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 9190691804293890218
+        m_Connections:
+        - rid: 9190691804293890272
+    - rid: 9190691804293890222
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 9190691804293890218
+        m_Connections: []
+    - rid: 9190691804293890270
+      type: {class: CompositeNodeModel, ns: Unity.Behavior, asm: Unity.Behavior.Authoring}
+      data:
+        Position: {x: 0, y: 150}
+        ID:
+          m_Value0: 7803748231288701571
+          m_Value1: 13985188648251729950
+        Parents: []
+        PortModels:
+        - rid: 9190691804293890271
+        - rid: 9190691804293890272
+        NodeType:
+          m_SerializableType: Unity.Behavior.SelectorComposite, Unity.Behavior, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+        NodeTypeID:
+          m_Value0: 11477120919463386923
+          m_Value1: 7730102824742023565
+        m_FieldValues: []
+    - rid: 9190691804293890271
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: InputPort
+        m_PortDataFlowType: 0
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 9190691804293890270
+        m_Connections:
+        - rid: 9190691804293890154
+    - rid: 9190691804293890272
+      type: {class: PortModel, ns: Unity.Behavior.GraphFramework, asm: Unity.Behavior.GraphFramework}
+      data:
+        m_Name: OutputPort
+        m_PortDataFlowType: 1
+        m_IsFloating: 0
+        m_NodeModel:
+          rid: 9190691804293890270
+        m_Connections:
+        - rid: 9190691804293890219
+        - rid: 9190691804293890166
+        - rid: 9190691804293890221
 --- !u!114 &5146531235435686682
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -470,8 +611,8 @@ MonoBehaviour:
           rid: 9190691804293890157
         BlackboardGroupReferences: []
         Root:
-          rid: 9190691804293890202
-        m_VersionTimestamp: 639337104104323247
+          rid: 9190691804293890289
+        m_VersionTimestamp: 639337277311822424
     - rid: 9190691804293890157
       type: {class: BlackboardReference, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
@@ -482,16 +623,8 @@ MonoBehaviour:
       type: {class: Blackboard, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         m_Variables:
-        - rid: 9190691804293890160
-    - rid: 9190691804293890160
-      type: {class: 'BlackboardVariable`1[[UnityEngine.GameObject, UnityEngine.CoreModule]]', ns: Unity.Behavior, asm: Unity.Behavior}
-      data:
-        GUID:
-          m_Value0: 1
-          m_Value1: 0
-        Name: Self
-        m_Value: {fileID: 0}
-    - rid: 9190691804293890188
+        - rid: 9190691804293890291
+    - rid: 9190691804293890285
       type: {class: 'BlackboardVariable`1[[System.Single, mscorlib]]', ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         GUID:
@@ -499,7 +632,7 @@ MonoBehaviour:
           m_Value1: 0
         Name: 
         m_Value: 0.5
-    - rid: 9190691804293890191
+    - rid: 9190691804293890288
       type: {class: 'BlackboardVariable`1[[System.Single, mscorlib]]', ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         GUID:
@@ -507,7 +640,7 @@ MonoBehaviour:
           m_Value1: 0
         Name: 
         m_Value: 0.8
-    - rid: 9190691804293890202
+    - rid: 9190691804293890289
       type: {class: Start, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         ID:
@@ -518,10 +651,43 @@ MonoBehaviour:
         m_Parent:
           rid: -2
         m_Child:
-          rid: 9190691804293890203
+          rid: 9190691804293890290
         Repeat: 1
         AllowMultipleRepeatsPerTick: 0
-    - rid: 9190691804293890203
+    - rid: 9190691804293890290
+      type: {class: SelectorComposite, ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        ID:
+          m_Value0: 7803748231288701571
+          m_Value1: 13985188648251729950
+        Graph:
+          rid: 9190691804293890156
+        m_Parent:
+          rid: 9190691804293890289
+        m_Children:
+        - rid: 9190691804293890292
+        - rid: 9190691804293890293
+        - rid: 9190691804293890294
+        m_RegisteredObservers: []
+    - rid: 9190691804293890291
+      type: {class: 'BlackboardVariable`1[[UnityEngine.GameObject, UnityEngine.CoreModule]]', ns: Unity.Behavior, asm: Unity.Behavior}
+      data:
+        GUID:
+          m_Value0: 1
+          m_Value1: 0
+        Name: Self
+        m_Value: {fileID: 0}
+    - rid: 9190691804293890292
+      type: {class: ReactToSwordHit, ns: Character, asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 17420047701491496920
+          m_Value1: 4854672204831367615
+        Graph:
+          rid: 9190691804293890156
+        m_Parent:
+          rid: 9190691804293890290
+    - rid: 9190691804293890293
       type: {class: SequenceComposite, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         ID:
@@ -530,12 +696,22 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890202
+          rid: 9190691804293890290
         m_Children:
-        - rid: 9190691804293890204
-        - rid: 9190691804293890205
+        - rid: 9190691804293890295
+        - rid: 9190691804293890296
         m_RegisteredObservers: []
-    - rid: 9190691804293890204
+    - rid: 9190691804293890294
+      type: {class: ReturnMeleeEnemyToSpawn, ns: Character, asm: Assembly-CSharp}
+      data:
+        ID:
+          m_Value0: 15427907252061021481
+          m_Value1: 4251403362400447286
+        Graph:
+          rid: 9190691804293890156
+        m_Parent:
+          rid: 9190691804293890290
+    - rid: 9190691804293890295
       type: {class: WaitForMeleeTarget, ns: Character, asm: Assembly-CSharp}
       data:
         ID:
@@ -544,8 +720,8 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890203
-    - rid: 9190691804293890205
+          rid: 9190691804293890293
+    - rid: 9190691804293890296
       type: {class: SequenceComposite, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         ID:
@@ -554,12 +730,12 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890203
+          rid: 9190691804293890293
         m_Children:
-        - rid: 9190691804293890206
-        - rid: 9190691804293890207
+        - rid: 9190691804293890297
+        - rid: 9190691804293890298
         m_RegisteredObservers: []
-    - rid: 9190691804293890206
+    - rid: 9190691804293890297
       type: {class: ChaseMeleeTarget, ns: Character, asm: Assembly-CSharp}
       data:
         ID:
@@ -568,8 +744,8 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890205
-    - rid: 9190691804293890207
+          rid: 9190691804293890296
+    - rid: 9190691804293890298
       type: {class: SequenceComposite, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         ID:
@@ -578,12 +754,12 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890205
+          rid: 9190691804293890296
         m_Children:
-        - rid: 9190691804293890208
-        - rid: 9190691804293890209
+        - rid: 9190691804293890299
+        - rid: 9190691804293890300
         m_RegisteredObservers: []
-    - rid: 9190691804293890208
+    - rid: 9190691804293890299
       type: {class: TelegraphMeleeStrike, ns: Character, asm: Assembly-CSharp}
       data:
         ID:
@@ -592,10 +768,10 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890207
+          rid: 9190691804293890298
         Seconds:
-          rid: 9190691804293890188
-    - rid: 9190691804293890209
+          rid: 9190691804293890285
+    - rid: 9190691804293890300
       type: {class: SequenceComposite, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         ID:
@@ -604,12 +780,12 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890207
+          rid: 9190691804293890298
         m_Children:
-        - rid: 9190691804293890210
-        - rid: 9190691804293890211
+        - rid: 9190691804293890301
+        - rid: 9190691804293890302
         m_RegisteredObservers: []
-    - rid: 9190691804293890210
+    - rid: 9190691804293890301
       type: {class: PerformMeleeStrike, ns: Character, asm: Assembly-CSharp}
       data:
         ID:
@@ -618,8 +794,8 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890209
-    - rid: 9190691804293890211
+          rid: 9190691804293890300
+    - rid: 9190691804293890302
       type: {class: WaitAction, ns: Unity.Behavior, asm: Unity.Behavior}
       data:
         ID:
@@ -628,6 +804,6 @@ MonoBehaviour:
         Graph:
           rid: 9190691804293890156
         m_Parent:
-          rid: 9190691804293890209
+          rid: 9190691804293890300
         SecondsToWait:
-          rid: 9190691804293890191
+          rid: 9190691804293890288

@@ -294,9 +294,9 @@ test('assigning a track moves it between stems, keeps its instrument and keeps e
 test('canonical renders replace exports, preserve Unity GUID metadata, and remove stale generated stems', async () => fixture(async (directory, midiPath) => {
   const font = path.join(directory, 'headers.sf2');
   await writeFile(font, presetHeaders());
-  const project = { unityRoot: directory, musicDir: path.join(directory, 'music') };
+  const project = { unityRoot: directory, projectDir: directory };
   const imported = await importScore({ project, cueId: 'mod:score', midiPath, soundFont: font, renderer: new PcmRenderer() });
-  const { source, unity } = cuePaths(project, 'mod:score');
+  const { source, unity } = await cuePaths(project, 'mod:score');
   assert.equal(imported.unity, unity);
   assert.equal(path.resolve(unity, imported.manifest.source.file), path.join(source, 'source.mid'));
   const meta = 'fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\n';
@@ -315,14 +315,14 @@ test('canonical renders replace exports, preserve Unity GUID metadata, and remov
   assert.equal(await readFile(path.resolve(unity, rendered.manifest.stems[0].file)).then(b => b.length > 44), true);
   assert.equal(await readFile(path.join(unity, 'cue.apollocue.meta'), 'utf8'), meta);
   assert.deepEqual((await readdir(unity)).sort(), ['cue.apollocue', 'cue.apollocue.meta']);
-  const index = JSON.parse(await readFile(path.join(directory, 'music/mod/stems.json'), 'utf8'));
+  const index = JSON.parse(await readFile(path.join(directory, 'Music/mod.stems.json'), 'utf8'));
   assert.deepEqual(index[rendered.manifest.stems[0].sha256].uses, [{ cue: 'mod:score', stem: 'combined' }]);
   const second = await importScore({ project, cueId: 'mod:second', midiPath, soundFont: font, renderer: new PcmRenderer() });
   assert.equal(second.manifest.stems[0].sha256, rendered.manifest.stems[0].sha256);
   assert.equal(path.resolve(second.unity, second.manifest.stems[0].file), path.resolve(unity, rendered.manifest.stems[0].file));
-  const shared = JSON.parse(await readFile(path.join(directory, 'music/mod/stems.json'), 'utf8'));
+  const shared = JSON.parse(await readFile(path.join(directory, 'Music/mod.stems.json'), 'utf8'));
   assert.ok(shared[rendered.manifest.stems[0].sha256].uses.some((use: { cue: string }) => use.cue === 'mod:second'));
-  assert.deepEqual(await listCues(project), [{ id: 'mod:score', name: 'mod:score' }, { id: 'mod:second', name: 'mod:second' }]);
+  assert.deepEqual(await listCues(project), [{ id: 'mod:score', name: 'mod:score', folder: 'Music/score' }, { id: 'mod:second', name: 'mod:second', folder: 'Music/second' }]);
   const cue = await readCue(project, 'mod:score');
   assert.equal(cue.config.cueId, 'mod:score');
   assert.ok(cue.instruments.length > 0);
@@ -346,20 +346,20 @@ test('canonical renders replace exports, preserve Unity GUID metadata, and remov
   assert.deepEqual([moved.stems[0].tracks, moved.ignoreTracks], [[2], [1]]);
   assert.equal((await previewCue(project, 'mod:score', { ...cue.config, sampleRate: 48000 }, { renderer: new PcmRenderer() })).sampleRate, 16000);
   await assert.rejects(importScore({ project, cueId: 'mod:score', midiPath, soundFont: font }), /already exists/);
-  assert.throws(() => cuePaths(project, '../outside:score'), /namespaced/);
+  await assert.rejects(cuePaths(project, '../outside:score'), /namespaced/);
 
   // A display name changes nothing about the cue's identity or files.
   await saveCueConfig(project, 'mod:score', { ...cue.config, name: 'The Score' });
-  assert.deepEqual(await listCues(project), [{ id: 'mod:score', name: 'The Score' }, { id: 'mod:second', name: 'mod:second' }]);
+  assert.deepEqual(await listCues(project), [{ id: 'mod:score', name: 'The Score', folder: 'Music/score' }, { id: 'mod:second', name: 'mod:second', folder: 'Music/second' }]);
 
   // Deleting removes source and export, but a stem another cue still uses stays.
   const stemFile = path.resolve(unity, rendered.manifest.stems[0].file);
   const exists = (file: string) => readFile(file).then(() => true, () => false);
   await deleteCue(project, 'mod:second');
-  assert.deepEqual(await listCues(project), [{ id: 'mod:score', name: 'The Score' }]);
+  assert.deepEqual(await listCues(project), [{ id: 'mod:score', name: 'The Score', folder: 'Music/score' }]);
   assert.equal(await exists(path.join(second.unity, 'cue.apollocue')), false);
   assert.equal(await exists(stemFile), true);
-  assert.deepEqual(Object.values(JSON.parse(await readFile(path.join(directory, 'music/mod/stems.json'), 'utf8')))
+  assert.deepEqual(Object.values(JSON.parse(await readFile(path.join(directory, 'Music/mod.stems.json'), 'utf8')))
     .flatMap(entry => (entry as { uses: { cue: string }[] }).uses.map(use => use.cue)), ['mod:score']);
   await deleteCue(project, 'mod:score');
   assert.deepEqual(await listCues(project), []);

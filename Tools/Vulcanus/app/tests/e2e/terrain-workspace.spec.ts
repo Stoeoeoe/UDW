@@ -7,7 +7,7 @@ test('shows terrain artwork and saves tile and stamp frequencies from their prev
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   await mkdir(path.join(project, 'assets'), { recursive: true });
-  for (const file of ['vulcan.vproj', 'terrain.terrainpalette', 'terrain', 'assets/terrain']) {
+  for (const file of ['vulcan.vproj', 'terrain.terrainpalette', 'Ground', 'Islands', 'assets/terrain']) {
     await cp(path.join(source, file), path.join(project, file), { recursive: true });
   }
   const { app, window } = await launchApp(['--disable-gpu']);
@@ -39,7 +39,7 @@ test('shows terrain artwork and saves tile and stamp frequencies from their prev
     await window.getByRole('button', { name: 'Add Dirt to favorites', exact: true }).first().click();
     await expect(window.getByRole('region', { name: 'Favorites' }).getByText('Dirt', { exact: true })).toBeVisible();
     await expect(window.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-    const dirtPath = path.join(project, 'terrain/dirt.terrain.json');
+    const dirtPath = path.join(project, 'Ground/dirt.terrain.json');
     const savedDirt = await readFile(dirtPath, 'utf8');
     await tileWeight.fill('7');
     await window.locator('[title="Sand"]').first().click();
@@ -57,7 +57,7 @@ test('shows terrain artwork and saves tile and stamp frequencies from their prev
     await window.locator('[title="Dirt"]').first().click();
     await window.getByRole('button', { name: 'Save All', exact: true }).click();
     await expect(window.getByRole('button', { name: 'Save All', exact: true })).toBeDisabled();
-    const sand = JSON.parse(await readFile(path.join(project, 'terrain/sand.terrain.json'), 'utf8'));
+    const sand = JSON.parse(await readFile(path.join(project, 'Ground/sand.terrain.json'), 'utf8'));
     expect(sand.tileWeights[0]).toBe(5);
     expect(sand.scatter[1].rarity[2].weight).toBe(2);
     expect(JSON.parse(await readFile(dirtPath, 'utf8')).tileWeights[0]).toBe(7);

@@ -408,8 +408,52 @@ export function bakeIslandMap(record: IslandCandidateResource, options: BakeOpti
     objectInstances.push(placed);
   }
 
+  const protectedTiles = new Set<number>();
+  if (candidate.slopes) {
+    for (let i = 0; i < candidate.slopes.length; i++) {
+      if (candidate.slopes[i] === 0) continue;
+      const tx = i % width;
+      const ty = Math.floor(i / width);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = tx + dx;
+          const ny = ty + dy;
+          if (nx >= 0 && ny >= 0 && nx < width && ny < height) protectedTiles.add(ny * width + nx);
+        }
+      }
+    }
+  }
+  for (const { x, y } of candidate.ladders ?? []) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height) protectedTiles.add(ny * width + nx);
+      }
+    }
+  }
+  for (const instance of candidate.instances) {
+    protectedTiles.add(instance.anchor.y * width + instance.anchor.x);
+  }
+  for (const building of placedBuildings) {
+    const bx = building.x;
+    const by = building.y;
+    for (let dy = -1; dy <= 2; dy++) {
+      for (let dx = -1; dx <= 2; dx++) {
+        const nx = bx + dx;
+        const ny = by + dy;
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height) protectedTiles.add(ny * width + nx);
+      }
+    }
+  }
+
   const relief = elevation && {
-    levelCells: levelCellsOf(elevation, width, height),
+    levelCells: smoothCliffLevelCells(
+      levelCellsOf(elevation, width, height),
+      width,
+      height,
+      protectedTiles,
+    ),
     moisture: islandGeographicMoisture(
       islandGroundMoisture(width, height, candidate.provenance.seed),
       width,
@@ -771,4 +815,56 @@ function paintRockAprons(
       }
     }
   }
+}
+
+export function smoothCliffLevelCells(
+  source: readonly number[],
+  width: number,
+  height: number,
+  protectedTiles: ReadonlySet<number>,
+  passes = 2,
+): number[] {
+  const cellsWide = width * CELLS_PER_TILE;
+  const cellsHigh = height * CELLS_PER_TILE;
+  let current = source.slice();
+  const counts = new Map<number, number>();
+
+  for (let pass = 0; pass < passes; pass++) {
+    const next = current.slice();
+    for (let cy = 1; cy < cellsHigh - 1; cy++) {
+      const ty = height - 1 - Math.floor(cy / CELLS_PER_TILE);
+      for (let cx = 1; cx < cellsWide - 1; cx++) {
+        const tx = Math.floor(cx / CELLS_PER_TILE);
+        if (protectedTiles.has(ty * width + tx)) continue;
+
+        const idx = cy * cellsWide + cx;
+        const own = current[idx];
+        if (own < 0) continue;
+
+        counts.clear();
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nLevel = current[(cy + dy) * cellsWide + (cx + dx)];
+            if (nLevel < 0 || nLevel === own) continue;
+            counts.set(nLevel, (counts.get(nLevel) ?? 0) + 1);
+          }
+        }
+        if (counts.size === 0) continue;
+
+        let bestLevel = own;
+        let bestCount = 0;
+        for (const [level, count] of counts) {
+          if (count > bestCount) {
+            bestCount = count;
+            bestLevel = level;
+          }
+        }
+        if (bestCount >= 5) next[idx] = bestLevel;
+      }
+    }
+    current = next;
+  }
+
+  return current;
 }

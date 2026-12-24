@@ -455,7 +455,7 @@ describe('the Mediterranean terrace house', () => {
 
   it('lays a library material by its tile and border', () => {
     const timber = kit.materials.find(({ id }) => id === 'base:timber')!;
-    expect(timber).toMatchObject({ file: 'materials/timber.aseprite', borderPixels: 1 });
+    expect(timber).toMatchObject({ file: 'Architecture/Shared materials/timber.aseprite', borderPixels: 1 });
     expect(timber.pixels).toEqual(timber.repeatTiles.map((tiles) => tiles * 16 + 2));
   });
 

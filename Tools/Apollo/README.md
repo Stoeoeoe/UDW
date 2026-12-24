@@ -10,17 +10,17 @@ WebAssembly, via `js-synthesizer`) and Ogg encoding (`ffmpeg-static`) are npm de
 so nothing else needs installing. Set `APOLLO_FFMPEG` to use a different FFmpeg build.
 
 In Vulcanus, use **New > Music** and pick a MIDI file and a SoundFont. The cue source belongs
-to the open Vulcanus project and lives in its `music` folder. Import copies the MIDI,
+to the open Vulcanus project and lives in a folder per cue, anywhere in the project (new ones under `Music`). Import copies the MIDI,
 registers the SoundFont in the local library, discovers note-bearing tracks and their
 instruments, infers the loop, creates an editable config, renders stems, and publishes the
 Unity import source. Unity imports the result when open.
 
-The cue ID (`namespace:cue-name`) is the stable content identity. It determines both directories:
+The cue ID (`namespace:cue-name`) is the stable content identity. It names the export directory; the sources are found by the ID in their config.json:
 
 ```text
-Assets/Vulcan/<project>/music/
-  mymod/stems.json                     generated index of shared stems and cue uses
-  mymod/forest/
+Assets/Vulcan/<project>/Music/
+  mymod.stems.json                     generated index of shared stems and cue uses
+  forest/                              a cue may lie in any folder of the project
     source.mid                        original MIDI
     config.json                       editable instruments/grouping/loop/mixes
     instruments.json                  SoundFont preset names, banks and programs
@@ -42,7 +42,7 @@ Two different fonts with the same filename are rejected rather than overwritten.
 
 ## Change instruments and regenerate
 
-Open `<project>/music/mymod/forest/config.json`. Each detected track gets a named stem and
+Open `<project>/Music/forest/config.json`. Each detected track gets a named stem and
 an explicit SoundFont selection when its MIDI channel uses one fixed instrument:
 
 ```json

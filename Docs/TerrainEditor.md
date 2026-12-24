@@ -39,7 +39,7 @@ Each cell (4×4 per tile) holds a weight per material, and the ground blends bet
 blends at most two materials (beach into grass, for example). The stored format holds weights so more can come later
 without a format change. One material on a tile is a full weight (255) on all its cells.
 
-The terrain palette's surfaces (`terrain/*.terrain.json`) stay the materials. Whether a tile can be farmed comes from
+The terrain palette's surfaces (`*.terrain.json`) stay the materials. Whether a tile can be farmed comes from
 its material.
 
 ### Stamps
@@ -68,10 +68,10 @@ first, red volcanic rock later. Terraces alone give only stepped cliffs.
   plant tufts) placed by hand or scattered along ledges and feet, baked into the rock's images with the same light,
   outline and export. The rock surface is a height field, so overhangs and arches come only from pieces.
   Decided 2026-12-21: types first, then pieces. A rock type is a terrain palette file
-  `terrain/<name>.rocktype.json` (`base:` id; layer height, ledge, layer wander, warp, crags; a five-shade ramp, an
+  `<name>.rocktype.json` (`base:` id; layer height, ledge, layer wander, warp, crags; a five-shade ramp, an
   outline and a tiling detail sprite), edited in the Terrain editor. The Mountain brush picks a type and stores it per
   cell; types blend where they meet. Red volcanic is the second type. Chunks: types-1 the format, limestone moved into
-  `terrain/limestone.rocktype.json` and `assets/terrain/LimestoneDetail.png` (its `.sprite` source beside it), the
+  `Ground/limestone.rocktype.json` and `assets/terrain/LimestoneDetail.png` (its `.sprite` source beside it), the
   map's rock using the palette's first type; types-2 the type per cell, the brush's picker and blending; types-3 the
   Terrain editor UI; types-4 red volcanic art. Built: types-1. Built types-2: `relief.rockTypes`, each cell's type id
   ('' where the rock height is 0), stored as runs over a list of ids beside `rockHeights`; the Mountain brush's type

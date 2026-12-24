@@ -24,10 +24,15 @@ export class BackgroundRockBaker {
   private readonly sentDetails = new Map<string, string>();
   private readonly waiting = new Map<number, (answer: BakeAnswer) => void>();
   private requests = 0;
+  private ready: Promise<void> | null = null;
+  private markReady: (() => void) | null = null;
 
   /** Gets ready to bake ahead of the first bake. */
-  prepare() {
-    this.start().postMessage({ prepare: true } satisfies PrepareRequest);
+  prepare(): Promise<void> {
+    return this.ready ??= new Promise((resolve) => {
+      this.markReady = resolve;
+      this.start().postMessage({ prepare: true } satisfies PrepareRequest);
+    });
   }
 
   /** The bake of a mountain by its number, or of a placed rock by its place in `source.pieces`. */
@@ -48,6 +53,7 @@ export class BackgroundRockBaker {
   dispose() {
     this.worker?.terminate();
     this.worker = null;
+    this.ready = null;
     this.sent = {};
     this.sentDetails.clear();
     this.waiting.clear();
@@ -56,7 +62,8 @@ export class BackgroundRockBaker {
   private start() {
     if (this.worker) return this.worker;
     this.worker = new RockBakeWorker();
-    this.worker.onmessage = ({ data }: MessageEvent<BakeAnswer>) => {
+    this.worker.onmessage = ({ data }: MessageEvent<BakeAnswer | { ready: true }>) => {
+      if ('ready' in data) return this.markReady?.();
       this.waiting.get(data.request)?.(data);
       this.waiting.delete(data.request);
     };

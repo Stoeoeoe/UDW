@@ -40,4 +40,4 @@ Lessons from integrating new building kits (such as `minoan:building_kit`) into 
 
 **Cause:** The current `manifestSchema` in `Tools/Vulcanus/app/src/lib/buildings/architectureKit.ts` reads geometry, profiles, and sprites from `manifest.json`, while materials live in the shared project library (`Assets/Vulcan/0204project/materials/<name>.material.json`) and are referenced by namespaced ID (`<ns>:<name>`).
 
-**Fix:** Create `.material.json` + `.png` (or `.aseprite`) entries directly under `Assets/Vulcan/0204project/materials/`.
+**Fix:** Create `.material.json` + `.png` (or `.aseprite`) entries in the project, e.g. under `Assets/Vulcan/0204project/Architecture/<style>/`.

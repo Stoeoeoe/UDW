@@ -353,7 +353,7 @@ async function renderCliff(args) {
   const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
   const projFiles = await findProjectFiles(projectDir, '.vproj');
   const project = projFiles.length ? await readJson(path.join(projectDir, projFiles[0])) : {};
-  // Load terrain palette and *.rocktype.json files from project root / terrain/.
+  // Load the terrain palette and the project's *.rocktype.json files.
   const paletteCandidates = [
     path.join(projectDir, 'terrain.terrainpalette'),
     path.join(projectDir, 'terrain.palette.json'),
@@ -367,14 +367,11 @@ async function renderCliff(args) {
     }
   }
   const rockTypes = [...(palette?.rockTypes ?? [])].filter((t) => t && typeof t === 'object' && t.id);
-  const terrainDir = path.join(projectDir, 'terrain');
-  if (existsSync(terrainDir)) {
-    for (const name of await findProjectFiles(terrainDir, '.rocktype.json')) {
-      const rt = await readJson(path.join(terrainDir, name));
-      const fallbackId = path.basename(name, '.rocktype.json');
-      if (!rt.id) rt.id = fallbackId;
-      if (!rockTypes.some((t) => t.id === rt.id)) rockTypes.push(rt);
-    }
+  for (const name of await findProjectFiles(projectDir, '.rocktype.json')) {
+    const rt = await readJson(path.join(projectDir, name));
+    const fallbackId = path.basename(name, '.rocktype.json');
+    if (!rt.id) rt.id = fallbackId;
+    if (!rockTypes.some((t) => t.id === rt.id)) rockTypes.push(rt);
   }
   if (!rockTypes.length) throw new Error(`No rock types found in ${projectDir}.`);
   const typeId = args.typeId || rockTypes[0].id;
@@ -745,7 +742,7 @@ async function renderMusic(args) {
   // Run Apollo in a child process so FluidSynth WASM's stdout noise cannot corrupt MCP JSON-RPC.
   const payload = JSON.stringify({
     apolloDist,
-    project: { unityRoot, musicDir: path.join(projectDir, 'music') },
+    project: { unityRoot, projectDir },
     cueId,
     midiPath: args.midiPath ? path.resolve(args.midiPath) : null,
     soundFont: args.soundFont ? path.resolve(args.soundFont) : null,

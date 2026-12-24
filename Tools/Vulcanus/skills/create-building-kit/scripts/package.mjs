@@ -107,18 +107,23 @@ function exportPieces(root, report) {
     '--python-exit-code', '1', '--python', path.join(temp, 'tools/export_pieces.py'), '--', request], { stdio: 'pipe' });
 }
 const materials = new Map();
-for (const name of readdirSync(path.join(project, 'materials')).filter(n => n.endsWith('.material.json'))) {
-  const doc = json(path.join(project, 'materials', name));
-  materials.set(doc.id, { doc, name });
+for (const file of projectFiles.filter(n => n.endsWith('.material.json'))) {
+  const doc = json(path.join(project, file));
+  materials.set(doc.id, { doc, name: path.basename(file) });
 }
 for (const id of wanted) {
   if (!materials.has(id)) continue;
   const { doc, name } = materials.get(id);
   verify(materialCheck, doc);
   if (doc.ridgeCap) wanted.add(doc.ridgeCap);
-  example('materials/' + name, doc, 'material');
-  for (const file of [doc.texture, ...Object.values(doc.seasons ?? {})])
-    copy('examples/' + file, path.join(project, file));
+  // The package keeps the library in `materials/`, wherever the project keeps each material.
+  const packed = file => {
+    const name = 'materials/' + path.basename(file);
+    copy('examples/' + name, path.join(project, file));
+    return name;
+  };
+  const seasons = doc.seasons && Object.fromEntries(Object.entries(doc.seasons).map(([season, file]) => [season, packed(file)]));
+  example('materials/' + name, { ...doc, texture: packed(doc.texture), ...(seasons && { seasons }) }, 'material');
 }
 const swatches = path.join(temp, 'previews/materials');
 mkdirSync(swatches);

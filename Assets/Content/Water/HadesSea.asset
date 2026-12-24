@@ -22,7 +22,7 @@ MonoBehaviour:
   animationFps: 24
   waveSpeed: 0.14
   waveScale: 1
-  causticIntensity: 0
+  causticIntensity: 1
   causticScale: 1.7
   flowDirection: {x: 1, y: 0.12}
   oceanBeachSlopePixels: 22

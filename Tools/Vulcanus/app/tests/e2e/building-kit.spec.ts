@@ -14,7 +14,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
     path.join(project, 'assets/kits/mediterranean'),
     { recursive: true },
   );
-  await cp(path.join(source, 'materials'), path.join(project, 'materials'), { recursive: true });
+  await cp(path.join(source, 'Architecture'), path.join(project, 'Architecture'), { recursive: true });
   const buildingPath = 'buildings/terrace-house.building.json';
   const kitPath = 'Architecture/Mediterranean/mediterranean.kit.json';
   for (const filename of ['vulcan.vproj', kitPath, buildingPath])

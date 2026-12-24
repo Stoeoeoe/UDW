@@ -63,7 +63,7 @@ test('writes the saved material library as a Blender asset library and registers
   const output = execFileSync(blender!, ['-b', path.join(library, 'materials.blend'), '--python-exit-code', '1',
     '--python', script], { env: { ...process.env, BLENDER_USER_CONFIG: config, BLENDER_USER_SCRIPTS: scripts }, encoding: 'utf8' });
   const { materials, libraries, addon, painting } = JSON.parse(output.split('\n').find((line) => line.startsWith('INSPECT '))!.slice(8));
-  const files = (await readdir(path.join(project, 'materials'))).filter((file) => file.endsWith('.material.json'));
+  const files = (await readdir(path.join(project, 'Architecture'), { recursive: true })).filter((file) => file.endsWith('.material.json'));
   expect(Object.keys(materials)).toHaveLength(files.length);
   expect(materials['base:timber']).toEqual({ asset: true, description: 'Timber', packed: true });
   expect(libraries.map((entry: string) => path.resolve(entry))).toContain(path.resolve(library));

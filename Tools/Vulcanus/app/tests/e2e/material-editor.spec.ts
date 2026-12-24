@@ -8,11 +8,11 @@ test('edits two library materials through the workspace: drafts, history, Save, 
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   await mkdir(path.join(project, 'assets/kits'), { recursive: true });
-  for (const folder of ['Architecture', 'materials', 'assets/kits/mediterranean'])
+  for (const folder of ['Architecture', 'assets/kits/mediterranean'])
     await cp(path.join(source, folder), path.join(project, folder), { recursive: true });
   await copyFile(path.join(source, 'vulcan.vproj'), path.join(project, 'vulcan.vproj'));
   const saved = async (file: string) =>
-    JSON.parse(await readFile(path.join(project, 'materials', file), 'utf8')) as { name: string };
+    JSON.parse(await readFile(path.join(project, 'Architecture/Shared materials', file), 'utf8')) as { name: string };
 
   const { app, window } = await launchApp([
     `--user-data-dir=${test.info().outputPath('profile')}`,

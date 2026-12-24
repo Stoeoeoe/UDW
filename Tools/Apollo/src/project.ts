@@ -13,18 +13,48 @@ import ffmpegStatic from 'ffmpeg-static';
 
 const exec = promisify(execFile);
 
-/** Where Apollo works: the Unity project, and the `music` folder of the Vulcanus project that owns the cue sources. */
-export interface ApolloProject { unityRoot: string; musicDir: string }
+/** Where Apollo works: the Unity project, and the Vulcanus project that owns the cue sources. */
+export interface ApolloProject { unityRoot: string; projectDir: string }
 
-export function cuePaths(project: ApolloProject, cueId: string) {
-  if (!/^[a-z0-9][a-z0-9_-]*:[a-z0-9][a-z0-9_-]*$/.test(cueId)) throw new Error('Use a namespaced cue ID: namespace:cue-name.');
+/** The folder a new cue's sources go to; an existing cue may lie in any folder of the project. */
+const NEW_CUE_FOLDER = 'Music';
+
+/** The cue sources in the project: every folder whose config.json names a cue, as project-relative paths. */
+async function findCueSources(project: ApolloProject) {
+  const found: { cueId: string; name?: string; folder: string }[] = [];
+  const search = async (folder: string) => {
+    let entries;
+    try { entries = await readdir(path.join(project.projectDir, folder), { withFileTypes: true }); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (entry.name !== 'baked' && !entry.name.endsWith('~') && !entry.name.startsWith('.'))
+          await search(folder ? `${folder}/${entry.name}` : entry.name);
+      } else if (entry.name === 'config.json') {
+        const config = JSON.parse(await readFile(path.join(project.projectDir, folder, entry.name), 'utf8'));
+        if (typeof config.cueId === 'string' && cueIdPattern.test(config.cueId))
+          found.push({ cueId: config.cueId, name: typeof config.name === 'string' ? config.name : undefined, folder });
+      }
+    }
+  };
+  await search('');
+  return found;
+}
+
+export async function cuePaths(project: ApolloProject, cueId: string) {
+  if (!cueIdPattern.test(cueId)) throw new Error('Use a namespaced cue ID: namespace:cue-name.');
   const [namespace, name] = cueId.split(':');
-  return { source: path.resolve(project.musicDir, namespace, name),
+  const sources = (await findCueSources(project)).filter(cue => cue.cueId === cueId);
+  if (sources.length > 1) throw new Error(`${cueId} has sources in ${sources.map(cue => cue.folder).join(' and ')}.`);
+  return { source: path.resolve(project.projectDir, sources[0]?.folder ?? `${NEW_CUE_FOLDER}/${name}`),
     unity: path.resolve(project.unityRoot, 'Assets/Content/Music', namespace, name) };
 }
 
+const stemIndexFile = (project: ApolloProject, namespace: string) =>
+  path.join(project.projectDir, NEW_CUE_FOLDER, `${namespace}.stems.json`);
+
 export async function importScore(options: { project: ApolloProject; cueId: string; midiPath: string; soundFont: string; tracks?: number[]; renderer?: Renderer }) {
-  const { source } = cuePaths(options.project, options.cueId);
+  const { source } = await cuePaths(options.project, options.cueId);
   try { await access(source); throw new Error(`Cue already exists: ${source}. Edit its config.json and use render.`); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   const midiBytes = await readFile(options.midiPath);
@@ -49,7 +79,7 @@ export async function importScore(options: { project: ApolloProject; cueId: stri
 }
 
 export async function renderCue(project: ApolloProject, cueId: string, renderer?: Renderer) {
-  const { source, unity } = cuePaths(project, cueId);
+  const { source, unity } = await cuePaths(project, cueId);
   const config = configSchema.parse(JSON.parse(await readFile(path.join(source, 'config.json'), 'utf8')));
   if (config.cueId !== cueId) throw new Error('config.json cueId must match its namespace/name directory.');
   const inventory = await readSoundFont(path.resolve(source, config.soundFont));
@@ -149,34 +179,20 @@ async function writeStemIndex(project: ApolloProject, namespace: string) {
       index.set(stem.sha256, item);
     }
   }
-  await writeFile(path.join(project.musicDir, namespace, 'stems.json'), JSON.stringify(Object.fromEntries([...index].sort(([x], [y]) => x.localeCompare(y))), null, 2) + '\n');
+  await mkdir(path.join(project.projectDir, NEW_CUE_FOLDER), { recursive: true });
+  await writeFile(stemIndexFile(project, namespace), JSON.stringify(Object.fromEntries([...index].sort(([x], [y]) => x.localeCompare(y))), null, 2) + '\n');
 }
 
-/** Every cue that has a config.json under <project>/music/<namespace>/<name>, with its display name. */
-export async function listCues(project: ApolloProject): Promise<{ id: string; name: string }[]> {
-  const root = path.resolve(project.musicDir);
-  const cues: { id: string; name: string }[] = [];
-  let namespaces;
-  try { namespaces = await readdir(root, { withFileTypes: true }); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return cues; throw error; }
-  for (const namespace of namespaces) {
-    if (!namespace.isDirectory() || !/^[a-z0-9][a-z0-9_-]*$/.test(namespace.name)) continue;
-    for (const name of await readdir(path.join(root, namespace.name), { withFileTypes: true })) {
-      const cueId = `${namespace.name}:${name.name}`;
-      if (!name.isDirectory() || !cueIdPattern.test(cueId)) continue;
-      try {
-        const config = JSON.parse(await readFile(path.join(root, namespace.name, name.name, 'config.json'), 'utf8'));
-        cues.push({ id: cueId, name: typeof config.name === 'string' && config.name ? config.name : cueId });
-      }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-    }
-  }
-  return cues.sort((x, y) => x.id.localeCompare(y.id));
+/** Every cue with a config.json in the project, with its display name and the folder holding its sources. */
+export async function listCues(project: ApolloProject): Promise<{ id: string; name: string; folder: string }[]> {
+  return (await findCueSources(project))
+    .map(({ cueId, name, folder }) => ({ id: cueId, name: name || cueId, folder }))
+    .sort((x, y) => x.id.localeCompare(y.id));
 }
 
 /** The editable config, the SoundFont presets the stems can choose from, and what the source MIDI contains. */
 export async function readCue(project: ApolloProject, cueId: string) {
-  const { source } = cuePaths(project, cueId);
+  const { source } = await cuePaths(project, cueId);
   const config = configSchema.parse(JSON.parse(await readFile(path.join(source, 'config.json'), 'utf8')));
   const instruments = await readSoundFont(path.resolve(source, config.soundFont));
   const parsed = readMidi(await readFile(path.join(source, 'source.mid')));
@@ -188,7 +204,7 @@ const PREVIEW_SAMPLE_RATE = 16000;
 
 /** Renders the stems of a (possibly unsaved) config for auditioning. Nothing is exported to Unity. */
 export async function previewCue(project: ApolloProject, cueId: string, input: unknown, options: { renderer?: Renderer; cache?: Map<string, Buffer> } = {}) {
-  const { source } = cuePaths(project, cueId);
+  const { source } = await cuePaths(project, cueId);
   const config = configSchema.parse(input);
   if (config.cueId !== cueId) throw new Error('config.cueId must match the cue.');
   const work = await mkdtemp(path.join(tmpdir(), 'apollo-preview-'));
@@ -208,7 +224,7 @@ export async function inspectMidiFile(midiPath: string) {
 
 /** Moves one MIDI track between the stems of an (unsaved) config. Returns the new config; nothing is written. */
 export async function assignCueTrack(project: ApolloProject, cueId: string, input: unknown, track: number, target: TrackTarget) {
-  const { source } = cuePaths(project, cueId);
+  const { source } = await cuePaths(project, cueId);
   const config = configSchema.parse(input);
   const midi = readMidi(await readFile(path.join(source, 'source.mid')));
   return assignTrack(config, midi, await readSoundFont(path.resolve(source, config.soundFont)), track, target);
@@ -216,7 +232,7 @@ export async function assignCueTrack(project: ApolloProject, cueId: string, inpu
 
 /** Swaps the cue's source.mid; the saved config must still fit the new MIDI (tracks, tempo, meter, loop). */
 export async function replaceCueMidi(project: ApolloProject, cueId: string, midiPath: string) {
-  const { source } = cuePaths(project, cueId);
+  const { source } = await cuePaths(project, cueId);
   const bytes = await readFile(midiPath);
   const config = JSON.parse(await readFile(path.join(source, 'config.json'), 'utf8'));
   validateConfig(config, readMidi(bytes));
@@ -224,7 +240,7 @@ export async function replaceCueMidi(project: ApolloProject, cueId: string, midi
 }
 
 export async function saveCueConfig(project: ApolloProject, cueId: string, input: unknown) {
-  const { source } = cuePaths(project, cueId);
+  const { source } = await cuePaths(project, cueId);
   const config = configSchema.parse(input);
   if (config.cueId !== cueId) throw new Error('config.cueId cannot be changed.');
   await writeFile(path.join(source, 'config.json'), JSON.stringify(config, null, 2) + '\n');
@@ -235,7 +251,7 @@ export async function saveCueConfig(project: ApolloProject, cueId: string, input
  * An unmanaged folder at the export location is refused rather than removed.
  */
 export async function deleteCue(project: ApolloProject, cueId: string) {
-  const { source, unity } = cuePaths(project, cueId);
+  const { source, unity } = await cuePaths(project, cueId);
   const namespace = cueId.split(':')[0];
   let manifest: Awaited<ReturnType<typeof readExportedCues>>[number] | undefined;
   try { await access(unity); manifest = JSON.parse(await readFile(path.join(unity, 'cue.apollocue'), 'utf8')); }
@@ -255,5 +271,5 @@ export async function deleteCue(project: ApolloProject, cueId: string) {
     }
   }
   if ((await listCues(project)).some(cue => cue.id.startsWith(`${namespace}:`))) await writeStemIndex(project, namespace);
-  else await rm(path.join(project.musicDir, namespace), { recursive: true, force: true });
+  else await rm(stemIndexFile(project, namespace), { force: true });
 }

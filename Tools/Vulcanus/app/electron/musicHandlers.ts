@@ -39,11 +39,11 @@ function unityRoot(vulcanusProjectPath: string): string {
   return dir;
 }
 
-/** Cue sources live in the Vulcanus project's music folder; exports go to the Unity project. */
+/** Cue sources live in the Vulcanus project; exports go to the Unity project. */
 function apolloProject(vulcanusProjectPath: string) {
   return {
     unityRoot: unityRoot(vulcanusProjectPath),
-    musicDir: path.join(path.resolve(vulcanusProjectPath), 'music'),
+    projectDir: path.resolve(vulcanusProjectPath),
   };
 }
 
@@ -114,9 +114,9 @@ export function setupMusicHandlers(win: BrowserWindow | null) {
     (_event, projectPath: string, cueId: string, midiPath: string) =>
       replaceCueMidi(apolloProject(projectPath), cueId, midiPath),
   );
-  ipcMain.handle('music:reveal-midi', (_event, projectPath: string, cueId: string) => {
+  ipcMain.handle('music:reveal-midi', async (_event, projectPath: string, cueId: string) => {
     shell.showItemInFolder(
-      path.join(cuePaths(apolloProject(projectPath), cueId).source, 'source.mid'),
+      path.join((await cuePaths(apolloProject(projectPath), cueId)).source, 'source.mid'),
     );
   });
   ipcMain.handle('music:pick-midi', async () =>

@@ -833,7 +833,7 @@ namespace Core.World
                 var flicker = 0.85f + 0.15f * Mathf.Sin(time * fi.PulseSpeed * 3.1f + fi.Phase * 2.3f);
                 var pulse = (0.45f + 0.55f * wave) * flicker;
                 fi.Halo.color = new Color(1f, 1f, 1f, Mathf.Clamp01(fi.Active * _fade * fi.BaseAlpha));
-                var hdr = 1.4f + 1.2f * pulse;
+                var hdr = 2.5f + 2.0f * pulse;
                 fi.Core.color = new Color(hdr, hdr, hdr, Mathf.Clamp01(fi.Active * _fade * fi.BaseAlpha));
             }
 
@@ -927,7 +927,7 @@ namespace Core.World
                 _bloomProfile = ScriptableObject.CreateInstance<VolumeProfile>();
                 _bloomProfile.name = "Atmosphere bloom profile";
                 _bloom = _bloomProfile.Add<Bloom>(overrides: true);
-                _bloom.scatter.value = 0.65f;
+                _bloom.scatter.value = 0.75f;
                 _bloom.highQualityFiltering.value = false;
                 _bloomVolume.profile = _bloomProfile;
             }
@@ -1060,40 +1060,40 @@ namespace Core.World
                 new[]
                 {
                     "                            ",
-                    "                        DD  ",
-                    "                    DDDRRD  ",
-                    "             DD   DDRRORSD  ",
-                    "        DD  DRRDDDRRORRS    ",
-                    "    DDDRRDDRRORRRRROORS     ",
-                    "  DDRRORRROOORRRRSSSS       ",
-                    " DRORSSSSSSRRRS             ",
-                    " DSS        SS              ",
+                    "                        D   ",
+                    "                    DDRRD   ",
+                    "                 DRROORSD   ",
+                    "        D    DDRROORRS      ",
+                    "     DRRRDDRRORRSSSS        ",
+                    "   DRRORRRRSSSS             ",
+                    "  DRRSSS                    ",
+                    "   S                        ",
                     "                            ",
                 },
                 new[]
                 {
                     "                              ",
-                    "  DD                          ",
-                    " DRRD                         ",
-                    "  DRRDD   DD                  ",
-                    "   DRORRDDRRDD                ",
-                    "    SSRRROOORRDD   DD         ",
-                    "       SSRRRRORRDDDRRD        ",
-                    "          SSSRRORRORSD        ",
-                    "              SSSSSSS         ",
+                    "  D                           ",
+                    " DRD                          ",
+                    "  DRRD                        ",
+                    "   DRORRDD                    ",
+                    "     SRRORRDRRD               ",
+                    "        SSRRORRRDRD           ",
+                    "            SSRRORRS          ",
+                    "               SSSS           ",
                     "                              ",
                 },
                 new[]
                 {
                     "                          ",
-                    "                   DD     ",
-                    "               DDDDRRD    ",
-                    "      DD     DDRRORRSD    ",
-                    "    DDRRD  DDRRORRS       ",
-                    "  DDRRORRDDRRORRSS        ",
-                    " DRORSSRRROOORS           ",
-                    " DSS    SSSRRS            ",
-                    "          SS              ",
+                    "                    D     ",
+                    "                DDRRD     ",
+                    "              DRRORSD     ",
+                    "       D   DDRRORRS       ",
+                    "    DRRRDDRRORRSS         ",
+                    "  DRRORRRRSSS             ",
+                    "   SSS                    ",
+                    "                          ",
                     "                          ",
                 },
             };
@@ -1103,12 +1103,12 @@ namespace Core.World
                 {
                     "                            ",
                     "                            ",
-                    "                       cc   ",
-                    "                    cchc    ",
-                    "                 cchc       ",
-                    "       cc  ccchchc          ",
-                    "    chchchchc               ",
-                    "  cc                        ",
+                    "                       c    ",
+                    "                    chc     ",
+                    "                 chc        ",
+                    "       c   cchchc           ",
+                    "     chchchc                ",
+                    "   c                        ",
                     "                            ",
                     "                            ",
                 },
@@ -1118,10 +1118,10 @@ namespace Core.World
                     "                              ",
                     "   c                          ",
                     "    c                         ",
-                    "     cchc  c                  ",
-                    "        chchchc               ",
-                    "             chcchchc         ",
-                    "                  chc         ",
+                    "     chc                      ",
+                    "        chcchc                ",
+                    "             chcchc           ",
+                    "                  c           ",
                     "                              ",
                     "                              ",
                 },
@@ -1130,10 +1130,10 @@ namespace Core.World
                     "                          ",
                     "                          ",
                     "                    c     ",
-                    "                cchhc     ",
+                    "                 chc      ",
                     "              chc         ",
-                    "    ccchc  cchc           ",
-                    "  chc   chchc             ",
+                    "     cchc  chc            ",
+                    "   chc   chc              ",
                     "                          ",
                     "                          ",
                     "                          ",

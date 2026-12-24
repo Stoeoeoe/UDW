@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { Box } from '@chakra-ui/react';
+import { Box, HStack, Spinner, Text } from '@chakra-ui/react';
 import * as THREE from 'three';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
@@ -519,9 +519,17 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   const baker = useMemo(() => new BackgroundRockBaker(), []);
   // After a map opened from its saved bakes, the first change is the first to bake.
   const hasRock = !!rock;
+  const [bakerReady, setBakerReady] = useState(false);
   useEffect(() => {
-    if (hasRock && rockShadersReady) baker.prepare();
+    if (!hasRock || !rockShadersReady) return;
+    let current = true;
+    void baker.prepare().then(() => current && setBakerReady(true));
+    return () => {
+      current = false;
+    };
   }, [hasRock, rockShadersReady, baker]);
+  // Rock without a picture of its shape yet shimmers, from the moment its surface is there.
+  useEffect(() => view.current?.showPending(rock, baked), [rock, baked]);
   // Live cell overlay while the Veg brush is active: green = lush (2), coral red = cleared (0), untouched = transparent.
   useEffect(() => {
     if (!rock?.surface || !latestMap || activeTool !== 'elevationVegetation') {
@@ -809,6 +817,13 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   return (
     <Box position="absolute" inset={0}>
       <Box ref={host} position="absolute" inset={0} bg="editorCanvasBg" aria-label="Game view" />
+      {hasRock && !(rockShadersReady && bakerReady) && (
+        <HStack position="absolute" top={3} left="50%" transform="translateX(-50%)" px={3} py={2} spacing={2}
+          bg="editorPanelBg" borderWidth="1px" borderColor="editorShellBorder" borderRadius="md" pointerEvents="none" role="status">
+          <Spinner size="sm" />
+          <Text fontSize="sm">Preparing rock…</Text>
+        </HStack>
+      )}
       <ZoomControls
         zoomPercent={outdoorGameZoom}
         onZoomIn={zoomIn}
@@ -1099,6 +1114,25 @@ const ROCK_BAKE_DELAY = 300;
 /** How long the ground waits after its last change before it is saved to disk, in milliseconds. */
 const GROUND_SAVE_DELAY = 5000;
 
+/** A pale pulse with a band of light running across it. */
+function createShimmerMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float time;
+      void main() {
+        float band = smoothstep(0.7, 1.0, sin((gl_FragCoord.x + gl_FragCoord.y) / 24.0 - time * 6.0));
+        gl_FragColor = vec4(0.85, 0.92, 1.0, 0.25 + 0.1 * sin(time * 4.0) + 0.3 * band);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
+  });
+}
+
 function disposeBakedRock({ geometry, texture }: BakedRock) {
   geometry.dispose();
   texture.dispose();
@@ -1121,6 +1155,10 @@ class GameViewRenderer {
   private readonly groundParts = new Map<MapGameMesh, THREE.Mesh>();
   private groundShown = [this.flatMaterial, this.flatMaterial];
   private readonly overlay = new THREE.Group();
+  /** Placeholders over the rock still being drawn. */
+  private readonly pending = new THREE.Group();
+  private readonly shimmerMaterial = createShimmerMaterial();
+  private shimmerFrame = 0;
   /** The rock shown, a child of the terrain so they pick as ground. */
   private readonly rock = new THREE.Group();
   /** The drawn cliffs, also a child of the terrain so they pick as ground. */
@@ -1196,7 +1234,7 @@ class GameViewRenderer {
     host.appendChild(canvas);
     this.setCursor();
     this.terrain.add(this.ground, this.rock, this.cliffs);
-    this.scene.add(this.terrain, this.waterBodies, this.placed, this.preview, this.terrainPreview, this.contourGroup, this.roadOverlay, this.pieceHitGroup, this.pieceOverlayGroup, this.overlay);
+    this.scene.add(this.terrain, this.waterBodies, this.placed, this.preview, this.terrainPreview, this.contourGroup, this.roadOverlay, this.pieceHitGroup, this.pieceOverlayGroup, this.overlay, this.pending);
     this.camera.matrixWorldAutoUpdate = false;
     this.resize = new ResizeObserver(() => {
       if (this.fitted) this.fit();
@@ -1333,6 +1371,23 @@ class GameViewRenderer {
       disposeRockMaterials(retiredLive);
     });
     this.render();
+  }
+
+  /** Lays a shimmer over each rock whose shape has no baked picture yet. */
+  showPending(rock: RockParts | null, baked: ReadonlyMap<string, ShapeBake>) {
+    this.pending.clear();
+    (rock?.shapes ?? []).forEach(({ text }, number) => {
+      if (text && !baked.has(text)) this.pending.add(new THREE.Mesh(rock!.part(number).geometry, this.shimmerMaterial));
+    });
+    this.shimmer();
+  }
+
+  /** Draws frame after frame while anything shimmers. */
+  private shimmer() {
+    cancelAnimationFrame(this.shimmerFrame);
+    this.shimmerMaterial.uniforms.time.value = performance.now() / 1000;
+    this.render();
+    if (this.pending.children.length) this.shimmerFrame = requestAnimationFrame(() => this.shimmer());
   }
 
   /** Renders a translucent ghost mesh while placing and a teal ring around the selected rock piece. */
@@ -1729,6 +1784,8 @@ class GameViewRenderer {
     }
     this.pieceHitGroup.clear();
     this.overlayMaterial.dispose();
+    cancelAnimationFrame(this.shimmerFrame);
+    this.shimmerMaterial.dispose();
     for (const material of [...this.bakedMaterials.values(), ...this.livePieces]) material.dispose();
     disposeRockMaterials(this.live?.materials ?? []);
     for (const mesh of this.groundParts.values()) mesh.geometry.dispose();

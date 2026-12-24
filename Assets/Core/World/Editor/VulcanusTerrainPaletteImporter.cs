@@ -196,7 +196,7 @@ namespace Core.World.Editor
             var transitions = new List<TransitionSource>();
             var surfaces = Array.ConvertAll(source.surfaces, reference =>
             {
-                if (!Regex.IsMatch(reference ?? "", @"^terrain/[a-z0-9_-]+\.terrain\.json$"))
+                if (!Regex.IsMatch(reference ?? "", @"^(?:[^\\/:.][^\\/:]*/)*[a-z0-9_-]+\.terrain\.json$"))
                     throw new InvalidOperationException($"Invalid terrain resource path '{reference}'.");
                 var path = (Path.GetDirectoryName(context.assetPath) + "/" + reference).Replace('\\', '/');
                 context.DependsOnSourceAsset(path);
@@ -362,7 +362,7 @@ namespace Core.World.Editor
                 var ids = new HashSet<string>(StringComparer.Ordinal);
                 return Array.ConvertAll(references, reference =>
                 {
-                    if (!Regex.IsMatch(reference ?? "", @"^terrain/[a-z0-9_-]+\.atmosphere\.json$"))
+                    if (!Regex.IsMatch(reference ?? "", @"^(?:[^\\/:.][^\\/:]*/)*[a-z0-9_-]+\.atmosphere\.json$"))
                         throw new InvalidOperationException($"Invalid atmosphere resource path '{reference}'.");
                     var path = (Path.GetDirectoryName(context.assetPath) + "/" + reference).Replace('\\', '/');
                     context.DependsOnSourceAsset(path);

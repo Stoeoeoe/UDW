@@ -1,7 +1,7 @@
 import { isTerrainProjectAsset } from './terrainPalette';
 
 /**
- * A kind of rock (`terrain/<name>.rocktype.json`, listed in the terrain palette): the shape its surface breaks into
+ * A kind of rock (`<name>.rocktype.json`, listed in the terrain palette): the shape its surface breaks into
  * and its art. Shape values are in tiles (levels) or shares of a layer.
  */
 export interface RockType {
@@ -61,7 +61,7 @@ export interface RockType {
   detail: string;
 }
 
-export const ROCK_TYPE_REFERENCE = /^terrain\/[a-z0-9_-]+\.rocktype\.json$/;
+export const ROCK_TYPE_REFERENCE = /^(?:[^\\/:.][^\\/:]*\/)*[a-z0-9_-]+\.rocktype\.json$/;
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
 
 /** The rock type read from `reference`, checked. */

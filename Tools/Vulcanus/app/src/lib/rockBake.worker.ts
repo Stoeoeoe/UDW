@@ -82,7 +82,7 @@ let last = Promise.resolve();
 
 self.onmessage = ({ data }: MessageEvent<BakeRequest | PrepareRequest>) => {
   if ('prepare' in data) {
-    void baker.prepare();
+    void baker.prepare().then(() => self.postMessage({ ready: true }));
     return;
   }
   last = last.then(async () => {

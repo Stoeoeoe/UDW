@@ -1,6 +1,6 @@
 import { buildingMaterialSchema } from './buildingMaterial';
 
-const files = import.meta.glob('../../../../../../Assets/Vulcan/0204project/materials/*.material.json', {
+const files = import.meta.glob('../../../../../../Assets/Vulcan/0204project/**/*.material.json', {
   eager: true,
   import: 'default',
 });
