@@ -890,16 +890,10 @@ export function ArchitecturePreview({
         };
       }
       if (mode === 'game' && canvas.current) {
-        if (building || module) {
-          const massing = module ? moduleExteriorShape(module) : building!.massing!;
-          const frame = drawLitExterior(canvas.current, preview, massing, kit, projectGameLight(project), pickExterior);
-          if (pickExterior) setSelectionFrame({ ...frame, source: pieces,
-            modelDepth: module ? module.depth : Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) });
-        }
-        else {
-          showBuilding(preview);
-          drawGameCamera(canvas.current, preview, kit.pixelsPerTile);
-        }
+        const massing = module ? moduleExteriorShape(module) : building?.massing;
+        const frame = drawLitExterior(canvas.current, preview, massing, kit, projectGameLight(project), pickExterior);
+        if (pickExterior && massing) setSelectionFrame({ ...frame, source: pieces,
+          modelDepth: module ? module.depth : Math.max(...massing.blocks.map(({ y, depth }) => y + depth)) });
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));

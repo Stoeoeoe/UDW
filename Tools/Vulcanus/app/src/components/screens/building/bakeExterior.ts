@@ -97,10 +97,11 @@ function shownTriangles(model: THREE.Group) {
  */
 type ExteriorVolume = Pick<NonNullable<Building['massing']>, 'blocks' | 'holes'>;
 
-function heightsOver(model: THREE.Group, massing: ExteriorVolume, kit: ArchitectureKit) {
+function heightsOver(model: THREE.Group, massing: ExteriorVolume | undefined, kit: ArchitectureKit) {
   const { pixelsPerTile } = kit;
   const surfaces = shownTriangles(model).map(({ part, positions }) =>
     ({ positions: positions.array as Float32Array, roof: !!part.userData.roof }));
+  if (!surfaces.length) return { image: new Uint8ClampedArray(0), width: 0, height: 0, corner: { x: 0, z: 0 } };
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const { positions } of surfaces)
     for (let i = 0; i < positions.length; i += 3) {
@@ -110,11 +111,11 @@ function heightsOver(model: THREE.Group, massing: ExteriorVolume, kit: Architect
   const corner = { x: Math.floor(bounds.minX), z: Math.floor(bounds.minZ) };
   const [width, height] = [(Math.ceil(bounds.maxX) - corner.x) * pixelsPerTile, (Math.ceil(bounds.maxZ) - corner.z) * pixelsPerTile];
   // The scene's origin is the blocks' south-west corner, so the footprint's north edge lies that far north.
-  const north = Math.max(...massing.blocks.map((block) => block.y + block.depth));
+  const north = massing?.blocks.length ? Math.max(...massing.blocks.map((block) => block.y + block.depth)) : 0;
   // Each walled tile's own top: the ridge of the tallest block over it, counted from the corner.
-  const walled = exteriorTiles(massing).map(({ x, y }) => ({ x: x - corner.x, y: y - north - corner.z, top: Math.max(...massing.blocks
+  const walled = massing?.blocks.length ? exteriorTiles(massing).map(({ x, y }) => ({ x: x - corner.x, y: y - north - corner.z, top: Math.max(...massing.blocks
     .filter((block) => x >= block.x && x < block.x + block.width && y >= block.y && y < block.y + block.depth)
-    .map((block) => blockHeight(block, kit) + ('rise' in block.roof ? block.roof.rise : 0))) }));
+    .map((block) => blockHeight(block, kit) + ('rise' in block.roof ? block.roof.rise : 0))) })) : [];
   const { top, bottom } = standingHeights(surfaces, width, height, pixelsPerTile, corner, walled);
   return { image: heightImage(top, bottom, width, height), width, height, corner };
 }
@@ -123,7 +124,7 @@ function heightsOver(model: THREE.Group, massing: ExteriorVolume, kit: Architect
  * The exterior through the game camera without light: its colour and normal images, each pixel's distance from the
  * camera (see `pixelDistances`) and the height image. With `sun`, the view leaves room for the shadow cast away from it.
  */
-function drawUnlit(preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit, sun?: THREE.Vector3, pickExterior = false) {
+function drawUnlit(preview: PreviewScene, massing: ExteriorVolume | undefined, kit: ArchitectureKit, sun?: THREE.Vector3, pickExterior = false) {
   const { pixelsPerTile } = kit;
   const { scene, model, appearance } = preview;
   showBuilding(preview);
@@ -186,7 +187,7 @@ async function drawExterior(preview: PreviewScene, building: Building, kit: Arch
  * Draws the exterior on `canvas`, shown at twice its size, as the game lights it under `light` (see `gameLit`), with
  * the shadow it casts on the ground.
  */
-export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene, massing: ExteriorVolume, kit: ArchitectureKit,
+export function drawLitExterior(canvas: HTMLCanvasElement, preview: PreviewScene, massing: ExteriorVolume | undefined, kit: ArchitectureKit,
   light: GameLight, pickExterior = false) {
   // Towards the sun in the scene (x east, y up, z south): opposite the shadows, which reach east and north.
   const sun = new THREE.Vector3(-light.shadowEast, 1, light.shadowNorth);
