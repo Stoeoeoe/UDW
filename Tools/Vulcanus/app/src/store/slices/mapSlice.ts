@@ -44,7 +44,7 @@ function activateMap(state: Draft<EditorStore>, map: GameMap) {
   const previous = state.currentMap?.layers.find(({ id }) => id === state.selectedLayerId);
   state.currentMap = castDraft(map);
   state.shownFloor = firstFloor(map);
-  state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', map.id))}`;
+  state.currentMapPath = fileSystem.resolvePath(resourceRegistry.location.folder, resourceFileKey('location', map.id));
   state.selectedLinkId = null;
   state.selectedAnchorId = null;
   state.selectedTriggerId = null;
@@ -100,7 +100,6 @@ export interface MapSlice {
   updateCurrentMap: (updates: Partial<GameMap>) => void;
   addMap: (map: GameMap) => void;
   deleteMap: (mapId: string) => Promise<void>;
-  updateMapFolderPath: (mapId: string, folderPath: string) => Promise<void>;
 }
 
 export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
@@ -169,7 +168,7 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
       { clearHistory: true },
     ),
 
-  createNewMap: async (name, width, height, tilesetId, folderPath = '') => {
+  createNewMap: async (name, width, height, tilesetId, folderPath) => {
     const id = qualifyResourceId(
       name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
       get().project?.idPrefix,
@@ -189,7 +188,7 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
       tilesetRefs: [tilesetId],
       layers: baseLayers,
       entities: [],
-      folderPath: folderPath.trim() || undefined,
+      folderPath,
     };
     await get().saveNewMap(rawMap);
   },
@@ -214,7 +213,7 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
           set((state) => {
             state.maps.push(castDraft(newMap));
             state.currentMap = castDraft(newMap);
-            state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', newMap.id))}`;
+            state.currentMapPath = fileSystem.resolvePath(resourceRegistry.location.folder, resourceFileKey('location', newMap.id));
             state.activeVariationId = null;
             state.selectedLinkId = null;
             state.selectedAnchorId = null;
@@ -319,7 +318,7 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
           if (state.currentMap?.id === mapId) {
             if (state.maps.length > 0) {
               state.currentMap = castDraft(state.maps[0]);
-              state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', state.maps[0].id))}`;
+              state.currentMapPath = fileSystem.resolvePath(resourceRegistry.location.folder, resourceFileKey('location', state.maps[0].id));
               state.activeVariationId = null;
               state.selectedLayerId = getPreferredSelectedLayerId(state.maps[0]);
               syncToolStateForSelectedLayer(state, { forceDefault: true });
@@ -333,22 +332,6 @@ export const createMapSlice: EditorSliceCreator<MapSlice> = (set, get) => ({
         }),
       { clearHistory: true },
     );
-  },
-
-  updateMapFolderPath: async (mapId, folderPath) => {
-    let updatedMap: GameMap | null = null;
-    set((state) => {
-      const idx = state.maps.findIndex((m) => m.id === mapId);
-      if (idx < 0) return;
-      const merged = { ...state.maps[idx], folderPath } as GameMap;
-      updatedMap = merged;
-      state.maps[idx] = castDraft(merged);
-      if (state.currentMap?.id === mapId) {
-        state.currentMap = castDraft(merged);
-      }
-    });
-    const map = updatedMap ?? get().maps.find((m) => m.id === mapId);
-    if (map) await persistMap(map);
   },
 });
 

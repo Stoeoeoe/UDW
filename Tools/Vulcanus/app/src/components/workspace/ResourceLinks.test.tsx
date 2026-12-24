@@ -49,23 +49,24 @@ const show = (resource: { type: 'character' | 'quest'; id: string }) =>
 describe('resource links', () => {
   it('jumps from a quest to the character it uses', () => {
     show({ type: 'quest', id: 'base:favour' });
-    fireEvent.click(screen.getByLabelText('Links (1)'));
+    fireEvent.click(screen.getByLabelText('Links'));
     fireEvent.click(screen.getByText('Fabia'));
     expect(openDocument).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'character', characterId: 'base:fabia' }),
-      { pin: true },
+      { preview: true },
     );
   });
 
   it('shows the quests that use a character', () => {
     show({ type: 'character', id: 'base:fabia' });
-    fireEvent.click(screen.getByLabelText('Links (1)'));
+    fireEvent.click(screen.getByLabelText('Links'));
     expect(screen.getByText("Fabia's Favour")).toBeTruthy();
     expect(screen.getByText(/Quest · Giver/)).toBeTruthy();
   });
 
-  it('is disabled when there is nothing to link', () => {
+  it('says when there is nothing to link', () => {
     show({ type: 'character', id: 'base:nobody' });
-    expect((screen.getByLabelText('Links (0)') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Links'));
+    expect(screen.getByText('No links')).toBeTruthy();
   });
 });

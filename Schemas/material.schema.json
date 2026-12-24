@@ -6,6 +6,11 @@
   "additionalProperties": false,
   "required": ["formatVersion", "id", "name", "category", "texture", "tilePixels"],
   "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Free search tags for Vulcanus; the game ignores them."
+    },
     "$schema": {"type": "string"},
     "formatVersion": {"const": 1},
     "id": {

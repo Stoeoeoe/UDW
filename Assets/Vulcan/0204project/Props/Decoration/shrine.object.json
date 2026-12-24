@@ -1,0 +1,54 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:shrine",
+  "name": "Shrine",
+  "tags": [
+    "shrine",
+    "decor"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 836
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 837
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 868
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 869
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "tileIndex": 900
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "tileIndex": 901
+    }
+  ],
+  "furnishing": {
+    "stance": "back-wall",
+    "clearance": [
+      {
+        "x": 0,
+        "y": 3,
+        "width": 2,
+        "depth": 1
+      }
+    ]
+  }
+}

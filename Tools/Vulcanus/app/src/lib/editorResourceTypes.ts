@@ -23,7 +23,7 @@ function vegetationResource(id: 'plant' | 'plant-element', label: string): Edito
     rowGradient: 'linear(to-r, green.900, transparent)', headerGradient: 'linear(to-r, green.900, transparent)',
     canCreate: true, canRename: false, canEditMetadata: false, canDelete: false, canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${definition.folder}/${fileSystem.resolveFilename(definition.folder, resourceFileKey(id, resourceId))}`,
+      fileSystem.resolvePath(definition.folder, resourceFileKey(id, resourceId)),
   };
 }
 
@@ -70,12 +70,10 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.location.folder, resourceFileKey('location', resourceId)),
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteMap(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().maps.find((map) => map.id === resourceId)?.folderPath ?? '',
   },
   tileset: {
     id: 'tileset',
@@ -97,15 +95,13 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.tileset.folder}/${fileSystem.resolveFilename(resourceRegistry.tileset.folder, resourceFileKey('tileset', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.tileset.folder, resourceFileKey('tileset', resourceId)),
     renameResource: async (resourceId, name) => {
       await useEditorStore.getState().updateTileset(resourceId, { name });
     },
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteTileset(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().tilesets.get(resourceId)?.folderPath ?? '',
   },
   character: {
     id: 'character',
@@ -145,16 +141,13 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.character.folder}/${fileSystem.resolveFilename(resourceRegistry.character.folder, resourceFileKey('character', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.character.folder, resourceFileKey('character', resourceId)),
     renameResource: async (resourceId, name) => {
       await useEditorStore.getState().updateCharacter(resourceId, { name });
     },
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteCharacter(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().characters.find((character) => character.id === resourceId)
-        ?.folderPath ?? '',
   },
   entity: {
     id: 'entity',
@@ -227,9 +220,6 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteEntityType(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().entityTypes.find((entity) => entity.id === resourceId)
-        ?.folderPath ?? '',
   },
   item: {
     id: 'item',
@@ -307,15 +297,13 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.item.folder}/${fileSystem.resolveFilename(resourceRegistry.item.folder, resourceFileKey('item', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.item.folder, resourceFileKey('item', resourceId)),
     renameResource: async (resourceId, name) => {
       await useEditorStore.getState().updateItem(resourceId, { name });
     },
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteItem(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().items.find((item) => item.id === resourceId)?.folderPath ?? '',
   },
   shop: {
     id: 'shop',
@@ -338,15 +326,13 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.shop.folder}/${fileSystem.resolveFilename(resourceRegistry.shop.folder, resourceFileKey('shop', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.shop.folder, resourceFileKey('shop', resourceId)),
     renameResource: async (resourceId, name) => {
       await useEditorStore.getState().updateShop(resourceId, { name });
     },
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteShop(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().shops.find((shop) => shop.id === resourceId)?.folderPath ?? '',
   },
   // Cues are Apollo files read through Electron, not editor-store documents, so there is no
   // documentDefinition. Rename sets a display name; the cue ID is permanent.
@@ -398,15 +384,13 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) =>
-      `quests/${fileSystem.resolveFilename('quests', resourceFileKey('quest', id))}`,
+      fileSystem.resolvePath('quests', resourceFileKey('quest', id)),
     renameResource: async (id, title) => {
       useEditorStore.getState().updateQuest(id, { title });
     },
     deleteResource: async (id) => {
       await useEditorStore.getState().deleteQuest(id);
     },
-    getFolderPath: (id) =>
-      useEditorStore.getState().quests.find((q) => q.id === id)?.folderPath ?? '',
   },
   'building-kit': {
     id: 'building-kit',
@@ -428,7 +412,7 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) =>
-      `kits/${fileSystem.resolveFilename('kits', resourceFileKey('building-kit', id))}`,
+      fileSystem.resolvePath('kits', resourceFileKey('building-kit', id)),
     renameResource: async (id, name) => {
       useEditorStore.getState().updateBuildingKit(id, { name });
     },
@@ -441,8 +425,6 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
         ? `The kit is used by ${users.map((building) => building.name).join(', ')}. Choose another kit for them first.`
         : null;
     },
-    getFolderPath: (id) =>
-      useEditorStore.getState().buildingKits.find((kit) => kit.id === id)?.folderPath ?? '',
   },
   material: {
     id: 'material',
@@ -464,7 +446,7 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) =>
-      `materials/${fileSystem.resolveFilename('materials', resourceFileKey('material', id))}`,
+      fileSystem.resolvePath('materials', resourceFileKey('material', id)),
     renameResource: async (id, name) => {
       useEditorStore.getState().updateMaterial(id, { name });
     },
@@ -475,8 +457,6 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
       const users = materialUsers(id);
       return users.length ? `The material is used by ${users.join(', ')}. Choose another material there first.` : null;
     },
-    getFolderPath: (id) =>
-      useEditorStore.getState().materials.find((material) => material.id === id)?.folderPath ?? '',
   },
   building: {
     id: 'building',
@@ -498,15 +478,13 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) =>
-      `buildings/${fileSystem.resolveFilename('buildings', resourceFileKey('building', id))}`,
+      fileSystem.resolvePath('buildings', resourceFileKey('building', id)),
     renameResource: async (id, name) => {
       useEditorStore.getState().updateBuilding(id, { name });
     },
     deleteResource: async (id) => {
       await useEditorStore.getState().deleteBuilding(id);
     },
-    getFolderPath: (id) =>
-      useEditorStore.getState().buildings.find((building) => building.id === id)?.folderPath ?? '',
   },
   'island-specification': {
     id: 'island-specification',
@@ -529,7 +507,7 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) => {
       const { folder } = resourceRegistry['island-specification'];
-      return `${folder}/${fileSystem.resolveFilename(folder, resourceFileKey('island-specification', id))}`;
+      return fileSystem.resolvePath(folder, resourceFileKey('island-specification', id));
     },
   },
   'island-element': {
@@ -553,7 +531,31 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) => {
       const { folder } = resourceRegistry['island-element'];
-      return `${folder}/${fileSystem.resolveFilename(folder, resourceFileKey('island-element', id))}`;
+      return fileSystem.resolvePath(folder, resourceFileKey('island-element', id));
+    },
+  },
+  biome: {
+    id: 'biome',
+    documentDefinition: resourceRegistry.biome,
+    label: 'Biome',
+    collectionLabel: 'Biomes',
+    editorIcon: 'terrain',
+    createFlow: 'simple',
+    metadataFlow: 'none',
+    saveUnitPrefix: 'biome:',
+    accentColor: 'orange.300',
+    tint: 'rgba(251,146,60,0.12)',
+    hoverTint: 'rgba(251,146,60,0.18)',
+    rowGradient: 'linear(to-r, rgba(251,146,60,0.16), rgba(251,146,60,0.03) 72%, transparent)',
+    headerGradient: 'linear(to-r, rgba(251,146,60,0.12), rgba(251,146,60,0.035) 68%, transparent)',
+    canCreate: true,
+    canRename: false,
+    canEditMetadata: false,
+    canDelete: false,
+    canRevealInFileExplorer: true,
+    fileExplorerPath: (id) => {
+      const { folder } = resourceRegistry.biome;
+      return fileSystem.resolvePath(folder, resourceFileKey('biome', id));
     },
   },
   object: {
@@ -576,7 +578,7 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) =>
-      `objects/${fileSystem.resolveFilename('objects', resourceFileKey('object', id))}`,
+      fileSystem.resolvePath('objects', resourceFileKey('object', id)),
     renameResource: async (id, name) => {
       useEditorStore.getState().updateObject(id, { name });
     },
@@ -594,8 +596,6 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
         ? `The object is placed on ${maps.map((map) => map.name).join(', ')}. Remove it there first.`
         : null;
     },
-    getFolderPath: (id) =>
-      useEditorStore.getState().objects.find((object) => object.id === id)?.folderPath ?? '',
   },
   routine: {
     id: 'routine',
@@ -618,13 +618,10 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.routine.folder}/${fileSystem.resolveFilename(resourceRegistry.routine.folder, resourceFileKey('routine', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.routine.folder, resourceFileKey('routine', resourceId)),
     deleteResource: async (resourceId) => {
       await useEditorStore.getState().deleteRoutine(resourceId);
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().routines.find((routine) => routine.id === resourceId)?.folderPath ??
-      '',
   },
   cutscene: {
     id: 'cutscene',
@@ -646,7 +643,7 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (id) =>
-      `${resourceRegistry.cutscene.folder}/${fileSystem.resolveFilename(resourceRegistry.cutscene.folder, resourceFileKey('cutscene', id))}`,
+      fileSystem.resolvePath(resourceRegistry.cutscene.folder, resourceFileKey('cutscene', id)),
     renameResource: async (id, name) => {
       useEditorStore.getState().editCutscenes((_documents, labels) => {
         labels[id] = name;
@@ -655,7 +652,6 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     deleteResource: async (id) => {
       useEditorStore.getState().deleteCutscene(id);
     },
-    getFolderPath: (id) => useEditorStore.getState().cutsceneFolders[id] ?? '',
   },
   dialogue: {
     id: 'dialogue',
@@ -677,7 +673,7 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
     canDelete: true,
     canRevealInFileExplorer: true,
     fileExplorerPath: (resourceId) =>
-      `${resourceRegistry.dialogue.folder}/${fileSystem.resolveFilename(resourceRegistry.dialogue.folder, resourceFileKey('dialogue', resourceId))}`,
+      fileSystem.resolvePath(resourceRegistry.dialogue.folder, resourceFileKey('dialogue', resourceId)),
     deleteResource: async (resourceId) => {
       useEditorStore.setState((draft) => {
         draft.dialogues.delete(resourceId);
@@ -692,8 +688,6 @@ export const editorResourceTypes: Record<EditorResourceTypeId, EditorResourceTyp
         resourceFileKey('dialogue', resourceId),
       );
     },
-    getFolderPath: (resourceId) =>
-      useEditorStore.getState().dialogues.get(resourceId)?.folderPath ?? '',
   },
 };
 
@@ -798,6 +792,7 @@ export function getEditorResourceDocumentId(
       return document.elementId;
     case 'plant':
     case 'plant-element':
+    case 'biome':
       return document.resourceId;
     case 'island-specification':
       return document.specificationId;
@@ -876,15 +871,6 @@ export function deleteEditorResourceDocument(
   return definition.deleteResource(resourceId);
 }
 
-export function getEditorResourceFolderPath(document: WorkspaceDocument | undefined): string {
-  const definition = getEditorResourceTypeForDocument(document);
-  const resourceId = getEditorResourceDocumentId(document);
-  if (!definition?.getFolderPath || !resourceId) {
-    return '';
-  }
-  return definition.getFolderPath(resourceId);
-}
-
 export function getEditorResourceDocumentTabId(
   document: WorkspaceDocument | undefined,
 ): string | null {
@@ -954,6 +940,7 @@ export function createEditorResourceDocument(
       return { kind: 'island-element', elementId: resource.id, label: resource.name, saveUnitId };
     case 'plant':
     case 'plant-element':
+    case 'biome':
       return { kind: resource.type, resourceId: resource.id, label: resource.name, saveUnitId };
     case 'island-specification':
       return { kind: 'island-specification', specificationId: resource.id, label: resource.name, saveUnitId };
@@ -996,6 +983,7 @@ export function getEditorResourceTypeFromDocument(
     case 'island-specification':
     case 'plant':
     case 'plant-element':
+    case 'biome':
     case 'building-kit':
     case 'material':
     case 'building':

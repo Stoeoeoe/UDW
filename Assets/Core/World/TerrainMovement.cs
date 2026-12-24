@@ -19,6 +19,9 @@ namespace Core.World
 
         /// <summary>The small hop onto the ground above on climbing over the top of a ladder.</summary>
         LadderTop,
+
+        /// <summary>Grabbing and pulling up onto a cliff ledge from a jump.</summary>
+        PullUp,
     }
 
     /// <summary>

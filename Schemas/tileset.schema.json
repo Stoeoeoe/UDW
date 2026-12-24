@@ -19,6 +19,11 @@
     "season": ["baseTilesetId"]
   },
   "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Free search tags for Vulcanus; the game ignores them."
+    },
     "version": {
       "type": "integer",
       "description": "File format version.",

@@ -1,11 +1,13 @@
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableMapSet } from 'immer';
 import { EditorDocumentFrame } from '../../common/EditorDocumentFrame';
 import { FiClock } from 'react-icons/fi';
 import { RoutineEditor } from './RoutineEditor';
+import { useResourceInfoStore } from '../../../store/useResourceInfoStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useSaveStore } from '../../../lib/saveManager';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
@@ -96,11 +98,11 @@ const current = () => useEditorStore.getState().routines[0];
 
 function renderEditor() {
   return render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <EditorDocumentFrame title="Fabia" resourceId={routine.id} icon={FiClock} layout="sequence">
         <RoutineEditor routineId={routine.id} />
       </EditorDocumentFrame>
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
 }
 
@@ -197,6 +199,7 @@ describe('RoutineEditor', () => {
   it('creates a dialogue for a goal, named and filed for Fabia, and opens it on request', async () => {
     const openDocument = vi.spyOn(useWorkspaceStore.getState(), 'openDocument');
     act(() => useEditorStore.setState({ dialogues: new Map() as never }));
+    useResourceInfoStore.setState({ folders: { [`routine:${routine.id}`]: 'Characters/Fabia' } });
     renderEditor();
     fireEvent.change(screen.getAllByLabelText('Dialogue once there')[0], {
       target: { value: '__new__' },
@@ -210,7 +213,7 @@ describe('RoutineEditor', () => {
 
     const id = current().variants[0].goals![0].dialogue!;
     const created = useEditorStore.getState().dialogues.get(id)!;
-    expect(created).toMatchObject({ name: 'Fabia – visit', folderPath: 'Fabia' });
+    expect(created).toMatchObject({ name: 'Fabia – visit', folderPath: 'Characters/Fabia' });
     expect(openDocument).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'dialogue', dialogueId: id }),
       { pin: true },

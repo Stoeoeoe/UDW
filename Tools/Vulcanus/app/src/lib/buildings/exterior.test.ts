@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import atlanteanManifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/atlantean/manifest.json';
-import atlantean from '../../../../../../Assets/Vulcan/0204project/kits/atlantean.kit.json';
-import hall from '../../../../../../Assets/Vulcan/0204project/buildings/atlantean_hall.building.json';
+import atlantean from '../../../../../../Assets/Vulcan/0204project/Architecture/Atlantean/atlantean.kit.json';
+import hall from '../../../../../../Assets/Vulcan/0204project/Architecture/Atlantean/atlantean_hall.building.json';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
-import document from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
-import desertHouse from '../../../../../../Assets/Vulcan/0204project/buildings/middle_eastern.building.json';
-import desertDocument from '../../../../../../Assets/Vulcan/0204project/kits/middle-eastern.kit.json';
+import document from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/mediterranean.kit.json';
+import desertHouse from '../../../../../../Assets/Vulcan/0204project/Architecture/Middle Eastern/middle_eastern.building.json';
+import desertDocument from '../../../../../../Assets/Vulcan/0204project/Architecture/Middle Eastern/middle-eastern.kit.json';
 import type { Building } from '../../types/building';
 import { parseArchitectureKit, windowArt } from './architectureKit';
 import { assembleExterior, assembleModuleExterior, exteriorOpeningFrames, exteriorProblems, lowestWindowBase, wallRole } from './exterior';

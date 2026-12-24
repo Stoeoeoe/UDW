@@ -9,7 +9,6 @@ import {
   DialogueLineInspectorSection,
 } from './DialogueNodeInspectorSections';
 import {
-  Character,
   DialogueChoiceNode,
   DialogueDocument,
   DialogueNode,
@@ -18,7 +17,6 @@ import {
 interface DialogueNodeInspectorProps {
   selectedDialogue: DialogueDocument | null;
   selectedNode: DialogueNode | null;
-  characters: Character[];
   duplicateMsgKeys: Set<string>;
   dialogueNodeTargets: string[];
   dialogues: Map<string, DialogueDocument>;
@@ -48,7 +46,6 @@ interface DialogueNodeInspectorProps {
 export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
   selectedDialogue,
   selectedNode,
-  characters,
   duplicateMsgKeys,
   dialogueNodeTargets,
   dialogues,
@@ -77,7 +74,7 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
           hint={
             selectedDialogue
               ? 'Select a node to edit its properties'
-              : 'Open a dialogue from the explorer'
+              : 'Open a dialogue from the content browser'
           }
         />
       }
@@ -86,7 +83,6 @@ export const DialogueNodeInspector: React.FC<DialogueNodeInspectorProps> = ({
         <DialogueLineInspectorSection
           selectedDialogue={selectedDialogue}
           node={selectedNode}
-          characters={characters}
           duplicateMsgKeys={duplicateMsgKeys}
           updateSelectedNode={updateSelectedNode}
           renameNode={renameNode}

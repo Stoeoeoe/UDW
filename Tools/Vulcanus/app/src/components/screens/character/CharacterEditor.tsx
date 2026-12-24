@@ -1,3 +1,4 @@
+import { resourceFolder } from '../../../store/useResourceInfoStore';
 import { EditorFormSave } from '../../common/EditorFormSave';
 import React, { useState } from 'react';
 import { useForm } from '@tanstack/react-form';
@@ -406,7 +407,7 @@ const DialoguesSection: React.FC<{
                       inherited={null}
                       onChange={(id) => id && change(index, { ...rule, dialogue: id })}
                       newName={`${character.name} – dialogue ${index + 1}`}
-                      newFolder={character.name}
+                      newFolder={resourceFolder('character', character.id)}
                     />
                   </Td>
                   <Td>
@@ -527,7 +528,7 @@ const DialoguesSection: React.FC<{
           emptyLabel="Add a dialogue…"
           onChange={(id) => id && save([...rules, { dialogue: id }])}
           newName={`${character.name} – dialogue ${rules.length + 1}`}
-          newFolder={character.name}
+          newFolder={resourceFolder('character', character.id)}
         />
       </Box>
     </VStack>

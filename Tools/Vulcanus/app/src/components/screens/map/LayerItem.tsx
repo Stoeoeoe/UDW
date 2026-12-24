@@ -123,19 +123,18 @@ export const LayerItem: React.FC<LayerItemProps> = ({
       onDrop={onDrop ? (e) => onDrop(e, layer.id) : undefined}
       onDragEnd={onDragEnd}
       onClick={() => onSelect(layer.id)}
-      px="2"
-      py="2"
+      px="1"
       rounded="md"
       cursor={isFromDefinition || isSystemLayer ? 'pointer' : 'grab'}
       bg={isSelected ? 'blue.900' : 'transparent'}
-      border="2px"
+      border="1px"
       borderColor={isDropTarget ? 'blue.400' : isSelected ? 'blue.500' : 'transparent'}
       borderStyle={isDropTarget ? 'dashed' : 'solid'}
       _hover={{ bg: isSelected ? 'blue.900' : 'whiteAlpha.50' }}
       transition="all 0.1s"
       opacity={isDragging ? 0.5 : 1}
     >
-      <HStack spacing={2}>
+      <HStack spacing={1}>
         {/* Drag Handle */}
         <Box
           color={isFromDefinition || isSystemLayer ? 'gray.800' : 'gray.600'}

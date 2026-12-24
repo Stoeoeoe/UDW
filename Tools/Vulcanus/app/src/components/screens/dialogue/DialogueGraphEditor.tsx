@@ -155,6 +155,7 @@ const DialogueGraphWorkspace: React.FC<DialogueGraphEditorProps> = ({
     nodes: dialogue?.nodes ?? [],
     edges,
     disabled: !dialogue,
+    initialNode: selectedNodeId,
     inspectNode: (id) => setSelectedNodeId(id),
     canDeleteSelection: (nodes, selectedEdgeIds) => nodes.size > 0 || selectedEdgeIds.size > 0,
     history: (command) => {

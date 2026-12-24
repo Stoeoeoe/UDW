@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../../Schemas/plant-element.schema.json",
+  "id": "base:charred-tree-form",
+  "name": "Charred Tree Form",
+  "kind": "mesh",
+  "path": "assets/plants/charred-tree.glb"
+}

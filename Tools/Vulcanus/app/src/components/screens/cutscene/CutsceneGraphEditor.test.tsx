@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorDocumentFrame } from '../../common/EditorDocumentFrame';
@@ -84,7 +85,6 @@ beforeEach(() => {
     cutscenes: [parseCutscene(prototype)],
     selectedCutsceneId: prototype.id,
     cutsceneLabels: {},
-    cutsceneFolders: {},
     cutsceneLoadError: null,
     cutscenePast: {},
     cutsceneFuture: {},
@@ -123,7 +123,7 @@ afterEach(() => {
 
 const mount = () =>
   render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <EditorHistoryActions />
       <EditorDocumentFrame
         title="Prototype"
@@ -133,7 +133,7 @@ const mount = () =>
       >
         <CutsceneEditor cutsceneId={prototype.id} />
       </EditorDocumentFrame>
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
 const scene = () => useEditorStore.getState().cutscenes[0];
 

@@ -1,6 +1,7 @@
 using Core.Catalogs;
 using System;
 using System.Collections.Generic;
+using Items;
 using UnityEngine;
 using VContainer;
 
@@ -60,14 +61,16 @@ namespace Core.Inventory
             Initialize(state, resolve ?? _itemCatalog.Get<ItemDefinition>);
             InventoryChangedEvent.Trigger(this);
         }
-        public bool ApplyStartingLoadout(IEnumerable<ItemDefinition> items)
+        public bool ApplyStartingLoadout(IEnumerable<ItemDefinition> items, EquippableItem startingHandItem = null)
         {
             if (!IsInitialized) throw new InvalidOperationException("Inventory must be initialized before use.");
             if (_state.StartingLoadoutApplied) return true;
             var prepared = GetSnapshot();
             foreach (var item in items)
                 if (!Storage.TryPrepareAddition(item, 1, prepared, out prepared)) return false;
+            if (startingHandItem && !Storage.TryPrepareAddition(startingHandItem, 1, prepared, out prepared)) return false;
             Storage.CommitContent(prepared);
+            if (startingHandItem) _state.SelectedItemId = startingHandItem.Id;
             Loadout.InitializeStartingTools(prepared);
             _state.StartingLoadoutApplied = true;
             InventoryChangedEvent.Trigger(this);

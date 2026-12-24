@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { storyValueDiagnostics, validateStoryValueDeclarations } from './storyValues';
 import { normalizeProject } from './resourceRegistry';
 import { bindingCompletions } from './luaBindings';
-import { buildWorkspaceTree } from './workspaceTree';
 import {
   createWorkspaceScreenDocument,
   documentFromHash,
@@ -128,8 +127,5 @@ describe('story value authoring', () => {
     };
     expect(documentFromHash(documentToHash(document), snapshot)).toEqual(document);
     expect(getWorkspaceTabId(document)).toBe('data');
-    expect(buildWorkspaceTree(snapshot).find((node) => node.id === 'data')?.document).toEqual(
-      document,
-    );
   });
 });

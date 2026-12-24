@@ -1,0 +1,156 @@
+{
+  "$schema": "../../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:terrace-house-wing",
+  "name": "Terrace House with Storage Wing",
+  "kit": "base:mediterranean",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 2,
+        "y": 2,
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "shed",
+          "side": "east",
+          "rise": 1.25
+        }
+      },
+      {
+        "id": "wing",
+        "x": 6,
+        "y": 2,
+        "width": 2,
+        "depth": 1,
+        "storeys": 1,
+        "height": 2,
+        "roof": {
+          "kind": "shed",
+          "side": "east",
+          "rise": 1
+        }
+      },
+      {
+        "id": "block-3",
+        "x": 0,
+        "y": 2,
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "shed",
+          "side": "west",
+          "rise": 1.25
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 4,
+      "y": 3,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "front-window",
+        "x": 3,
+        "y": 3,
+        "side": "south",
+        "size": "small",
+        "bottom": 1.4375
+      },
+      {
+        "id": "wing-window",
+        "x": 7,
+        "y": 2,
+        "side": "south",
+        "size": "small",
+        "bottom": 0.875
+      }
+    ],
+    "features": []
+  },
+  "floors": [
+    {
+      "innerWalls": [
+        {
+          "x": 7,
+          "y": 1,
+          "direction": "south",
+          "length": 4
+        }
+      ],
+      "rooms": [
+        {
+          "id": "room",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Room",
+          "kind": "multi-purpose",
+          "floor": "base:limestone_paving",
+          "wall": "base:plaster_interior"
+        },
+        {
+          "id": "storage",
+          "at": {
+            "x": 9,
+            "y": 2
+          },
+          "name": "Storage",
+          "kind": "storage",
+          "floor": "base:wood_floor",
+          "wall": "base:wood_vertical"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 3,
+          "y": 6
+        },
+        {
+          "id": "front-window",
+          "kind": "window",
+          "size": "small",
+          "x": 5,
+          "y": 6
+        },
+        {
+          "id": "wing-window",
+          "kind": "window",
+          "size": "small",
+          "x": 9,
+          "y": 4
+        },
+        {
+          "id": "wing-passage",
+          "kind": "door",
+          "x": 7,
+          "y": 2
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 8,
+          "depth": 7
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "width": 5,
+          "depth": 5
+        }
+      ]
+    }
+  ],
+  "roof": {},
+  "furnishingSeed": 17
+}

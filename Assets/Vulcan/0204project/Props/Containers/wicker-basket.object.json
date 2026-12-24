@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:wicker-basket",
+  "name": "Wicker basket",
+  "tags": [
+    "basket",
+    "container"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 668
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 700
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  }
+}

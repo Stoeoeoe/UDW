@@ -1,0 +1,68 @@
+{
+  "$schema": "../../../../../Schemas/tileset.schema.json",
+  "version": 1,
+  "id": "base:wide_building_interior_tiles",
+  "name": "Wide Building interior",
+  "spriteSheet": "assets/interiors/wide_building_interior_tiles.png",
+  "columns": 16,
+  "tileCount": 57,
+  "tiles": {
+    "4": {
+      "pivotY": 4
+    },
+    "5": {
+      "pivotY": 4
+    },
+    "6": {
+      "pivotY": 3
+    },
+    "7": {
+      "pivotY": 3
+    },
+    "8": {
+      "pivotY": 3
+    },
+    "9": {
+      "pivotY": 2
+    },
+    "10": {
+      "pivotY": 2
+    },
+    "11": {
+      "pivotY": 2
+    },
+    "12": {
+      "pivotY": 2
+    },
+    "13": {
+      "pivotY": 2
+    },
+    "25": {
+      "pivotY": 4
+    },
+    "37": {
+      "pivotY": 4
+    },
+    "38": {
+      "pivotY": 4
+    },
+    "39": {
+      "pivotY": 3
+    },
+    "40": {
+      "pivotY": 3
+    },
+    "41": {
+      "pivotY": 2
+    },
+    "42": {
+      "pivotY": 2
+    },
+    "43": {
+      "pivotY": 2
+    },
+    "44": {
+      "pivotY": 2
+    }
+  }
+}

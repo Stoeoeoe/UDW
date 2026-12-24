@@ -1,3 +1,4 @@
+import { resourceFolder } from '../../../store/useResourceInfoStore';
 import { SequenceCard } from '../../common/SequenceEditor';
 import React from 'react';
 import {
@@ -214,6 +215,7 @@ export const RoutineDayPanel: React.FC<{
             }}
             home={routine.home}
             speaker={speaker}
+            folder={resourceFolder('routine', routine.id)}
           />
         ))}
         <Box>
@@ -348,8 +350,10 @@ const GoalCard: React.FC<{
   index: number;
   goal: RoutineGoal;
   home: Routine['home'];
-  /** The character's name, for naming and filing dialogues created here. */
+  /** The character's name, for naming dialogues created here. */
   speaker: string;
+  /** The routine's folder, where those dialogues go. */
+  folder: string;
   isSelected: boolean;
   skipped: boolean;
   /** The walk to this goal, unless the goal is skipped. */
@@ -367,6 +371,7 @@ const GoalCard: React.FC<{
   goal,
   home,
   speaker,
+  folder,
   isSelected,
   skipped,
   leg,
@@ -487,7 +492,7 @@ const GoalCard: React.FC<{
           <DialogueSelect
             label="Dialogue while walking there"
             newName={`${speaker} – on the way to ${goal.id}`}
-            newFolder={speaker}
+            newFolder={folder}
             value={goal.walkingDialogue ?? undefined}
             inherited={dialogues?.walking.inherited ? dialogues.walking.id : null}
             inheritedSilent={dialogues?.walking.inherited && dialogues.walking.silent}
@@ -510,7 +515,7 @@ const GoalCard: React.FC<{
           <DialogueSelect
             label="Dialogue once there"
             newName={`${speaker} – ${goal.id}`}
-            newFolder={speaker}
+            newFolder={folder}
             value={goal.dialogue ?? undefined}
             inherited={dialogues?.there.inherited ? dialogues.there.id : null}
             inheritedSilent={dialogues?.there.inherited && dialogues.there.silent}

@@ -4,6 +4,7 @@ import {
 import type { ReactNode } from 'react';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
 import { SectionLabel } from '../../common/Typography';
+import { OpenResourceButton } from '../../workspace/OpenResourceButton';
 
 /** A titled group of related settings on a kit tab. */
 export function KitSection({ title, children }: { title: string; children: ReactNode }) {
@@ -90,10 +91,13 @@ export function PieceSelect({ label, value, options, empty, onChange }: {
 }) {
   return (
     <Field label={label}>
-      <CompactSelect aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{empty}</option>
-        {options.map(({ id }) => <option key={id} value={id}>{id}</option>)}
-      </CompactSelect>
+      <HStack spacing={1}>
+        <CompactSelect aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">{empty}</option>
+          {options.map(({ id }) => <option key={id} value={id}>{id}</option>)}
+        </CompactSelect>
+        <OpenResourceButton resource={{ type: 'material', id: value }} label={`Open ${label.toLowerCase()}`} />
+      </HStack>
     </Field>
   );
 }

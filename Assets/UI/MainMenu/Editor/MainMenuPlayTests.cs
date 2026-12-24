@@ -7,10 +7,13 @@ using Core;
 using Core.Common.Editor;
 using Core.Game;
 using Core.Location;
+using Animancer;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using SessionState = UnityEditor.SessionState;
@@ -55,6 +58,247 @@ namespace UI.MainMenu.Editor
             Assert.That(LiveGame.Get<GameState>().Data.saveName, Is.EqualTo(SessionState.GetString(NameKey, "")));
             Assert.That(LiveGame.Get<LevelManager>().CurrentLocationData.Id,
                 Is.EqualTo(LiveGame.Get<PlayerStateManager>().StartingHomeLocation.Id));
+
+            var player = LiveGame.Get<CharacterManager>().MainCharacter;
+            Assert.That(player.CurrentlyHeldItem, Is.TypeOf<Core.Items.SwordItem>());
+            Assert.That(player.CurrentlyHeldItem.Id, Is.EqualTo("base:starter_sword"));
+            Assert.That(player.MainInventory.Count(player.CurrentlyHeldItem), Is.EqualTo(1));
+
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                var input = LiveGame.Get<Input.InputManager>().GetComponent<PlayerInput>();
+                input.SwitchCurrentControlScheme("Gamepad", gamepad);
+                yield return null;
+                var animator = player.GetComponentInChildren<NamedAnimancerComponent>();
+                var stamina = player.Stamina.CurrentStamina;
+                var barrel = UnityEngine.Object.FindAnyObjectByType<Character.SwordPracticeTarget>();
+                Assert.That(barrel, Is.Not.Null, "The starting room has a practice barrel.");
+                var feet = (Vector2)barrel.transform.position + Vector2.right * 0.72f;
+                player.PlaceWithinRoot(player.transform, player.RootPositionForFeet(feet));
+                Physics2D.SyncTransforms();
+                player.Orientation.ForceDirection(Vector2.left);
+                InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.West));
+                yield return null;
+                yield return null;
+                Assert.That(LiveGame.Get<Input.InputManager>().PerformPrimaryActionHeld, Is.True,
+                    "The gamepad press must reach the gameplay input map.");
+                Assert.That(animator.States.Current.Clip.name, Is.EqualTo("Slash_L"),
+                    $"World input allowed: {LiveGame.Get<Core.Context.PlayerInteractionContext>().CurrentSnapshot.CanInteractWithWorld}. " +
+                    $"Pointer over UI: {UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()}.");
+                Assert.That(player.Stamina.CurrentStamina, Is.EqualTo(stamina));
+                Assert.That(player.IsControlBlocked, Is.False);
+
+                var firstSwing = animator.States.Current;
+                InputSystem.QueueStateEvent(gamepad, new GamepadState());
+                var deadlineForSwing = Time.realtimeSinceStartup + 3f;
+                while (!barrel.IsReacting)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadlineForSwing), "A swing in range should hit the barrel.");
+                    yield return null;
+                }
+                Assert.That(firstSwing.Speed, Is.Zero, "Contact briefly pauses the slash animation.");
+                Assert.That(player.PerformPrimaryAction.SwordMovementFactor, Is.LessThan(1f));
+
+                player.Orientation.ForceDirection(Vector2.right);
+                while (firstSwing.NormalizedTime < 0.75f)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadlineForSwing));
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.West));
+                while (animator.States.Current.Clip.name != "Slash_R")
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadlineForSwing), "The recovery press should start a new slash.");
+                    yield return null;
+                }
+                var followUp = animator.States.Current;
+                while (animator.States.Current == followUp)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadlineForSwing));
+                    Assert.That(followUp.Speed, Is.GreaterThan(0f), "Swinging away from the barrel should whiff without a contact pause.");
+                    yield return null;
+                }
+                Assert.That(player.Stamina.CurrentStamina, Is.EqualTo(stamina));
+            }
+            finally { InputSystem.RemoveDevice(gamepad); }
+        }
+
+        [UnityTest]
+        public IEnumerator RoadBanditReturnsToItsSpawnWhenThePlayerEscapes()
+        {
+            SessionState.EraseString(SlotsKey);
+            EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Single);
+            yield return new EnterPlayMode();
+            for (var i = 0; i < 10; i++) yield return null;
+            yield return StartNewGame(Root(), "Bandit return test " + Guid.NewGuid().ToString("N"));
+            var level = LiveGame.Get<LevelManager>();
+            Assert.That(level.LoadLocation(level.GetLocationDataById("base:map-1"), "anchor-1776461296590", Vector2.right), Is.True);
+            var deadline = Time.realtimeSinceStartup + 30f;
+            while (level.CurrentLocationData.Id != "base:map-1" || !level.SceneReady)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline));
+                yield return null;
+            }
+            var enemy = UnityEngine.Object.FindAnyObjectByType<Character.MeleeEnemy>();
+            var player = LiveGame.Get<CharacterManager>().MainCharacter;
+            yield return null;
+            var spawn = enemy.SpawnFeet;
+            PlaceNearEnemy(player, enemy, Vector2.right * 2f);
+            while (Vector2.Distance(enemy.Character.PlacementFeet, spawn) < 0.45f)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Bandit should pursue the player.");
+                yield return null;
+            }
+            PlaceNearEnemy(player, enemy, Vector2.right * 8f);
+            while (!enemy.IsReturning)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Bandit should begin returning.");
+                yield return null;
+            }
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                LiveGame.Get<Input.InputManager>().GetComponent<PlayerInput>().SwitchCurrentControlScheme("Gamepad", gamepad);
+                PlaceNearEnemy(player, enemy, Vector2.right * 0.65f);
+                player.Orientation.ForceDirection(Vector2.left);
+                yield return null;
+                var before = enemy.Character.Health.CurrentHealth;
+                InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.West));
+                while (enemy.Character.Health.CurrentHealth == before)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The sword must hit the returning bandit.");
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(gamepad, new GamepadState());
+                while (!enemy.IsWindingUp)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The hit bandit should attack again.");
+                    yield return null;
+                }
+                Assert.That(enemy.IsReturning, Is.False);
+            }
+            finally { InputSystem.RemoveDevice(gamepad); }
+            PlaceNearEnemy(player, enemy, Vector2.right * 8f);
+            while (Vector2.Distance(enemy.Character.PlacementFeet, spawn) > 0.15f || enemy.IsReturning)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Bandit should walk back to its spawn.");
+                yield return null;
+            }
+            Assert.That(enemy.Character.MovementState, Is.EqualTo(Character.MovementState.Idle));
+        }
+
+        [UnityTest]
+        public IEnumerator RoadBanditCanHitThePlayerAndBeDefeatedWithTheStarterSword()
+        {
+            SessionState.EraseString(SlotsKey);
+            EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Single);
+            yield return new EnterPlayMode();
+            for (var i = 0; i < 10; i++) yield return null;
+            yield return StartNewGame(Root(), "Road bandit test " + Guid.NewGuid().ToString("N"));
+
+            var level = LiveGame.Get<LevelManager>();
+            Assert.That(level.LoadLocation(level.GetLocationDataById("base:map-1"), "anchor-1776461296590", Vector2.right), Is.True);
+            var deadline = Time.realtimeSinceStartup + 30f;
+            while (level.CurrentLocationData.Id != "base:map-1" || !level.SceneReady)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The road must finish loading.");
+                yield return null;
+            }
+
+            var enemy = UnityEngine.Object.FindAnyObjectByType<Character.MeleeEnemy>();
+            Assert.That(enemy, Is.Not.Null, "The road has an authored bandit.");
+            var player = LiveGame.Get<CharacterManager>().MainCharacter;
+            PlaceNearEnemy(player, enemy, new Vector2(1.12f, 1.12f));
+            var playerHealth = player.Health.CurrentHealth;
+            while (!enemy.IsWindingUp)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The bandit must approach and wind up.");
+                yield return null;
+            }
+            Assert.That(player.Health.CurrentHealth, Is.EqualTo(playerHealth), "Windup gives the player time to react.");
+            while (player.Health.CurrentHealth == playerHealth)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "Staying in front of the bandit should take damage.");
+                yield return null;
+            }
+
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                LiveGame.Get<Input.InputManager>().GetComponent<PlayerInput>().SwitchCurrentControlScheme("Gamepad", gamepad);
+                var animator = player.GetComponentInChildren<NamedAnimancerComponent>();
+                var stamina = player.Stamina.CurrentStamina;
+                var enemyAgent = enemy.GetComponent<Unity.Behavior.BehaviorGraphAgent>();
+                Assert.That(enemyAgent.Graph.IsRunning, Is.True);
+                PlaceNearEnemy(player, enemy, Vector2.right * 0.7f);
+                while (!enemy.IsWindingUp)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The bandit must attack again after recovery.");
+                    yield return null;
+                }
+                for (var strike = 0; strike < 3; strike++)
+                {
+                    yield return null;
+                    PlaceNearEnemy(player, enemy, Vector2.right * 0.7f);
+                    player.Orientation.ForceDirection(Vector2.left);
+                    var before = enemy.Character.Health.CurrentHealth;
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState().WithButton(GamepadButton.West));
+                    while (enemy.Character.Health.CurrentHealth == before)
+                    {
+                        Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "The sword must damage the bandit's body.");
+                        yield return null;
+                    }
+                    Assert.That(enemy.IsWindingUp, Is.False, "A sword hit interrupts the graph's windup.");
+                    InputSystem.QueueStateEvent(gamepad, new GamepadState());
+                    while (animator.States.Current.Clip.name == "Slash_L")
+                    {
+                        Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline));
+                        yield return null;
+                    }
+                }
+                Assert.That(enemy.Character.Health.IsDead, Is.True);
+                Assert.That(enemyAgent.Graph.IsRunning, Is.False);
+                Assert.That(player.Stamina.CurrentStamina, Is.EqualTo(stamina));
+            }
+            finally { InputSystem.RemoveDevice(gamepad); }
+        }
+
+        private static void PlaceNearEnemy(Character.MainCharacter player, Character.MeleeEnemy enemy, Vector2 offset)
+        {
+            var feet = enemy.Character.PlacementFeet + offset;
+            player.PlaceWithinRoot(player.transform, player.RootPositionForFeet(feet));
+            Physics.SyncTransforms();
+        }
+
+        [UnityTest]
+        public IEnumerator BothBakedHadesIslandsSpawnABanditReachableFromTheLanding()
+        {
+            SessionState.EraseString(SlotsKey);
+            EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Single);
+            yield return new EnterPlayMode();
+            for (var i = 0; i < 10; i++) yield return null;
+            yield return StartNewGame(Root(), "Hades bandit test " + Guid.NewGuid().ToString("N"));
+
+            var level = LiveGame.Get<LevelManager>();
+            var maps = LiveGame.Get<Core.Tile.MapManager>();
+            foreach (var id in new[] { "base:hades_test", "base:test_island" })
+            {
+                Assert.That(level.LoadLocation(level.GetLocationDataById(id), "landing-0", Vector2.up), Is.True);
+                var deadline = Time.realtimeSinceStartup + 30f;
+                while (level.CurrentLocationData.Id != id || !level.SceneReady)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), $"{id} must finish loading.");
+                    yield return null;
+                }
+
+                var enemy = UnityEngine.Object.FindAnyObjectByType<Character.MeleeEnemy>();
+                Assert.That(enemy, Is.Not.Null, $"{id} must spawn an enemy.");
+                Assert.That(enemy.Character.PhysicalTerrain, Is.Not.Null, $"The enemy on {id} must stand on the terrain.");
+                var player = LiveGame.Get<CharacterManager>().MainCharacter;
+                var route = Character.NavigationPlan.Create(player, enemy.Character.PlacementFeet, maps);
+                Assert.That(route.Found, Is.True, $"The enemy on {id} must be walkable from the landing. {route.Error}");
+            }
         }
 
         [UnityTest]

@@ -10,7 +10,7 @@ import {
 } from './dialogueUtils';
 
 /**
- * Creates an empty canonical dialogue (*.dialogue.json), as the explorer does. Opening it is
+ * Creates an empty canonical dialogue (*.dialogue.json), as the content browser does. Opening it is
  * up to the caller.
  */
 export async function createDialogue(
@@ -27,7 +27,7 @@ export async function createDialogue(
     ? qualifyResourceId(nextDialogueId(state.dialogues.values()), state.project?.idPrefix)
     : candidateId;
   const dialogue = createEmptyDialogue(dialogueId, values.name.trim());
-  dialogue.folderPath = folderPath || undefined;
+  dialogue.folderPath = folderPath;
 
   useEditorStore.setState((draft) => {
     draft.dialogues.set(dialogue.id, dialogue);

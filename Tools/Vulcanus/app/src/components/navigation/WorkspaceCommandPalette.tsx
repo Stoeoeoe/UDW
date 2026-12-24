@@ -4,7 +4,6 @@ import {
   Button,
   HStack,
   Icon,
-  IconButton,
   Input,
   Modal,
   ModalContent,
@@ -14,6 +13,7 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { FiSearch } from 'react-icons/fi';
+import { ResourceThumbnail } from '../thumbnails/ResourceThumbnail';
 import {
   CommandPaletteFilter,
   CommandPaletteMatch,
@@ -47,6 +47,9 @@ const FILTER_OPTIONS: Array<{ id: CommandPaletteFilter; label: string }> = [
   { id: 'routines', label: 'Routines' },
   { id: 'dialogues', label: 'Dialogues' },
   { id: 'cutscenes', label: 'Cutscenes' },
+  { id: 'music', label: 'Music' },
+  { id: 'plants', label: 'Plants' },
+  { id: 'islands', label: 'Islands' },
 ];
 
 export const WorkspaceCommandPalette: React.FC<WorkspaceCommandPaletteProps> = ({
@@ -302,7 +305,12 @@ export const WorkspaceCommandPalette: React.FC<WorkspaceCommandPaletteProps> = (
                         title="Ctrl-click or Cmd-click to pin"
                         onClick={(event) => onOpenResult(result, { pin: event.ctrlKey || event.metaKey })}
                       >
-                        <HStack align="start" justify="space-between" spacing={3}>
+                        <HStack justify="space-between" spacing={3}>
+                          <ResourceThumbnail
+                            type={result.resource.type}
+                            id={result.resource.key.slice(result.resource.type.length + 1)}
+                            size={32}
+                          />
                           <VStack align="stretch" spacing={1} flex={1} minW={0}>
                             <Text
                               fontSize="sm"
@@ -359,16 +367,6 @@ export const WorkspaceCommandPalette: React.FC<WorkspaceCommandPaletteProps> = (
     </Modal>
   );
 };
-
-export const WorkspaceCommandPaletteButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-  <IconButton
-    aria-label="Open command palette"
-    icon={<FiSearch />}
-    size="xs"
-    variant="ghost"
-    onClick={onClick}
-  />
-);
 
 export default WorkspaceCommandPalette;
 

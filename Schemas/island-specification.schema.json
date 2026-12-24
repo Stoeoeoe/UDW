@@ -3,6 +3,11 @@
   "$id": "island-specification.schema.json",
   "type": "object",
   "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Free search tags for Vulcanus; the game ignores them."
+    },
     "$schema": {
       "$ref": "island-planning-common.schema.json#/definitions/schemaPath"
     },
@@ -65,6 +70,10 @@
           },
           "required": ["climate", "relief", "shoreRise", "minimumPlateau", "beachWidth", "sandyLowland"],
           "additionalProperties": false
+        },
+        "biome": {
+          "$ref": "island-planning-common.schema.json#/definitions/resourceId",
+          "description": "Optional biome preset ID (biomes/*.biome.json) supplying default climate, surfacePalette, cliffRockType, atmosphereIds, oceanProfile, and music."
         },
         "surfacePalette": {
           "type": "object",

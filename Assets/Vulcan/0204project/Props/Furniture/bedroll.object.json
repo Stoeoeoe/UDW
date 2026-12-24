@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:bedroll",
+  "name": "Bedroll",
+  "description": "A straw mat with a pillow and a wool blanket, for huts too small for a bed.",
+  "tags": [
+    "bed",
+    "bedroll"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 428
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 460
+    }
+  ],
+  "furnishing": {
+    "stance": "back-corner",
+    "weight": 1
+  }
+}

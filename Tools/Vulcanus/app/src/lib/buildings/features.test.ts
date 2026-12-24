@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
-import mediterraneanKit from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
-import desertDocument from '../../../../../../Assets/Vulcan/0204project/kits/middle-eastern.kit.json';
-import chapelHouse from '../../../../../../Assets/Vulcan/0204project/buildings/chapel.building.json';
+import mediterraneanKit from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/mediterranean.kit.json';
+import desertDocument from '../../../../../../Assets/Vulcan/0204project/Architecture/Middle Eastern/middle-eastern.kit.json';
+import chapelHouse from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/chapel.building.json';
 import type { Building } from '../../types/building';
 import { parseArchitectureKit } from './architectureKit';
 import { assembleExterior, exteriorProblems } from './exterior';

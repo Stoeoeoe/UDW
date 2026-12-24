@@ -11,6 +11,11 @@ namespace Core.World
         private const float CharacterHeight = 1.5f;
         private const float GroundClearance = 0.035f;
         private const float LadderExitDistance = 0.25f;
+        private const float PullUpReach = 0.9f;
+        private const float PullUpMinDrop = 0.02f;
+        private const float PullUpHorizTolerance = 0.25f;
+        private const float PullUpMinFacingDot = 0.25f;
+        private const float PullUpDuration = 0.18f;
 
         /// <summary>Tiles below its last footing at which a character drops, so brushing a cliff's rim is no fall.</summary>
         private const float DropDepth = 0.1f;
@@ -29,6 +34,10 @@ namespace Core.World
         private bool _pressedAtWall;
         private float _ladderProgress;
         private float _ladderInput;
+        private bool _pullingUp;
+        private float _pullUpElapsed;
+        private Vector3 _pullUpStart;
+        private Vector3 _pullUpEnd;
         private bool _cinematicPassThrough;
 
         internal bool HasPhysicalBody => _physicalBody != null;
@@ -185,6 +194,7 @@ namespace Core.World
                 _character.Orientation.Unlock(this);
                 _ladder = null;
             }
+            if (_pullingUp) CancelPullUp();
             if (_jumping) EndPhysicalJump();
             _character.Controller.MoveOnTerrain = null;
             _character.Controller.Steer = null;
@@ -200,6 +210,7 @@ namespace Core.World
         internal void RefreshPhysicalSupport()
         {
             if (_physicalBody == null) return;
+            if (_pullingUp) CancelPullUp();
             if (_jumping) EndPhysicalJump();
             if (_ladder != null)
             {
@@ -222,7 +233,7 @@ namespace Core.World
 
         private bool BeginPhysicalJump()
         {
-            if (_jumping || _ladder != null || _character.Controller.IsMovementOwned ||
+            if (_jumping || _pullingUp || _ladder != null || _character.Controller.IsMovementOwned ||
                 (!_physicalBody.IsGrounded && Time.fixedTime - _lastSupportedAt > CoyoteTime)) return false;
 
             // Pressed against a wall the character stands still or slides along it; it jumps the way it pushes, to get over
@@ -272,6 +283,7 @@ namespace Core.World
             }
             if (UsesFlatGround && !float.IsFinite(HeightAt(_physicalBody.Position + (Vector3)(velocity * dt))))
                 velocity = Vector2.zero;
+            if (_pullingUp) return MovePullUp(dt);
             if (!UsesFlatGround && !_jumping && _ladder == null) TryMountPhysicalLadder(velocity);
             if (_ladder is { } ladder) return MoveOnPhysicalLadder(ladder, dt);
 
@@ -294,6 +306,8 @@ namespace Core.World
                     Landed?.Invoke(move);
                 }
             }
+            else if (!UsesFlatGround && _jumping && (_pressedAtWall || _jumpsAtWall) && TryBeginPullUp(velocity))
+                return MovePullUp(dt);
             else if (CurrentAirMove == null)
             {
                 if (_lastSupportedHeight + _physicalBody.Position.z > DropDepth) TakeOff(AirMove.Drop);
@@ -301,6 +315,129 @@ namespace Core.World
             else if (_jumping && !(_jumpsAtWall && _verticalSpeed > 0) && (velocityAfterWall - velocity).sqrMagnitude > 0.0001f)
                 _character.Controller.SetOwnedMovementInput(this, velocityAfterWall, velocityAfterWall.magnitude, immediateAcceleration: true);
             return actual;
+        }
+
+        private void CancelPullUp()
+        {
+            _pullingUp = false;
+            _character.Orientation.Unlock(this);
+            _character.Controller.ReleaseMovement(this, keepVelocity: false);
+        }
+
+        private bool TryBeginPullUp(Vector2 velocity)
+        {
+            var cliffLines = _ground?.CliffLines;
+            if (cliffLines == null || cliffLines.Count == 0) return false;
+
+            var input = _character.Controller.InputVelocity;
+            var intent = input.sqrMagnitude > 0.01f ? input.normalized : velocity.sqrMagnitude > 0.01f ? velocity.normalized : Vector2.zero;
+            if (intent == Vector2.zero) return false;
+
+            var feetWorld = _physicalBody.Position;
+            var feetMap = (Vector2)feetWorld - MapManager.TileVisualOffset;
+            float feetHeight = -feetWorld.z;
+            float maxHorizDist = _physicalCapsule.radius + PullUpHorizTolerance;
+            float bestDistSq = maxHorizDist * maxHorizDist;
+            Vector3 bestSupport = default;
+            Vector2 bestFace = default;
+            bool found = false;
+
+            foreach (var line in cliffLines)
+            {
+                if (line.ramp || line.points == null || line.points.Length < 2 || line.ledges == null) continue;
+                int segmentCount = Mathf.Min(line.points.Length - 1, line.ledges.Length);
+                for (int i = 0; i < segmentCount; i++)
+                {
+                    if (!line.ledges[i]) continue;
+                    var a = line.points[i];
+                    var b = line.points[i + 1];
+                    var a2 = new Vector2(a.x, a.y);
+                    var b2 = new Vector2(b.x, b.y);
+                    var ab = b2 - a2;
+                    float lenSq = ab.sqrMagnitude;
+                    if (lenSq < 1e-6f) continue;
+
+                    float t = Mathf.Clamp01(Vector2.Dot(feetMap - a2, ab) / lenSq);
+                    var closest = a2 + ab * t;
+                    var delta = feetMap - closest;
+                    float distSq = delta.sqrMagnitude;
+                    if (distSq >= bestDistSq) continue;
+
+                    float topHeight = Mathf.Lerp(a.z, b.z, t);
+                    float belowHeight = Mathf.Lerp(a.w, b.w, t);
+                    if (topHeight - belowHeight < 0.5f) continue;
+                    float dropBelowLip = topHeight - feetHeight;
+                    if (dropBelowLip < PullUpMinDrop || dropBelowLip > PullUpReach) continue;
+
+                    var outNormal = SegmentOutwardNormal(line, i, t, ab);
+                    if (Vector2.Dot(delta, outNormal) < -0.05f) continue;
+                    var intoWall = -outNormal;
+                    if (Vector2.Dot(intent, intoWall) < PullUpMinFacingDot) continue;
+
+                    var landingMap = closest + intoWall * (_physicalCapsule.radius + 0.18f);
+                    var landingWorld = landingMap + MapManager.TileVisualOffset;
+                    if (!_physicalBody.TryFindSupport(landingWorld, topHeight, out var support, out _)) continue;
+                    if (Mathf.Abs(-support.z - topHeight) > 0.35f) continue;
+                    if (_physicalBody.OverlappingObstacles(support).Length != 0) continue;
+
+                    bestDistSq = distSq;
+                    bestSupport = support;
+                    bestFace = intoWall;
+                    found = true;
+                }
+            }
+
+            if (!found) return false;
+
+            _jumping = false;
+            _pullingUp = true;
+            _pullUpElapsed = 0;
+            _pullUpStart = feetWorld;
+            _pullUpEnd = bestSupport;
+            _verticalSpeed = 0;
+            _pressedAtWall = false;
+            CurrentAirMove = AirMove.PullUp;
+            _character.Controller.SetOwnedMovementInput(this, Vector2.zero, 0, immediateAcceleration: true);
+            _character.Orientation.Lock(this, bestFace);
+            return true;
+        }
+
+        private static Vector2 SegmentOutwardNormal(BakedCliffs.Line line, int index, float t, Vector2 ab)
+        {
+            if (line.normals != null && index + 1 < line.normals.Length)
+            {
+                var lerped = Vector2.Lerp(line.normals[index], line.normals[index + 1], t);
+                if (lerped.sqrMagnitude > 0.01f) return lerped.normalized;
+            }
+            return new Vector2(ab.y, -ab.x).normalized;
+        }
+
+        private Vector2 MovePullUp(float dt)
+        {
+            var previous = _physicalBody.Position;
+            _pullUpElapsed += dt;
+            float progress = Mathf.Clamp01(_pullUpElapsed / PullUpDuration);
+            float verticalT = Mathf.SmoothStep(0, 1, Mathf.Clamp01(progress * 2f));
+            float forwardT = Mathf.SmoothStep(0, 1, Mathf.Clamp01((progress - 0.5f) * 2f));
+            var planar = Vector2.Lerp((Vector2)_pullUpStart, (Vector2)_pullUpEnd, forwardT);
+            float z = Mathf.Lerp(_pullUpStart.z, _pullUpEnd.z, verticalT);
+
+            if (progress >= 1f)
+            {
+                _physicalBody.PlaceOnGround((Vector2)_pullUpEnd, -_pullUpEnd.z);
+                _lastSupportedAt = Time.fixedTime;
+                _lastSupportedHeight = -_physicalBody.Position.z;
+                _verticalSpeed = 0;
+                _pullingUp = false;
+                _character.Orientation.Unlock(this);
+                _character.Controller.ReleaseMovement(this, keepVelocity: false);
+                CurrentAirMove = null;
+                Landed?.Invoke(AirMove.PullUp);
+                return dt > 0 ? ((Vector2)_physicalBody.Position - (Vector2)previous) / dt : Vector2.zero;
+            }
+
+            _physicalBody.PlaceOnLadder(new Vector3(planar.x, planar.y, z));
+            return dt > 0 ? (planar - (Vector2)previous) / dt : Vector2.zero;
         }
 
         private void TryMountPhysicalLadder(Vector2 velocity)

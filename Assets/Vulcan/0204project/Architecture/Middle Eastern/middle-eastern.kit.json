@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../../../Schemas/building-kit.schema.json",
+  "formatVersion": 1,
+  "id": "base:middle_eastern",
+  "name": "Middle Eastern",
+  "source": "assets/kits/mediterranean/manifest.json",
+  "appearance": {
+    "grade": {"saturation": 1.22, "contrast": 1.06, "outlinePixels": 1, "outlineColor": "#24160f", "litEdgeMix": 0.34, "shadeEdgeMix": 0.19},
+    "orbitSun": {"color": "#ffffff", "intensity": 1.6, "x": -3, "y": 5, "z": 1},
+    "orbitAmbient": {"color": "#ffffff", "intensity": 1.4},
+    "shadows": {"contactColor": "#3a2018", "contactOpacity": 0.6, "beamPixels": 6, "sillPixels": 5, "sidePixels": 4},
+    "interior": {"boundOutline": "#302018", "boundColor": "#76543d", "boundPixels": 5, "borderColor": "#bc8c60", "borderLineColor": "#69462e", "borderOutlineColor": "#302018"},
+    "roof": {"overhang": 0.2, "rearRake": true, "kinds": ["flat", "gable", "hip", "shed"],
+      "shadeVariation": 6, "mossAmount": 0, "chipAmount": 0.1, "fineWear": 0.2,
+      "wearMaterials": ["base:roof_terracotta", "base:roof_terracotta_dark", "base:roof_slate_coarse", "base:roof_stone", "base:roof_earth", "base:roof_lime", "base:roof_thatch", "base:roof_reed"],
+      "parapetHeight": 0.5},
+    "facade": {"ventTint": "#ffffff"},
+    "members": {
+      "plinth": {"thickness": 6, "projection": 2.8},
+      "wallBeam": {"thickness": 0, "projection": 0.8},
+      "cornerPost": {"thickness": 3, "projection": 0.8},
+      "sill": {"thickness": 2, "projection": 1.8, "overhang": 2},
+      "lintel": {"thickness": 2, "projection": 0.8, "overhang": 2},
+      "frieze": {"thickness": 6, "projection": 0.8},
+      "coping": {"thickness": 2, "projection": 0.8},
+      "merlon": {"thickness": 4, "width": 4, "gap": 4},
+      "rake": {"thickness": 3, "depth": 3.84, "projection": 0.32},
+      "eave": {"thickness": 3},
+      "frontRidge": {"width": 5.184},
+      "sideRidge": {"width": 3.072},
+      "skirting": {"thickness": 3, "projection": 1},
+      "insideBeam": {"thickness": 0, "projection": 1},
+      "insidePost": {"thickness": 4, "projection": 1},
+      "rail": {"thickness": 2, "projection": 1}
+    },
+    "pieces": {
+      "doorSurround": "door_surround_sandstone", "windowSurround": "window_surround_stone", "railing": "railing_timber", "merlon": "merlon_stepped", "door": "door_pointed_teal", "smallWindow": "window_lattice_small", "window": "window_lattice_medium", "largeWindow": "window_lattice_large", "glazedWindow": "window_arch_medium", "vent": "vent_narrow", "acroterion": "acroterion",
+      "roofMaterial": "base:roof_earth", "ridgeMaterial": "", "wall": "base:adobe_plaster", "gableFill": "base:adobe_plaster", "frame": "", "lintel": "base:sandstone_dressed", "cornerPost": "base:sandstone_dressed", "foundation": "base:sandstone_ashlar", "trim": "base:sandstone_dressed", "rake": "timber_beam", "eave": "eave_trim", "ridge": "roof_ridge", "frieze": "base:tile_frieze", "stairs": "base:sandstone_dressed"
+    },
+    "pieceTags": {"acroterion": "luxurious", "glazedWindow": "luxurious"},
+    "bays": {"width": 3, "windows": [
+      {"id": "court-windows", "walls": ["courtyard"], "storeys": [0], "bays": ["edge", "middle", "entrance"], "size": "small"}
+    ]},
+    "adornments": {
+      "rules": [
+        {"id": "door-canopy", "name": "Door canopy", "sprites": ["door_canopy"], "walls": ["front"], "mode": "above-entrance", "minHeight": 0, "maxHeight": 0, "chance": 1, "count": 1},
+        {"id": "rain-spouts", "name": "Rain spouts", "sprites": ["rain_spout"], "walls": ["front"], "mode": "scatter", "minHeight": 33, "maxHeight": 33, "chance": 1, "count": 2},
+        {"id": "roof-clutter", "name": "Rooftop clutter", "sprites": ["roof_jars", "rolled_rug", "roof_basket"], "walls": ["roof"], "mode": "scatter", "minHeight": 6, "maxHeight": 32, "chance": 1, "count": 3},
+        {"id": "court-lamps", "name": "Courtyard lamps", "sprites": ["wall_lamp"], "walls": ["courtyard"], "mode": "scatter", "minHeight": 22, "maxHeight": 22, "chance": 1, "count": 1},
+        {"id": "entrance-lamp", "name": "Entrance lamp", "sprites": ["wall_lamp"], "walls": ["front"], "mode": "entrance", "minHeight": 14, "maxHeight": 14, "chance": 1, "count": 1},
+        {"id": "entrance-banner", "name": "Entrance banner", "sprites": ["hanging_banner"], "walls": ["front"], "mode": "entrance", "minHeight": 10, "maxHeight": 14, "chance": 1, "count": 1, "onlyTagged": "luxurious"},
+        {"id": "plaster-cracks", "name": "Plaster cracks", "sprites": ["plaster_hairline", "plaster_crack", "plaster_crack_branch"], "walls": ["front", "side", "back", "courtyard"], "mode": "scatter", "minHeight": 2, "maxHeight": 20, "chance": 0.55, "count": 1},
+        {"id": "plaster-wear", "name": "Plaster patches and flaking", "sprites": ["plaster_patch", "plaster_spall"], "walls": ["front", "side", "back", "courtyard"], "mode": "scatter", "minHeight": 2, "maxHeight": 24, "chance": 0.35, "count": 1},
+        {"id": "painted-notice", "name": "Faded painted notice", "sprites": ["painted_notice"], "walls": ["front"], "mode": "scatter", "minHeight": 10, "maxHeight": 22, "chance": 0.25, "count": 1},
+        {"id": "exposed-masonry", "name": "Exposed masonry", "sprites": ["exposed_masonry"], "walls": ["back", "courtyard"], "mode": "scatter", "minHeight": 6, "maxHeight": 20, "chance": 0.3, "count": 1}
+      ],
+      "weathering": {"scalePixels": 16, "shadeStep": 0.04, "patchShades": 1, "dampShades": 0, "dampPixels": 0, "streakPixels": 0}
+    }
+  },
+  "roomKinds": [
+    {"id": "bedroom", "name": "Bedroom", "rules": [
+      {"id": "bed", "tag": "bedroll", "count": [1, 1]},
+      {"id": "chest", "tag": "chest", "count": [0, 1], "near": "bedroll"},
+      {"id": "rug", "tag": "rug", "count": [0, 1], "near": "bedroll"}
+    ]},
+    {"id": "kitchen", "name": "Kitchen", "rules": [
+      {"id": "oven", "tag": "oven", "count": [1, 1]},
+      {"id": "table", "tag": "dining", "count": [1, 1]},
+      {"id": "water-jar", "tag": "amphora", "count": [0, 1], "near": "oven"}
+    ]},
+    {"id": "storage", "name": "Storage", "rules": [
+      {"id": "jars", "tag": "amphora", "count": [1, 1], "perTiles": 16},
+      {"id": "sacks", "tag": "sack", "count": [0, 1], "perTiles": 20}
+    ]},
+    {"id": "workshop", "name": "Workshop", "rules": [
+      {"id": "workbench", "tag": "workbench", "count": [1, 1]},
+      {"id": "crates", "tag": "crate", "count": [0, 1], "perTiles": 20, "near": "workbench"}
+    ]},
+    {"id": "multi-purpose", "name": "Multi-purpose", "rules": [
+      {"id": "bed", "tag": "bedroll", "count": [1, 1]},
+      {"id": "oven", "tag": "oven", "count": [1, 1]},
+      {"id": "rug", "tag": "rug", "count": [0, 1]},
+      {"id": "water-jar", "tag": "amphora", "count": [0, 1], "near": "oven"}
+    ]}
+  ]
+}

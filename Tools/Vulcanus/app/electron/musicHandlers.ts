@@ -1,6 +1,7 @@
-import { ipcMain, dialog, shell, BrowserWindow } from 'electron';
+import { ipcMain, shell, BrowserWindow } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { showOpenDialog } from './openDialog';
 import fs from 'node:fs';
 import {
   FluidSynthRenderer,
@@ -133,7 +134,7 @@ async function pickFile(
   extensions: string[],
 ) {
   if (!win) return null;
-  const result = await dialog.showOpenDialog(win, {
+  const result = await showOpenDialog(win, {
     title,
     filters: [{ name, extensions }],
     properties: ['openFile'],

@@ -916,7 +916,7 @@ colliders count; NPCs and interaction sensors do not. Multiple player colliders
 produce one attempt per visit. Busy attempts do not retry until a new visit.
 
 The authored prototype is
-`Assets/Vulcan/0204project/cutscenes/prototype.runtime.cutscene.json`:
+`Assets/Vulcan/0204project/Tests/prototype.runtime.cutscene.json`:
 `base:cutscene-prototype` on `base:map-1`, with the persistent NPC
 `cutscene-prototype-host-01`, anchor `prototype-meeting`, and
 `prototype_greeting` dialogue. Its map trigger occupies source pixels

@@ -21,6 +21,6 @@ fileSystem.saveProjectFile = async (relative, blob) => {
 fileSystem.deleteProjectFile = (relative) => window.deleteFile(relative);
 
 window.exportMapCliffs = async (file) => {
-  const map = deserializeMap(await (await get(`maps/${file}`)).json());
-  await exportCliffs(map, `maps/baked/${file.replace(/\.vmap$/, '')}`);
+  const map = deserializeMap(await (await get(file)).json());
+  await exportCliffs(map, `maps/baked/${file.slice(file.lastIndexOf('/') + 1).replace(/\.vmap$/, '')}`);
 };

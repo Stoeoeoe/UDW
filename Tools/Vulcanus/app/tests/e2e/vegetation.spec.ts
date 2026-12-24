@@ -8,13 +8,12 @@ test('edits and bakes Coastal Scrub through the workspace', async () => {
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   await mkdir(path.join(project, 'assets/plants'), { recursive: true });
-  for (const folder of ['plant-elements', 'plants'])
-    await cp(path.join(source, folder), path.join(project, folder), { recursive: true });
+  await cp(path.join(source, 'Nature'), path.join(project, 'Nature'), { recursive: true });
   for (const file of ['vulcan.vproj', 'assets/plants/coastal-leaves.glb', 'assets/plants/young-cypress.glb'])
     await copyFile(path.join(source, file), path.join(project, file));
   const read = async (file: string) => JSON.parse(await readFile(path.join(project, file), 'utf8'));
-  const plantFile = 'plants/coastal-scrub.plant.json';
-  const cutterFile = 'plant-elements/scrub-notch.plant-element.json';
+  const plantFile = 'Nature/Bushes/coastal-scrub.plant.json';
+  const cutterFile = 'Nature/Bushes/scrub-notch.plant-element.json';
 
   const { app, window } = await launchApp(['--use-angle=swiftshader', '--enable-unsafe-swiftshader']);
   window.on('dialog', dialog => void dialog.accept().catch(() => {}));
@@ -92,8 +91,8 @@ test('edits and bakes Coastal Scrub through the workspace', async () => {
     await bake.click();
     await expect(window.getByRole('status').filter({ hasText: 'Baked map object base:coastal-scrub.' }))
       .toBeVisible({ timeout: 30_000 });
-    const object = await read('objects/coastal-scrub.object.json');
-    const tileset = await read('tilesets/coastal-scrub-plant-art.vts');
+    const object = await read('Nature/Bushes/coastal-scrub.object.json');
+    const tileset = await read('Nature/Bushes/coastal-scrub-plant-art.vts');
     expect(object.tilesetId).toBe(tileset.id);
     expect(tileset.tiles[object.tiles.at(-1).tileIndex].collision.type).toBe('full');
     expect((await readFile(path.join(project, tileset.spriteSheet))).subarray(1, 4).toString()).toBe('PNG');
@@ -106,8 +105,8 @@ test('edits and bakes Coastal Scrub through the workspace', async () => {
     await bake.click();
     await expect(cypressStatus).toBeVisible({ timeout: 30_000 });
 
-    const cypressObject = 'objects/young-cypress.object.json';
-    const cypressTileset = 'tilesets/young-cypress-plant-art.vts';
+    const cypressObject = 'Nature/Trees/young-cypress.object.json';
+    const cypressTileset = 'Nature/Trees/young-cypress-plant-art.vts';
     expect((await read(cypressObject)).windPixels).toBe(2);
     expect((await read(cypressTileset)).tileCount).toBe(2);
 

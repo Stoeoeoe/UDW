@@ -1,0 +1,123 @@
+{
+  "$schema": "../../../../../Schemas/quest.schema.json",
+  "formatVersion": 1,
+  "id": "base:fabia_delivery",
+  "title": "Fabia Delivery",
+  "description": "Fabia Delivery",
+  "steps": [
+    {
+      "id": "step-1",
+      "journal": "Complete the next objective.",
+      "objectives": [
+        {
+          "id": "objective-1",
+          "text": "Wait for condition",
+          "kind": "condition",
+          "condition": "true"
+        }
+      ]
+    }
+  ],
+  "giver": "base:fabia",
+  "editorGraph": {
+    "nodes": [
+      {
+        "id": "begin",
+        "kind": "entry",
+        "position": {
+          "x": -32.530729850539274,
+          "y": 114.6835639525433
+        }
+      },
+      {
+        "id": "complete",
+        "kind": "exit",
+        "position": {
+          "x": 680,
+          "y": 120
+        }
+      },
+      {
+        "id": "node-e8962fde-ba51-468d-b308-049fdae8cd7c",
+        "kind": "action",
+        "position": {
+          "x": 1053.9190467523067,
+          "y": 175.42043107869674
+        },
+        "action": {
+          "method": "Wallet.AddMoney",
+          "arguments": {
+            "money": 100
+          }
+        }
+      },
+      {
+        "id": "node-c8299d3e-5851-4caf-921c-8e667d398e6d",
+        "kind": "action",
+        "position": {
+          "x": 1453.8990746639513,
+          "y": 289.56883147892773
+        },
+        "action": {
+          "method": "Inventory.Give",
+          "arguments": {
+            "itemId": "raven_flower_produce",
+            "count": 5
+          }
+        }
+      },
+      {
+        "id": "node-7f6541df-ce76-4cef-bdc4-8386e200bc66",
+        "kind": "step",
+        "position": {
+          "x": 313.53288614769065,
+          "y": 103.00597144287025
+        },
+        "stepId": "step-1",
+        "group": true
+      }
+    ],
+    "edges": [
+      {
+        "id": "wire-b576132e-cf17-4b28-b836-cfb2d5ae96e7",
+        "source": "complete",
+        "target": "node-e8962fde-ba51-468d-b308-049fdae8cd7c",
+        "sourcePin": "next",
+        "targetPin": "in",
+        "kind": "execution"
+      },
+      {
+        "id": "wire-37750c01-eddd-413a-980b-00034155690b",
+        "source": "node-e8962fde-ba51-468d-b308-049fdae8cd7c",
+        "target": "node-c8299d3e-5851-4caf-921c-8e667d398e6d",
+        "sourcePin": "next",
+        "targetPin": "in",
+        "kind": "execution"
+      },
+      {
+        "id": "wire-4994798b-d34e-477d-9696-783479211aae",
+        "source": "begin",
+        "target": "node-7f6541df-ce76-4cef-bdc4-8386e200bc66",
+        "sourcePin": "next",
+        "targetPin": "in",
+        "kind": "execution"
+      },
+      {
+        "id": "wire-d67ab342-21cc-4119-b8b7-51ef9e8f1a5c",
+        "source": "node-7f6541df-ce76-4cef-bdc4-8386e200bc66",
+        "target": "complete",
+        "sourcePin": "next",
+        "targetPin": "in",
+        "kind": "execution"
+      }
+    ]
+  },
+  "onComplete": "Wallet.AddMoney(100)\nInventory.Give(\"raven_flower_produce\", 5)",
+  "start": {
+    "when": [
+      {
+        "on": "newDay"
+      }
+    ]
+  }
+}

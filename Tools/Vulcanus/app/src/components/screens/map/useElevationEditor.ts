@@ -4,11 +4,12 @@ import { Graphics } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { DEFAULT_TILE_SIZE } from '../../../config/constants';
 import { cliffLines } from '../../../lib/cliffLine';
-import { defaultCliffType } from '../../../lib/cliffTypes';
+import { cliffLedgeAt, defaultCliffType } from '../../../lib/cliffTypes';
 import { islandSlope } from '../../../lib/islandRelief';
 import { waterCells } from '../../../lib/mapGameMesh';
 import {
   eraseElevationAccess,
+  paintCliffLedges,
   placeElevationLadder,
   paintElevation,
   placeElevationRamp,
@@ -153,13 +154,13 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
       const current = state.currentMap;
       const selected = current?.layers.find((item) => item.id === state.selectedLayerId);
       if (!current || selected?.kind !== 'elevation') return false;
-      if (secondary && state.activeTool !== 'elevationMountain' && state.activeTool !== 'elevationVegetation') return false;
+      if (secondary && state.activeTool !== 'elevationMountain' && state.activeTool !== 'elevationVegetation' && state.activeTool !== 'elevationLedge') return false;
       const { width, height, relief } = current;
       const cell = toCell(world, width, height);
       if (!cell || !relief || !selected.visible || selected.locked) return true;
 
-      // The level brush replaces the level cells and leaves the rest of the relief as it is, so it needs no copy.
-      const next = state.activeTool === 'elevationBrush' ? { ...relief } : structuredClone(relief);
+      // These brushes replace only their own cell arrays and leave the rest of the relief as it is, so they need no copy.
+      const next = state.activeTool === 'elevationBrush' || state.activeTool === 'elevationLedge' ? { ...relief } : structuredClone(relief);
       const startStroke = (paint: Stroke['paint']) => {
         const changed = paint(next, world, world);
         stroke.current = { mapId: current.id, layerId: selected.id, previous: relief, relief: next, last: world, paint, changed };
@@ -176,6 +177,13 @@ export function useElevationEditor(viewport: Viewport | null, requestRender: () 
           const type = picked && picked !== defaultCliffType(current.relief, useTerrainStore.getState().palette) ? picked : '';
           startStroke((target, from, to) =>
             paintElevation(target, width, height, inTiles(from), inTiles(to), radius, level, water, type));
+          break;
+        }
+        case 'elevationLedge': {
+          const inTiles = ({ x, y }: Point) => ({ x: x / tileSize, north: height - y / tileSize });
+          const water = waterCells(current, tileSize);
+          startStroke((target, from, to) =>
+            paintCliffLedges(target, width, height, inTiles(from), inTiles(to), radius, !secondary, water));
           break;
         }
         case 'elevationVegetation': {
@@ -400,6 +408,20 @@ function drawElevation(
     for (const point of rest) graphics.lineTo(...at(point.x, point.north));
   }
   graphics.stroke({ color: 0xe5b584, width: 1.5 });
+  for (const line of cliffs) {
+    for (let index = 1; index < line.length; index++) {
+      const [a, b] = [line[index - 1], line[index]];
+      if (a.ramp || b.ramp) continue;
+      const midX = (a.x + b.x) / 2;
+      const midNorth = (a.north + b.north) / 2;
+      const length = Math.hypot(b.x - a.x, b.north - a.north) || 1;
+      const [nx, ny] = [(b.north - a.north) / length, (a.x - b.x) / length];
+      if (!cliffLedgeAt(width, height, relief, midX, midNorth, nx, ny, (a.top + b.top) / 2)) continue;
+      graphics.moveTo(...at(a.x, a.north));
+      graphics.lineTo(...at(b.x, b.north));
+    }
+  }
+  graphics.stroke({ color: 0xfff3b0, width: 3 });
   relief.slopes.forEach((slope, index) => {
     if (slope === islandSlope.flat) return;
     const x = ((index % width) + 0.5) * size;

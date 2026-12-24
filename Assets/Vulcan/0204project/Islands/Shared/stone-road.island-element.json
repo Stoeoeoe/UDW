@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../Schemas/island-element.schema.json",
+  "id": "base:stone-road",
+  "name": "Stone Road",
+  "tags": ["road"],
+  "placement": {
+    "kind": "trail",
+    "roadStyle": {
+      "terrain": "stone_road",
+      "color": "#9babb6",
+      "width": 2,
+      "routing": "shortest",
+      "coverage": 1,
+      "bend": 0.2,
+      "look": "worn"
+    }
+  }
+}

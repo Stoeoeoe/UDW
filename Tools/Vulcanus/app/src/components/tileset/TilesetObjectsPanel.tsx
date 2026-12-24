@@ -1,3 +1,4 @@
+import { resourceFolder } from '../../store/useResourceInfoStore';
 import { useState } from 'react';
 import { Button, Text, VStack } from '@chakra-ui/react';
 import { FcSearch } from 'react-icons/fc';
@@ -74,7 +75,7 @@ export function TilesetObjectsPanel({ tileset }: { tileset: Tileset }) {
               name,
               tilesetId: tileset.id,
               tiles: objectTilesFromSheet(selectedTileIndices, tileset.columns),
-              folderPath: '',
+              folderPath: resourceFolder('tileset', tileset.id),
             });
             setCreating(false);
             setSelectedObject(id);

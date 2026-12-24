@@ -1,0 +1,426 @@
+{
+  "$schema": "../../../../../Schemas/island-specification.schema.json",
+  "id": "base:hades-island",
+  "name": "Hades Island",
+  "intent": {
+    "width": 64,
+    "height": 64,
+    "geography": {
+      "climate": "dry",
+      "relief": 4,
+      "shoreRise": 1.3,
+      "minimumPlateau": 64,
+      "beachWidth": {
+        "min": 1,
+        "max": 2
+      },
+      "sandyLowland": false
+    },
+    "biome": "base:hades",
+    "landforms": [
+      {
+        "id": "underworld-ridge",
+        "kind": "ridge",
+        "position": {
+          "x": 0,
+          "y": -190
+        },
+        "name": "Underworld Ridge",
+        "enabled": true,
+        "area": "center",
+        "length": {
+          "min": 45,
+          "max": 68
+        },
+        "height": 4,
+        "steepness": 1.85
+      },
+      {
+        "id": "obsidian-citadel",
+        "kind": "rockMass",
+        "position": {
+          "x": 220,
+          "y": -190
+        },
+        "name": "Obsidian Citadel",
+        "enabled": true,
+        "area": "north",
+        "length": {
+          "min": 28,
+          "max": 44
+        },
+        "rockTypeId": "base:basalt-rock",
+        "height": 5,
+        "steepness": 2,
+        "vegetation": "bare"
+      },
+      {
+        "id": "brimstone-crag",
+        "kind": "rockMass",
+        "position": {
+          "x": 440,
+          "y": -190
+        },
+        "name": "Brimstone Crag",
+        "enabled": true,
+        "area": "east",
+        "length": {
+          "min": 22,
+          "max": 36
+        },
+        "rockTypeId": "base:red-volcanic",
+        "height": 3.8,
+        "steepness": 1.9,
+        "vegetation": "bare"
+      },
+      {
+        "id": "underworld-spires",
+        "kind": "rockPieces",
+        "position": {
+          "x": 0,
+          "y": -50
+        },
+        "name": "Underworld Spires",
+        "enabled": true,
+        "zone": "sea",
+        "shape": "spire",
+        "rockTypeId": "base:basalt-rock",
+        "count": {
+          "min": 6,
+          "max": 10
+        },
+        "radius": {
+          "min": 0.7,
+          "max": 1.5
+        },
+        "height": {
+          "min": 5.5,
+          "max": 9
+        },
+        "minSpacing": 5
+      },
+      {
+        "id": "cinder-stacks",
+        "kind": "rockPieces",
+        "position": {
+          "x": 220,
+          "y": -50
+        },
+        "name": "Cinder Stacks",
+        "enabled": true,
+        "zone": "sea",
+        "shape": "stack",
+        "rockTypeId": "base:red-volcanic",
+        "count": {
+          "min": 3,
+          "max": 6
+        },
+        "radius": {
+          "min": 0.9,
+          "max": 1.7
+        },
+        "height": {
+          "min": 3.5,
+          "max": 6
+        },
+        "minSpacing": 6
+      },
+      {
+        "id": "ash-boulders",
+        "kind": "rockPieces",
+        "position": {
+          "x": 440,
+          "y": -50
+        },
+        "name": "Ash Boulders",
+        "enabled": true,
+        "zone": "land",
+        "shape": "boulder",
+        "rockTypeId": "base:basalt-rock",
+        "count": {
+          "min": 6,
+          "max": 10
+        },
+        "radius": {
+          "min": 0.6,
+          "max": 1.2
+        },
+        "height": {
+          "min": 0.9,
+          "max": 2
+        },
+        "minSpacing": 4
+      }
+    ],
+    "featurePositions": {
+      "landing": {
+        "x": 0,
+        "y": 140
+      },
+      "forage": {
+        "x": 280,
+        "y": 140
+      },
+      "trail": {
+        "x": 560,
+        "y": 140
+      },
+      "pond": {
+        "x": 0,
+        "y": 320
+      },
+      "stones": {
+        "x": 280,
+        "y": 320
+      },
+      "mausoleum": {
+        "x": 560,
+        "y": 320
+      },
+      "charred-trees": {
+        "x": 0,
+        "y": 480
+      },
+      "road-bandit": {
+        "x": 280,
+        "y": 480
+      }
+    },
+    "requests": [
+      {
+        "id": "landing",
+        "definition": "base:wilderness-beach",
+        "count": {
+          "allowed": {
+            "min": 1,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "beach",
+          "facing": "south",
+          "width": 3,
+          "approach": 6
+        }
+      },
+      {
+        "id": "road-bandit",
+        "definition": "base:hades-road-bandit",
+        "count": {
+          "allowed": { "min": 1, "max": 1 }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": { "kind": "random" }
+        },
+        "constraints": [
+          {
+            "id": "bandit-from-landing",
+            "kind": "reachable",
+            "target": { "request": "landing" },
+            "hopRange": { "min": 6, "max": 24 }
+          }
+        ]
+      },
+      {
+        "id": "forage",
+        "definition": "base:wilderness-forage",
+        "count": {
+          "allowed": {
+            "min": 2,
+            "max": 4
+          },
+          "desired": {
+            "min": 2,
+            "max": 4
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "site"
+          },
+          "preferredGround": "dry-grass"
+        },
+        "constraints": [
+          {
+            "id": "walk-from-beach",
+            "kind": "reachable",
+            "target": {
+              "request": "landing"
+            },
+            "hopRange": {
+              "min": 0,
+              "max": 38
+            }
+          }
+        ]
+      },
+      {
+        "id": "trail",
+        "definition": "base:wilderness-trail",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "trail",
+          "from": "landing",
+          "to": "forage",
+          "width": 2,
+          "roadNetwork": {
+            "anchors": [
+              {
+                "id": "landing",
+                "request": "landing",
+                "site": 0,
+                "position": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              {
+                "id": "forage",
+                "request": "forage",
+                "site": 0,
+                "kind": "hub",
+                "label": "Gate",
+                "position": {
+                  "x": 380,
+                  "y": 0
+                }
+              },
+              {
+                "id": "forage-2",
+                "request": "forage",
+                "site": 1,
+                "position": {
+                  "x": 760,
+                  "y": 0
+                }
+              }
+            ],
+            "connections": [
+              {
+                "from": "landing",
+                "to": "forage",
+                "id": "landing-track",
+                "style": "base:game-trail"
+              },
+              {
+                "from": "forage",
+                "to": "forage-2",
+                "id": "forage-track",
+                "style": "base:game-trail"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "pond",
+        "definition": "base:wilderness-pond",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          },
+          "desired": {
+            "min": 0,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "pond",
+          "size": {
+            "min": 3,
+            "max": 4
+          }
+        }
+      },
+      {
+        "id": "stones",
+        "definition": "base:wilderness-stone",
+        "count": {
+          "allowed": {
+            "min": 2,
+            "max": 4
+          },
+          "desired": {
+            "min": 2,
+            "max": 4
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "random"
+          },
+          "preferredGround": "rock"
+        }
+      },
+      {
+        "id": "mausoleum",
+        "definition": "base:hades-mausoleum",
+        "count": {
+          "allowed": {
+            "min": 1,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "building"
+        }
+      },
+      {
+        "id": "charred-trees",
+        "definition": "base:hades-charred-tree",
+        "count": {
+          "allowed": {
+            "min": 8,
+            "max": 16
+          },
+          "desired": {
+            "min": 12,
+            "max": 16
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "random"
+          }
+        },
+        "constraints": [
+          {
+            "id": "trees-away-from-mausoleum",
+            "kind": "distance",
+            "target": {
+              "request": "mausoleum"
+            },
+            "bounds": {
+              "allowed": {
+                "min": 2,
+                "max": 64
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

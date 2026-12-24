@@ -3,6 +3,7 @@ import { HStack, Tooltip } from '@chakra-ui/react';
 import { FiCrosshair } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { CompactSelect } from '../../common/Fields';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { GhostIconButton } from '../../common/IconButtons';
 import { mapEntities } from '../../../lib/routines';
 import type { RoutinePlace } from '../../../types/routine';
@@ -33,25 +34,15 @@ export const PlaceField: React.FC<{
   const knownEntity = objectsHere.some((entity) => entity.id === value.entity);
   return (
     <HStack spacing={1}>
-      <CompactSelect
+      <ResourceReferenceSelect
+        type="location"
         aria-label="Map"
         value={value.map}
+        emptyLabel="Choose a map"
+        required
         isInvalid={!map}
-        onChange={(event) =>
-          onChange(
-            usesEntity
-              ? { map: event.target.value, entity: '' }
-              : { map: event.target.value, anchor: '' },
-          )
-        }
-      >
-        {!map && <option value={value.map}>{value.map || 'Choose a map'}</option>}
-        {maps.map((entry) => (
-          <option key={entry.id} value={entry.id}>
-            {entry.name}
-          </option>
-        ))}
-      </CompactSelect>
+        onChange={(id) => onChange(usesEntity ? { map: id, entity: '' } : { map: id, anchor: '' })}
+      />
       {usesEntity ? (
         <CompactSelect
           aria-label="Entity"

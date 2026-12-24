@@ -10,14 +10,11 @@ export function mapHasRock(map: GameMap): boolean {
   );
 }
 
-/** Writes what the game needs baked beside the map, into `baked/<map stem>/`: its rock and its cliffs. */
+/** Writes what the game needs baked from the map, into `maps/baked/<map stem>/` wherever the map lies: its rock and its cliffs. */
 export async function exportMapBakes(map: GameMap): Promise<void> {
   if (!mapHasRock(map) && !map.relief) return;
-  const filename = fileSystem.resolveFilename(
-    resourceRegistry.location.folder,
-    resourceFileKey('location', map.id),
-  );
-  const stem = filename.slice(0, -resourceRegistry.location.extension.length);
+  const path = fileSystem.resolvePath(resourceRegistry.location.folder, resourceFileKey('location', map.id));
+  const stem = path.slice(path.lastIndexOf('/') + 1, -resourceRegistry.location.extension.length);
   const folder = `${resourceRegistry.location.folder}/baked/${stem}`;
   if (mapHasRock(map)) {
     const { exportRock } = await import('../components/screens/map/bakeRock');

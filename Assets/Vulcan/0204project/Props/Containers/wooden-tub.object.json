@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:wooden-tub",
+  "name": "Wooden tub",
+  "tags": [
+    "tub",
+    "container"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 648
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../Schemas/entity-type.schema.json",
+  "id": "base:bed",
+  "displayName": "Bed",
+  "category": "object",
+  "placeholderColor": "#888888",
+  "properties": [],
+  "defaultSize": [
+    64,
+    64
+  ],
+  "sprite": {
+    "path": "assets/bed1_PROTO.png"
+  },
+  "description": "A bed",
+  "icon": "GiBed"
+}

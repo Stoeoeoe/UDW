@@ -13,7 +13,7 @@ vi.mock('./saveManager', () => ({
 
 vi.mock('./fileSystem', () => ({
   fileSystem: {
-    resolveFilename: (_subDir: string, filename: string) => filename,
+    resolvePath: (_subDir: string, filename: string) => filename,
     readJson: vi.fn(),
   },
 }));

@@ -70,8 +70,8 @@ namespace Core.World
         private Sprite _orbiterUp;
         private Sprite _orbiterDown;
         private Sprite _fogSprite;
-        private Sprite _fissureHaloSprite;
-        private Sprite _fissureCoreSprite;
+        private Sprite[] _fissureBeds;
+        private Sprite[] _fissureVeins;
 
         private struct Mote
         {
@@ -173,6 +173,7 @@ namespace Core.World
         private Bloom _bloom;
         private Color _weatherDaylight = Color.white;
         private bool _appliedAmbient;
+        private Material _ownedMaterial;
 
         internal void Configure(
             LowResCamera pixelCamera,
@@ -194,7 +195,17 @@ namespace Core.World
             _materials = materials;
             _heights = heights;
             _rock = rock;
-            _material = translucentMaterial;
+            var atmosphereShader = Shader.Find("World/Atmosphere Sprite");
+            if (atmosphereShader)
+            {
+                if (_ownedMaterial) Destroy(_ownedMaterial);
+                _ownedMaterial = new Material(atmosphereShader) { name = "Atmosphere sprite" };
+                _material = _ownedMaterial;
+            }
+            else
+            {
+                _material = translucentMaterial;
+            }
             _origin = origin;
             _hasSea = hasSea;
             _palette = palette;
@@ -225,8 +236,7 @@ namespace Core.World
             _orbiterUp = CreateOrbiterSprite(wingsUp: true);
             _orbiterDown = CreateOrbiterSprite(wingsUp: false);
             _fogSprite = CreateFogSprite();
-            _fissureHaloSprite = CreateFissureSprite(core: false);
-            _fissureCoreSprite = CreateFissureSprite(core: true);
+            CreateFissureSprites(out _fissureBeds, out _fissureVeins);
 
             Current = this;
             if (_lua != null) _lua.StateWritten += OnStateWritten;
@@ -608,13 +618,14 @@ namespace Core.World
                 var flip = random.Next(2) == 0;
                 var worldPos = new Vector3(_origin.x + pos.x, _origin.y + pos.y, -(baseHeight + 0.06f));
 
-                var halo = SpawnSprite("Atmosphere fissure halo", _fissureHaloSprite);
+                var variant = random.Next(_fissureBeds.Length);
+                var halo = SpawnSprite("Atmosphere fissure bed", _fissureBeds[variant]);
                 halo.sortingOrder = 1;
                 halo.flipX = flip;
                 halo.transform.position = worldPos;
                 halo.transform.localScale = Vector3.one * scale;
 
-                var core = SpawnSprite("Atmosphere fissure core", _fissureCoreSprite);
+                var core = SpawnSprite("Atmosphere fissure vein", _fissureVeins[variant]);
                 core.sortingOrder = 2;
                 core.flipX = flip;
                 core.transform.position = new Vector3(worldPos.x, worldPos.y, worldPos.z - 0.01f);
@@ -701,10 +712,12 @@ namespace Core.World
                 mote.Active = Mathf.MoveTowards(mote.Active, mote.Target, fadeStep);
                 var velocity = _windOverride ?? mote.Velocity;
                 mote.Offset += velocity * dt;
-                if (mote.Offset.x > MoteHalfSpanX) mote.Offset.x -= MoteHalfSpanX * 2f;
-                else if (mote.Offset.x < -MoteHalfSpanX) mote.Offset.x += MoteHalfSpanX * 2f;
-                if (mote.Offset.y > MoteHalfSpanY) mote.Offset.y -= MoteHalfSpanY * 2f;
-                else if (mote.Offset.y < -MoteHalfSpanY) mote.Offset.y += MoteHalfSpanY * 2f;
+                var relX = mote.Offset.x - focus.x;
+                if (relX > MoteHalfSpanX) mote.Offset.x -= Mathf.Ceil((relX - MoteHalfSpanX) / (MoteHalfSpanX * 2f)) * MoteHalfSpanX * 2f;
+                else if (relX < -MoteHalfSpanX) mote.Offset.x += Mathf.Ceil((-MoteHalfSpanX - relX) / (MoteHalfSpanX * 2f)) * MoteHalfSpanX * 2f;
+                var relY = mote.Offset.y - focus.y;
+                if (relY > MoteHalfSpanY) mote.Offset.y -= Mathf.Ceil((relY - MoteHalfSpanY) / (MoteHalfSpanY * 2f)) * MoteHalfSpanY * 2f;
+                else if (relY < -MoteHalfSpanY) mote.Offset.y += Mathf.Ceil((-MoteHalfSpanY - relY) / (MoteHalfSpanY * 2f)) * MoteHalfSpanY * 2f;
                 _motes[i] = mote;
 
                 var visible = mote.Active * _fade > 0.005f;
@@ -713,13 +726,13 @@ namespace Core.World
 
                 var bob = Mathf.Sin(time * 1.6f + mote.Phase) * 0.35f;
                 mote.Renderer.transform.position = new Vector3(
-                    _origin.x + focus.x + mote.Offset.x,
-                    _origin.y + focus.y + mote.Offset.y + bob,
+                    _origin.x + mote.Offset.x,
+                    _origin.y + mote.Offset.y + bob,
                     -mote.Height);
 
                 var edgeFade = Mathf.Clamp01(1f - Mathf.Max(
-                    Mathf.Abs(mote.Offset.x) / MoteHalfSpanX,
-                    Mathf.Abs(mote.Offset.y) / MoteHalfSpanY) * 1.15f + 0.15f);
+                    Mathf.Abs(mote.Offset.x - focus.x) / MoteHalfSpanX,
+                    Mathf.Abs(mote.Offset.y - focus.y) / MoteHalfSpanY) * 1.15f + 0.15f);
                 var shimmer = 0.72f + 0.28f * Mathf.Sin(time * 2.7f + mote.Phase);
                 var c = mote.Color;
                 c.a = Mathf.Clamp01(mote.BaseAlpha * edgeFade * shimmer * mote.Active * _fade);
@@ -778,10 +791,12 @@ namespace Core.World
                 sheet.Active = Mathf.MoveTowards(sheet.Active, sheet.Target, fadeStep);
                 var velocity = _windOverride.HasValue ? _windOverride.Value * 0.35f : sheet.Velocity;
                 sheet.Offset += velocity * dt;
-                if (sheet.Offset.x > FogHalfSpanX) sheet.Offset.x -= FogHalfSpanX * 2f;
-                else if (sheet.Offset.x < -FogHalfSpanX) sheet.Offset.x += FogHalfSpanX * 2f;
-                if (sheet.Offset.y > FogHalfSpanY) sheet.Offset.y -= FogHalfSpanY * 2f;
-                else if (sheet.Offset.y < -FogHalfSpanY) sheet.Offset.y += FogHalfSpanY * 2f;
+                var relX = sheet.Offset.x - focus.x;
+                if (relX > FogHalfSpanX) sheet.Offset.x -= Mathf.Ceil((relX - FogHalfSpanX) / (FogHalfSpanX * 2f)) * FogHalfSpanX * 2f;
+                else if (relX < -FogHalfSpanX) sheet.Offset.x += Mathf.Ceil((-FogHalfSpanX - relX) / (FogHalfSpanX * 2f)) * FogHalfSpanX * 2f;
+                var relY = sheet.Offset.y - focus.y;
+                if (relY > FogHalfSpanY) sheet.Offset.y -= Mathf.Ceil((relY - FogHalfSpanY) / (FogHalfSpanY * 2f)) * FogHalfSpanY * 2f;
+                else if (relY < -FogHalfSpanY) sheet.Offset.y += Mathf.Ceil((-FogHalfSpanY - relY) / (FogHalfSpanY * 2f)) * FogHalfSpanY * 2f;
                 _fog[i] = sheet;
 
                 var visible = sheet.Active * _fade > 0.005f;
@@ -790,12 +805,12 @@ namespace Core.World
 
                 var sway = Mathf.Sin(time * 0.35f + sheet.Phase) * 0.6f;
                 sheet.Renderer.transform.position = new Vector3(
-                    _origin.x + focus.x + sheet.Offset.x,
-                    _origin.y + focus.y + sheet.Offset.y - sheet.Height + sway,
+                    _origin.x + sheet.Offset.x,
+                    _origin.y + sheet.Offset.y - sheet.Height + sway,
                     -sheet.Height);
                 var edgeFade = Mathf.Clamp01(1f - Mathf.Max(
-                    Mathf.Abs(sheet.Offset.x) / FogHalfSpanX,
-                    Mathf.Abs(sheet.Offset.y) / FogHalfSpanY) * 1.15f + 0.15f);
+                    Mathf.Abs(sheet.Offset.x - focus.x) / FogHalfSpanX,
+                    Mathf.Abs(sheet.Offset.y - focus.y) / FogHalfSpanY) * 1.15f + 0.15f);
                 var breathe = 0.85f + 0.15f * Mathf.Sin(time * 0.5f + sheet.Phase);
                 var c = sheet.Color;
                 c.a = Mathf.Clamp01(sheet.BaseAlpha * edgeFade * breathe * sheet.Active * _fade);
@@ -816,13 +831,10 @@ namespace Core.World
 
                 var wave = 0.5f + 0.5f * Mathf.Sin(time * fi.PulseSpeed + fi.Phase);
                 var flicker = 0.85f + 0.15f * Mathf.Sin(time * fi.PulseSpeed * 3.1f + fi.Phase * 2.3f);
-                var strength = fi.Active * _fade * (0.45f + 0.55f * wave) * flicker;
-                var hc = fi.HaloColor;
-                hc.a = Mathf.Clamp01(fi.BaseAlpha * 0.5f * strength);
-                fi.Halo.color = hc;
-                var cc = fi.CoreColor * 2.0f;
-                cc.a = Mathf.Clamp01(fi.BaseAlpha * strength);
-                fi.Core.color = cc;
+                var pulse = (0.45f + 0.55f * wave) * flicker;
+                fi.Halo.color = new Color(1f, 1f, 1f, Mathf.Clamp01(fi.Active * _fade * fi.BaseAlpha));
+                var hdr = 1.4f + 1.2f * pulse;
+                fi.Core.color = new Color(hdr, hdr, hdr, Mathf.Clamp01(fi.Active * _fade * fi.BaseAlpha));
             }
 
             if (_overlays.Count > 0)
@@ -927,6 +939,7 @@ namespace Core.World
         private void OnDestroy()
         {
             RestoreAmbient();
+            if (_ownedMaterial) Destroy(_ownedMaterial);
             if (_bloomProfile) Destroy(_bloomProfile);
             if (_lua != null) _lua.StateWritten -= OnStateWritten;
             if (Current == this) Current = null;
@@ -1006,16 +1019,19 @@ namespace Core.World
 
         private Sprite CreateFogSprite()
         {
-            const int w = 64, h = 28;
+            const int w = 128, h = 64;
             var pixels = new Color32[w * h];
+            var rng = new System.Random(42);
             for (var y = 0; y < h; y++)
             for (var x = 0; x < w; x++)
             {
                 var nx = (x + 0.5f) / w * 2f - 1f;
                 var ny = (y + 0.5f) / h * 2f - 1f;
                 var r2 = nx * nx + ny * ny;
-                var core = Mathf.Exp(-r2 * 2.8f) * Mathf.Clamp01(1f - r2);
-                var a = Mathf.RoundToInt(Mathf.Clamp01(core) * 200f);
+                if (r2 >= 1f) continue;
+                var falloff = Mathf.Pow(1f - r2, 2.4f);
+                var dither = (float)(rng.NextDouble() - 0.5) / 255f;
+                var a = Mathf.RoundToInt(Mathf.Clamp01(falloff * 0.65f + dither) * 255f);
                 pixels[y * w + x] = a > 0 ? new Color32(255, 255, 255, (byte)a) : default;
             }
             var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)
@@ -1033,52 +1049,128 @@ namespace Core.World
             return sprite;
         }
 
-        private Sprite CreateFissureSprite(bool core)
+        private void CreateFissureSprites(out Sprite[] beds, out Sprite[] veins)
         {
-            if (!core)
+            // Long, narrow, jagged earth rifts (not small round cracks):
+            // D = charred dark north lip (recessed depth), S = warm shadowed south rim,
+            // R = deep crimson inner wall, O = molten orange chasm floor;
+            // c = HDR orange vein, h = hot amber pinch-point (blooms selectively).
+            var bedSpecs = new[]
             {
-                const int hw = 32, hh = 20;
-                var hpixels = new Color32[hw * hh];
-                for (var y = 0; y < hh; y++)
-                for (var x = 0; x < hw; x++)
+                new[]
                 {
-                    var nx = (x + 0.5f) / hw * 2f - 1f;
-                    var ny = (y + 0.5f) / hh * 2f - 1f;
-                    var r2 = nx * nx + ny * ny;
-                    var glow = Mathf.Exp(-r2 * 4.2f) * Mathf.Clamp01(1f - r2);
-                    var a = Mathf.RoundToInt(Mathf.Clamp01(glow) * 210f);
-                    hpixels[y * hw + x] = a > 0 ? new Color32(255, 255, 255, (byte)a) : default;
-                }
-                var htex = new Texture2D(hw, hh, TextureFormat.RGBA32, false)
+                    "                            ",
+                    "                        DD  ",
+                    "                    DDDRRD  ",
+                    "             DD   DDRRORSD  ",
+                    "        DD  DRRDDDRRORRS    ",
+                    "    DDDRRDDRRORRRRROORS     ",
+                    "  DDRRORRROOORRRRSSSS       ",
+                    " DRORSSSSSSRRRS             ",
+                    " DSS        SS              ",
+                    "                            ",
+                },
+                new[]
                 {
-                    name = "Atmosphere fissure halo",
-                    filterMode = FilterMode.Bilinear,
-                    wrapMode = TextureWrapMode.Clamp,
-                };
-                htex.SetPixels32(hpixels);
-                htex.Apply(false, true);
-                var hsprite = Sprite.Create(htex, new Rect(0, 0, hw, hh), new Vector2(0.5f, 0.5f), LowResCamera.PixelsPerUnit);
-                hsprite.name = "Atmosphere fissure halo";
-                _textures.Add(htex);
-                _sprites.Add(hsprite);
-                return hsprite;
-            }
-            const int w = 11, h = 7;
-            var pixels = new Color32[w * h];
-            var rows = new[]
-            {
-                "           ",
-                "    #      ",
-                "   ##  #   ",
-                "  #  ## #  ",
-                " #   #     ",
-                "           ",
-                "           ",
+                    "                              ",
+                    "  DD                          ",
+                    " DRRD                         ",
+                    "  DRRDD   DD                  ",
+                    "   DRORRDDRRDD                ",
+                    "    SSRRROOORRDD   DD         ",
+                    "       SSRRRRORRDDDRRD        ",
+                    "          SSSRRORRORSD        ",
+                    "              SSSSSSS         ",
+                    "                              ",
+                },
+                new[]
+                {
+                    "                          ",
+                    "                   DD     ",
+                    "               DDDDRRD    ",
+                    "      DD     DDRRORRSD    ",
+                    "    DDRRD  DDRRORRS       ",
+                    "  DDRRORRDDRRORRSS        ",
+                    " DRORSSRRROOORS           ",
+                    " DSS    SSSRRS            ",
+                    "          SS              ",
+                    "                          ",
+                },
             };
-            for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
-                pixels[y * w + x] = rows[h - 1 - y][x] == '#' ? new Color32(255, 255, 255, 255) : default;
-            return CreateSprite("Atmosphere fissure core", w, h, new Vector2(0.5f, 0.5f), pixels);
+            var veinSpecs = new[]
+            {
+                new[]
+                {
+                    "                            ",
+                    "                            ",
+                    "                       cc   ",
+                    "                    cchc    ",
+                    "                 cchc       ",
+                    "       cc  ccchchc          ",
+                    "    chchchchc               ",
+                    "  cc                        ",
+                    "                            ",
+                    "                            ",
+                },
+                new[]
+                {
+                    "                              ",
+                    "                              ",
+                    "   c                          ",
+                    "    c                         ",
+                    "     cchc  c                  ",
+                    "        chchchc               ",
+                    "             chcchchc         ",
+                    "                  chc         ",
+                    "                              ",
+                    "                              ",
+                },
+                new[]
+                {
+                    "                          ",
+                    "                          ",
+                    "                    c     ",
+                    "                cchhc     ",
+                    "              chc         ",
+                    "    ccchc  cchc           ",
+                    "  chc   chchc             ",
+                    "                          ",
+                    "                          ",
+                    "                          ",
+                },
+            };
+
+            beds = new Sprite[bedSpecs.Length];
+            veins = new Sprite[veinSpecs.Length];
+            for (var v = 0; v < bedSpecs.Length; v++)
+            {
+                var h = bedSpecs[v].Length;
+                var w = bedSpecs[v][0].Length;
+                var bp = new Color32[w * h];
+                var vp = new Color32[w * h];
+                for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    var bc = bedSpecs[v][h - 1 - y][x];
+                    bp[y * w + x] = bc switch
+                    {
+                        'D' => new Color32(18, 12, 14, 240),
+                        'S' => new Color32(46, 26, 24, 225),
+                        'R' => new Color32(124, 26, 12, 255),
+                        'O' => new Color32(212, 68, 18, 255),
+                        _ => default,
+                    };
+                    var vc = veinSpecs[v][h - 1 - y][x];
+                    vp[y * w + x] = vc switch
+                    {
+                        'c' => new Color32(255, 110, 28, 255),
+                        'h' => new Color32(255, 212, 92, 255),
+                        _ => default,
+                    };
+                }
+                beds[v] = CreateSprite($"Atmosphere fissure bed {v}", w, h, new Vector2(0.5f, 0.5f), bp);
+                veins[v] = CreateSprite($"Atmosphere fissure vein {v}", w, h, new Vector2(0.5f, 0.5f), vp);
+            }
         }
 
         private Texture2D CreateVignetteTexture(float inner, float outer)

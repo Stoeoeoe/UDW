@@ -5,6 +5,7 @@ import { resourceFileKey, resourceRegistry } from '../lib/resourceRegistry';
  */
 
 import { castDraft } from 'immer';
+import { useContentBrowserStore } from './useContentBrowserStore';
 import type { EditorStore } from './useEditorStore';
 import type { StateCreator } from 'zustand';
 import { fileSystem } from '../lib/fileSystem';
@@ -34,6 +35,10 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
   setResourceLoadingState(set, 'Loading tilesets', 0.12);
 
   try {
+    // Moves of another project, or from before a reload, can't be undone in this one.
+    useContentBrowserStore.getState().reset();
+    await fileSystem.loadFolders();
+
     // 1. Load all tilesets
     const tilesets = await fileSystem.loadAllTilesets();
     for (const tileset of tilesets) {
@@ -180,13 +185,14 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
       state.questFuture = {};
     });
 
-    const [islandElements, islandSpecifications, plantElements, plants] = await Promise.all([
+    const [islandElements, islandSpecifications, plantElements, plants, biomes] = await Promise.all([
       fileSystem.loadIslandPlanningResources('island-element'),
       fileSystem.loadIslandPlanningResources('island-specification'),
       fileSystem.loadPlantResources('plant-element'),
       fileSystem.loadPlantResources('plant'),
+      fileSystem.loadBiomes(),
     ]);
-    set({ islandElements, islandSpecifications, plantElements, plants });
+    set({ islandElements, islandSpecifications, plantElements, plants, biomes });
 
     set((state) => {
       state.objects = castDraft(objects);
@@ -265,7 +271,7 @@ export async function loadProjectResources(set: SetFn, get: GetFn): Promise<void
         () =>
           set((state) => {
             state.currentMap = castDraft(enrichedMaps[0]);
-            state.currentMapPath = `${resourceRegistry.location.folder}/${fileSystem.resolveFilename(resourceRegistry.location.folder, resourceFileKey('location', enrichedMaps[0].id))}`;
+            state.currentMapPath = fileSystem.resolvePath(resourceRegistry.location.folder, resourceFileKey('location', enrichedMaps[0].id));
             state.selectedLayerId = getPreferredSelectedLayerId(enrichedMaps[0]);
             syncToolStateForSelectedLayer(state, { forceDefault: true });
           }),

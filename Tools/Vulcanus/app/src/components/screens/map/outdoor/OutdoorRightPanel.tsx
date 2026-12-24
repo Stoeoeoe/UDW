@@ -140,6 +140,9 @@ const TerraceControls: React.FC = () => {
         <Button flex={1} isActive={activeTool === 'elevationLadder'} onClick={() => setActiveTool('elevationLadder')}>
           Ladder
         </Button>
+        <Button flex={1} isActive={activeTool === 'elevationLedge'} onClick={() => setActiveTool('elevationLedge')}>
+          Ledge
+        </Button>
         <Button flex={1} isActive={activeTool === 'elevationErase'} onClick={() => setActiveTool('elevationErase')}>
           Erase
         </Button>
@@ -169,6 +172,23 @@ const TerraceControls: React.FC = () => {
           {defaultRock && palette?.rockTypes && (
             <RockTypeSwatches types={palette.rockTypes} selected={rockType} onPick={setRockType} />
           )}
+        </>
+      )}
+
+      {activeTool === 'elevationLedge' && (
+        <>
+          <BrushSlider
+            label="Size"
+            value={radius}
+            min={0}
+            max={16}
+            step={1}
+            display={`${radius * 2 + 1} t`}
+            onChange={setRadius}
+          />
+          <Text fontSize="10px" color="gray.500" fontStyle="italic">
+            Left-click paints pull-up ledges on cliff rims · Right-click erases · [ ] resizes brush.
+          </Text>
         </>
       )}
 
@@ -860,7 +880,7 @@ export const OutdoorRightPanel: React.FC = () => {
   return (
     <Flex
       direction="column"
-      w="296px"
+      w="264px"
       flexShrink={0}
       h="full"
       bg="editorPanelBg"
@@ -872,7 +892,7 @@ export const OutdoorRightPanel: React.FC = () => {
         <Button
           flex={1}
           size="xs"
-          py={2}
+          py={1}
           h="auto"
           rounded="none"
           variant="ghost"
@@ -886,7 +906,7 @@ export const OutdoorRightPanel: React.FC = () => {
         <Button
           flex={1}
           size="xs"
-          py={2}
+          py={1}
           h="auto"
           rounded="none"
           variant="ghost"
@@ -899,7 +919,7 @@ export const OutdoorRightPanel: React.FC = () => {
         </Button>
       </Flex>
 
-      <Box flex={1} minH={0} overflowY="auto" p={hasSelection && rightTab === 'tool' ? 0 : 3}>
+      <Box flex={1} minH={0} overflowY="auto" p={hasSelection && rightTab === 'tool' ? 0 : 2}>
         {rightTab === 'outliner' ? <OutdoorOutliner /> : renderToolContent()}
       </Box>
     </Flex>

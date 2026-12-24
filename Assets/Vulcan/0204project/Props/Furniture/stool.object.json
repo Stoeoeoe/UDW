@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:stool",
+  "name": "Stool",
+  "tags": [
+    "stool",
+    "furniture"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 518
+    }
+  ]
+}

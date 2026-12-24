@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../../Schemas/island-element.schema.json",
+  "id": "base:game-trail",
+  "name": "Game Trail",
+  "tags": [
+    "road"
+  ],
+  "placement": {
+    "kind": "trail",
+    "roadStyle": {
+      "terrain": "dirt",
+      "color": "#8f8048",
+      "width": 1,
+      "routing": "winding",
+      "coverage": 1,
+      "bend": 0.7,
+      "look": "patchy"
+    }
+  }
+}

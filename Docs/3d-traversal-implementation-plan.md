@@ -50,7 +50,7 @@ The shared placement and navigation paths now accept either character body. The 
 **Owner:** integration lead. **Parallel work:** a Terra agent can trace the current scene and placement paths while another inventories the collision bake and current tests.
 
 1. Open [Authored Terrace](../Assets/Scenes/Maps/authored-terrace.unity) in the implementation worktree. Record the current input and resulting behavior at the low cliff, north ramp, ladder and House Door anchor. Record launch distance, first contact and landing for the straight-cliff jump. Keep the reference on the real imported map.
-2. Inventory the current flat-map transition and floor fixtures, including [Indoor](../Assets/Vulcan/0204project/maps/indoor.vmap). Use an existing authored link for door tests. The terrace's House Door anchor is a movement destination.
+2. Inventory the current flat-map transition and floor fixtures, including [Indoor](../Assets/Vulcan/0204project/Tests/indoor.vmap). Use an existing authored link for door tests. The terrace's House Door anchor is a movement destination.
 3. Confirm the controller interface and the rules for clearance, wall sliding, ladders and tall drops before implementation. Begin with existing walk and run tuning. Keep indoor jumps disabled for the first rollout. Preserve the current tall-drop restriction for comparison, and make its rule explicit if it remains a design requirement.
 
 **Done when:** each package has an owner, agreed interfaces and an actual map or existing test case to verify against.

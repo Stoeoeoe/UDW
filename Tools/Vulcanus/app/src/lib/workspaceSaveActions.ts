@@ -47,6 +47,7 @@ export function canSaveWorkspaceTab(tab: WorkspaceTab | null): boolean {
     tab.document.kind === 'island-element' ||
     tab.document.kind === 'plant' ||
     tab.document.kind === 'plant-element' ||
+    tab.document.kind === 'biome' ||
     tab.document.kind === 'island-specification' ||
     tab.document.kind === 'building-kit' ||
     tab.document.kind === 'kit-part' ||
@@ -67,7 +68,7 @@ export async function saveWorkspaceTab(tab: WorkspaceTab | null): Promise<void> 
 
   const editor = useEditorStore.getState();
   const document = tab.document;
-  if (document.kind === 'plant' || document.kind === 'plant-element') {
+  if (document.kind === 'plant' || document.kind === 'plant-element' || document.kind === 'biome') {
     await editor.saveIslandConcept(document.kind, document.resourceId);
     return;
   }
@@ -181,6 +182,10 @@ export async function saveAllDirtyWorkspaceUnits(): Promise<void> {
     const kind = saveUnitId.slice(0, separator);
     if (kind === 'plant' || kind === 'plant-element') {
       await editor.saveIslandConcept(kind, saveUnitId.slice(separator + 1));
+      continue;
+    }
+    if (saveUnitId.startsWith('biome:')) {
+      await editor.saveIslandConcept('biome', saveUnitId.slice('biome:'.length));
       continue;
     }
     if (saveUnitId.startsWith('island-element:')) {
@@ -312,7 +317,7 @@ export async function discardWorkspaceTabChanges(tab: WorkspaceTab | null): Prom
     useEditorStore.getState().discardIslandConcept(document.kind, document.elementId);
     return;
   }
-  if (document.kind === 'plant' || document.kind === 'plant-element') {
+  if (document.kind === 'plant' || document.kind === 'plant-element' || document.kind === 'biome') {
     useEditorStore.getState().discardIslandConcept(document.kind, document.resourceId);
     return;
   }

@@ -1,18 +1,27 @@
 import { ChakraProvider } from '@chakra-ui/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { act } from 'react';
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FiHome } from 'react-icons/fi';
+import manifest from '../../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
+import mediterranean from '../../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/mediterranean.kit.json';
 import { theme } from '../../../theme';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
+import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { EditorDocumentFrame } from '../../common/EditorDocumentFrame';
 import { farmhouse } from '../../../lib/buildings/farmhouse.fixture';
+import { parseArchitectureKit } from '../../../lib/buildings/architectureKit';
+import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
+import { stampFeature } from '../../../lib/buildings/features';
+import { libraryMaterials } from '../../../lib/buildings/materialLibrary.fixture';
 import { BuildingEditor } from './BuildingEditor';
+import { BuildingInspector } from './BuildingInspector';
 import { MASSING_MARGIN } from './MassingCanvas';
-import { PLAN_MARGIN } from './PlanCanvas';
+import { PLAN_MARGIN, type PlanSelection } from './PlanCanvas';
 import { planSize } from '../../../lib/buildings/plan';
-import type { Building } from '../../../types/building';
+import type { Building, BuildingKit } from '../../../types/building';
 
 // jsdom has no canvas: every drawing call is a no-op.
 beforeAll(() => {
@@ -57,7 +66,7 @@ afterEach(cleanup);
 
 const show = () =>
   render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <EditorDocumentFrame
         title="Farmhouse"
         resourceId="test:farmhouse"
@@ -66,7 +75,7 @@ const show = () =>
       >
         <BuildingEditor buildingId="test:farmhouse" />
       </EditorDocumentFrame>
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
 const plan = () => screen.getByLabelText('Building plan');
 const useTool = (label: string) => fireEvent.click(screen.getByRole('button', { name: label }));
@@ -389,5 +398,62 @@ describe('building editor', () => {
     expect(ground().openings[0]).toMatchObject({ id: 'entrance', x: 3, y: 7 });
     drag([3, 7], [0, 4]);
     expect(ground().openings[0]).toMatchObject({ x: 3, y: 7 });
+  });
+
+  it('selects and removes features with icon buttons and deep-links to the module in the kit', () => {
+    useWorkspaceStore.getState().resetWorkspace();
+    const appearance = appearanceSchema.parse(mediterranean.appearance);
+    const kitDoc: BuildingKit = {
+      formatVersion: 1,
+      id: 'base:mediterranean',
+      name: 'Mediterranean',
+      source: 'assets/kits/mediterranean/manifest.json',
+      appearance,
+    };
+    const kit = { ...parseArchitectureKit(kitDoc.source, manifest, libraryMaterials), appearance };
+    const module = kit.appearance.modules[0];
+    const initial: Building = {
+      ...start(),
+      kit: kitDoc.id,
+      massing: stampFeature(farmhouse().massing!, module, { id: 'porch', module: module.id, x: 1, y: 4 }),
+    };
+    let latest = initial;
+
+    function Harness() {
+      const [current, setCurrent] = useState(initial);
+      const [selection, setSelection] = useState<PlanSelection>(null);
+      return (
+        <ChakraProvider theme={theme}><ResourceCatalogProvider>
+          <BuildingInspector
+            building={current}
+            floor={0}
+            kits={[kitDoc]}
+            kit={kit}
+            issues={[]}
+            selection={selection}
+            defaultFloor="stone"
+            onChange={(next) => {
+              latest = next;
+              setCurrent(next);
+            }}
+            onSelect={setSelection}
+          />
+        </ResourceCatalogProvider></ChakraProvider>
+      );
+    }
+
+    render(<Harness />);
+    const row = screen.getByLabelText('Feature porch');
+    const selectButton = within(row).getByRole('button', { name: 'Select feature porch' });
+    expect(selectButton).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(selectButton);
+    expect(selectButton).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(row).getByRole('button', { name: module.name }));
+    expect(useWorkspaceStore.getState().activeTabId).toBe(`kit-part:${kitDoc.id}:module:${module.id}`);
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Remove feature porch' }));
+    expect(latest.massing!.features).toEqual([]);
+    expect(screen.queryByLabelText('Feature porch')).toBeNull();
   });
 });

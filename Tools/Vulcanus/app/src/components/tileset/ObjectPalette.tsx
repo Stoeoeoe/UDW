@@ -1,14 +1,15 @@
+import { useResourceInfoStore } from '../../store/useResourceInfoStore';
 import React from 'react';
 import { Box, Flex, Input, Text, VStack, Wrap, WrapItem } from '@chakra-ui/react';
 import PanelHeader from '../common/PanelHeader';
 import { CaptionText } from '../common/Typography.tsx';
 import { useEditorStore } from '../../store/useEditorStore';
-import { ObjectThumbnail } from '../common/ObjectThumbnail';
+import { ResourceThumbnail } from '../thumbnails/ResourceThumbnail';
 
 /** The project's objects, to choose one to place on the selected object layer. */
 export const ObjectPalette: React.FC = () => {
   const objects = useEditorStore((state) => state.objects);
-  const tilesets = useEditorStore((state) => state.tilesets);
+  const folders = useResourceInfoStore((state) => state.folders);
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const setSelectedObject = useEditorStore((state) => state.setSelectedObject);
   const [search, setSearch] = React.useState('');
@@ -20,7 +21,7 @@ export const ObjectPalette: React.FC = () => {
         object.tiles.length > 0 &&
         (!query ||
           object.name.toLowerCase().includes(query) ||
-          (object.folderPath ?? '').toLowerCase().includes(query) ||
+          (folders[`object:${object.id}`] ?? '').toLowerCase().includes(query) ||
           (object.tags ?? []).some((tag) => tag.toLowerCase().includes(query))),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -52,7 +53,6 @@ export const ObjectPalette: React.FC = () => {
         {shown.length > 0 ? (
           <Wrap spacing={2.5} align="flex-end">
             {shown.map((object) => {
-              const tileset = tilesets.get(object.tilesetId);
               const isSelected = object.id === selectedObjectId;
               return (
                 <WrapItem key={object.id} alignSelf="flex-end">
@@ -72,14 +72,14 @@ export const ObjectPalette: React.FC = () => {
                     _hover={{ borderColor: isSelected ? 'green.300' : 'whiteAlpha.300' }}
                     transition="border-color 0.1s ease"
                   >
-                    <VStack spacing={1.5} align="stretch">
-                      {tileset && <ObjectThumbnail object={object} />}
-                      <VStack spacing={0.25} align="stretch">
+                    <VStack spacing={1.5}>
+                      <ResourceThumbnail type="object" id={object.id} size={96} />
+                      <VStack spacing={0.25} align="stretch" w="full">
                         <Text fontSize="10px" fontWeight="bold" color="gray.100" noOfLines={1}>
                           {object.name}
                         </Text>
                         <CaptionText color="gray.500" noOfLines={1}>
-                          {object.folderPath || object.id}
+                          {folders[`object:${object.id}`] || object.id}
                         </CaptionText>
                       </VStack>
                     </VStack>
@@ -95,7 +95,7 @@ export const ObjectPalette: React.FC = () => {
                 {query ? 'No objects match' : 'No objects yet'}
               </Text>
               <CaptionText color="gray.600">
-                Create objects in the explorer or from tiles in the tileset editor, then place them
+                Create objects in the content browser or from tiles in the tileset editor, then place them
                 from here.
               </CaptionText>
             </VStack>

@@ -77,7 +77,7 @@ async function main() {
       contents: `
       export { parseCutscene, validateCutscene, exportCutscene, mapCharacterInstances } from ${source("cutscenes.ts")};
       export { parseScriptingManifest, getManifestActions, getManifestGraphFunctions, withProjectCharacters } from ${source("scriptingManifest.ts")};
-      export { resourceRegistry, getResourceDefinition, resourceFilename } from ${source("resourceRegistry.ts")};
+      export { resourceRegistry, resourceFilename } from ${source("resourceRegistry.ts")};
     `,
       resolveDir: app,
       loader: "ts",
@@ -119,17 +119,15 @@ async function main() {
   ];
   const schemas = await Promise.all(schemaFiles.map(json));
 
+  const projectFiles = files(projectRoot);
   async function resources(kind) {
     const definition = api.resourceRegistry[kind];
-    let candidates = await files(path.join(projectRoot, definition.folder));
-    let entries = candidates.filter(
-      (file) =>
-        api.getResourceDefinition(definition.folder, path.basename(file))
-          ?.kind === kind,
+    const candidates = await projectFiles;
+    let entries = candidates.filter((file) =>
+      file.endsWith(definition.extension),
     );
     if (!entries.length && kind === "character") {
       const legacy = definition.legacyFiles[0];
-      candidates = await files(path.join(projectRoot, legacy.folder));
       entries = candidates.filter((file) => file.endsWith(legacy.extension));
     }
     const docs = await Promise.all(
@@ -209,7 +207,7 @@ async function main() {
           })),
           storyValues: project.storyValues ?? [],
           cutscenes: await Promise.all(
-            (await files(path.join(projectRoot, "cutscenes")))
+            (await projectFiles)
               .filter((file) =>
                 file.endsWith(api.resourceRegistry.cutscene.extension),
               )
@@ -245,7 +243,7 @@ async function main() {
     const scene = api.parseCutscene(raw);
     diagnostics.push(...api.validateCutscene(scene, actions, refs));
     for (const file of (
-      await files(path.join(projectRoot, "cutscenes"))
+      await projectFiles
     ).filter((file) =>
       file.endsWith(api.resourceRegistry.cutscene.extension),
     )) {

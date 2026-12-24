@@ -7,12 +7,12 @@ test("makes the kit's props objects and furnishes a room with them by the kit's 
   test.setTimeout(240_000);
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   const project = info.outputPath('project');
-  for (const folder of ['assets/kits', 'kits', 'buildings', 'maps', 'tilesets'])
+  for (const folder of ['assets/kits', 'Architecture/Mediterranean'])
     await mkdir(path.join(project, folder), { recursive: true });
-  const house = 'buildings/terrace-house-wing.building.json';
+  const house = 'Architecture/Mediterranean/terrace-house-wing.building.json';
   await copyFile(path.join(source, 'vulcan.vproj'), path.join(project, 'vulcan.vproj'));
   // The test sets up its own room kinds.
-  const kitFile = 'kits/mediterranean.kit.json';
+  const kitFile = 'Architecture/Mediterranean/mediterranean.kit.json';
   const kit = JSON.parse(await readFile(path.join(source, kitFile), 'utf8'));
   delete kit.roomKinds;
   await writeFile(path.join(project, kitFile), JSON.stringify(kit, null, 2));

@@ -2,11 +2,11 @@ import { searchGrid } from './gridPathSearch';
 import { matchesConstraintTarget } from './islandConstraints';
 import { noiseField, randomStream, tileIndex, walkingBlockers } from './islandGeography';
 import type { IslandCandidate, Tile } from './islandPlanningModel';
-import { isCliffEdge } from './islandRelief';
+import { adjacentIslandCells, isCliffEdge } from './islandRelief';
 
 type WalkLayout = Pick<
   IslandCandidate,
-  'width' | 'height' | 'terrain' | 'instances' | 'elevation' | 'slopes'
+  'width' | 'height' | 'terrain' | 'instances' | 'elevation' | 'slopes' | 'ladders'
 >;
 type HopRange = { min: number; max: number };
 type WalkingLink = { from: Tile; to: Tile; steps: number };
@@ -41,11 +41,17 @@ export function connectWalkingStops(
   return { links, unreachable: [...remaining] };
 }
 
-export function walkingRoutes(layout: WalkLayout) {
+function walkingTopology(layout: WalkLayout, extraBlocked?: ReadonlySet<number>) {
   const { width, height, terrain, instances } = layout;
   const index = (tile: Tile) => tileIndex(tile, width);
   const blocked = walkingBlockers(instances, width);
-  const walkable = (cell: number) => terrain[cell] !== 0 && !blocked.has(cell);
+  const walkable = (cell: number) => terrain[cell] !== 0 && !blocked.has(cell) && !extraBlocked?.has(cell);
+  const canStep = (from: number, to: number) => walkable(to) && !isCliffEdge(layout, from, to);
+  return { width, height, index, walkable, canStep };
+}
+
+export function walkingRoutes(layout: WalkLayout) {
+  const { width, height, index, walkable, canStep } = walkingTopology(layout);
   return (from: Tile, targets: Tile[], cost: (point: Tile) => number = () => 1) => {
     if (!walkable(index(from))) return;
     const goals = new Map(
@@ -58,9 +64,7 @@ export function walkingRoutes(layout: WalkLayout) {
       height,
       (x, y, fromCell) => {
         const cell = y * width + x;
-        return walkable(cell) && !isCliffEdge(layout, fromCell, cell)
-          ? cost({ x, y })
-          : Infinity;
+        return canStep(fromCell, cell) ? cost({ x, y }) : Infinity;
       },
       (cell) => goals.has(cell),
       (x, y) => {
@@ -71,6 +75,29 @@ export function walkingRoutes(layout: WalkLayout) {
       },
     );
     return result?.cells.map((cell) => ({ x: cell % width, y: Math.floor(cell / width) }));
+  };
+}
+
+/** Reuse one bounded flood for all proposed placements at a given walking distance from an anchor. */
+export function walkingDistances(layout: WalkLayout, extraBlocked: ReadonlySet<number>) {
+  const { width, height, index, walkable, canStep } = walkingTopology(layout, extraBlocked);
+  return (from: Tile, limit: number): ReadonlyMap<number, number> => {
+    const distance = new Map<number, number>();
+    const start = index(from);
+    if (!walkable(start)) return distance;
+    const queue = [start];
+    distance.set(start, 0);
+    for (let i = 0; i < queue.length; i++) {
+      const cell = queue[i];
+      const steps = distance.get(cell)!;
+      if (steps >= limit) continue;
+      for (const next of adjacentIslandCells(cell, width, height)) {
+        if (distance.has(next) || !canStep(cell, next)) continue;
+        distance.set(next, steps + 1);
+        queue.push(next);
+      }
+    }
+    return distance;
   };
 }
 

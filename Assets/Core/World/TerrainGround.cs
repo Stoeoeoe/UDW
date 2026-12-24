@@ -19,11 +19,16 @@ namespace Core.World
         private readonly TerrainHeightField _heights;
         internal TerrainHeightField Heights => _heights;
         private readonly IReadOnlyList<Vector2Int> _ladders;
+        private readonly IReadOnlyList<BakedCliffs.Line> _cliffLines;
 
-        public TerrainGround(TerrainHeightField heights, IReadOnlyList<Vector2Int> ladders)
+        public IReadOnlyList<BakedCliffs.Line> CliffLines => _cliffLines;
+
+        public TerrainGround(TerrainHeightField heights, IReadOnlyList<Vector2Int> ladders,
+            IReadOnlyList<BakedCliffs.Line> cliffLines = null)
         {
             _heights = heights;
             _ladders = ladders;
+            _cliffLines = cliffLines ?? System.Array.Empty<BakedCliffs.Line>();
         }
 
         public float GroundHeight(Vector2 mapPosition)

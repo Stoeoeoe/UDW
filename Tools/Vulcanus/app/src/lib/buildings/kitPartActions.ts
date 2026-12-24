@@ -2,7 +2,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import type { WorkspaceDocument } from '../../types/workspace';
 import { kitPartDocument, ruleLabel, withoutRoomKind, withoutRoomRule, withRoomKind, withRoomRule } from './kitParts';
 
-/** What an Explorer row of a kit part can do: add a child part, returned to open, or remove the part. */
+/** What the row of a kit part can do: add a child part, returned to open, or remove the part. */
 export interface KitPartActions {
   add?: { label: string; run: () => WorkspaceDocument };
   remove?: { label: string; run: () => void };
@@ -18,6 +18,8 @@ export function kitPartActions(document: WorkspaceDocument | undefined): KitPart
   const kinds = () => kit().roomKinds ?? [];
   const firstTag = () => store().objects.flatMap(({ tags }) => tags ?? []).sort()[0] ?? 'furniture';
   switch (part.view) {
+    case 'pieces':
+    case 'piece':
     case 'modules':
     case 'module':
       return {};

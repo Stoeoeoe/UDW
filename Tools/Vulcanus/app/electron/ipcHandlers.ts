@@ -1,13 +1,14 @@
 import {
-  getResourceDefinition,
   resourceRegistry,
   resourceFilename,
 } from '../src/lib/resourceRegistry';
-import { ipcMain, dialog, BrowserWindow, shell } from 'electron';
+import { ipcMain, BrowserWindow, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import chokidar from 'chokidar';
 import type { FSWatcher } from 'chokidar';
+import { moveProjectFiles, readProjectDocuments, removeProjectFolder, type FileMove } from './projectFiles';
+import { showOpenDialog } from './openDialog';
 import { ScriptingManifestWatcher } from './scriptingManifestWatcher';
 import { generateIslandCandidates, type IslandPlanningResources } from '../src/lib/islandPlanner';
 import type { IslandSpecification } from '../src/lib/islandPlanningModel';
@@ -26,7 +27,7 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
   });
   ipcMain.handle('app:scripting-manifest-select', async () => {
     if (!win) return null;
-    const result = await dialog.showOpenDialog(win, {
+    const result = await showOpenDialog(win, {
       title: 'Choose Lua manifest location',
       filters: [{ name: 'Lua bindings manifest', extensions: ['json'] }],
       properties: ['openFile'],
@@ -65,14 +66,16 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
 
     const watchers: FSWatcher[] = [];
 
-    // Watch images, kit manifests and the Blender files kit pieces are modelled in under assets, and the material
-    // library's textures.
+    // Watch the project's images, the Blender files kit pieces are modelled in, and kit manifests. Bakes are written by
+    // Vulcanus itself.
     try {
+      const root = projectPath.replace(/\\/g, '/');
       const assetsGlob = [
-        path.join(projectPath, 'assets').replace(/\\/g, '/') + '/**/*.{png,jpg,jpeg,ase,aseprite,json,blend}',
-        path.join(projectPath, resourceRegistry.material.folder).replace(/\\/g, '/') + '/**/*.{png,ase,aseprite}',
+        `${root}/**/*.{png,jpg,jpeg,ase,aseprite,blend}`,
+        `${root}/assets/**/*.json`,
       ];
       const wAssets = chokidar.watch(assetsGlob, {
+        ignored: '**/baked/**',
         ignoreInitial: true,
         awaitWriteFinish: { stabilityThreshold: 200 },
         usePolling: true,
@@ -89,9 +92,7 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
 
     // Watch tileset JSON changes
     try {
-      const tilesGlob =
-        path.join(projectPath, resourceRegistry.tileset.folder).replace(/\\/g, '/') +
-        `/**/*${resourceRegistry.tileset.extension}`;
+      const tilesGlob = `${projectPath.replace(/\\/g, '/')}/**/*${resourceRegistry.tileset.extension}`;
       const wTiles = chokidar.watch(tilesGlob, {
         ignoreInitial: true,
         awaitWriteFinish: { stabilityThreshold: 200 },
@@ -150,7 +151,7 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
 
   ipcMain.handle('app:open-project', async () => {
     if (!win) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await showOpenDialog(win, {
       title: 'Select .vproj',
       filters: [
         { name: 'Project File', extensions: [resourceRegistry.project.extension.slice(1)] },
@@ -194,7 +195,7 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
 
   ipcMain.handle('app:create-project', async (_event, projectConfig) => {
     if (!win) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await showOpenDialog(win, {
       title: 'Select Directory for New Project',
       properties: ['openDirectory', 'createDirectory'],
     });
@@ -225,23 +226,14 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
     return { projectPath };
   });
 
-  ipcMain.handle('app:fs-read-dir', async (_event, { projectPath, subDir, includeFilenames }) => {
-    const dirPath = path.join(projectPath, subDir);
-    try {
-      const files = await fs.readdir(dirPath);
-      const results = await Promise.all(
-        files
-          .filter((file) => getResourceDefinition(subDir, file))
-          .map(async (file) => {
-            const data = JSON.parse(await fs.readFile(path.join(dirPath, file), 'utf-8'));
-            return includeFilenames ? { filename: file, data } : data;
-          }),
-      );
-      return results;
-    } catch (e) {
-      return [];
-    }
-  });
+  ipcMain.handle('app:fs-read-documents', (_event, { projectPath, extension }: { projectPath: string; extension: string }) =>
+    readProjectDocuments(projectPath, extension));
+
+  ipcMain.handle('app:fs-move', (_event, { projectPath, moves }: { projectPath: string; moves: FileMove[] }) =>
+    moveProjectFiles(projectPath, moves));
+
+  ipcMain.handle('app:fs-remove-folder', (_event, { projectPath, folder }: { projectPath: string; folder: string }) =>
+    removeProjectFolder(projectPath, folder));
 
   ipcMain.handle('app:fs-write-json', async (_event, { projectPath, subDir, filename, data }) => {
     const dirPath = path.join(projectPath, subDir);
@@ -295,7 +287,7 @@ export function setupIpcHandlers(win: BrowserWindow | null) {
       : mode
         ? { title: 'Select Building Kit', name: 'Building kit manifests', extensions: ['json'] }
         : { title: 'Select Sprite Asset', name: 'Sprites', extensions: ['png', 'jpg', 'jpeg', 'ase', 'aseprite'] };
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await showOpenDialog(win, {
       title: asset.title,
       filters: [{ name: asset.name, extensions: asset.extensions }],
       properties: ['openFile'],

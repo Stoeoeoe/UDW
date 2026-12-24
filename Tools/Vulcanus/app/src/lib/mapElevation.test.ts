@@ -11,6 +11,7 @@ import {
   ladderFits,
   mapCliffCollisions,
   mapCliffEdges,
+  paintCliffLedges,
   paintElevation,
   placeElevationRamp,
 } from './mapElevation';
@@ -179,5 +180,34 @@ describe('map elevation', () => {
     expect([0, 3, 7].map(raised)).toEqual([0, 0, 0]);
     expect(relief.levelCells.filter((level) => level === -1)).toHaveLength(2 * 8 * 16);
     expect(paintElevation(relief, width, height, { x: 4, north: 3.22 }, { x: 4, north: 3.22 }, 0, 1)).toBe(false);
+  });
+
+  it('paints, erases, round-trips, and clears pull-up ledges when ground drops to zero', () => {
+    const relief = createFlatRelief(4, 2);
+    paintElevation(relief, 4, 2, { x: 1.5, north: 0.5 }, { x: 2.5, north: 0.5 }, 0, 2);
+    expect(paintCliffLedges(relief, 4, 2, { x: 0.5, north: 0.5 }, { x: 3.5, north: 0.5 }, 0, true)).toBe(true);
+    expect(relief.cliffLedges).toBeDefined();
+    expect(relief.cliffLedges!.every((ledge, cell) => !ledge || relief.levelCells[cell] > 0)).toBe(true);
+    // Low tiles outside the terrace never get ledge marks.
+    for (const cell of tileCells(4, 2, 0)) expect(relief.cliffLedges![cell]).toBe(false);
+    // Painted terrace cells do get ledge marks.
+    const raisedCells = tileCells(4, 2, 1).filter((cell) => relief.levelCells[cell] > 0);
+    expect(raisedCells.length).toBeGreaterThan(0);
+    for (const cell of raisedCells) expect(relief.cliffLedges![cell]).toBe(true);
+
+    const map = { id: 'test:ledges', name: 'Ledges', version: 1, width: 4, height: 2, baseTilesetId: 'base:terrain',
+      tilesetRefs: [], layers: [], entities: [], relief };
+    expect(deserializeMap(JSON.parse(JSON.stringify(serializeMap(map)))).relief).toEqual(relief);
+
+    // Lowering the terrace to 0 clears ledges in those cells and omits empty cliffLedges from wire format.
+    paintElevation(relief, 4, 2, { x: 0.5, north: 0.5 }, { x: 3.5, north: 0.5 }, 1, 0);
+    expect(relief.cliffLedges!.every((ledge) => !ledge)).toBe(true);
+    expect(serializeMap(map).relief).not.toHaveProperty('cliffLedges');
+
+    // Painting and right-click erasing back to false.
+    paintElevation(relief, 4, 2, { x: 1.5, north: 0.5 }, { x: 2.5, north: 0.5 }, 0, 2);
+    expect(paintCliffLedges(relief, 4, 2, { x: 1.5, north: 0.5 }, { x: 1.5, north: 0.5 }, 0, true)).toBe(true);
+    expect(paintCliffLedges(relief, 4, 2, { x: 1.5, north: 0.5 }, { x: 1.5, north: 0.5 }, 0, false)).toBe(true);
+    expect(relief.cliffLedges!.every((ledge) => !ledge)).toBe(true);
   });
 });

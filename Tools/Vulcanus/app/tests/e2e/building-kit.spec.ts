@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
+import { cp, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
 import { buildingColorFilter } from '../../src/lib/buildings/buildingArt.js';
@@ -8,8 +8,7 @@ test('edits the terrace house massing and generates a variant from its saved pla
   test.setTimeout(120_000);
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
-  for (const folder of ['assets/kits', 'buildings', 'kits'])
-    await mkdir(path.join(project, folder), { recursive: true });
+  await mkdir(path.join(project, 'assets/kits'), { recursive: true });
   await cp(
     path.join(source, 'assets/kits/mediterranean'),
     path.join(project, 'assets/kits/mediterranean'),
@@ -17,9 +16,9 @@ test('edits the terrace house massing and generates a variant from its saved pla
   );
   await cp(path.join(source, 'materials'), path.join(project, 'materials'), { recursive: true });
   const buildingPath = 'buildings/terrace-house.building.json';
-  const kitPath = 'kits/mediterranean.kit.json';
+  const kitPath = 'Architecture/Mediterranean/mediterranean.kit.json';
   for (const filename of ['vulcan.vproj', kitPath, buildingPath])
-    await copyFile(path.join(source, filename), path.join(project, filename));
+    await cp(path.join(source, filename), path.join(project, filename));
   const originalKit = JSON.parse(await readFile(path.join(project, kitPath), 'utf8'));
 
   const readSavedHouse = async () => {

@@ -7,7 +7,7 @@ import { connectionDraft, connectionMaps } from '../lib/__fixtures__/locationCon
 vi.mock('../lib/fileSystem', () => ({
   fileSystem: {
     saveJson: vi.fn(),
-    resolveFilename: (_folder: string, filename: string) => filename,
+    resolvePath: (_folder: string, filename: string) => filename,
   },
 }));
 enableMapSet();

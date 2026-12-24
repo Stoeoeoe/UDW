@@ -113,6 +113,7 @@ const TOOLS_BY_KIND: Record<LayerKind, ToolItem[]> = {
     { id: 'elevationSmooth', icon: GiWaveSurfer, label: 'Smooth: soften bumps and steps in rock', group: 'elevation' },
     { id: 'elevationRamp', icon: FiNavigation, label: 'Place Ramp', group: 'elevation' },
     { id: 'elevationLadder', icon: FiGrid, label: 'Place Ladder', group: 'elevation' },
+    { id: 'elevationLedge', icon: FiEdit2, label: 'Paint Pull-Up Ledge (right-click erases)', group: 'elevation' },
     { id: 'elevationErase', icon: FiTrash2, label: 'Remove Ramp or Ladder (E)', group: 'elevation' },
   ],
   entity: [
@@ -277,6 +278,17 @@ function ElevationControls() {
     );
   }
   if (isRockBrush(tool)) return <MountainControls />;
+  if (tool === 'elevationLedge') {
+    return (
+      <HStack spacing={2}>
+        <Text fontSize="xs" color="gray.400">Radius (tiles)</Text>
+        <NumberInput w="16" size="xs" min={0} max={16} value={radius}
+          onChange={(_, value) => setRadius(Number.isNaN(value) ? 0 : value)}>
+          <NumberInputField aria-label="Ledge brush radius" />
+        </NumberInput>
+      </HStack>
+    );
+  }
   if (tool !== 'elevationBrush') return null;
   return (
     <HStack spacing={2}>

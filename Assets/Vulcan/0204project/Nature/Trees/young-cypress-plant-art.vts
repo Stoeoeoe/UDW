@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../Schemas/tileset.schema.json",
+  "version": 1,
+  "id": "base:young-cypress-plant-art",
+  "name": "Young Cypress",
+  "spriteSheet": "assets/plants/young-cypress_plant_tiles.png",
+  "columns": 1,
+  "tileCount": 2,
+  "tiles": {
+    "0": {
+      "pivotY": 2
+    },
+    "1": {
+      "collision": {
+        "type": "full"
+      }
+    }
+  }
+}

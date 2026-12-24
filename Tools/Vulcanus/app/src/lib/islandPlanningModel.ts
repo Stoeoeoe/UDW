@@ -785,6 +785,10 @@ export const islandIntentSchema = z
       title: 'Geography',
       'x-initial': defaultIslandGeography,
     }),
+    biome: resourceId.optional().meta({
+      title: 'Biome',
+      description: 'Optional biome preset ID (biomes/*.biome.json) supplying default climate, surfacePalette, cliffRockType, atmosphereIds, oceanProfile, and music.',
+    }),
     surfacePalette: islandSurfacePaletteSchema.optional(),
     cliffRockType: resourceId.optional().meta({
       title: 'Cliff rock type',
@@ -986,6 +990,7 @@ export const islandSpecificationSchema = z.strictObject({
   name: metadata.name.describe(
     'Display name in Island Archetypes, document tabs and the candidate generator.',
   ),
+  tags: z.array(z.string()).optional(),
   intent: islandIntentSchema,
 });
 

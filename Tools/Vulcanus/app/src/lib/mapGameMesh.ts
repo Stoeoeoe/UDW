@@ -7,6 +7,7 @@ import { getWaterBitmap } from './waterMaskCache';
 import { tileLevels } from './reliefCells';
 import { rockHeightAt } from './rockMesh';
 import { rockSurface } from './rockSurfaces';
+import { POND_COLOR, SEA_COLOR } from './waterColors';
 
 /**
  * An outdoor map's terrain as one coloured mesh for the game view, in tiles: x east, y up (height, one level per tile),
@@ -32,8 +33,6 @@ export interface MapGameMesh {
 
 /** The sea's surface, a texel under level 0 as in the game. */
 export const SEA_SURFACE = -1 / 16;
-const SEA = [0.18, 0.43, 0.6];
-const POND = [0.29, 0.56, 0.72];
 const CLIFF = [0.54, 0.46, 0.38];
 const UNPAINTED = [0.5, 0.5, 0.5];
 export function buildMapGameMesh(
@@ -211,7 +210,12 @@ function groundRuns(map: GameMap, pixels: Uint8Array, tile: number): GroundRuns 
 const linear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
 
 /** Each cell's colour as three channels, row-major from the south-west: its terrains blended by weight, or water. */
-export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number): Float32Array {
+export function cellColors(
+  map: GameMap,
+  terrainTypes: readonly TerrainType[],
+  tileSize: number,
+  seaColor: readonly number[] = SEA_COLOR,
+): Float32Array {
   const { width, height } = map;
   const cellsWide = width * CELLS_PER_TILE;
   const cellsHigh = height * CELLS_PER_TILE;
@@ -240,7 +244,7 @@ export function cellColors(map: GameMap, terrainTypes: readonly TerrainType[], t
   for (let cell = 0; cell < cells; cell++) if (!painted[cell]) paint(cell, UNPAINTED);
 
   const water = waterCells(map, tileSize);
-  for (let cell = 0; cell < cells; cell++) if (water[cell]) paint(cell, water[cell] === WATER_SEA ? SEA : POND);
+  for (let cell = 0; cell < cells; cell++) if (water[cell]) paint(cell, water[cell] === WATER_SEA ? seaColor : POND_COLOR);
   return colors;
 }
 
@@ -264,8 +268,7 @@ export function surfaceHeight(map: GameMap, x: number, north: number,
 
 export const WATER_SEA = 1;
 export const WATER_POND = 2;
-export const SEA_COLOR: readonly number[] = SEA;
-export const POND_COLOR: readonly number[] = POND;
+export { SEA_COLOR, POND_COLOR };
 
 /** Each cell's water, row-major from the south-west: sea tiles, then each cell mostly under drawn water; 0 is dry. */
 export function waterCells(map: GameMap, tileSize: number): Uint8Array {

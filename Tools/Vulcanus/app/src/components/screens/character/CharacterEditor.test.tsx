@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -35,9 +36,9 @@ afterEach(cleanup);
 
 const show = () =>
   render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <CharacterEditor />
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
 
 describe('character starting social standing', () => {

@@ -42,6 +42,7 @@ import {
   type WireRockTypes,
   type WireRockVegetation,
 } from './rockHeights';
+import { decodeCliffLedges, encodeCliffLedges } from './cliffTypes';
 import { decodeLevelCells, encodeLevelCells, type WireLevelCells } from './reliefCells';
 
 // ─── Sparse layer encoding ────────────────────────────────────────────────────
@@ -157,9 +158,10 @@ type WireLayer = Omit<Layer, 'data' | 'terrainData' | 'groundWeights'> & {
   groundWeights?: WireGroundWeights;
 };
 
-type WireRelief = Omit<MapRelief, 'levelCells' | 'cliffTypes' | 'rockHeights' | 'rockTypes' | 'rockVegetation'> & {
+type WireRelief = Omit<MapRelief, 'levelCells' | 'cliffTypes' | 'cliffLedges' | 'rockHeights' | 'rockTypes' | 'rockVegetation'> & {
   levelCells: WireLevelCells;
   cliffTypes?: WireRockTypes;
+  cliffLedges?: WireRockVegetation;
   rockHeights?: WireRockHeights;
   rockTypes?: WireRockTypes;
   rockVegetation?: WireRockVegetation;
@@ -255,11 +257,12 @@ function validateRockPieces(pieces: unknown, mapId: string): RockPiece[] {
 
 function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
   if (!relief) return undefined;
-  const { levelCells, cliffTypes, cliffRockType, rockHeights, rockTypes, rockVegetation, rockPieces, atmosphereIds, ...rest } = relief;
+  const { levelCells, cliffTypes, cliffLedges, cliffRockType, rockHeights, rockTypes, rockVegetation, rockPieces, atmosphereIds, ...rest } = relief;
   const ground = {
     ...rest,
     levelCells: encodeLevelCells(levelCells),
     ...(cliffTypes?.some(Boolean) && { cliffTypes: encodeRockTypes(cliffTypes) }),
+    ...(cliffLedges?.some(Boolean) && { cliffLedges: encodeCliffLedges(cliffLedges) }),
   };
   const hasRock = rockHeights?.some((height) => height > 0);
   const hasVeg = rockVegetation?.some((value) => value !== 1);
@@ -285,7 +288,7 @@ function encodeRelief(relief: MapRelief | undefined): WireRelief | undefined {
 
 function decodeRelief(raw: WireRelief | undefined, width: number, height: number, id: string): MapRelief | undefined {
   if (!raw) return undefined;
-  const { levelCells, cliffTypes, rockHeights, rockTypes, rockVegetation, rockPieces, ...stored } = raw;
+  const { levelCells, cliffTypes, cliffLedges, rockHeights, rockTypes, rockVegetation, rockPieces, ...stored } = raw;
   if (!rockHeights !== !rockTypes) {
     throw new Error(`Map '${id}' needs rock types with its rock heights, and only then.`);
   }
@@ -293,6 +296,7 @@ function decodeRelief(raw: WireRelief | undefined, width: number, height: number
     ...stored,
     levelCells: decodeLevelCells(levelCells, width, height, id),
     ...(cliffTypes && { cliffTypes: decodeTypeCells(cliffTypes, id) }),
+    ...(cliffLedges && { cliffLedges: decodeCliffLedges(cliffLedges, width, height, id) }),
   };
   let relief: MapRelief;
   if (rockHeights) {

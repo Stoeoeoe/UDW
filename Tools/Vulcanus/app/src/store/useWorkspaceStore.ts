@@ -12,16 +12,21 @@ import {
   WorkspaceTab,
 } from '../types/workspace';
 import { kitPartTabId } from '../lib/buildings/kitParts';
+import { forgetRememberedState } from '../hooks/useRememberedState';
+
+const HISTORY_LIMIT = 100;
 
 interface WorkspaceStore {
   tabs: WorkspaceTab[];
   activeTabId: string | null;
-  expandedNodeIds: string[];
   recentResourceKeys: string[];
   favoriteResourceKeys: string[];
   locationSessions: Record<string, LocationTabSession>;
   tilesetSessions: Record<string, TilesetTabSession>;
   autosaveEnabled: boolean;
+  /** The documents visited since the project opened, oldest first, and where in them the user is. */
+  history: WorkspaceDocument[];
+  historyIndex: number;
 
   openDocument: (
     document: WorkspaceDocument,
@@ -30,6 +35,9 @@ interface WorkspaceStore {
       pin?: boolean;
     },
   ) => WorkspaceTab;
+  /** Follows a link: goes to the document's tab, or opens it in the preview tab. */
+  openLink: (document: WorkspaceDocument) => void;
+  visitHistory: (index: number) => void;
   activateTab: (tabId: string | null) => void;
   closeTab: (tabId: string) => void;
   closeOtherTabs: (tabId: string) => void;
@@ -38,10 +46,7 @@ interface WorkspaceStore {
   restoreWorkspace: (state: {
     tabs: WorkspaceTab[];
     activeTabId: string | null;
-    expandedNodeIds: string[];
   }) => void;
-  toggleNode: (nodeId: string) => void;
-  setExpanded: (nodeId: string, expanded: boolean) => void;
   markRecentResource: (resourceKey: string) => void;
   toggleFavoriteResource: (resourceKey: string) => void;
   restoreNavigation: (state: {
@@ -104,18 +109,6 @@ function normalizeDocument(document: WorkspaceDocument): WorkspaceDocument {
   return document;
 }
 
-function defaultExpandedNodeIds(): string[] {
-  return [
-    'group:locations',
-    'group:tilesets',
-    'group:characters',
-    'group:entities',
-    'group:items',
-    'group:dialogues',
-    'group:cutscenes',
-  ];
-}
-
 export function supportsPreviewTab(document: WorkspaceDocument): boolean {
   void document;
   return true;
@@ -164,12 +157,13 @@ function isPreviewTabDirty(tab: WorkspaceTab): boolean {
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   tabs: [],
   activeTabId: null,
-  expandedNodeIds: defaultExpandedNodeIds(),
   recentResourceKeys: [],
   favoriteResourceKeys: [],
   locationSessions: {},
   tilesetSessions: {},
   autosaveEnabled: readAutosavePreference(),
+  history: [],
+  historyIndex: -1,
 
   openDocument: (document, options) => {
     const normalizedDocument = normalizeDocument(document);
@@ -291,6 +285,18 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     return tab;
   },
 
+  openLink: (document) => {
+    const tabId = getWorkspaceTabId(document);
+    if (get().tabs.some((tab) => tab.id === tabId)) get().activateTab(tabId);
+    else get().openDocument(document, { preview: true });
+  },
+
+  visitHistory: (index) => {
+    // Moving first keeps the visit itself out of the history.
+    set({ historyIndex: index });
+    get().openLink(get().history[index]);
+  },
+
   activateTab: (tabId) => set({ activeTabId: tabId }),
 
   closeTab: (tabId) =>
@@ -353,7 +359,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       };
     }),
 
-  restoreWorkspace: ({ tabs, activeTabId, expandedNodeIds }) =>
+  restoreWorkspace: ({ tabs, activeTabId }) =>
     set(() => ({
       tabs: tabs.map((tab) => ({
         ...tab,
@@ -361,35 +367,9 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         document: normalizeDocument(tab.document),
       })),
       activeTabId: tabs.some((tab) => tab.id === activeTabId) ? activeTabId : (tabs[0]?.id ?? null),
-      expandedNodeIds:
-        expandedNodeIds.length > 0
-          ? Array.from(new Set([...defaultExpandedNodeIds(), ...expandedNodeIds]))
-          : defaultExpandedNodeIds(),
       locationSessions: {},
       tilesetSessions: {},
     })),
-
-  toggleNode: (nodeId) =>
-    set((state) => {
-      const expanded = state.expandedNodeIds.includes(nodeId);
-      return {
-        expandedNodeIds: expanded
-          ? state.expandedNodeIds.filter((id) => id !== nodeId)
-          : [...state.expandedNodeIds, nodeId],
-      };
-    }),
-
-  setExpanded: (nodeId, expanded) =>
-    set((state) => {
-      const has = state.expandedNodeIds.includes(nodeId);
-      if (expanded && has) return state;
-      if (!expanded && !has) return state;
-      return {
-        expandedNodeIds: expanded
-          ? [...state.expandedNodeIds, nodeId]
-          : state.expandedNodeIds.filter((id) => id !== nodeId),
-      };
-    }),
 
   markRecentResource: (resourceKey) =>
     set((state) => ({
@@ -430,14 +410,28 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     set({ autosaveEnabled: enabled });
   },
 
-  resetWorkspace: () =>
+  resetWorkspace: () => {
+    forgetRememberedState();
     set({
       tabs: [],
       activeTabId: null,
-      expandedNodeIds: defaultExpandedNodeIds(),
       recentResourceKeys: [],
       favoriteResourceKeys: [],
       locationSessions: {},
       tilesetSessions: {},
-    }),
+      history: [],
+      historyIndex: -1,
+    });
+  },
 }));
+
+// Every way of changing tabs is a visit.
+useWorkspaceStore.subscribe((state, previous) => {
+  if (state.activeTabId === previous.activeTabId) return;
+  const document = state.tabs.find((tab) => tab.id === state.activeTabId)?.document;
+  if (!document) return;
+  const current = state.history[state.historyIndex];
+  if (current && getWorkspaceTabId(current) === state.activeTabId) return;
+  const history = [...state.history.slice(0, state.historyIndex + 1), document].slice(-HISTORY_LIMIT);
+  useWorkspaceStore.setState({ history, historyIndex: history.length - 1 });
+});

@@ -1,0 +1,121 @@
+{
+  "$schema": "../../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:vintners-house",
+  "name": "Vintner's House",
+  "kit": "base:mediterranean",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 9,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "gable",
+          "ridge": "x",
+          "rise": 1
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 6,
+      "y": 3,
+      "side": "south"
+    },
+    "features": [
+      {
+        "id": "pergola-terrace-1",
+        "module": "pergola-terrace",
+        "x": 10,
+        "y": 0
+      }
+    ],
+    "windows": []
+  },
+  "floors": [
+    {
+      "innerWalls": [
+        {
+          "x": 6,
+          "y": 1,
+          "direction": "south",
+          "length": 6
+        }
+      ],
+      "rooms": [
+        {
+          "id": "cellar",
+          "at": {
+            "x": 2,
+            "y": 2
+          },
+          "name": "Cellar",
+          "kind": "storage",
+          "floor": "base:stone_flagstones",
+          "wall": "base:limestone_rubble",
+          "tags": [
+            "wine"
+          ]
+        },
+        {
+          "id": "room",
+          "at": {
+            "x": 9,
+            "y": 2
+          },
+          "name": "Room",
+          "kind": "multi-purpose",
+          "floor": "base:terracotta_floor",
+          "wall": "base:plaster_interior"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 9,
+          "y": 7
+        },
+        {
+          "id": "cellar-window",
+          "kind": "window",
+          "size": "small",
+          "x": 3,
+          "y": 7
+        },
+        {
+          "id": "front",
+          "kind": "window",
+          "size": "medium",
+          "x": 11,
+          "y": 7
+        },
+        {
+          "id": "cellar-door",
+          "kind": "door",
+          "x": 6,
+          "y": 3
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 14,
+          "depth": 8
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "base:roof_terracotta"
+  },
+  "furnishingSeed": 2,
+  "tags": [
+    "wine"
+  ]
+}

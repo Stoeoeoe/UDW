@@ -172,9 +172,9 @@ describe('island rock formations and rock pieces', () => {
     );
 
     // Baking transfers outdoor format and all rock data intact through serialize/deserialize.
-    const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
-    const tree = fixture<ObjectDefinition>('objects/tree.object.json');
-    const forage = fixture<EntityType>('entities/foraging-spot.entity.json');
+    const tileset = fixture<Tileset>('Props/villagetileset.vts');
+    const tree = fixture<ObjectDefinition>('Nature/Trees/tree.object.json');
+    const forage = fixture<EntityType>('Nature/Foraging/foraging-spot.entity.json');
     const { baseTileset, palette } = selectQuickTestIslandTileset(artifact, [tileset]);
     const baked = bakeIslandMap(artifact, {
       id: 'base:rocky-island-map',
@@ -283,22 +283,23 @@ describe('island rock formations and rock pieces', () => {
 
   it('validates and generates the shipped project archetypes with rock formations and pieces', () => {
     const definitions = [
-      'wilderness-beach',
-      'wilderness-forage',
-      'wilderness-trail',
-      'wilderness-pine',
-      'wilderness-stone',
-      'wilderness-bush',
-      'wilderness-pond',
-      'wilderness-suzanne',
-      'huge_stone',
-      'single_building',
-      'hades-mausoleum',
-      'hades-charred-tree',
-      'game-trail',
-      'dirt-track',
-      'stone-road',
-    ].map((id) => fixture<any>(`island-elements/${id}.island-element.json`));
+      'Wilderness/wilderness-beach',
+      'Wilderness/wilderness-forage',
+      'Wilderness/wilderness-trail',
+      'Wilderness/wilderness-pine',
+      'Wilderness/wilderness-stone',
+      'Wilderness/wilderness-bush',
+      'Wilderness/wilderness-pond',
+      'Wilderness/wilderness-suzanne',
+      'Shared/huge_stone',
+      'Shared/single_building',
+      'Hades/hades-mausoleum',
+      'Hades/hades-charred-tree',
+      'Hades/hades-road-bandit',
+      'Shared/game-trail',
+      'Shared/dirt-track',
+      'Shared/stone-road',
+    ].map((id) => fixture<any>(`Islands/${id}.island-element.json`));
     const objectIds = new Set([
       'base:tree',
       'base:charred-tree',
@@ -308,7 +309,7 @@ describe('island rock formations and rock pieces', () => {
       'base:wildflower',
       'base:loose-rock',
     ]);
-    const entityIds = new Set(['base:foraging-spot', 'base:suzanne']);
+    const entityIds = new Set(['base:foraging-spot', 'base:suzanne', 'base:road-bandit']);
     const rockTypeIds = new Set([
       'base:limestone',
       'base:red-volcanic',
@@ -316,8 +317,8 @@ describe('island rock formations and rock pieces', () => {
       'base:earth',
       'base:basalt-rock',
     ]);
-    const hall = fixture<any>('buildings/atlantean_hall.building.json');
-    const mausoleum = fixture<any>('buildings/hades_mausoleum.building.json');
+    const hall = fixture<any>('Architecture/Atlantean/atlantean_hall.building.json');
+    const mausoleum = fixture<any>('Architecture/Hades/hades_mausoleum.building.json');
     const mausoleumBake = fixture<any>('buildings/baked/hades_mausoleum/exterior.vbake');
     const resources = {
       definitions,
@@ -332,7 +333,7 @@ describe('island rock formations and rock pieces', () => {
     };
 
     const volcanic = islandSpecificationSchema.parse(
-      fixture('island-specifications/volcanic-spire-island.island-specification.json'),
+      fixture('Islands/Volcanic Spire/volcanic-spire-island.island-specification.json'),
     );
     for (const candidate of generateIslandCandidates(volcanic, resources, [7, 13, 42, 77, 99])) {
       const failed = candidate.diagnostics.filter((d) => d.outcome === 'violated');
@@ -345,7 +346,7 @@ describe('island rock formations and rock pieces', () => {
     }
 
     const wilderness = islandSpecificationSchema.parse(
-      fixture('island-specifications/wilderness-island.island-specification.json'),
+      fixture('Islands/Wilderness/wilderness-island.island-specification.json'),
     );
     for (const candidate of generateIslandCandidates(wilderness, resources, [7])) {
       const failed = candidate.diagnostics.filter((d) => d.outcome === 'violated');
@@ -358,11 +359,12 @@ describe('island rock formations and rock pieces', () => {
     }
 
     const hades = islandSpecificationSchema.parse(
-      fixture('island-specifications/hades-island.island-specification.json'),
+      fixture('Islands/Hades/hades-island.island-specification.json'),
     );
-    for (const candidate of generateIslandCandidates(hades, resources, [7, 13, 42, 77, 99])) {
+    for (const candidate of generateIslandCandidates(hades, resources, [7, 13, 42, 48, 77, 99])) {
       const failed = candidate.diagnostics.filter((d) => d.outcome === 'violated');
       expect(failed, `hades-island seed ${candidate.provenance.seed}`).toEqual([]);
+      expect(candidate.instances.filter(({ request }) => request === 'road-bandit')).toHaveLength(1);
       expect(candidate.status).toBe('valid');
       expect(candidate.rockHeights).toBeDefined();
       expect(candidate.rockTypes).toBeDefined();

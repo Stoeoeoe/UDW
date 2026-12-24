@@ -6,21 +6,22 @@ import { TopBar } from './components/layout/TopBar';
 import { AppShell } from './components/common/AppShell';
 import { LandingScreen } from './components/startup/LandingScreen';
 import { WorkspaceLoadingScreen } from './components/screens/common/WorkspaceLoadingScreen';
-import { WorkspaceExplorer } from './components/navigation/WorkspaceExplorer';
-import {
-  WorkspaceCommandPalette,
-  WorkspaceCommandPaletteButton,
-} from './components/navigation/WorkspaceCommandPalette';
+import { ContentBrowser } from './components/browser/ContentBrowser';
+import { ContentBrowserButton } from './components/browser/ContentBrowserButton';
+import { WorkspaceCommandPalette } from './components/navigation/WorkspaceCommandPalette';
+import { NavigationButtons } from './components/navigation/NavigationButtons';
 import { WorkspaceTabs } from './components/navigation/WorkspaceTabs';
 import { ActiveWorkspaceDocument } from './components/workspace/WorkspaceDocumentViews';
 import { useEditorStore, runEditorHistoryCommand } from './store/useEditorStore';
+import { useContentBrowserStore } from './store/useContentBrowserStore';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
 import { useWorkspaceInit, useBeforeUnloadGuard } from './hooks/useWorkspaceInit';
 import { useCommandPalette } from './hooks/useCommandPalette';
 import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
-import { Panel, PanelGroup } from 'react-resizable-panels';
+import { Panel, PanelGroup, type ImperativePanelHandle } from 'react-resizable-panels';
 import { EditorResizeHandle } from './components/common/EditorWorkspaceShell';
 
+import { getEditorResourceDocumentTabId } from './lib/editorResourceTypes';
 import { ResourceCatalogProvider } from './hooks/ResourceCatalog';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -48,6 +49,27 @@ function Workspace() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      const browser = useContentBrowserStore.getState();
+      if (event.code === 'Space') {
+        event.preventDefault();
+        event.stopPropagation();
+        browser.setOpen(!browser.open);
+        // Once it is shown.
+        if (!browser.open) setTimeout(() => window.dispatchEvent(new CustomEvent('focusContentSearch')));
+      } else if (event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        const { tabs, activeTabId } = useWorkspaceStore.getState();
+        const key = getEditorResourceDocumentTabId(tabs.find((tab) => tab.id === activeTabId)?.document);
+        if (key) browser.reveal(key);
+      }
+    };
+    // Before the map editor, where a plain B picks the brush.
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, []);
   const project = useEditorStore((state) => state.project);
   const resourcesLoaded = useEditorStore((state) => state.resourcesLoaded);
   const resourceLoadingLabel = useEditorStore((state) => state.resourceLoadingLabel);
@@ -56,10 +78,11 @@ function Workspace() {
   const closeProject = useEditorStore((state) => state.closeProject);
   const mapFullscreen = useEditorStore((state) => state.mapFullscreen);
 
-  const expandedNodeIds = useWorkspaceStore((state) => state.expandedNodeIds);
-  const toggleNode = useWorkspaceStore((state) => state.toggleNode);
+  const browserOpen = useContentBrowserStore((state) => state.open);
+  const setBrowserOpen = useContentBrowserStore((state) => state.setOpen);
+  const browserPanel = React.useRef<ImperativePanelHandle>(null);
 
-  const { treeNodes } = useWorkspaceInit();
+  useWorkspaceInit();
   useBeforeUnloadGuard();
 
   const {
@@ -69,7 +92,6 @@ function Workspace() {
     activateTab,
     pinTab,
     reorderTabs,
-    handleOpenNode,
     handleOpenDocument,
     handleCloseTab,
   } = useWorkspaceTabs();
@@ -80,7 +102,6 @@ function Workspace() {
     filter: commandPaletteFilter,
     results: commandPaletteResults,
     selectedIndex: commandPaletteSelectedIndex,
-    open: openCommandPalette,
     close: closeCommandPalette,
     setQuery: setCommandPaletteQuery,
     setFilter: setCommandPaletteFilter,
@@ -89,12 +110,29 @@ function Workspace() {
   } = useCommandPalette();
 
   const isMapFullscreen = mapFullscreen && activeTab?.document.kind === 'location';
-  // Stable props, so the memoized explorer and tabs skip App renders that don't concern them.
-  const paletteButton = React.useMemo(
-    () => <WorkspaceCommandPaletteButton onClick={openCommandPalette} />,
-    [openCommandPalette],
-  );
+  // Stable, so the memoized tabs skip App renders that don't concern them.
   const closeTab = React.useCallback((tabId: string) => void handleCloseTab(tabId), [handleCloseTab]);
+
+  // Opening keeps the height it had; dragging the panel shut or open also gets here.
+  React.useEffect(() => {
+    if (browserOpen) browserPanel.current?.expand();
+    else browserPanel.current?.collapse();
+  }, [browserOpen, resourcesLoaded, isMapFullscreen]);
+
+  // Kept while nothing in it changes, so the memoized top bar is too.
+  const openDocuments = React.useMemo(() => (
+    <>
+      <NavigationButtons />
+      <WorkspaceTabs
+        tabs={tabs}
+        activeTabId={activeTabId}
+        onActivate={activateTab}
+        onPin={pinTab}
+        onReorder={reorderTabs}
+        onClose={closeTab}
+      />
+    </>
+  ), [tabs, activeTabId, activateTab, pinTab, reorderTabs, closeTab]);
 
   if (!project) {
     return <LandingScreen />;
@@ -121,50 +159,36 @@ function Workspace() {
   return (
     <>
       <AppShell
-        topBar={<TopBar />}
+        topBar={<TopBar>{!isMapFullscreen && openDocuments}</TopBar>}
         workspace={
           isMapFullscreen ? (
             <Box h="full" overflow="hidden">
               <ActiveWorkspaceDocument tab={activeTab} />
             </Box>
           ) : (
-            <PanelGroup
-              direction="horizontal"
-              autoSaveId="workspace-sidebar"
-              style={{ height: '100%' }}
-            >
-              <Panel defaultSize={17} minSize={10} maxSize={28} order={1}>
-                <Box h="full" borderRight="1px" borderColor="editorShellBorder" overflow="hidden">
-                  <WorkspaceExplorer
-                    nodes={treeNodes}
-                    expandedNodeIds={expandedNodeIds}
-                    activeTabId={activeTabId}
-                    onToggleNode={toggleNode}
-                    onOpenNode={handleOpenNode}
-                    onOpenDocument={handleOpenDocument}
-                    headerAction={paletteButton}
-                  />
-                </Box>
-              </Panel>
-              <EditorResizeHandle direction="horizontal" />
-              <Panel order={2} minSize={50}>
+            <PanelGroup direction="vertical" autoSaveId="workspace-content" style={{ height: '100%' }}>
+              <Panel id="editor" order={1} minSize={20}>
                 <Flex h="full" overflow="hidden" minW={0} direction="column">
-                  <WorkspaceTabs
-                    tabs={tabs}
-                    activeTabId={activeTabId}
-                    onActivate={activateTab}
-                    onPin={pinTab}
-                    onReorder={reorderTabs}
-                    onClose={closeTab}
-                  />
-                  <Box flex={1} overflow="hidden" minH={0}>
-                    <ActiveWorkspaceDocument tab={activeTab} />
-                  </Box>
+                  <ActiveWorkspaceDocument tab={activeTab} />
                 </Flex>
+              </Panel>
+              <EditorResizeHandle direction="vertical" />
+              <Panel
+                ref={browserPanel}
+                id="content"
+                order={2}
+                defaultSize={28}
+                minSize={15}
+                collapsible
+                onCollapse={() => setBrowserOpen(false)}
+                onExpand={() => setBrowserOpen(true)}
+              >
+                {browserOpen && <ContentBrowser onOpenDocument={handleOpenDocument} />}
               </Panel>
             </PanelGroup>
           )
         }
+        status={!isMapFullscreen && !browserOpen && <ContentBrowserButton />}
       />
       <WorkspaceCommandPalette
         isOpen={isCommandPaletteOpen}

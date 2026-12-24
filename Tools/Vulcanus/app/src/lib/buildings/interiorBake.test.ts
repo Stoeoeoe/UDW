@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
-import kitDocument from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
+import kitDocument from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/mediterranean.kit.json';
 import type { Map as GameMap } from '../../types/schema';
 import { assembleInteriorCutaway, parseArchitectureKit, stairOpening } from './architectureKit';
 import { appearanceSchema } from './kitAppearance';

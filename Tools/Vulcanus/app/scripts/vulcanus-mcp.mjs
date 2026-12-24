@@ -9,13 +9,14 @@
  *
  * Uses pure Node.js built-ins (no extra npm dependencies).
  */
-import { readFile, readdir, writeFile, mkdir, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import readline from 'node:readline';
 import { build as esbuild } from 'esbuild';
+import { findProjectFiles } from '../electron/projectFiles.ts';
 import { noWorkers } from './no-workers.mjs';
 import { chromium } from '@playwright/test';
 
@@ -59,18 +60,13 @@ async function inspectGlb(filePath) {
   };
 }
 
-async function listJsonFiles(dir, suffix) {
-  if (!existsSync(dir)) return [];
-  return (await readdir(dir)).filter((name) => name.endsWith(suffix)).sort();
-}
-
 async function inspectKitAssets(args) {
   const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
   const kitFilter = args.kitId || null;
 
   const materials = [];
-  for (const name of await listJsonFiles(path.join(projectDir, 'materials'), '.material.json')) {
-    const m = await readJson(path.join(projectDir, 'materials', name));
+  for (const name of await findProjectFiles(projectDir, '.material.json')) {
+    const m = await readJson(path.join(projectDir, name));
     if (kitFilter && !m.id.startsWith(kitFilter.split(':')[0] + ':')) continue;
     materials.push({
       id: m.id,
@@ -83,8 +79,8 @@ async function inspectKitAssets(args) {
   }
 
   const kits = [];
-  for (const name of await listJsonFiles(path.join(projectDir, 'kits'), '.kit.json')) {
-    const k = await readJson(path.join(projectDir, 'kits', name));
+  for (const name of await findProjectFiles(projectDir, '.kit.json')) {
+    const k = await readJson(path.join(projectDir, name));
     if (kitFilter && k.id !== kitFilter) continue;
     const manifestPath = path.join(projectDir, k.source);
     let manifestSummary = null;
@@ -127,8 +123,8 @@ async function validateProject(args) {
   const errors = [];
   const materials = new Map();
 
-  for (const name of await listJsonFiles(path.join(projectDir, 'materials'), '.material.json')) {
-    const full = path.join(projectDir, 'materials', name);
+  for (const name of await findProjectFiles(projectDir, '.material.json')) {
+    const full = path.join(projectDir, name);
     const m = await readJson(full);
     if (!m.id || !m.category || !Array.isArray(m.tilePixels)) {
       errors.push(`${name}: missing required id/category/tilePixels`);
@@ -153,8 +149,8 @@ async function validateProject(args) {
 
   const kits = new Map();
   const kitModules = new Map();
-  for (const name of await listJsonFiles(path.join(projectDir, 'kits'), '.kit.json')) {
-    const k = await readJson(path.join(projectDir, 'kits', name));
+  for (const name of await findProjectFiles(projectDir, '.kit.json')) {
+    const k = await readJson(path.join(projectDir, name));
     kits.set(k.id, k);
     kitModules.set(k.id, new Set((k.appearance?.modules ?? []).map((m) => m.id)));
     const manifestPath = path.join(projectDir, k.source);
@@ -221,9 +217,9 @@ async function validateProject(args) {
   }
 
   let buildingCount = 0;
-  for (const name of await listJsonFiles(path.join(projectDir, 'buildings'), '.building.json')) {
+  for (const name of await findProjectFiles(projectDir, '.building.json')) {
     buildingCount++;
-    const b = await readJson(path.join(projectDir, 'buildings', name));
+    const b = await readJson(path.join(projectDir, name));
     for (const req of ['formatVersion', 'id', 'name', 'kit', 'floors', 'roof']) {
       if (b[req] === undefined) errors.push(`${name}: missing required top-level field "${req}"`);
     }
@@ -287,12 +283,12 @@ async function withRenderBrowser(projectDir, entryPoint, fn) {
 
 async function loadKitBundle(projectDir, kitId) {
   const materialsById = {};
-  for (const name of await listJsonFiles(path.join(projectDir, 'materials'), '.material.json')) {
-    const m = await readJson(path.join(projectDir, 'materials', name));
+  for (const name of await findProjectFiles(projectDir, '.material.json')) {
+    const m = await readJson(path.join(projectDir, name));
     materialsById[m.id] = m;
   }
-  for (const name of await listJsonFiles(path.join(projectDir, 'kits'), '.kit.json')) {
-    const k = await readJson(path.join(projectDir, 'kits', name));
+  for (const name of await findProjectFiles(projectDir, '.kit.json')) {
+    const k = await readJson(path.join(projectDir, name));
     if (k.id !== kitId) continue;
     const manifestPath = path.join(projectDir, k.source);
     const man = await readJson(manifestPath);
@@ -355,7 +351,7 @@ async function renderFeature(args) {
 
 async function renderCliff(args) {
   const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
-  const projFiles = await listJsonFiles(projectDir, '.vproj');
+  const projFiles = await findProjectFiles(projectDir, '.vproj');
   const project = projFiles.length ? await readJson(path.join(projectDir, projFiles[0])) : {};
   // Load terrain palette and *.rocktype.json files from project root / terrain/.
   const paletteCandidates = [
@@ -373,7 +369,7 @@ async function renderCliff(args) {
   const rockTypes = [...(palette?.rockTypes ?? [])].filter((t) => t && typeof t === 'object' && t.id);
   const terrainDir = path.join(projectDir, 'terrain');
   if (existsSync(terrainDir)) {
-    for (const name of await listJsonFiles(terrainDir, '.rocktype.json')) {
+    for (const name of await findProjectFiles(terrainDir, '.rocktype.json')) {
       const rt = await readJson(path.join(terrainDir, name));
       const fallbackId = path.basename(name, '.rocktype.json');
       if (!rt.id) rt.id = fallbackId;
@@ -432,12 +428,11 @@ async function renderBuilding(args) {
 
 async function renderPlant(args) {
   const projectDir = path.resolve(args.project || DEFAULT_PROJECT);
-  const projectFiles = await listJsonFiles(projectDir, '.vproj');
+  const projectFiles = await findProjectFiles(projectDir, '.vproj');
   if (projectFiles.length !== 1) throw new Error(`Expected one .vproj in ${projectDir}.`);
   const project = await readJson(path.join(projectDir, projectFiles[0]));
-  const plantsDir = path.join(projectDir, 'plants');
-  const plants = await Promise.all((await listJsonFiles(plantsDir, '.plant.json'))
-    .map(file => readJson(path.join(plantsDir, file))));
+  const plants = await Promise.all((await findProjectFiles(projectDir, '.plant.json'))
+    .map(file => readJson(path.join(projectDir, file))));
   const plant = plants.find(entry => entry.id === args.plantId);
   if (!plant) throw new Error(`Unknown plant "${args.plantId}". Available: ${plants.map(entry => entry.id).join(', ')}`);
   const seed = args.seed ?? plant.seed;
@@ -448,9 +443,8 @@ async function renderPlant(args) {
     throw new Error(`Bend must be a whole-pixel pose from 0 to ${windPixels} for ${plant.id}.`);
   const scale = args.scale ?? 8;
   if (!Number.isInteger(scale) || scale < 1 || scale > 16) throw new Error('Scale must be an integer from 1 to 16.');
-  const elementsDir = path.join(projectDir, 'plant-elements');
-  const elements = await Promise.all((await listJsonFiles(elementsDir, '.plant-element.json'))
-    .map(file => readJson(path.join(elementsDir, file))));
+  const elements = await Promise.all((await findProjectFiles(projectDir, '.plant-element.json'))
+    .map(file => readJson(path.join(projectDir, file))));
   const res = await withRenderBrowser(projectDir, 'scripts/mcp-plant-browser.js', page =>
     page.evaluate(input => window.mcpRenderPlant(input), { plant: { ...plant, seed }, elements, project, scale, bend }));
   const outDir = path.resolve(args.out || path.join(APP_DIR, 'building-audit-results', 'mcp-plants'));
@@ -483,41 +477,77 @@ async function loadTerrainPaletteFromProject(projectDir) {
 }
 
 async function loadIslandInputs(projectDir, archetypeId) {
-  const projFiles = await listJsonFiles(projectDir, '.vproj');
+  const projFiles = await findProjectFiles(projectDir, '.vproj');
   if (projFiles.length !== 1) throw new Error(`Expected one .vproj in ${projectDir}.`);
   const project = await readJson(path.join(projectDir, projFiles[0]));
 
   const specs = await Promise.all(
-    (await listJsonFiles(path.join(projectDir, 'island-specifications'), '.island-specification.json'))
-      .map((file) => readJson(path.join(projectDir, 'island-specifications', file))),
+    (await findProjectFiles(projectDir, '.island-specification.json'))
+      .map((file) => readJson(path.join(projectDir, file))),
   );
-  const spec = specs.find((entry) => entry.id === archetypeId);
-  if (!spec) {
+  const rawSpec = specs.find((entry) => entry.id === archetypeId);
+  if (!rawSpec) {
     throw new Error(
       `Unknown archetype "${archetypeId}". Available: ${specs.map((entry) => entry.id).join(', ')}`,
     );
   }
+  const biomes = await Promise.all(
+    (await findProjectFiles(projectDir, '.biome.json')).map((file) => readJson(path.join(projectDir, file))),
+  );
+  const spec = (() => {
+    const biomeId = rawSpec.intent?.biome;
+    if (!biomeId) return rawSpec;
+    const biome = biomes.find((entry) => entry.id === biomeId);
+    if (!biome) {
+      throw new Error(
+        `Unknown biome "${biomeId}" referenced by "${rawSpec.id}". Available: ${biomes.map((entry) => entry.id).join(', ') || 'none'}`,
+      );
+    }
+    const intent = rawSpec.intent;
+    const hasIslandMusic = intent.musicCue !== undefined || intent.musicPreset !== undefined;
+    const surfacePalette =
+      biome.surfacePalette || intent.surfacePalette
+        ? { ...biome.surfacePalette, ...intent.surfacePalette }
+        : undefined;
+    const geography =
+      intent.geography && biome.climate && intent.geography.climate === undefined
+        ? { ...intent.geography, climate: biome.climate }
+        : intent.geography;
+    return {
+      ...rawSpec,
+      intent: {
+        ...intent,
+        ...(geography ? { geography } : {}),
+        ...(surfacePalette ? { surfacePalette } : {}),
+        cliffRockType: intent.cliffRockType ?? biome.cliffRockType,
+        atmosphereIds: intent.atmosphereIds ?? (biome.atmosphereIds ? [...biome.atmosphereIds] : undefined),
+        oceanProfile: intent.oceanProfile ?? biome.oceanProfile,
+        musicCue: hasIslandMusic ? intent.musicCue : biome.musicCue,
+        musicPreset: hasIslandMusic ? intent.musicPreset : biome.musicPreset,
+      },
+    };
+  })();
 
   const definitions = await Promise.all(
-    (await listJsonFiles(path.join(projectDir, 'island-elements'), '.island-element.json'))
-      .map((file) => readJson(path.join(projectDir, 'island-elements', file))),
+    (await findProjectFiles(projectDir, '.island-element.json'))
+      .map((file) => readJson(path.join(projectDir, file))),
   );
   const objects = await Promise.all(
-    (await listJsonFiles(path.join(projectDir, 'objects'), '.object.json'))
-      .map((file) => readJson(path.join(projectDir, 'objects', file))),
+    (await findProjectFiles(projectDir, '.object.json'))
+      .map((file) => readJson(path.join(projectDir, file))),
   );
   const entityTypes = await Promise.all(
-    (await listJsonFiles(path.join(projectDir, 'entities'), '.entity.json'))
-      .map((file) => readJson(path.join(projectDir, 'entities', file))),
+    (await findProjectFiles(projectDir, '.entity.json'))
+      .map((file) => readJson(path.join(projectDir, file))),
   );
   const buildings = await Promise.all(
-    (await listJsonFiles(path.join(projectDir, 'buildings'), '.building.json'))
-      .map((file) => readJson(path.join(projectDir, 'buildings', file))),
+    (await findProjectFiles(projectDir, '.building.json'))
+      .map((file) => readJson(path.join(projectDir, file))),
   );
   const buildingExtents = {};
   const bakedDir = path.join(projectDir, 'buildings', 'baked');
   if (existsSync(bakedDir)) {
-    for (const file of await listJsonFiles(bakedDir, '.vbuild')) {
+    for (const file of await findProjectFiles(bakedDir, '.vbuild')) {
       const data = await readJson(path.join(bakedDir, file));
       if (data.buildingId && data.extent) buildingExtents[data.buildingId] = data.extent;
     }
@@ -533,8 +563,8 @@ async function loadIslandInputs(projectDir, archetypeId) {
     }
   }
   const tilesets = await Promise.all(
-    (await listJsonFiles(path.join(projectDir, 'tilesets'), '.vts'))
-      .map((file) => readJson(path.join(projectDir, 'tilesets', file))),
+    (await findProjectFiles(projectDir, '.vts'))
+      .map((file) => readJson(path.join(projectDir, file))),
   );
   const palette = await loadTerrainPaletteFromProject(projectDir);
   return {
@@ -609,14 +639,18 @@ async function bakeIsland(args) {
     throw new Error(`Invalid stem "${stem}". Expected /^[a-zA-Z0-9_-]+$/.`);
   }
 
-  const outDir = path.resolve(args.out || path.join(projectDir, 'maps'));
-  const mapPath = path.join(outDir, `${stem}.vmap`);
+  const mapsDir = path.resolve(args.out || path.join(projectDir, 'maps'));
+  // Baking a map again overwrites it wherever it was moved.
+  const existing = args.out ? undefined
+    : (await findProjectFiles(projectDir, '.vmap')).find((file) => path.posix.basename(file) === `${stem}.vmap`);
+  const mapPath = existing ? path.join(projectDir, existing) : path.join(mapsDir, `${stem}.vmap`);
+  const outDir = path.dirname(mapPath);
   const overwrite = args.overwrite ?? true;
   if (!overwrite && existsSync(mapPath)) {
     throw new Error(`Map file already exists and overwrite=false: ${mapPath}`);
   }
 
-  const bakeDir = path.join(outDir, 'baked', stem);
+  const bakeDir = path.join(mapsDir, 'baked', stem);
   const bakeFolder = `maps/baked/${stem}`;
   const res = await withRenderBrowser(projectDir, 'scripts/mcp-island-browser.js', (page) =>
     page.evaluate((input) => window.mcpBakeIsland(input), {

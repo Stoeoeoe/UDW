@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/island-element.schema.json",
+  "id": "base:wilderness-pond",
+  "name": "Pond",
+  "tags": [
+    "water",
+    "freshwater"
+  ],
+  "placement": {
+    "kind": "pond",
+    "waterType": "Lake_1",
+    "bankProfile": "River_1"
+  }
+}

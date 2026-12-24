@@ -4,18 +4,14 @@ import { useMapList } from './useMapList';
 import { useMusicStore } from '../store/useMusicStore';
 import { useTerrainStore } from '../store/useTerrainStore';
 import { getDocumentSaveUnitId, useWorkspaceStore } from '../store/useWorkspaceStore';
-import {
-  buildWorkspaceTree,
-  collectDefaultExpandedNodeIds,
-  findFirstDocument,
-} from '../lib/workspaceTree';
+import { createEditorResourceDocument } from '../lib/editorResourceTypes';
 import { documentFromHash, documentToHash } from '../lib/workspaceRouting';
 import {
   applyTabSession,
   captureTabSession,
   ensureDocumentSession,
 } from '../lib/workspaceController';
-import { WorkspaceTab, WorkspaceTreeNode } from '../types/workspace';
+import { WorkspaceTab } from '../types/workspace';
 import { useSaveStore } from '../lib/saveManager';
 import {
   persistWorkspaceSession,
@@ -23,15 +19,6 @@ import {
   persistWorkspaceNavigation,
   restoreWorkspaceNavigation,
 } from '../lib/workspacePersistence';
-
-function getPreferredInitialDocument(nodes: WorkspaceTreeNode[]): WorkspaceTreeNode | null {
-  const primaryDocument = findFirstDocument(
-    nodes,
-    (node) => node.document?.kind === 'location' || node.document?.kind === 'tileset',
-  );
-  if (primaryDocument) return primaryDocument;
-  return findFirstDocument(nodes, () => true);
-}
 
 export function useWorkspaceInit() {
   const project = useEditorStore((state) => state.project);
@@ -49,6 +36,7 @@ export function useWorkspaceInit() {
   const plants = useEditorStore((state) => state.plants);
   const plantElements = useEditorStore((state) => state.plantElements);
   const islandSpecifications = useEditorStore((state) => state.islandSpecifications);
+  const biomes = useEditorStore((state) => state.biomes);
   const buildingKits = useEditorStore((state) => state.buildingKits);
   const materials = useEditorStore((state) => state.materials);
   const buildings = useEditorStore((state) => state.buildings);
@@ -56,76 +44,17 @@ export function useWorkspaceInit() {
   const dialogues = useEditorStore((state) => state.dialogues);
   const cutscenes = useEditorStore((s) => s.cutscenes);
   const cutsceneLabels = useEditorStore((s) => s.cutsceneLabels);
-  const cutsceneFolders = useEditorStore((s) => s.cutsceneFolders);
   const musicCues = useMusicStore((s) => s.cues);
-  const terrainSurfaces = useTerrainStore((s) => s.surfaces);
-  const terrainRockTypes = useTerrainStore((s) => s.rockTypes);
 
   const tabs = useWorkspaceStore((state) => state.tabs);
   const activeTabId = useWorkspaceStore((state) => state.activeTabId);
-  const expandedNodeIds = useWorkspaceStore((state) => state.expandedNodeIds);
   const favoriteResourceKeys = useWorkspaceStore((state) => state.favoriteResourceKeys);
   const recentResourceKeys = useWorkspaceStore((state) => state.recentResourceKeys);
   const openDocument = useWorkspaceStore((state) => state.openDocument);
   const activateTab = useWorkspaceStore((state) => state.activateTab);
   const restoreWorkspace = useWorkspaceStore((state) => state.restoreWorkspace);
   const restoreNavigation = useWorkspaceStore((state) => state.restoreNavigation);
-  const setExpanded = useWorkspaceStore((state) => state.setExpanded);
   const resetWorkspace = useWorkspaceStore((state) => state.resetWorkspace);
-
-  const treeNodes = React.useMemo(
-    () =>
-      buildWorkspaceTree({
-        maps,
-        tilesets,
-        characters,
-        entityTypes,
-        items,
-        shops,
-        quests,
-        objects,
-        islandElements,
-        plants,
-        plantElements,
-        islandSpecifications,
-        buildingKits,
-        materials,
-        buildings,
-        routines,
-        dialogues: Array.from(dialogues.values()),
-        cutscenes,
-        cutsceneLabels,
-        cutsceneFolders,
-        musicCues,
-        terrainSurfaces,
-        terrainRockTypes,
-      }),
-    [
-      maps,
-      tilesets,
-      characters,
-      entityTypes,
-      items,
-      shops,
-      quests,
-      objects,
-      islandElements,
-      plants,
-      plantElements,
-      islandSpecifications,
-      buildingKits,
-      materials,
-      buildings,
-      routines,
-      dialogues,
-      cutscenes,
-      cutsceneLabels,
-      cutsceneFolders,
-      musicCues,
-      terrainSurfaces,
-      terrainRockTypes,
-    ],
-  );
 
   const initializedProjectPathRef = React.useRef<string | null>(null);
   const previousTabRef = React.useRef<WorkspaceTab | null>(null);
@@ -146,10 +75,6 @@ export function useWorkspaceInit() {
       .refresh(projectPath)
       .catch((error) => console.error('Could not list music cues:', error));
   }, [projectPath, resourcesLoaded]);
-
-  React.useEffect(() => {
-    collectDefaultExpandedNodeIds(treeNodes).forEach((nodeId) => setExpanded(nodeId, true));
-  }, [setExpanded, treeNodes]);
 
   React.useEffect(() => {
     if (resourcesLoaded && projectPath) void useTerrainStore.getState().load();
@@ -187,6 +112,7 @@ export function useWorkspaceInit() {
       plants,
       plantElements,
       islandSpecifications,
+      biomes,
       buildingKits,
       materials,
       buildings,
@@ -194,7 +120,6 @@ export function useWorkspaceInit() {
       dialogues: Array.from(dialogues.values()),
       cutscenes,
       cutsceneLabels,
-      cutsceneFolders,
       musicCues,
     };
     const restored = restoreWorkspaceSession(projectPath, snapshot);
@@ -211,9 +136,9 @@ export function useWorkspaceInit() {
       ensureDocumentSession(tab.document, tab.id);
       activateTab(tab.id);
     } else if (!restored?.tabs.length) {
-      const fallback = getPreferredInitialDocument(treeNodes);
-      if (fallback?.document) {
-        const tab = openDocument(fallback.document);
+      const [map] = maps;
+      if (map) {
+        const tab = openDocument(createEditorResourceDocument({ type: 'location', id: map.id, name: map.name }));
         ensureDocumentSession(tab.document, tab.id);
         activateTab(tab.id);
       }
@@ -243,9 +168,7 @@ export function useWorkspaceInit() {
     dialogues,
     cutscenes,
     cutsceneLabels,
-    cutsceneFolders,
     musicCues,
-    treeNodes,
     openDocument,
     activateTab,
     restoreWorkspace,
@@ -269,6 +192,7 @@ export function useWorkspaceInit() {
         plants,
         plantElements,
         islandSpecifications,
+      biomes,
         buildingKits,
         materials,
         buildings,
@@ -276,7 +200,6 @@ export function useWorkspaceInit() {
         dialogues: Array.from(dialogues.values()),
         cutscenes,
         cutsceneLabels,
-        cutsceneFolders,
         musicCues,
       });
       if (!document) return;
@@ -310,7 +233,6 @@ export function useWorkspaceInit() {
     dialogues,
     cutscenes,
     cutsceneLabels,
-    cutsceneFolders,
     musicCues,
     openDocument,
     activateTab,
@@ -318,8 +240,8 @@ export function useWorkspaceInit() {
 
   React.useEffect(() => {
     if (!projectPath || !resourcesLoaded) return;
-    persistWorkspaceSession(projectPath, { tabs, activeTabId, expandedNodeIds });
-  }, [projectPath, resourcesLoaded, tabs, activeTabId, expandedNodeIds]);
+    persistWorkspaceSession(projectPath, { tabs, activeTabId });
+  }, [projectPath, resourcesLoaded, tabs, activeTabId]);
 
   React.useEffect(() => {
     if (!projectPath || !resourcesLoaded || initializedProjectPathRef.current !== projectPath)
@@ -354,7 +276,6 @@ export function useWorkspaceInit() {
     previousTabRef.current = activeTab;
   }, [activeTab, project]);
 
-  return { treeNodes, activeTab };
 }
 
 export function useBeforeUnloadGuard() {

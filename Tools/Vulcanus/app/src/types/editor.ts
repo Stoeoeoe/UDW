@@ -192,6 +192,7 @@ export type ToolType =
   | 'elevationPiece' // Places and edits standalone procedural rock pieces (sea stacks, spires, boulders)
   | 'elevationRamp'
   | 'elevationLadder'
+  | 'elevationLedge'
   | 'elevationErase';
 
 export interface ValidationError {

@@ -49,6 +49,7 @@ export const buildingMaterialSchema = z.strictObject({
   /** The courses run down the fall line of every slope, a hip's side slopes too, as straw and reed are laid. */
   fallLine: z.boolean().optional(),
   folderPath: z.string().optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 export type BuildingMaterial = z.infer<typeof buildingMaterialSchema>;

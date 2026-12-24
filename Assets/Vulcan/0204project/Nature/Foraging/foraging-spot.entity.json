@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../../Schemas/entity-type.schema.json",
+  "id": "base:foraging-spot",
+  "displayName": "Foraging Spot",
+  "category": "spawn",
+  "group": "Foraging",
+  "description": "An invisible persistent spot with a daily chance to spawn weighted forage.",
+  "placeholderColor": "#99cc33",
+  "defaultSize": [16, 16],
+  "properties": []
+}

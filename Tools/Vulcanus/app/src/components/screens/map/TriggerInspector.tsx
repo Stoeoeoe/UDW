@@ -3,6 +3,7 @@ import { FloorField } from './MapFloorsSection';
 import { Badge, Button, HStack, Text } from '@chakra-ui/react';
 import { FiZap } from 'react-icons/fi';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { InspectorPanel, InspectorEmptyState } from '../common';
 import { MapTrigger, TriggerShape, TriggerType } from '../../../types/schema';
 import {
@@ -235,25 +236,14 @@ const TriggerInspectorContent: React.FC<{ trigger: MapTrigger }> = ({ trigger })
           </Field>
 
           <Field label="Target Map" helperText={!targetMap ? 'Target map not found' : undefined}>
-            <CompactSelect
+            <ResourceReferenceSelect
+              type="location"
+              aria-label="Target Map"
               value={link.targetMapId}
-              onChange={(event) =>
-                updateLocationLink(link.id, {
-                  targetMapId: event.target.value,
-                  targetAnchorId: '',
-                })
-              }
-            >
-              <option value="" disabled>
-                Select a map
-              </option>
-              {maps.map((map) => (
-                <option key={map.id} value={map.id}>
-                  {map.name}
-                  {map.id === currentMap?.id ? ' (same map)' : ''}
-                </option>
-              ))}
-            </CompactSelect>
+              emptyLabel="Select a map"
+              required
+              onChange={(id) => updateLocationLink(link.id, { targetMapId: id, targetAnchorId: '' })}
+            />
           </Field>
 
           <Field

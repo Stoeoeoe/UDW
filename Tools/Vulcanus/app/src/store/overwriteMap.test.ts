@@ -9,7 +9,7 @@ import type { Map as GameMap } from '../types/schema';
 vi.mock('../lib/fileSystem', () => ({
   fileSystem: {
     saveJson: vi.fn(async () => undefined),
-    resolveFilename: vi.fn((_folder: string, key: string) => `${key}.vmap`),
+    resolvePath: vi.fn((_folder: string, key: string) => `maps/${key}.vmap`),
   },
 }));
 

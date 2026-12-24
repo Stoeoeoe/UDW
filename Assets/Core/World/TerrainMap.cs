@@ -126,7 +126,6 @@ namespace Core.World
                 scenery.CreateRockCollision(map.Rock);
                 blocked.AddRange(map.Rock.BlockedTiles());
             }
-            scenery.CreateEnclosure(WalkableArea.Find(maps, blocked), blocked);
             var navigation = maps.CreateNavigationGrid(blocked,
                 map.Cliffs && terrain != null ? map.Cliffs.CutTiles : null);
             navigation.BakeTerrainSteps();
@@ -193,7 +192,7 @@ namespace Core.World
             properties.SetTexture(PaintedGround, _canvas.Texture);
             land.SetPropertyBlock(properties);
             map.GroundCanvas = _canvas;
-            _ground = new TerrainGround(source.Heights, source.Maps.Ladders);
+            _ground = new TerrainGround(source.Heights, source.Maps.Ladders, source.CliffLines);
             _surface = new GroundSurface(source.Heights, style.spriteMaterial, Origin, pixelCamera);
             GroundSurface.Current = _surface;
             _terrainDefinitions = style.terrainPalette.ByMaterial();

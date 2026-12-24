@@ -1,7 +1,7 @@
 /**
  * Finished ground and rock kept on disk between sessions, in the app's own data folder (IndexedDB), as painting them
  * takes seconds. An entry's key comes from everything it was painted from, the code that paints it included, so it is
- * never out of date: whatever changes gets another key, and what has not been used for longest goes when space runs out.
+ * never out of date (thumbnails are kept here the same way): whatever changes gets another key, and what has not been used for longest goes when space runs out.
  */
 const DATABASE = 'finished-paint';
 /** How many bytes the cache holds at most. */
@@ -39,8 +39,8 @@ export async function digest(content: Content): Promise<string> {
  */
 export const paintSources = () => import.meta.glob<string>([
   './rock*.ts', './ground*.ts', './standingRocks.ts', './mapGameMesh.ts', './mapGroundTexture.ts', './cliffLine.ts', './reliefCells.ts', './mapElevation.ts',
-  './islandRelief.ts', './islandGeography.ts', './gridPathSearch.ts', './algorithms.ts', './gameLight.ts', './waterMask.ts', './waterMaskCache.ts', './buildings/exteriorBake.ts',
-  '../components/screens/map/bakeRock.ts', '../components/screens/building/ArchitecturePreview.tsx',
+  './islandRelief.ts', './islandGeography.ts', './gridPathSearch.ts', './algorithms.ts', './gameLight.ts', './waterMask.ts', './waterMaskCache.ts', './waterColors.ts', './buildings/exteriorBake.ts', './buildings/drawGeometry.ts',
+  '../components/screens/map/bakeRock.ts',
   '!./*.test.ts', '!./*.fixture.ts',
 ], { query: '?raw', import: 'default' });
 

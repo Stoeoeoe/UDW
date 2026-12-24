@@ -10,7 +10,7 @@ tileset = json.load(open(f'{project}/{tileset_path}', encoding='utf-8'))
 sheet = Image.open(f"{project}/{tileset['spriteSheet'].removesuffix('.aseprite')}.png").convert('RGBA')
 tile = json.load(open(glob.glob(f'{project}/*.vproj')[0], encoding='utf-8'))['tileSize']
 columns = tileset['columns']
-used = {t['tileIndex'] for f in glob.glob(f'{project}/objects/*.object.json')
+used = {t['tileIndex'] for f in glob.glob(f'{project}/**/*.object.json', recursive=True)
         for o in [json.load(open(f, encoding='utf-8'))] if o['tilesetId'] == tileset['id'] for t in o['tiles']}
 used |= {int(k) for k, v in tileset['tiles'].items() if 'collision' in v}
 

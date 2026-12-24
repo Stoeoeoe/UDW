@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useState } from 'react';
 import { Box, Button, Checkbox, Grid, HStack, Text, VStack } from '@chakra-ui/react';
+import { FiExternalLink } from 'react-icons/fi';
 import { appearanceProblems, appearanceSchema, initialKitAppearance, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { freeId, kitPartDocument, kitPartTabId, type KitPart } from '../../../lib/buildings/kitParts';
@@ -9,7 +10,8 @@ import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import type { BuildingKit } from '../../../types/building';
 import { DetailPanel } from '../../common/DetailPanel';
-import { CompactInput, CompactSelect, Field, InspectorSection } from '../../common/Fields';
+import { CompactInput, CompactSelect, DestructiveIconButton, Field, InspectorSection } from '../../common/Fields';
+import { GhostIconButton } from '../../common/IconButtons';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { ModulePiecePlan } from './ModulePiecePlan';
 import { AssetLibraryPicker, type LibraryAsset } from '../../common/AssetLibraryPicker';
@@ -87,7 +89,7 @@ function ModuleControls({ kit, assets, part }: {
     if (write(appearance.modules.filter(({ id }) => id !== module.id))) open({ view: 'modules' });
   };
   const tabId = kitPartTabId(kit.id, part);
-  return <ModuleForm key={JSON.stringify([tabId, module])} tabId={tabId} module={module} assets={assets} appearance={appearance}
+  return <ModuleForm key={JSON.stringify([tabId, module])} tabId={tabId} kit={kit} module={module} assets={assets} appearance={appearance}
     lastPickedPiece={lastPickedPiece} rememberPiece={setLastPickedPiece}
     error={error} remove={remove}
     apply={(next) => write(appearance.modules.map((entry) => entry.id === module.id ? next : entry))} />;
@@ -109,8 +111,8 @@ function Choice<T extends string>({ label, value, options, change }: {
   </CompactSelect></Field>;
 }
 
-function ModuleForm({ tabId, module, assets, appearance, lastPickedPiece, rememberPiece, error, apply, remove }: {
-  tabId: string; module: Module; assets: ArchitectureKit; appearance: KitAppearance; error: string;
+function ModuleForm({ tabId, kit, module, assets, appearance, lastPickedPiece, rememberPiece, error, apply, remove }: {
+  tabId: string; kit: BuildingKit; module: Module; assets: ArchitectureKit; appearance: KitAppearance; error: string;
   lastPickedPiece?: string;
   rememberPiece: (id: string) => void;
   apply: (module: Module) => boolean; remove: () => void;
@@ -277,24 +279,42 @@ function ModuleForm({ tabId, module, assets, appearance, lastPickedPiece, rememb
       </>}
       <InspectorSection title="Placed kit pieces">
         <Text fontSize="xs">Positions are in tiles from the module’s north-west corner.</Text>
-        {draft.pieces.map((entry) => <HStack key={entry.id} align="end"
-          onFocus={() => setSelectedPiece(entry.id)}
-          borderLeftWidth="2px" borderLeftColor={selectedPiece === entry.id ? 'teal.300' : 'transparent'} pl={2}>
-          <Field label={`Kit piece (${entry.id})`}>
-            <Button size="xs" variant="outline" aria-label={`Browse kit pieces for ${entry.id}`}
-              title={entry.piece} maxW="100%" onClick={() => setPicker({ kind: 'replace', id: entry.id })}>
-              <Text as="span" noOfLines={1}>{entry.piece}</Text>
-            </Button>
-          </Field>
-          <NumberField label="Piece X" value={entry.x} change={(x) => changePiece(entry.id, { x: x ?? NaN })} />
-          <NumberField label="Piece Y" value={entry.y} change={(y) => changePiece(entry.id, { y: y ?? NaN })} />
-          <NumberField label="Height above ground" value={entry.up} change={(up) => changePiece(entry.id, { up })} />
-          <NumberField label="Quarter turns" value={entry.turn} change={(turn) => changePiece(entry.id, { turn })} />
-          <Button size="xs" onClick={() => {
-            if (selectedPiece === entry.id) setSelectedPiece(null);
-            update({ pieces: draft.pieces.filter(({ id }) => id !== entry.id) });
-          }}>Remove piece</Button>
-        </HStack>)}
+        {draft.pieces.map((entry) => {
+          const exists = assets.geometry.some(({ id }) => id === entry.piece);
+          return <HStack key={entry.id} align="end"
+            onFocus={() => setSelectedPiece(entry.id)}
+            borderLeftWidth="2px" borderLeftColor={selectedPiece === entry.id ? 'teal.300' : 'transparent'} pl={2}>
+            <Field label={`Kit piece (${entry.id})`} minW={0}>
+              <HStack spacing={1}>
+                <Button size="xs" variant="outline" aria-label={`Browse kit pieces for ${entry.id}`}
+                  title={entry.piece} flex={1} minW={0} onClick={() => setPicker({ kind: 'replace', id: entry.id })}>
+                  <Text as="span" noOfLines={1}>{entry.piece}</Text>
+                </Button>
+                <GhostIconButton
+                  tooltip={`Open ${entry.piece} in ${kit.name}`}
+                  aria-label={`Open piece ${entry.piece} in kit`}
+                  icon={<FiExternalLink />}
+                  flexShrink={0}
+                  isDisabled={!exists}
+                  onClick={() => {
+                    const current = useEditorStore.getState().buildingKits.find(({ id }) => id === kit.id) ?? kit;
+                    useWorkspaceStore.getState().openLink(
+                      kitPartDocument(current, { view: 'piece', piece: entry.piece }),
+                    );
+                  }}
+                />
+              </HStack>
+            </Field>
+            <NumberField label="Piece X" value={entry.x} change={(x) => changePiece(entry.id, { x: x ?? NaN })} />
+            <NumberField label="Piece Y" value={entry.y} change={(y) => changePiece(entry.id, { y: y ?? NaN })} />
+            <NumberField label="Height above ground" value={entry.up} change={(up) => changePiece(entry.id, { up })} />
+            <NumberField label="Quarter turns" value={entry.turn} change={(turn) => changePiece(entry.id, { turn })} />
+            <DestructiveIconButton label={`Remove piece ${entry.id}`} onClick={() => {
+              if (selectedPiece === entry.id) setSelectedPiece(null);
+              update({ pieces: draft.pieces.filter(({ id }) => id !== entry.id) });
+            }} />
+          </HStack>;
+        })}
       </InspectorSection>
       {error && <Text role="alert" color="editorDangerText">{error}</Text>}
       <HStack><Button size="sm" type="submit">Apply module</Button>

@@ -5,8 +5,6 @@
     "basalt"
   ],
   "edgePriority": 12,
-  "emission": 1.0,
-  "emissionMask": "assets/terrain/BasaltEmissionMask.png",
   "footsteps": {
     "walk": "assets/terrain/grit-steps.wav",
     "run": "assets/terrain/grit-steps.wav",
@@ -63,8 +61,8 @@
   "transitions": [
     {
       "into": "base:ash-dirt",
-      "width": 1.5,
-      "roughness": 1
+      "width": 1.2,
+      "roughness": 0.55
     }
   ]
 }

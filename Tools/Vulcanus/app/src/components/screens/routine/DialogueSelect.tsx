@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { HStack, Tooltip, useToast } from '@chakra-ui/react';
-import { FiExternalLink } from 'react-icons/fi';
+import { HStack, useToast } from '@chakra-ui/react';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
 import { CompactSelect } from '../../common/Fields';
-import { GhostIconButton } from '../../common/IconButtons';
+import { OpenResourceButton } from '../../workspace/OpenResourceButton';
 import { CreateDialogueDialog } from '../dialogue/CreateDialogueDialog';
 import { createDialogue } from '../dialogue/createDialogue';
 import type { MetadataDraft } from '../dialogue/dialogueUtils';
@@ -36,7 +35,7 @@ export const DialogueSelect: React.FC<{
   onSilent?: () => void;
   /** Name suggested for a dialogue created here, such as "Fabia – market". */
   newName: string;
-  /** Explorer folder for dialogues created here, such as the character's name. */
+  /** Project folder for dialogues created here, such as the character's. */
   newFolder: string;
 }> = ({
   label,
@@ -102,15 +101,10 @@ export const DialogueSelect: React.FC<{
           ))}
         <option value={NEW_DIALOGUE}>New dialogue…</option>
       </CompactSelect>
-      <Tooltip hasArrow label="Open this dialogue">
-        <GhostIconButton
-          aria-label={`Open ${label.toLowerCase()}`}
-          icon={<FiExternalLink />}
-          size="xs"
-          isDisabled={!value || !known}
-          onClick={() => value && openDialogue(value, name(value))}
-        />
-      </Tooltip>
+      <OpenResourceButton
+        resource={value ? { type: 'dialogue', id: value } : null}
+        label={`Open ${label.toLowerCase()}`}
+      />
       <CreateDialogueDialog
         isOpen={creating}
         onClose={() => setCreating(false)}

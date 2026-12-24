@@ -5,6 +5,7 @@ import {
   TbArmchair, TbBorderOuter, TbBrush, TbBuildingArch, TbDice5, TbDoor, TbEraser, TbFence, TbSquareOff, TbSquarePlus, TbSquareRoundedMinus, TbStairsUp, TbTag, TbWall, TbWindow,
 } from 'react-icons/tb';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { useRememberedState } from '../../../hooks/useRememberedState';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { buildingIssues } from '../../../store/slices/buildingSlice';
 import { SplitEditorCanvas } from '../../common/SplitEditorCanvas';
@@ -22,11 +23,10 @@ import { MassingElevation } from './MassingElevation';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { bakeInterior } from './bakeInterior';
 import { bakeExterior } from './bakeExterior';
-import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
+import { kitWithAppearance, type ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { BuildingInspector } from './BuildingInspector';
 import type { Building } from '../../../types/building';
 import { floorName, floorPlan, planSize, withFloor } from '../../../lib/buildings/plan';
-import { appearanceSchema } from '../../../lib/buildings/kitAppearance';
 import { massingAtOrigin, withoutMassingItem } from '../../../lib/buildings/massingEdit';
 import { planAtOrigin } from '../../../lib/buildings/edit';
 import { exteriorSelection } from './exteriorPreviewEditing';
@@ -75,9 +75,7 @@ function BuildingWorkspace({ building }: { building: Building }) {
   const resolved = useResolvedKitsStore((state) => state.kits[building.kit]);
   const appearance = kits.find(({ id }) => id === building.kit)?.appearance;
   const kit = useMemo(
-    () => resolved?.status === 'ready'
-      ? appearance ? { ...resolved.kit, appearance: appearanceSchema.parse(appearance) } : resolved.kit
-      : null,
+    () => resolved?.status === 'ready' ? kitWithAppearance(resolved.kit, appearance) : null,
     [resolved, appearance],
   );
   const [tool, setTool] = useState<PlanTool>('select');
@@ -87,11 +85,11 @@ function BuildingWorkspace({ building }: { building: Building }) {
   // whichever element is mounted.
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const stopFitting = useRef(() => {});
-  const [selection, setSelection] = useState<PlanSelection>(null);
+  const [selection, setSelection] = useRememberedState<PlanSelection>(`building:${building.id}:selection`, () => null);
   const massing = building.massing;
-  const [shownFloor, setFloor] = useState(0);
-  const [view, setView] = useState<'plan' | 'massing'>('plan');
-  const [massingIn3D, setMassingIn3D] = useState(false);
+  const [shownFloor, setFloor] = useRememberedState(`building:${building.id}:floor`, () => 0);
+  const [view, setView] = useRememberedState<'plan' | 'massing'>(`building:${building.id}:view`, () => 'plan');
+  const [massingIn3D, setMassingIn3D] = useRememberedState(`building:${building.id}:in-3d`, () => false);
   const massingView = view === 'massing' && building.massing;
   const showView = (next: typeof view, in3D = massingIn3D) => {
     setView(next);

@@ -61,10 +61,6 @@ in Vulcanus writes it.
   level on one side and its lower level on the other (`CliffCollision`).
 - Nothing is farmed, placed or built on a cut tile, and routes avoid cut tiles except on the way up a ramp or ladder.
 
-Land a character could reach by dropping or jumping but never walk out of (outside the `WalkableArea`, the largest
-area joined by `WorldMaps.CanStep`, with water, trees and buildings blocked) is walled off along tile borders
-(`CreateEnclosure`).
-
 A character walks off one-level cliffs from the high side
 and drops down along a short arc with its air shadow, and its `TerrainMovement` also stops it walking up them: every physics step it checks the
 feet and the leading side of the character's collider, swept along the step, against the height field and drops any
@@ -270,6 +266,10 @@ world as one sprite. Textures need their empty areas filled with border colour, 
 scenery through the world's sheared low-res camera (`LowResCamera.Aim`). Drag to look around and scroll to zoom.
 Saving terrain art or saving the map in Vulcanus updates the preview after Unity imports the changes. The preview
 steps aside while the game plays.
+
+**Tools > World > Inescapable Drop Check** (`Off`, `Warn on Play`, `Block Play`) checks the active scene's `TerrainMap`
+before entering Play Mode for lower ground the player can drop or jump into without being able to walk or 1-tile-jump
+back out.
 
 ## Baked buildings
 

@@ -47,7 +47,7 @@ function resourceData(palette: Palette, surfaceId?: string) {
 interface TerrainState {
   palette: Palette | null;
   surfaces: Surface[];
-  /** The rock types as last saved, for the explorer. */
+  /** The rock types as last saved, for the content browser. */
   rockTypes: RockType[];
   loadError: string | null;
   histories: Record<string, History>;

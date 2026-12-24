@@ -915,11 +915,18 @@ namespace Core.Tile.Editor.Vulcanus
             }
         }
 
-        /// <summary>The map's rock, which Vulcanus bakes beside the map into <c>baked/&lt;map file&gt;/rock.vrock</c> when it saves it.</summary>
+        // Vulcanus bakes a map into its project's maps/baked/<map file>/, whichever folder the map lies in.
+        private static string BakeFolder(string mapAssetPath)
+        {
+            var project = VulcanusImportHelpers.FindProjectAssetPath(mapAssetPath)
+                ?? throw new InvalidOperationException($"Map '{mapAssetPath}' needs its Vulcanus project for its bakes.");
+            return $"{Path.GetDirectoryName(project)!.Replace('\\', '/')}/maps/baked/{Path.GetFileNameWithoutExtension(mapAssetPath)}";
+        }
+
+        /// <summary>The map's rock, which Vulcanus bakes into <c>rock.vrock</c> when it saves the map.</summary>
         private static BakedRock LoadRock(AssetImportContext ctx, string mapId)
         {
-            var folder = Path.GetDirectoryName(ctx.assetPath)!.Replace('\\', '/');
-            var path = $"{folder}/baked/{Path.GetFileNameWithoutExtension(ctx.assetPath)}/rock.vrock";
+            var path = $"{BakeFolder(ctx.assetPath)}/rock.vrock";
             if (!File.Exists(VulcanusImportHelpers.ToAbsolutePath(path)))
                 throw new InvalidOperationException($"Map '{mapId}' has rock but no rock bake at '{path}'; save the map in Vulcanus.");
             VulcanusImportHelpers.AddDependency(ctx, path);
@@ -931,13 +938,11 @@ namespace Core.Tile.Editor.Vulcanus
         }
 
         /// <summary>
-        /// The map's cliffs, which Vulcanus bakes beside the map into <c>baked/&lt;map file&gt;/cliffs.vcliff</c> when it
-        /// saves it. A map with ground above its lowest land, and more than one level, has cliffs, so it needs the bake.
+        /// The map's cliffs, which Vulcanus bakes into <c>cliffs.vcliff</c> when it saves the map. A map with ground above its lowest land, and more than one level, has cliffs, so it needs the bake.
         /// </summary>
         private static BakedCliffs LoadCliffs(AssetImportContext ctx, string mapId, IReadOnlyList<int> levels)
         {
-            var folder = Path.GetDirectoryName(ctx.assetPath)!.Replace('\\', '/');
-            var path = $"{folder}/baked/{Path.GetFileNameWithoutExtension(ctx.assetPath)}/cliffs.vcliff";
+            var path = $"{BakeFolder(ctx.assetPath)}/cliffs.vcliff";
             if (!File.Exists(VulcanusImportHelpers.ToAbsolutePath(path)))
             {
                 // Saving the map again writes it, so the map imports then.

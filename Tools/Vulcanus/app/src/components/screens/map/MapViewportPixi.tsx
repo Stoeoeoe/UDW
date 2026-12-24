@@ -163,20 +163,11 @@ export const MapViewportPixi: React.FC = () => {
         typeof initialCamera.y === 'number' &&
         (initialCamera.x !== 0 || initialCamera.y !== 0);
 
-      try {
-        vp.setZoom(
-          initialCamera && typeof initialCamera.zoom === 'number' ? initialCamera.zoom : 1.5,
-        );
-      } catch {
-        vp.setZoom(1.5);
-      }
-
-      try {
-        vp.moveCenter(
-          hasSavedCamera ? initialCamera.x : worldWidth / 2,
-          hasSavedCamera ? initialCamera.y : worldHeight / 2,
-        );
-      } catch {
+      if (hasSavedCamera) {
+        vp.setZoom(initialCamera.zoom);
+        vp.moveCenter(initialCamera.x, initialCamera.y);
+      } else {
+        vp.fit(true, worldWidth, worldHeight);
         vp.moveCenter(worldWidth / 2, worldHeight / 2);
       }
 
@@ -366,7 +357,7 @@ export const MapViewportPixi: React.FC = () => {
         state.elevationRadius !== prevState.elevationRadius ||
         state.mountainRadius !== prevState.mountainRadius ||
         state.mountainHardness !== prevState.mountainHardness ||
-        ((isRockBrush(state.activeTool) || state.activeTool === 'elevationBrush') && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
+        ((isRockBrush(state.activeTool) || state.activeTool === 'elevationBrush' || state.activeTool === 'elevationLedge') && state.hoveredWorldPosition !== prevState.hoveredWorldPosition) ||
         state.selectedWaterBodyId !== prevState.selectedWaterBodyId
       ) {
         renderHover();
@@ -790,9 +781,9 @@ export const MapViewportPixi: React.FC = () => {
 
   const handleZoomReset = useCallback(() => {
     if (viewport && mapWidth && mapHeight) {
-      viewport.setZoom(1.5, true);
+      viewport.fit(true, mapWidth * projectTileSize, mapHeight * projectTileSize);
       viewport.moveCenter((mapWidth * projectTileSize) / 2, (mapHeight * projectTileSize) / 2);
-      setZoomLevel(1.5);
+      setZoomLevel(viewport.scale.x);
     }
   }, [viewport, mapWidth, mapHeight, projectTileSize]);
 
@@ -881,6 +872,7 @@ export const MapViewportPixi: React.FC = () => {
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onReset={handleZoomReset}
+        resetLabel="Fit"
       />
 
       <Box

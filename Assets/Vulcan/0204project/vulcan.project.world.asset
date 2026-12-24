@@ -66,6 +66,11 @@ MonoBehaviour:
     prefab: {fileID: 0}
     candidatePrefabPaths:
     - Assets/Content/Spawnables/MarketStall_fish.prefab
+  - entityTypeId: base:sword_practice_target
+    entityDisplayName: Sword Practice Barrel
+    entityDefinition: {fileID: 936352032444259862, guid: 648bb37c29ff6374da64caa5cbf58590, type: 3}
+    prefab: {fileID: 6663736563909219815, guid: 9ecc747c055b98446aa7e2335708a916, type: 3}
+    candidatePrefabPaths: []
   - entityTypeId: base:torch
     entityDisplayName: Torch
     entityDefinition: {fileID: 936352032444259862, guid: 9de1a446e326c8149bcbdb3caefea596, type: 3}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../Schemas/entity-type.schema.json",
+  "id": "base:road-bandit",
+  "displayName": "Road Bandit",
+  "category": "character",
+  "placeholderColor": "#b75435",
+  "defaultSize": [16, 24],
+  "properties": []
+}

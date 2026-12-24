@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:kitchen-counter",
+  "name": "Kitchen counter",
+  "tags": [
+    "counter",
+    "kitchen",
+    "furniture"
+  ],
+  "tilesetId": "base:interior_drafts",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 12
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 13
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 22
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 23
+    }
+  ],
+  "furnishing": {
+    "stance": "back-wall",
+    "clearance": [
+      {
+        "x": 0,
+        "y": 2,
+        "width": 2,
+        "depth": 1
+      }
+    ],
+    "slots": [
+      {
+        "id": "top",
+        "tag": "tabletop",
+        "kind": "on",
+        "x": 16,
+        "y": 10,
+        "chance": 0.7
+      }
+    ]
+  }
+}

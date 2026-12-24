@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:crate-of-bottles",
+  "name": "Crate of bottles",
+  "tags": [
+    "crate",
+    "market",
+    "wine"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 699
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 731
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  }
+}

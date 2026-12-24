@@ -54,4 +54,5 @@ EditorBuildSettings:
     path: Assets/Scenes/Maps/hades_test.unity
     guid: 21c2c1c89a296db47b1ec24bcf5ffbb8
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 99f9c9493070a9d4c979a8fec7c5a8d3, type: 2}
     com.unity.input.settings: {fileID: 11400000, guid: 9b1e9412d9c91f943b13a95b6e42f252, type: 2}

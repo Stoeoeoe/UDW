@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:peg-rack",
+  "name": "Peg rack",
+  "tags": [
+    "rack",
+    "decor",
+    "wall-decor",
+    "herbalist"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 598
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 599
+    }
+  ],
+  "furnishing": {
+    "stance": "wall-hung",
+    "hang": 26,
+    "slots": [
+      {
+        "id": "peg-1",
+        "tag": "herbs",
+        "kind": "on",
+        "x": 9,
+        "y": 33,
+        "chance": 0.5
+      },
+      {
+        "id": "peg-2",
+        "tag": "herbs",
+        "kind": "on",
+        "x": 16,
+        "y": 33,
+        "chance": 0.5
+      },
+      {
+        "id": "peg-3",
+        "tag": "herbs",
+        "kind": "on",
+        "x": 24,
+        "y": 33,
+        "chance": 0.5
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f636fc944ba193418dc2323c4d2e3f2, type: 3}
+  m_Name: StarterSword
+  m_EditorClassIdentifier: Assembly-CSharp::Core.Items.SwordItem
+  <Id>k__BackingField: base:starter_sword
+  <Name>k__BackingField: Starter Sword
+  <Category>k__BackingField: Weapons
+  <Icon>k__BackingField: {fileID: 0}
+  <Description>k__BackingField: A simple sword. Use the primary action to swing.
+  <MaxStackSize>k__BackingField: 1
+  <PreventDropping>k__BackingField: 1
+  <BuyBasePrice>k__BackingField: 0
+  <SellBasePrice>k__BackingField: 0
+  <WorldRepresentationPrefab>k__BackingField: {fileID: 0}
+  <PickupSound>k__BackingField: {fileID: 0}
+  <SwingSound>k__BackingField: {fileID: 8300000, guid: 1d600757a0936714fa60b6c8c0b62812, type: 3}
+  <ImpactSound>k__BackingField: {fileID: 8300000, guid: 511d2bcf7a33f6f4798faa3e4f67b8f3, type: 3}

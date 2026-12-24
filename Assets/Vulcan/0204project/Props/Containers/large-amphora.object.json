@@ -1,0 +1,47 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:large-amphora",
+  "name": "Large amphora",
+  "tags": [
+    "amphora",
+    "container",
+    "wine"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 438
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 439
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 470
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 471
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "tileIndex": 502
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "tileIndex": 503
+    }
+  ],
+  "furnishing": {
+    "stance": "corner"
+  }
+}

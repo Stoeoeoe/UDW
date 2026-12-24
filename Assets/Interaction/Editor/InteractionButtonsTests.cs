@@ -48,6 +48,7 @@ namespace Interaction.Editor
                 });
                 var player = Game.CreatePlayer();
                 player.EnsureRuntimeInitialized();
+                player.Loadout.SelectToolbeltSlot(0);
                 var chest = Chest();
                 var context = Game.Get<PlayerInteractionContext>();
                 var targeted = PlayerInteractionContextSnapshot.Create(true, player, chest, null, null, null, null, null,

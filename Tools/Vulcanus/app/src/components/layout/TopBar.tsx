@@ -10,13 +10,13 @@ import {
   MenuDivider,
   MenuItem,
   MenuList,
-  Text,
   useToast,
 } from '@chakra-ui/react';
 import { FiSearch, FiSave } from 'react-icons/fi';
 import { useEditorStore } from '../../store/useEditorStore';
 import { fileSystem } from '../../lib/fileSystem';
 import { EditorHistoryActions } from './EditorHistoryActions';
+import { ToolsMenu } from './ToolsMenu';
 import { useWorkspaceStore } from '../../store/useWorkspaceStore';
 import {
   canSaveWorkspaceTab,
@@ -25,7 +25,8 @@ import {
 } from '../../lib/workspaceSaveActions';
 import { flushPendingSaves, useSaveStore } from '../../lib/saveManager';
 
-const TopBarView: React.FC = () => {
+/** `children`, the open documents, take the room between the menus and the commands. */
+const TopBarView: React.FC<React.PropsWithChildren> = ({ children }) => {
   const closeProject = useEditorStore((state) => state.closeProject);
   const loadProject = useEditorStore((state) => state.loadProject);
   const loadProjectResources = useEditorStore((state) => state.loadProjectResources);
@@ -185,31 +186,22 @@ const TopBarView: React.FC = () => {
   };
 
   return (
-    <Flex align="center" justify="space-between" h="full" px="4" userSelect="none">
-      <HStack spacing="6">
-        <HStack spacing="2">
+    <Flex align="center" h="full" px="1.5" gap="1" userSelect="none">
+      <HStack spacing="1" flexShrink={0}>
           <Flex
-            w="6"
-            h="6"
+            title={project?.name}
+            w="5"
+            h="5"
             bg="blue.600"
-            rounded="md"
+            rounded="sm"
             align="center"
             justify="center"
             fontWeight="bold"
             color="white"
-            fontSize="xs"
-            boxShadow="sm"
+            fontSize="10px"
           >
             VE
           </Flex>
-          <Text fontWeight="semibold" color="gray.300" fontSize="sm" letterSpacing="tight">
-            {project?.name || 'Vulcanus Editor'}
-          </Text>
-        </HStack>
-
-        <Box h="6" w="1px" bg="gray.700" />
-
-        <HStack spacing="1">
           <Menu gutter={8}>
             <MenuButton
               as={Button}
@@ -255,12 +247,16 @@ const TopBarView: React.FC = () => {
               </MenuItem>
             </MenuList>
           </Menu>
-        </HStack>
+          <ToolsMenu />
       </HStack>
 
-      <HStack spacing="3">
+      <Flex flex={1} minW={0} align="center">
+        {children}
+      </Flex>
+
+      <HStack spacing="1" flexShrink={0}>
         <Button
-          size="sm"
+          size="xs"
           variant="ghost"
           leftIcon={<FiSave />}
           isDisabled={!canSaveActiveTab}
@@ -270,7 +266,7 @@ const TopBarView: React.FC = () => {
           Save
         </Button>
         <Button
-          size="sm"
+          size="xs"
           variant="ghost"
           isDisabled={dirtySaveUnitCount === 0}
           onClick={() => void handleSaveAll()}
@@ -278,12 +274,12 @@ const TopBarView: React.FC = () => {
         >
           Save All
         </Button>
-        <Box h="5" w="1px" bg="editorShellBorder" />
+        <Box h="4" w="1px" bg="editorShellBorder" />
         <EditorHistoryActions />
         <IconButton
           aria-label="Open command palette"
           icon={<FiSearch />}
-          size="sm"
+          size="xs"
           variant="ghost"
           onClick={handleOpenCommandPalette}
         />

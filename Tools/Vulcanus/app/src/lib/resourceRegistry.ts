@@ -27,6 +27,7 @@ import type { Routine, RoutineEntry, RoutineGoal, RoutinePlace } from '../types/
 import { parseCutscene } from './cutscenes';
 import { buildingMaterialSchema } from './buildings/buildingMaterial';
 import { plantElementSchema, plantSchema, type PlantElement, type Plant } from './plants';
+import { biomeSchema, type BiomeDefinition } from './biomes';
 import {
   islandCandidateResourceSchema, islandElementSchema, islandSpecificationSchema,
   type IslandCandidateResource, type IslandElementDefinition, type IslandSpecification,
@@ -45,6 +46,7 @@ export interface ResourceDocuments {
   'island-candidate': IslandCandidateResource;
   'plant-element': PlantElement;
   plant: Plant;
+  biome: BiomeDefinition;
   quest: import('../types/quest').Quest;
   'quest-i18n': import('../types/quest').QuestI18n;
   routine: Routine;
@@ -70,6 +72,7 @@ export type ResourceFolder =
   | 'island-candidates'
   | 'plant-elements'
   | 'plants'
+  | 'biomes'
   | 'quests'
   | 'routines'
   | 'entities'
@@ -480,6 +483,14 @@ export const resourceRegistry: { [K in ResourceDocumentKind]: ResourceDefinition
     idScope: 'resource',
     normalize: (document) => islandElementSchema.parse(document),
   },
+  biome: {
+    kind: 'biome',
+    folder: 'biomes',
+    extension: '.biome.json',
+    schemaFile: 'biome.schema.json',
+    idScope: 'resource',
+    normalize: (document) => biomeSchema.parse(document),
+  },
   'island-candidate': {
     kind: 'island-candidate',
     folder: 'island-candidates',
@@ -652,9 +663,10 @@ export function setSchemaRootFromProjectPath(projectPath: string): void {
   if (assets >= 0) schemaRoot = [...segments.slice(assets).map(() => '..'), 'Schemas'].join('/');
 }
 
-export function resourceSchemaPath(kind: ResourceDocumentKind): string {
-  const definition = resourceRegistry[kind];
-  return `${definition.folder ? '../' : ''}${schemaRoot}/${definition.schemaFile}`;
+/** The schema's path as written into a document in `folder`, project-relative; its kind's own folder by default. */
+export function resourceSchemaPath(kind: ResourceDocumentKind, folder: string = resourceRegistry[kind].folder): string {
+  const up = folder ? '../'.repeat(folder.split('/').length) : '';
+  return `${up}${schemaRoot}/${resourceRegistry[kind].schemaFile}`;
 }
 /** Logical filename used for original-file lookup; physical filenames are resolved separately. */
 export function resourceFileKey(kind: ResourceDocumentKind, id: string): string {

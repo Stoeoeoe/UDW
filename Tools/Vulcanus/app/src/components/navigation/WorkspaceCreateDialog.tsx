@@ -1,7 +1,7 @@
 import React from 'react';
 import { useToast } from '@chakra-ui/react';
-import { WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
-import { CreateNewResourceDialog } from './WorkspaceContextMenu';
+import { WorkspaceDocument, ResourceKind } from '../../types/workspace';
+import { CreateNewResourceDialog } from './CreateNewResourceDialog';
 import {
   getEditorResourceCreateFlow,
   createEditorResourceDocument,
@@ -17,7 +17,7 @@ import { CreateRoutineDialog } from '../screens/routine/CreateRoutineDialog';
 import { ImportCueDialog } from '../screens/music/ImportCueDialog';
 
 export type CreateDialogState = {
-  kind: NonNullable<WorkspaceTreeNode['resourceKind']>;
+  kind: ResourceKind;
   folderPath: string;
 } | null;
 
@@ -157,6 +157,7 @@ export const WorkspaceCreateDialog: React.FC<{
           | 'plant-element'
           | 'building-kit'
           | 'material'
+          | 'biome'
           | 'building'
       }
       folderPath={state.folderPath}

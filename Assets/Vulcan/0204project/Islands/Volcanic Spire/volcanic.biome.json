@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../Schemas/biome.schema.json",
+  "id": "base:volcanic",
+  "name": "Volcanic",
+  "climate": "temperate",
+  "surfacePalette": {
+    "sand": "ash-sand",
+    "grass": "scorched-grass",
+    "dry-grass": "ash-dirt",
+    "rock": "basalt",
+    "dirt": "ash-dirt"
+  },
+  "cliffRockType": "base:basalt-rock",
+  "atmosphereIds": [
+    "base:volcanic-ash",
+    "base:coastal-gulls"
+  ]
+}

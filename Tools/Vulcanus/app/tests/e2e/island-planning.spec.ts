@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
@@ -12,34 +12,32 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
     '--disable-gpu',
   ]);
   try {
-    const folders = ['island-elements', 'island-specifications', 'objects', 'entities', 'tilesets', 'assets'];
-    await Promise.all(folders.map((folder) => mkdir(path.join(projectDir, folder))));
-    const elements = await readdir(path.join(source, 'island-elements'));
+    const islandFiles = await readdir(path.join(source, 'Islands'), { recursive: true });
     await Promise.all(
       [
         'vulcan.vproj',
-        'island-specifications/wilderness-island.island-specification.json',
-        'objects/tree.object.json',
-        'objects/wildflower.object.json',
-        'objects/loose-rock.object.json',
-        'objects/giant-stone.object.json',
-        'objects/loose-stone.object.json',
-        'objects/wild-bush.object.json',
-        'entities/foraging-spot.entity.json',
-        'entities/suzanne.entity.json',
-        'tilesets/villagetileset.vts',
-        'tilesets/island-scenery.vts',
+        'Islands/Wilderness/wilderness-island.island-specification.json',
+        'Nature/Trees/tree.object.json',
+        'Nature/Plants/wildflower.object.json',
+        'Nature/Rocks/loose-rock.object.json',
+        'Nature/Rocks/giant-stone.object.json',
+        'Nature/Rocks/loose-stone.object.json',
+        'Nature/Bushes/wild-bush.object.json',
+        'Nature/Foraging/foraging-spot.entity.json',
+        'Props/Decoration/suzanne.entity.json',
+        'Props/villagetileset.vts',
+        'Nature/island-scenery.vts',
         'assets/VillageTileset.aseprite',
         'assets/IslandScenery.png',
-        ...elements
-          .filter((file) => file.endsWith('.json'))
-          .map((file) => `island-elements/${file}`),
-      ].map((file) => copyFile(path.join(source, file), path.join(projectDir, file))),
+        ...islandFiles
+          .filter((file) => file.endsWith('.island-element.json'))
+          .map((file) => `Islands/${file}`),
+      ].map((file) => cp(path.join(source, file), path.join(projectDir, file))),
     );
     // The test edits a paved segment; the island itself only uses dirt tracks.
     const specificationPath = path.join(
       projectDir,
-      'island-specifications/wilderness-island.island-specification.json',
+      'Islands/Wilderness/wilderness-island.island-specification.json',
     );
     const specification = JSON.parse(await readFile(specificationPath, 'utf8'));
     specification.intent.requests = specification.intent.requests.filter(
@@ -139,7 +137,7 @@ test('edits a styled segment in the Wilderness Road Network and restores a delet
     ).toBeDisabled();
     const saved = JSON.parse(
       await readFile(
-        path.join(projectDir, 'island-specifications/wilderness-island.island-specification.json'),
+        path.join(projectDir, 'Islands/Wilderness/wilderness-island.island-specification.json'),
         'utf8',
       ),
     );
@@ -173,18 +171,13 @@ test('creates intent resources, generates a batch and reloads a curated island c
   ]);
   try {
     await Promise.all(
-      ['objects', 'entities', 'tilesets', 'assets'].map((folder) =>
-        mkdir(path.join(projectDir, folder)),
-      ),
-    );
-    await Promise.all(
       [
         'vulcan.vproj',
-        'objects/tree.object.json',
-        'entities/foraging-spot.entity.json',
-        'tilesets/villagetileset.vts',
+        'Nature/Trees/tree.object.json',
+        'Nature/Foraging/foraging-spot.entity.json',
+        'Props/villagetileset.vts',
         'assets/VillageTileset.aseprite',
-      ].map((file) => copyFile(path.join(source, file), path.join(projectDir, file))),
+      ].map((file) => cp(path.join(source, file), path.join(projectDir, file))),
     );
     await app.evaluate(({ dialog }, filename) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filename] });

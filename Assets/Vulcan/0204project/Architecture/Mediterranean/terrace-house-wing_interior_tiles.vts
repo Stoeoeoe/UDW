@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../../../Schemas/tileset.schema.json",
+  "version": 1,
+  "id": "base:terrace-house-wing_interior_tiles",
+  "name": "Terrace House with Storage Wing interior",
+  "spriteSheet": "assets/interiors/terrace-house-wing_interior_tiles.png",
+  "columns": 16,
+  "tileCount": 33,
+  "tiles": {
+    "8": {
+      "pivotY": 4
+    },
+    "9": {
+      "pivotY": 4
+    },
+    "10": {
+      "pivotY": 4
+    },
+    "11": {
+      "pivotY": 3
+    },
+    "12": {
+      "pivotY": 3
+    },
+    "13": {
+      "pivotY": 3
+    },
+    "14": {
+      "pivotY": 2
+    },
+    "15": {
+      "pivotY": 2
+    },
+    "16": {
+      "pivotY": 2
+    },
+    "17": {
+      "pivotY": 2
+    },
+    "27": {
+      "pivotY": 2
+    }
+  }
+}

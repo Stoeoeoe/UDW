@@ -4,15 +4,17 @@
  */
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
+import { findProjectFiles } from '../electron/projectFiles.ts';
 import { noWorkers } from './no-workers.mjs';
-import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const project = path.resolve(process.argv[2]);
 const named = process.argv.slice(3);
-const maps = named.length ? named : (await readdir(path.join(project, 'maps'))).filter((file) => file.endsWith('.vmap'));
+const all = await findProjectFiles(project, '.vmap');
+const maps = named.length ? all.filter((file) => named.includes(path.posix.basename(file))) : all;
 const bundle = await build({
   entryPoints: ['scripts/export-cliffs-browser.js'],
   bundle: true, plugins: [noWorkers],

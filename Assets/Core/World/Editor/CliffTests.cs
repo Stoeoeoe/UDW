@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Character;
+using Core.Tile;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -23,7 +27,7 @@ namespace Core.World.Editor
         [Test]
         public void AuthoredTerraceStopsTheCapsuleBelowTheCliffLip()
         {
-            const string mapPath = "Assets/Vulcan/0204project/maps/authored-terrace.vmap";
+            const string mapPath = "Assets/Vulcan/0204project/Tests/authored-terrace.vmap";
             var mapAsset = AssetDatabase.LoadAssetAtPath<GameObject>(mapPath);
             Assert.That(mapAsset, Is.Not.Null);
             var map = Object.Instantiate(mapAsset, new Vector3(1000, 1000, 0), Quaternion.identity);
@@ -238,6 +242,14 @@ namespace Core.World.Editor
             return new BakedCliffs.Line { points = points.ToArray() };
         }
 
+        internal static BakedCliffs.Line LedgeLine(params Vector4[] corners)
+        {
+            var line = Line(corners);
+            line.ledges = new bool[line.points.Length];
+            for (var i = 0; i + 1 < line.ledges.Length; i++) line.ledges[i] = true;
+            return line;
+        }
+
         /// <summary>A circle of radius <paramref name="radius"/> around (4, 4), one level high.</summary>
         private static BakedCliffs.Line Circle(float radius, bool highInside)
         {
@@ -398,6 +410,150 @@ namespace Core.World.Editor
             for (var i = 0; i < 20; i++) off.Move(new Vector3(-0.08f, 0, 0.08f), 0.02f, followGround: false, out _);
             Assert.That(Local(off).x, Is.LessThan(3), "The ramp's side is no wall from above.");
             Assert.That(-off.Position.z, Is.EqualTo(1).Within(0.02f));
+        }
+
+        [Test]
+        public void PullingUpMarkedTwoTileLedgeWorksFromAnyCliffSide([Values("South", "West", "East", "North", "Diagonal")] string side)
+        {
+            var (start, dir) = side switch
+            {
+                "South" => (new Vector2(4f, 0.8f), Vector2.up),
+                "West" => (new Vector2(0.8f, 4f), Vector2.right),
+                "East" => (new Vector2(7.2f, 4f), Vector2.left),
+                "North" => (new Vector2(4f, 7.2f), Vector2.down),
+                _ => (new Vector2(2.2f, 2.2f), new Vector2(1, 1).normalized),
+            };
+            var result = SimulateCliffJump(cliffHeight: 2, markedLedge: true, start, dir, diagonal: side == "Diagonal");
+            Assert.That(result.landedMove, Is.EqualTo(AirMove.PullUp), $"Expected PullUp on {side} wall.");
+            Assert.That(result.height, Is.EqualTo(2f).Within(0.05f), $"Expected top of {side} cliff.");
+            Assert.That(result.overlaps, Is.EqualTo(0), $"Expected clear landing on {side} cliff.");
+        }
+
+        [Test]
+        public void UnmarkedTwoTileCliffCannotBePulledUp()
+        {
+            var result = SimulateCliffJump(cliffHeight: 2, markedLedge: false, new Vector2(4f, 0.8f), Vector2.up);
+            Assert.That(result.landedMove, Is.Not.EqualTo(AirMove.PullUp));
+            Assert.That(result.height, Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void ThreeTileCliffWithPullUpLedgeRemainsOutOfReach()
+        {
+            var result = SimulateCliffJump(cliffHeight: 3, markedLedge: true, new Vector2(4f, 0.8f), Vector2.up);
+            Assert.That(result.landedMove, Is.Not.EqualTo(AirMove.PullUp));
+            Assert.That(result.height, Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void BlockedTopPreventsPullingUpTwoTileLedge()
+        {
+            var result = SimulateCliffJump(cliffHeight: 2, markedLedge: true, new Vector2(4f, 0.8f), Vector2.up,
+                obstacleOnTop: true);
+            Assert.That(result.landedMove, Is.Not.EqualTo(AirMove.PullUp));
+            Assert.That(result.height, Is.EqualTo(0f).Within(0.05f));
+        }
+
+        private (float height, AirMove? landedMove, int overlaps) SimulateCliffJump(int cliffHeight, bool markedLedge,
+            Vector2 startMap, Vector2 direction, bool obstacleOnTop = false, bool diagonal = false)
+        {
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            int LevelAt(Vector2 p) => diagonal
+                ? (p.x >= 2 && p.x < 6 && p.y >= 2 && p.y < 6 && p.x + p.y >= 6 ? cliffHeight : 0)
+                : (p.x >= 2 && p.x < 6 && p.y >= 2 && p.y < 6 ? cliffHeight : 0);
+
+            BakedCliffs.Line Segment(params Vector4[] corners) => markedLedge ? LedgeLine(corners) : Line(corners);
+            var maps = new WorldMaps(8, 8);
+            for (var y = 0; y < 8; y++)
+            for (var x = 0; x < 8; x++)
+                maps.Levels[maps.Index(x, y)] = LevelAt(new Vector2(x + 0.5f, y + 0.5f));
+
+            var lines = diagonal
+                ? new[]
+                {
+                    Line(new Vector4(2, 6, cliffHeight, 0), new Vector4(2, 4, cliffHeight, 0)),
+                    Segment(new Vector4(2, 4, cliffHeight, 0), new Vector4(4, 2, cliffHeight, 0)),
+                    Line(new Vector4(4, 2, cliffHeight, 0), new Vector4(6, 2, cliffHeight, 0),
+                        new Vector4(6, 6, cliffHeight, 0), new Vector4(2, 6, cliffHeight, 0)),
+                }
+                : new[]
+                {
+                    Segment(new Vector4(2, 6, cliffHeight, 0), new Vector4(2, 2, cliffHeight, 0),
+                        new Vector4(6, 2, cliffHeight, 0), new Vector4(6, 6, cliffHeight, 0),
+                        new Vector4(2, 6, cliffHeight, 0)),
+                };
+
+            var cliffs = Cliffs(8, 8, LevelAt, lines);
+            _created.Add(cliffs.gameObject);
+            var heights = new TerrainHeightField(maps, 1, cliffs);
+            var mesh = CliffCollision.Build(heights, maps, cliffs.Lines);
+            _created.Add(mesh);
+            var groundObj = new GameObject("Ledge test ground", typeof(MeshCollider)) { layer = LayerMask.NameToLayer("Obstacles") };
+            _created.Add(groundObj);
+            groundObj.transform.position = new Vector3(Far, Far, 0) + (Vector3)MapManager.TileVisualOffset;
+            var meshCollider = groundObj.GetComponent<MeshCollider>();
+            meshCollider.sharedMesh = mesh;
+
+            if (obstacleOnTop)
+            {
+                var blocker = new GameObject("Top blocker", typeof(BoxCollider)) { layer = LayerMask.NameToLayer("Obstacles") };
+                _created.Add(blocker);
+                blocker.transform.position = new Vector3(Far + 4f, Far + 2.3f, -cliffHeight - 0.5f)
+                    + (Vector3)MapManager.TileVisualOffset;
+                blocker.transform.localScale = new Vector3(1.5f, 0.8f, 2f);
+            }
+            Physics.SyncTransforms();
+
+            var worldLines = cliffs.Lines.Select(line => new BakedCliffs.Line
+            {
+                ramp = line.ramp,
+                points = line.points.Select(p => p + new Vector4(Far, Far, 0, 0)).ToArray(),
+                normals = line.normals,
+                ledges = line.ledges,
+            }).ToArray();
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Character/Player/TestCharacter.prefab");
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            _created.Add(player);
+            player.transform.position = new Vector3(Far + 4f, Far + 1.5f, 0);
+            var character = player.GetComponent<GameCharacter>();
+            var controller = player.GetComponent<Controller2D>();
+            typeof(Controller2D).GetMethod("Awake", any)!.Invoke(controller, null);
+            typeof(GameCharacter).GetProperty(nameof(GameCharacter.Controller), any)!.SetValue(character, controller);
+            typeof(GameCharacter).GetProperty(nameof(GameCharacter.Orientation), any)!
+                .SetValue(character, player.GetComponent<Orientation2D>());
+            var movement = player.AddComponent<TerrainMovement>();
+            var material = new Material(Shader.Find("Sprites/Default"));
+            var shadowSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), Vector2.one * 0.5f);
+            _created.Add(material);
+            _created.Add(shadowSprite);
+            var ground = new TerrainGround(heights, maps.Ladders, worldLines);
+            movement.Bind(ground, material, new[] { shadowSprite }, material, meshCollider);
+            player.transform.position += (Vector3)(startMap + new Vector2(Far, Far) + MapManager.TileVisualOffset
+                - movement.GroundPoint);
+            movement.RefreshPhysicalSupport();
+
+            AirMove? landed = null;
+            movement.Landed += move => landed = move;
+            var body = (TerrainBody3D)typeof(TerrainMovement).GetField("_physicalBody", any)!.GetValue(movement);
+            var fixedUpdate = (Action)Delegate.CreateDelegate(typeof(Action), controller,
+                typeof(Controller2D).GetMethod("FixedUpdate", any)!);
+            var jump = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), movement,
+                typeof(TerrainMovement).GetMethod("BeginPhysicalJump", any)!);
+
+            for (var i = 0; i < 15; i++)
+            {
+                if (!controller.IsMovementOwned) controller.SetMovementInput(direction, 4f);
+                fixedUpdate();
+            }
+            Assert.That(jump(), Is.True, "Jump should start against the cliff wall.");
+            for (var i = 0; i < 70; i++)
+            {
+                if (!controller.IsMovementOwned) controller.SetMovementInput(direction, 4f);
+                fixedUpdate();
+                if (i > 10 && body.IsGrounded && landed != null) break;
+            }
+            return (-body.Position.z, landed, body.OverlappingObstacles(body.Position).Length);
         }
     }
 }

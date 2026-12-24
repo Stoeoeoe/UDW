@@ -1,4 +1,6 @@
+import { resourceFolder } from '../../../store/useResourceInfoStore';
 import React, { useMemo, useState } from 'react';
+import { useRememberedState } from '../../../hooks/useRememberedState';
 import { Badge, Box, Flex, HStack, Text, Tooltip } from '@chakra-ui/react';
 import { EditorDocumentToolbar, EditorHeaderActions, EditorValidationStatus } from '../../common/EditorDocumentFrame';
 import { FiClock } from 'react-icons/fi';
@@ -65,8 +67,14 @@ const RoutineWorkspace: React.FC<{ routine: Routine }> = ({ routine }) => {
   const updateRoutine = useEditorStore((state) => state.updateRoutine);
   const animations = useScriptingManifestStore((state) => state.manifest?.resources?.animation);
 
-  const [selectedDay, setSelectedDay] = useState<RoutineDayRef>(() => initialDay(routine));
-  const [selectedGoal, setSelectedGoal] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useRememberedState<RoutineDayRef>(
+    `routine:${routine.id}:day`,
+    () => initialDay(routine),
+  );
+  const [selectedGoal, setSelectedGoal] = useRememberedState<number | null>(
+    `routine:${routine.id}:goal`,
+    () => null,
+  );
   const [picking, setPicking] = useState<PlaceTarget | null>(null);
   /** Conditions ticked in the day preview, or null while the preview is off. */
   const [preview, setPreview] = useState<ReadonlySet<string> | null>(null);
@@ -134,7 +142,7 @@ const RoutineWorkspace: React.FC<{ routine: Routine }> = ({ routine }) => {
             <DialogueSelect
               label="Dialogue at the start of the day"
               newName={`${name} – start of day`}
-              newFolder={name}
+              newFolder={resourceFolder('routine', routine.id)}
               value={routine.dialogue ?? undefined}
               inherited={null}
               emptyLabel="character's usual dialogue"

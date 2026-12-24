@@ -210,7 +210,7 @@ export function buildTerrainToolPreview(map: GameMap, state: TerrainToolState, t
     if (state.activeTool === 'elevationLadder') group.add(ladderPreview(map, tile));
   }
   const point = state.hoveredPoint;
-  if (state.editingElevation && point && state.activeTool === 'elevationBrush')
+  if (state.editingElevation && point && (state.activeTool === 'elevationBrush' || state.activeTool === 'elevationLedge'))
     group.add(surfaceCircle(map, point, (state.elevationRadius + 0.5) * tileSize, tileSize, FITS_COLOR, heightAt));
   if (state.editingElevation && point && isRockBrush(state.activeTool)) {
     group.add(surfaceCircle(map, point, state.mountainRadius * tileSize, tileSize, FITS_COLOR, heightAt));

@@ -4,8 +4,9 @@ import { useEditorStore } from '../../../store/useEditorStore';
 import { objectSize, objectTilesFromSheet, projectTags } from '../../../lib/objects';
 import { ResizableEditorLayout } from '../common/ResizableEditorLayout';
 import { InspectorShell } from '../../common/InspectorShell';
-import { CompactInput, CompactNumberInput, CompactSelect, CompactTextarea, Field } from '../../common/Fields';
+import { CompactInput, CompactNumberInput, CompactTextarea, Field } from '../../common/Fields';
 import { CaptionText, SectionLabel } from '../../common/Typography';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { TagsField } from '../../common/TagsField';
 import { ObjectPreview, ObjectSheetPicker } from './ObjectCanvases';
 import { isSeasonTwin } from '../../../lib/seasons';
@@ -110,19 +111,14 @@ function ObjectWorkspace({ object }: { object: ObjectDefinition }) {
         />
       </Field>
       <Field label="Tileset" helperText="Choosing another tileset clears the object's tiles.">
-        <CompactSelect
+        <ResourceReferenceSelect
+          type="tileset"
+          aria-label="Tileset"
           value={object.tilesetId}
-          onChange={(e) => update(object.id, { tilesetId: e.target.value, tiles: [] })}
-        >
-          {!tileset && <option value={object.tilesetId}>{object.tilesetId}</option>}
-          {[...tilesets.values()]
-            .filter((entry) => !isSeasonTwin(entry))
-            .map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-        </CompactSelect>
+          required
+          accepts={(id) => !isSeasonTwin(tilesets.get(id)!)}
+          onChange={(tilesetId) => update(object.id, { tilesetId, tiles: [] })}
+        />
       </Field>
       <HStack justify="space-between">
         <Text fontSize="xs" color="editorMutedText">

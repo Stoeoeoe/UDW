@@ -17,11 +17,10 @@ import { AddIcon, DeleteIcon } from '@chakra-ui/icons';
 import { LuaScriptEditor } from '../scripting/LuaScriptEditor';
 import { FieldLabel } from '../../common/Typography.tsx';
 import { EmotionSelect } from '../../common/EmotionSelect';
-import { OpenResourceButton } from '../../workspace/OpenResourceButton';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { NodeIdField } from './DialogueNodeWidgets';
 import { ActionLuaValidation } from './dialogueUtils';
 import {
-  Character,
   DialogueChoiceNode,
   DialogueDocument,
   DialogueNode,
@@ -99,7 +98,6 @@ const DialogueNodeInspectorSectionShell: React.FC<{
 
 interface LineSectionProps extends BaseSectionProps {
   node: Extract<DialogueNode, { type: 'line' }>;
-  characters: Character[];
   duplicateMsgKeys: Set<string>;
   updateSelectedNode: (updater: (node: DialogueNode) => DialogueNode) => void;
 }
@@ -107,7 +105,6 @@ interface LineSectionProps extends BaseSectionProps {
 export const DialogueLineInspectorSection: React.FC<LineSectionProps> = ({
   selectedDialogue,
   node,
-  characters,
   duplicateMsgKeys,
   updateSelectedNode,
   renameNode,
@@ -125,30 +122,17 @@ export const DialogueLineInspectorSection: React.FC<LineSectionProps> = ({
   >
     <FormControl>
       <FieldLabel>Speaker</FieldLabel>
-      <HStack spacing={1}>
-        <Select
-          size="xs"
-          value={node.speaker ?? ''}
-          onChange={(event) => {
-            const characterId = event.target.value || undefined;
-            updateSelectedNode((current) => {
-              if (current.type !== 'line') return current;
-              return { ...current, speaker: characterId };
-            });
-          }}
-        >
-          <option value="">Narrator</option>
-          {characters.map((character) => (
-            <option key={character.id} value={character.id}>
-              {character.name}
-            </option>
-          ))}
-        </Select>
-        <OpenResourceButton
-          resource={node.speaker ? { type: 'character', id: node.speaker } : null}
-          label="Open speaker"
-        />
-      </HStack>
+      <ResourceReferenceSelect
+        type="character"
+        aria-label="Speaker"
+        value={node.speaker ?? ''}
+        emptyLabel="Narrator"
+        onChange={(id) =>
+          updateSelectedNode((current) =>
+            current.type === 'line' ? { ...current, speaker: id || undefined } : current,
+          )
+        }
+      />
     </FormControl>
 
     <FormControl>
@@ -422,29 +406,20 @@ export const DialogueJumpInspectorSection: React.FC<JumpSectionProps> = ({
   >
     <FormControl>
       <FieldLabel>Target Dialogue</FieldLabel>
-      <Select
-        size="xs"
+      <ResourceReferenceSelect
+        type="dialogue"
+        aria-label="Target Dialogue"
         value={node.targetDialogueId ?? ''}
-        onChange={(event) =>
-          updateSelectedNode((current) => {
-            if (current.type !== 'jump') return current;
-            return {
-              ...current,
-              targetDialogueId: event.target.value || null,
-              targetNodeId: '',
-            };
-          })
+        emptyLabel="Current dialogue"
+        accepts={(id) => id !== selectedDialogue.id}
+        onChange={(id) =>
+          updateSelectedNode((current) =>
+            current.type === 'jump'
+              ? { ...current, targetDialogueId: id || null, targetNodeId: '' }
+              : current,
+          )
         }
-      >
-        <option value="">Current dialogue</option>
-        {Array.from(dialogues.values())
-          .filter((dialogue) => dialogue.id !== selectedDialogue.id)
-          .map((dialogue) => (
-            <option key={dialogue.id} value={dialogue.id}>
-              {dialogue.name}
-            </option>
-          ))}
-      </Select>
+      />
     </FormControl>
 
     <FormControl>

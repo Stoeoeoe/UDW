@@ -37,6 +37,7 @@ export function validateMapRelief(relief: MapRelief, width: number, height: numb
     !Array.isArray(relief.levelCells) ||
     relief.levelCells.length !== count * CELLS_PER_TILE ** 2 ||
     (relief.cliffTypes && relief.cliffTypes.length !== relief.levelCells.length) ||
+    (relief.cliffLedges && relief.cliffLedges.length !== relief.levelCells.length) ||
     !Array.isArray(relief.slopes) ||
     relief.slopes.length !== count ||
     !Array.isArray(relief.ladders)
@@ -117,6 +118,37 @@ export function accessTiles(relief: Pick<MapRelief, 'slopes' | 'ladders'>, width
   return tiles;
 }
 
+function forEachBrushCell(
+  relief: MapRelief,
+  width: number,
+  height: number,
+  from: BrushPoint,
+  to: BrushPoint,
+  radius: number,
+  water: Uint8Array | undefined,
+  visit: (cell: number) => void,
+) {
+  const [cellsWide, cellsHigh] = [width * CELLS_PER_TILE, height * CELLS_PER_TILE];
+  const reach = (radius + 0.5) * CELLS_PER_TILE;
+  // In cells from the north-west, as they are stored.
+  const inCells = ({ x, north }: BrushPoint) => [x * CELLS_PER_TILE, (height - north) * CELLS_PER_TILE];
+  const [[ax, ay], [bx, by]] = [inCells(from), inCells(to)];
+  const [dx, dy] = [bx - ax, by - ay];
+  const squared = dx * dx + dy * dy;
+  const kept = accessTiles(relief, width);
+  for (let row = Math.max(Math.floor(Math.min(ay, by) - reach), 0); row <= Math.min(Math.max(ay, by) + reach, cellsHigh - 1); row++) {
+    const north = height - 1 - Math.floor(row / CELLS_PER_TILE);
+    for (let column = Math.max(Math.floor(Math.min(ax, bx) - reach), 0); column <= Math.min(Math.max(ax, bx) + reach, cellsWide - 1); column++) {
+      const cell = row * cellsWide + column;
+      if (relief.levelCells[cell] < 0 || water?.[(cellsHigh - 1 - row) * cellsWide + column]) continue;
+      const along = squared ? Math.min(Math.max(((column + 0.5 - ax) * dx + (row + 0.5 - ay) * dy) / squared, 0), 1) : 0;
+      if (Math.hypot(column + 0.5 - ax - along * dx, row + 0.5 - ay - along * dy) > reach) continue;
+      if (kept.has(north * width + Math.floor(column / CELLS_PER_TILE))) continue;
+      visit(cell);
+    }
+  }
+}
+
 /**
  * Sets the level of every ground cell within the round brush's reach of the way from `from` to `to`, `radius` tiles
  * round the tile it stands on, so at least one tile wide. It leaves the sea, the tiles of ramps and ladders, and the
@@ -134,40 +166,56 @@ export function paintElevation(
   water?: Uint8Array,
   cliffType = '',
 ) {
-  const [cellsWide, cellsHigh] = [width * CELLS_PER_TILE, height * CELLS_PER_TILE];
-  const reach = (radius + 0.5) * CELLS_PER_TILE;
-  // In cells from the north-west, as they are stored.
-  const inCells = ({ x, north }: BrushPoint) => [x * CELLS_PER_TILE, (height - north) * CELLS_PER_TILE];
-  const [[ax, ay], [bx, by]] = [inCells(from), inCells(to)];
-  const [dx, dy] = [bx - ax, by - ay];
-  const squared = dx * dx + dy * dy;
-  const kept = accessTiles(relief, width);
+  const cellCount = width * height * CELLS_PER_TILE ** 2;
   const type = level > 0 ? cliffType : '';
   let cells: number[] | undefined;
   let types: string[] | undefined;
-  for (let row = Math.max(Math.floor(Math.min(ay, by) - reach), 0); row <= Math.min(Math.max(ay, by) + reach, cellsHigh - 1); row++) {
-    const north = height - 1 - Math.floor(row / CELLS_PER_TILE);
-    for (let column = Math.max(Math.floor(Math.min(ax, bx) - reach), 0); column <= Math.min(Math.max(ax, bx) + reach, cellsWide - 1); column++) {
-      const cell = row * cellsWide + column;
-      const own = relief.levelCells[cell];
-      const retype = (relief.cliffTypes?.[cell] ?? '') !== type;
-      if (own < 0 || (own === level && !retype) || water?.[(cellsHigh - 1 - row) * cellsWide + column]) continue;
-      const along = squared ? Math.min(Math.max(((column + 0.5 - ax) * dx + (row + 0.5 - ay) * dy) / squared, 0), 1) : 0;
-      if (Math.hypot(column + 0.5 - ax - along * dx, row + 0.5 - ay - along * dy) > reach) continue;
-      if (kept.has(north * width + Math.floor(column / CELLS_PER_TILE))) continue;
-      if (own !== level) {
-        cells ??= relief.levelCells.slice();
-        cells[cell] = level;
-      }
-      if (retype) {
-        types ??= relief.cliffTypes?.slice() ?? new Array<string>(cellsWide * cellsHigh).fill('');
-        types[cell] = type;
-      }
+  let ledges: boolean[] | undefined;
+  forEachBrushCell(relief, width, height, from, to, radius, water, (cell) => {
+    const own = relief.levelCells[cell];
+    const retype = (relief.cliffTypes?.[cell] ?? '') !== type;
+    const clearLedge = level <= 0 && !!(relief.cliffLedges?.[cell]);
+    if (own === level && !retype && !clearLedge) return;
+    if (own !== level) {
+      cells ??= relief.levelCells.slice();
+      cells[cell] = level;
     }
-  }
+    if (retype) {
+      types ??= relief.cliffTypes?.slice() ?? new Array<string>(cellCount).fill('');
+      types[cell] = type;
+    }
+    if (clearLedge) {
+      ledges ??= relief.cliffLedges!.slice();
+      ledges[cell] = false;
+    }
+  });
   if (cells) relief.levelCells = cells;
   if (types) relief.cliffTypes = types;
-  return !!cells || !!types;
+  if (ledges) relief.cliffLedges = ledges;
+  return !!cells || !!types || !!ledges;
+}
+
+/** Marks or erases pull-up ledges on raised ground cells (`level > 0`) within the round brush's reach. */
+export function paintCliffLedges(
+  relief: MapRelief,
+  width: number,
+  height: number,
+  from: BrushPoint,
+  to: BrushPoint,
+  radius: number,
+  enabled: boolean,
+  water?: Uint8Array,
+) {
+  const cellCount = width * height * CELLS_PER_TILE ** 2;
+  let ledges: boolean[] | undefined;
+  forEachBrushCell(relief, width, height, from, to, radius, water, (cell) => {
+    const mark = enabled && relief.levelCells[cell] > 0;
+    if (!!(relief.cliffLedges?.[cell]) === mark) return;
+    ledges ??= relief.cliffLedges?.slice() ?? new Array<boolean>(cellCount).fill(false);
+    ledges[cell] = mark;
+  });
+  if (ledges) relief.cliffLedges = ledges;
+  return !!ledges;
 }
 
 /** Gives all of each tile's cells one level: a ramp or a ladder stands on whole tiles. */
@@ -176,9 +224,11 @@ function evenTiles(relief: MapRelief, width: number, tiles: readonly (readonly [
   const cells = relief.levelCells.slice();
   for (const [tile, level] of tiles) for (const at of tileCells(width, height, tile)) cells[at] = level;
   relief.levelCells = cells;
-  // Ground brought down to 0 has no cliffs, so no type.
+  // Ground brought down to 0 has no cliffs, so no type or ledge.
   if (relief.cliffTypes?.some((type, at) => type && cells[at] <= 0))
     relief.cliffTypes = relief.cliffTypes.map((type, at) => (cells[at] > 0 ? type : ''));
+  if (relief.cliffLedges?.some((ledge, at) => ledge && cells[at] <= 0))
+    relief.cliffLedges = relief.cliffLedges.map((ledge, at) => (cells[at] > 0 && ledge));
 }
 
 /** Adds a ladder where it fits. */

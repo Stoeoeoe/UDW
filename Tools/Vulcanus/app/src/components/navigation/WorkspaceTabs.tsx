@@ -77,14 +77,13 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
   return (
     <HStack
       spacing={1}
-      px={2}
-      py={1}
-      bg="editorHeaderBg"
-      borderBottom="1px"
-      borderColor="editorShellBorder"
+      flex={1}
+      minW={0}
       overflowX="auto"
       overflowY="hidden"
       align="stretch"
+      sx={{ scrollbarWidth: 'none' }}
+      onWheel={(event) => { event.currentTarget.scrollLeft += event.deltaY; }}
     >
       {tabs.map((tab) => {
         const isActive = tab.id === activeTabId;
@@ -93,12 +92,13 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
         return (
           <Tooltip key={tab.id} label={tab.document.label} hasArrow openDelay={300}>
             <HStack
-              spacing={2}
-              px={2.5}
-              h="8"
+              spacing={1.5}
+              pl={2}
+              pr={0.5}
+              h="6"
               minW="0"
-              maxW="280px"
-              borderRadius="md"
+              maxW="220px"
+              borderRadius="sm"
               borderWidth="1px"
               borderColor={isActive ? 'blue.500' : 'editorShellBorder'}
               bg={isActive ? 'editorPanelBg' : 'editorSidebarBg'}
@@ -154,9 +154,9 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
               draggable
               title={tab.document.label}
             >
-              <Icon as={IconComponent} boxSize={3.5} />
+              <Icon as={IconComponent} boxSize={3} />
               <Text
-                fontSize="sm"
+                fontSize="xs"
                 fontWeight={isActive ? 'semibold' : 'medium'}
                 fontStyle={tab.isPreview ? 'italic' : 'normal'}
                 noOfLines={1}
@@ -168,8 +168,10 @@ const WorkspaceTabsView: React.FC<WorkspaceTabsProps> = ({
               <Tooltip label="Close tab" hasArrow>
                 <IconButton
                   aria-label={`Close ${tab.document.label}`}
-                  icon={<CloseIcon boxSize={2.5} />}
+                  icon={<CloseIcon boxSize={2} />}
                   size="xs"
+                  h={5}
+                  minW={5}
                   variant="ghost"
                   color="inherit"
                   _hover={{ bg: 'editorHoverBg' }}

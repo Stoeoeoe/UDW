@@ -1,0 +1,89 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:rack-table",
+  "name": "Rack table",
+  "tags": [
+    "table",
+    "furniture",
+    "dining"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 610
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 611
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "tileIndex": 612
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 642
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 643
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "tileIndex": 644
+    }
+  ],
+  "furnishing": {
+    "stance": "free",
+    "slots": [
+      {
+        "id": "west",
+        "tag": "stool",
+        "kind": "beside",
+        "x": 6,
+        "y": 30,
+        "chance": 0.7
+      },
+      {
+        "id": "east",
+        "tag": "stool",
+        "kind": "beside",
+        "x": 50,
+        "y": 30,
+        "chance": 0.7
+      },
+      {
+        "id": "top-left",
+        "tag": "tabletop",
+        "kind": "on",
+        "x": 20,
+        "y": 18,
+        "chance": 0.7
+      },
+      {
+        "id": "top-right",
+        "tag": "tabletop",
+        "kind": "on",
+        "x": 31,
+        "y": 18,
+        "chance": 0.5
+      },
+      {
+        "id": "rug",
+        "tag": "table-rug",
+        "kind": "under",
+        "x": 24,
+        "y": 32,
+        "chance": 0.6
+      }
+    ]
+  }
+}

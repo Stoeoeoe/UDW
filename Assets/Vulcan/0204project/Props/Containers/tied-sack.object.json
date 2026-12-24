@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:tied-sack",
+  "name": "Tied sack",
+  "tags": [
+    "sack",
+    "container"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 542
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 574
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  }
+}

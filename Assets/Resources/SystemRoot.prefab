@@ -2200,6 +2200,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 534ff581a44c55f4692dada69963ac9c, type: 2}
     - {fileID: 11400000, guid: 534ff581a44c55f4692dada69963ac9c, type: 2}
     - {fileID: 11400000, guid: 534ff581a44c55f4692dada69963ac9c, type: 2}
+    startingHandItem: {fileID: 11400000, guid: 27215a4869f535c42a123dc055d9b259, type: 2}
     startingHomeLocation: {fileID: 447913706122126786, guid: 066d4a6a73f28c04ab723abbb0be2de3, type: 3}
     startingBedId: home_bed
     startingMoney: 100

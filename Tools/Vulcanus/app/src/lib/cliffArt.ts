@@ -3,7 +3,7 @@ import type { GroundArt } from './groundPaint';
 import type { MapRelief } from '../types/schema';
 import { CLIFF_PIXELS, CORNER_CALM, cliffLines, type CliffCorner, type CliffLine, type TileArea } from './cliffLine';
 import { fractalNoise, lattice } from './rockMesh';
-import { changedCliffTiles, cliffTypeAt } from './cliffTypes';
+import { changedCliffTiles, cliffLedgeAt, cliffTypeAt } from './cliffTypes';
 import { CELLS_PER_TILE } from './groundWeights';
 import type { RockType } from './rockTypes';
 
@@ -127,7 +127,14 @@ export function paintCliffSquare(
   rocks: CliffRocks,
 ): CliffPaint {
   return paintLines(cliffLines(width, height, relief, squareTiles(width, height, sx, sy, highest(relief))), sx, sy,
-    looks(width, height, relief, rocks), !!relief.cliffTypes);
+    looks(width, height, relief, rocks), !!relief.cliffTypes, ledgeTester(width, height, relief));
+}
+
+type LedgeAt = (x: number, north: number, nx: number, ny: number, top: number) => boolean;
+
+function ledgeTester(width: number, height: number, relief: MapRelief): LedgeAt {
+  return (x, north, nx, ny, top) =>
+    cliffLedgeAt(width, height, relief, x / CLIFF_PIXELS, north / CLIFF_PIXELS, nx, ny, top / CLIFF_PIXELS);
 }
 
 /** A screen square's cliffs as they are to be painted; `from` says all that the art depends on. */
@@ -161,6 +168,7 @@ export function cliffSquareSources(width: number, height: number, relief: MapRel
   const top = highest(relief);
   const style = JSON.stringify([...rocks].map(([id, { type, detail }]) => [id, type.outline, type.ramp, detailHash(detail)]));
   const lookAt = looks(width, height, relief, rocks);
+  const ledgeAt = ledgeTester(width, height, relief);
   const mixed = !!relief.cliffTypes;
   return (sx, sy) => {
     const area = squareTiles(width, height, sx, sy, top);
@@ -170,16 +178,23 @@ export function cliffSquareSources(width: number, height: number, relief: MapRel
     return { from, paint: () => {
       const place = `${width}x${height}:${sx},${sy}`;
       let known = lastPainted.get(place);
-      if (known?.from !== from) lastPainted.set(place, (known = { from, paint: paintLines(own, sx, sy, lookAt, mixed) }));
+      if (known?.from !== from) lastPainted.set(place, (known = { from, paint: paintLines(own, sx, sy, lookAt, mixed, ledgeAt) }));
       return known.paint;
     } };
   };
 }
 
 /** Paints the screen square from the lines of the tiles that can show in it. */
-function paintLines(lines: readonly CliffLine[], sx: number, sy: number, lookAt: LookAt, mixed: boolean): CliffPaint {
+function paintLines(
+  lines: readonly CliffLine[],
+  sx: number,
+  sy: number,
+  lookAt: LookAt,
+  mixed: boolean,
+  ledgeAt: LedgeAt,
+): CliffPaint {
   const canvas = new Canvas(sx * PIXELS - MARGIN, sy * PIXELS - MARGIN);
-  const samples = sampleLines(lines, lookAt, canvas);
+  const samples = sampleLines(lines, lookAt, canvas, ledgeAt);
   // The front first, so that what stands behind is found covered and costs nothing.
   for (const sample of [...samples].sort((a, b) => a.north - b.north)) if (canvas.beside(sample.x)) paintFace(canvas, sample, mixed ? lookAt : undefined);
   canvas.smooth();
@@ -202,6 +217,7 @@ interface Sample {
   seen: boolean;
   closing: boolean;
   ramp: boolean;
+  ledge: boolean;
   /** The nearest sharp bend of the line, its `along` in pixels. */
   corner: CliffCorner | null;
   /** The rock its lip is drawn as. */
@@ -223,7 +239,12 @@ const inSight = (line: CliffLine) => {
 };
 
 /** Points close together along the lines that can reach the canvas, each with the way the cliff faces there. */
-function sampleLines(lines: readonly CliffLine[], lookAt: LookAt, canvas: Canvas): Sample[] {
+function sampleLines(
+  lines: readonly CliffLine[],
+  lookAt: LookAt,
+  canvas: Canvas,
+  ledgeAt: LedgeAt,
+): Sample[] {
   const key = ({ x, north, top }: CliffLine[number]) => `${x},${north},${top}`;
   const hidden = new Set<string>();
   for (const line of lines) if (!inSight(line)) for (const point of line) hidden.add(key(point));
@@ -258,6 +279,7 @@ function sampleLines(lines: readonly CliffLine[], lookAt: LookAt, canvas: Canvas
         closing: seen && ((t * length < 1.2 && hidden.has(key(a))) || ((1 - t) * length < 1.2 && hidden.has(key(b)))),
         corner: near && Math.abs(along!) < CORNER_CALM * CLIFF_PIXELS ? { ...near, along: along! } : null,
         ramp: !!(a.ramp && b.ramp),
+        ledge: !(a.ramp && b.ramp) && ledgeAt(x, north, nx / norm, ny / norm, top),
         look: lookAt(x - (ny / norm) * aside, north + (nx / norm) * aside, nx / norm, ny / norm, top),
       });
     }
@@ -447,6 +469,14 @@ function paintRim(canvas: Canvas, samples: readonly Sample[]) {
     const broken = random(block[0], block[1], 7201);
     const tone = broken < 0.2 ? 8 : broken < 0.75 ? 9 : 10;
     const at = (out: number) => [Math.floor(sample.x + nx * out), Math.floor(sample.north + sample.top + ny * out - 0.5)] as const;
+    if (sample.ledge && !sample.ramp) {
+      const along = Math.floor(sample.x * -ny + sample.north * nx);
+      const notch = ((along % 4) + 4) % 4 === 0;
+      const grip = notch ? 8 : 10;
+      lip(sample, ...at(0), grip);
+      lip(sample, ...at(sample.seen ? -1 : 1), grip);
+      continue;
+    }
     lip(sample, ...at(0), tone);
     // Wider here and there, and along the top of a face out of sight, where the lip is all there is to see.
     if (!sample.seen) {
@@ -787,12 +817,14 @@ export class CliffSquares {
 }
 
 /** The cliff types of the cells of an area, as they come: what of them a square there is painted from. */
-function typesIn(width: number, height: number, { cliffTypes }: MapRelief, [x0, y0, x1, y1]: TileArea): string {
-  if (!cliffTypes) return '';
+function typesIn(width: number, height: number, { cliffTypes, cliffLedges }: MapRelief, [x0, y0, x1, y1]: TileArea): string {
+  if (!cliffTypes && !cliffLedges) return '';
   let found = '';
   for (let row = (height - y1) * CELLS_PER_TILE; row < (height - y0) * CELLS_PER_TILE; row++)
-    for (let column = x0 * CELLS_PER_TILE; column < x1 * CELLS_PER_TILE; column++)
-      found += `${cliffTypes[row * width * CELLS_PER_TILE + column]},`;
+    for (let column = x0 * CELLS_PER_TILE; column < x1 * CELLS_PER_TILE; column++) {
+      const cell = row * width * CELLS_PER_TILE + column;
+      found += `${cliffTypes?.[cell] ?? ''}:${cliffLedges?.[cell] ? 1 : 0},`;
+    }
   return found;
 }
 

@@ -31,7 +31,8 @@ import type { RockType } from '../../../lib/rockTypes';
 import { isRockBrush, TEXELS_PER_TILE } from '../../../lib/rockHeights';
 import { mountainKeys, mountainShapes, pieceKeys, pieceShape, type RockShape } from '../../../lib/rockMountains';
 import { sketchRock, type RockSketch } from '../../../lib/rockSketch';
-import { compileRockShaders, RockBaker, type BakedRock } from './bakeRock';
+import { BackgroundRockBaker } from './backgroundRockBaker';
+import { compileRockShaders, type BakedRock } from './bakeRock';
 import { readSavedRock, saveGround, saveRock, takeSavedGround } from './savedPaint';
 import { useTerrainStore } from '../../../store/useTerrainStore';
 import { loadCliffRocks, loadGroundPalette } from '../../../lib/groundArt';
@@ -62,6 +63,7 @@ const BRUSH_TOOLS = new Set([
   'elevationVegetation',
   'elevationRamp',
   'elevationLadder',
+  'elevationLedge',
   'elevationErase',
   'waterBrush',
   'waterErase',
@@ -253,14 +255,26 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // The rock the cliffs are drawn as; a map and palette that name none keep plain walls.
   const defaultRock = defaultCliffType(terrainMap?.relief, terrainPalette);
   const cliffType = rockTypes?.find(({ id }) => id === defaultRock);
+  const biomes = useEditorStore((state) => state.biomes);
+  const seaColor = useMemo<readonly number[] | undefined>(() => {
+    const profile = terrainMap?.metadata?.oceanProfile;
+    if (typeof profile !== 'string' || !profile) return undefined;
+    const hex = biomes.find((biome) => biome.oceanProfile === profile)?.oceanColor;
+    if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return undefined;
+    return [
+      parseInt(hex.slice(1, 3), 16) / 255,
+      parseInt(hex.slice(3, 5), 16) / 255,
+      parseInt(hex.slice(5, 7), 16) / 255,
+    ];
+  }, [terrainMap?.metadata?.oceanProfile, biomes]);
   // Once the tops show the painted ground, the mesh's flat colours do not matter and ground painting leaves it alone.
   const groundArt = useRef(false);
   const chunks = useMemo(() => new MapGameChunks(), []);
   const meshes = useMemo(
-    () => (terrainMap ? chunks.update(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0], waterPaintRevision, groundArt.current) : null),
+    () => (terrainMap ? chunks.update(terrainMap, terrainTypes, tileSize, cliffType?.ramp[0], waterPaintRevision, groundArt.current, seaColor) : null),
     // The revision is read through the water bitmaps the mesh colours its water from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chunks, terrainMap, terrainTypes, tileSize, cliffType, waterPaintRevision],
+    [chunks, terrainMap, terrainTypes, tileSize, cliffType, waterPaintRevision, seaColor],
   );
 
   useEffect(() => {
@@ -386,6 +400,15 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   useEffect(() => {
     if (!map || !groundPalette || !ground.current || sketching || lookedUpMap !== map.id) return;
     const texturing = ground.current;
+    texturing.setOceanColor(
+      seaColor
+        ? [
+            Math.round(seaColor[0] * 255),
+            Math.round(seaColor[1] * 255),
+            Math.round(seaColor[2] * 255),
+          ]
+        : null,
+    );
     let next = 0;
     const failed = (error: unknown) => {
       console.error('The game view cannot paint the ground:', error);
@@ -443,7 +466,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     return () => clearTimeout(next);
     // The revision is read through the water bitmaps the ground's water comes from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, groundPalette, tileSize, waterPaintRevision, sketching, lookedUpMap]);
+  }, [map, groundPalette, tileSize, waterPaintRevision, sketching, lookedUpMap, seaColor]);
   useEffect(() => {
     if (!sketching || !terrainMap?.relief || !meshes || !ground.current) return;
     if (ground.current.sketchCoast(tileLevels(terrainMap.relief, terrainMap.width), meshes[0].groundColors)) view.current?.showGround(ground.current.texture);
@@ -493,11 +516,11 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
   // Each bake by the shape it shows. A rock whose surroundings changed keeps its old one until the new one is ready.
   const [baked, setBaked] = useState<ReadonlyMap<string, ShapeBake>>(new Map());
   const latestBaked = useRef(baked);
-  const baker = useMemo(() => new RockBaker(), []);
+  const baker = useMemo(() => new BackgroundRockBaker(), []);
   // After a map opened from its saved bakes, the first change is the first to bake.
   const hasRock = !!rock;
   useEffect(() => {
-    if (hasRock && rockShadersReady) void baker.prepare();
+    if (hasRock && rockShadersReady) baker.prepare();
   }, [hasRock, rockShadersReady, baker]);
   // Live cell overlay while the Veg brush is active: green = lush (2), coral red = cleared (0), untouched = transparent.
   useEffect(() => {
@@ -542,7 +565,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
     };
     const bakeChanged = async () => {
       for (const part of missing()) {
-        const result = await baker.bake(rock.part(part), rock, light);
+        const result = await baker.bake(rock.request(part), rock, light);
         if (!current) return disposeBakedRock(result);
         show([[part, result]]);
         saveRock(keys[part], shapes[part].types, result)
@@ -702,7 +725,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         editingElevation: layer?.kind === 'elevation' && layer.visible !== false && !layer.locked,
         elevationRadius: state.elevationRadius,
         elevationRampDirection: state.elevationRampDirection,
-        hoveredPoint: isRockBrush(state.activeTool) || state.activeTool === 'elevationBrush' ? state.hoveredWorldPosition : null,
+        hoveredPoint: isRockBrush(state.activeTool) || state.activeTool === 'elevationBrush' || state.activeTool === 'elevationLedge' ? state.hoveredWorldPosition : null,
         mountainRadius: state.mountainRadius,
         mountainHardness: state.mountainHardness,
         waterCursor: state.waterCursor,
@@ -791,6 +814,7 @@ export const MapGameView: React.FC<{ input: MapToolInput }> = ({ input }) => {
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         onReset={zoomToFit}
+        resetLabel="Fit"
       />
     </Box>
   );
@@ -1042,15 +1066,16 @@ class RockParts {
       ...pieceKeys(pieces, surface, light, ground, vegetation)];
   }
 
-  /** What `RockBaker` draws as the rock's painted surface. */
-  get rock() {
-    return this.surface;
-  }
-
-  part(number: number): { geometry: THREE.BufferGeometry; mountain?: number; piece?: BuiltRockPiece } {
-    if (number <= this.mountains) return { geometry: this.painted(number), mountain: number };
+  /** A part's geometry, to draw it live until it is baked. */
+  part(number: number): { geometry: THREE.BufferGeometry; piece?: BuiltRockPiece } {
+    if (number <= this.mountains) return { geometry: this.painted(number) };
     const piece = this.pieces[number - this.mountains - 1];
     return { geometry: piece.geometry, piece };
+  }
+
+  /** How the baker is asked for a part. */
+  request(number: number) {
+    return number <= this.mountains ? { mountain: number } : { piece: number - this.mountains - 1 };
   }
 
   /** The geometry of one mountain, or of all the painted rock. */
@@ -1603,10 +1628,18 @@ class GameViewRenderer {
     cb?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
   }
 
-  zoomBy(steps: number) {
+  /** The zoom some whole steps of a quarter tile away. From a fitted zoom between two steps, the first goes to the next step. */
+  private zoomed(steps: number) {
     const step = this.tileSize / 4;
+    const from = this.pixelsPerTile / step;
+    const to = (steps > 0 ? Math.floor(from) : Math.ceil(from)) + steps;
+    // A large map may be fitted below the smallest step; zooming out must not enlarge it.
+    return THREE.MathUtils.clamp(to * step, Math.min(step, this.pixelsPerTile), this.tileSize * 8);
+  }
+
+  zoomBy(steps: number) {
     this.fitted = false;
-    this.pixelsPerTile = THREE.MathUtils.clamp(this.pixelsPerTile + steps * step, step, this.tileSize * 8);
+    this.pixelsPerTile = this.zoomed(steps);
     this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
     this.render();
   }
@@ -1705,15 +1738,17 @@ class GameViewRenderer {
     canvas.remove();
   }
 
-  /** Shows the whole map, from the sea's edge to its highest top, at the largest whole zoom step that fits. */
+  /** Shows the whole map, from the sea's edge to its highest top, as large as fits in whole screen pixels per tile. */
   private fit() {
     const { clientWidth: width, clientHeight: height } = this.host;
     if (!this.map || width === 0 || height === 0) return;
-    const top = this.map.relief ? Math.max(0, ...tileLevels(this.map.relief, this.map.width)) : 0;
-    const screenHeight = this.map.height + top;
-    const step = this.tileSize / 4;
+    const { width: columns, height: rows, relief } = this.map;
+    // Only what rises past the map's north edge, its last row, needs room above it.
+    const top = relief ? tileLevels(relief, columns).reduce((most, level, tile) => Math.max(most, level - (rows - 1 - Math.floor(tile / columns))), 0) : 0;
+    const screenHeight = rows + top;
+    const pixels = window.devicePixelRatio;
     const fits = Math.min(width / this.map.width, height / screenHeight);
-    this.pixelsPerTile = Math.max(step, Math.floor(fits / step) * step);
+    this.pixelsPerTile = Math.max(1, Math.floor(fits * pixels)) / pixels;
     this.focus.set(this.map.width / 2, screenHeight / 2);
     this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
   }
@@ -2136,9 +2171,8 @@ class GameViewRenderer {
       bounds.height / 2 - (event.clientY - bounds.top),
     );
     const before = this.pixelsPerTile;
-    const step = this.tileSize / 4;
     this.fitted = false;
-    this.pixelsPerTile = THREE.MathUtils.clamp(before + (event.deltaY < 0 ? step : -step), step, this.tileSize * 8);
+    this.pixelsPerTile = this.zoomed(event.deltaY < 0 ? 1 : -1);
     this.focus.addScaledVector(offset, 1 / before - 1 / this.pixelsPerTile);
     this.onZoomChange?.(Math.round((this.pixelsPerTile / this.tileSize) * 100));
     this.render();
@@ -2163,7 +2197,7 @@ class GameViewRenderer {
       const state = useEditorStore.getState();
       if (isRockBrush(state.activeTool)) {
         state.setMountainRadius(state.mountainRadius + delta * 0.5);
-      } else if (state.activeTool === 'elevationBrush') {
+      } else if (state.activeTool === 'elevationBrush' || state.activeTool === 'elevationLedge') {
         state.setElevationRadius(state.elevationRadius + delta);
       } else if (state.activeTool === 'terrain') {
         state.setBrushSize(state.brushSize + delta);

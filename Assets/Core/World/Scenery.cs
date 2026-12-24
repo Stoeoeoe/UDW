@@ -149,34 +149,6 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Walls around the land a character could reach by dropping or jumping but never walk out of again: along every
-        /// tile border between the walkable area (<see cref="WalkableArea"/>) and land outside it. Blocked tiles (water,
-        /// trees, houses) have their own collision and get no wall.
-        /// </summary>
-        public void CreateEnclosure(HashSet<Vector2Int> walkable, IReadOnlyCollection<Vector2Int> blocked)
-        {
-            const int scale = TerrainHeightField.TexelsPerTile / CollisionCell;
-            var closed = new HashSet<Vector2Int>(blocked);
-            bool OutOfReach(Vector2Int tile) =>
-                tile.x >= 0 && tile.y >= 0 && tile.x < _maps.Width && tile.y < _maps.Height
-                && !walkable.Contains(tile) && !closed.Contains(tile);
-            var segments = new List<(Vector2Int a, Vector2Int b)>();
-            foreach (var tile in walkable)
-            {
-                var corner = tile * scale;
-                if (OutOfReach(tile + Vector2Int.left)) segments.Add((corner, corner + Vector2Int.up * scale));
-                if (OutOfReach(tile + Vector2Int.right)) segments.Add((corner + Vector2Int.right * scale, corner + Vector2Int.one * scale));
-                if (OutOfReach(tile + Vector2Int.down)) segments.Add((corner, corner + Vector2Int.right * scale));
-                if (OutOfReach(tile + Vector2Int.up)) segments.Add((corner + Vector2Int.up * scale, corner + Vector2Int.one * scale));
-            }
-
-            var collision = new GameObject("Enclosure");
-            collision.transform.SetParent(_parent, false);
-            collision.transform.position = Origin;
-            AddPolylines(collision, segments);
-        }
-
-        /// <summary>
         /// Collision along the drawn shore, where ground at or above <see cref="SeaLevel"/> meets ground below it, so
         /// nothing walks or drops into the water. It follows the smoothed outline in steps of one collision cell, like
         /// the cliffs, rather than the tile borders, which the rounded shore crosses.
@@ -191,14 +163,14 @@ namespace Core.World
         }
 
         /// <summary>
-        /// Adds blockers in map coordinates under the physical terrain root. Shore, rock and enclosure walls use the same paths
+        /// Adds blockers in map coordinates under the physical terrain root. Shore and rock walls use the same paths
         /// as their 2D counterparts; ponds and trees use their gameplay tile footprints.
         /// </summary>
         public void CreateBlockers(Transform parent, TerrainHeightField heights,
             IEnumerable<Vector2Int> trees, IEnumerable<Vector2Int> water)
         {
             float bottom = -1, top = heights.TopLevel + 2;
-            foreach (var name in new[] { "Shore collision", "Rock collision", "Enclosure" })
+            foreach (var name in new[] { "Shore collision", "Rock collision" })
             {
                 // A map without sea has no shore, one without rock no rock outline.
                 var source = _parent.Find(name);

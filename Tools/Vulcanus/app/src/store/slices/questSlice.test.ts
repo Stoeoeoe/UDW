@@ -139,8 +139,8 @@ describe('quest saving', () => {
           project: { id: 'example', name: 'Example', idPrefix: 'base' },
           projectPath: 'C:/GameDev/UrdewValley/Assets/Vulcan/0204project',
         };
-      if (channel === 'app:fs-read-dir')
-        return [{ filename: 'Festival Story.quest.json', data: quest }];
+      if (channel === 'app:fs-read-documents')
+        return [{ path: 'Stories/Festival Story.quest.json', data: quest }];
       if (channel === 'app:fs-write-json') writes.push(payload!);
     });
     Object.assign(window, { ipcRenderer: { invoke } });

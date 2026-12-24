@@ -18,7 +18,7 @@ export const AppShell: React.FC<AppShellProps> = ({ topBar, workspace, status })
     userSelect="none"
   >
     <Box
-      h="10"
+      h="8"
       borderBottom="1px"
       borderColor="editorShellBorder"
       bg="editorPanelBg"

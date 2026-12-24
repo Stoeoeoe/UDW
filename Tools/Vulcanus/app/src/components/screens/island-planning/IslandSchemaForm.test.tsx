@@ -7,7 +7,7 @@ import { islandSpecificationSchema, type ElementRequest } from '../../../lib/isl
 import { IslandRequestForm } from './IslandSchemaForm';
 
 it('edits and removes scenery in the Wilderness Island forage inspector', () => {
-  const file = '../../../Assets/Vulcan/0204project/island-specifications/wilderness-island.island-specification.json';
+  const file = '../../../Assets/Vulcan/0204project/Islands/Wilderness/wilderness-island.island-specification.json';
   const specification = islandSpecificationSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
   const forage = specification.intent.requests.find(({ id }) => id === 'forage')!;
   const onEdit = (request: ElementRequest) => {

@@ -1,0 +1,211 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 069281b9576475c448c413f7f62f0c98, type: 3}
+  m_Name: HadesTestCharacter_Animations
+  m_EditorClassIdentifier: Assembly-CSharp::Character.Animations.MemaoAnimationLibrary
+  clips:
+  - name: Idle_D
+    clip: {fileID: 7400000, guid: de1b4a1bbe286644da26c87c9958db92, type: 2}
+  - name: Idle_U
+    clip: {fileID: 7400000, guid: a57308cf8ce32834d8c2a194447b61b9, type: 2}
+  - name: Idle_L
+    clip: {fileID: 7400000, guid: 9e20d66b294bc3947918c136a569d0fa, type: 2}
+  - name: Idle_R
+    clip: {fileID: 7400000, guid: bed452d6c6d3c894a94be5375cbafecc, type: 2}
+  - name: Walk_D
+    clip: {fileID: 7400000, guid: 80892e4a83c8ae54d941fc0a4af50fe7, type: 2}
+  - name: Walk_U
+    clip: {fileID: 7400000, guid: 35aeaa96cc4574b4785549e9ef1be1f9, type: 2}
+  - name: Walk_L
+    clip: {fileID: 7400000, guid: f3d0154bd24d62c49b8fe710497f1316, type: 2}
+  - name: Walk_R
+    clip: {fileID: 7400000, guid: cc800a4a3c0e24e41a32b0fd98971a33, type: 2}
+  - name: Run_D
+    clip: {fileID: 7400000, guid: 65257c55cd44542478f12b5f73e9520f, type: 2}
+  - name: Run_U
+    clip: {fileID: 7400000, guid: f768fd5ddc5298048804410ee4d5f419, type: 2}
+  - name: Run_L
+    clip: {fileID: 7400000, guid: 451e4dacbb2686343b0e55c81ee88965, type: 2}
+  - name: Run_R
+    clip: {fileID: 7400000, guid: 72a49d47d295b564eb45531a34b3f88d, type: 2}
+  - name: Pickup_D
+    clip: {fileID: 7400000, guid: 79dc2cd3cf8a61b4aa25f82a59d08b15, type: 2}
+  - name: Pickup_U
+    clip: {fileID: 7400000, guid: 2e9402fa524f159458bde63c964dcc6f, type: 2}
+  - name: Pickup_L
+    clip: {fileID: 7400000, guid: b8d5b71d15928db4d8fb2a3afce2a95b, type: 2}
+  - name: Pickup_R
+    clip: {fileID: 7400000, guid: 44516e010134b0d42af8272568abb116, type: 2}
+  - name: Mine_D
+    clip: {fileID: 7400000, guid: 39e1a3ce8dc94784c802a8ddda424a0f, type: 2}
+  - name: Mine_U
+    clip: {fileID: 7400000, guid: 6466d5eac0215fa49b1a57c608b579ea, type: 2}
+  - name: Mine_L
+    clip: {fileID: 7400000, guid: 438131cc35ccfc54094eaa203236dd9c, type: 2}
+  - name: Mine_R
+    clip: {fileID: 7400000, guid: 8372bc5fbf28c4444a9e673f62968856, type: 2}
+  - name: Chop_D
+    clip: {fileID: 7400000, guid: 0496e2e28b1d1d94d94e46a4d3905ad9, type: 2}
+  - name: Chop_U
+    clip: {fileID: 7400000, guid: edb801883df7070438d33dca98161c65, type: 2}
+  - name: Chop_L
+    clip: {fileID: 7400000, guid: 04c6365081e89b943a79468ffb92e6bd, type: 2}
+  - name: Chop_R
+    clip: {fileID: 7400000, guid: 304ad0b388a1cd14c979e39a8ab04306, type: 2}
+  - name: Seed_D
+    clip: {fileID: 7400000, guid: 8f7135dee44171e40bf361188ea996b8, type: 2}
+  - name: Seed_U
+    clip: {fileID: 7400000, guid: 04f6ad25d25902f42a964b9f3000581e, type: 2}
+  - name: Seed_L
+    clip: {fileID: 7400000, guid: 2b23d259ece5e2d40b23f1b329a282f4, type: 2}
+  - name: Seed_R
+    clip: {fileID: 7400000, guid: e81c6eddb90ec63429f59192a8e913a0, type: 2}
+  - name: Water_D
+    clip: {fileID: 7400000, guid: 014b7200d53ae01498733dcba61d1447, type: 2}
+  - name: Water_U
+    clip: {fileID: 7400000, guid: 277f90f9d2adfca408569ce6760f7d13, type: 2}
+  - name: Water_L
+    clip: {fileID: 7400000, guid: 37208a8b0043c64419847d530c5cbd94, type: 2}
+  - name: Water_R
+    clip: {fileID: 7400000, guid: c591d4c1b88724642a76ce5db2109364, type: 2}
+  - name: Reap_D
+    clip: {fileID: 7400000, guid: 6b5d7f9e9b5508849beb4c3a80df564f, type: 2}
+  - name: Reap_U
+    clip: {fileID: 7400000, guid: 5bef05c40e4d67e4da97bf9275a4056d, type: 2}
+  - name: Reap_L
+    clip: {fileID: 7400000, guid: 58319823fe052d049b8c5fec20d84755, type: 2}
+  - name: Reap_R
+    clip: {fileID: 7400000, guid: 6cacf0595232270419a478831a998728, type: 2}
+  - name: Slash_D
+    clip: {fileID: 7400000, guid: 70427c9b89d95434c8d94d68827690e1, type: 2}
+  - name: Slash_U
+    clip: {fileID: 7400000, guid: e1e84543874ac014f94bc74db68107ee, type: 2}
+  - name: Slash_L
+    clip: {fileID: 7400000, guid: 47d020426780b394bbd5b8a4bfce7cb9, type: 2}
+  - name: Slash_R
+    clip: {fileID: 7400000, guid: cfd8a7f7e0d009e4da32e424c20b04be, type: 2}
+  - name: Hurt_D
+    clip: {fileID: 7400000, guid: 99aeb555200b8234b90f29417ae7e34b, type: 2}
+  - name: Hurt_U
+    clip: {fileID: 7400000, guid: e66601031fcb2b04babc4e19d160dc39, type: 2}
+  - name: Hurt_L
+    clip: {fileID: 7400000, guid: 1952241d50f89444f9d55db7ed78a2ab, type: 2}
+  - name: Hurt_R
+    clip: {fileID: 7400000, guid: a1f8b455cea57174d8cee36e110ab1d0, type: 2}
+  - name: Downed_D
+    clip: {fileID: 7400000, guid: 16290319a0b968a47a2948e70ad9045a, type: 2}
+  - name: Downed_U
+    clip: {fileID: 7400000, guid: d91dc98b051d14e458129b97b5e96e6d, type: 2}
+  - name: Downed_L
+    clip: {fileID: 7400000, guid: 7fb3597cd724a1240b86626409d4e326, type: 2}
+  - name: Downed_R
+    clip: {fileID: 7400000, guid: e74e71f58edb1b343b22150408101317, type: 2}
+  - name: Death_D
+    clip: {fileID: 7400000, guid: d86f2bf4dccea5e4885b10009fdca157, type: 2}
+  - name: Death_U
+    clip: {fileID: 7400000, guid: 85e2cb69cc8fd1244b0b054326877a79, type: 2}
+  - name: Death_L
+    clip: {fileID: 7400000, guid: 8d9cc79e500a9824699b6dedba8d8fb0, type: 2}
+  - name: Death_R
+    clip: {fileID: 7400000, guid: 4f923ca1c5f831b4aa376154ef6b0d3f, type: 2}
+  - name: Eat_D
+    clip: {fileID: 7400000, guid: fc5104959c519ce47a194d21cf5fe252, type: 2}
+  - name: Eat_U
+    clip: {fileID: 7400000, guid: d20eca652da51a64f92044077cdfd4de, type: 2}
+  - name: Eat_L
+    clip: {fileID: 7400000, guid: 91e434c0b3c4cb046885a503cb115a05, type: 2}
+  - name: Eat_R
+    clip: {fileID: 7400000, guid: 462c6c334f609124e8d9a71f733216a7, type: 2}
+  - name: Drink_D
+    clip: {fileID: 7400000, guid: d7b21c60c8d29d048bba9cbfeb103b6a, type: 2}
+  - name: Drink_U
+    clip: {fileID: 7400000, guid: 835079498a1dfac40922e9047d2efa06, type: 2}
+  - name: Drink_L
+    clip: {fileID: 7400000, guid: e77a432cd06725145bc0f382fdaacad0, type: 2}
+  - name: Drink_R
+    clip: {fileID: 7400000, guid: f971a7fccfaf02449bd23bfd5a933cf9, type: 2}
+  - name: Wave_D
+    clip: {fileID: 7400000, guid: 083b9f8ca7b1d4b42987dfd47e463dd0, type: 2}
+  - name: Wave_U
+    clip: {fileID: 7400000, guid: 598b6abd80bc44a45876962f14af763a, type: 2}
+  - name: Wave_L
+    clip: {fileID: 7400000, guid: d8d71dfea1a04a74db3167ce5d0ea79b, type: 2}
+  - name: Wave_R
+    clip: {fileID: 7400000, guid: 36500d35d060b0c4fa9c759df90d3e3e, type: 2}
+  - name: Laugh_D
+    clip: {fileID: 7400000, guid: 9c41f9b51b05fc64e81678236f73d0e6, type: 2}
+  - name: Laugh_U
+    clip: {fileID: 7400000, guid: a822e918ba2d9424195ccc543e2135cc, type: 2}
+  - name: Laugh_L
+    clip: {fileID: 7400000, guid: 3e31235ba7a4da8439da39b15cbffed0, type: 2}
+  - name: Laugh_R
+    clip: {fileID: 7400000, guid: 897227a81705ac341ad3a30c6d071216, type: 2}
+  - name: Shrug_D
+    clip: {fileID: 7400000, guid: b523e530198d25b45800fec4a33881f4, type: 2}
+  - name: Shrug_U
+    clip: {fileID: 7400000, guid: 82a33e9ac47751b4f8cae9e62ab6b930, type: 2}
+  - name: Shrug_L
+    clip: {fileID: 7400000, guid: 73c947f215e02404bbf169e2cfaa5a3b, type: 2}
+  - name: Shrug_R
+    clip: {fileID: 7400000, guid: 9f11f6e2abbdbd641b2488f0244df752, type: 2}
+  - name: Think_D
+    clip: {fileID: 7400000, guid: c7898a1b88753ff44a46306f09c18a2c, type: 2}
+  - name: Think_U
+    clip: {fileID: 7400000, guid: b516c01eaf1f35b46a18c7bdb55abe7b, type: 2}
+  - name: Think_L
+    clip: {fileID: 7400000, guid: 15b14f622c5eb084dad7bde6fb313b9e, type: 2}
+  - name: Think_R
+    clip: {fileID: 7400000, guid: a55f731dbd06a49448ec7d1565bac37d, type: 2}
+  - name: Sit_D
+    clip: {fileID: 7400000, guid: 84cdf7c64bfe8ed49b0777c79625fd4b, type: 2}
+  - name: Sit_U
+    clip: {fileID: 7400000, guid: 68d90a4a05fbaad43995a79c7ca74244, type: 2}
+  - name: Sit_L
+    clip: {fileID: 7400000, guid: f738c70221dc6834c8f2a76d30529fe3, type: 2}
+  - name: Sit_R
+    clip: {fileID: 7400000, guid: dd279f5f66c572b42910d58b54bb1112, type: 2}
+  - name: Read_D
+    clip: {fileID: 7400000, guid: 860482cf90a52cc44b8a6785ce32b718, type: 2}
+  - name: Read_U
+    clip: {fileID: 7400000, guid: be157d1e03faa8646af1c1aa4a9f507f, type: 2}
+  - name: Read_L
+    clip: {fileID: 7400000, guid: 7f6438d79caa9824c9591a67e2ca8212, type: 2}
+  - name: Read_R
+    clip: {fileID: 7400000, guid: dfbadebb897016746955f778b2a1202e, type: 2}
+  - name: Paint_L
+    clip: {fileID: 7400000, guid: bdad651874b48454c9de553938d86b34, type: 2}
+  - name: Paint_R
+    clip: {fileID: 7400000, guid: d0a53d7d9c8478e4a8699932b7aa23c8, type: 2}
+  - name: Land_D
+    clip: {fileID: 7400000, guid: a25547be6f074354aa6c7b5b662edb55, type: 2}
+  - name: Land_U
+    clip: {fileID: 7400000, guid: 04f4e37c2391d8843a178c8b3f765ffa, type: 2}
+  - name: Land_L
+    clip: {fileID: 7400000, guid: c93aa151413d8b94ca9f1d548e220e36, type: 2}
+  - name: Land_R
+    clip: {fileID: 7400000, guid: f9f0f61ac39c78d49bade90995b3a309, type: 2}
+  - name: LandLight_D
+    clip: {fileID: 7400000, guid: 01f49c99f741107438dabade46d5315c, type: 2}
+  - name: LandLight_U
+    clip: {fileID: 7400000, guid: 486680042fea4a44cac739097a60f672, type: 2}
+  - name: LandLight_L
+    clip: {fileID: 7400000, guid: a84257ed8a4852046b1bf340d3d11df2, type: 2}
+  - name: LandLight_R
+    clip: {fileID: 7400000, guid: 1b55bdefb495a2f47a140658f952a886, type: 2}
+  - name: Jumping_D
+    clip: {fileID: 7400000, guid: 714b01ccd7b3bd341aa4526ff70c5bc3, type: 2}
+  - name: Jumping_U
+    clip: {fileID: 7400000, guid: 625f5f25b5b401846a14885154e5ed69, type: 2}
+  - name: Jumping_L
+    clip: {fileID: 7400000, guid: 96ad24067e48a924586b6a13e17fcb40, type: 2}
+  - name: Jumping_R
+    clip: {fileID: 7400000, guid: d9f66d56d203cc04c8fe23c38be393c6, type: 2}

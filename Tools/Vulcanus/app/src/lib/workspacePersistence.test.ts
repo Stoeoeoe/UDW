@@ -92,7 +92,6 @@ describe('workspacePersistence', () => {
     persistWorkspaceSession(projectPath, {
       tabs,
       activeTabId: tabs[1].id,
-      expandedNodeIds: ['group:locations', 'group:tilesets'],
     });
     // Restarting the editor clears its session storage; the tabs must survive that.
     window.sessionStorage.clear();
@@ -105,7 +104,6 @@ describe('workspacePersistence', () => {
     expect(restored).not.toBeNull();
     expect(restored?.tabs.map((tab) => tab.id)).toEqual(['location:map-1', 'tileset:tileset-1']);
     expect(restored?.activeTabId).toBe('tileset:tileset-1');
-    expect(restored?.expandedNodeIds).toEqual(['group:locations', 'group:tilesets']);
     expect(restored?.tabs.every((tab) => !tab.isPreview)).toBe(true);
   });
 
@@ -136,7 +134,6 @@ describe('workspacePersistence', () => {
     persistWorkspaceSession(projectPath, {
       tabs,
       activeTabId: 'location:missing-map',
-      expandedNodeIds: [],
     });
 
     const restored = restoreWorkspaceSession(projectPath, {

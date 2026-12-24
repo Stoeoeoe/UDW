@@ -4,7 +4,7 @@ import { buildGrid, footprintEdges, footprintHeight, isFloor, isOpenAir, isWall,
 import { courtyardProblem, courtyardWalls, courtyardWallTurn, floorName, floorPlan, planSize, type FloorPlan } from './plan';
 import { findRegions, roomsByRegion } from './rooms';
 import { stairFlight, stairPlanIssues } from './stairs';
-import { initialKitAppearance, type KitAppearance, type MemberProfile } from './kitAppearance';
+import { appearanceSchema, initialKitAppearance, type KitAppearance, type MemberProfile } from './kitAppearance';
 import type { WallTint } from './wallAdornments';
 import { appendTrimBox, assembleExterior, exteriorProblems, ringOf } from './exterior';
 import type { BuildingMaterial } from './buildingMaterial';
@@ -734,6 +734,11 @@ function assembleFloor(building: Building, index: number, kit: ArchitectureKit, 
   if (lowerStairs && cutHeight !== undefined) pieces.push(stairsPiece(building, index - 1, kit, 'stairs_below'));
 
   return pieces.map((piece) => ({ ...piece, floor: index }));
+}
+
+/** A loaded kit with the look its kit document currently gives it, saved or not. */
+export function kitWithAppearance(kit: ArchitectureKit, appearance: KitAppearance | undefined): ArchitectureKit {
+  return appearance ? { ...kit, appearance: appearanceSchema.parse(appearance) } : kit;
 }
 
 /** One floor of the interior as the game camera shows it inside, with walls other than north walls cut down. */

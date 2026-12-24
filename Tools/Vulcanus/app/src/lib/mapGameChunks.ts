@@ -30,11 +30,14 @@ export class MapGameChunks {
 
   update(map: GameMap, terrainTypes: readonly TerrainType[], tileSize: number, cliffColor: string | undefined, waterRevision: number,
     /** Whether the painted ground is shown over the tops. */
-    painted = false): MapGameMesh[] {
+    painted = false,
+    /** Optional RGB override (0..1) for sea cells, e.g. from a biome's oceanColor. */
+    seaColor?: readonly number[]): MapGameMesh[] {
     const { width, height, relief } = map;
     const sea = relief ? tileLevels(relief, width).flatMap((level, tile) => (level < 0 ? [tile] : [])).join() : '';
     const water = map.layers.flatMap((layer) => (layer.kind === 'water' && layer.waterMask ? [maskId(layer.waterMask)] : [])).join();
-    const from = [map.id, width, height, water, terrainTypes, tileSize, cliffColor, waterRevision, sea, relief?.slopes, relief?.ladders];
+    const seaKey = seaColor ? seaColor.join(',') : '';
+    const from = [map.id, width, height, water, terrainTypes, tileSize, cliffColor, waterRevision, sea, relief?.slopes, relief?.ladders, seaKey];
     const same = from.every((part, at) => part === this.from[at]) && (painted || map.layers === this.layers) && !!this.levelCells && !!relief;
     if (same && this.levelCells === relief.levelCells) return this.chunks;
 
@@ -52,7 +55,7 @@ export class MapGameChunks {
           }
       stale = near;
     } else {
-      this.colors = cellColors(map, terrainTypes, tileSize);
+      this.colors = cellColors(map, terrainTypes, tileSize, seaColor);
       this.layers = map.layers;
     }
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorHistoryActions } from '../../layout/EditorHistoryActions';
@@ -29,10 +30,10 @@ const isDirty = () => useSaveStore.getState().saveUnits[unit]?.dirty ?? false;
 
 function renderEditor() {
   return render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <EditorHistoryActions />
       <ShopEditor />
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
 }
 
@@ -67,7 +68,7 @@ describe('ShopEditor', () => {
     renderEditor();
 
     expect(screen.getByDisplayValue('Market Stall')).toBeTruthy();
-    expect(screen.getByDisplayValue('base:broad_bean_seeds')).toBeTruthy();
+    expect(screen.getByText('Missing: base:broad_bean_seeds')).toBeTruthy();
     expect(screen.getByDisplayValue('15')).toBeTruthy();
   });
 

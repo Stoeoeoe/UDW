@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../../Schemas/character.schema.json",
+  "id": "base:road_bandit",
+  "name": "Road Bandit",
+  "walkSpeed": 2.5
+}

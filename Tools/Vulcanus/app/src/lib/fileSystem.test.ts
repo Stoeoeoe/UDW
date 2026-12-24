@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 describe('namespaced file persistence', () => {
-  function setup(entries: { filename: string; data: unknown }[] = []) {
+  function setup(entries: { path: string; data: unknown }[] = []) {
     const invoke = vi.fn(async (channel: string) => {
       if (channel === 'app:open-project')
         return {
@@ -14,7 +14,7 @@ describe('namespaced file persistence', () => {
           projectFilename: 'game.vproj',
           project: { id: 'game', idPrefix: 'base' },
         };
-      if (channel === 'app:fs-read-dir') return entries;
+      if (channel === 'app:fs-read-documents') return entries;
       return null;
     });
     vi.stubGlobal('window', { ipcRenderer: { invoke } });
@@ -24,7 +24,7 @@ describe('namespaced file persistence', () => {
   it('updates, reads and deletes namespaced resource files without duplicates', async () => {
     const { fs, invoke } = setup([
       {
-        filename: 'mycharacter.character.json',
+        path: 'somewhere/deep/mycharacter.character.json',
         data: {
           id: 'base:mycharacter',
           name: 'My Character',
@@ -39,10 +39,11 @@ describe('namespaced file persistence', () => {
     expect(invoke).toHaveBeenLastCalledWith(
       'app:fs-write-json',
       expect.objectContaining({
+        subDir: 'somewhere/deep',
         filename: 'mycharacter.character.json',
         data: expect.objectContaining({
           id: 'base:mycharacter',
-          $schema: '../../../../Schemas/character.schema.json',
+          $schema: '../../../../../Schemas/character.schema.json',
         }),
       }),
     );
@@ -61,13 +62,13 @@ describe('namespaced file persistence', () => {
       'app:fs-delete-json',
       expect.objectContaining({ subDir: 'maps/baked/island', filename: 'rock_7.png' }),
     );
-    expect(fs.resolveFilename('', 'game.vproj')).toBe('game.vproj');
+    expect(fs.resolvePath('', 'game.vproj')).toBe('game.vproj');
   });
 
   it('loads canonical dialogue files and preserves original filename casing on save', async () => {
     const { fs, invoke } = setup([
       {
-        filename: 'Intro.dialogue.json',
+        path: 'somewhere/deep/Intro.dialogue.json',
         data: {
           $schema: '../../../../../Schemas/dialogue.schema.json',
           id: 'base:intro',
@@ -85,10 +86,32 @@ describe('namespaced file persistence', () => {
     );
   });
 
+  it('saves, reads and deletes a moved resource where it now lies, with its sidecar and its schema path', async () => {
+    const { fs, invoke } = setup([{ path: 'quests/wine.quest.json', data: { id: 'base:wine', steps: [] } }]);
+    await fs.openProject();
+    await fs.loadAllQuests();
+    const moves = fs.resourceMoves([{ kind: 'quest', id: 'base:wine' }], 'Stories/Festival');
+    expect(moves).toEqual([
+      { from: 'quests/wine.quest.json', to: 'Stories/Festival/wine.quest.json', optional: true },
+      { from: 'quests/wine.i18n.json', to: 'Stories/Festival/wine.i18n.json', optional: true },
+    ]);
+    await fs.moveFiles(moves);
+    await fs.saveJson('quests', 'base:wine.i18n.json', { questId: 'base:wine' });
+    expect(invoke).toHaveBeenLastCalledWith('app:fs-write-json', expect.objectContaining({
+      subDir: 'Stories/Festival', filename: 'wine.i18n.json',
+      data: expect.objectContaining({ $schema: expect.stringMatching(/^\.\.\/\.\.\/.*quest-i18n\.schema\.json$/) }),
+    }));
+    await fs.moveFiles([{ from: 'Stories', to: 'Tales' }]);
+    expect(fs.resolvePath('quests', 'base:wine.quest.json')).toBe('Tales/Festival/wine.quest.json');
+    await fs.moveFiles([{ from: 'Tales', to: 'Stories' }]);
+    await fs.moveFiles(moves.map(({ from, to, optional }) => ({ from: to, to: from, optional })));
+    expect(fs.resolvePath('quests', 'base:wine.quest.json')).toBe('quests/wine.quest.json');
+  });
+
   it('rejects resource collisions rather than silently overwriting an entry', async () => {
     const { fs } = setup([
-      { filename: 'first.character.json', data: { id: 'base:mycharacter' } },
-      { filename: 'second.character.json', data: { id: 'base:mycharacter' } },
+      { path: 'somewhere/deep/first.character.json', data: { id: 'base:mycharacter' } },
+      { path: 'somewhere/deep/second.character.json', data: { id: 'base:mycharacter' } },
     ]);
     await fs.openProject();
     await expect(fs.loadAllCharacters()).rejects.toThrow('Duplicate ID');

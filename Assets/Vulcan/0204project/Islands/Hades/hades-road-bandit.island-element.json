@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../Schemas/island-element.schema.json",
+  "id": "base:hades-road-bandit",
+  "name": "Road Bandit",
+  "tags": ["enemy"],
+  "placement": {
+    "kind": "population",
+    "footprint": 1,
+    "clearance": 1,
+    "blocksWalking": false,
+    "asset": { "kind": "entity", "id": "base:road-bandit" }
+  }
+}

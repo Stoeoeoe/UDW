@@ -25,11 +25,28 @@ namespace Character
 
         protected override void InitializeCharacterState() => _playerStateManager.InitializeCharacter(this);
 
+        internal void TakeEnemyHit(int damage)
+        {
+            // A lost fight uses the existing pass-out and home recovery sequence, which requires living health.
+            if (damage >= Health.CurrentHealth)
+            {
+                Health.TakeDamage(Health.CurrentHealth - 1);
+                _overnight.EndDay(DayEndReason.PassedOut);
+                return;
+            }
+
+            Health.TakeDamage(damage);
+            PerformPrimaryAction.InterruptAction();
+            Animator.PlayNamedAction("Hurt");
+        }
+
         public override void ValidateConfiguration()
         {
             base.ValidateConfiguration();
             if (!PerformPrimaryAction)
                 throw new InvalidOperationException($"Main character '{name}' requires its primary action ability.");
+            Animator.AnimationLibrary.ValidateAction(UrCharacterAnimator.SwordSwingAnimation, oneShot: true);
+            Animator.AnimationLibrary.ValidateAction("Hurt", oneShot: true);
             if (!passOutAnimation)
                 throw new InvalidOperationException("The player requires its pass-out animation.");
             passOutAnimation.ValidateAsOneShot(Animator.AnimationLibrary);

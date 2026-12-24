@@ -36,6 +36,7 @@ export const documentPresentation: Record<
   'island-planning': { layout: 'canvas', icon: FiSun },
   'island-element': { layout: 'form', icon: FiHexagon },
   'island-specification': { layout: 'canvas', icon: FiSun },
+  biome: { layout: 'form', icon: FiLayers },
   plant: { layout: 'canvas', icon: FiLayers },
   'plant-element': { layout: 'form', icon: FiBox },
   tileset: { layout: 'canvas', icon: FiGrid },

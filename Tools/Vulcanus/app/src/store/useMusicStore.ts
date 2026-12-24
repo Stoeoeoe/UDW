@@ -45,7 +45,7 @@ interface MusicState {
 
 const saveUnit = (cueId: string) => `music:${cueId}`;
 
-/** Updates one cue's name in the explorer list without re-reading the disk. */
+/** Updates one cue's name in the cue list without re-reading the disk. */
 const withName = (cues: MusicCueSummary[], cueId: string, name: string | undefined) =>
   cues.map((cue) => (cue.id === cueId ? { ...cue, name: name ?? cueId } : cue));
 

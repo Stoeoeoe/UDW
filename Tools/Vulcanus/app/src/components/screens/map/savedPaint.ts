@@ -1,11 +1,10 @@
-import * as THREE from 'three';
 import type { GroundPalette } from '../../../lib/groundPaint';
 import type { MapGroundTexture, SavedGround } from '../../../lib/mapGroundTexture';
 import { digest, paintKey, readPaint, writePaint, type Content } from '../../../lib/paintCache';
 import { loadRockDetails, rockDetailContent } from '../../../lib/rockArt';
 import type { RockType } from '../../../lib/rockTypes';
 import type { Map as GameMap } from '../../../types/schema';
-import { bakedTexture, type BakedRock } from './bakeRock';
+import { bakedRock, type BakedRock } from './bakeRock';
 
 const paletteContents = new WeakMap<GroundPalette, Promise<string>>();
 
@@ -62,10 +61,7 @@ async function rockKey(key: string, types: readonly RockType[]) {
 export async function readSavedRock(key: string, types: readonly RockType[]): Promise<BakedRock | null> {
   const saved = await readPaint<SavedRock>(await rockKey(key, types));
   if (!saved) return null;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(saved.positions, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(saved.uvs, 2));
-  return { geometry, texture: bakedTexture(saved.pixels, saved.width, saved.height) };
+  return bakedRock(saved);
 }
 
 export async function saveRock(key: string, types: readonly RockType[], { geometry, texture }: BakedRock) {

@@ -28,7 +28,7 @@ export type WorkspaceDocument =
   | { kind: 'island-planning'; label: string; saveUnitId: 'island-planning' }
   | { kind: 'kit-global'; label: string; saveUnitId: 'kit-global' }
   | { kind: 'island-element'; elementId: string; label: string; saveUnitId: string }
-  | { kind: 'plant' | 'plant-element'; resourceId: string; label: string; saveUnitId: string }
+  | { kind: 'plant' | 'plant-element' | 'biome'; resourceId: string; label: string; saveUnitId: string }
   | { kind: 'island-specification'; specificationId: string; label: string; saveUnitId: string }
   | { kind: 'quest'; questId: string; label: string; saveUnitId: string }
   | { kind: 'object'; objectId: string; label: string; saveUnitId: string }
@@ -144,23 +144,6 @@ export interface WorkspaceTab {
 
 export type ResourceKind = EditorResourceTypeId;
 
-export interface WorkspaceTreeNode {
-  id: string;
-  kind: 'group' | 'branch' | 'leaf' | 'folder';
-  label: string;
-  icon?: string;
-  resourceIcon?:
-    | {
-        type: 'game-icon' | 'asset' | 'emoji';
-        value: string;
-      }
-    | undefined;
-  resourceKind?: ResourceKind;
-  document?: WorkspaceDocument;
-  children?: WorkspaceTreeNode[];
-  defaultExpanded?: boolean;
-}
-
 export interface LocationTabSession {
   activeVariationId: string | null;
   selectedLayerId: string | null;
@@ -216,6 +199,7 @@ export interface WorkspaceProjectSnapshot {
   quests?: import('./quest').Quest[];
   objects?: import('./object').ObjectDefinition[];
   islandElements?: import('../lib/islandPlanningModel').IslandElementDefinition[];
+  biomes?: import('../lib/biomes').BiomeDefinition[];
   plants?: import('../lib/plants').Plant[];
   plantElements?: import('../lib/plants').PlantElement[];
   islandSpecifications?: import('../lib/islandPlanningModel').IslandSpecification[];
@@ -226,6 +210,5 @@ export interface WorkspaceProjectSnapshot {
   dialogues?: DialogueDocument[];
   cutscenes?: import('./cutscene').Cutscene[];
   cutsceneLabels?: Record<string, string>;
-  cutsceneFolders?: Record<string, string>;
   musicCues?: MusicCueSummary[];
 }

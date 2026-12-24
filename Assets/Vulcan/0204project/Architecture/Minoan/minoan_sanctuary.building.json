@@ -1,0 +1,160 @@
+{
+  "formatVersion": 1,
+  "id": "minoan:minoan_sanctuary",
+  "name": "Minoan Sanctuary Ruin",
+  "kit": "minoan:building_kit",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main_hall",
+        "x": 2,
+        "y": 2,
+        "width": 8,
+        "depth": 6,
+        "storeys": 1,
+        "height": 3.25,
+        "roof": {
+          "kind": "flat"
+        }
+      },
+      {
+        "id": "upper_shrine",
+        "x": 4,
+        "y": 1,
+        "width": 4,
+        "depth": 3,
+        "storeys": 2,
+        "height": 6.0,
+        "roof": {
+          "kind": "flat"
+        }
+      },
+      {
+        "id": "west_wing",
+        "x": 0,
+        "y": 4,
+        "width": 2,
+        "depth": 4,
+        "storeys": 1,
+        "height": 2.75,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 5,
+      "y": 7,
+      "side": "south",
+      "open": true
+    },
+    "windows": [
+      {
+        "id": "w_east",
+        "x": 8,
+        "y": 7,
+        "side": "south",
+        "size": "medium",
+        "bottom": 1.1
+      },
+      {
+        "id": "w_west",
+        "x": 3,
+        "y": 7,
+        "side": "south",
+        "size": "small",
+        "bottom": 1.25
+      },
+      {
+        "id": "w_upper",
+        "x": 5,
+        "y": 3,
+        "side": "south",
+        "size": "medium",
+        "bottom": 3.75,
+        "halfStep": true
+      }
+    ],
+    "features": [
+      {
+        "id": "portico",
+        "module": "minoan-portico",
+        "x": 4,
+        "y": 8
+      },
+      {
+        "id": "east_colonnade",
+        "module": "ruined-colonnade",
+        "x": 10,
+        "y": 7
+      },
+      {
+        "id": "ceiling_breach",
+        "module": "ceiling-hole-low",
+        "x": 6.5,
+        "y": 4.5
+      }
+    ]
+  },
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "sanctuary",
+          "at": {
+            "x": 8,
+            "y": 6
+          },
+          "name": "Sanctuary",
+          "floor": "minoan:gypsum_paving"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 8,
+          "y": 11
+        },
+        {
+          "id": "w_east",
+          "kind": "window",
+          "size": "medium",
+          "x": 12,
+          "y": 11
+        },
+        {
+          "id": "w_west",
+          "kind": "window",
+          "size": "small",
+          "x": 5,
+          "y": 11
+        }
+      ],
+      "footprint": [
+        {
+          "x": 3,
+          "y": 0,
+          "width": 12,
+          "depth": 12
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "width": 3,
+          "depth": 7,
+          "height": 2.75
+        }
+      ],
+      "height": 3.25
+    }
+  ],
+  "roof": {
+    "material": "minoan:earth_roof"
+  },
+  "tags": [
+    "luxurious"
+  ]
+}

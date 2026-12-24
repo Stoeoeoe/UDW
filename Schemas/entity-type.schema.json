@@ -13,6 +13,11 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Free search tags for Vulcanus; the game ignores them."
+    },
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*:[a-z0-9](?:[a-z0-9_.-]*[a-z0-9_-])?$"

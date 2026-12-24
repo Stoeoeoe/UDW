@@ -31,6 +31,7 @@ import {
   type ResourceDocuments,
 } from '../../../lib/resourceRegistry';
 import { DEFAULT_ID_PREFIX, qualifyResourceId } from '../../../lib/resourceIds';
+import { resolveIslandBiome } from '../../../lib/biomes';
 import {
   bakeIslandMap,
   selectQuickTestIslandTileset,
@@ -958,7 +959,10 @@ function ArchetypeDraftPreview({
     setBusy(true);
     setError('');
     try {
-      const specification = islandSpecificationSchema.parse(value);
+      const specification = resolveIslandBiome(
+        islandSpecificationSchema.parse(value),
+        useEditorStore.getState().biomes,
+      );
       const [candidate] = await generateRuns(specification, [resolveSeed(seed)]);
       setPreview({ candidate, inputs, requestedSeed: Number(seed) });
     } catch (failure) {

@@ -56,7 +56,7 @@ namespace Core.World.Editor
         public void ImportedYardReachesTheUpperTerraceThroughThePaintedNorthRamp()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/Vulcan/0204project/maps/authored-terrace.vmap");
+                "Assets/Vulcan/0204project/Tests/authored-terrace.vmap");
             Assert.That(prefab, Is.Not.Null);
             var map = prefab.GetComponent<VulcanusImportedMap>();
             var terrain = new MapTerrain(map, new IslandGround[]

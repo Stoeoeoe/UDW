@@ -11,8 +11,12 @@ const kit: BuildingKit = {
 };
 
 it('names every part by a key it reads back, and refuses keys no part has', () => {
-  const parts: KitPart[] = [{ view: 'interior-settings' }, { view: 'rooms' }, { view: 'room', room: 'hall' },
-    { view: 'room-rule', room: 'hall', rule: 'beds' }];
+  const parts: KitPart[] = [
+    { view: 'pieces' }, { view: 'piece', piece: 'doric_column' },
+    { view: 'modules' }, { view: 'module', module: 'portico' },
+    { view: 'interior-settings' }, { view: 'rooms' }, { view: 'room', room: 'hall' },
+    { view: 'room-rule', room: 'hall', rule: 'beds' },
+  ];
   for (const part of parts) expect(parseKitPartKey(kitPartKey(part))).toEqual(part);
   expect(parseKitPartKey('roof')).toBeUndefined();
   expect(parseKitPartKey('room:a:b:c')).toBeUndefined();
@@ -28,13 +32,19 @@ it('names parts live from the kit and shares the kit save unit', () => {
   });
 });
 
-it('lists Interior with its settings and room kinds, each holding its rules', () => {
-  const [interior] = kitPartNodes(kit);
+it('lists Interior with its settings and room kinds, each holding its rules, plus Modules and Pieces', () => {
+  const [interior, modules, pieces] = kitPartNodes(kit, {
+    status: 'ready',
+    kit: { geometry: [{ id: 'doric_column' }] } as never,
+  });
   expect(interior.document).toBeUndefined();
   expect(interior.children!.map(({ label }) => label)).toEqual(['Settings', 'Rooms']);
   const [hall] = interior.children![1].children!;
   expect(hall.label).toBe('Hall');
   expect(hall.children!.map(({ label, document }) => [label, document?.kind])).toEqual([['bed ×1–2', 'kit-part']]);
+  expect(modules.label).toBe('Modules');
+  expect(pieces.label).toBe('Pieces');
+  expect(pieces.children!.map(({ label, document }) => [label, document?.kind])).toEqual([['doric_column', 'kit-part']]);
 });
 
 it('adds and removes room kinds and rules under free IDs', () => {

@@ -11,6 +11,7 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
+import { resolveIslandBiome } from '../../../lib/biomes';
 import {
   bakeIslandMap,
   islandBakeSuggestedPalette,
@@ -69,7 +70,20 @@ export function IslandBakeMapDialog({
         .replace(/[^a-z0-9_-]+/g, '-')
         .replace(/^-+|-+$/g, '');
       const id = qualifyResourceId(localId, state.project.idPrefix);
-      const map = bakeIslandMap(candidate, {
+      const resolvedCandidate = {
+        ...candidate,
+        candidate: {
+          ...candidate.candidate,
+          provenance: {
+            ...candidate.candidate.provenance,
+            specification: resolveIslandBiome(
+              candidate.candidate.provenance.specification,
+              state.biomes,
+            ),
+          },
+        },
+      };
+      const map = bakeIslandMap(resolvedCandidate, {
         id,
         name,
         baseTileset,

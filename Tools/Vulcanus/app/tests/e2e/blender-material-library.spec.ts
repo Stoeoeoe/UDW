@@ -29,7 +29,7 @@ test('writes the saved material library as a Blender asset library and registers
   const project = test.info().outputPath('project');
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   await mkdir(path.join(project, 'assets/kits'), { recursive: true });
-  for (const folder of ['kits', 'materials', 'assets/kits/mediterranean'])
+  for (const folder of ['Architecture', 'materials', 'assets/kits/mediterranean'])
     await cp(path.join(source, folder), path.join(project, folder), { recursive: true });
   await copyFile(path.join(source, 'vulcan.vproj'), path.join(project, 'vulcan.vproj'));
   // Blender reads and writes its preferences and add-ons here instead of the user's own.

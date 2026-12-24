@@ -134,7 +134,6 @@ export interface EditorStore
   ) => import('../types/schema').DialogueDocument | null;
   undoDialogue: (dialogueId: string) => void;
   redoDialogue: (dialogueId: string) => void;
-  updateDialogueFolderPath: (dialogueId: string, folderPath: string) => Promise<void>;
 
   // Misc
   validate: () => ValidationError[];
@@ -650,18 +649,6 @@ export const useEditorStore = create<EditorStore>()(
               const latest = get().dialogues.get(dialogueId);
               if (latest) await saveDialogue(latest);
             });
-          },
-
-          updateDialogueFolderPath: async (dialogueId, folderPath) => {
-            let nextDialogue: import('../types/schema').DialogueDocument | null = null;
-            set((state) => {
-              const dialogue = state.dialogues.get(dialogueId);
-              if (!dialogue) return;
-              dialogue.folderPath = folderPath || undefined;
-              dialogue.updatedAt = new Date().toISOString();
-              nextDialogue = castDraft(dialogue);
-            });
-            if (nextDialogue) await saveDialogue(nextDialogue);
           },
         })),
       ),

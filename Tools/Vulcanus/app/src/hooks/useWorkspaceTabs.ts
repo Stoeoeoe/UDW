@@ -6,7 +6,7 @@ import { ensureDocumentSession } from '../lib/workspaceController';
 import { getSaveUnitStatus } from '../lib/saveManager';
 import { discardWorkspaceTabChanges } from '../lib/workspaceSaveActions';
 import { applyTabSession } from '../lib/workspaceController';
-import { WorkspaceDocument, WorkspaceTreeNode } from '../types/workspace';
+import { WorkspaceDocument } from '../types/workspace';
 
 export function useWorkspaceTabs() {
   const selectedEntityTypeId = useEditorStore((state) => state.selectedEntityTypeId);
@@ -28,19 +28,6 @@ export function useWorkspaceTabs() {
   const activeTab = React.useMemo(
     () => tabs.find((tab) => tab.id === activeTabId) ?? null,
     [activeTabId, tabs],
-  );
-
-  const handleOpenNode = React.useCallback(
-    (node: WorkspaceTreeNode, options?: { pin?: boolean }) => {
-      if (!node.document) return;
-      const tab = openDocument(node.document, {
-        preview: !options?.pin && supportsPreviewTab(node.document),
-        pin: options?.pin,
-      });
-      ensureDocumentSession(tab.document, tab.id);
-      activateTab(tab.id);
-    },
-    [activateTab, openDocument],
   );
 
   const handleOpenDocument = React.useCallback(
@@ -197,7 +184,6 @@ export function useWorkspaceTabs() {
     activateTab,
     pinTab,
     reorderTabs,
-    handleOpenNode,
     handleOpenDocument,
     handleCloseTab,
   };

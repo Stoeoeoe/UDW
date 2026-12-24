@@ -1,8 +1,9 @@
 import { ChakraProvider } from '@chakra-ui/react';
+import { ResourceCatalogProvider } from '../../../hooks/ResourceCatalog';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import manifest from '../../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
-import mediterranean from '../../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
+import mediterranean from '../../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/mediterranean.kit.json';
 import { theme } from '../../../theme';
 import { runEditorHistoryCommand, useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
@@ -51,6 +52,7 @@ beforeEach(() => {
   useWorkspaceStore.getState().resetWorkspace();
   useEditorStore.setState({
     projectPath: 'C:/project',
+    buildings: [],
     buildingKits: [document],
     materials: libraryMaterials,
     savedBuildingKits: { [document.id]: document },
@@ -71,18 +73,18 @@ afterEach(() => {
 
 const show = () =>
   render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <BuildingKitEditor kitId={document.id} />
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
 
 describe('3D kit editor', () => {
   it('opens a module from the searchable overview gallery', async () => {
     const appearance = appearanceSchema.parse(mediterranean.appearance);
     useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
-    render(<ChakraProvider theme={theme}>
+    render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
       <KitPartEditor kitId={document.id} part={{ view: 'modules' }} />
-    </ChakraProvider>);
+    </ResourceCatalogProvider></ChakraProvider>);
 
     expect(screen.getByRole('button', { name: /Belfry.*Enclosed/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Open \d/ }));
@@ -97,9 +99,9 @@ describe('3D kit editor', () => {
   it('browses rendered pieces by category and repeats the last choice', async () => {
     const appearance = appearanceSchema.parse(mediterranean.appearance);
     useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
-    render(<ChakraProvider theme={theme}>
+    render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
       <KitPartEditor kitId={document.id} part={{ view: 'module', module: 'portico' }} />
-    </ChakraProvider>);
+    </ResourceCatalogProvider></ChakraProvider>);
     const add = () => fireEvent.click(screen.getByRole('button', { name: 'Add piece' }));
     add();
     expect(screen.getByRole('button', { name: 'Move pediment (piece)' })).toBeInTheDocument();
@@ -121,15 +123,54 @@ describe('3D kit editor', () => {
     expect(screen.getByRole('button', { name: 'Move doric_column (piece-3)' })).toBeInTheDocument();
   });
 
+  it('links placed kit pieces to the piece subresource and removes them with an icon button', async () => {
+    const appearance = appearanceSchema.parse(mediterranean.appearance);
+    useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
+    const moduleView = render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
+      <KitPartEditor kitId={document.id} part={{ view: 'module', module: 'portico' }} />
+    </ResourceCatalogProvider></ChakraProvider>);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open piece doric_column in kit' })[0]);
+    expect(useWorkspaceStore.getState().activeTabId).toBe(`kit-part:${document.id}:piece:doric_column`);
+
+    fireEvent.click(moduleView.getByRole('button', { name: 'Remove piece left' }));
+    expect(moduleView.queryByRole('button', { name: 'Browse kit pieces for left' })).toBeNull();
+    moduleView.unmount();
+
+    const pieceView = render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
+      <KitPartEditor kitId={document.id} part={{ view: 'piece', piece: 'doric_column' }} />
+    </ResourceCatalogProvider></ChakraProvider>);
+    expect(pieceView.getByText('Preview: doric_column')).toBeInTheDocument();
+    fireEvent.click(pieceView.getByRole('button', { name: 'Portico' }));
+    expect(useWorkspaceStore.getState().activeTabId).toBe(`kit-part:${document.id}:module:portico`);
+    pieceView.unmount();
+
+    const piecesView = render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
+      <KitPartEditor kitId={document.id} part={{ view: 'pieces' }} />
+    </ResourceCatalogProvider></ChakraProvider>);
+    fireEvent.change(piecesView.getByRole('textbox', { name: 'Search pieces' }), { target: { value: 'door_surround_stone' } });
+    const card = piecesView.getByRole('button', { name: /door_surround_stone/ });
+    await waitFor(() => expect(card.querySelector('img')).toBeInTheDocument());
+    fireEvent.click(card);
+    expect(useWorkspaceStore.getState().activeTabId).toBe(`kit-part:${document.id}:piece:door_surround_stone`);
+    piecesView.unmount();
+
+    const boxedView = render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
+      <KitPartEditor kitId={document.id} part={{ view: 'piece', piece: 'door_surround_stone' }} />
+    </ResourceCatalogProvider></ChakraProvider>);
+    expect(boxedView.getByText('Stretch spans')).toBeInTheDocument();
+    expect(boxedView.getByLabelText('Stretch across from (pixels)')).toHaveValue(-8);
+  });
+
   it('undoes and redoes a portico piece drag as one step before applying the module', () => {
     const appearance = appearanceSchema.parse(mediterranean.appearance);
     useEditorStore.setState({ buildingKits: [{ ...document, appearance }] });
     const part = { view: 'module', module: 'portico' } as const;
     useWorkspaceStore.getState().openDocument(kitPartDocument({ ...document, appearance }, part));
-    render(<ChakraProvider theme={theme}>
+    render(<ChakraProvider theme={theme}><ResourceCatalogProvider>
       <EditorHistoryActions />
       <KitPartEditor kitId={document.id} part={part} />
-    </ChakraProvider>);
+    </ResourceCatalogProvider></ChakraProvider>);
 
     const plan = screen.getByRole('group', { name: 'Module piece plan' });
     Object.defineProperties(plan, { clientWidth: { value: 800 }, clientHeight: { value: 400 } });
@@ -177,7 +218,7 @@ describe('3D kit editor', () => {
 
   it('previews module edits before applying them to the kit history', async () => {
     const openPart = (part: import('../../../lib/buildings/kitParts').KitPart) =>
-      render(<ChakraProvider theme={theme}><KitPartEditor kitId={document.id} part={part} /></ChakraProvider>);
+      render(<ChakraProvider theme={theme}><ResourceCatalogProvider><KitPartEditor kitId={document.id} part={part} /></ResourceCatalogProvider></ChakraProvider>);
     const list = openPart({ view: 'modules' });
     fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
     expect(useWorkspaceStore.getState().activeTabId).toBe('kit-part:base:mediterranean:module:module');
@@ -383,7 +424,7 @@ describe('3D kit editor', () => {
   it("edits a boxed piece's stretch spans in the shared manifest and refuses one running backwards", async () => {
     const setPieceStretch = vi.spyOn(fileSystem, 'setPieceStretch').mockResolvedValue();
     try {
-      const { container } = render(<ChakraProvider theme={theme}><KitGlobalEditor /></ChakraProvider>);
+      const { container } = render(<ChakraProvider theme={theme}><ResourceCatalogProvider><KitGlobalEditor /></ResourceCatalogProvider></ChakraProvider>);
       fireEvent.change(container.querySelector('select[aria-label="Stretching piece"]')!,
         { target: { value: 'door_surround_stone' } });
       expect(container.querySelector('canvas[aria-label="door_surround_stone from the front"]')).toBeTruthy();

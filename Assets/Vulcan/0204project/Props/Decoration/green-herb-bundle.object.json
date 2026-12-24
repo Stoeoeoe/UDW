@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:green-herb-bundle",
+  "name": "Green herb bundle",
+  "tags": [
+    "herbs",
+    "decor",
+    "wall-decor",
+    "herbalist"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 757
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 789
+    }
+  ],
+  "furnishing": {
+    "stance": "wall-hung",
+    "hang": 10,
+    "weight": 0.25
+  }
+}

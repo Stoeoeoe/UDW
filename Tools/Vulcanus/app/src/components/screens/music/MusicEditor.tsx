@@ -17,7 +17,7 @@ import { SourceMidi } from './SourceMidi';
 export const MusicEditor: React.FC<{ cueId: string }> = ({ cueId }) => {
   const projectPath = useEditorStore((state) => state.projectPath);
   const cue = useMusicStore((state) => state.drafts[cueId]);
-  // A tab can outlive its cue, for example after it was deleted from the explorer.
+  // A tab can outlive its cue, for example after it was deleted from the content browser.
   const missing = useMusicStore((state) => state.loaded && !state.cues.some((c) => c.id === cueId));
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../../Schemas/biome.schema.json",
+  "id": "base:wilderness",
+  "name": "Wilderness",
+  "climate": "temperate",
+  "atmosphereIds": [
+    "base:temperate-meadow",
+    "base:coastal-gulls",
+    "base:fireflies"
+  ]
+}

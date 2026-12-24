@@ -20,13 +20,7 @@ export interface ToolbarProps {
 
 export const ToolbarShell: React.FC<StackProps> = ({ children, spacing = '1', ...props }) => (
   <HStack
-    bg="editorChromeBg"
-    p="1"
-    rounded="xl"
-    border="1px"
-    borderColor="editorBorderSubtle"
     spacing={spacing}
-    boxShadow="lg"
     {...props}
   >
     {children}
@@ -78,7 +72,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   items,
   activeId,
   onActivate,
-  size = 'sm',
+  size = 'xs',
   shellProps,
 }) => {
   // Group items by their group property

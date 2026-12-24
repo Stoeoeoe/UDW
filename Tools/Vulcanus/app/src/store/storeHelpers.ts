@@ -221,7 +221,7 @@ export const VALID_TOOLS_BY_KIND: Record<Layer['kind'], ToolType[]> = {
   metadata: ['stamp', 'erase', 'fill', 'select'],
   entity: ['entitySelect', 'entityPlace', 'entityDelete'],
   water: ['waterBrush', 'waterErase', 'waterFlow', 'waterFlowErase'],
-  elevation: ['elevationBrush', 'elevationMountain', 'elevationFlatten', 'elevationSetLevel', 'elevationSmooth', 'elevationVegetation', 'elevationPiece', 'elevationRamp', 'elevationLadder', 'elevationErase'],
+  elevation: ['elevationBrush', 'elevationMountain', 'elevationFlatten', 'elevationSetLevel', 'elevationSmooth', 'elevationVegetation', 'elevationPiece', 'elevationRamp', 'elevationLadder', 'elevationLedge', 'elevationErase'],
   building: ['buildingSelect', 'buildingPlace'],
   stamp: ['stampSelect', 'stampPlace'],
 };

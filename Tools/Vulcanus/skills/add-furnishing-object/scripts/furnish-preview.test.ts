@@ -10,19 +10,19 @@ import { floorPlan } from './plan';
 
 const env = (name: string) => process.env[name] ?? '';
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
-const resources = (folder: string, extension: string) =>
-  readdirSync(`${env('FURNISH_PROJECT')}/${folder}`).filter((name) => name.endsWith(extension))
-    .map((name) => read(`${env('FURNISH_PROJECT')}/${folder}/${name}`));
+const files = readdirSync(env('FURNISH_PROJECT'), { recursive: true }) as string[];
+const resources = (extension: string) =>
+  files.filter((name) => name.endsWith(extension)).map((name) => read(`${env('FURNISH_PROJECT')}/${name}`));
 
 test('furnish preview', () => {
   const project = env('FURNISH_PROJECT');
   const tileSize = read(`${project}/${readdirSync(project).find((name) => name.endsWith('.vproj'))}`).tileSize;
-  const tilesets = new Map(resources('tilesets', '.vts').map((tileset) => [tileset.id, tileset]));
-  const definitions = resources('objects', '.object.json');
+  const tilesets = new Map(resources('.vts').map((tileset) => [tileset.id, tileset]));
+  const definitions = resources('.object.json');
   const objects = furnishingObjects(definitions, (object, index) =>
     (tilesets.get(object.tilesetId)?.tiles[index]?.collision?.type ?? 'none') !== 'none', tileSize);
-  const kits = resources('kits', '.kit.json');
-  const buildings = resources('buildings', '.building.json');
+  const kits = resources('.kit.json');
+  const buildings = resources('.building.json');
   const kinds = process.env.FURNISH_KINDS ? JSON.parse(env('FURNISH_KINDS')) : {};
   const out = [];
   for (const id of env('FURNISH_BUILDINGS').split(',')) {

@@ -16,6 +16,7 @@ import { useEditorStore } from '../../../store/useEditorStore';
 import { validateShop } from '../../../store/slices/shopSlice';
 import { EmptyScreen } from '../common/EmptyScreen';
 import { CompactNumberInput, FieldStack, ReadOnlyIdField } from '../../common/Fields';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { FieldLabel } from '../../common/Typography.tsx';
 import type { ShopOffering, Shop } from '../../../types/schema';
 
@@ -38,8 +39,8 @@ export const ShopEditor: React.FC = () => {
       title={shops.length ? 'No Shop Selected' : 'No Shops'}
       description={
         shops.length
-          ? 'Select a shop from the explorer to edit what it sells.'
-          : 'Create a shop from the explorer to define a fixed list of items for sale.'
+          ? 'Select a shop from the content browser to edit what it sells.'
+          : 'Create a shop from the content browser to define a fixed list of items for sale.'
       }
     />
   );
@@ -48,9 +49,7 @@ export const ShopEditor: React.FC = () => {
 };
 
 const ShopDetail: React.FC<{ shop: Shop }> = ({ shop }) => {
-  const items = useEditorStore((state) => state.items);
   const updateShop = useEditorStore((state) => state.updateShop);
-  const itemIds = useMemo(() => items.map((item) => item.id), [items]);
 
   const errors = useMemo(() => validateShop(shop), [shop]);
   const repeated = useMemo(() => {
@@ -103,11 +102,6 @@ const ShopDetail: React.FC<{ shop: Shop }> = ({ shop }) => {
 
       <VStack align="stretch" spacing={3}>
         <FieldLabel>Items for sale</FieldLabel>
-        <datalist id="shop-item-ids">
-          {itemIds.map((id) => (
-            <option key={id} value={id} />
-          ))}
-        </datalist>
         {shop.offerings.length === 0 ? (
           <Text fontSize="sm" color="editorMutedText">
             This shop sells nothing yet.
@@ -115,13 +109,14 @@ const ShopDetail: React.FC<{ shop: Shop }> = ({ shop }) => {
         ) : null}
         {shop.offerings.map((offering, index) => (
           <HStack key={index} spacing={3} align="center">
-            <Input
-              size="sm"
-              list="shop-item-ids"
-              placeholder="Item ID, for example base:broad_bean_seeds"
+            <ResourceReferenceSelect
+              type="item"
+              aria-label={`Item ${index + 1}`}
               value={offering.itemId}
+              emptyLabel="Choose an item…"
+              required
               isInvalid={repeated.has(offering.itemId.trim())}
-              onChange={(event) => updateOffering(index, { itemId: event.target.value })}
+              onChange={(itemId) => updateOffering(index, { itemId })}
             />
             <Box w="110px" flexShrink={0}>
               <CompactNumberInput

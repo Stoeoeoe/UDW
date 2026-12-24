@@ -1,0 +1,214 @@
+{
+  "$schema": "../../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:townhouse",
+  "name": "Townhouse",
+  "kit": "base:mediterranean",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 8,
+        "depth": 4,
+        "storeys": 2,
+        "roof": {
+          "kind": "gable",
+          "ridge": "y",
+          "rise": 1.75
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 3,
+      "y": 3,
+      "side": "south"
+    },
+    "features": [],
+    "windows": [
+      {
+        "id": "window-1",
+        "x": 1,
+        "y": 3,
+        "side": "south",
+        "size": "small",
+        "bottom": 1
+      },
+      {
+        "id": "window-2",
+        "x": 5,
+        "y": 3,
+        "side": "south",
+        "halfStep": true,
+        "size": "small",
+        "bottom": 1
+      },
+      {
+        "id": "window-3",
+        "x": 5,
+        "y": 3,
+        "side": "south",
+        "size": "medium",
+        "bottom": 4,
+        "halfStep": true
+      },
+      {
+        "id": "window-4",
+        "x": 1,
+        "y": 3,
+        "side": "south",
+        "halfStep": true,
+        "size": "medium",
+        "bottom": 4
+      }
+    ]
+  },
+  "floors": [
+    {
+      "innerWalls": [
+        {
+          "x": 7,
+          "y": 1,
+          "direction": "south",
+          "length": 6
+        }
+      ],
+      "rooms": [
+        {
+          "id": "kitchen",
+          "at": {
+            "x": 3,
+            "y": 3
+          },
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "floor": "base:terracotta_floor",
+          "wall": "base:plaster_interior"
+        },
+        {
+          "id": "pantry",
+          "at": {
+            "x": 9,
+            "y": 2
+          },
+          "name": "Pantry",
+          "kind": "storage",
+          "floor": "base:earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 4,
+          "y": 7
+        },
+        {
+          "id": "kitchen-window",
+          "kind": "window",
+          "size": "medium",
+          "x": 2,
+          "y": 7
+        },
+        {
+          "id": "pantry-window",
+          "kind": "window",
+          "size": "small",
+          "x": 9,
+          "y": 7
+        },
+        {
+          "id": "pantry-door",
+          "kind": "door",
+          "x": 7,
+          "y": 4
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 12,
+          "depth": 8
+        }
+      ],
+      "stairsUp": {
+        "x": 1,
+        "y": 2
+      }
+    },
+    {
+      "innerWalls": [
+        {
+          "x": 6,
+          "y": 1,
+          "direction": "south",
+          "length": 6
+        }
+      ],
+      "rooms": [
+        {
+          "id": "bedroom",
+          "at": {
+            "x": 3,
+            "y": 3
+          },
+          "name": "Bedroom",
+          "kind": "bedroom",
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_terracotta"
+        },
+        {
+          "id": "small-bedroom",
+          "at": {
+            "x": 9,
+            "y": 3
+          },
+          "name": "Small bedroom",
+          "kind": "bedroom",
+          "floor": "base:wood_floor",
+          "wall": "base:plaster_blue"
+        }
+      ],
+      "openings": [
+        {
+          "id": "bedroom-window",
+          "kind": "window",
+          "size": "medium",
+          "x": 3,
+          "y": 7
+        },
+        {
+          "id": "small-window",
+          "kind": "window",
+          "size": "small",
+          "x": 9,
+          "y": 7
+        },
+        {
+          "id": "bedroom-door",
+          "kind": "door",
+          "x": 6,
+          "y": 5
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 12,
+          "depth": 8
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "base:roof_terracotta_dark"
+  },
+  "furnishingSeed": 3,
+  "tags": [
+    "dairy"
+  ]
+}

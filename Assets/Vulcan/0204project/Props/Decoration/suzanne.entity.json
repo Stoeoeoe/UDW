@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../Schemas/entity-type.schema.json",
+  "id": "base:suzanne",
+  "displayName": "Suzanne",
+  "category": "decoration",
+  "group": "Decorations",
+  "description": "A real 3D mesh, a monkey head standing on the ground and turning about its up axis. It blocks walking over four tiles by four.",
+  "placeholderColor": "#b0b2ba",
+  "defaultSize": [
+    64,
+    64
+  ],
+  "properties": []
+}

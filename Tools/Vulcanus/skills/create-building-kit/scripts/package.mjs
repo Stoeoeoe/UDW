@@ -17,6 +17,9 @@ const [audit, blender, output, aseprite] = process.argv.slice(2);
 if (!aseprite) throw Error('Expected AUDIT_FOLDER BLENDER_EXECUTABLE OUTPUT.zip ASEPRITE_EXECUTABLE');
 const temp = mkdtempSync(path.join(repo, 'Temp/kit-pack-'));
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
+const projectFiles = readdirSync(project, { recursive: true });
+// Resources may be in any folder of the project; the package keeps its own layout.
+const resource = name => json(path.join(project, projectFiles.find(file => path.basename(file) === name)));
 const files = {};
 function put(name, data) {
   const dest = path.join(temp, name);
@@ -61,14 +64,14 @@ for (const house of ['atlantean_hall', 'tide_archive', 'atlantean_temple', 'chap
   if (!item?.image) throw Error('Render missing: ' + house);
   for (const file of [item.image, item.overlay]) copy('previews/' + file, path.join(audit, file));
   const plan = 'buildings/' + house + '.building.json';
-  const doc = json(path.join(project, plan));
+  const doc = resource(path.basename(plan));
   verify(planCheck, doc);
   collect(doc);
   example(plan, doc, 'building');
 }
 for (const slug of ['atlantean', 'mediterranean']) {
   const name = 'kits/' + slug + '.kit.json';
-  const doc = json(path.join(project, name));
+  const doc = resource(path.basename(name));
   verify(kitCheck, doc);
   collect(doc);
   example(name, doc, 'building-kit');

@@ -86,7 +86,6 @@ export const DialogueEditor: React.FC = () => {
         <DialogueNodeInspector
           selectedDialogue={controller.selectedDialogue}
           selectedNode={controller.selectedNode}
-          characters={controller.characters}
           duplicateMsgKeys={controller.duplicateMsgKeys}
           dialogueNodeTargets={controller.dialogueNodeTargets}
           dialogues={controller.dialogues}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appDir, launchApp } from './helpers.js';
 import type { Building } from '../../src/types/building';
@@ -8,9 +8,9 @@ test('edits the wing house plan and the courtyard walls in the building editor',
   test.setTimeout(90_000);
   const source = path.resolve(appDir, '../../../Assets/Vulcan/0204project');
   const project = info.outputPath('project');
-  for (const folder of ['assets/kits', 'buildings', 'kits', 'maps', 'tilesets'])
+  for (const folder of ['assets/kits', 'maps'])
     await mkdir(path.join(project, folder), { recursive: true });
-  const house = 'buildings/terrace-house-wing.building.json';
+  const house = 'Architecture/Mediterranean/terrace-house-wing.building.json';
   // A poll can catch the file while the save is still writing it.
   const savedHouse = async () => {
     try {
@@ -20,10 +20,10 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     }
   };
   for (const filename of [
-    'vulcan.vproj', 'kits/mediterranean.kit.json', 'kits/middle-eastern.kit.json', house,
-    'buildings/courtyard-house.building.json', 'buildings/chapel.building.json',
+    'vulcan.vproj', 'Architecture/Mediterranean/mediterranean.kit.json', 'Architecture/Middle Eastern/middle-eastern.kit.json', house,
+    'Architecture/Middle Eastern/courtyard-house.building.json', 'Architecture/Mediterranean/chapel.building.json',
   ])
-    await copyFile(path.join(source, filename), path.join(project, filename));
+    await cp(path.join(source, filename), path.join(project, filename));
   await cp(path.join(source, 'assets/kits/mediterranean'), path.join(project, 'assets/kits/mediterranean'), {
     recursive: true,
   });
@@ -113,7 +113,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     // The 12 tile wide plan, with three tiles of margin around it.
     const courtTile = await plan.evaluate((canvas: HTMLCanvasElement) => canvas.width / 18);
     const readCourtyard = async (): Promise<Building | null> => {
-      const contents = await readFile(path.join(project, 'buildings/courtyard-house.building.json'), 'utf8');
+      const contents = await readFile(path.join(project, 'Architecture/Middle Eastern/courtyard-house.building.json'), 'utf8');
       try {
         return JSON.parse(contents);
       } catch (error) {
@@ -186,7 +186,7 @@ test('edits the wing house plan and the courtyard walls in the building editor',
     await plan.click({ position: { x: 5.5 * chapelTile, y: 8.5 * chapelTile } });
     await window.keyboard.press('Control+s');
     await expect.poll(async () => {
-      const saved: Building = JSON.parse(await readFile(path.join(project, 'buildings/chapel.building.json'), 'utf8'));
+      const saved: Building = JSON.parse(await readFile(path.join(project, 'Architecture/Mediterranean/chapel.building.json'), 'utf8'));
       return saved.floors[0].footprint;
     }).toContainEqual({ x: 2, y: 5, width: 1, depth: 1 });
     expect(shaderErrors).toEqual([]);

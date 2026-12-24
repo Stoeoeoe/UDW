@@ -270,6 +270,8 @@ export interface MapRelief {
   levelCells: number[];
   /** The rock type of the cliffs round each cell's ground, in the same order; '' is the default. Absent: all default. */
   cliffTypes?: string[];
+  /** Pull-up ledges on the cliffs round each cell's ground, in the same order. Absent: none marked. */
+  cliffLedges?: boolean[];
   slopes: number[]; // 0 flat, 1/2 lower/upper half of a ramp rising north, 3 rises east, 4 rises west
   ladders: { x: number; y: number }[]; // Foot tiles, south of a cliff one level high
   /**
@@ -388,7 +390,7 @@ export type SortingLayer = 'ground' | 'above';
 
 export interface MapObjectInstance {
   id: string;
-  objectId: string; // The placed object (objects/*.object.json)
+  objectId: string; // The placed object (*.object.json)
   x: number; // Pixel X coordinate of the object's top-left origin; may be negative for overhangs
   y: number; // Pixel Y coordinate of the object's top-left origin; may be negative for overhangs
   group?: string; // Optional Outliner group name on outdoor maps

@@ -24,6 +24,7 @@ export function useGraphEditor<N extends Node>({
   run,
   move,
   insertable,
+  initialNode,
 }: {
   nodes: readonly { id: string }[];
   edges: readonly { id: string; source: string; target: string; kind?: string }[];
@@ -41,10 +42,14 @@ export function useGraphEditor<N extends Node>({
   run?: (command: GraphCommand) => void;
   move: (nodes: { id: string; position: { x: number; y: number } }[], edge?: string) => void;
   insertable?: (node: N) => boolean;
+  /** Selected when the editor opens. */
+  initialNode?: string | null;
 }) {
   const flow = useReactFlow<N>();
   const root = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(initialNode ? [initialNode] : []),
+  );
   const [selectedEdges, setSelectedEdges] = useState<Set<string>>(new Set());
   const [picker, setPicker] = useState<{
     x: number;

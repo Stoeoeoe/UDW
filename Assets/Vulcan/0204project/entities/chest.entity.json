@@ -1,9 +1,0 @@
-{
-  "$schema": "../../../../Schemas/entity-type.schema.json",
-  "id": "base:chest",
-  "displayName": "Player Chest",
-  "category": "object",
-  "placeholderColor": "#97693e",
-  "properties": [],
-  "folderPath": ""
-}

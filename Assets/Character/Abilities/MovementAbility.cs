@@ -51,6 +51,7 @@ namespace Character.Abilities
             var input   = _inputManager.Move;
             bool run    = _inputManager.RunHeld;
             float speed = run ? Character.Attributes.RunSpeed : Character.Attributes.WalkSpeed;
+            if (Character.PerformPrimaryAction is { } primary) speed *= primary.SwordMovementFactor;
 
             Controller.SetMovementInput(input, speed);
             Orientation.UpdateFromInput(input);

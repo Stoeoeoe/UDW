@@ -28,7 +28,9 @@ Shader "World/Sprite"
             #include "World.hlsl"
 
             TEXTURE2D(_MainTex);
-            float _Emission, _EmissionBoost;
+            CBUFFER_START(UnityPerMaterial)
+                float _Emission, _EmissionBoost;
+            CBUFFER_END
 
             struct Attributes
             {

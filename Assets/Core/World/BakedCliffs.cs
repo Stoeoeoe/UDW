@@ -22,6 +22,10 @@ namespace Core.World
             public bool ramp;
             /// <summary>East and north in tiles from the map's south-west corner, the level above and the level below.</summary>
             public Vector4[] points;
+            /// <summary>Outward horizontal facing `(nx, ny)` at each point of <see cref="points"/>.</summary>
+            public Vector2[] normals;
+            /// <summary>Whether segment <c>i -&gt; i + 1</c> is marked as a brushable pull-up ledge.</summary>
+            public bool[] ledges;
         }
 
         [SerializeField] private string mapId;

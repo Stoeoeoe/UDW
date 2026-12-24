@@ -22,7 +22,7 @@ In this repository the project is normally `Assets/Vulcan/0204project` (`vulcan.
   - Sample the palette from similar objects in the sheet (count the opaque colours of a few objects); do not invent
     colours. Light from the upper left, outline with the sheet's darkest brown, soften inner edges with mid shades.
   - Size it against existing furniture: render it beside a comparable object at 6× and look before placing it.
-  - Find space with `python scripts/free-tiles.py <project> tilesets/<sheet>.vts <width> <depth>`; prefer a spot near
+  - Find space with `python scripts/free-tiles.py <project> <folder>/<sheet>.vts <width> <depth>`; prefer a spot near
     related furniture.
   - The sheet's source is usually an `.aseprite` file with a `.png` export next to it. Back the `.aseprite` up to a
     scratch folder, then paste with
@@ -44,9 +44,9 @@ hand-made collision and refuses tiles another object shares.
 
 ## 3. Write the object
 
-Create `objects/<id>.object.json` like its neighbours: `$schema`, `formatVersion: 1`, a namespaced `id`
+Create `<id>.object.json` in the folder of similar things (e.g. `Props/Furniture/`) like its neighbours: `$schema`, `formatVersion: 1`, a namespaced `id`
 (`base:` for shipped content), `name`, optional `description`, `tags`, `tilesetId`, `tiles` (offsets from the
-top-left, with `tileIndex`), `furnishing`, `folderPath`.
+top-left, with `tileIndex`), `furnishing`.
 
 - **Tags** are how rules and slots find it. Reuse the project's existing tags (list them from all objects) before
   inventing one. Conventions so far: a kind tag (`bed`, `barrel`, `crate`), a category (`furniture`, `container`,
@@ -79,7 +79,7 @@ top-left, with `tileIndex`), `furnishing`, `folderPath`.
 
 ## 4. Add it to the rooms
 
-Room kinds live in the building kit (`kits/<kit>.kit.json`, `roomKinds`); plan rooms choose one with `kind`.
+Room kinds live in the building kit (`Architecture/<kit>/<kit>.kit.json`, `roomKinds`); plan rooms choose one with `kind`.
 
 - A rule is `{ id, tag, count: [fewest, most], perTiles?, perWall?, spread?, onlyIn?, near? }`. Rules run in order, so put what a room must have first
   (the bed in a bedroom). `perTiles` repeats the count for every that many floor tiles, `perWall` for every that many tiles of north

@@ -31,6 +31,7 @@ import {
 import { migrateMapToEncodedData } from './tileRef';
 import { deserializeMap, type WireMap } from './mapMigration';
 import { assertUniqueResourceIds, resourceIdToFileStem } from './resourceIds';
+import { useResourceInfoStore } from '../store/useResourceInfoStore';
 
 // Types for Web API fallback
 interface FileSystemHandle {
@@ -69,40 +70,143 @@ declare global {
   }
 }
 
+/** Marks a folder made in Vulcanus. */
+const FOLDER_FILE = '.folder.json';
+
+/** Types whose own editor edits their tags, so the open document holds them rather than the resource info. */
+const taggedInDocument: ReadonlySet<ResourceDocumentKind> = new Set<ResourceDocumentKind>([
+  'project', 'object', 'building', 'dialogue', 'island-element', 'island-specification', 'island-candidate',
+]);
+
+const movedPath = (path: string, moves: { from: string; to: string }[]) => {
+  const move = moves.find(({ from }) => path === from || path.startsWith(`${from}/`));
+  return move ? move.to + path.slice(move.from.length) : path;
+};
+
+function splitPath(relativePath: string) {
+  const slash = relativePath.lastIndexOf('/');
+  return { folder: relativePath.slice(0, Math.max(0, slash)), name: relativePath.slice(slash + 1) };
+}
+
 export class FileSystemManager {
   private projectPath: string | null = null; // Used for Electron
   private projectRoot: FileSystemDirectoryHandle | null = null; // Used for Web
 
   private idPrefix = 'base';
-  private sourceFilenames = new Map<string, string>();
+  /** Where each loaded resource lies in the project, by its type's folder and logical filename. */
+  private sourcePaths = new Map<string, string>();
 
   private acceptProject(project: Project, filename?: string): Project {
     const normalized = normalizeProject(project);
     this.idPrefix = normalized.idPrefix!;
-    this.sourceFilenames.clear();
-    this.sourceFilenames.set(
+    this.sourcePaths.clear();
+    useResourceInfoStore.setState({ folders: {}, tags: {}, keptFolders: [] });
+    this.sourcePaths.set(
       `/${resourceFileKey('project', normalized.id)}`,
       filename ?? resourceFileKey('project', project.id),
     );
     return normalized;
   }
 
-  /** Resolves logical IDs to their original file or a Windows-compatible filename. */
-  resolveFilename(subDir: string, filename: string): string {
-    const original = this.sourceFilenames.get(`${subDir}/${filename}`);
-    if (original) return original;
+  /**
+   * A file's project-relative path. A resource, named by its type's folder and logical filename, is found where it was
+   * loaded from or moved to; a new one goes to its type's folder under a Windows-compatible filename.
+   */
+  resolvePath(subDir: string, filename: string): string {
+    const inFolder = (name: string) => (subDir ? `${subDir}/${name}` : name);
+    const known = this.sourcePaths.get(`${subDir}/${filename}`);
+    if (known) return known;
     const definition = getResourceDefinition(subDir, filename);
     if (definition?.sourceKind) {
       const sourceDefinition = resourceRegistry[definition.sourceKind];
-      const source = this.sourceFilenames.get(
+      const source = this.sourcePaths.get(
         `${sourceDefinition.folder}/${filename.slice(0, -definition.extension.length)}${sourceDefinition.extension}`,
       );
       if (source)
         return `${source.slice(0, -sourceDefinition.extension.length)}${definition.extension}`;
     }
     const extension = getResourceDocumentExtension(filename);
-    if (!extension) return filename;
-    return `${resourceIdToFileStem(filename.slice(0, -extension.length), this.idPrefix)}${extension}`;
+    if (!extension) return inFolder(filename);
+    return inFolder(`${resourceIdToFileStem(filename.slice(0, -extension.length), this.idPrefix)}${extension}`);
+  }
+
+  /** Notes that a resource lies, or once saved will lie, in `folder`. */
+  placeResource(kind: ResourceDocumentKind, id: string, folder: string): void {
+    const { folder: subDir, extension } = resourceRegistry[kind];
+    const name = `${resourceIdToFileStem(id, this.idPrefix)}${extension}`;
+    this.sourcePaths.set(`${subDir}/${id}${extension}`, folder ? `${folder}/${name}` : name);
+    useResourceInfoStore.setState(({ folders }) => ({ folders: { ...folders, [`${kind}:${id}`]: folder } }));
+  }
+
+  /** The file moves that bring resources into `folder`, each with the files generated from it, such as a quest's texts. */
+  resourceMoves(resources: { kind: ResourceDocumentKind; id: string }[], folder: string) {
+    return resources.flatMap(({ kind, id }) =>
+      Object.values(resourceRegistry)
+        .filter((definition) => definition.kind === kind || definition.sourceKind === kind)
+        .map((definition) => {
+          const from = this.resolvePath(definition.folder, resourceFileKey(definition.kind, id));
+          const { name } = splitPath(from);
+          // A new resource has no file until it is saved.
+          return { from, to: folder ? `${folder}/${name}` : name, optional: true };
+        }),
+    ).filter(({ from, to }) => from !== to);
+  }
+
+  /**
+   * Moves files or folders within the project, with their Unity `.meta` files. Resources stay found under their IDs.
+   * Moving back is the same call with `from` and `to` swapped.
+   */
+  async moveFiles(moves: { from: string; to: string; optional?: boolean }[]): Promise<void> {
+    if (!this.isElectron()) throw new Error('Moving files needs the desktop app.');
+    await window.ipcRenderer.invoke('app:fs-move', { projectPath: this.projectPath, moves });
+    for (const [key, path] of this.sourcePaths) this.sourcePaths.set(key, movedPath(path, moves));
+    const { folders, keptFolders } = useResourceInfoStore.getState();
+    const next = { ...folders };
+    for (const { kind, folder: subDir, extension } of Object.values(resourceRegistry)) {
+      for (const [key, path] of this.sourcePaths) {
+        if (!key.startsWith(`${subDir}/`) || !key.endsWith(extension)) continue;
+        const resource = `${kind}:${key.slice(subDir.length + 1, -extension.length)}`;
+        if (resource in next) next[resource] = splitPath(path).folder;
+      }
+    }
+    useResourceInfoStore.setState({ folders: next, keptFolders: keptFolders.map((folder) => movedPath(folder, moves)) });
+  }
+
+  async loadFolders(): Promise<void> {
+    if (!this.isElectron()) return;
+    const files: { path: string }[] = await window.ipcRenderer.invoke('app:fs-read-documents',
+      { projectPath: this.projectPath, extension: FOLDER_FILE });
+    useResourceInfoStore.setState({ keptFolders: files.map(({ path }) => splitPath(path).folder) });
+  }
+
+  /** Makes a folder that stays in the project while empty. */
+  async createFolder(folder: string): Promise<void> {
+    if (!this.isElectron()) throw new Error('Creating folders needs the desktop app.');
+    await window.ipcRenderer.invoke('app:fs-write-json',
+      { projectPath: this.projectPath, subDir: folder, filename: FOLDER_FILE, data: { formatVersion: 1 } });
+    useResourceInfoStore.setState(({ keptFolders }) => ({ keptFolders: [...new Set([...keptFolders, folder])] }));
+  }
+
+  /** Removes an empty folder. */
+  async removeFolder(folder: string): Promise<void> {
+    if (!this.isElectron()) throw new Error('Removing folders needs the desktop app.');
+    await window.ipcRenderer.invoke('app:fs-remove-folder', { projectPath: this.projectPath, folder });
+    useResourceInfoStore.setState(({ keptFolders }) => ({ keptFolders: keptFolders.filter((kept) => kept !== folder) }));
+  }
+
+  /** Writes a resource's tags into its file, leaving unsaved edits of the resource unsaved. */
+  async setTags(kind: ResourceDocumentKind, id: string, tags: string[]): Promise<void> {
+    if (!this.isElectron()) throw new Error('Tagging needs the desktop app.');
+    const { folder, name } = splitPath(this.resolvePath(resourceRegistry[kind].folder, resourceFileKey(kind, id)));
+    const file = { projectPath: this.projectPath, subDir: folder, filename: name };
+    const document = await window.ipcRenderer.invoke('app:fs-read-json', file);
+    // A new resource has no file until it is saved, which writes its tags too.
+    if (document) {
+      if (tags.length) document.tags = tags;
+      else delete document.tags;
+      await window.ipcRenderer.invoke('app:fs-write-json', { ...file, data: document });
+    }
+    useResourceInfoStore.setState((state) => ({ tags: { ...state.tags, [`${kind}:${id}`]: tags } }));
   }
 
   private normalizeDocument<T>(subDir: string, filename: string, data: T): T {
@@ -164,7 +268,7 @@ export class FileSystemManager {
 
   async reloadProject(projectId: string): Promise<Project> {
     const key = resourceFileKey('project', projectId);
-    const filename = this.resolveFilename('', key);
+    const filename = this.resolvePath('', key);
     const project = await this.readJson('', key) as Project | null;
     if (!project) throw new Error(`Could not read ${filename}.`);
     return this.acceptProject(project, filename);
@@ -218,133 +322,89 @@ export class FileSystemManager {
   }
 
   /**
-   * Load all maps from the maps/ directory
+   * Load all maps
    */
   async loadAllMaps(): Promise<GameMap[]> {
-    const maps = await this.readDirectory<GameMap>(
-      resourceRegistry.location.folder,
-      resourceRegistry.location.extension,
-    );
+    const maps = await this.readDocuments<GameMap>(resourceRegistry.location);
     return maps.map((map) => deserializeMap(migrateMapToEncodedData(map) as unknown as WireMap));
   }
 
   /**
-   * Load all tilesets from the tilesets/ directory
+   * Load all tilesets
    */
   async loadAllTilesets(): Promise<Tileset[]> {
-    return this.readDirectory<Tileset>(
-      resourceRegistry.tileset.folder,
-      resourceRegistry.tileset.extension,
-    );
+    return this.readDocuments<Tileset>(resourceRegistry.tileset);
   }
 
   /**
-   * Load all characters from characters/ (preferred) with legacy npcs/ fallback.
+   * Load all characters, from the older .npc.json files if there are no others.
    */
   async loadAllCharacters(): Promise<Character[]> {
-    const characters = await this.readDirectory<Character>(
-      resourceRegistry.character.folder,
-      resourceRegistry.character.extension,
-      true,
-    );
+    const characters = await this.readDocuments<Character>(resourceRegistry.character);
     if (characters.length > 0) return characters;
     const legacy = resourceRegistry.character.legacyFiles![0];
-    return this.readDirectory<Character>(legacy.folder, legacy.extension, true);
+    return this.readDocuments<Character>({ kind: 'character', ...legacy });
   }
 
   /**
-   * Load all items from items/ directory.
+   * Load all items.
    */
   async loadAllItems(): Promise<Item[]> {
-    return this.readDirectory<Item>(
-      resourceRegistry.item.folder,
-      resourceRegistry.item.extension,
-      true,
-    );
+    return this.readDocuments<Item>(resourceRegistry.item);
   }
 
   /**
-   * Load all shops from shops/ directory.
+   * Load all shops.
    */
   async loadAllShops(): Promise<Shop[]> {
-    return this.readDirectory<Shop>(
-      resourceRegistry.shop.folder,
-      resourceRegistry.shop.extension,
-      true,
-    );
+    return this.readDocuments<Shop>(resourceRegistry.shop);
   }
 
   async loadIslandPlanningResources<K extends IslandPlanningResourceKind>(
     kind: K,
   ): Promise<ResourceDocuments[K][]> {
-    const { folder, extension } = resourceRegistry[kind];
-    return this.readDirectory(folder, extension, true);
+    return this.readDocuments(resourceRegistry[kind]);
   }
 
   async loadPlantResources<K extends 'plant' | 'plant-element'>(kind: K): Promise<ResourceDocuments[K][]> {
-    const { folder, extension } = resourceRegistry[kind];
-    return this.readDirectory(folder, extension, true);
+    return this.readDocuments(resourceRegistry[kind]);
+  }
+
+  async loadBiomes(): Promise<ResourceDocuments['biome'][]> {
+    return this.readDocuments(resourceRegistry.biome);
   }
 
   async loadAllObjects(): Promise<import('../types/object').ObjectDefinition[]> {
-    return this.readDirectory<import('../types/object').ObjectDefinition>(
-      resourceRegistry.object.folder,
-      resourceRegistry.object.extension,
-      true,
-    );
+    return this.readDocuments<import('../types/object').ObjectDefinition>(resourceRegistry.object);
   }
 
   async loadAllBuildingKits(): Promise<import('../types/building').BuildingKit[]> {
-    return this.readDirectory<import('../types/building').BuildingKit>(
-      resourceRegistry['building-kit'].folder,
-      resourceRegistry['building-kit'].extension,
-      true,
-    );
+    return this.readDocuments<import('../types/building').BuildingKit>(resourceRegistry['building-kit']);
   }
 
   async loadAllMaterials(): Promise<import('./buildings/buildingMaterial').BuildingMaterial[]> {
-    return this.readDirectory<import('./buildings/buildingMaterial').BuildingMaterial>(
-      resourceRegistry.material.folder,
-      resourceRegistry.material.extension,
-      true,
-    );
+    return this.readDocuments<import('./buildings/buildingMaterial').BuildingMaterial>(resourceRegistry.material);
   }
 
   async loadAllBuildings(): Promise<import('../types/building').Building[]> {
-    return this.readDirectory<import('../types/building').Building>(
-      resourceRegistry.building.folder,
-      resourceRegistry.building.extension,
-      true,
-    );
+    return this.readDocuments<import('../types/building').Building>(resourceRegistry.building);
   }
 
   /** Load quest sources; localization sidecars are exports, not quest documents. */
   async loadAllQuests(): Promise<import('../types/quest').Quest[]> {
-    return this.readDirectory<import('../types/quest').Quest>(
-      resourceRegistry.quest.folder,
-      resourceRegistry.quest.extension,
-      true,
-    );
+    return this.readDocuments<import('../types/quest').Quest>(resourceRegistry.quest);
   }
 
-  /** Load all NPC routines from routines/. */
+  /** Load all NPC routines. */
   async loadAllRoutines(): Promise<import('../types/routine').Routine[]> {
-    return this.readDirectory<import('../types/routine').Routine>(
-      resourceRegistry.routine.folder,
-      resourceRegistry.routine.extension,
-      true,
-    );
+    return this.readDocuments<import('../types/routine').Routine>(resourceRegistry.routine);
   }
 
   /**
-   * Load all entity types from entities/ directory.
+   * Load all entity types.
    */
   async loadAllEntityTypes(): Promise<EntityType[]> {
-    return this.readDirectory<EntityType>(
-      resourceRegistry.entity.folder,
-      resourceRegistry.entity.extension,
-      true,
-    );
+    return this.readDocuments<EntityType>(resourceRegistry.entity);
   }
 
   async loadDialogueById(id: string): Promise<DialogueDocument | null> {
@@ -356,15 +416,11 @@ export class FileSystemManager {
   }
 
   async loadAllCutscenes(): Promise<import('../types/cutscene').Cutscene[]> {
-    return this.readDirectory('cutscenes', resourceRegistry.cutscene.extension, true);
+    return this.readDocuments(resourceRegistry.cutscene);
   }
 
   async loadAllDialogues(): Promise<DialogueDocument[]> {
-    const entries = await this.readDirectory<unknown>(
-      resourceRegistry.dialogue.folder,
-      resourceRegistry.dialogue.extension,
-      true,
-    );
+    const entries = await this.readDocuments<unknown>(resourceRegistry.dialogue);
     return entries.filter(isDialogueSourceDocument);
   }
 
@@ -375,20 +431,31 @@ export class FileSystemManager {
     data = this.normalizeDocument(subDir, filename, data);
     const definition = getResourceDefinition(subDir, filename);
     if (definition && data && typeof data === 'object') {
-      data = { ...data, $schema: resourceSchemaPath(definition.kind) };
+      const { folderPath, ...document } = data as { id?: string; folderPath?: string; tags?: string[] };
+      if (definition.kind !== 'project' && !definition.sourceKind && document.id) {
+        const key = `${definition.kind}:${document.id}`;
+        // Only a new resource names its folder; from then on the file's place says it.
+        if (!(key in useResourceInfoStore.getState().folders))
+          this.placeResource(definition.kind, document.id, folderPath ?? definition.folder);
+        if (!taggedInDocument.has(definition.kind)) {
+          const tags = useResourceInfoStore.getState().tags[key];
+          if (tags?.length) document.tags = tags;
+          else delete document.tags;
+        }
+      }
+      data = { ...document, $schema: resourceSchemaPath(definition.kind, splitPath(this.resolvePath(subDir, filename)).folder) };
     }
-    filename = this.resolveFilename(subDir, filename);
+    const target = splitPath(this.resolvePath(subDir, filename));
     if (this.isElectron()) {
       await window.ipcRenderer.invoke('app:fs-write-json', {
         projectPath: this.projectPath,
-        subDir,
-        filename,
+        subDir: target.folder,
+        filename: target.name,
         data,
       });
     } else {
       if (!this.projectRoot) throw new Error('No project open.');
-      const dir = subDir ? await this.projectRoot.getDirectoryHandle(subDir, { create: true }) : this.projectRoot;
-      await this.writeJSONWeb(dir, filename, data);
+      await this.writeJSONWeb(await this.webDirectory(target.folder, true), target.name, data);
     }
   }
 
@@ -396,18 +463,17 @@ export class FileSystemManager {
    * Delete a JSON file
    */
   async deleteJson(subDir: ResourceFolder, filename: string): Promise<void> {
-    filename = this.resolveFilename(subDir, filename);
-    if (this.isElectron()) {
-      await window.ipcRenderer.invoke('app:fs-delete-json', {
-        projectPath: this.projectPath,
-        subDir,
-        filename,
-      });
-    } else {
-      if (!this.projectRoot) throw new Error('No project open.');
-      const dir = await this.projectRoot.getDirectoryHandle(subDir || '.', { create: false });
-      await dir.removeEntry(filename);
-    }
+    await this.deleteProjectFile(this.resolvePath(subDir, filename));
+    const definition = getResourceDefinition(subDir, filename);
+    if (!definition || definition.sourceKind) return;
+    this.sourcePaths.delete(`${subDir}/${filename}`);
+    const key = `${definition.kind}:${filename.slice(0, -definition.extension.length)}`;
+    useResourceInfoStore.setState(({ folders, tags }) => {
+      const left = { folders: { ...folders }, tags: { ...tags } };
+      delete left.folders[key];
+      delete left.tags[key];
+      return left;
+    });
   }
 
   /**
@@ -460,18 +526,14 @@ export class FileSystemManager {
     await writable.close();
   }
 
-  /** Deletes a generated file at `relativePath` in the project that `saveProjectFile` wrote. */
+  /** Deletes the file at `relativePath` in the project. */
   async deleteProjectFile(relativePath: string): Promise<void> {
-    const parts = relativePath.split('/');
-    const filename = parts.pop()!;
+    const { folder, name } = splitPath(relativePath);
     if (this.isElectron()) {
-      await window.ipcRenderer.invoke('app:fs-delete-json', { projectPath: this.projectPath, subDir: parts.join('/'), filename });
+      await window.ipcRenderer.invoke('app:fs-delete-json', { projectPath: this.projectPath, subDir: folder, filename: name });
       return;
     }
-    if (!this.projectRoot) throw new Error('No project open.');
-    let dir = this.projectRoot;
-    for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: false });
-    await dir.removeEntry(filename);
+    await (await this.webDirectory(folder, false)).removeEntry(name);
   }
 
   /**
@@ -556,21 +618,18 @@ export class FileSystemManager {
    * Read an arbitrary JSON file from the project (root or subdir)
    */
   async readJson(subDir: string, filename: string): Promise<unknown | null> {
-    filename = this.resolveFilename(subDir, filename);
+    const { folder, name } = splitPath(this.resolvePath(subDir, filename));
     if (this.isElectron()) {
       const result = await window.ipcRenderer.invoke('app:fs-read-json', {
         projectPath: this.projectPath,
-        subDir,
-        filename,
+        subDir: folder,
+        filename: name,
       });
       return this.normalizeDocument(subDir, filename, result);
     } else {
-      if (!this.projectRoot) throw new Error('No project open.');
-      const dir = subDir
-        ? await this.projectRoot.getDirectoryHandle(subDir, { create: false })
-        : this.projectRoot;
+      const dir = await this.webDirectory(folder, false);
       try {
-        const fh = await dir.getFileHandle(filename);
+        const fh = await dir.getFileHandle(name);
         const file = await fh.getFile();
         const text = await file.text();
         return this.normalizeDocument(subDir, filename, JSON.parse(text));
@@ -588,49 +647,29 @@ export class FileSystemManager {
     throw new Error('Direct file reading from path is only supported in Electron.');
   }
 
-  private async readDirectory<T>(
-    subDir: string,
-    extension: string,
-    optional = false,
-    excludedExtension?: string,
-  ): Promise<T[]> {
-    let entries: { filename: string; data: T }[] = [];
-    if (this.isElectron()) {
-      entries = await window.ipcRenderer.invoke('app:fs-read-dir', {
-        projectPath: this.projectPath,
-        subDir,
-        includeFilenames: true,
-      });
-    } else {
-      if (!this.projectRoot) throw new Error('No project open.');
-      try {
-        const dir = await this.projectRoot.getDirectoryHandle(subDir, { create: false });
-        for await (const entry of dir.values()) {
-          if (entry.kind !== 'file') continue;
-          if (
-            !entry.name.endsWith(extension) ||
-            (excludedExtension && entry.name.endsWith(excludedExtension))
-          )
-            continue;
-          const file = await (entry as FileSystemFileHandle).getFile();
-          entries.push({ filename: entry.name, data: JSON.parse(await file.text()) as T });
-        }
-      } catch (error) {
-        if (!optional || (error as { name?: string }).name !== 'NotFoundError') throw error;
-      }
-    }
+  /** Every document of a type, wherever it lies in the project. */
+  private async readDocuments<T>({ kind, folder: subDir, extension }:
+    { kind?: ResourceDocumentKind; folder: string; extension: string }): Promise<T[]> {
+    const entries: { path: string; data: T }[] = this.isElectron()
+      ? await window.ipcRenderer.invoke('app:fs-read-documents', { projectPath: this.projectPath, extension })
+      : await this.readWebDocuments<T>(await this.webDirectory('', false), '', extension);
     const results: T[] = [];
-    for (const { filename, data } of entries) {
-      if (
-        !filename.endsWith(extension) ||
-        (excludedExtension && filename.endsWith(excludedExtension))
-      )
-        continue;
-      const normalized = this.normalizeDocument(subDir, filename, data);
+    const folders: Record<string, string> = {};
+    const tags: Record<string, string[]> = {};
+    for (const { path, data } of entries) {
+      const normalized = this.normalizeDocument(subDir, splitPath(path).name, data);
       const id = (normalized as { id?: string }).id;
-      if (id) this.sourceFilenames.set(`${subDir}/${id}${extension}`, filename);
+      if (id) {
+        this.sourcePaths.set(`${subDir}/${id}${extension}`, path);
+        if (kind) {
+          folders[`${kind}:${id}`] = splitPath(path).folder;
+          const authored = (data as { tags?: string[] }).tags;
+          if (authored) tags[`${kind}:${id}`] = authored;
+        }
+      }
       results.push(normalized);
     }
+    useResourceInfoStore.setState((state) => ({ folders: { ...state.folders, ...folders }, tags: { ...state.tags, ...tags } }));
     assertUniqueResourceIds(
       results.filter(
         (entry): entry is T & { id: string } =>
@@ -638,6 +677,26 @@ export class FileSystemManager {
       ),
     );
     return results;
+  }
+
+  private async webDirectory(folder: string, create: boolean): Promise<FileSystemDirectoryHandle> {
+    if (!this.projectRoot) throw new Error('No project open.');
+    let directory = this.projectRoot;
+    for (const part of folder ? folder.split('/') : []) directory = await directory.getDirectoryHandle(part, { create });
+    return directory;
+  }
+
+  private async readWebDocuments<T>(directory: FileSystemDirectoryHandle, folder: string, extension: string) {
+    const found: { path: string; data: T }[] = [];
+    for await (const entry of directory.values()) {
+      const path = folder ? `${folder}/${entry.name}` : entry.name;
+      if (entry.kind === 'directory') {
+        if (entry.name !== 'baked') found.push(...await this.readWebDocuments<T>(entry as FileSystemDirectoryHandle, path, extension));
+      } else if (entry.name.endsWith(extension)) {
+        found.push({ path, data: JSON.parse(await (await (entry as FileSystemFileHandle).getFile()).text()) as T });
+      }
+    }
+    return found;
   }
 
   private async writeJSONWeb(

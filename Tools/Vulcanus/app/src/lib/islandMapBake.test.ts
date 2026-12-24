@@ -25,7 +25,7 @@ const fixture = <T>(path: string): T =>
 describe('baking a curated Wilderness Island', () => {
   it('keeps the authored Forage Hub, distinct road surfaces and patchy tracks through baking', () => {
     const specification = fixture<IslandSpecification>(
-      'island-specifications/wilderness-island.island-specification.json',
+      'Islands/Wilderness/wilderness-island.island-specification.json',
     );
     // Keep this scenery and road comparison on the open island. The building has its own bake test below.
     specification.intent.requests = specification.intent.requests.filter(({ id }) => id !== 'single_building');
@@ -38,31 +38,31 @@ describe('baking a curated Wilderness Island', () => {
         ? { id: 'stone-road', style: 'base:stone-road' }
         : { style: 'base:dirt-track' });
     const definitions = [
-      'wilderness-beach',
-      'wilderness-forage',
-      'wilderness-trail',
-      'wilderness-pine',
-      'wilderness-stone',
-      'wilderness-bush',
-      'huge_stone',
-      'dirt-track',
-      'game-trail',
-      'wilderness-pond',
-      'wilderness-suzanne',
-      'stone-road',
-    ].map((id) => fixture<IslandElementDefinition>(`island-elements/${id}.island-element.json`));
-    const object = fixture<ObjectDefinition>('objects/tree.object.json');
-    const decorations = ['wildflower', 'loose-rock'].map((id) =>
-      fixture<ObjectDefinition>(`objects/${id}.object.json`),
+      'Wilderness/wilderness-beach',
+      'Wilderness/wilderness-forage',
+      'Wilderness/wilderness-trail',
+      'Wilderness/wilderness-pine',
+      'Wilderness/wilderness-stone',
+      'Wilderness/wilderness-bush',
+      'Shared/huge_stone',
+      'Shared/dirt-track',
+      'Shared/game-trail',
+      'Wilderness/wilderness-pond',
+      'Wilderness/wilderness-suzanne',
+      'Shared/stone-road',
+    ].map((id) => fixture<IslandElementDefinition>(`Islands/${id}.island-element.json`));
+    const object = fixture<ObjectDefinition>('Nature/Trees/tree.object.json');
+    const decorations = ['Plants/wildflower', 'Rocks/loose-rock'].map((id) =>
+      fixture<ObjectDefinition>(`Nature/${id}.object.json`),
     );
-    const obstacles = ['giant-stone', 'loose-stone', 'wild-bush'].map((id) =>
-      fixture<ObjectDefinition>(`objects/${id}.object.json`),
+    const obstacles = ['Rocks/giant-stone', 'Rocks/loose-stone', 'Bushes/wild-bush'].map((id) =>
+      fixture<ObjectDefinition>(`Nature/${id}.object.json`),
     );
     const objects = [object, ...decorations, ...obstacles];
-    const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
-    const suzanne = fixture<EntityType>('entities/suzanne.entity.json');
-    const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
-    const islandTileset = fixture<Tileset>('tilesets/island-scenery.vts');
+    const entity = fixture<EntityType>('Nature/Foraging/foraging-spot.entity.json');
+    const suzanne = fixture<EntityType>('Props/Decoration/suzanne.entity.json');
+    const tileset = fixture<Tileset>('Props/villagetileset.vts');
+    const islandTileset = fixture<Tileset>('Nature/island-scenery.vts');
     const resources = {
       definitions,
       objectIds: new Set(objects.map(({ id }) => id)),
@@ -259,9 +259,9 @@ describe('baking a curated Wilderness Island', () => {
         { from: 'hub', to: 'stop-3' },
       ],
     };
-    const object = fixture<ObjectDefinition>('objects/tree.object.json');
-    const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
-    const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
+    const object = fixture<ObjectDefinition>('Nature/Trees/tree.object.json');
+    const entity = fixture<EntityType>('Nature/Foraging/foraging-spot.entity.json');
+    const tileset = fixture<Tileset>('Props/villagetileset.vts');
     const [candidate] = generateIslandCandidates(
       specification,
       { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]), buildings: [], buildingExtents: {} },
@@ -272,7 +272,7 @@ describe('baking a curated Wilderness Island', () => {
       name: 'Wilderness Hub',
       candidate: { ...candidate, curated: true },
     };
-    const interior = fixture<Tileset>('tilesets/chapel_interior_tiles.vts');
+    const interior = fixture<Tileset>('Architecture/Mediterranean/chapel_interior_tiles.vts');
     const { baseTileset, palette } = selectQuickTestIslandTileset(record, [interior, tileset]);
     expect(baseTileset.id).toBe(tileset.id);
     expect(palette.sea).toBe('lakewater');
@@ -355,9 +355,9 @@ describe('baking an island with a building', () => {
       count: { allowed: { min: 1, max: 1 } },
       placement: { kind: 'building' },
     });
-    const object = fixture<ObjectDefinition>('objects/tree.object.json');
-    const entity = fixture<EntityType>('entities/foraging-spot.entity.json');
-    const tileset = fixture<Tileset>('tilesets/villagetileset.vts');
+    const object = fixture<ObjectDefinition>('Nature/Trees/tree.object.json');
+    const entity = fixture<EntityType>('Nature/Foraging/foraging-spot.entity.json');
+    const tileset = fixture<Tileset>('Props/villagetileset.vts');
     const [candidate] = generateIslandCandidates(
       specification,
       { definitions, objectIds: new Set([object.id]), entityIds: new Set([entity.id]), buildings: [cottage], buildingExtents: { [cottage.id]: { x: 0, y: 0, width: 4, depth: 3 } } },

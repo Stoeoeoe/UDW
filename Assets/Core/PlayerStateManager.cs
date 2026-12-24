@@ -47,7 +47,7 @@ namespace Core
             var inventory = character.MainInventory;
             inventory.Bind(player.Inventory);
             var loadout = _settings.startingTools.Cast<ItemDefinition>().Concat(_settings.startingItems);
-            if (!inventory.ApplyStartingLoadout(loadout))
+            if (!inventory.ApplyStartingLoadout(loadout, _settings.startingHandItem))
                 throw new InvalidOperationException("The configured starting loadout does not fit the player's inventory.");
 
             character.Boosts.Initialize(player.Boosts);

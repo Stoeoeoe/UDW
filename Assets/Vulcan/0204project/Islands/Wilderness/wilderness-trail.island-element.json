@@ -1,0 +1,11 @@
+{
+  "id": "base:wilderness-trail",
+  "name": "Road Network",
+  "tags": [
+    "trail"
+  ],
+  "placement": {
+    "kind": "trail"
+  },
+  "$schema": "../../../../../Schemas/island-element.schema.json"
+}

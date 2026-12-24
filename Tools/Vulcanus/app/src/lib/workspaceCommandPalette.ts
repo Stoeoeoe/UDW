@@ -11,7 +11,6 @@ import { WorkspaceDocument } from '../types/workspace';
 import { createEditorResourceDocument } from './editorResourceTypes';
 import { createLocationDocument } from './workspaceRouting';
 import { routineLabel } from './routines';
-import { listTerrainDescriptors } from './resourceAdapters';
 import type { Surface } from './terrainPalette';
 import type { RockType } from './rockTypes';
 
@@ -29,7 +28,10 @@ export type CommandPaletteFilter =
   | 'buildings'
   | 'routines'
   | 'dialogues'
-  | 'cutscenes';
+  | 'cutscenes'
+  | 'music'
+  | 'plants'
+  | 'islands';
 
 export type CommandPaletteResourceType =
   | 'location'
@@ -46,7 +48,13 @@ export type CommandPaletteResourceType =
   | 'building'
   | 'routine'
   | 'dialogue'
-  | 'cutscene';
+  | 'cutscene'
+  | 'music'
+  | 'plant'
+  | 'plant-element'
+  | 'biome'
+  | 'island-element'
+  | 'island-specification';
 
 export interface CommandPaletteResource {
   key: string;
@@ -84,6 +92,12 @@ export interface BuildCommandPaletteResourcesOptions {
   dialogues: DialogueDocument[];
   cutscenes?: import('../types/cutscene').Cutscene[];
   cutsceneLabels?: Record<string, string>;
+  musicCues?: readonly { id: string; name: string }[];
+  plants?: readonly { id: string; name: string }[];
+  plantElements?: readonly { id: string; name: string }[];
+  biomes?: readonly { id: string; name: string }[];
+  islandElements?: readonly { id: string; name: string }[];
+  islandSpecifications?: readonly { id: string; name: string }[];
 }
 
 const EMPTY_SECONDARY_MATCH: number[] = [];
@@ -93,12 +107,15 @@ export function buildCommandPaletteResources(
 ): CommandPaletteResource[] {
   const resources: CommandPaletteResource[] = [];
 
-  for (const surface of listTerrainDescriptors(options.terrainSurfaces ?? [], options.terrainRockTypes)) {
+  for (const { id, name } of [
+    ...(options.terrainSurfaces ?? []).map(({ id, material }) =>
+      ({ id, name: material === 'ForestFloor' ? 'Forest Floor' : material })),
+    ...(options.terrainRockTypes ?? []),
+  ])
     resources.push({
-      key: surface.saveUnitId, type: 'terrain', typeLabel: 'Terrain', label: surface.name,
-      resourceId: surface.id, document: surface.document,
+      key: `terrain:${id}`, type: 'terrain', typeLabel: 'Terrain', label: name, resourceId: id,
+      document: createEditorResourceDocument({ type: 'terrain', id, name }),
     });
-  }
 
   options.maps
     .slice()
@@ -139,7 +156,6 @@ export function buildCommandPaletteResources(
         type: 'entity',
         typeLabel: 'Entity',
         label: entityType.displayName,
-        secondaryLabel: entityType.folderPath || undefined,
         document: createEditorResourceDocument({
           type: 'entity',
           id: entityType.id,
@@ -158,7 +174,6 @@ export function buildCommandPaletteResources(
         type: 'character',
         typeLabel: 'Character',
         label: character.name,
-        secondaryLabel: character.folderPath || undefined,
         document: createEditorResourceDocument({
           type: 'character',
           id: character.id,
@@ -177,7 +192,6 @@ export function buildCommandPaletteResources(
         type: 'item',
         typeLabel: 'Item',
         label: item.name,
-        secondaryLabel: item.folderPath || undefined,
         document: createEditorResourceDocument({
           type: 'item',
           id: item.id,
@@ -196,7 +210,6 @@ export function buildCommandPaletteResources(
         type: 'shop',
         typeLabel: 'Shop',
         label: shop.name,
-        secondaryLabel: shop.folderPath || undefined,
         document: createEditorResourceDocument({
           type: 'shop',
           id: shop.id,
@@ -212,7 +225,6 @@ export function buildCommandPaletteResources(
       type: 'object',
       typeLabel: 'Object',
       label: object.name,
-      secondaryLabel: object.folderPath || undefined,
       resourceId: object.id,
       document: createEditorResourceDocument({ type: 'object', id: object.id, name: object.name }),
     }),
@@ -224,7 +236,6 @@ export function buildCommandPaletteResources(
       type: 'quest',
       typeLabel: 'Quest',
       label: quest.title,
-      secondaryLabel: quest.folderPath || undefined,
       resourceId: quest.id,
       document: createEditorResourceDocument({ type: 'quest', id: quest.id, name: quest.title }),
     }),
@@ -241,7 +252,6 @@ export function buildCommandPaletteResources(
         type,
         typeLabel,
         label: entry.name,
-        secondaryLabel: entry.folderPath || undefined,
         resourceId: entry.id,
         document: createEditorResourceDocument({ type, id: entry.id, name: entry.name }),
       }),
@@ -254,7 +264,6 @@ export function buildCommandPaletteResources(
       type: 'routine',
       typeLabel: 'Routine',
       label,
-      secondaryLabel: routine.folderPath || undefined,
       document: createEditorResourceDocument({ type: 'routine', id: routine.id, name: label }),
       resourceId: routine.id,
     });
@@ -269,7 +278,6 @@ export function buildCommandPaletteResources(
         type: 'dialogue',
         typeLabel: 'Dialogue',
         label: dialogue.name,
-        secondaryLabel: dialogue.folderPath || undefined,
         document: createEditorResourceDocument({
           type: 'dialogue',
           id: dialogue.id,
@@ -294,6 +302,24 @@ export function buildCommandPaletteResources(
       }),
     });
   }
+  for (const [type, typeLabel, entries] of [
+    ['music', 'Music', options.musicCues ?? []],
+    ['plant', 'Plant', options.plants ?? []],
+    ['plant-element', 'Plant element', options.plantElements ?? []],
+    ['biome', 'Biome', options.biomes ?? []],
+    ['island-element', 'Island element', options.islandElements ?? []],
+    ['island-specification', 'Island archetype', options.islandSpecifications ?? []],
+  ] as const)
+    entries.forEach(({ id, name }) =>
+      resources.push({
+        key: `${type}:${id}`,
+        type,
+        typeLabel,
+        label: name,
+        resourceId: id,
+        document: createEditorResourceDocument({ type, id, name }),
+      }),
+    );
   return resources;
 }
 
@@ -491,6 +517,12 @@ function matchesFilter(resource: CommandPaletteResource, filter: CommandPaletteF
       return resource.type === 'cutscene';
     case 'dialogues':
       return resource.type === 'dialogue';
+    case 'music':
+      return resource.type === 'music';
+    case 'plants':
+      return resource.type === 'plant' || resource.type === 'plant-element';
+    case 'islands':
+      return ['biome', 'island-element', 'island-specification'].includes(resource.type);
     default:
       return true;
   }

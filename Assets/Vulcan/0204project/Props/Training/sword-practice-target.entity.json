@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../../Schemas/entity-type.schema.json",
+  "id": "base:sword_practice_target",
+  "displayName": "Sword Practice Barrel",
+  "category": "object",
+  "placeholderColor": "#a67848",
+  "properties": [],
+  "defaultSize": [16, 32],
+  "sprite": { "path": "assets/SwordPracticeBarrel.png" },
+  "description": "A practice barrel that flashes and recoils when hit with a sword."
+}

@@ -6,13 +6,11 @@ interface PersistedWorkspaceSession {
   version: 1;
   tabHashes: string[];
   activeHash: string | null;
-  expandedNodeIds: string[];
 }
 
 interface RestoredWorkspaceSession {
   tabs: WorkspaceTab[];
   activeTabId: string | null;
-  expandedNodeIds: string[];
 }
 
 const STORAGE_PREFIX = 'vulcanus.workspaceSession:';
@@ -75,8 +73,7 @@ export function persistWorkspaceSession(
   state: {
     tabs: WorkspaceTab[];
     activeTabId: string | null;
-    expandedNodeIds: string[];
-  },
+    },
 ): void {
   if (typeof window === 'undefined') return;
 
@@ -87,7 +84,6 @@ export function persistWorkspaceSession(
       version: 1,
       tabHashes: persistedTabs.map((tab) => documentToHash(tab.document)),
       activeHash: activeTab ? documentToHash(activeTab.document) : null,
-      expandedNodeIds: state.expandedNodeIds,
     };
 
     // Kept in local storage, so the open tabs come back when the editor restarts.
@@ -131,9 +127,6 @@ export function restoreWorkspaceSession(
     return {
       tabs,
       activeTabId: tabs.some((tab) => tab.id === activeTabId) ? activeTabId : (tabs[0]?.id ?? null),
-      expandedNodeIds: Array.isArray(parsed.expandedNodeIds)
-        ? parsed.expandedNodeIds.filter((nodeId): nodeId is string => typeof nodeId === 'string')
-        : [],
     };
   } catch {
     return null;

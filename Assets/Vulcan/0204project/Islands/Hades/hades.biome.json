@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../Schemas/biome.schema.json",
+  "id": "base:hades",
+  "name": "Hades",
+  "climate": "dry",
+  "surfacePalette": {
+    "sand": "ash-sand",
+    "grass": "basalt",
+    "dry-grass": "ash-dirt",
+    "rock": "basalt",
+    "dirt": "ash-dirt"
+  },
+  "cliffRockType": "base:basalt-rock",
+  "atmosphereIds": [
+    "base:hades-embers"
+  ],
+  "oceanProfile": "HadesSea",
+  "oceanColor": "#5c1210",
+  "musicCue": "base:hades-descent",
+  "musicPreset": "full"
+}

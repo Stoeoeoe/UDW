@@ -1,6 +1,7 @@
 import { QuestEditor } from '../screens/quest/QuestEditor';
 import { ObjectEditor } from '../screens/object/ObjectEditor';
 import { IslandConceptEditor, IslandPlanningEditor } from '../screens/island-planning/IslandPlanningEditor';
+import { BiomeEditor } from '../screens/island-planning/BiomeEditor';
 import { PlantEditor, PlantElementEditor } from '../screens/vegetation/PlantEditor';
 import { KitGlobalEditor } from '../screens/building/KitGlobalEditor';
 import { BuildingEditor } from '../screens/building/BuildingEditor';
@@ -53,7 +54,7 @@ export const ActiveWorkspaceDocument = React.memo(function ActiveWorkspaceDocume
       <EmptyScreen
         icon="🗂️"
         title="No Document Open"
-        description="Choose a location, tileset, settings page, or configuration screen from the explorer."
+        description="Choose a location, tileset, settings page, or configuration screen from the content browser or the Tools menu."
       />
     );
   }
@@ -145,6 +146,8 @@ const WorkspaceDocumentContent: React.FC<{ tab: WorkspaceTab }> = ({ tab }) => {
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.elementId} />;
     case 'island-specification':
       return <IslandConceptEditor key={tab.id} kind={tab.document.kind} id={tab.document.specificationId} />;
+    case 'biome':
+      return <BiomeEditor key={tab.id} id={tab.document.resourceId} />;
     case 'plant':
       return <PlantEditor key={tab.id} id={tab.document.resourceId} />;
     case 'plant-element':
@@ -232,5 +235,5 @@ const DialogueResourceDocument: React.FC<{ dialogueId: string }> = ({ dialogueId
       state.selectedDialogueNodeId = null;
     });
   }, [dialogueId]);
-  return <DialogueEditor />;
+  return <DialogueEditor key={dialogueId} />;
 };

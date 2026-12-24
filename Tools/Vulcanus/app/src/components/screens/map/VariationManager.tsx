@@ -70,8 +70,8 @@ export const VariationManager: React.FC = () => {
   return (
     <>
       <Flex
-        px="3"
-        py="2"
+        px="2"
+        py="0.5"
         borderBottom="1px"
         borderColor="editorShellBorder"
         align="center"
@@ -98,7 +98,7 @@ export const VariationManager: React.FC = () => {
             bg="editorSectionBg"
             borderColor="transparent"
             color="gray.300"
-            width="180px"
+            width="130px"
           >
             {renderGroupedOptions()}
           </Select>
@@ -138,8 +138,8 @@ export const VariationManager: React.FC = () => {
       </Flex>
 
       <Flex
-        px="3"
-        py="2"
+        px="2"
+        py="0.5"
         borderBottom="1px"
         borderColor="editorShellBorder"
         align="center"
@@ -165,7 +165,7 @@ export const VariationManager: React.FC = () => {
             bg="editorSectionBg"
             borderColor="transparent"
             color="gray.300"
-            width="180px"
+            width="130px"
             title="Draws tiles from season twin tilesets"
           >
             <option value="">No season</option>

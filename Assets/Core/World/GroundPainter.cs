@@ -209,7 +209,7 @@ namespace Core.World
                             emitValue = definition.emission;
                     }
                 }
-                if (Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1))
+                if ((Lower(x + 1, y) || Lower(x - 1, y) || Lower(x, y + 1) || Lower(x, y - 1)) && SameNeighbors(x, y) >= 2)
                     colour = new Color32((byte)(colour.r * rim.r / 255), (byte)(colour.g * rim.g / 255), (byte)(colour.b * rim.b / 255), 255);
                 if (roadMarks != null && roadMarks.Across[index] <= 1) colour = WearRoad(colour, roadMarks, index, x, y);
                 if (roadMarks != null && roadMarks.Patch[index] != RoadMarks.NoPatch)
@@ -278,6 +278,15 @@ namespace Core.World
 
                 bool Lower(int nx, int ny) =>
                     priority[material[Mathf.Clamp(ny, 0, height - 1) * width + Mathf.Clamp(nx, 0, width - 1)]] < priority[own];
+                int SameNeighbors(int px, int py)
+                {
+                    var count = 0;
+                    if (material[py * width + Mathf.Clamp(px + 1, 0, width - 1)] == own) count++;
+                    if (material[py * width + Mathf.Clamp(px - 1, 0, width - 1)] == own) count++;
+                    if (material[Mathf.Clamp(py + 1, 0, height - 1) * width + px] == own) count++;
+                    if (material[Mathf.Clamp(py - 1, 0, height - 1) * width + px] == own) count++;
+                    return count;
+                }
             }
 
             var random = new System.Random(seed);
@@ -342,7 +351,7 @@ namespace Core.World
             var source = own == null ? SourceTile(maps, x, y, level) : default;
             const int cells = GroundMaterialMap.CellsPerTile;
             float u = (x + 0.5f) / TexelsPerCell - 0.5f, v = (y + 0.5f) / TexelsPerCell - 0.5f;
-            if (organicEdge)
+            if (organicEdge && maps.SlopeAt(x / TileSize, y / TileSize) == TileSlope.Flat)
             {
                 u += (Noise(x, y, 14f, seed + 1511) - 0.5f) * 1.7f;
                 v += (Noise(x, y, 14f, seed + 1723) - 0.5f) * 1.7f;

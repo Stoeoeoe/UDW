@@ -1,0 +1,528 @@
+{
+  "$schema": "../../../../../Schemas/building-kit.schema.json",
+  "formatVersion": 1,
+  "id": "minoan:building_kit",
+  "name": "Ancient Minoan Ruins",
+  "source": "assets/kits/minoan/manifest.json",
+  "appearance": {
+    "grade": {
+      "saturation": 1.1,
+      "contrast": 1.04,
+      "outlinePixels": 1,
+      "outlineColor": "#2d2119",
+      "litEdgeMix": 0.18,
+      "shadeEdgeMix": 0.12,
+      "innerOutline": true,
+      "inlineShade": 0.45
+    },
+    "orbitSun": {
+      "color": "#fff0d2",
+      "intensity": 1.9,
+      "x": -4,
+      "y": 7,
+      "z": 3
+    },
+    "orbitAmbient": {
+      "color": "#d8ceb8",
+      "intensity": 1.05
+    },
+    "shadows": {
+      "contactColor": "#332219",
+      "contactOpacity": 0.5,
+      "beamPixels": 6,
+      "sillPixels": 4,
+      "sidePixels": 4
+    },
+    "interior": {
+      "boundOutline": "#241712",
+      "boundColor": "#5c4935",
+      "boundPixels": 5,
+      "borderColor": "#c9a678",
+      "borderLineColor": "#5a3423",
+      "borderOutlineColor": "#241712"
+    },
+    "roof": {
+      "overhang": 0.1875,
+      "rearRake": true,
+      "kinds": [
+        "flat",
+        "gable",
+        "hip",
+        "shed"
+      ],
+      "shadeVariation": 7,
+      "mossAmount": 0.22,
+      "chipAmount": 0.22,
+      "fineWear": 0.1,
+      "wearMaterials": [
+        "minoan:terracotta_roof",
+        "minoan:earth_roof"
+      ],
+      "parapetHeight": 0.5,
+      "parapetDecay": 0.38,
+      "merlonSides": false
+    },
+    "facade": {
+      "ventTint": "#e2d6bc"
+    },
+    "members": {
+      "plinth": {
+        "thickness": 8,
+        "projection": 3
+      },
+      "wallBeam": {
+        "thickness": 3,
+        "projection": 2
+      },
+      "cornerPost": {
+        "thickness": 4,
+        "projection": 2
+      },
+      "frieze": {
+        "thickness": 6,
+        "projection": 2
+      },
+      "coping": {
+        "thickness": 2,
+        "projection": 2
+      },
+      "skirting": {
+        "thickness": 3,
+        "projection": 1
+      },
+      "insideBeam": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "insidePost": {
+        "thickness": 3,
+        "projection": 1
+      },
+      "rail": {
+        "thickness": 2,
+        "projection": 1
+      },
+      "sill": {
+        "thickness": 2,
+        "projection": 2,
+        "overhang": 3
+      },
+      "lintel": {
+        "thickness": 3,
+        "projection": 2,
+        "overhang": 4
+      },
+      "merlon": {
+        "thickness": 3,
+        "width": 0,
+        "gap": 4
+      },
+      "rake": {
+        "thickness": 3,
+        "depth": 3.2,
+        "projection": 0.5
+      },
+      "eave": {
+        "thickness": 3
+      },
+      "frontRidge": {
+        "width": 4
+      },
+      "sideRidge": {
+        "width": 4
+      }
+    },
+    "pieces": {
+      "door": "door_minoan",
+      "ornateDoor": "door_minoan_ornate",
+      "smallWindow": "window_minoan_small",
+      "window": "window_minoan",
+      "largeWindow": "window_minoan_large",
+      "glazedWindow": "",
+      "vent": "vent_minoan",
+      "beamEnd": "",
+      "acroterion": "acroterion_horns",
+      "doorSurround": "door_surround_minoan",
+      "windowSurround": "window_surround_minoan",
+      "ridgeProfile": "ridge_cap",
+      "saddleProfile": "saddle",
+      "rollProfile": "",
+      "railing": "railing_minoan",
+      "merlon": "",
+      "roofMaterial": "minoan:earth_roof",
+      "ridgeMaterial": "minoan:terracotta_ridge",
+      "wall": "minoan:gypsum_plaster",
+      "gableFill": "minoan:ashlar_ruin",
+      "frame": "minoan:cedar_beam",
+      "lintel": "minoan:cedar_beam",
+      "cornerPost": "minoan:ashlar_ruin",
+      "foundation": "minoan:cyclopean_base",
+      "trim": "minoan:stone_trim",
+      "frieze": "minoan:spiral_frieze",
+      "rake": "timber_beam",
+      "eave": "eave_trim",
+      "ridge": "roof_ridge",
+      "wainscot": "minoan:red_ochre_plaster",
+      "stairs": "minoan:ashlar_ruin",
+      "deck": "minoan:earth_roof"
+    },
+    "pieceTags": {
+      "ornateDoor": "luxurious",
+      "acroterion": "luxurious"
+    },
+    "compoundWall": {
+      "material": "minoan:ashlar_ruin",
+      "coping": "minoan:stone_trim",
+      "height": 1.25,
+      "thickness": 5,
+      "pillarEvery": 4
+    },
+    "adornments": {
+      "weathering": {
+        "scalePixels": 16,
+        "shadeStep": 0.09,
+        "patchShades": 0,
+        "dampShades": 2,
+        "dampPixels": 10,
+        "streakPixels": 8
+      },
+      "rules": [
+        {
+          "id": "door-labrys",
+          "name": "Labrys emblem over the door",
+          "sprites": [
+            "labrys_emblem"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "above-entrance",
+          "minHeight": 2,
+          "maxHeight": 6,
+          "chance": 0.9,
+          "count": 1
+        },
+        {
+          "id": "entrance-torch",
+          "name": "Entrance bronze torch",
+          "sprites": [
+            "torch_sconce"
+          ],
+          "walls": [
+            "front"
+          ],
+          "mode": "entrance",
+          "minHeight": 10,
+          "maxHeight": 14,
+          "chance": 1,
+          "count": 1
+        },
+        {
+          "id": "rosette",
+          "name": "Rosette medallions",
+          "sprites": [
+            "rosette_medallion"
+          ],
+          "walls": [
+            "front",
+            "side"
+          ],
+          "mode": "scatter",
+          "minHeight": 20,
+          "maxHeight": 34,
+          "chance": 0.5,
+          "count": 1
+        },
+        {
+          "id": "terrace-light-rubble",
+          "name": "Light terrace rubble scatter",
+          "sprites": [
+            "ruin_light_rubble",
+            "ruin_rubble_pile"
+          ],
+          "walls": [
+            "roof"
+          ],
+          "mode": "scatter",
+          "minHeight": 6,
+          "maxHeight": 24,
+          "chance": 0.75,
+          "count": 2
+        },
+        {
+          "id": "terrace-clutter",
+          "name": "Terrace overgrowth and vessels",
+          "sprites": [
+            "ruin_bush",
+            "ruin_grass_tuft",
+            "ruin_pithos",
+            "ruin_amphora"
+          ],
+          "walls": [
+            "roof"
+          ],
+          "mode": "scatter",
+          "minHeight": 0,
+          "maxHeight": 8,
+          "chance": 0.9,
+          "count": 5
+        }
+      ]
+    },
+    "modules": [
+      {
+        "id": "minoan-portico",
+        "name": "Minoan red-column portico",
+        "width": 4,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "left",
+            "piece": "minoan_column",
+            "x": 0.65,
+            "y": 1.1
+          },
+          {
+            "id": "right",
+            "piece": "minoan_column",
+            "x": 3.35,
+            "y": 1.1
+          },
+          {
+            "id": "beam",
+            "piece": "minoan_portico_beam",
+            "x": 2.0,
+            "y": 1.1,
+            "up": 2.76
+          }
+        ]
+      },
+      {
+        "id": "ruined-colonnade",
+        "name": "Ruined colonnade",
+        "width": 4,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "stylobate",
+            "piece": "minoan_stylobate",
+            "x": 2.0,
+            "y": 0.5
+          },
+          {
+            "id": "col-west",
+            "piece": "minoan_column",
+            "x": 0.6,
+            "y": 0.5,
+            "up": 0.28
+          },
+          {
+            "id": "col-mid",
+            "piece": "minoan_column_broken",
+            "x": 1.9,
+            "y": 0.5,
+            "up": 0.28
+          },
+          {
+            "id": "drum-fallen",
+            "piece": "fallen_drum",
+            "x": 3.15,
+            "y": 0.55,
+            "up": 0.28
+          }
+        ]
+      },
+      {
+        "id": "horns-shrine",
+        "name": "Horns of Consecration altar",
+        "width": 3,
+        "depth": 3,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "dais",
+            "piece": "lustral_dais",
+            "x": 1.5,
+            "y": 1.5
+          },
+          {
+            "id": "horns",
+            "piece": "horns_of_consecration",
+            "x": 1.5,
+            "y": 1.5,
+            "up": 0.48
+          }
+        ]
+      },
+      {
+        "id": "labrys-altar",
+        "name": "Labrys shrine",
+        "width": 3,
+        "depth": 3,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "dais",
+            "piece": "lustral_dais",
+            "x": 1.5,
+            "y": 1.5
+          },
+          {
+            "id": "stele",
+            "piece": "labrys_stele",
+            "x": 1.5,
+            "y": 1.5,
+            "up": 0.48
+          }
+        ]
+      },
+      {
+        "id": "broken-wall",
+        "name": "Broken ashlar wall",
+        "width": 3,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "wall",
+            "piece": "broken_arch_wall",
+            "x": 1.5,
+            "y": 0.5
+          }
+        ]
+      },
+      {
+        "id": "ashlar-pier",
+        "name": "Ashlar pier",
+        "width": 1,
+        "depth": 1,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "pier",
+            "piece": "minoan_pier",
+            "x": 0.5,
+            "y": 0.5
+          }
+        ]
+      },
+      {
+        "id": "ceiling-hole-low",
+        "name": "Collapsed ceiling hole (1 storey)",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "hole",
+            "piece": "ceiling_hole",
+            "x": 1.0,
+            "y": 1.0,
+            "up": 3.25
+          }
+        ]
+      },
+      {
+        "id": "ceiling-hole-high",
+        "name": "Collapsed ceiling hole (2 storeys)",
+        "width": 2,
+        "depth": 2,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [],
+        "open": true,
+        "pieces": [
+          {
+            "id": "hole",
+            "piece": "ceiling_hole",
+            "x": 1.0,
+            "y": 1.0,
+            "up": 6.0
+          }
+        ]
+      },
+      {
+        "id": "tower-ruin",
+        "name": "Upper shrine tower",
+        "width": 4,
+        "depth": 3,
+        "storeys": 2,
+        "height": 6,
+        "roof": {
+          "kind": "flat"
+        },
+        "windows": [
+          {
+            "id": "front",
+            "x": 1,
+            "y": 2,
+            "side": "south",
+            "size": "medium",
+            "bottom": 3.5
+          }
+        ]
+      }
+    ]
+  },
+  "roomKinds": [
+    {
+      "id": "sanctuary",
+      "name": "Sanctuary",
+      "rules": []
+    },
+    {
+      "id": "lustral_basin",
+      "name": "Lustral basin",
+      "rules": []
+    },
+    {
+      "id": "magazine",
+      "name": "Pithos magazine",
+      "rules": []
+    },
+    {
+      "id": "courtyard",
+      "name": "Central court",
+      "rules": []
+    }
+  ]
+}

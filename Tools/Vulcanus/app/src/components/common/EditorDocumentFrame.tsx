@@ -42,25 +42,25 @@ export function EditorDocumentFrame({
         <HStack
           as="header"
           aria-label="Document header"
-          spacing={3}
-          px={4}
-          h="56px"
+          spacing={2}
+          px={2}
+          h="28px"
           flexShrink={0}
           bg="editorHeaderBg"
           borderBottomWidth="1px"
           borderColor="editorShellBorder"
         >
-          <Icon as={icon} color="editorMutedText" boxSize={5} />
-          <Box flex={1} minW={0}>
-            <Text as="h1" fontSize="sm" fontWeight="semibold" noOfLines={1}>
+          <Icon as={icon} color="editorMutedText" boxSize={3.5} />
+          <HStack flex={1} minW={0} align="baseline" spacing={2}>
+            <Text as="h1" fontSize="xs" fontWeight="semibold" noOfLines={1}>
               {title}
             </Text>
             {resourceId && (
-              <Text fontSize="xs" fontFamily="mono" color="editorMutedText" noOfLines={1}>
+              <Text fontSize="10px" fontFamily="mono" color="editorMutedText" noOfLines={1}>
                 {resourceId}
               </Text>
             )}
-          </Box>
+          </HStack>
           <HStack ref={setActionsHost} spacing={2} />
           {headerExtras}
         </HStack>
@@ -86,10 +86,10 @@ export function EditorDocumentToolbar({ children }: React.PropsWithChildren) {
     <HStack
       role="toolbar"
       aria-label="Document tools"
-      px={4}
-      py={2}
-      minH="40px"
-      spacing={3}
+      px={2}
+      py={0.5}
+      minH="28px"
+      spacing={2}
       flexShrink={0}
       bg="editorSectionBg"
       borderBottomWidth="1px"

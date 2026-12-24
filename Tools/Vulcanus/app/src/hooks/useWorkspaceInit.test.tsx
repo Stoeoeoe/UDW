@@ -33,7 +33,6 @@ describe('project navigation preferences', () => {
       dialogues: new Map(),
       cutscenes: [],
       cutsceneLabels: {},
-      cutsceneFolders: {},
     });
   });
 

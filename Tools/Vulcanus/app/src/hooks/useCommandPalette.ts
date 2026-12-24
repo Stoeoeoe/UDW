@@ -45,6 +45,12 @@ function filterCommandPaletteMatch(
       return match.resource.type === 'cutscene';
     case 'dialogues':
       return match.resource.type === 'dialogue';
+    case 'music':
+      return match.resource.type === 'music';
+    case 'plants':
+      return match.resource.type === 'plant' || match.resource.type === 'plant-element';
+    case 'islands':
+      return ['biome', 'island-element', 'island-specification'].includes(match.resource.type);
     default:
       return true;
   }

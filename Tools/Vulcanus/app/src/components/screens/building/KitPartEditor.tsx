@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Box, Button, HStack, Table, Tbody, Td, Text, Th, Thead, Tr, VStack, Wrap, WrapItem } from '@chakra-ui/react';
 import type { ObjectDefinition } from '../../../types/object';
 import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
-import { ObjectThumbnail } from '../../common/ObjectThumbnail';
+import { ResourceThumbnail } from '../../thumbnails/ResourceThumbnail';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useResolvedKitsStore } from '../../../store/useResolvedKitsStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
@@ -19,14 +19,18 @@ import { KitGroupControls } from './KitGroupControls';
 import { useAppearanceEditing } from './kitAppearanceEditing';
 import { RoomRuleFields, TextField } from './KitRoomFields';
 import { KitModulesEditor } from './KitModulesEditor';
+import { KitPiecesEditor } from './KitPiecesEditor';
 
-/** One part of a kit on the whole screen: the interior settings, the room kinds, a room kind or one of its rules. */
+/** One part of a kit on the whole screen: pieces, modules, interior settings, room kinds or rules. */
 export function KitPartEditor({ kitId, part }: { kitId: string; part: KitPart }) {
   const kit = useEditorStore((state) => state.buildingKits.find(({ id }) => id === kitId));
   if (!kit) return <Text p={6}>Kit not found.</Text>;
   if (!kitPartName(kit, part))
     return <EmptyScreen icon="🗂️" title="Removed from the kit" description="Undo brings it back." />;
   switch (part.view) {
+    case 'pieces':
+    case 'piece':
+      return <KitPiecesEditor kit={kit} part={part} />;
     case 'modules':
     case 'module':
       return <KitModulesEditor kit={kit} part={part} />;
@@ -44,7 +48,7 @@ export function KitPartEditor({ kitId, part }: { kitId: string; part: KitPart })
 }
 
 /** Opens the part in its tab, named from the kit as it is now, after any edit just made. */
-const open = (kit: BuildingKit, part: KitPart) => useWorkspaceStore.getState().openDocument(
+const open = (kit: BuildingKit, part: KitPart) => useWorkspaceStore.getState().openLink(
   kitPartDocument(useEditorStore.getState().buildingKits.find(({ id }) => id === kit.id)!, part));
 
 /** Writes the kit's room kinds; every change is one step of the kit's history. */
@@ -98,7 +102,7 @@ function useTaggedObjects(tag: string) {
     [objects, tag]);
 }
 
-const openObject = (object: ObjectDefinition) => useWorkspaceStore.getState().openDocument(
+const openObject = (object: ObjectDefinition) => useWorkspaceStore.getState().openLink(
   createEditorResourceDocument({ type: 'object', id: object.id, name: object.name }));
 
 /** Every object a rule may place, each opening its object resource. */
@@ -111,7 +115,7 @@ function TaggedObjects({ tag }: { tag: string }) {
         <WrapItem key={object.id}>
           <Button variant="outline" h="auto" p={2} onClick={() => openObject(object)} title={`Open ${object.name}`}>
             <VStack spacing={1}>
-              <ObjectThumbnail object={object} scale={2} />
+              <ResourceThumbnail type="object" id={object.id} size={96} />
               <Text fontSize="xs" fontWeight="semibold">{object.name}</Text>
             </VStack>
           </Button>
@@ -127,7 +131,7 @@ function ObjectStrip({ tag }: { tag: string }) {
   if (!objects.length) return <Text as="span" color="editorDangerText">none</Text>;
   return (
     <HStack spacing={1}>
-      {objects.slice(0, 4).map((object) => <Box key={object.id} title={object.name}><ObjectThumbnail object={object} scale={0.75} /></Box>)}
+      {objects.slice(0, 4).map((object) => <Box key={object.id} title={object.name}><ResourceThumbnail type="object" id={object.id} size={32} /></Box>)}
       {objects.length > 4 && <Text as="span" fontSize="xs">+{objects.length - 4}</Text>}
     </HStack>
   );

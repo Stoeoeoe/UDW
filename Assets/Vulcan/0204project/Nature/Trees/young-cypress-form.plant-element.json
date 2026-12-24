@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../../Schemas/plant-element.schema.json",
+  "id": "base:young-cypress-form",
+  "name": "Young Cypress Form",
+  "kind": "mesh",
+  "path": "assets/plants/young-cypress.glb"
+}

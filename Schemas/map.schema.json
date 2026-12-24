@@ -17,6 +17,11 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Free search tags for Vulcanus; the game ignores them."
+    },
     "version": {
       "type": "integer",
       "description": "File format version.",
@@ -562,6 +567,16 @@
           "properties": {
             "cellsPerTile": { "const": 4 },
             "ids": { "type": "array", "items": { "type": "string" } },
+            "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          }
+        },
+        "cliffLedges": {
+          "type": "object",
+          "description": "Pull-up ledges on cliffs round each cell's ground, on the same cells as levelCells, as [value, run, ...] runs (0 normal, 1 pull-up ledge). Absent when none are marked.",
+          "required": ["cellsPerTile", "rle"],
+          "additionalProperties": false,
+          "properties": {
+            "cellsPerTile": { "const": 4 },
             "rle": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
           }
         },

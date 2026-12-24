@@ -10,6 +10,7 @@ import { rockFootprint, type RockSurface } from './rockMesh';
 import { rockSurface } from './rockSurfaces';
 import { getWaterBitmap } from './waterMaskCache';
 import { tileLevels } from './reliefCells';
+import { srgbBytes } from './waterColors';
 
 /**
  * Tiles repainted around a changed tile: sand rounding, outline smoothing and blends reach this far, and so do a pond's
@@ -99,6 +100,8 @@ export class MapGroundTexture {
   private shore: GroundShore | null = null;
   /** The sea's edge last measured and what it was measured from. */
   private coast: Coast | null = null;
+  /** Optional biome ocean tint (0..255 RGB) overriding the default Mediterranean sea ramp. */
+  private oceanColor: readonly [number, number, number] | null = null;
   /** The blocks still to paint, and how the last update paints one. */
   private readonly waiting = new Set<number>();
   private paintBlock: ((block: GroundBlock) => void) | null = null;
@@ -125,6 +128,23 @@ export class MapGroundTexture {
    * Paints what changed since the last update, or as much of it as `budget` milliseconds allow (`paint` goes on), and
    * says what changed. Throws where the palette cannot paint the map.
    */
+  /** Sets the preview sea tint (0..255 RGB) and returns whether it changed. */
+  setOceanColor(color: readonly [number, number, number] | null): boolean {
+    const prev = this.oceanColor;
+    if (
+      prev === color ||
+      (prev && color && prev[0] === color[0] && prev[1] === color[1] && prev[2] === color[2])
+    ) {
+      return false;
+    }
+    this.oceanColor = color;
+    if (this.painted) {
+      this.painted = null;
+      this.unsaved = true;
+    }
+    return true;
+  }
+
   update(map: GameMap, palette: GroundPalette, tileSize: number, budget = Infinity): GroundBlock | null {
     if (map.width !== this.width || map.height !== this.height) throw new Error('The ground texture is for another map size.');
     const { next, relief, ground } = this.read(map, palette, tileSize);
@@ -750,65 +770,126 @@ export class MapGroundTexture {
                 + (waterNoise(tx * 0.21 + 13.7, ty * 0.21 - 5.3) - 0.5) * 3.0;
               const depth = Math.max(0, d + wobble);
 
-              // Pick stepped-smooth palette bands matching Unity's coastal look.
+              // Pick stepped-smooth palette bands matching Unity's coastal look (or biome oceanColor).
+              const tint = this.oceanColor;
               let r: number;
               let g: number;
               let b: number;
-              if (depth < 2.1) {
-                // Broken bright surf foam hugging the beach.
-                const crest = waterNoise(tx * 0.35 + 4.1, ty * 0.35 + 9.2);
-                const foam = crest > 0.3 ? 0.85 : 0.45;
-                r = lerp(98, 224, foam);
-                g = lerp(188, 240, foam);
-                b = lerp(194, 242, foam);
-              } else if (depth < 14) {
-                const t = (depth - 2.1) / 11.9;
-                r = lerp(114, 72, t);
-                g = lerp(201, 174, t);
-                b = lerp(196, 189, t);
-                // Hint of warm sand showing through the very shallowest water.
-                if (depth < 7) {
-                  const sandMix = (1 - (depth - 2.1) / 4.9) * 0.26;
-                  r = lerp(r, 214, sandMix);
-                  g = lerp(g, 204, sandMix);
-                  b = lerp(b, 176, sandMix);
+              if (tint) {
+                const deepR = tint[0] * 0.42;
+                const deepG = tint[1] * 0.42;
+                const deepB = tint[2] * 0.42;
+                const midR = tint[0] * 0.85;
+                const midG = tint[1] * 0.85;
+                const midB = tint[2] * 0.85;
+                const shalR = lerp(tint[0], 220, 0.22);
+                const shalG = lerp(tint[1], 145, 0.16);
+                const shalB = lerp(tint[2], 130, 0.16);
+                const foamR = lerp(tint[0], 235, 0.42);
+                const foamG = lerp(tint[1], 185, 0.36);
+                const foamB = lerp(tint[2], 175, 0.36);
+                if (depth < 2.1) {
+                  const crest = waterNoise(tx * 0.35 + 4.1, ty * 0.35 + 9.2);
+                  const foam = crest > 0.3 ? 0.85 : 0.45;
+                  r = lerp(shalR, foamR, foam);
+                  g = lerp(shalG, foamG, foam);
+                  b = lerp(shalB, foamB, foam);
+                } else if (depth < 14) {
+                  const t = (depth - 2.1) / 11.9;
+                  r = lerp(shalR, midR, t);
+                  g = lerp(shalG, midG, t);
+                  b = lerp(shalB, midB, t);
+                } else if (depth < 34) {
+                  const t = (depth - 14) / 20;
+                  r = lerp(midR, tint[0] * 0.62, t);
+                  g = lerp(midG, tint[1] * 0.62, t);
+                  b = lerp(midB, tint[2] * 0.62, t);
+                } else if (depth < 72) {
+                  const t = (depth - 34) / 38;
+                  r = lerp(tint[0] * 0.62, deepR, t);
+                  g = lerp(tint[1] * 0.62, deepG, t);
+                  b = lerp(tint[2] * 0.62, deepB, t);
+                } else {
+                  r = deepR;
+                  g = deepG;
+                  b = deepB;
                 }
-              } else if (depth < 34) {
-                const t = (depth - 14) / 20;
-                r = lerp(72, 42, t);
-                g = lerp(174, 126, t);
-                b = lerp(189, 170, t);
-              } else if (depth < 72) {
-                const t = (depth - 34) / 38;
-                r = lerp(42, 26, t);
-                g = lerp(126, 82, t);
-                b = lerp(170, 138, t);
+                const surfRing = Math.abs(depth - 10.5);
+                if (surfRing < 0.85 && waterNoise(tx * 0.14 + 2.3, ty * 0.14) > 0.42) {
+                  r = lerp(r, foamR, 0.34);
+                  g = lerp(g, foamG, 0.34);
+                  b = lerp(b, foamB, 0.34);
+                }
+                if (depth > 6) {
+                  const wave = Math.sin(ty * 0.38 + waterNoise(tx * 0.05, ty * 0.05) * 6.0);
+                  const patch = waterNoise(tx * 0.06 + 31.1, ty * 0.14 - 7.4);
+                  if (wave > 0.84 && patch > 0.56) {
+                    r = Math.min(255, r + 26);
+                    g = Math.min(255, g + 16);
+                    b = Math.min(255, b + 12);
+                  } else if (wave < -0.82 && patch < 0.44) {
+                    r = Math.max(0, r - 8);
+                    g = Math.max(0, g - 6);
+                    b = Math.max(0, b - 6);
+                  }
+                }
               } else {
-                r = 26;
-                g = 82;
-                b = 138;
-              }
+                if (depth < 2.1) {
+                  // Broken bright surf foam hugging the beach.
+                  const crest = waterNoise(tx * 0.35 + 4.1, ty * 0.35 + 9.2);
+                  const foam = crest > 0.3 ? 0.85 : 0.45;
+                  r = lerp(98, 224, foam);
+                  g = lerp(188, 240, foam);
+                  b = lerp(194, 242, foam);
+                } else if (depth < 14) {
+                  const t = (depth - 2.1) / 11.9;
+                  r = lerp(114, 72, t);
+                  g = lerp(201, 174, t);
+                  b = lerp(196, 189, t);
+                  // Hint of warm sand showing through the very shallowest water.
+                  if (depth < 7) {
+                    const sandMix = (1 - (depth - 2.1) / 4.9) * 0.26;
+                    r = lerp(r, 214, sandMix);
+                    g = lerp(g, 204, sandMix);
+                    b = lerp(b, 176, sandMix);
+                  }
+                } else if (depth < 34) {
+                  const t = (depth - 14) / 20;
+                  r = lerp(72, 42, t);
+                  g = lerp(174, 126, t);
+                  b = lerp(189, 170, t);
+                } else if (depth < 72) {
+                  const t = (depth - 34) / 38;
+                  r = lerp(42, 26, t);
+                  g = lerp(126, 82, t);
+                  b = lerp(170, 138, t);
+                } else {
+                  r = 26;
+                  g = 82;
+                  b = 138;
+                }
 
-              // Subtle secondary surf ring in the shallows for crisp coastal readability.
-              const surfRing = Math.abs(depth - 10.5);
-              if (surfRing < 0.85 && waterNoise(tx * 0.14 + 2.3, ty * 0.14) > 0.42) {
-                r = lerp(r, 212, 0.38);
-                g = lerp(g, 236, 0.38);
-                b = lerp(b, 238, 0.38);
-              }
+                // Subtle secondary surf ring in the shallows for crisp coastal readability.
+                const surfRing = Math.abs(depth - 10.5);
+                if (surfRing < 0.85 && waterNoise(tx * 0.14 + 2.3, ty * 0.14) > 0.42) {
+                  r = lerp(r, 212, 0.38);
+                  g = lerp(g, 236, 0.38);
+                  b = lerp(b, 238, 0.38);
+                }
 
-              // Gentle pixel-art horizontal wave glints across open water.
-              if (depth > 6) {
-                const wave = Math.sin(ty * 0.38 + waterNoise(tx * 0.05, ty * 0.05) * 6.0);
-                const patch = waterNoise(tx * 0.06 + 31.1, ty * 0.14 - 7.4);
-                if (wave > 0.84 && patch > 0.56) {
-                  r = Math.min(255, r + 16);
-                  g = Math.min(255, g + 22);
-                  b = Math.min(255, b + 20);
-                } else if (wave < -0.82 && patch < 0.44) {
-                  r = Math.max(0, r - 6);
-                  g = Math.max(0, g - 8);
-                  b = Math.max(0, b - 10);
+                // Gentle pixel-art horizontal wave glints across open water.
+                if (depth > 6) {
+                  const wave = Math.sin(ty * 0.38 + waterNoise(tx * 0.05, ty * 0.05) * 6.0);
+                  const patch = waterNoise(tx * 0.06 + 31.1, ty * 0.14 - 7.4);
+                  if (wave > 0.84 && patch > 0.56) {
+                    r = Math.min(255, r + 16);
+                    g = Math.min(255, g + 22);
+                    b = Math.min(255, b + 20);
+                  } else if (wave < -0.82 && patch < 0.44) {
+                    r = Math.max(0, r - 6);
+                    g = Math.max(0, g - 8);
+                    b = Math.max(0, b - 10);
+                  }
                 }
               }
 
@@ -984,10 +1065,4 @@ function same(a: ArrayLike<number>, b: ArrayLike<number>) {
   return true;
 }
 
-/** A game-view colour (linear, as the mesh's vertex colours are) as sRGB bytes for the texture. */
-export function srgbBytes(linear: readonly number[]): Uint8Array {
-  const color = new THREE.Color().setRGB(linear[0], linear[1], linear[2], THREE.LinearSRGBColorSpace);
-  const srgb = { r: 0, g: 0, b: 0 };
-  color.getRGB(srgb, THREE.SRGBColorSpace);
-  return Uint8Array.from([srgb.r, srgb.g, srgb.b, 1].map((channel) => Math.round(channel * 255)));
-}
+export { srgbBytes };

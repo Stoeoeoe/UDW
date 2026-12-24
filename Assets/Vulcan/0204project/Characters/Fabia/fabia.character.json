@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../../../Schemas/character.schema.json",
+  "id": "base:fabia",
+  "name": "Fabia",
+  "defaultPortrait": "assets/portraits/fabia/Fabia_Neutral.png",
+  "portraits": {
+    "base:angry": "assets/portraits/fabia/Fabia_Angry.png",
+    "base:embarrassed": "assets/portraits/fabia/Fabia_Embarrassed.png",
+    "base:flirty": "assets/portraits/fabia/Fabia_Flirty.png",
+    "base:frightened": "assets/portraits/fabia/Fabia_Frightened.png",
+    "base:happy": "assets/portraits/fabia/Fabia_Happy.png",
+    "base:neutral": "assets/portraits/fabia/Fabia_Neutral.png",
+    "base:sad": "assets/portraits/fabia/Fabia_Sad.png",
+    "base:scared": "assets/portraits/fabia/Fabia_Scared.png",
+    "base:very_happy": "assets/portraits/fabia/Fabia_Very_Happy.png"
+  },
+  "typewriterSound": "base:fabia_neutral",
+  "emotionTypewriterSounds": {
+    "base:happy": "base:fabia_happy",
+    "base:angry": "base:fabia_angry"
+  },
+  "walkSpeed": 4,
+  "dialogues": [
+    {
+      "dialogue": "base:fabia_wary",
+      "condition": "SocialStanding.HasLessThan('base:fabia', 40)"
+    },
+    {
+      "dialogue": "base:fabia_friendly",
+      "condition": "SocialStanding.HasMoreThan('base:fabia', 59)"
+    },
+    {
+      "dialogue": "base:fabia_greeting"
+    }
+  ],
+  "dialogueRules": [
+    {
+      "dialogue": "base:fabia_wary",
+      "standing": "wary-"
+    },
+    {
+      "dialogue": "base:fabia_friendly",
+      "standing": "friendly+"
+    },
+    {
+      "dialogue": "base:fabia_greeting"
+    }
+  ]
+}

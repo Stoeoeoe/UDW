@@ -97,25 +97,19 @@ test('no uncaught JS errors are emitted to the console on startup', async () => 
 // IPC resilience — handlers must not crash on bad/empty inputs
 // ---------------------------------------------------------------------------
 
-test('app:fs-read-dir returns empty array for a non-existent directory', async () => {
-  /**
-   * The handler wraps its logic in try/catch and returns [].
-   * If someone removed that guard this would throw and crash the renderer
-   * operation that called it.
-   */
+test('app:fs-read-documents names a project folder that does not exist', async () => {
   const window = await app.firstWindow();
   const result = await window.evaluate(() =>
     (
       window as unknown as {
         ipcRenderer: { invoke: (ch: string, ...a: unknown[]) => Promise<unknown> };
       }
-    ).ipcRenderer.invoke('app:fs-read-dir', {
+    ).ipcRenderer.invoke('app:fs-read-documents', {
       projectPath: 'Z:/this/path/does/not/exist',
-      subDir: 'maps',
-    }),
+      extension: '.vmap',
+    }).then(() => 'read', String),
   );
-  expect(Array.isArray(result)).toBe(true);
-  expect((result as unknown[]).length).toBe(0);
+  expect(result).toContain('ENOENT');
 });
 
 test('app:fs-read-json returns null for a non-existent file', async () => {

@@ -1,0 +1,148 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:dairy-stall",
+  "name": "Dairy stall",
+  "tags": [
+    "stall",
+    "market"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 676
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "tileIndex": 677
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "tileIndex": 678
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "tileIndex": 679
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "tileIndex": 680
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "tileIndex": 681
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 708
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "tileIndex": 709
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "tileIndex": 710
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "tileIndex": 711
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "tileIndex": 712
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "tileIndex": 713
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "tileIndex": 740
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "tileIndex": 741
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "tileIndex": 742
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "tileIndex": 743
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "tileIndex": 744
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "tileIndex": 745
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "tileIndex": 772
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "tileIndex": 773
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "tileIndex": 774
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "tileIndex": 775
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "tileIndex": 776
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "tileIndex": 805
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "tileIndex": 806
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "tileIndex": 807
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "tileIndex": 808
+    }
+  ]
+}

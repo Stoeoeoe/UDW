@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../../Schemas/entity-type.schema.json",
+  "id": "base:torch",
+  "displayName": "Torch",
+  "category": "object",
+  "placeholderColor": "#888888",
+  "properties": []
+}

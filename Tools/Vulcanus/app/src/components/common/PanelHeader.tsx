@@ -16,11 +16,11 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ label, title, subtitle
       bg="editorHeaderBg"
       borderBottom="1px"
       borderColor="editorShellBorder"
-      px={4}
-      py={3}
+      px={2}
+      py={1}
       flexShrink={0}
     >
-      <HStack justify="space-between" align="start" spacing={3}>
+      <HStack justify="space-between" align="center" spacing={2}>
         {left}
         <VStack align="start" spacing={0} flex={1} minW={0}>
           {label && <SectionLabel textStyle="panelLabel">{label}</SectionLabel>}

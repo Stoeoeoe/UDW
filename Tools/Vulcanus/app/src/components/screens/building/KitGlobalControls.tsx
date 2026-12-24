@@ -173,7 +173,7 @@ const sameStretch = (a: Stretch, b: Stretch) => JSON.stringify(a) === JSON.strin
  * How a boxed piece stretches, shared by every kit laid from its manifest: its front view with the spans to drag, the
  * spans as numbers, and the piece stretched as a trial.
  */
-function StretchEditor({ kit, source, piece }: {
+export function StretchEditor({ kit, source, piece }: {
   kit: ArchitectureKit;
   source: string;
   piece: ArchitectureKit['geometry'][number] & { boxes: PieceBox[] };

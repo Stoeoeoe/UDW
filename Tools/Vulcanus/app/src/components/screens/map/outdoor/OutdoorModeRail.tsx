@@ -46,11 +46,11 @@ export const OutdoorModeRail: React.FC = () => {
 
   return (
     <VStack
-      w="56px"
+      w="42px"
       flexShrink={0}
       h="full"
-      py={2}
-      spacing={1}
+      py={1}
+      spacing={0.5}
       bg="editorPanelBg"
       borderRight="1px"
       borderColor="editorShellBorder"
@@ -61,14 +61,14 @@ export const OutdoorModeRail: React.FC = () => {
         const active = mode === entry.id;
         return (
           <React.Fragment key={entry.id}>
-            {entry.separated && <Box w="28px" h="1px" bg="editorShellBorder" my={1} />}
+            {entry.separated && <Box w="28px" h="1px" bg="editorShellBorder" my={0.5} />}
             <Tooltip label={`${entry.label} (${entry.shortcut})`} placement="right" hasArrow>
               <Button
                 aria-label={`${entry.label} mode`}
                 aria-pressed={active}
                 size="sm"
-                w="44px"
-                h="44px"
+                w="40px"
+                h="34px"
                 p={0}
                 flexDirection="column"
                 gap="2px"
@@ -80,7 +80,7 @@ export const OutdoorModeRail: React.FC = () => {
                 _hover={{ bg: active ? 'whiteAlpha.200' : 'whiteAlpha.100', color: 'white' }}
                 onClick={() => activateOutdoorMode(entry.id)}
               >
-                <Icon size={16} />
+                <Icon size={14} />
                 <Box as="span" fontSize="9px" fontWeight="semibold" lineHeight="1">
                   {entry.label}
                 </Box>

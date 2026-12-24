@@ -1,0 +1,79 @@
+{
+  "$schema": "../../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:middle_eastern",
+  "name": "Middle Eastern",
+  "kit": "base:middle_eastern",
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 1,
+        "width": 6,
+        "depth": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 4,
+      "y": 4,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "front-window",
+        "x": 1,
+        "y": 4,
+        "side": "south",
+        "size": "large",
+        "bottom": 0.8125
+      }
+    ]
+  },
+  "floors": [
+    {
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "room-1",
+          "at": {
+            "x": 1,
+            "y": 1
+          },
+          "name": "Room",
+          "floor": "base:earth_packed"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "id": "front-window",
+          "kind": "window",
+          "size": "large",
+          "x": 1,
+          "y": 4
+        }
+      ],
+      "height": 3,
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 6,
+          "depth": 5
+        }
+      ]
+    }
+  ],
+  "roof": {}
+}

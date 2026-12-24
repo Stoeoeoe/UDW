@@ -58,6 +58,7 @@ export const questSchema = z.strictObject({
   description: text,
   giver: resource.optional(),
   folderPath: z.string().optional(),
+  tags: z.array(z.string()).optional(),
   editorGraph: questGraphSchema,
   onStart: text.optional(),
   onComplete: text.optional(),

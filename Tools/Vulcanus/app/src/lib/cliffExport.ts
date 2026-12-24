@@ -5,7 +5,7 @@ import { useTerrainStore } from '../store/useTerrainStore';
 import type { Map as GameMap, MapRelief } from '../types/schema';
 import { CLIFF_SQUARE, cliffSquareSources, type CliffRocks, type SquareSource } from './cliffArt';
 import { CLIFF_PIXELS, cliffLines, groundLevels, type CliffLine, type CliffPoint } from './cliffLine';
-import { defaultCliffType } from './cliffTypes';
+import { cliffLedgeAt, defaultCliffType } from './cliffTypes';
 import { fileSystem } from './fileSystem';
 import { loadCliffRocks } from './groundArt';
 import { tileLevels } from './reliefCells';
@@ -27,8 +27,10 @@ export interface CutGround {
   rle: number[];
 }
 
-/** A point of an exported line: x, north, the level above, the level below, and east and north of the way it faces. */
-export type ExportedPoint = [x: number, north: number, top: number, below: number, nx: number, ny: number];
+/** A point of an exported line: x, north, the level above, the level below, east and north of the way it faces, and optional pull-up ledge flag (1). */
+export type ExportedPoint =
+  | [x: number, north: number, top: number, below: number, nx: number, ny: number]
+  | [x: number, north: number, top: number, below: number, nx: number, ny: number, ledge: number];
 
 export interface ExportedLine {
   /** The sloping side wall of a ramp. */
@@ -80,7 +82,10 @@ export function cutGround(width: number, height: number, relief: MapRelief): Cut
 }
 
 /** The pieces of the lines joined end to start into as long ones as they make. */
-export function joinLines(pieces: readonly CliffLine[]): ExportedLine[] {
+export function joinLines(
+  pieces: readonly CliffLine[],
+  ledgeAt?: (x: number, north: number, nx: number, ny: number, top: number) => boolean,
+): ExportedLine[] {
   const key = ({ x, north, top, ramp }: CliffPoint) => `${x},${north},${top},${!!ramp}`;
   const starting = new Map<string, CliffLine[]>();
   const entered = new Set<string>();
@@ -91,16 +96,30 @@ export function joinLines(pieces: readonly CliffLine[]): ExportedLine[] {
   }
   const used = new Set<CliffLine>();
   const rounded = (value: number) => Math.round(value * 10000) / 10000;
-  const exported = ([a, b]: CliffLine, point: CliffPoint): ExportedPoint => {
+  const normalOf = ([a, b]: CliffLine, point: CliffPoint) => {
     const length = Math.hypot(b.x - a.x, b.north - a.north) || 1;
-    const [nx, ny] = point.out ?? [(b.north - a.north) / length, (a.x - b.x) / length];
+    return point.out ?? ([(b.north - a.north) / length, (a.x - b.x) / length] as const);
+  };
+  const exported = (piece: CliffLine, point: CliffPoint): ExportedPoint => {
+    const [nx, ny] = normalOf(piece, point);
     return [rounded(point.x), rounded(point.north), rounded(point.top), rounded(point.below), rounded(nx), rounded(ny)];
+  };
+  const segmentIsLedge = (piece: CliffLine) => {
+    if (!ledgeAt || piece[0].ramp || piece[piece.length - 1].ramp) return false;
+    const [a, b] = [piece[0], piece[piece.length - 1]];
+    const length = Math.hypot(b.x - a.x, b.north - a.north) || 1;
+    const [nx, ny] = [(b.north - a.north) / length, (a.x - b.x) / length];
+    return ledgeAt((a.x + b.x) / 2, (a.north + b.north) / 2, nx, ny, (a.top + b.top) / 2);
   };
   const lines: ExportedLine[] = [];
   const follow = (first: CliffLine) => {
-    const points = [exported(first, first[0])];
+    const points: ExportedPoint[] = [exported(first, first[0])];
     for (let piece: CliffLine | undefined = first; piece;) {
       used.add(piece);
+      if (segmentIsLedge(piece)) {
+        const start = points[points.length - 1];
+        points[points.length - 1] = [start[0], start[1], start[2], start[3], start[4], start[5], 1];
+      }
       points.push(exported(piece, piece[piece.length - 1]));
       piece = starting.get(key(piece[piece.length - 1]))?.find((next) => !used.has(next));
     }
@@ -190,7 +209,8 @@ export async function exportCliffs(map: GameMap, folder: string): Promise<void> 
   if (!palette) return;
   const last = await lastSquares(folder);
   const defaultRock = defaultCliffType(relief, palette);
-  const lines = defaultRock ? joinLines(cliffLines(width, height, relief)) : [];
+  const ledgeAt = (x: number, north: number, nx: number, ny: number, top: number) => cliffLedgeAt(width, height, relief, x, north, nx, ny, top);
+  const lines = defaultRock ? joinLines(cliffLines(width, height, relief), ledgeAt) : [];
   const squares: CliffManifest['squares'] = [];
   if (lines.length) {
     const rocks = await loadCliffRocks(palette.rockTypes ?? [], defaultRock!);

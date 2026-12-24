@@ -93,11 +93,11 @@ export function EditorHistoryActions() {
   const canUndo = document?.kind === 'terrain' ? !!terrainHistory?.past.length : document?.kind === 'location' ? mapUndo : past > 0;
   const canRedo = document?.kind === 'terrain' ? !!terrainHistory?.future.length : document?.kind === 'location' ? mapRedo : future > 0;
   return (
-    <HStack spacing={1} aria-label="Document history">
+    <HStack spacing={0} aria-label="Document history">
       <Tooltip label="Undo (Ctrl/Cmd+Z)">
         <IconButton
           aria-label="Undo"
-          size="sm"
+          size="xs"
           variant="ghost"
           icon={<FiCornerUpLeft />}
           isDisabled={!draft?.canUndo && !canUndo}
@@ -107,7 +107,7 @@ export function EditorHistoryActions() {
       <Tooltip label="Redo (Ctrl/Cmd+Shift+Z)">
         <IconButton
           aria-label="Redo"
-          size="sm"
+          size="xs"
           variant="ghost"
           icon={<FiCornerUpRight />}
           isDisabled={!(draft?.canRedo || (!draft?.canUndo && canRedo))}

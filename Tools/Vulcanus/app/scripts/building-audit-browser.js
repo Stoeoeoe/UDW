@@ -13,8 +13,8 @@ async function asset(path) {
 }
 fileSystem.loadAsset = async (path) => (await asset(path)).blob();
 
-window.auditBuilding = async ({ house, material, seed, kitPaths, materialPaths }) => {
-  const building = await (await asset('buildings/' + house + '.building.json')).json();
+window.auditBuilding = async ({ house, material, seed, buildingPaths, kitPaths, materialPaths }) => {
+  const building = await (await asset(buildingPaths[house])).json();
   const definition = await (await asset(kitPaths[building.kit])).json();
   const library = await Promise.all(materialPaths.map(async (path) => buildingMaterialSchema.parse(await (await asset(path)).json())));
   const kit = parseArchitectureKit(definition.source, await (await asset(definition.source)).json(), library);

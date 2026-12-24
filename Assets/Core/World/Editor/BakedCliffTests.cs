@@ -22,14 +22,14 @@ namespace Core.World.Editor
         public void DeleteFolder() => AssetDatabase.DeleteAsset(_folder);
 
         /// <summary>A bake whose line runs north through the middle of tile (1, 1), high ground west of it.</summary>
-        private BakedCliffs Import()
+        private BakedCliffs Import(string firstPointExtra = "")
         {
             // Each pixel row of the cut tile: eight pixels at authored level 1, then eight at 0.
             var rows = string.Join(",", Enumerable.Repeat("1,8,0,8", 16));
             var path = $"{_folder}/cliffs.vcliff";
             File.WriteAllText(path, "{\"mapId\":\"test:cliffs\",\"pixelsPerTile\":16,\"squareTiles\":16,"
                 + $"\"ground\":[{{\"x\":1,\"y\":1,\"rle\":[{rows}]}}],"
-                + "\"lines\":[{\"ramp\":false,\"points\":[[1.5,1,1,0,1,0],[1.5,2,1,-0.0625,1,0]]}],\"squares\":[]}");
+                + $"\"lines\":[{{\"ramp\":false,\"points\":[[1.5,1,1,0,1,0{firstPointExtra}],[1.5,2,1,-0.0625,1,0]]}}],\"squares\":[]}}");
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             return AssetDatabase.LoadAssetAtPath<BakedCliffs>(path);
         }
@@ -62,6 +62,15 @@ namespace Core.World.Editor
             Assert.That(heights.GroundHeight(new Vector2(0.97f, 0.03f)), Is.EqualTo(2));
             Assert.That(heights.GroundHeight(new Vector2(1.03f, 0.03f)), Is.EqualTo(1));
             Assert.That(heights.TopLevel, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ImportsNormalsAndPullUpLedgeFlags()
+        {
+            var cliffs = Import(",1");
+            var line = cliffs.Lines.Single();
+            Assert.That(line.normals, Is.EqualTo(new[] { Vector2.right, Vector2.right }));
+            Assert.That(line.ledges, Is.EqualTo(new[] { true, false }));
         }
     }
 }

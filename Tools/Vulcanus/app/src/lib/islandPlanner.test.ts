@@ -73,7 +73,7 @@ describe('gameplay-first island generation', () => {
       JSON.parse(
         readFileSync(
           new URL(
-            '../../../../../Assets/Vulcan/0204project/island-elements/huge_stone.island-element.json',
+            '../../../../../Assets/Vulcan/0204project/Islands/Shared/huge_stone.island-element.json',
             import.meta.url,
           ),
           'utf8',

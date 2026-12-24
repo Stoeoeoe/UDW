@@ -1,3 +1,4 @@
+import { resourceFolder } from '../../../store/useResourceInfoStore';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { fileSystem } from '../../../lib/fileSystem';
 import { loadKitImage } from '../../../lib/buildings/kitAssets';
@@ -44,9 +45,11 @@ export async function makeKitPropObjects(document: BuildingKit, kit: Architectur
   const spriteSheet = await fileSystem.saveAsset(`${tilesetId.split(':').pop()}.png`, png, 'props');
   const tiles: Record<number, { spriteIndex: number; collision: { type: 'none' } }> = {};
   for (let index = 0; index < sliced.tileCount; index++) tiles[index] = { spriteIndex: index, collision: { type: 'none' } };
+  // New ones lie beside the kit.
+  const folderPath = resourceFolder('building-kit', document.id);
   const tileset = {
     version: 1, id: tilesetId, name: `${document.name} props`, spriteSheet, columns: sliced.columns,
-    tileCount: sliced.tileCount, tiles,
+    tileCount: sliced.tileCount, tiles, folderPath,
   };
   if (state.tilesets.has(tilesetId)) {
     await state.updateTileset(tilesetId, tileset);
@@ -57,7 +60,7 @@ export async function makeKitPropObjects(document: BuildingKit, kit: Architectur
     if (useEditorStore.getState().objects.some(({ id }) => id === object.id)) {
       useEditorStore.getState().updateObject(object.id, object);
       await useEditorStore.getState().saveObject(object.id);
-    } else await useEditorStore.getState().addObject(object);
+    } else await useEditorStore.getState().addObject({ ...object, folderPath });
   }
   return sprites.length;
 }

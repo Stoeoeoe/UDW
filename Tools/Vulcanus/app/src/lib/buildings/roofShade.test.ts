@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import bakery from '../../../../../../Assets/Vulcan/0204project/buildings/bakery.building.json';
-import chapel from '../../../../../../Assets/Vulcan/0204project/buildings/chapel.building.json';
+import bakery from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/bakery.building.json';
+import chapel from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/chapel.building.json';
 import manifest from '../../../../../../Assets/Vulcan/0204project/assets/kits/mediterranean/manifest.json';
-import document from '../../../../../../Assets/Vulcan/0204project/kits/mediterranean.kit.json';
+import document from '../../../../../../Assets/Vulcan/0204project/Architecture/Mediterranean/mediterranean.kit.json';
 import type { Building } from '../../types/building';
 import { parseArchitectureKit } from './architectureKit';
 import { assembleExterior } from './exterior';

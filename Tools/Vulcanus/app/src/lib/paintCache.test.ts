@@ -4,14 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { digest, paintSources } from './paintCache';
 
 // Modules the painting code imports that do not decide what is painted: loading, editor state and the building editor.
-const BESIDE = /\/(store|types|config)\/|\/lib\/(fileSystem|paintCache)\.ts$|\/lib\/buildings\/(?!exteriorBake)|\/components\/(?!screens\/map\/bakeRock|screens\/building\/ArchitecturePreview)/;
+const BESIDE = /\/(store|types|config)\/|\/lib\/(fileSystem|paintCache)\.ts$|\/lib\/buildings\/(?!exteriorBake|drawGeometry)|\/components\/(?!screens\/map\/bakeRock)/;
 
 /** The app's modules a module imports values from, itself included; types alone do not count. */
 function importedBy(file: string, found = new Set<string>()): Set<string> {
   if (found.has(file) || BESIDE.test(file.replaceAll('\\', '/'))) return found;
   found.add(file);
-  // Of the building preview, painting uses only `drawGeometry`.
-  if (file.endsWith('ArchitecturePreview.tsx')) return found;
   for (const [, clause, from] of readFileSync(file, 'utf8').matchAll(/^import\s+([^;]*?)\s+from '(\.[^']+)'/gms)) {
     if (clause.startsWith('type ')) continue;
     const target = ['.ts', '.tsx'].map((end) => path.resolve(path.dirname(file), from + end)).find(existsSync);

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
-  Box, Button, Grid, Icon, Image, Input, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter,
+  Box, Button, Grid, Input, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter,
   ModalHeader, ModalOverlay, SimpleGrid, Text, VStack, Wrap,
 } from '@chakra-ui/react';
 import { FiBox } from 'react-icons/fi';
+import { LazyThumbnail } from './LazyThumbnail';
+import { queueThumbnail } from './thumbnailQueue';
 
 export interface LibraryAsset {
   id: string;
@@ -17,43 +19,8 @@ type ThumbnailLoader<T> = (asset: T, signal: AbortSignal) => Promise<string | un
 function AssetThumbnail<T extends LibraryAsset>({ asset, load, height }: {
   asset: T; load: ThumbnailLoader<T>; height: string;
 }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [image, setImage] = useState<{ load: ThumbnailLoader<T>; id: string; src: string }>();
-  const src = image?.load === load && image.id === asset.id ? image.src : undefined;
-  useEffect(() => {
-    let request: AbortController | undefined;
-    const start = () => {
-      if (request || src) return;
-      const pending = new AbortController();
-      request = pending;
-      void load(asset, pending.signal).then((src) => {
-        if (!pending.signal.aborted && src) setImage({ load, id: asset.id, src });
-      }).catch(() => {
-        // The full preview shows asset errors. One missing thumbnail should leave the rest browsable.
-      });
-    };
-    const cancel = () => {
-      request?.abort();
-      request = undefined;
-    };
-    const observer = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) start();
-      else cancel();
-    });
-    if (observer) observer.observe(host.current!);
-    else start();
-    return () => {
-      observer?.disconnect();
-      cancel();
-    };
-  }, [asset, src, load]);
-
-  return <Box ref={host} h={height} w="full" position="relative" bg="editorWorkspaceBg" borderRadius="sm"
-    display="grid" placeItems="center" overflow="hidden">
-    {src ? <Image src={src} alt="" position="absolute" inset={0} m="auto"
-      w="90%" h="86%" objectFit="contain" style={{ imageRendering: 'pixelated' }} />
-      : <Icon as={FiBox} boxSize={5} color="editorMutedText" aria-hidden />}
-  </Box>;
+  const queued = useCallback((signal: AbortSignal) => queueThumbnail(signal, () => load(asset, signal)), [asset, load]);
+  return <LazyThumbnail load={queued} icon={FiBox} h={height} w="full" />;
 }
 
 /** Visual asset cards shared by the picker and the kit's module overview. */
@@ -67,13 +34,6 @@ export function AssetGallery<T extends LibraryAsset>({
   minCardWidth?: string;
   thumbnailHeight?: string;
 }) {
-  const thumbnailQueue = useRef(Promise.resolve());
-  // Only one preview renders at a time when a row of cards scrolls into view.
-  const queueThumbnail = useCallback<ThumbnailLoader<T>>((asset, signal) => {
-    const next = thumbnailQueue.current.then(() => signal.aborted ? undefined : loadThumbnail!(asset, signal));
-    thumbnailQueue.current = next.then(() => undefined, () => undefined);
-    return next;
-  }, [loadThumbnail]);
   return (
     <SimpleGrid minChildWidth={minCardWidth} spacing={3}>
       {assets.map((asset) => (
@@ -83,7 +43,7 @@ export function AssetGallery<T extends LibraryAsset>({
           bg="editorPanelBg" _hover={{ bg: 'editorHoverBg', borderColor: 'teal.400' }}
           alignItems="start" justifyContent="start" textAlign="left" onClick={() => onSelect(asset)}>
           <VStack align="stretch" spacing={1} minW={0} w="full">
-            {loadThumbnail && <AssetThumbnail asset={asset} load={queueThumbnail} height={thumbnailHeight} />}
+            {loadThumbnail && <AssetThumbnail asset={asset} load={loadThumbnail} height={thumbnailHeight} />}
             <Text fontSize="sm" overflowWrap="anywhere">{asset.name}</Text>
             {asset.category && <Text fontSize="xs" fontWeight="normal" color="editorMutedText">{asset.category}</Text>}
             {asset.detail && <Text fontSize="xs" fontWeight="normal" color="editorMutedText">{asset.detail}</Text>}

@@ -14,6 +14,7 @@ namespace Character
     /// <summary>Plays locomotion, tool animations and occupied animation sets, with playback state owned per character.</summary>
     public class UrCharacterAnimator : MonoBehaviour
     {
+        internal const string SwordSwingAnimation = "Slash";
         [SerializeField] private NamedAnimancerComponent animancer;
         [SerializeField] private GameCharacter character;
         [SerializeField] private MemaoAnimationLibrary animationLibrary;
@@ -431,6 +432,29 @@ namespace Character
             if (!animationLibrary.TryGet(MemaoAnimationLibrary.DirectionalName(action, character.Orientation.FacingDirection), out var clip)) return false;
             if (clip.isLooping || clip.length <= 0f)
                 throw new InvalidOperationException($"Named action '{action}' requires a finite, non-looping clip.");
+            StartNamedAnimation(clip, endsOnMovement, holds);
+            return true;
+        }
+
+        internal AnimancerState PlaySwordSwing()
+        {
+            if (_interactionAnimationActive && !_holdingLastFrame) return null;
+            var clip = animationLibrary.GetDirectional(SwordSwingAnimation, character.Orientation.FacingDirection);
+            // The sword owns the end so it can resolve contact and a buffered press even across a long frame.
+            StartNamedAnimation(clip, endsOnMovement: false, holds: true);
+            return _namedState;
+        }
+
+        internal bool IsPlayingSwordSwing(AnimancerState swing) =>
+            swing != null && ReferenceEquals(_namedState, swing);
+
+        internal void EndSwordSwing(AnimancerState swing)
+        {
+            if (swing != null && ReferenceEquals(_namedState, swing)) EndNamedAnimation();
+        }
+
+        private void StartNamedAnimation(AnimationClip clip, bool endsOnMovement, bool holds)
+        {
             if (_holdingLastFrame) EndInteractionAnimation();
             EndNamedAnimation();
             _namedAnimationActive = true;
@@ -438,7 +462,6 @@ namespace Character
             _namedAnimationHolds = holds;
             _namedState = PlayClip(clip);
             _namedState.Time = 0f;
-            return true;
         }
         public void EndNamedAnimation()
         {

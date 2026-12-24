@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:crate-of-grapes",
+  "name": "Crate of grapes",
+  "tags": [
+    "crate",
+    "fruit",
+    "market",
+    "wine"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 799
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "tileIndex": 831
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  }
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FiRotateCw } from 'react-icons/fi';
+import { FiExternalLink, FiMousePointer, FiRotateCw } from 'react-icons/fi';
 import { Button, Checkbox, HStack, Text, VStack, useToast } from '@chakra-ui/react';
 import type {
   Building,
@@ -21,15 +21,18 @@ import { openingRefusal, resize, turnBuilding, turnRefusal } from '../../../lib/
 import { LOCAL_ID_PATTERN } from '../../../lib/resourceIds';
 import { InspectorShell } from '../../common/InspectorShell';
 import { AssetLibraryPicker } from '../../common/AssetLibraryPicker';
-import { CompactInput, CompactSelect, Field } from '../../common/Fields';
+import { CompactInput, CompactSelect, DestructiveIconButton, Field } from '../../common/Fields';
+import { ToolbarToggleButton } from '../../common/Toolbar';
 import { CaptionText, SectionLabel } from '../../common/Typography';
 import type { PlanSelection } from './PlanCanvas';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { TagsField } from '../../common/TagsField';
 import { projectTags } from '../../../lib/objects';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { useWorkspaceStore } from '../../../store/useWorkspaceStore';
 import { createEditorResourceDocument } from '../../../lib/editorResourceTypes';
 import { compoundWallStyle, standsOnTiles } from '../../../lib/buildings/kitAppearance';
+import { kitPartDocument } from '../../../lib/buildings/kitParts';
 import { ArchitecturePreview } from './ArchitecturePreview';
 import { useModuleLibrary } from './useModuleLibrary';
 import { useWindowRuleFocus } from './KitBayControls';
@@ -461,8 +464,8 @@ export function BuildingInspector({
       <CaptionText>These windows come from the kit’s Bays and windows settings.</CaptionText>
       <Button size="xs" variant="outline" alignSelf="start" onClick={() => {
         useWindowRuleFocus.setState({ target: { kitId: document.id, ruleId: selection.id } });
-        useWorkspaceStore.getState().openDocument(
-          createEditorResourceDocument({ type: 'building-kit', id: document.id, name: document.name }), { pin: true });
+        useWorkspaceStore.getState().openLink(
+          createEditorResourceDocument({ type: 'building-kit', id: document.id, name: document.name }));
       }}>
         Open window rule
       </Button>
@@ -546,20 +549,13 @@ export function BuildingInspector({
       />
       <HStack align="flex-start">
         <Field label="Kit">
-          <CompactSelect
+          <ResourceReferenceSelect
+            type="building-kit"
             aria-label="Kit"
             value={building.kit}
-            onChange={(event) =>
-              onChange({ ...building, kit: event.target.value, roof: {} })
-            }
-          >
-            <option value="">Choose a kit…</option>
-            {kits.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-          </CompactSelect>
+            emptyLabel="Choose a kit…"
+            onChange={(id) => onChange({ ...building, kit: id, roof: {} })}
+          />
         </Field>
         {kit && (
           <Field label="Roof material">
@@ -615,21 +611,60 @@ export function BuildingInspector({
           <SectionLabel>Features</SectionLabel>
           {(massing.features ?? []).map((feature) => {
             const module = kit.appearance.modules.find(({ id }) => id === feature.module);
+            const selected = selection?.kind === 'feature' && selection.id === feature.id;
+            const kitDocument = kits.find(({ id }) => id === building.kit);
             return (
-              <HStack key={feature.id} align="flex-end" aria-label={`Feature ${feature.id}`}>
-                <Button size="xs" variant="ghost" flex={1} justifyContent="flex-start"
-                  isActive={selection?.kind === 'feature' && selection.id === feature.id}
-                  aria-pressed={selection?.kind === 'feature' && selection.id === feature.id}
-                  onClick={() => onSelect({ kind: 'feature', id: feature.id })}>
-                  {module?.name ?? `${feature.module} (not in the kit)`}
-                </Button>
-                {(['x', 'y'] as const).map((axis) => <CommitField key={axis} label={`${feature.id} ${axis.toUpperCase()}`}
-                  type="number" value={String(feature[axis])}
-                  isValid={module && !standsOnTiles(module) ? (draft) => draft.trim() !== '' && Number(draft) >= 0 : size(0)}
-                  onCommit={(value) => module && changeMassing(stampFeature(massing, module, { ...feature, [axis]: Number(value) }))} />)}
-                <Button size="xs" aria-label={`Remove feature ${feature.id}`}
-                  onClick={() => changeMassing(withoutFeature(massing, feature.id))}>Remove</Button>
-              </HStack>
+              <VStack key={feature.id} align="stretch" spacing={1} aria-label={`Feature ${feature.id}`}>
+                <HStack justify="space-between" spacing={1}>
+                  {module && kitDocument ? (
+                    <Button
+                      size="xs"
+                      variant="link"
+                      color="editorText"
+                      rightIcon={<FiExternalLink />}
+                      minW={0}
+                      title={`Open ${module.name} in ${kitDocument.name}`}
+                      onClick={() => useWorkspaceStore.getState().openLink(
+                        kitPartDocument(kitDocument, { view: 'module', module: module.id }),
+                      )}
+                    >
+                      <Text as="span" isTruncated>{module.name}</Text>
+                    </Button>
+                  ) : (
+                    <Text fontSize="xs" color="editorMutedText" isTruncated>
+                      {`${feature.module} (not in the kit)`}
+                    </Text>
+                  )}
+                  <HStack spacing={1} flexShrink={0}>
+                    <ToolbarToggleButton
+                      label={`Select feature ${feature.id}`}
+                      icon={<FiMousePointer />}
+                      isActive={selected}
+                      aria-pressed={selected}
+                      onClick={() => onSelect({ kind: 'feature', id: feature.id })}
+                    />
+                    <DestructiveIconButton
+                      label={`Remove feature ${feature.id}`}
+                      onClick={() => {
+                        changeMassing(withoutFeature(massing, feature.id));
+                        if (selected) onSelect(null);
+                      }}
+                    />
+                  </HStack>
+                </HStack>
+                <HStack align="flex-start">
+                  {(['x', 'y'] as const).map((axis) => (
+                    <CommitField
+                      key={axis}
+                      label={`${feature.id} ${axis.toUpperCase()}`}
+                      type="number"
+                      value={String(feature[axis])}
+                      isValid={module && !standsOnTiles(module) ? (draft) => draft.trim() !== '' && Number(draft) >= 0 : size(0)}
+                      onCommit={(value) => module && changeMassing(stampFeature(massing, module, { ...feature, [axis]: Number(value) }))}
+                    />
+                  ))}
+                </HStack>
+              </VStack>
             );
           })}
           {kit.appearance.modules.length > 0 && (

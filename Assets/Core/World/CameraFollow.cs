@@ -107,7 +107,7 @@ namespace Core.World
         /// <summary>Touching down dips the camera: deeper after a jump or drop than after a hop in place.</summary>
         private void OnLanded(AirMove move)
         {
-            if (move == AirMove.LadderTop) return;
+            if (move is AirMove.LadderTop or AirMove.PullUp) return;
             _dipStart = Time.time;
             _dipDepth = (move == AirMove.Hop ? lightDipPixels : heavyDipPixels) / LowResCamera.PixelsPerUnit;
         }
@@ -126,7 +126,7 @@ namespace Core.World
             var upright = _target.Upright;
             float targetHeight;
             if (upright.PhysicalHeight is not { } body) targetHeight = upright.BaseHeight();
-            else if (upright.InAir) targetHeight = Mathf.Min(body, _takeOff);
+            else if (upright.InAir && _target.CurrentAirMove != AirMove.PullUp) targetHeight = Mathf.Min(body, _takeOff);
             else targetHeight = _takeOff = body;
 
             var target = (Vector2)_target.transform.position + Vector2.up * targetHeight;

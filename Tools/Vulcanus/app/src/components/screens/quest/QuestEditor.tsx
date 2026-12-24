@@ -1,5 +1,6 @@
+import { resourceFolder } from '../../../store/useResourceInfoStore';
 import { FieldLabel } from '../../common/Typography';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Box,
   Button,
@@ -40,7 +41,8 @@ import type {
 } from '../../../types/quest';
 import { LuaScriptEditor } from '../scripting/LuaScriptEditor';
 import { DialogueSelect } from '../routine/DialogueSelect';
-import { OpenResourceButton } from '../../workspace/OpenResourceButton';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
+import { useRememberedState } from '../../../hooks/useRememberedState';
 import type { EditorResourceTypeId } from '../../../types/editorResource';
 
 function Field({
@@ -83,9 +85,22 @@ function Reference({
   entries: readonly { id: string; name: string }[];
   onChange: (value: string) => void;
   empty?: string;
-  /** What kind of resource the field names; adds a button that opens it. */
+  /** What kind of project resource the field names, if it is one. */
   type?: EditorResourceTypeId;
 }) {
+  if (type)
+    return (
+      <FormControl>
+        <FieldLabel>{label}</FieldLabel>
+        <ResourceReferenceSelect
+          type={type}
+          aria-label={label}
+          value={value}
+          onChange={onChange}
+          emptyLabel={empty}
+        />
+      </FormControl>
+    );
   return (
     <FormControl>
       <FieldLabel>{label}</FieldLabel>
@@ -106,12 +121,6 @@ function Reference({
             </option>
           ))}
         </Select>
-        {type && (
-          <OpenResourceButton
-            resource={value ? { type, id: value } : null}
-            label={`Open ${label.toLowerCase()}`}
-          />
-        )}
       </HStack>
     </FormControl>
   );
@@ -371,7 +380,7 @@ function QuestWorkspace({ quest }: { quest: Quest }) {
     [resources],
   );
   const graph = quest.editorGraph;
-  const [selection, setSelection] = useState<Selection>(() => ({
+  const [selection, setSelection] = useRememberedState<Selection>(`quest:${quest.id}:selection`, () => ({
     nodeId: graph.nodes.find((n) => n.kind === 'step' && n.stepId === quest.steps[0].id)!.id,
   }));
   const selectedNode =
@@ -631,7 +640,7 @@ function QuestWorkspace({ quest }: { quest: Quest }) {
                 inherited={null}
                 emptyLabel="Character's usual dialogue"
                 newName={`${quest.title} — ${step.id} — ${o.id}`}
-                newFolder={quest.folderPath || quest.title}
+                newFolder={resourceFolder('quest', quest.id)}
                 onChange={(dialogue) => patchObjective(index, { ...o, dialogue })}
               />
             </Box>

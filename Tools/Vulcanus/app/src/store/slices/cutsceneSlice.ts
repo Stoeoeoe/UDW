@@ -22,12 +22,10 @@ import { useScriptingManifestStore } from '../useScriptingManifestStore';
 export interface CutsceneSnapshot {
   document: Cutscene | null;
   labels: Record<string, string>;
-  folder: string;
 }
 export interface CutsceneSlice {
   cutscenes: Cutscene[];
   cutsceneLabels: Record<string, string>;
-  cutsceneFolders: Record<string, string>;
   createCutscene: (id: string, name: string, folderPath?: string) => string;
   deleteCutscene: (id: string) => void;
   cutsceneLoadError: string | null;
@@ -39,7 +37,6 @@ export interface CutsceneSlice {
     edit: (
       draft: Cutscene[],
       labels: Record<string, string>,
-      folders: Record<string, string>,
     ) => void,
   ) => void;
   undoCutscene: (id?: string) => void;
@@ -49,17 +46,16 @@ export interface CutsceneSlice {
   discardCutscene: (id: string) => void;
   resetCutscenes: () => void;
 }
-const emptySnapshot = (): CutsceneSnapshot => ({ document: null, labels: {}, folder: '' });
+const emptySnapshot = (): CutsceneSnapshot => ({ document: null, labels: {} });
 
 export function snapshotCutscene(
-  state: Pick<CutsceneSlice, 'cutscenes' | 'cutsceneLabels' | 'cutsceneFolders'>,
+  state: Pick<CutsceneSlice, 'cutscenes' | 'cutsceneLabels'>,
   id: string,
 ): CutsceneSnapshot {
   const document = state.cutscenes.find((scene) => scene.id === id) ?? null;
   if (!document) return emptySnapshot();
   return {
     document,
-    folder: state.cutsceneFolders[id] ?? '',
     labels: Object.fromEntries(
       Object.entries(state.cutsceneLabels)
         .filter(([key]) => key === id || key.startsWith(`${id}/`))
@@ -71,7 +67,7 @@ const equalSnapshots = (a: CutsceneSnapshot, b: CutsceneSnapshot) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 function restoreSnapshot(
-  state: Pick<CutsceneSlice, 'cutscenes' | 'cutsceneLabels' | 'cutsceneFolders'>,
+  state: Pick<CutsceneSlice, 'cutscenes' | 'cutsceneLabels'>,
   id: string,
   snapshot: CutsceneSnapshot,
 ) {
@@ -83,12 +79,10 @@ function restoreSnapshot(
   for (const key of Object.keys(state.cutsceneLabels))
     if (key === id || key.startsWith(`${id}/`)) delete state.cutsceneLabels[key];
   Object.assign(state.cutsceneLabels, snapshot.labels);
-  if (snapshot.folder) state.cutsceneFolders[id] = snapshot.folder;
-  else delete state.cutsceneFolders[id];
 }
 
 // Serialize shared editor-metadata writes. Each save merges saved snapshots,
-// never the unsaved labels or folders of another document.
+// never the unsaved labels of another document.
 let pendingWrite: Promise<void> = Promise.resolve();
 function queueWrite(write: () => Promise<void>): Promise<void> {
   const result = pendingWrite.then(write);
@@ -127,7 +121,6 @@ export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get)
   return {
     cutscenes: [],
     cutsceneLabels: {},
-    cutsceneFolders: {},
     cutsceneLoadError: null,
     selectedCutsceneId: null,
     cutscenePast: {},
@@ -144,19 +137,19 @@ export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get)
       set({
         cutscenes: [],
         cutsceneLabels: {},
-        cutsceneFolders: {},
-        cutsceneLoadError: null,
+            cutsceneLoadError: null,
         selectedCutsceneId: null,
         cutscenePast: {},
         cutsceneFuture: {},
         savedCutscenes: {},
       });
     },
-    createCutscene: (id, name, folderPath = '') => {
+    createCutscene: (id, name, folderPath) => {
       id = qualifyResourceId(id, get().project?.idPrefix);
       if (get().cutscenes.some((scene) => scene.id === id))
         throw new Error(`Cutscene ${id} already exists.`);
-      get().editCutscenes((documents, labels, folders) => {
+      if (folderPath !== undefined) fileSystem.placeResource('cutscene', id, folderPath);
+      get().editCutscenes((documents, labels) => {
         documents.push({
           $schema: resourceSchemaPath('cutscene'),
           formatVersion: 2,
@@ -168,7 +161,6 @@ export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get)
           sequence: [],
         });
         labels[id] = name;
-        folders[id] = folderPath;
       });
       set({ selectedCutsceneId: id });
       return id;
@@ -185,7 +177,7 @@ export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get)
     editCutscenes: (edit) => {
       const before = get();
       set((state) => {
-        edit(state.cutscenes, state.cutsceneLabels, state.cutsceneFolders);
+        edit(state.cutscenes, state.cutsceneLabels);
       });
       const after = get();
       const ids = new Set([...before.cutscenes, ...after.cutscenes].map((scene) => scene.id));
@@ -225,12 +217,10 @@ export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get)
       const loaded = {
         cutscenes: documents,
         cutsceneLabels: metadata.labels,
-        cutsceneFolders: metadata.folders,
       };
       set((state) => {
         state.cutscenes = castDraft(documents);
         state.cutsceneLabels = metadata.labels;
-        state.cutsceneFolders = metadata.folders;
         state.savedCutscenes = castDraft(
           Object.fromEntries(
             documents.map((scene) => [scene.id, snapshotCutscene(loaded, scene.id)]),
@@ -307,11 +297,6 @@ export const createCutsceneSlice: EditorSliceCreator<CutsceneSlice> = (set, get)
           else delete saved[id];
           await fileSystem.saveJson('', 'cutscene-editor.json', {
             labels: Object.assign({}, ...Object.values(saved).map((entry) => entry.labels)),
-            folders: Object.fromEntries(
-              Object.entries(saved)
-                .filter(([, entry]) => entry.folder)
-                .map(([key, entry]) => [key, entry.folder]),
-            ),
           });
           set((draft) => {
             draft.savedCutscenes = castDraft(saved);

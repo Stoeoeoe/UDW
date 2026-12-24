@@ -426,13 +426,13 @@ function SchemaField({
     );
   }
 
-  if (schema['x-widget'] === 'tags') {
+  if (schema['x-widget'] === 'tags' || (schema.type === 'array' && schema.items?.type === 'string')) {
     return (
       <Field label={label}>
         <TagsField
           label={label}
           value={(value as string[] | undefined) ?? []}
-          suggestions={context.tags}
+          suggestions={schema['x-widget'] === 'tags' ? context.tags : []}
           onChange={onChange}
         />
       </Field>

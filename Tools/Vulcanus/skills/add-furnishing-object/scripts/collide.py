@@ -7,9 +7,9 @@ import glob, json, sys
 from PIL import Image
 
 project, object_id, rows = sys.argv[1], sys.argv[2], sys.argv[3]
-objects = [json.load(open(f, encoding='utf-8')) for f in glob.glob(f'{project}/objects/*.object.json')]
+objects = [json.load(open(f, encoding='utf-8')) for f in glob.glob(f'{project}/**/*.object.json', recursive=True)]
 target = next(o for o in objects if o['id'] == object_id)
-tileset_file = next(f for f in glob.glob(f'{project}/tilesets/*.vts')
+tileset_file = next(f for f in glob.glob(f'{project}/**/*.vts', recursive=True)
                     if json.load(open(f, encoding='utf-8'))['id'] == target['tilesetId'])
 tileset = json.load(open(tileset_file, encoding='utf-8'))
 sheet = Image.open(f"{project}/{tileset['spriteSheet'].removesuffix('.aseprite')}.png").convert('RGBA')

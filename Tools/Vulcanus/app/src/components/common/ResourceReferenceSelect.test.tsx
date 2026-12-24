@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
+import { ResourceCatalogProvider } from '../../hooks/ResourceCatalog';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '../../store/useEditorStore';
@@ -35,11 +36,14 @@ const schema = propertyDefinitionsToSchema([
   },
 ]);
 
+// jsdom has no scrollIntoView, which the open list calls.
+Element.prototype.scrollIntoView = vi.fn();
+
 const show = (value: string, onChange = vi.fn()) => {
   render(
-    <ChakraProvider theme={theme}>
+    <ChakraProvider theme={theme}><ResourceCatalogProvider>
       <PropertyForm schema={schema} values={{ musicCue: value }} onChange={onChange} />
-    </ChakraProvider>,
+    </ResourceCatalogProvider></ChakraProvider>,
   );
   return onChange;
 };
@@ -47,16 +51,15 @@ const show = (value: string, onChange = vi.fn()) => {
 describe('reference properties', () => {
   it('pick one of the project resources of the referenced type', () => {
     const onChange = show('');
-    const select = screen.getByRole('combobox', { name: 'Music Cue' });
-    expect(screen.getByRole('option', { name: 'Roman Spring — base:roman-spring' })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: /Fabia/ })).toBeNull();
-    fireEvent.change(select, { target: { value: 'base:roman-spring' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Music Cue' }));
+    expect(screen.queryByText('Fabia')).toBeNull();
+    fireEvent.click(screen.getByText('Roman Spring'));
     expect(onChange).toHaveBeenLastCalledWith('musicCue', 'base:roman-spring');
   });
 
   it('keep showing a reference to a resource that no longer exists', () => {
     show('base:gone');
-    expect(screen.getByRole('option', { name: 'Missing: base:gone' })).toBeTruthy();
+    expect(screen.getByText('Missing: base:gone')).toBeTruthy();
   });
 
   it('fail clearly for a resource type that does not exist', () => {
@@ -73,9 +76,9 @@ describe('reference properties', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
       render(
-        <ChakraProvider theme={theme}>
+        <ChakraProvider theme={theme}><ResourceCatalogProvider>
           <PropertyForm schema={bad} values={{}} onChange={() => {}} />
-        </ChakraProvider>,
+        </ResourceCatalogProvider></ChakraProvider>,
       ),
     ).toThrow(/unknown resource type 'nonsense'/);
   });

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:empty-basket",
+  "name": "Empty basket",
+  "tags": [
+    "basket",
+    "container"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 827
+    }
+  ],
+  "furnishing": {
+    "stance": "wall"
+  }
+}

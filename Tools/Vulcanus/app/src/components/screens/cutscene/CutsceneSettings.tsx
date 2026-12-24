@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Box, Button, Input, Select, Switch, Text, VStack } from '@chakra-ui/react';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { Field, InspectorSection, ReadOnlyIdField } from '../../common/Fields';
+import { ResourceReferenceSelect } from '../../common/ResourceReferenceSelect';
 import { MapPositionField } from '../../common/MapPositionField';
 import { MapPreviewPicker } from '../../common/MapPreviewPicker';
 import { completionPosition, completionPlacement } from '../../../lib/cutscenes';
@@ -87,9 +88,12 @@ export function CutsceneSettings({
         />
       </Field>
       <Field label="Map">
-        <ReferenceSelect
+        <ResourceReferenceSelect
+          type="location"
+          aria-label="Map"
           value={scene.mapId}
-          options={maps.map((m) => ({ id: m.id, label: m.name }))}
+          emptyLabel="Select…"
+          required
           onChange={(mapId) =>
             update((draft) => {
               draft.mapId = mapId;

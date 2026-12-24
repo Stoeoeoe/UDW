@@ -136,9 +136,7 @@ const editorMetadataSchema = z
   })
   .strict();
 export function readCutsceneMetadata(raw: unknown) {
-  if (raw === null) return { labels: {}, folders: {} };
-  const metadata = editorMetadataSchema.parse(raw);
-  return { labels: metadata.labels, folders: metadata.folders ?? {} };
+  return raw === null ? { labels: {} } : editorMetadataSchema.parse(raw);
 }
 export function readCutsceneLabels(raw: unknown): Record<string, string> {
   return readCutsceneMetadata(raw).labels;
@@ -149,6 +147,7 @@ export const cutsceneSchema = z
     formatVersion: z.literal(2),
     id: z.string().regex(/^[^\s:]+:[^\s]+$/, 'Use namespace:name'),
     mapId: nonblank,
+    tags: z.array(z.string()).optional(),
     allowSkip: z.boolean(),
     variables: z.array(cutsceneVariableSchema).optional(),
     transition: z

@@ -34,6 +34,7 @@ import {
   type IslandRelief,
 } from './islandRelief';
 import { generateIslandRocks } from './islandRocks';
+import { decodeRockHeights } from './rockHeights';
 import {
   condition,
   distance,
@@ -50,6 +51,7 @@ import {
   boundedWalkNetwork,
   connectWalkingStops,
   islandPathNetwork,
+  walkingDistances,
   walkingRoutes,
 } from './islandPathNetwork';
 import { paintPathNetwork, selectedIslandPathStyle } from './islandPathStyles';
@@ -605,9 +607,11 @@ function layoutAttempt(
   }
 
   function scatter(
+    sources: readonly ResolvedRequest[],
     terrain: TerrainCell[],
     elevation?: number[],
     densityField?: (tile: Tile) => number,
+    encounterGround?: { blocked: ReadonlySet<number>; distances: ReturnType<typeof walkingDistances> },
   ) {
     const geographyReserved = new Set(reserved);
     const settings = provenance.specification.intent.geography;
@@ -615,7 +619,7 @@ function layoutAttempt(
       settings &&
       elevation &&
       islandGroundCoverGrid(width, height, elevation, settings, provenance.seed);
-    for (const source of resolved) {
+    for (const source of sources) {
       const { request, definition, constraints } = source;
       if (request.placement.kind !== 'population' || definition.placement.kind !== 'population')
         continue;
@@ -693,9 +697,27 @@ function layoutAttempt(
           edgeAffinity(tile);
         proposals.sort((a, b) => score(b) - score(a));
       }
+      const stepsByAnchor = new Map<string, ReadonlyMap<number, number>>();
       let placed = 0;
       for (const point of proposals) {
         if (placed >= count) break;
+        if (encounterGround) {
+          if (square(point, Math.max(definition.placement.clearance, definition.placement.footprint - 1))
+            .some((tile) => encounterGround.blocked.has(index(tile)))) continue;
+          const roots = instances.filter((instance) => instance.request === request.id);
+          const connected = constraints.every((constraint) => {
+            if (constraint.kind !== 'reachable' || !constraint.hopRange) return true;
+            const { min, max } = constraint.hopRange;
+            const targets = [...roots, ...instances.filter((instance) => matchesConstraintTarget(instance, constraint.target))];
+            return targets.some(({ anchor, id }) => {
+              const key = `${id}/${max}`;
+              if (!stepsByAnchor.has(key)) stepsByAnchor.set(key, encounterGround.distances(anchor, max));
+              const steps = stepsByAnchor.get(key)!.get(index(point));
+              return steps !== undefined && steps >= min;
+            });
+          });
+          if (!connected) continue;
+        }
         const fits = constraints.every((constraint) => {
           if (constraint.kind !== 'separation') return true;
           const { target, bounds } = constraint;
@@ -712,6 +734,14 @@ function layoutAttempt(
       }
     }
   }
+  // Walking encounters choose a location on the finished island, so adding a bandit does not reshape the coast or cliffs.
+  const walkingScatter = resolved.filter(({ request, definition, constraints }) =>
+    request.placement.kind === 'population' &&
+    request.placement.distribution.kind === 'random' &&
+    definition.placement.kind === 'population' && !definition.placement.blocksWalking &&
+    constraints.some((constraint) => constraint.kind === 'reachable' && constraint.hopRange),
+  );
+  const ordinaryScatter = resolved.filter((source) => !walkingScatter.includes(source));
   const fields = new Map<string, (tile: Tile) => number>();
   const seeds = new Map<string, number>();
   const terrains = new Map<string, ReturnType<typeof shapeTerrain>>();
@@ -757,7 +787,8 @@ function layoutAttempt(
     },
     scatter(node, inputs) {
       const { terrain, elevation, slopes, ladders } = terrains.get(inputs.terrain)!;
-      scatter(terrain, elevation, fields.get(inputs.density));
+      const density = fields.get(inputs.density);
+      scatter(ordinaryScatter, terrain, elevation, density);
       const rocks =
         elevation && slopes && provenance.specification.intent.landforms?.some(
           (entry) => entry.enabled && entry.kind !== 'ridge',
@@ -773,6 +804,30 @@ function layoutAttempt(
               seed: provenance.seed,
             })
           : undefined;
+      if (walkingScatter.length) {
+        const blocked = new Set<number>();
+        if (rocks?.rockHeights) {
+          const { cellsPerTile } = rocks.rockHeights;
+          const heights = decodeRockHeights(rocks.rockHeights, width, height, provenance.specification.id);
+          const middle = Math.floor(cellsPerTile / 2);
+          for (let y = 0; y < height; y++) {
+            const rockRow = (height - 1 - y) * cellsPerTile + middle;
+            for (let x = 0; x < width; x++) {
+              if (heights[rockRow * width * cellsPerTile + x * cellsPerTile + middle] > 0)
+                blocked.add(y * width + x);
+            }
+          }
+        }
+        for (const piece of rocks?.rockPieces ?? []) {
+          for (let y = Math.max(0, Math.floor(piece.y - piece.radius)); y < Math.min(height, Math.ceil(piece.y + piece.radius)); y++) {
+            for (let x = Math.max(0, Math.floor(piece.x - piece.radius)); x < Math.min(width, Math.ceil(piece.x + piece.radius)); x++) {
+              if (Math.hypot(x + 0.5 - piece.x, y + 0.5 - piece.y) <= piece.radius) blocked.add(y * width + x);
+            }
+          }
+        }
+        const distances = walkingDistances({ width, height, terrain, elevation, slopes, ladders, instances }, blocked);
+        scatter(walkingScatter, terrain, elevation, density, { blocked, distances });
+      }
       placements.set(node.id, {
         provenance,
         attempt,

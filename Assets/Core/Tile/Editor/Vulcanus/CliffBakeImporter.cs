@@ -17,7 +17,7 @@ namespace Core.Tile.Editor.Vulcanus
     /// prefab's origin is the map's south-west corner at authored level 0; its meshes lie in world axes, height along -z.
     /// Its <see cref="BakedCliffs"/> holds the lines and the cut ground.
     /// </summary>
-    [ScriptedImporter(1, "vcliff")]
+    [ScriptedImporter(2, "vcliff")]
     public class CliffBakeImporter : ScriptedImporter
     {
         private const string ShaderPath = "Assets/Core/World/Art/PixelCliffFace.shader";
@@ -110,6 +110,10 @@ namespace Core.Tile.Editor.Vulcanus
             ramp = line.Ramp,
             points = line.Points.Select(point => new Vector4(point[0], point[1],
                 point[2] + MapTerrain.GroundRise, point[3] + MapTerrain.GroundRise)).ToArray(),
+            normals = line.Points.Select(point => point.Length >= 6
+                ? new Vector2(point[4], point[5])
+                : Vector2.zero).ToArray(),
+            ledges = line.Points.Select(point => !line.Ramp && point.Length > 6 && point[6] > 0.5f).ToArray(),
         };
 
         private static void AddSquare(AssetImportContext ctx, Transform parent, string square, Shader shader, Shader shadeShader)

@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "biome.schema.json",
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Free search tags for Vulcanus; the game ignores them."
+    },
+    "$schema": {
+      "$ref": "island-planning-common.schema.json#/definitions/schemaPath"
+    },
+    "id": {
+      "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+    },
+    "name": {
+      "$ref": "island-planning-common.schema.json#/definitions/name"
+    },
+    "climate": {
+      "enum": ["temperate", "dry"]
+    },
+    "surfacePalette": {
+      "type": "object",
+      "description": "Default map terrain IDs from terrain.terrainpalette for this biome.",
+      "properties": {
+        "sand": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+        "grass": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+        "dry-grass": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+        "rock": { "$ref": "island-planning-common.schema.json#/definitions/localId" },
+        "dirt": { "$ref": "island-planning-common.schema.json#/definitions/localId" }
+      },
+      "additionalProperties": false
+    },
+    "cliffRockType": {
+      "$ref": "island-planning-common.schema.json#/definitions/resourceId",
+      "description": "Default rock type ID for cliff walls in this biome."
+    },
+    "atmosphereIds": {
+      "type": "array",
+      "description": "Default ambient atmosphere preset IDs active in this biome.",
+      "items": {
+        "$ref": "island-planning-common.schema.json#/definitions/resourceId"
+      }
+    },
+    "oceanProfile": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$",
+      "description": "Default WaterProfile asset name in Assets/Content/Water for this biome's sea."
+    },
+    "oceanColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "Optional preview ocean tint (hex #RRGGBB) used in the Vulcanus location and island editors."
+    },
+    "musicCue": {
+      "$ref": "island-planning-common.schema.json#/definitions/resourceId",
+      "description": "Default namespaced Apollo music cue ID for this biome. Requires musicPreset."
+    },
+    "musicPreset": {
+      "$ref": "island-planning-common.schema.json#/definitions/localId",
+      "description": "Default mix preset ID on the music cue. Requires musicCue."
+    }
+  },
+  "required": ["id", "name"],
+  "dependentRequired": {
+    "musicCue": ["musicPreset"],
+    "musicPreset": ["musicCue"]
+  },
+  "additionalProperties": false
+}

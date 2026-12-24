@@ -5,6 +5,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { enableMapSet } from 'immer';
 import { ObjectPalette } from './ObjectPalette';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useResourceInfoStore } from '../../store/useResourceInfoStore';
 
 enableMapSet();
 
@@ -63,11 +64,12 @@ describe('ObjectPalette', () => {
       });
       state.objects = [
         object('test:oak_tree', 'Oak Tree', { tags: ['nature'] }),
-        object('test:barrel', 'Barrel', { folderPath: 'Market' }),
+        object('test:barrel', 'Barrel'),
         object('test:unfinished', 'Unfinished', { tiles: [] }),
       ];
       state.loadedSprites = new Map();
     });
+    useResourceInfoStore.setState({ folders: { 'object:test:barrel': 'Market' } });
   });
 
   it('lists the objects with tiles and selects one to place', () => {

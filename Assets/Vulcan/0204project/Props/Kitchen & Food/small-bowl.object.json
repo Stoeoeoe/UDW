@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../Schemas/object.schema.json",
+  "formatVersion": 1,
+  "id": "base:small-bowl",
+  "name": "Small bowl",
+  "tags": [
+    "bowl",
+    "kitchen",
+    "tabletop"
+  ],
+  "tilesetId": "base:villagetileset",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "tileIndex": 566
+    }
+  ]
+}

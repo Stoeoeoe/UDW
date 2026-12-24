@@ -1,0 +1,136 @@
+{
+  "formatVersion": 1,
+  "id": "base:hades_court",
+  "name": "Temple of the Black Sun",
+  "kit": "base:hades",
+  "massing": {
+    "blocks": [
+      {
+        "id": "cella",
+        "x": 6,
+        "y": 3,
+        "width": 5,
+        "depth": 3,
+        "height": 4,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 8,
+      "y": 5,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "back-7",
+        "x": 7,
+        "y": 3,
+        "side": "north",
+        "size": "small",
+        "bottom": 1.5
+      },
+      {
+        "id": "back-9",
+        "x": 9,
+        "y": 3,
+        "side": "north",
+        "size": "small",
+        "bottom": 1.5
+      }
+    ],
+    "features": [
+      {
+        "id": "crown",
+        "module": "vault",
+        "x": 2.5,
+        "y": 0
+      },
+      {
+        "id": "columns",
+        "module": "peristyle",
+        "x": 2.5,
+        "y": 0
+      },
+      {
+        "id": "portal",
+        "module": "sanctum",
+        "x": 6.5,
+        "y": 6
+      },
+      {
+        "id": "walk",
+        "module": "approach",
+        "x": 6.5,
+        "y": 7
+      },
+      {
+        "id": "west",
+        "module": "votive",
+        "x": 4.5,
+        "y": 9
+      },
+      {
+        "id": "east",
+        "module": "votive",
+        "x": 10.5,
+        "y": 9
+      }
+    ]
+  },
+  "floors": [
+    {
+      "height": 4,
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 9,
+          "depth": 7
+        }
+      ],
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "court",
+          "at": {
+            "x": 4,
+            "y": 4
+          },
+          "name": "Inner sanctuary",
+          "floor": "hades:ferry",
+          "wall": "hades:basalt"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 4,
+          "y": 6
+        },
+        {
+          "id": "back-7",
+          "kind": "window",
+          "size": "small",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "id": "back-9",
+          "kind": "window",
+          "size": "small",
+          "x": 6,
+          "y": 0
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "hades:garnet"
+  },
+  "furnishingSeed": 13
+}

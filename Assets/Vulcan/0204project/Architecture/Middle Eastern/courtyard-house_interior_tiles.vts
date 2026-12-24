@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../../../Schemas/tileset.schema.json",
+  "version": 1,
+  "id": "base:courtyard-house_interior_tiles",
+  "name": "Courtyard House interior",
+  "spriteSheet": "assets/interiors/courtyard-house_interior_tiles.png",
+  "columns": 16,
+  "tileCount": 45,
+  "tiles": {
+    "6": {
+      "pivotY": 4
+    },
+    "7": {
+      "pivotY": 4
+    },
+    "8": {
+      "pivotY": 3
+    },
+    "9": {
+      "pivotY": 3
+    },
+    "10": {
+      "pivotY": 2
+    },
+    "11": {
+      "pivotY": 2
+    },
+    "12": {
+      "pivotY": 2
+    },
+    "13": {
+      "pivotY": 2
+    },
+    "21": {
+      "pivotY": 2
+    },
+    "22": {
+      "pivotY": 2
+    },
+    "24": {
+      "pivotY": 2
+    },
+    "27": {
+      "pivotY": 2
+    },
+    "31": {
+      "pivotY": 4
+    },
+    "32": {
+      "pivotY": 4
+    },
+    "34": {
+      "pivotY": 3
+    },
+    "35": {
+      "pivotY": 2
+    }
+  }
+}

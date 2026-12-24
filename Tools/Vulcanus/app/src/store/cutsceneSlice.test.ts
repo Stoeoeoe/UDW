@@ -55,8 +55,7 @@ describe('cutscene document lifecycle', () => {
     useEditorStore.setState({
       cutscenes: [parseCutscene(prototype)],
       cutsceneLabels: {},
-      cutsceneFolders: {},
-      cutscenePast: {},
+        cutscenePast: {},
       cutsceneFuture: {},
       cutsceneLoadError: null,
       savedCutscenes: {},
@@ -89,10 +88,9 @@ describe('cutscene document lifecycle', () => {
 
   it('saves only the requested file even when another file is invalid and has unsaved metadata', async () => {
     const sibling = addSavedSibling();
-    useEditorStore.getState().editCutscenes((documents, labels, folders) => {
+    useEditorStore.getState().editCutscenes((documents, labels) => {
       documents.find((scene) => scene.id === sibling)!.sequence[0].arguments.character = 'missing';
       labels[sibling] = 'Unsaved sibling label';
-      folders[sibling] = 'Unsaved folder';
       labels[prototype.id] = 'Saved current label';
     });
     await useEditorStore.getState().saveCutscene(prototype.id);
@@ -103,7 +101,6 @@ describe('cutscene document lifecycle', () => {
     expect(sources[0][1]).toBe(`${prototype.id}.runtime.cutscene.json`);
     expect(fileSystem.saveJson).toHaveBeenCalledWith('', 'cutscene-editor.json', {
       labels: { [prototype.id]: 'Saved current label', [sibling]: 'Saved sibling' },
-      folders: {},
     });
     expect(useSaveStore.getState().saveUnits[`cutscene:${prototype.id}`].dirty).toBe(false);
     expect(useSaveStore.getState().saveUnits[`cutscene:${sibling}`].dirty).toBe(true);
@@ -160,7 +157,6 @@ describe('cutscene document lifecycle', () => {
     ]);
     expect(fileSystem.saveJson).toHaveBeenLastCalledWith('', 'cutscene-editor.json', {
       labels: { [prototype.id]: 'First', [sibling]: 'Second' },
-      folders: {},
     });
   });
 
@@ -276,7 +272,6 @@ describe('cutscene document lifecycle', () => {
     expect(JSON.stringify(runtime)).not.toContain('A second scene');
     expect(fileSystem.saveJson).toHaveBeenCalledWith('', 'cutscene-editor.json', {
       labels: { 'base:second': 'A second scene' },
-      folders: {},
     });
     expect(useSaveStore.getState().saveUnits['cutscene:base:second'].dirty).toBe(false);
   });

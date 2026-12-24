@@ -1,15 +1,17 @@
 import type { BuildingKit, FurnishingRule, RoomKind } from '../../types/building';
-import type { WorkspaceDocument, WorkspaceTreeNode } from '../../types/workspace';
+import type { WorkspaceDocument } from '../../types/workspace';
 import { getEditorResourceSaveUnitId } from '../editorResourceTypes';
 import type { BuildingKitSlice } from '../../store/slices/buildingKitSlice';
-import { useResolvedKitsStore } from '../../store/useResolvedKitsStore';
+import { useResolvedKitsStore, type ResolvedKitState } from '../../store/useResolvedKitsStore';
 import { appearanceSchema, defaultKitAppearance, initialKitAppearance } from './kitAppearance';
 
 /**
- * A part of a kit that opens in its own tab: the interior settings, the room kinds, one room kind, or one of a room
- * kind's furnishing rules. A part is saved, undone and redone with its kit.
+ * A part of a kit that opens in its own tab: pieces, modules, interior settings, room kinds, or furnishing rules.
+ * Kit-owned parts are saved, undone and redone with the kit; pieces come from the kit's shared manifest.
  */
 export type KitPart =
+  | { view: 'pieces' }
+  | { view: 'piece'; piece: string }
   | { view: 'modules' }
   | { view: 'module'; module: string }
   | { view: 'interior-settings' }
@@ -46,6 +48,7 @@ export function kitDocumentChanged(
       return { ...fields, exterior };
     }
     const { part } = document;
+    if (part.view === 'pieces' || part.view === 'piece') return undefined;
     if (part.view === 'modules') return kit.appearance?.modules ?? [];
     if (part.view === 'module') return kit.appearance?.modules?.find(({ id }) => id === part.module);
     if (part.view === 'interior-settings') return appearanceChanged ? appearance(kit).interior : undefined;
@@ -60,6 +63,10 @@ export function kitDocumentChanged(
 /** A key naming the part within its kit, unique among the kit's parts. */
 export function kitPartKey(part: KitPart): string {
   switch (part.view) {
+    case 'pieces':
+      return part.view;
+    case 'piece':
+      return `piece:${part.piece}`;
     case 'modules':
       return part.view;
     case 'module':
@@ -76,6 +83,9 @@ export function kitPartKey(part: KitPart): string {
 
 /** The part a key names; undefined for a key no part has. */
 export function parseKitPartKey(key: string): KitPart | undefined {
+  if (key === 'pieces') return { view: 'pieces' };
+  const piece = /^piece:([a-z0-9_]+)$/.exec(key);
+  if (piece) return { view: 'piece', piece: piece[1] };
   if (key === 'modules') return { view: 'modules' };
   const module = /^module:([a-z0-9_-]+)$/.exec(key);
   if (module) return { view: 'module', module: module[1] };
@@ -95,6 +105,14 @@ export function ruleLabel(rule: FurnishingRule): string {
 
 /** The part's name on its own, live from the kit; undefined when the part is gone. */
 export function kitPartName(kit: BuildingKit, part: KitPart): string | undefined {
+  if (part.view === 'pieces') return 'Pieces';
+  if (part.view === 'piece') {
+    const resolved = useResolvedKitsStore.getState().kits[kit.id];
+    if (resolved?.status === 'ready') {
+      return resolved.kit.geometry.some(({ id }) => id === part.piece) ? part.piece : undefined;
+    }
+    return part.piece;
+  }
   if (part.view === 'modules') return 'Modules';
   if (part.view === 'module') return kit.appearance?.modules?.find(({ id }) => id === part.module)?.name;
   if (part.view === 'interior-settings') return 'Interior settings';
@@ -112,21 +130,32 @@ export function kitPartDocument(kit: BuildingKit, part: KitPart): KitPartDocumen
     saveUnitId: getEditorResourceSaveUnitId('building-kit', kit.id) };
 }
 
-/** The kit's parts as Explorer rows: Interior, holding its settings and the room kinds with their rules. */
-export function kitPartNodes(kit: BuildingKit): WorkspaceTreeNode[] {
-  const icons: Record<KitPart['view'], string> = { 'interior-settings': 'configuration', rooms: 'rooms', room: 'room',
-    'room-rule': 'objects', modules: 'kits', module: 'building' };
-  const node = (part: KitPart, label: string, children?: WorkspaceTreeNode[]): WorkspaceTreeNode => ({
-    id: kitPartTabId(kit.id, part), kind: 'leaf', label, icon: icons[part.view], document: kitPartDocument(kit, part),
-    ...(children ? { children } : {}),
+/** A kit part and the parts below it; without a document it only groups them. */
+export interface KitPartNode {
+  id: string;
+  label: string;
+  document?: KitPartDocument;
+  children?: KitPartNode[];
+}
+
+/** The kit's parts for the content browser: Interior, holding its settings and the room kinds with their rules. */
+export function kitPartNodes(kit: BuildingKit, resolved?: ResolvedKitState): KitPartNode[] {
+  const node = (part: KitPart, label: string, children?: KitPartNode[]): KitPartNode => ({
+    id: kitPartTabId(kit.id, part), label, document: kitPartDocument(kit, part),
+    ...(children?.length ? { children } : {}),
   });
   const rooms = (kit.roomKinds ?? []).map((room) => node({ view: 'room', room: room.id }, room.name,
     room.rules.map((rule) => node({ view: 'room-rule', room: room.id, rule: rule.id }, ruleLabel(rule)))));
-  return [{
-    id: `kit-part:${kit.id}:interior`, kind: 'leaf', label: 'Interior', icon: 'folder',
-    children: [node({ view: 'interior-settings' }, 'Settings'), node({ view: 'rooms' }, 'Rooms', rooms)],
-  }, node({ view: 'modules' }, 'Modules', (kit.appearance?.modules ?? []).map(({ id, name }) =>
-    node({ view: 'module', module: id }, name)))];
+  const geometry = resolved?.status === 'ready' ? resolved.kit.geometry : [];
+  return [
+    {
+      id: `kit-part:${kit.id}:interior`, label: 'Interior',
+      children: [node({ view: 'interior-settings' }, 'Settings'), node({ view: 'rooms' }, 'Rooms', rooms)],
+    },
+    node({ view: 'modules' }, 'Modules', (kit.appearance?.modules ?? []).map(({ id, name }) =>
+      node({ view: 'module', module: id }, name))),
+    node({ view: 'pieces' }, 'Pieces', geometry.map(({ id }) => node({ view: 'piece', piece: id }, id))),
+  ];
 }
 
 /** The first of `base`, `base-2`, `base-3`… not in `taken`. */

@@ -204,7 +204,7 @@ namespace Core.World
         private void LateUpdate()
         {
             // The landing sound is triggered just before touchdown, as audio starts a little after it is triggered.
-            if (_movement.CurrentAirMove is { } move && move != AirMove.LadderTop && !_landSoundPlayed
+            if (_movement.CurrentAirMove is { } move && move is not (AirMove.LadderTop or AirMove.PullUp) && !_landSoundPlayed
                 && _movement.Upright.AirTimeLeft <= _settings.landSoundLead)
                 PlayLandSound(move);
             KickUpDust();
@@ -232,7 +232,7 @@ namespace Core.World
             }
 
             _animator.EndNamedAnimation();
-            if (move == AirMove.LadderTop) return;
+            if (move is AirMove.LadderTop or AirMove.PullUp) return;
             if (!_landSoundPlayed) PlayLandSound(move);
             _animator.PlayNamedAction(heavy ? HeavyLanding : LightLanding, endsOnMovement: true);
         }

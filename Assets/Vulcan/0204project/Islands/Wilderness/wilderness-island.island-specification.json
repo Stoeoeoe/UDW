@@ -1,0 +1,479 @@
+{
+  "$schema": "../../../../../Schemas/island-specification.schema.json",
+  "id": "base:wilderness-island",
+  "name": "Wilderness Island",
+  "intent": {
+    "width": 60,
+    "height": 60,
+    "geography": {
+      "climate": "temperate",
+      "relief": 2,
+      "shoreRise": 0.8,
+      "minimumPlateau": 100,
+      "beachWidth": {
+        "min": 2,
+        "max": 6
+      },
+      "sandyLowland": true
+    },
+    "biome": "base:wilderness",
+    "landforms": [
+      {
+        "id": "inland-ridge",
+        "kind": "ridge",
+        "position": {
+          "x": 610,
+          "y": -188
+        },
+        "name": "Inland Ridge",
+        "enabled": true,
+        "area": "north",
+        "length": {
+          "min": 45,
+          "max": 65
+        },
+        "height": 1,
+        "steepness": 1.4
+      },
+      {
+        "id": "limestone-crag",
+        "kind": "rockMass",
+        "position": {
+          "x": 830,
+          "y": -188
+        },
+        "name": "Limestone Crag",
+        "enabled": true,
+        "area": "north",
+        "length": {
+          "min": 35,
+          "max": 55
+        },
+        "rockTypeId": "base:limestone",
+        "height": 2.5,
+        "steepness": 1.5,
+        "vegetation": "natural"
+      },
+      {
+        "id": "sea-stacks",
+        "kind": "rockPieces",
+        "position": {
+          "x": 610,
+          "y": -40
+        },
+        "name": "Sea Stacks",
+        "enabled": true,
+        "zone": "sea",
+        "shape": "stack",
+        "rockTypeId": "base:sea-boulder",
+        "count": {
+          "min": 4,
+          "max": 7
+        },
+        "radius": {
+          "min": 0.9,
+          "max": 1.6
+        },
+        "height": {
+          "min": 3.5,
+          "max": 6
+        },
+        "minSpacing": 5
+      },
+      {
+        "id": "shore-boulders",
+        "kind": "rockPieces",
+        "position": {
+          "x": 830,
+          "y": -40
+        },
+        "name": "Shore Boulders",
+        "enabled": true,
+        "zone": "coast",
+        "shape": "boulder",
+        "rockTypeId": "base:sea-boulder",
+        "count": {
+          "min": 3,
+          "max": 6
+        },
+        "radius": {
+          "min": 0.6,
+          "max": 1.1
+        },
+        "height": {
+          "min": 0.9,
+          "max": 1.7
+        },
+        "minSpacing": 4
+      }
+    ],
+    "pathStyles": [
+      {
+        "option": "shortest",
+        "weight": 4
+      },
+      {
+        "option": "scattered",
+        "weight": 3
+      },
+      {
+        "option": "deadEnds",
+        "weight": 3
+      }
+    ],
+    "featurePositions": {
+      "huge_stone": {
+        "x": 255.0683866955339,
+        "y": 576.4908166788873
+      },
+      "forage": {
+        "x": 312.0618661107117,
+        "y": -184.68669367535654
+      },
+      "stones": {
+        "x": -46.22076303201722,
+        "y": 415.52654258763
+      },
+      "single_building": {
+        "x": 631.666432679904,
+        "y": 385.4399928145166
+      },
+      "suzanne": {
+        "x": 263.53916774454314,
+        "y": 166.65220683342037
+      },
+      "pond": {
+        "x": -76.26945767749348,
+        "y": 194.66955863331594
+      },
+      "bushes": {
+        "x": 202.83490551143606,
+        "y": 417.3564690665274
+      },
+      "landing": {
+        "x": -15.565195444386418,
+        "y": -1.5565195444386433
+      }
+    },
+    "requests": [
+      {
+        "id": "landing",
+        "definition": "base:wilderness-beach",
+        "count": {
+          "allowed": {
+            "min": 1,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "beach",
+          "facing": "south",
+          "width": 3,
+          "approach": 5
+        }
+      },
+      {
+        "id": "forage",
+        "definition": "base:wilderness-forage",
+        "count": {
+          "allowed": {
+            "min": 3,
+            "max": 6
+          },
+          "desired": {
+            "min": 3,
+            "max": 6
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "site",
+            "scenery": [
+              {
+                "object": "base:wildflower",
+                "east": 1.75,
+                "north": 2.25
+              },
+              {
+                "object": "base:wildflower",
+                "east": 2.25,
+                "north": 2.75
+              },
+              {
+                "object": "base:loose-rock",
+                "east": 2.75,
+                "north": 1.75
+              },
+              {
+                "object": "base:wildflower",
+                "east": -1.75,
+                "north": 2.25
+              },
+              {
+                "object": "base:loose-rock",
+                "east": -2.5,
+                "north": 2.75
+              }
+            ]
+          },
+          "preferredGround": "grass"
+        },
+        "constraints": [
+          {
+            "id": "walk-from-beach",
+            "kind": "reachable",
+            "target": {
+              "request": "landing"
+            },
+            "hopRange": {
+              "min": 0,
+              "max": 18
+            }
+          }
+        ]
+      },
+      {
+        "id": "trail",
+        "definition": "base:wilderness-trail",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "trail",
+          "from": "landing",
+          "to": "forage",
+          "branches": [
+            "huge_stone"
+          ],
+          "roadNetwork": {
+            "anchors": [
+              {
+                "id": "landing",
+                "request": "landing",
+                "site": 0,
+                "position": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              {
+                "id": "forage",
+                "request": "forage",
+                "site": 0,
+                "kind": "hub",
+                "label": "Forage Hub",
+                "position": {
+                  "x": 430,
+                  "y": 0
+                }
+              },
+              {
+                "id": "huge_stone",
+                "request": "huge_stone",
+                "site": 0,
+                "position": {
+                  "x": 860,
+                  "y": 0
+                }
+              },
+              {
+                "id": "forage-2",
+                "request": "forage",
+                "site": 1,
+                "position": {
+                  "x": 860,
+                  "y": 126
+                }
+              }
+            ],
+            "connections": [
+              {
+                "from": "landing",
+                "to": "forage",
+                "id": "landing-track",
+                "style": "base:game-trail"
+              },
+              {
+                "from": "forage",
+                "to": "huge_stone",
+                "id": "stone-track",
+                "style": "base:game-trail"
+              },
+              {
+                "from": "forage",
+                "to": "forage-2",
+                "id": "forage-track",
+                "style": "base:game-trail"
+              }
+            ]
+          },
+          "width": 2
+        }
+      },
+      {
+        "id": "pond",
+        "definition": "base:wilderness-pond",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          },
+          "desired": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "pond",
+          "size": {
+            "min": 3,
+            "max": 5
+          }
+        },
+        "constraints": []
+      },
+      {
+        "id": "suzanne",
+        "definition": "base:wilderness-suzanne",
+        "count": {
+          "allowed": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "site"
+          }
+        }
+      },
+      {
+        "id": "trees",
+        "definition": "base:wilderness-pine",
+        "tags": [
+          "cypress"
+        ],
+        "count": {
+          "allowed": {
+            "min": 4,
+            "max": 8
+          },
+          "desired": {
+            "min": 4,
+            "max": 8
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "clustered",
+            "radius": 7
+          },
+          "preferredGround": "grass"
+        },
+        "constraints": [
+          {
+            "id": "pine-spacing",
+            "kind": "separation",
+            "target": {
+              "tag": "cypress"
+            },
+            "bounds": {
+              "allowed": {
+                "min": 2,
+                "max": 100
+              },
+              "desired": {
+                "min": 3,
+                "max": 100
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "stones",
+        "definition": "base:wilderness-stone",
+        "count": {
+          "allowed": {
+            "min": 6,
+            "max": 12
+          },
+          "desired": {
+            "min": 9,
+            "max": 12
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "random"
+          }
+        }
+      },
+      {
+        "id": "bushes",
+        "definition": "base:wilderness-bush",
+        "count": {
+          "allowed": {
+            "min": 8,
+            "max": 16
+          },
+          "desired": {
+            "min": 12,
+            "max": 16
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "clustered",
+            "radius": 6
+          }
+        }
+      },
+      {
+        "id": "huge_stone",
+        "definition": "base:huge_stone",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 1
+          }
+        },
+        "placement": {
+          "kind": "population",
+          "distribution": {
+            "kind": "site"
+          }
+        }
+      },
+      {
+        "id": "single_building",
+        "definition": "base:single_building",
+        "count": {
+          "allowed": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "placement": {
+          "kind": "building"
+        }
+      }
+    ]
+  }
+}

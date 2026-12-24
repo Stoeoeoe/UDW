@@ -406,7 +406,7 @@ namespace Core.Tile.Editor
         [Test]
         public void AuthoredIndoorUsesBottomLayerForFloorSurface()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vulcan/0204project/maps/indoor.vmap");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vulcan/0204project/Tests/indoor.vmap");
             Assert.That(prefab, Is.Not.Null);
             var instance = Object.Instantiate(prefab, new Vector3(30, 20, 0), Quaternion.identity);
             _views.Add(instance);

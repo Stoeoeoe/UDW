@@ -17,7 +17,7 @@ const roofKeys = new Set(['roofMaterial', 'ridgeMaterial', 'rake', 'eave', 'ridg
 
 /**
  * The kit's settings, a tab to each thing you look at; `pieces` is the tab for the manifest. The interior has its own
- * parts in the Explorer.
+ * parts in the content browser.
  */
 export function KitTabs({ kitId, kit, appearance, onChange, pieces }: {
   kitId: string;

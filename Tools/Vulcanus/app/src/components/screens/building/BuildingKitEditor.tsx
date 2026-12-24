@@ -118,7 +118,7 @@ function KitWorkspace({ kit }: { kit: BuildingKit }) {
           <KitSection title={`Detail sprites (${assets.sprites.length})`}>
             <Wrap>{assets.sprites.map(({ id }) => <Tag key={id} size="sm">{id}</Tag>)}</Wrap>
             <Button size="xs" alignSelf="start" onClick={() => useWorkspaceStore.getState()
-              .openDocument(createWorkspaceScreenDocument('kit-global'), { pin: true })}>
+              .openLink(createWorkspaceScreenDocument('kit-global'))}>
               Edit shared sprites and profiles
             </Button>
           </KitSection>

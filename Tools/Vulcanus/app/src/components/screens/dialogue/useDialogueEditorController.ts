@@ -1,5 +1,6 @@
 import { PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRememberedState } from '../../../hooks/useRememberedState';
 import { validateLuaChunk } from '../../../lib/luaRunner';
 import { cancelPendingSaveUnit, useSaveStore } from '../../../lib/saveManager';
 import { registerWorkspaceTabSaveOverride } from '../../../lib/workspaceSaveActions';
@@ -99,7 +100,6 @@ export function useDialogueEditorController(): DialogueEditorController {
   const activeTabId = useWorkspaceStore((state) => state.activeTabId);
 
   const [viewMode, setViewMode] = useState<DialogueViewMode>('node');
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [expandedActionNodeIds, setExpandedActionNodeIds] = useState<Set<string>>(new Set());
   const [isTimelineHeaderCollapsed, setIsTimelineHeaderCollapsed] = useState(false);
   const [actionLuaValidation, setActionLuaValidation] = useState<ActionLuaValidation | null>(null);
@@ -118,6 +118,10 @@ export function useDialogueEditorController(): DialogueEditorController {
     }
     return dialogues.keys().next().value ?? null;
   }, [activeDocument, dialogues, storedSelectedDialogueId]);
+  const [selectedNodeId, setSelectedNodeId] = useRememberedState<string | null>(
+    `dialogue:${selectedDialogueId}:node`,
+    () => null,
+  );
 
   useEffect(() => {
     useEditorStore.setState((state) => {
@@ -219,7 +223,7 @@ export function useDialogueEditorController(): DialogueEditorController {
     if (selectedNodeId && !selectedDialogue.nodes.some((node) => node.id === selectedNodeId)) {
       setSelectedNodeId(null);
     }
-  }, [selectedDialogue, selectedNodeId]);
+  }, [selectedDialogue, selectedNodeId, setSelectedNodeId]);
 
   const applyDialogueMutation = useCallback(
     (
@@ -232,7 +236,7 @@ export function useDialogueEditorController(): DialogueEditorController {
         setSelectedNodeId(options.selectNodeId ?? null);
       }
     },
-    [editDialogue, selectedDialogueId],
+    [editDialogue, selectedDialogueId, setSelectedNodeId],
   );
 
   const setStartNode = useCallback(
@@ -255,7 +259,7 @@ export function useDialogueEditorController(): DialogueEditorController {
         setSelectedNodeId(trimmed);
       }
     },
-    [applyDialogueMutation, selectedDialogue, selectedNodeId],
+    [applyDialogueMutation, selectedDialogue, selectedNodeId, setSelectedNodeId],
   );
 
   const insertNode = useCallback(
@@ -268,7 +272,7 @@ export function useDialogueEditorController(): DialogueEditorController {
       });
       if (insertedId) setSelectedNodeId(insertedId);
     },
-    [applyDialogueMutation],
+    [applyDialogueMutation, setSelectedNodeId],
   );
 
   const appendTopLevelNodeToDialogue = useCallback(
@@ -281,7 +285,7 @@ export function useDialogueEditorController(): DialogueEditorController {
       });
       if (insertedId) setSelectedNodeId(insertedId);
     },
-    [applyDialogueMutation],
+    [applyDialogueMutation, setSelectedNodeId],
   );
 
   const appendNodeToBranch = useCallback(
@@ -300,7 +304,7 @@ export function useDialogueEditorController(): DialogueEditorController {
       });
       if (insertedId) setSelectedNodeId(insertedId);
     },
-    [applyDialogueMutation],
+    [applyDialogueMutation, setSelectedNodeId],
   );
 
   const updateSelectedNode = useCallback(

@@ -1,7 +1,8 @@
-import { Accordion, AccordionButton, AccordionIcon, AccordionItem, AccordionPanel, Box, Checkbox, VStack } from '@chakra-ui/react';
+import { Accordion, AccordionButton, AccordionIcon, AccordionItem, AccordionPanel, Box, Checkbox, HStack, VStack } from '@chakra-ui/react';
 import type { ArchitectureKit } from '../../../lib/buildings/architectureKit';
 import { availableKitPieces, KIT_ROOF_KINDS, pieceCatalogs, type KitAppearance } from '../../../lib/buildings/kitAppearance';
 import { CompactInput, CompactSelect, Field } from '../../common/Fields';
+import { OpenResourceButton } from '../../workspace/OpenResourceButton';
 import { KitValuePicker } from './KitValuePicker';
 import { useBuildingTagChoices } from './useKitTagChoices';
 import { appliesToRoofs, groupLabels, labelFor, type useAppearanceEditing } from './kitAppearanceEditing';
@@ -40,23 +41,31 @@ export function KitGroupControls({ kit, appearance, change, groups, skip = new S
                     onChange={(tag) => change(group, key, tag)}
                   />
                 ) : group === 'pieces' ? (
-                  <CompactSelect
-                    aria-label={labelFor(key)}
-                    value={value as string}
-                    onChange={(event) => change(group, key, event.target.value)}
-                  >
-                    <option value="">
-                      {key === 'ridgeMaterial'
-                        ? 'Match roof'
-                        : key === 'roofMaterial' || key === 'wall' || key === 'stairs'
-                          ? 'Use mesh material'
-                          : key === 'largeWindow' ? 'Match medium window' : key === 'trim' ? 'Match foundation'
-                            : key === 'cornerPost' ? 'Match frame' : key === 'deck' ? 'Match wall' : 'None'}
-                    </option>
-                    {availableKitPieces(kit, key as keyof typeof pieceCatalogs).map(({ id }) => (
-                      <option key={id} value={id}>{id}</option>
-                    ))}
-                  </CompactSelect>
+                  <HStack spacing={1}>
+                    <CompactSelect
+                      aria-label={labelFor(key)}
+                      value={value as string}
+                      onChange={(event) => change(group, key, event.target.value)}
+                    >
+                      <option value="">
+                        {key === 'ridgeMaterial'
+                          ? 'Match roof'
+                          : key === 'roofMaterial' || key === 'wall' || key === 'stairs'
+                            ? 'Use mesh material'
+                            : key === 'largeWindow' ? 'Match medium window' : key === 'trim' ? 'Match foundation'
+                              : key === 'cornerPost' ? 'Match frame' : key === 'deck' ? 'Match wall' : 'None'}
+                      </option>
+                      {availableKitPieces(kit, key as keyof typeof pieceCatalogs).map(({ id }) => (
+                        <option key={id} value={id}>{id}</option>
+                      ))}
+                    </CompactSelect>
+                    {pieceCatalogs[key as keyof typeof pieceCatalogs] === 'materials' && (
+                      <OpenResourceButton
+                        resource={{ type: 'material', id: value as string }}
+                        label={`Open ${labelFor(key).toLowerCase()}`}
+                      />
+                    )}
+                  </HStack>
                 ) : Array.isArray(value) ? (
                   <VStack align="start" spacing={1}>
                     {(key === 'wearMaterials' ? roofMaterials : KIT_ROOF_KINDS).map((option) => (

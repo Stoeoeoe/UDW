@@ -22,8 +22,8 @@ import type { GameLight } from '../../../lib/gameLight';
 import type { Season } from '../../../lib/seasons';
 import { resourceIdToFileStem } from '../../../lib/resourceIds';
 import { useEditorStore } from '../../../store/useEditorStore';
+import { drawGeometry } from '../../../lib/buildings/drawGeometry';
 import {
-  drawGeometry,
   gameCamera,
   gameCameraUvs,
   loadArchitectureScene,

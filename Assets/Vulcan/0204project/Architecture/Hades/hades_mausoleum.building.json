@@ -1,0 +1,108 @@
+{
+  "$schema": "../../../../../Schemas/building.schema.json",
+  "formatVersion": 1,
+  "id": "base:hades_mausoleum",
+  "kit": "base:hades",
+  "name": "Mausoleum of the Unnamed",
+  "tags": [
+    "funerary"
+  ],
+  "massing": {
+    "blocks": [
+      {
+        "id": "main",
+        "x": 0,
+        "y": 0,
+        "width": 5,
+        "depth": 5,
+        "height": 3,
+        "storeys": 1,
+        "roof": {
+          "kind": "flat"
+        }
+      }
+    ],
+    "entrance": {
+      "id": "entrance",
+      "x": 2,
+      "y": 4,
+      "side": "south"
+    },
+    "windows": [
+      {
+        "id": "opening-0",
+        "x": 2,
+        "y": 0,
+        "side": "north",
+        "bottom": 1.125,
+        "size": "small"
+      }
+    ],
+    "features": [
+      {
+        "id": "ossuary-0",
+        "module": "ossuary",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "urn-1",
+        "module": "urn",
+        "x": 0,
+        "y": 5
+      },
+      {
+        "id": "urn-2",
+        "module": "urn",
+        "x": 3,
+        "y": 5
+      }
+    ]
+  },
+  "floors": [
+    {
+      "height": 3,
+      "innerWalls": [],
+      "rooms": [
+        {
+          "id": "main",
+          "name": "Mausoleum of the Unnamed",
+          "kind": "ossuary",
+          "at": {
+            "x": 4,
+            "y": 7
+          },
+          "floor": "hades:meander",
+          "wall": "hades:basalt"
+        }
+      ],
+      "openings": [
+        {
+          "id": "entrance",
+          "kind": "door",
+          "x": 4,
+          "y": 8
+        },
+        {
+          "id": "opening-0",
+          "kind": "window",
+          "x": 4,
+          "y": 0,
+          "size": "small"
+        }
+      ],
+      "footprint": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 9,
+          "depth": 9
+        }
+      ]
+    }
+  ],
+  "roof": {
+    "material": "hades:styx"
+  },
+  "furnishingSeed": 173
+}

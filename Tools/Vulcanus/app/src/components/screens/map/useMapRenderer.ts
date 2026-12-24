@@ -1448,7 +1448,7 @@ export function useMapRenderer({ viewport, onSceneChange }: UseMapRendererProps)
       hoverGraphics.stroke({ width: 1, color: 0xffffff, alpha: 0.7 });
       return;
     }
-    if (activeTool === 'elevationBrush' && selectedLayer?.kind === 'elevation') {
+    if ((activeTool === 'elevationBrush' || activeTool === 'elevationLedge') && selectedLayer?.kind === 'elevation') {
       if (!hoveredWorldPosition || !selectedLayer.visible || selectedLayer.locked) return;
       hoverGraphics.circle(hoveredWorldPosition.x, hoveredWorldPosition.y, (elevationRadius + 0.5) * tileSize);
       hoverGraphics.stroke({ width: 1, color: 0xffffff, alpha: 0.7 });

@@ -163,7 +163,7 @@ export const MapEditor: React.FC = () => {
         <EmptyScreen
           icon="Map"
           title="No Location Active"
-          description="Open a location from the explorer or create a new map to start building your world."
+          description="Open a location from the content browser or create a new map to start building your world."
           buttonLabel="Create First Map"
           onCreate={onOpen}
         />

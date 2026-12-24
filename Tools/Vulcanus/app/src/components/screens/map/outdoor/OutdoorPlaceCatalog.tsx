@@ -16,10 +16,10 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { FiHome, FiUser, FiMapPin, FiZap, FiLink } from 'react-icons/fi';
+import { FiUser, FiMapPin, FiZap, FiLink } from 'react-icons/fi';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import { placementRefusal } from '../../../../lib/buildings/mapPlacement';
-import { ObjectThumbnail } from '../../../common/ObjectThumbnail';
+import { ResourceThumbnail } from '../../../thumbnails/ResourceThumbnail';
 import { activateOutdoorPlaceTab, type OutdoorPlaceTab } from './outdoorModes';
 
 const TABS: Array<{ id: OutdoorPlaceTab; label: string }> = [
@@ -126,7 +126,7 @@ export const OutdoorPlaceCatalog: React.FC = () => {
                       setActiveTool('buildingPlace');
                     }}
                   >
-                    <Icon as={FiHome} boxSize={4} />
+                    <ResourceThumbnail type="building" id={building.id} size={96} />
                     <Text fontSize="10px" noOfLines={1}>
                       {building.name}
                     </Text>
@@ -273,7 +273,7 @@ export const OutdoorPlaceCatalog: React.FC = () => {
                       setActiveTool('objectPlace');
                     }}
                   >
-                    <ObjectThumbnail object={obj} scale={1.1} />
+                    <ResourceThumbnail type="object" id={obj.id} size={72} />
                     <Text fontSize="10px" noOfLines={1}>
                       {obj.name}
                     </Text>

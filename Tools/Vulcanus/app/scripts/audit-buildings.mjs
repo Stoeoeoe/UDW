@@ -1,8 +1,9 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
+import { findProjectFiles } from '../electron/projectFiles.ts';
 import { noWorkers } from './no-workers.mjs';
 import { chromium } from '@playwright/test';
 
@@ -19,14 +20,14 @@ const list = (value) => {
   return [...new Set(items)];
 };
 const houses = list(values.houses), materials = list(values.materials), seeds = list(values.seeds);
+const buildingPaths = Object.fromEntries((await findProjectFiles(root, '.building.json'))
+  .map((file) => [path.posix.basename(file, '.building.json'), file]));
 const kitPaths = {};
-for (const name of await readdir(path.join(root, 'kits'))) {
-  if (!name.endsWith('.kit.json')) continue;
-  const kit = JSON.parse(await readFile(path.join(root, 'kits', name), 'utf8'));
-  kitPaths[kit.id] = 'kits/' + name;
+for (const file of await findProjectFiles(root, '.kit.json')) {
+  const kit = JSON.parse(await readFile(path.join(root, file), 'utf8'));
+  kitPaths[kit.id] = file;
 }
-const materialPaths = (await readdir(path.join(root, 'materials')))
-  .filter((name) => name.endsWith('.material.json')).map((name) => 'materials/' + name);
+const materialPaths = await findProjectFiles(root, '.material.json');
 const bundle = await build({
   entryPoints: ['scripts/building-audit-browser.js'], bundle: true, plugins: [noWorkers], write: false,
   format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
@@ -55,7 +56,7 @@ try {
     const name = 'case-' + (cases.length + 1);
     try {
       const { png, overlay, metrics, buildingId } = await page.evaluate(
-        (input) => window.auditBuilding(input), { ...spec, kitPaths, materialPaths });
+        (input) => window.auditBuilding(input), { ...spec, buildingPaths, kitPaths, materialPaths });
       const bytes = Buffer.from(png, 'base64');
       await writeFile(path.join(out, name + '.png'), bytes);
       await writeFile(path.join(out, name + '-edges.png'), Buffer.from(overlay, 'base64'));

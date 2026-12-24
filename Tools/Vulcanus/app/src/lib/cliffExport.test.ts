@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cutGround, exportSquare, joinLines } from './cliffExport';
 import { cliffLines, groundLevelAt } from './cliffLine';
+import { cliffLedgeAt } from './cliffTypes';
+import { paintCliffLedges } from './mapElevation';
 import { levelCellsOf } from './reliefCells';
 import { TEST_ROCK_TYPE } from './rockType.fixture';
 import type { MapRelief } from '../types/schema';
@@ -50,5 +52,30 @@ describe('cliff export', () => {
       expect(square.uvs[2 * at + 1]).toBeCloseTo(1 - (height - z) / 16);
     }
     expect(exportSquare(SIZE, SIZE, relief(), 0, 1, ROCKS)).toBeNull();
+  });
+
+  it('exports brushed pull-up ledges along any cliff side and repaints cliff art', () => {
+    const plain = relief();
+    const painted = relief();
+    // Paint pull-up ledges on part of the north cliff wall (north = 14) and east cliff wall (x = 20).
+    expect(paintCliffLedges(painted, SIZE, SIZE, { x: 8, north: 13.8 }, { x: 11, north: 13.8 }, 0, true)).toBe(true);
+    expect(paintCliffLedges(painted, SIZE, SIZE, { x: 19.8, north: 11 }, { x: 19.8, north: 13 }, 0, true)).toBe(true);
+
+    const lines = joinLines(
+      cliffLines(SIZE, SIZE, painted),
+      (x, north, nx, ny, top) => cliffLedgeAt(SIZE, SIZE, painted, x, north, nx, ny, top),
+    );
+    const points = lines[0].points;
+    const ledgeStarts = points.filter((point) => point[6] === 1);
+    const plainStarts = points.filter((point) => point.length === 6);
+    expect(ledgeStarts.length).toBeGreaterThan(0);
+    expect(plainStarts.length).toBeGreaterThan(0);
+    // Both north-facing (ny > 0.5) and east-facing (nx > 0.5) ledges are marked.
+    expect(ledgeStarts.some(([, , , , , ny]) => ny > 0.5)).toBe(true);
+    expect(ledgeStarts.some(([, , , , nx]) => nx > 0.5)).toBe(true);
+
+    const beforeSquare = exportSquare(SIZE, SIZE, plain, 0, 0, ROCKS)!;
+    const afterSquare = exportSquare(SIZE, SIZE, painted, 0, 0, ROCKS)!;
+    expect(afterSquare.color).not.toEqual(beforeSquare.color);
   });
 });

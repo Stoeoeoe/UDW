@@ -39,7 +39,7 @@ const CategoryHeader: React.FC<CategoryHeaderProps> = ({
   <Flex
     align="center"
     px="2"
-    py="1"
+    py="0.5"
     borderBottom="1px"
     borderColor="editorShellBorder"
     bg="editorSectionBg"
@@ -383,7 +383,7 @@ export const LayersPanel: React.FC = () => {
               aria-label="Add Layer"
               icon={<AddIcon fontSize="10px" />}
               color="gray.400"
-              size="md"
+              size="xs"
               onClick={() => handleOpenAddModal()}
             />
           }
@@ -410,13 +410,13 @@ export const LayersPanel: React.FC = () => {
                 />
                 <Collapse in={!isCollapsed} animateOpacity>
                   {catLayers.length === 0 ? (
-                    <Box px="4" py="2">
+                    <Box px="4" py="0.5">
                       <CaptionText color="gray.600" fontStyle="italic">
                         No {catConfig.label.toLowerCase()} layers
                       </CaptionText>
                     </Box>
                   ) : (
-                    <VStack spacing={0} align="stretch" px={1} py={1}>
+                    <VStack spacing={0} align="stretch" px={1} py={0.5}>
                       {catLayers.map((layer) => {
                         const definition = getLayerDefinition(layer);
                         const isFromDefinition = !!definition;

@@ -2044,6 +2044,10 @@
         "description": "Scythe"
       },
       {
+        "id": "base:starter_sword",
+        "description": "Starter Sword"
+      },
+      {
         "id": "lentils_seed",
         "description": "Lentil Seeds"
       },

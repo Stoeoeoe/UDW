@@ -1,3 +1,4 @@
+import { resourceFolder } from '../../../store/useResourceInfoStore';
 import { fileSystem } from '../../../lib/fileSystem';
 import { resourceIdToFileStem } from '../../../lib/resourceIds';
 import { useEditorStore } from '../../../store/useEditorStore';
@@ -39,13 +40,15 @@ export async function bakePlant(plant: Plant, canvas: HTMLCanvasElement, project
     tilesetId, tags: existing?.tags ?? ['nature'], windPixels: plant.windPixels || undefined,
     tiles: Array.from({ length: rows }, (_, y) => ({ x: 0, y, tileIndex: y })),
   };
+  // New ones lie beside the plant.
+  const folderPath = resourceFolder('plant', plant.id);
   const png = await new Promise<Blob>((resolve, reject) =>
     sheet.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the plant PNG.'))));
   assertProject();
   await fileSystem.saveProjectFile(spriteSheet, png);
   assertProject();
   if (existingTileset) await editor.updateTileset(tilesetId, tileset, true);
-  else await editor.addTileset(tileset);
+  else await editor.addTileset({ ...tileset, folderPath });
   assertProject();
   await editor.loadSprite(spriteSheet, png);
   assertProject();
@@ -53,7 +56,7 @@ export async function bakePlant(plant: Plant, canvas: HTMLCanvasElement, project
     editor.updateObject(object.id, object);
     await editor.saveObject(object.id);
   } else {
-    await editor.addObject(object);
+    await editor.addObject({ ...object, folderPath });
   }
   return object.id;
 }

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../Schemas/entity-type.schema.json",
+  "id": "base:market_stall_bread",
+  "displayName": "Bread Stall",
+  "category": "object",
+  "group": "Market",
+  "description": "A market stall that opens a shop. Choose its shop.",
+  "placeholderColor": "#4f8a3f",
+  "defaultSize": [
+    81,
+    86
+  ],
+  "sprite": {
+    "path": "assets/market_stall_bread.png"
+  },
+  "properties": [
+    {
+      "key": "shopId",
+      "label": "Shop",
+      "type": "string",
+      "defaultValue": "base:market_seeds",
+      "required": true,
+      "description": "ID of the shop this stall opens, for example base:market_seeds."
+    }
+  ],
+  "icon": "GiShop"
+}

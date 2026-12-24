@@ -12,7 +12,7 @@ vi.mock('../../lib/recentProjects', () => ({
 }));
 vi.mock('../../lib/fileSystem', () => ({
   fileSystem: {
-    resolveFilename: (_subDir: string, filename: string) => filename,
+    resolvePath: (_subDir: string, filename: string) => filename,
     saveJson: vi.fn(),
     loadAllCutscenes: vi.fn(async () => []),
     readJson: vi.fn(async () => null),

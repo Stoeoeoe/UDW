@@ -3,6 +3,7 @@ import { prettifyError, ZodError } from 'zod';
 import { fileSystem } from '../../lib/fileSystem';
 import type { IslandElementDefinition, IslandSpecification } from '../../lib/islandPlanningModel';
 import type { Plant, PlantElement } from '../../lib/plants';
+import type { BiomeDefinition } from '../../lib/biomes';
 import {
   normalizeResourceDocument,
   resourceFileKey,
@@ -12,7 +13,7 @@ import {
 import { useSaveStore } from '../../lib/saveManager';
 
 export type IslandConceptKind = 'island-element' | 'island-specification';
-type ConceptKind = IslandConceptKind | 'plant' | 'plant-element';
+type ConceptKind = IslandConceptKind | 'plant' | 'plant-element' | 'biome';
 type Concept = ResourceDocuments[ConceptKind];
 type Draft = Record<string, unknown>;
 
@@ -21,6 +22,7 @@ export interface IslandConceptSlice {
   islandSpecifications: IslandSpecification[];
   plants: Plant[];
   plantElements: PlantElement[];
+  biomes: BiomeDefinition[];
   islandConceptDrafts: Record<string, Draft>;
   islandConceptPast: Record<string, Draft[]>;
   islandConceptFuture: Record<string, Draft[]>;
@@ -44,6 +46,7 @@ const resources = (state: IslandConceptSlice, kind: ConceptKind): Concept[] => {
     case 'island-specification': return state.islandSpecifications;
     case 'plant': return state.plants;
     case 'plant-element': return state.plantElements;
+    case 'biome': return state.biomes;
   }
 };
 const write = <K extends ConceptKind>(kind: K, resource: ResourceDocuments[K]) =>
@@ -94,17 +97,31 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
       into[unit] = [...(into[unit] ?? []), current].slice(-50);
     });
   }
-  const store = (state: IslandConceptSlice, entry: Concept) => {
-    if ('kind' in entry) state.plantElements = upsert(state.plantElements, entry);
-    else if ('intent' in entry) state.islandSpecifications = upsert(state.islandSpecifications, entry);
-    else if ('nodes' in entry) state.plants = upsert(state.plants, entry);
-    else state.islandElements = upsert(state.islandElements, entry);
+  const store = <K extends ConceptKind>(state: IslandConceptSlice, kind: K, entry: ResourceDocuments[K]) => {
+    switch (kind) {
+      case 'plant-element':
+        state.plantElements = upsert(state.plantElements, entry as PlantElement);
+        break;
+      case 'island-specification':
+        state.islandSpecifications = upsert(state.islandSpecifications, entry as IslandSpecification);
+        break;
+      case 'plant':
+        state.plants = upsert(state.plants, entry as Plant);
+        break;
+      case 'biome':
+        state.biomes = upsert(state.biomes, entry as BiomeDefinition);
+        break;
+      case 'island-element':
+        state.islandElements = upsert(state.islandElements, entry as IslandElementDefinition);
+        break;
+    }
   };
   return {
     islandElements: [],
     islandSpecifications: [],
     plants: [],
     plantElements: [],
+    biomes: [],
     islandConceptDrafts: {},
     islandConceptPast: {},
     islandConceptFuture: {},
@@ -116,7 +133,7 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
       creating.add(key);
       try {
         await write(kind, entry);
-        if (get().projectPath === projectPath) set((state) => store(state, entry));
+        if (get().projectPath === projectPath) set((state) => store(state, kind, entry));
         return entry;
       } finally {
         creating.delete(key);
@@ -159,7 +176,7 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
           const savedLatest =
             latest === draft || (latest !== undefined && sameDraft(latest, entry));
           set((state) => {
-            store(state, entry);
+            store(state, kind, entry);
             if (savedLatest) delete state.islandConceptDrafts[unit];
           });
           if (savedLatest) saves.markSaved(unit);
@@ -200,11 +217,14 @@ export const createIslandConceptSlice: EditorSliceCreator<IslandConceptSlice> = 
         useSaveStore.getState().clearUnit(unitId('plant', id));
       for (const { id } of get().plantElements)
         useSaveStore.getState().clearUnit(unitId('plant-element', id));
+      for (const { id } of get().biomes)
+        useSaveStore.getState().clearUnit(unitId('biome', id));
       set({
         islandElements: [],
         islandSpecifications: [],
         plants: [],
         plantElements: [],
+        biomes: [],
         islandConceptDrafts: {},
         islandConceptPast: {},
         islandConceptFuture: {},

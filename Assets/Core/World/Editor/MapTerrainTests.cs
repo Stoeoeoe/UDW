@@ -60,7 +60,7 @@ namespace Core.World.Editor
         [Test]
         public void AuthoredTestIslandBakesSupportAndPhysicalBlockers()
         {
-            const string mapPath = "Assets/Vulcan/0204project/maps/test_island.vmap";
+            const string mapPath = "Assets/Vulcan/0204project/Tests/test_island.vmap";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(mapPath);
             Assert.That(prefab, Is.Not.Null, "Test Island must import.");
             var map = Object.Instantiate(prefab, new Vector3(1000, 1000, 0), Quaternion.identity);
@@ -115,7 +115,7 @@ namespace Core.World.Editor
         [Test]
         public void AuthoredTestIslandBakesSceneryFootprints()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vulcan/0204project/maps/test_island.vmap");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Vulcan/0204project/Tests/test_island.vmap");
             Assert.That(prefab, Is.Not.Null, "Test Island must import.");
             var map = Object.Instantiate(prefab, new Vector3(1000, 1000, 0), Quaternion.identity);
             try
@@ -390,12 +390,12 @@ namespace Core.World.Editor
             Assert.That(occluders.Highest, Is.EqualTo(3));
         }
 
-        [TestCase("wildflower")]
-        [TestCase("loose-rock")]
-        public void ForageSceneryStandsBetweenTilesWithoutBlockingTheIsland(string name)
+        [TestCase("Plants/wildflower")]
+        [TestCase("Rocks/loose-rock")]
+        public void ForageSceneryStandsBetweenTilesWithoutBlockingTheIsland(string path)
         {
             var asset = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(
-                $"Assets/Vulcan/0204project/objects/{name}.object.json");
+                $"Assets/Vulcan/0204project/Nature/{path}.object.json");
             Assert.That(asset, Is.Not.Null);
             var placed = Placed(asset.ObjectId, new Vector2Int(2, 3));
             placed.position += new Vector2(0.25f, -0.125f);
@@ -430,7 +430,7 @@ namespace Core.World.Editor
         public void ACollidingObjectCannotBecomeIslandDecoration()
         {
             var asset = AssetDatabase.LoadAssetAtPath<VulcanusObjectAsset>(
-                "Assets/Vulcan/0204project/objects/tree.object.json");
+                "Assets/Vulcan/0204project/Nature/Trees/tree.object.json");
             Assert.That(asset, Is.Not.Null);
             var placed = Placed(asset.ObjectId, new Vector2Int(2, 3));
             placed.asset = asset;
@@ -487,6 +487,78 @@ namespace Core.World.Editor
             _map.SetRelief(Array.Empty<int>(), Array.Empty<TileSlope>(), Array.Empty<Vector2Int>());
             var error = Assert.Throws<InvalidOperationException>(() => new MapTerrain(_map, Ground, Tree));
             Assert.That(error.Message, Does.Contain("has no relief"));
+        }
+
+        [Test]
+        public void AHigherCliffAboveALowerBasinHasNoEnclosureBlockingJumps()
+        {
+            var style = AssetDatabase.LoadAssetAtPath<TerrainMapStyle>("Assets/Tests/Vulcanus/TerrainStyle.asset");
+            Assert.That(style, Is.Not.Null);
+            var terrainId = style.terrainPalette.mapTerrain[0].terrainId;
+            var bakedAssets = new System.Collections.Generic.List<Object>();
+            var basin = new GameObject("Basin map");
+            var actor = new GameObject("Basin jumper");
+            try
+            {
+                basin.transform.position = new Vector3(1000, 1000, 0);
+                var map = basin.AddComponent<VulcanusImportedMap>();
+                map.Configure("test:basin", "Basin", 5, 5, 16);
+                var levels = Enumerable.Repeat(2, 25).ToArray();
+                levels[2 * 5 + 2] = 0;
+                map.SetRelief(levels, new TileSlope[25], Array.Empty<Vector2Int>());
+                map.SetTerrainCells(Enumerable.Range(0, 25).Select(i => new VulcanusImportedMap.TerrainCell
+                {
+                    x = i % 5, y = i / 5, terrainId = terrainId,
+                }).ToArray());
+                var spawn = new GameObject("spawn");
+                spawn.transform.SetParent(basin.transform, false);
+                spawn.transform.localPosition = new Vector3(0.5f, 0.5f, 0);
+                spawn.AddComponent<VulcanusMapAnchor>().Configure("spawn", "spawn", Vector2.up,
+                    new[] { VulcanusMapAnchor.DebugSpawnPointTag });
+                var cliffs = CliffTests.Cliffs(5, 5, p => p.x is >= 2 and < 3 && p.y is >= 2 and < 3 ? 1 : 3,
+                    CliffTests.Line(new Vector4(2, 2, 3, 1), new Vector4(2, 3, 3, 1), new Vector4(3, 3, 3, 1),
+                        new Vector4(3, 2, 3, 1), new Vector4(2, 2, 3, 1)));
+                bakedAssets.Add(cliffs.gameObject);
+                map.SetCliffs(cliffs);
+
+                var light = new VulcanusProject.GameLightDefinition
+                {
+                    awayTint = Color.gray,
+                    shadowTint = Color.gray,
+                };
+                TerrainMap.Bake(map, style, light, bakedAssets.Add);
+
+                var scenery = basin.transform.Find("Terrain scenery");
+                var collision = scenery.Find("3D terrain collision");
+                Assert.That(scenery.Find("Enclosure"), Is.Null);
+                Assert.That(collision.Find("3D Enclosure"), Is.Null);
+
+                var shape = new GameObject("Capsule", typeof(CapsuleCollider));
+                shape.transform.SetParent(actor.transform, false);
+                var capsule = shape.GetComponent<CapsuleCollider>();
+                capsule.direction = 2;
+                capsule.radius = 0.285f;
+                capsule.height = 1.5f;
+                capsule.center = new Vector3(0, 0, -0.75f);
+                var body = new TerrainBody3D(actor.transform, capsule, Vector2.zero, 1 << collision.gameObject.layer);
+                var origin = (Vector2)collision.position;
+                body.PlaceOnGround(origin + new Vector2(1.5f, 2.5f), 3);
+
+                for (var i = 0; i < 10; i++)
+                    body.Move(new Vector3(0.08f, 0, -0.15f), 0.02f, followGround: false, out _);
+                for (var i = 0; i < 40 && !body.IsGrounded; i++)
+                    body.Move(new Vector3(0.04f, 0, 0.1f), 0.02f, followGround: false, out _);
+
+                Assert.That(body.IsGrounded, Is.True);
+                Assert.That(-body.Position.z, Is.EqualTo(1).Within(0.02f));
+                Assert.That(body.Position.x - origin.x, Is.InRange(2f, 3f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(actor);
+                Object.DestroyImmediate(basin);
+                foreach (var asset in bakedAssets) Object.DestroyImmediate(asset);
+            }
         }
     }
 }

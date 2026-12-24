@@ -92,7 +92,7 @@ describe('workspaceCommandPalette', () => {
     expect(matches[0]?.labelMatchIndices).toEqual([0, 2, 5]);
   });
 
-  it('exposes per-resource documents and folder paths for non-map resources', () => {
+  it('exposes per-resource documents for non-map resources', () => {
     const character = resources.find((resource) => resource.key === 'character:marcus');
     const entity = buildCommandPaletteResources({
       maps: [],
@@ -104,11 +104,10 @@ describe('workspaceCommandPalette', () => {
           category: 'object',
           placeholderColor: '#ffffff',
           properties: [],
-          folderPath: 'World/Town',
         },
       ],
       characters: [
-        { id: 'marcus', name: 'Marcus', folderPath: 'NPCs/Villagers' },
+        { id: 'marcus', name: 'Marcus' },
       ],
       shops: [],
       routines: [],
@@ -123,7 +122,6 @@ describe('workspaceCommandPalette', () => {
       },
     });
     expect(entity[0]).toMatchObject({
-      secondaryLabel: 'World/Town',
       document: {
         kind: 'entity',
         entityTypeId: 'merchant-stall',
